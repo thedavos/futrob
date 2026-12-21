@@ -33,4 +33,19 @@ describe("loadEnv", () => {
     expect(loadEnv({ DB_POOL_MAX: "0" }).dbPoolMax).toBe(15);
     expect(loadEnv({ DB_POOL_MAX: "500" }).dbPoolMax).toBe(15);
   });
+
+  it("bounds the statement timeout and keeps Server-Timing off unless asked for", () => {
+    expect(loadEnv({}).dbStatementTimeoutMs).toBe(10_000);
+    expect(loadEnv({ DB_STATEMENT_TIMEOUT_MS: "5000" }).dbStatementTimeoutMs).toBe(5_000);
+    for (const invalid of ["0", "999", "60001", "5s", "1500.5"]) {
+      expect(loadEnv({ DB_STATEMENT_TIMEOUT_MS: invalid }).dbStatementTimeoutMs).toBe(10_000);
+    }
+
+    expect(loadEnv({}).serverTimingEnabled).toBe(false);
+    expect(loadEnv({ NODE_ENV: "production" }).serverTimingEnabled).toBe(false);
+    expect(loadEnv({ NODE_ENV: "development" }).serverTimingEnabled).toBe(true);
+    expect(
+      loadEnv({ NODE_ENV: "production", SERVER_TIMING_ENABLED: "true" }).serverTimingEnabled,
+    ).toBe(true);
+  });
 });

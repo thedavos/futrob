@@ -3808,6 +3808,44 @@
         "description": "Service-only endpoint authenticated with the internal bearer secret; takes no actor. Always returns competitions in registration that are listed in Explore, newest first, optionally narrowed by name (`q`); the caller cannot change status or listing. Lets the web BFF serve the signed-out landing, which rate-limits callers by IP."
       }
     },
+    "/internal/diagnostics/performance": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Performance counters of this process",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceDiagnosticsResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "getPerformanceDiagnostics",
+        "tags": [
+          "meta"
+        ],
+        "summary": "Latency, statements and pool usage of the API process that answers",
+        "description": "Service-only, authenticated with the internal job secret (never the BFF secret). Percentiles per route template, connection pool counters and slow statements by operation name since the process started. Never returns SQL, parameters, requested paths or actors. Each replica reports only itself.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/internal/entry-invitations/links/{code}/public": {
       "get": {
         "parameters": [
@@ -45321,6 +45359,236 @@
             ],
             "additionalProperties": false
           }
+        ]
+      },
+      "PerformanceDiagnosticsResponse": {
+        "type": "object",
+        "properties": {
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "slowQueryThresholdMs": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "rate_limit"
+                  ]
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "totalCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "idleCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "waitingCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "acquisitions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "failedAcquisitions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "waitMs": {
+                  "type": "object",
+                  "properties": {
+                    "p50": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "p95": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "p50",
+                    "p95",
+                    "max"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "max",
+                "totalCount",
+                "idleCount",
+                "waitingCount",
+                "acquisitions",
+                "failedAcquisitions",
+                "waitMs"
+              ]
+            }
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string"
+                },
+                "route": {
+                  "type": "string"
+                },
+                "requests": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "serverErrors": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "samples": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "durationMs": {
+                  "type": "object",
+                  "properties": {
+                    "p50": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "p95": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "p50",
+                    "p95",
+                    "max"
+                  ]
+                },
+                "queries": {
+                  "type": "object",
+                  "properties": {
+                    "p50": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "p95": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "p50",
+                    "p95",
+                    "max"
+                  ]
+                },
+                "poolWaitMs": {
+                  "type": "object",
+                  "properties": {
+                    "p50": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "p95": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "p50",
+                    "p95",
+                    "max"
+                  ]
+                }
+              },
+              "required": [
+                "method",
+                "route",
+                "requests",
+                "serverErrors",
+                "samples",
+                "durationMs",
+                "queries",
+                "poolWaitMs"
+              ]
+            }
+          },
+          "slowQueries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pool": {
+                  "type": "string",
+                  "enum": [
+                    "product",
+                    "rate_limit"
+                  ]
+                },
+                "operation": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "maxMs": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "pool",
+                "operation",
+                "count",
+                "maxMs"
+              ]
+            }
+          }
+        },
+        "required": [
+          "startedAt",
+          "observedAt",
+          "slowQueryThresholdMs",
+          "pools",
+          "routes",
+          "slowQueries"
         ]
       },
       "PingResponse": {

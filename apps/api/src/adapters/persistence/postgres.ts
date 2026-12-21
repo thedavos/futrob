@@ -32,7 +32,10 @@ export type ProductPoolLimits = Readonly<{
   max: number;
   /** Longest a query waits for a pooled or newly opened connection before failing. */
   connectionTimeoutMillis: number;
-  /** Server-side timeout for a single SQL statement. */
+  /**
+   * Server-side timeout for a single SQL statement, lock waits included. Heavy rebuilds raise
+   * it for their own transaction (`createRebuildTransactionPort`).
+   */
   statementTimeoutMillis: number;
   /** How long an idle connection stays open before closing. */
   idleTimeoutMillis: number;
@@ -45,14 +48,18 @@ export type ProductPoolLimits = Readonly<{
 }>;
 
 /**
- * The idle-in-transaction bound is twice the statement timeout: a transaction may wait
+ * Interactive statement budget (#409): on a seeded 190-Encounter league no statement passed
+ * 100 ms and an approval held the competition lock about 0.1 s, so 10 s leaves room for a
+ * queue of approvals or a rebuild ahead in the same lock. `DB_STATEMENT_TIMEOUT_MS` changes it.
+ *
+ * The idle-in-transaction bound is over twice the statement timeout: a transaction may wait
  * for another pooled query (connection wait plus statement) between its own statements,
  * but provider HTTP calls run outside transactions.
  */
 export const DEFAULT_PRODUCT_POOL_LIMITS = {
   max: 15,
   connectionTimeoutMillis: 3_000,
-  statementTimeoutMillis: 15_000,
+  statementTimeoutMillis: 10_000,
   idleTimeoutMillis: 60_000,
   idleInTransactionTimeoutMillis: 30_000,
 } as const satisfies ProductPoolLimits;

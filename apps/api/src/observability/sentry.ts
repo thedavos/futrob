@@ -26,6 +26,7 @@ export function initSentry(env: { nodeEnv?: string }): void {
     nodeEnv: env.nodeEnv ?? process.env.NODE_ENV,
     environment: process.env.SENTRY_ENVIRONMENT,
     service: "api",
+    tracesSampleRate: process.env.SENTRY_TRACES_SAMPLE_RATE,
   });
   if (!options) return;
 

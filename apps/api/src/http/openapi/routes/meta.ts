@@ -1,6 +1,10 @@
 import { defineRoute } from "@/http/openapi/define-route.ts";
 import { z } from "zod";
-import { HealthResponse, PingResponse } from "@/http/openapi/components.ts";
+import {
+  HealthResponse,
+  PerformanceDiagnosticsResponse,
+  PingResponse,
+} from "@/http/openapi/components.ts";
 
 export const metaPingRoute = defineRoute({
   method: "get",
@@ -24,6 +28,22 @@ export const metaHealthRoute = defineRoute({
     description: "Current service and database health",
     schema: HealthResponse,
   },
+});
+
+export const getPerformanceDiagnosticsRoute = defineRoute({
+  method: "get",
+  path: "/internal/diagnostics/performance",
+  operationId: "getPerformanceDiagnostics",
+  tags: ["meta"],
+  summary: "Latency, statements and pool usage of the API process that answers",
+  description:
+    "Service-only, authenticated with the internal job secret (never the BFF secret). Percentiles per route template, connection pool counters and slow statements by operation name since the process started. Never returns SQL, parameters, requested paths or actors. Each replica reports only itself.",
+  success: {
+    status: 200,
+    description: "Performance counters of this process",
+    schema: PerformanceDiagnosticsResponse,
+  },
+  errors: [401, 503],
 });
 
 export const getOpenApiJsonRoute = defineRoute({

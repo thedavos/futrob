@@ -9,6 +9,7 @@ import type { LogFields } from "./types.ts";
 export const FUTROB_SENTRY_SERVICES = ["web", "auth", "api", "mobile"] as const;
 export type FutrobSentryService = (typeof FUTROB_SENTRY_SERVICES)[number];
 
+/** Share of requests traced when a service does not set its own rate. */
 export const SENTRY_TRACES_SAMPLE_RATE = 0.1;
 
 /**
@@ -109,7 +110,7 @@ export interface SentryInitConfig {
   readonly dsn: string;
   readonly environment: string;
   readonly service: FutrobSentryService;
-  readonly tracesSampleRate: typeof SENTRY_TRACES_SAMPLE_RATE;
+  readonly tracesSampleRate: number;
 }
 
 export interface SentryInitInput {
@@ -117,6 +118,8 @@ export interface SentryInitInput {
   readonly nodeEnv?: string | undefined;
   readonly environment?: string | undefined;
   readonly service: FutrobSentryService;
+  /** Raw `SENTRY_TRACES_SAMPLE_RATE` (0..1); absent or invalid keeps the default. */
+  readonly tracesSampleRate?: string | undefined;
 }
 
 export interface SentryHintLike {
@@ -158,6 +161,11 @@ export interface SentryTransactionLike extends SentryEventLike {
   contexts?: object;
 }
 
+function parseTracesSampleRate(raw: string | undefined): number {
+  const rate = Number(raw?.trim() || Number.NaN);
+  return rate >= 0 && rate <= 1 ? rate : SENTRY_TRACES_SAMPLE_RATE;
+}
+
 export function buildSentryInitConfig(input: SentryInitInput): SentryInitConfig | undefined {
   const dsn = input.dsn?.trim();
   if (!dsn || input.nodeEnv !== "production") return undefined;
@@ -165,7 +173,7 @@ export function buildSentryInitConfig(input: SentryInitInput): SentryInitConfig 
     dsn,
     environment: input.environment?.trim() || "production",
     service: input.service,
-    tracesSampleRate: SENTRY_TRACES_SAMPLE_RATE,
+    tracesSampleRate: parseTracesSampleRate(input.tracesSampleRate),
   };
 }
 

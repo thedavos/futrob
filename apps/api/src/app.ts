@@ -14,9 +14,11 @@ import { logCorrelatedError, type CorrelationLogger } from "@/context/request-co
 import type { AppModules } from "@/di/create-modules.ts";
 import { apiErrorResponse, openApiHttpExceptionResponse } from "@/http/errors.ts";
 import { conditionalGet } from "@/http/middleware/conditional-get.ts";
+import { createPerformanceMiddleware } from "@/http/middleware/performance.ts";
 import { createRequestCorrelationMiddleware } from "@/http/middleware/request-correlation.ts";
 import type { DirectRateLimitOptions } from "@/http/middleware/direct-rate-limit.ts";
 import { ACTOR_ID_HEADER, type BearerSessionVerifier } from "@/http/middleware/service-auth.ts";
+import { PerformanceRegistry } from "@/observability/performance/performance-registry.ts";
 import { captureUnexpectedError } from "@/observability/sentry.ts";
 import {
   registerGameDataClubRoutes,
@@ -31,7 +33,7 @@ import {
   registerEntryInvitationRoutes,
   registerPublicEntryInvitationRoutes,
 } from "@/http/routes/entry-invitations.ts";
-import { registerMetaRoutes } from "@/http/routes/meta.ts";
+import { registerMetaRoutes, registerPerformanceDiagnosticsRoutes } from "@/http/routes/meta.ts";
 import { registerSanctionRoutes } from "@/http/routes/sanctions.ts";
 import { registerActorPreferencesRoutes } from "@/http/routes/actor-preferences.ts";
 import {
@@ -80,6 +82,10 @@ export interface AppDeps {
   /** Origin of the web app, for absolute public media URLs (`WEB_BASE_URL`). */
   readonly webBaseUrl?: string;
   readonly resultGraphicsEnabled?: boolean;
+  /** Counters shared with the instrumented pools; without it the app counts only its requests. */
+  readonly performance?: PerformanceRegistry;
+  /** Adds the diagnostic `Server-Timing` header. Off unless the environment opts in. */
+  readonly serverTimingEnabled?: boolean;
 }
 
 const DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"] as const;
@@ -103,6 +109,7 @@ export const PRIVATE_STATISTICS_READ_PATHS = [
 /** Builds the Hono app. All `/api/v1` routes hang off a nested router. */
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
+  const registry = deps.performance ?? new PerformanceRegistry({ now: () => new Date() });
   const allowedOrigins = new Set(resolveCorsOrigins());
 
   // gzip/deflate negotiated from Accept-Encoding, with `Vary: Accept-Encoding`. Bodies under
@@ -123,6 +130,11 @@ export function createApp(deps: AppDeps): Hono {
       ],
       exposeHeaders: [REQUEST_ID_HEADER, "ETag"],
     }),
+  );
+  // Outside correlation, whose request log carries the measurements.
+  app.use(
+    "/api/v1/*",
+    createPerformanceMiddleware({ registry, serverTiming: deps.serverTimingEnabled ?? false }),
   );
   app.use("/api/v1/*", createRequestCorrelationMiddleware(deps.correlationLogger));
   app.use("/api/v1/*", authorizationRequestMemoMiddleware());
@@ -161,6 +173,7 @@ export function createApp(deps: AppDeps): Hono {
   const v1 = new Hono();
 
   registerMetaRoutes(v1, deps);
+  registerPerformanceDiagnosticsRoutes(v1, deps, registry);
   registerPublicPortalRoutes(v1, deps);
   registerPublicBillingRoutes(v1, deps);
   registerPublicEmailRoutes(v1, deps);
