@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { groupCases, minorAmount } from "./dispute-queue.ts";
 import { DisputeCenter } from "./dispute-center.tsx";
 
 import type { ReactNode } from "react";
@@ -73,6 +74,44 @@ afterEach(() => {
 });
 
 describe("plan admin page", () => {
+  it("prioritizes unanswered deadlines, including exactly 72 hours, independently of list order", () => {
+    const now = Date.parse("2026-12-18T12:00:00Z");
+    const base = {
+      provider: "stripe",
+      amount: 100,
+      currency: "USD",
+      reference: "r",
+      reason: "r",
+      recorded: "2026-12-17T12:00:00Z",
+      submitted: false,
+      status: "open",
+      deadline: "2026-12-21T12:00:00Z",
+    } as const;
+    const groups = groupCases(
+      [
+        { ...base, externalId: "edge" },
+        { ...base, externalId: "past", deadline: "2026-12-18T12:00:00Z" },
+        { ...base, externalId: "first", deadline: "2026-12-19T01:00:00Z" },
+        { ...base, externalId: "none", deadline: null },
+        { ...base, externalId: "sent", submitted: true },
+        { ...base, externalId: "won", status: "won" },
+        { ...base, externalId: "next", deadline: "2026-12-21T12:00:01Z" },
+      ],
+      now,
+    );
+    expect(groups.map((s) => [s.group, s.items.map((item) => item.externalId)])).toEqual([
+      ["soon", ["first", "edge"]],
+      ["later", ["next", "none"]],
+      ["overdue", ["past"]],
+      ["submitted", ["sent"]],
+      ["finished", ["won"]],
+    ]);
+  });
+  it("parses major amounts without rounding, truncation or ambiguous separators", () => {
+    expect(["29,00", "0.29", "3.1", "19"].map(minorAmount)).toEqual([2900, 29, 310, 1900]);
+    for (const bad of ["-1", "1e3", "1.999", "1,500.20", "", "9007199254740992"])
+      expect(minorAmount(bad)).toBeUndefined();
+  });
   it("requires explicit approval of the displayed evidence before a Stripe submission", async () => {
     const commands: string[] = [];
     vi.stubGlobal("fetch", async (_request: RequestInfo | URL, init?: RequestInit) => {
@@ -110,17 +149,29 @@ describe("plan admin page", () => {
     const user = userEvent.setup();
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <I18nProvider initialLocale="es">
+        <PresentationTestProvider initialLocale="es">
           <DisputeCenter />
-        </I18nProvider>
+        </PresentationTestProvider>
       </QueryClientProvider>,
     );
-    await user.click(await screen.findByRole("button", { name: "Ver expediente" }));
+    await user.click(await screen.findByRole("button", { name: "Registrar caso" }));
+    await user.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByText("Registro actualizado.")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: /Ver expediente.*dp_1/ }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Revisar envío" }));
     const button = await screen.findByRole("button", { name: "Enviar pruebas a Stripe" });
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(commands).not.toContain("submit");
     await user.click(screen.getByRole("checkbox", { name: /Revisé el expediente/ }));
-    await user.click(button);
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(commands).not.toContain("submit");
+    await user.click(screen.getByRole("button", { name: "Revisar envío" }));
+    expect(
+      screen.getByRole("button", { name: "Enviar pruebas a Stripe" }).hasAttribute("disabled"),
+    ).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /Revisé el expediente/ }));
+    await user.click(screen.getByRole("button", { name: "Enviar pruebas a Stripe" }));
     await waitFor(() => expect(commands).toContain("submit"));
     expect(await screen.findByText("Registro actualizado.")).toBeTruthy();
   });
