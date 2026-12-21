@@ -65,7 +65,7 @@ describe("RootErrorPage", () => {
   it("shows the failure, reports it, and retries the loader", async () => {
     renderBrokenLoader();
     expect(await screen.findByRole("alert")).toBeVisible();
-    expect(screen.getByText("Algo no ha ido bien")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "No pudimos cargar la página" })).toBeVisible();
     expect(captureUnexpectedError).toHaveBeenCalledTimes(1);
     const firstReport = captureUnexpectedError.mock.calls[0]?.[0];
     expect(firstReport).toBeInstanceOf(Error);
