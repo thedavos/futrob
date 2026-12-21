@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import userEvent from "@testing-library/user-event";
 import { cleanup, render, screen } from "@testing-library/react";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -14,6 +15,7 @@ import {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 const noop = () => undefined;
@@ -108,7 +110,39 @@ describe("Competition setup action bar", () => {
     expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
   });
 
-  it("saves the draft from the outline action", async () => {
+  it("keeps Continue visible and routes the compact menu to the correct commands", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 48rem)",
+      addEventListener: noop,
+      removeEventListener: noop,
+    }));
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onRegistration = vi.fn();
+    const onContinue = vi.fn();
+    renderBar(
+      props({
+        step: 4,
+        canGoBack: true,
+        onSave,
+        onContinue,
+        registration: { label: "Abrir inscripciones", onRegistration },
+      }),
+    );
+    const more = await screen.findByRole("button", { name: "Más acciones" });
+    await user.click(more);
+    await user.click(await screen.findByRole("menuitem", { name: "Guardar borrador" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onRegistration).not.toHaveBeenCalled();
+    await user.click(more);
+    await user.click(await screen.findByRole("menuitem", { name: "Abrir inscripciones" }));
+    expect(onRegistration).toHaveBeenCalledTimes(1);
+    expect(onContinue).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the draft without advancing to the next step", async () => {
     const onSave = vi.fn<() => void>();
     renderBar(props({ onSave }));
 

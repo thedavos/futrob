@@ -17,11 +17,12 @@ export const setupSkeleton = stylex.create({
   },
   description: {
     width: "min(24rem, 100%)",
-    height: "1.25rem",
+    height: "1rem",
+    marginBottom: "0.5rem",
   },
   stepper: {
     width: "100%",
-    marginBottom: "2.5rem",
+    marginBlock: "1.375rem",
   },
   stepperList: {
     display: "flex",
@@ -37,21 +38,22 @@ export const setupSkeleton = stylex.create({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: "0%",
-    flexDirection: "column",
+    flexDirection: "row",
+    justifyContent: "center",
     alignItems: "center",
     gap: "0.5rem",
   },
   stepperConnector: {
     position: "absolute",
-    left: "50%",
+    left: "85%",
     top: "0.875rem",
     height: 1,
-    width: "100%",
+    width: "30%",
     backgroundColor: colors.border,
   },
   stepperMarker: {
-    width: "1.75rem",
-    height: "1.75rem",
+    width: "1.5rem",
+    height: "1.5rem",
     flexShrink: 0,
     borderRadius: "var(--corner-full)",
   },
@@ -62,17 +64,6 @@ export const setupSkeleton = stylex.create({
     display: {
       default: null,
       [media.maxSm]: "none",
-    },
-  },
-  stepperSummary: {
-    width: "10rem",
-    maxWidth: "100%",
-    height: "0.75rem",
-    marginTop: "0.75rem",
-    marginInline: "auto",
-    display: {
-      default: "block",
-      [media.sm]: "none",
     },
   },
   heading: {
@@ -98,7 +89,8 @@ export const setupSkeleton = stylex.create({
   field: {
     display: "flex",
     width: "100%",
-    flexDirection: "column",
+    flexDirection: "row",
+    justifyContent: "center",
     gap: "0.5rem",
   },
   fieldLabel: {

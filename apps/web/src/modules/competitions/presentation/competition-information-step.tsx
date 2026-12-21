@@ -1,17 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import {
-  applyStyles,
-  Badge,
-  Card,
-  CardContent,
-  Field,
-  FieldError,
-  FieldLabel,
-  Input,
-  Separator,
-} from "@futrob/ui";
+import { applyStyles, Badge, Field, FieldError, FieldLabel, Input, Separator } from "@futrob/ui";
 import {
   competitionPlatformSchema,
   competitionRegionSchema,
@@ -73,6 +63,7 @@ export function InformationStep({
   const profileFields = profile
     ? {
         value: profile.value,
+        dense: true,
         onChange: changeProfile,
         disabled,
         idPrefix: "competition",
@@ -84,91 +75,79 @@ export function InformationStep({
 
   return (
     <div {...applyStyles(styles.columns)}>
-      <Card>
-        <CardContent className={styles.content}>
-          <section {...applyStyles(styles.section)}>
+      <section {...applyStyles(styles.section)}>
+        <div {...applyStyles(styles.subsection)}>
+          <StepHeading title={t("competitions.setup.info.title")} />
+          <Field>
+            <FieldLabel htmlFor="competition-name">{t("competitions.form.name")}</FieldLabel>
+            <Input
+              dense
+              disabled={disabled}
+              id="competition-name"
+              maxLength={120}
+              onChange={(event) => onChange({ name: event.target.value })}
+              value={form.name}
+            />
+          </Field>
+          <SelectField
+            disabled={disabled}
+            id="competition-platform"
+            items={platforms.map((value) => ({
+              value,
+              label: competitionPlatformLabel(value),
+            }))}
+            label={t("competitions.setup.info.platform")}
+            onChange={(value) => onChange({ platform: competitionPlatformSchema.parse(value) })}
+            value={form.platform}
+          />
+          <div {...applyStyles(styles.pair)}>
+            <SelectField
+              disabled={disabled}
+              id="competition-region"
+              items={competitionRegionOptions(t)}
+              label={t("competitions.setup.info.region")}
+              onChange={(value) => onChange({ region: competitionRegionSchema.parse(value) })}
+              value={form.region}
+            />
+            <SelectField
+              disabled={disabled}
+              id="competition-timezone"
+              items={competitionTimeZones}
+              label={t("competitions.form.timeZone")}
+              onChange={(value) => onChange({ timeZone: value })}
+              value={form.timeZone}
+            />
+          </div>
+        </div>
+        {profile && profileFields ? (
+          <>
+            <Separator />
+            <div {...applyStyles(styles.subsection)}>
+              <StepHeading title={t("competitions.setup.info.participants")} />
+              <CompetitionTeamCapacityFields {...profileFields} />
+            </div>
+            <Separator />
             <div {...applyStyles(styles.subsection)}>
               <StepHeading
-                copy={t("competitions.setup.info.copy")}
-                title={t("competitions.setup.info.title")}
+                badge={<Badge variant="outline">{t("competitions.setup.info.optional")}</Badge>}
+                title={t("competitions.setup.info.dates")}
               />
-              <Field>
-                <FieldLabel htmlFor="competition-name">{t("competitions.form.name")}</FieldLabel>
-                <Input
-                  disabled={disabled}
-                  id="competition-name"
-                  maxLength={120}
-                  onChange={(event) => onChange({ name: event.target.value })}
-                  value={form.name}
-                />
-              </Field>
-              <SelectField
-                disabled={disabled}
-                id="competition-platform"
-                items={platforms.map((value) => ({
-                  value,
-                  label: competitionPlatformLabel(value),
-                }))}
-                label={t("competitions.setup.info.platform")}
-                onChange={(value) => onChange({ platform: competitionPlatformSchema.parse(value) })}
-                value={form.platform}
-              />
-              <div {...applyStyles(styles.pair)}>
-                <SelectField
-                  disabled={disabled}
-                  id="competition-region"
-                  items={competitionRegionOptions(t)}
-                  label={t("competitions.setup.info.region")}
-                  onChange={(value) => onChange({ region: competitionRegionSchema.parse(value) })}
-                  value={form.region}
-                />
-                <SelectField
-                  disabled={disabled}
-                  id="competition-timezone"
-                  items={competitionTimeZones}
-                  label={t("competitions.form.timeZone")}
-                  onChange={(value) => onChange({ timeZone: value })}
-                  value={form.timeZone}
-                />
-              </div>
+              <CompetitionScheduleFields {...profileFields} />
             </div>
-            {profile && profileFields ? (
-              <>
-                <Separator />
-                <div {...applyStyles(styles.subsection)}>
-                  <StepHeading
-                    copy={t("competitions.setup.info.participantsCopy")}
-                    title={t("competitions.setup.info.participants")}
-                  />
-                  <CompetitionTeamCapacityFields {...profileFields} />
-                </div>
-                <Separator />
-                <div {...applyStyles(styles.subsection)}>
-                  <StepHeading
-                    badge={<Badge variant="outline">{t("competitions.setup.info.optional")}</Badge>}
-                    title={t("competitions.setup.info.dates")}
-                  />
-                  <CompetitionScheduleFields {...profileFields} />
-                </div>
-              </>
-            ) : null}
-          </section>
-        </CardContent>
-      </Card>
+          </>
+        ) : null}
+      </section>
+
       {profile ? (
-        <Card>
-          <CardContent className={styles.content}>
-            <CompetitionVisualIdentity
-              cover={profile.value.cover}
-              disabled={profile.coverDisabled}
-              error={errorFor("cover")}
-              name={form.name}
-              onChange={(cover) => changeProfile({ cover })}
-              platform={form.platform}
-              region={form.region}
-            />
-          </CardContent>
-        </Card>
+        <CompetitionVisualIdentity
+          cover={profile.value.cover}
+          disabled={profile.coverDisabled}
+          error={errorFor("cover")}
+          name={form.name}
+          onChange={(cover) => changeProfile({ cover })}
+          platform={form.platform}
+          region={form.region}
+        />
       ) : null}
     </div>
   );

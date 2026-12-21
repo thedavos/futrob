@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, within, userEvent } from "storybook/test";
 import { ActionBar, ActionBarEnd, ActionBarStart } from "@futrob/ui";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -96,6 +96,20 @@ export const LastStep: Story = {
   },
 };
 
+async function checkRegistration(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  if (canvasElement.ownerDocument.defaultView?.matchMedia("(width < 48rem)").matches) {
+    const more = await canvas.findByRole("button", { name: "Más acciones" });
+    await userEvent.click(more);
+    const menu = within(await within(canvasElement.ownerDocument.body).findByRole("menu"));
+    await expect(menu.getByRole("menuitem", { name: "Guardar borrador" })).toBeEnabled();
+    await expect(menu.getByRole("menuitem", { name: "Abrir inscripciones" })).toBeEnabled();
+    await userEvent.keyboard("{Escape}");
+  } else {
+    await expect(canvas.getByRole("button", { name: "Abrir inscripciones" })).toBeEnabled();
+  }
+}
+
 export const Participants: Story = {
   render: () => (
     <SetupBar
@@ -107,7 +121,7 @@ export const Participants: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "Abrir inscripciones" })).toBeEnabled();
+    await checkRegistration(canvasElement);
     await expect(canvas.getByRole("button", { name: "Continuar" })).toBeEnabled();
     await expect(canvas.queryByRole("button", { name: "Publicar competición" })).toBeNull();
   },
@@ -123,7 +137,7 @@ export const Review: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("button", { name: "Abrir inscripciones" })).toBeEnabled();
+    await checkRegistration(canvasElement);
     await expect(canvas.getByRole("button", { name: "Publicar competición" })).toBeDisabled();
     await expect(canvas.queryByRole("button", { name: "Continuar" })).toBeNull();
   },

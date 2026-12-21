@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
+import { useId, useState, type ReactNode } from "react";
 import { z } from "zod";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Card, CardContent, Separator } from "@futrob/ui";
+import { applyStyles, Separator } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type {
   CompetitionMatchRulesDto,
@@ -22,31 +23,15 @@ type Stage = {
   readonly rules: CompetitionMatchRulesDto;
 };
 
+import { styles as layout } from "./competition-setup-steps.styles.ts";
 const styles = stylex.create({
-  columns: {
-    display: "grid",
-    alignItems: "start",
-    gap: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 1.5fr) minmax(18rem, 0.85fr)",
-    },
-  },
-  cardBody: {
-    display: "grid",
-    gap: "1.5rem",
-    padding: {
-      default: "1.25rem",
-      [media.sm]: "2rem",
-    },
-  },
   subsection: {
     display: "grid",
-    gap: "1.5rem",
+    gap: "1rem",
   },
   stages: {
     display: "grid",
-    gap: "1.5rem",
+    gap: "1rem",
   },
   phaseTitle: {
     margin: 0,
@@ -56,18 +41,32 @@ const styles = stylex.create({
   },
   pair: {
     display: "grid",
-    gap: "1.25rem",
+    gap: "0.875rem",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
       [media.sm]: "repeat(2, minmax(0, 1fr))",
     },
   },
+  disclosure: {
+    display: "flex",
+    width: "100%",
+    minHeight: "2.75rem",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.5rem",
+    textAlign: "start",
+    backgroundColor: "transparent",
+    color: "inherit",
+    padding: 0,
+    borderWidth: 0,
+    cursor: "pointer",
+  },
+  toggleLabel: { fontSize: "1.125rem", fontWeight: 600 },
   triple: {
     display: "grid",
-    gap: "1.25rem",
+    gap: "0.875rem",
     gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(3, minmax(0, 1fr))",
+      default: "repeat(3,minmax(0,1fr))",
     },
   },
 });
@@ -103,118 +102,136 @@ export function RulesStep({
     stages.push({ key: "knockoutStage", label: knockoutLabel, rules: form.rules.knockoutStage });
   }
 
+  const [expanded, setExpanded] = useState(false);
+  const rescheduleId = useId();
+  const expiryInvalid = (rules: CompetitionMatchRulesDto) =>
+    !Number.isInteger(rules.rescheduleProposalExpiryHours) ||
+    rules.rescheduleProposalExpiryHours < 1 ||
+    rules.rescheduleProposalExpiryHours > 72;
+  const hasError = stages.some((stage) => expiryInvalid(stage.rules));
+  const showRescheduling = expanded || hasError;
+  const Caret = showRescheduling ? CaretUpIcon : CaretDownIcon;
   function updateStage(key: StageKey, next: CompetitionMatchRulesDto) {
     onChange({ ...form.rules, [key]: next });
   }
 
   return (
-    <div {...applyStyles(styles.columns)}>
-      <Card>
-        <CardContent className={styles.cardBody}>
-          <div {...applyStyles(styles.subsection)}>
-            <StepHeading
-              copy={t("competitions.setup.rules.scoringCopy")}
-              title={t("competitionRules.scoring.title")}
-            />
-            <StageBands stages={stages}>
-              {(stage) => (
-                <div {...applyStyles(styles.triple)}>
-                  <NumberField
-                    disabled={disabled}
-                    id={`${stage.key}-win`}
-                    label={t("competitionRules.scoring.win")}
-                    min={0}
-                    value={stage.rules.winPoints}
-                    onChange={(winPoints) =>
-                      updateStage(stage.key, { ...stage.rules, winPoints: winPoints ?? 0 })
-                    }
-                  />
-                  <NumberField
-                    disabled={disabled}
-                    id={`${stage.key}-draw`}
-                    label={t("competitionRules.scoring.draw")}
-                    min={0}
-                    value={stage.rules.drawPoints}
-                    onChange={(drawPoints) =>
-                      updateStage(stage.key, { ...stage.rules, drawPoints: drawPoints ?? 0 })
-                    }
-                  />
-                  <NumberField
-                    disabled={disabled}
-                    id={`${stage.key}-loss`}
-                    label={t("competitionRules.scoring.loss")}
-                    min={0}
-                    value={stage.rules.lossPoints}
-                    onChange={(lossPoints) =>
-                      updateStage(stage.key, { ...stage.rules, lossPoints: lossPoints ?? 0 })
-                    }
-                  />
-                </div>
-              )}
-            </StageBands>
-          </div>
-          <Separator />
-          <div {...applyStyles(styles.subsection)}>
-            <StepHeading
-              copy={t("competitions.setup.rules.encounterCopy")}
-              title={t("competitionRules.encounter.title")}
-            />
-            <StageBands stages={stages}>
-              {(stage) => (
-                <div {...applyStyles(styles.pair)}>
-                  <SelectField
-                    disabled={disabled}
-                    id={`${stage.key}-matches`}
-                    items={[
-                      { value: "1", label: matchesPerEncounterLabel(t, 1) },
-                      { value: "2", label: matchesPerEncounterLabel(t, 2) },
-                    ]}
-                    label={t("competitionRules.encounter.matches")}
-                    onChange={(value) => {
-                      const count = z.union([z.literal(1), z.literal(2)]).parse(Number(value));
-                      updateStage(stage.key, {
-                        ...stage.rules,
-                        officialMatchesPerEncounter: count,
-                        resolutionMode:
-                          count === 1 ? "independent_matches" : stage.rules.resolutionMode,
-                      });
-                    }}
-                    value={String(stage.rules.officialMatchesPerEncounter)}
-                  />
-                  <SelectField
-                    disabled={disabled || stage.rules.officialMatchesPerEncounter === 1}
-                    id={`${stage.key}-resolution`}
-                    items={[
-                      {
-                        value: "independent_matches",
-                        label: t("competitions.setup.rules.independent"),
-                      },
-                      {
-                        value: "aggregate_score",
-                        label: t("competitionRules.encounter.aggregate"),
-                      },
-                    ]}
-                    label={t("competitionRules.encounter.resolution")}
-                    onChange={(value) =>
-                      updateStage(stage.key, {
-                        ...stage.rules,
-                        resolutionMode: z
-                          .enum(["independent_matches", "aggregate_score"])
-                          .parse(value),
-                      })
-                    }
-                    value={stage.rules.resolutionMode}
-                  />
-                </div>
-              )}
-            </StageBands>
-          </div>
-          <Separator />
-          <div {...applyStyles(styles.subsection)}>
-            <StepHeading
-              copy={t("competitions.setup.rules.rescheduleCopy")}
-              title={t("competitionRules.reschedule.title")}
-            />
+    <div {...applyStyles(layout.columns)}>
+      <div {...applyStyles(layout.content)}>
+        <div {...applyStyles(styles.subsection)}>
+          <StepHeading
+            copy={t("competitions.setup.rules.scoringCopy")}
+            title={t("competitionRules.scoring.title")}
+          />
+          <StageBands stages={stages}>
+            {(stage) => (
+              <div {...applyStyles(styles.triple)}>
+                <NumberField
+                  disabled={disabled}
+                  id={`${stage.key}-win`}
+                  label={t("competitionRules.scoring.win")}
+                  min={0}
+                  value={stage.rules.winPoints}
+                  onChange={(winPoints) =>
+                    updateStage(stage.key, { ...stage.rules, winPoints: winPoints ?? 0 })
+                  }
+                />
+                <NumberField
+                  disabled={disabled}
+                  id={`${stage.key}-draw`}
+                  label={t("competitionRules.scoring.draw")}
+                  min={0}
+                  value={stage.rules.drawPoints}
+                  onChange={(drawPoints) =>
+                    updateStage(stage.key, { ...stage.rules, drawPoints: drawPoints ?? 0 })
+                  }
+                />
+                <NumberField
+                  disabled={disabled}
+                  id={`${stage.key}-loss`}
+                  label={t("competitionRules.scoring.loss")}
+                  min={0}
+                  value={stage.rules.lossPoints}
+                  onChange={(lossPoints) =>
+                    updateStage(stage.key, { ...stage.rules, lossPoints: lossPoints ?? 0 })
+                  }
+                />
+              </div>
+            )}
+          </StageBands>
+        </div>
+        <Separator />
+        <div {...applyStyles(styles.subsection)}>
+          <StepHeading
+            copy={t("competitions.setup.rules.encounterCopy")}
+            title={t("competitionRules.encounter.title")}
+          />
+          <StageBands stages={stages}>
+            {(stage) => (
+              <div {...applyStyles(styles.pair)}>
+                <SelectField
+                  disabled={disabled}
+                  id={`${stage.key}-matches`}
+                  items={[
+                    { value: "1", label: matchesPerEncounterLabel(t, 1) },
+                    { value: "2", label: matchesPerEncounterLabel(t, 2) },
+                  ]}
+                  label={t("competitionRules.encounter.matches")}
+                  onChange={(value) => {
+                    const count = z.union([z.literal(1), z.literal(2)]).parse(Number(value));
+                    updateStage(stage.key, {
+                      ...stage.rules,
+                      officialMatchesPerEncounter: count,
+                      resolutionMode:
+                        count === 1 ? "independent_matches" : stage.rules.resolutionMode,
+                    });
+                  }}
+                  value={String(stage.rules.officialMatchesPerEncounter)}
+                />
+                <SelectField
+                  disabled={disabled || stage.rules.officialMatchesPerEncounter === 1}
+                  id={`${stage.key}-resolution`}
+                  items={[
+                    {
+                      value: "independent_matches",
+                      label: t("competitions.setup.rules.independent"),
+                    },
+                    {
+                      value: "aggregate_score",
+                      label: t("competitionRules.encounter.aggregate"),
+                    },
+                  ]}
+                  label={t("competitionRules.encounter.resolution")}
+                  onChange={(value) =>
+                    updateStage(stage.key, {
+                      ...stage.rules,
+                      resolutionMode: z
+                        .enum(["independent_matches", "aggregate_score"])
+                        .parse(value),
+                    })
+                  }
+                  value={stage.rules.resolutionMode}
+                />
+              </div>
+            )}
+          </StageBands>
+        </div>
+        <Separator />
+        <div {...applyStyles(styles.subsection)}>
+          <button
+            type="button"
+            aria-expanded={showRescheduling}
+            aria-controls={rescheduleId}
+            disabled={hasError}
+            onClick={() => setExpanded(!expanded)}
+            {...applyStyles(styles.disclosure)}
+          >
+            <span {...applyStyles(styles.toggleLabel)}>
+              {t("competitionRules.reschedule.title")}
+            </span>
+            <Caret aria-hidden size={18} />
+          </button>
+          <div id={rescheduleId} hidden={!showRescheduling}>
             <StageBands stages={stages}>
               {(stage) => (
                 <>
@@ -261,18 +278,17 @@ export function RulesStep({
                     max={72}
                     value={stage.rules.rescheduleProposalExpiryHours}
                     error={
-                      !Number.isInteger(stage.rules.rescheduleProposalExpiryHours) ||
-                      stage.rules.rescheduleProposalExpiryHours < 1 ||
-                      stage.rules.rescheduleProposalExpiryHours > 72
+                      expiryInvalid(stage.rules)
                         ? t("competitions.reschedule.expiryInvalid")
                         : undefined
                     }
-                    onChange={(rescheduleProposalExpiryHours) =>
+                    onChange={(rescheduleProposalExpiryHours) => {
+                      setExpanded(true);
                       updateStage(stage.key, {
                         ...stage.rules,
                         rescheduleProposalExpiryHours: rescheduleProposalExpiryHours ?? 0,
-                      })
-                    }
+                      });
+                    }}
                   />
                   <RuleToggle
                     checked={stage.rules.rescheduleRequiresOpponentApproval}
@@ -299,29 +315,27 @@ export function RulesStep({
               )}
             </StageBands>
           </div>
-          <Separator />
-          <div {...applyStyles(styles.subsection)}>
-            <StepHeading
-              copy={t("competitions.setup.rules.rosterCopy")}
-              title={t("competitionRules.roster.title")}
+        </div>
+        <Separator />
+        <div {...applyStyles(styles.subsection)}>
+          <StepHeading
+            copy={t("competitions.setup.rules.rosterCopy")}
+            title={t("competitionRules.roster.title")}
+          />
+          <div {...applyStyles(styles.pair)}>
+            <NumberField
+              disabled={disabled}
+              label={t("competitionRules.roster.max")}
+              min={1}
+              value={form.rules.maxRosterSize}
+              onChange={(maxRosterSize) => onChange({ ...form.rules, maxRosterSize })}
             />
-            <div {...applyStyles(styles.pair)}>
-              <NumberField
-                disabled={disabled}
-                label={t("competitionRules.roster.max")}
-                min={1}
-                value={form.rules.maxRosterSize}
-                onChange={(maxRosterSize) => onChange({ ...form.rules, maxRosterSize })}
-              />
-            </div>
           </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className={styles.cardBody}>
-          <RulesSummary format={form.format} />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+      <aside {...applyStyles(layout.side)}>
+        <RulesSummary format={form.format} />
+      </aside>
     </div>
   );
 }

@@ -7,18 +7,18 @@ import {
   ChoiceGroup,
   ChoiceGroupItem,
   Field,
-  FieldDescription,
   FieldLabel,
+  FieldError,
   Input,
   typography,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
-import { InfoIcon } from "@phosphor-icons/react";
+
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { parseExpectedTeams } from "./competition-format-estimate.ts";
 import { SelectField } from "./competition-setup-fields.tsx";
 import {
-  encounterResolutionCaption,
   matchesPerEncounterLabel,
   roundRobinNotice,
   seriesNotice,
@@ -28,22 +28,24 @@ import {
 
 const styles = stylex.create({
   phaseTitle: { margin: 0, fontSize: "1rem", lineHeight: "1.5rem", fontWeight: 600 },
-  phases: { display: "grid", gap: "1.5rem" },
-  phase: { display: "grid", gap: "1rem" },
+  phases: { display: "grid", gap: "0.75rem" },
+  phase: { display: "grid", gap: "0.75rem" },
   controls: {
+    alignItems: "end",
     display: "grid",
-    gap: "1rem",
+    gap: "0.75rem",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
       [media.md]: "repeat(3, minmax(0, 1fr))",
     },
   },
   controlsWithoutLegs: {
+    alignItems: "end",
     display: "grid",
-    gap: "1rem",
+    gap: "0.75rem",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.md]: "repeat(2, minmax(0, 1fr))",
+      "@container (min-width: 16.5rem)": "repeat(2, minmax(0, 1fr))",
     },
   },
   legs: {
@@ -57,7 +59,7 @@ const styles = stylex.create({
     borderColor: colors.border,
   },
   segment: {
-    minHeight: "var(--control-height)",
+    minHeight: { default: "2.75rem", [media.md]: "2.25rem" },
     flexGrow: 1,
     flexBasis: "0%",
     borderWidth: 0,
@@ -74,15 +76,8 @@ const styles = stylex.create({
     },
     boxShadow: "none",
   },
-  note: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "0.75rem",
-    borderRadius: "var(--corner-lg)",
-    backgroundColor: colors.muted,
-    padding: "0.75rem 1rem",
-  },
-  caption: { color: colors.mutedForeground },
+  note: { color: colors.mutedForeground, margin: 0 },
+  band: { display: "grid", gap: "0.5rem" },
 });
 
 export function FormatStructure({
@@ -210,16 +205,19 @@ function StructureBand({
   readonly onMatches: (count: 1 | 2) => void;
 }) {
   const { t } = useI18n();
-  const note = applyStyles(styles.note);
+  const note = applyStyles(typography.caption, styles.note);
+  const invalidEstimate = Boolean(expectedTeams && parseExpectedTeams(expectedTeams) === null);
   return (
-    <>
+    <div {...applyStyles(styles.band)}>
       <div {...applyStyles(showLegs ? styles.controls : styles.controlsWithoutLegs)}>
         {showExpectedTeams ? (
-          <Field>
+          <Field invalid={invalidEstimate}>
             <FieldLabel htmlFor="expected-teams">
               {t("competitions.setup.format.expectedTeams")}
             </FieldLabel>
             <Input
+              dense
+              max={256}
               disabled={disabled}
               id="expected-teams"
               inputMode="numeric"
@@ -228,7 +226,9 @@ function StructureBand({
               type="number"
               value={expectedTeams}
             />
-            <FieldDescription>{t("competitions.setup.format.expectedTeams.help")}</FieldDescription>
+            {invalidEstimate ? (
+              <FieldError match>{t("competitions.setup.estimate.invalid")}</FieldError>
+            ) : null}
           </Field>
         ) : null}
         {showLegs ? (
@@ -252,31 +252,19 @@ function StructureBand({
             </ChoiceGroup>
           </Field>
         ) : null}
-        <div style={{ display: "grid", gap: "0.5rem" }}>
-          <SelectField
-            disabled={disabled}
-            id={`matches-${showLegs ? "regular" : "knockout"}-${showExpectedTeams}`}
-            items={[
-              { value: "1", label: matchesPerEncounterLabel(t, 1) },
-              { value: "2", label: matchesPerEncounterLabel(t, 2) },
-            ]}
-            label={t("competitions.setup.format.matchesPerEncounter")}
-            onChange={(value) => onMatches(value === "2" ? 2 : 1)}
-            value={String(matches)}
-          />
-          <p {...applyStyles(typography.caption, styles.caption)}>
-            {encounterResolutionCaption(t, matches)}
-          </p>
-        </div>
-      </div>
-      <p {...note}>
-        <InfoIcon
-          aria-hidden
-          size={20}
-          style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
+        <SelectField
+          disabled={disabled}
+          id={`matches-${showLegs ? "regular" : "knockout"}-${showExpectedTeams}`}
+          items={[
+            { value: "1", label: matchesPerEncounterLabel(t, 1) },
+            { value: "2", label: matchesPerEncounterLabel(t, 2) },
+          ]}
+          label={t("competitionRules.encounter.matches")}
+          onChange={(value) => onMatches(value === "2" ? 2 : 1)}
+          value={String(matches)}
         />
-        {notice}
-      </p>
-    </>
+      </div>
+      <p {...note}>{notice}</p>
+    </div>
   );
 }

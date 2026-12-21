@@ -5,28 +5,20 @@ import * as stylex from "@stylexjs/stylex";
 import type { CompetitionEntryDto, CompetitionEntryStatusDto } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
   Button,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   typography,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
-import { PlusIcon } from "@phosphor-icons/react";
-import squadUrl from "@/assets/illustration-squad.webp";
+import { UsersThreeIcon, PlusIcon } from "@phosphor-icons/react";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { InviteTeamAction } from "./entry-invitations/use-competition-entry-invitations.tsx";
-
-const ENTRY_STATUS_BADGES = {
-  approved: "neutral",
-  pending: "warning",
-  rejected: "destructive",
-} as const;
 
 const styles = stylex.create({
   factLabel: {
@@ -55,11 +47,6 @@ const styles = stylex.create({
       [media.md]: "minmax(0, 1.4fr) minmax(0, 1fr) auto auto",
     },
   },
-  illustration: {
-    width: "8rem",
-    height: "8rem",
-    objectFit: "contain",
-  },
   inviteAction: {
     display: "grid",
     justifyItems: {
@@ -80,6 +67,7 @@ export function InviteTeamButton({ invite }: { readonly invite: InviteTeamAction
   return (
     <div {...applyStyles(styles.inviteAction)}>
       <Button
+        dense
         aria-describedby={invite.disabledReason ? reasonId : undefined}
         disabled={invite.disabledReason !== null}
         onClick={invite.onOpen}
@@ -101,10 +89,7 @@ export function ParticipantsEmpty({ invite }: { readonly invite: InviteTeamActio
   const { t } = useI18n();
   const titleId = useId();
   return (
-    <EmptyState aria-labelledby={titleId}>
-      <EmptyStateIcon>
-        <img alt="" data-outline="none" src={squadUrl} {...applyStyles(styles.illustration)} />
-      </EmptyStateIcon>
+    <EmptyState visual={UsersThreeIcon} aria-labelledby={titleId}>
       <EmptyStateCopy>
         <EmptyStateTitle id={titleId}>
           {t("competitions.setup.participants.empty.title")}
@@ -152,6 +137,7 @@ export function ParticipantRow({
       <EntryStatusBadge status={entry.status} />
       {entry.status === "approved" ? (
         <Button
+          dense
           aria-busy={removing || undefined}
           disabled={disabled}
           onClick={() => void onRemove(entry.id)}
@@ -169,8 +155,11 @@ export function ParticipantRow({
 function EntryStatusBadge({ status }: { readonly status: CompetitionEntryStatusDto }) {
   const { t } = useI18n();
   return (
-    <Badge data-entry-status={status} variant={ENTRY_STATUS_BADGES[status]}>
-      {t(`competitions.setup.participants.status.${status}`)}
-    </Badge>
+    <StatusBadge
+      appearance="inline"
+      domain="entry"
+      status={status}
+      label={t(`competitions.setup.participants.status.${status}`)}
+    />
   );
 }

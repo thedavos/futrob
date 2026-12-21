@@ -26,7 +26,7 @@ import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 const styles = stylex.create({
   frame: {
     minHeight: "100svh",
-    maxWidth: "48rem",
+    maxWidth: "65rem",
     backgroundColor: colors.background,
     paddingInline: "1.5rem",
     paddingBlock: "1.5rem",
@@ -112,16 +112,51 @@ async function fillIdentity(canvasElement: HTMLElement) {
   await userEvent.click(canvas.getByRole("radio", { name: /PlayStation/ }));
   await userEvent.click(canvas.getByRole("combobox", { name: "Región deportiva" }));
   await userEvent.click(await body.findByRole("option", { name: "Sudamérica" }));
-  await userEvent.click(canvas.getByRole("combobox", { name: "Formato" }));
+  await userEvent.click(canvas.getByRole("combobox", { name: "Formato inicial" }));
   await userEvent.click(await body.findByRole("option", { name: "Eliminación directa" }));
 }
+
+export const LivePreview: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await fillIdentity(canvasElement);
+    const preview = canvas.getByRole("region", { name: "Vista previa" });
+    await expect(preview).toHaveTextContent("Copa Story");
+    await expect(preview).toHaveTextContent("Eliminación directa");
+    await userEvent.click(canvas.getByRole("button", { name: "Comparar formatos" }));
+    const dialog = within(await body.findByRole("dialog", { name: "Elige el formato inicial" }));
+    await expect(dialog.getAllByRole("button", { pressed: false })).toHaveLength(4);
+    await userEvent.click(dialog.getByRole("button", { name: /Grupos \+ eliminación/ }));
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    await expect(canvas.getByRole("combobox", { name: "Formato inicial" })).toHaveTextContent(
+      "Grupos + eliminación",
+    );
+    await expect(preview).toHaveTextContent("Grupos + eliminación");
+    await userEvent.click(canvas.getByRole("button", { name: "Ver todas las ilustraciones" }));
+    await userEvent.click(canvas.getByRole("radio", { name: "Relámpago" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ver menos" }));
+    await expect(canvas.getByRole("radio", { name: "Relámpago" })).toBeChecked();
+    await userEvent.click(canvas.getByRole("button", { name: /Fechas/ }));
+    await userEvent.type(canvas.getByLabelText("Fecha de inicio"), "2027-02-10");
+    await userEvent.click(canvas.getByRole("button", { name: /Fechas/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Crear borrador" }));
+    await expect(await canvas.findByText("Configuración creada")).toBeVisible();
+    await expect(competitionsStoryRequests().lastCreateInput).toMatchObject({
+      format: "groups-knockout",
+      name: "Copa Story",
+      cover: { kind: "preset", preset: "lightning" },
+      schedule: { startsOn: "2027-02-10", endsOn: null },
+    });
+  },
+};
 
 export const DefaultCover: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await fillIdentity(canvasElement);
     await expect(canvas.getByRole("radio", { name: "Copa" })).toBeChecked();
-    await userEvent.click(canvas.getByRole("button", { name: "Crear competición" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Crear borrador" }));
     await expect(await canvas.findByText("Configuración creada")).toBeVisible();
     await expect(competitionsStoryRequests().lastCreateInput).toMatchObject({
       name: "Copa Story",
@@ -149,7 +184,7 @@ export const UploadedCover: Story = {
     await expect(await canvas.findByAltText("Vista previa de la portada")).toBeVisible();
     await expect(canvas.getByRole("radio", { name: "Liga" })).not.toBeChecked();
 
-    await userEvent.click(canvas.getByRole("button", { name: "Crear competición" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Crear borrador" }));
     await expect(await canvas.findByText("Configuración creada")).toBeVisible();
     const { lastCreateInput, uploadedCovers } = competitionsStoryRequests();
     await expect(uploadedCovers).toHaveLength(1);
@@ -177,6 +212,23 @@ export const RemoveUploadedCover: Story = {
   },
 };
 
+export const InvalidDates: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fillIdentity(canvasElement);
+    const dates = () => canvas.getByRole("button", { name: /Fechas/ });
+    await userEvent.click(dates());
+    await userEvent.type(canvas.getByLabelText("Fecha de fin"), "2027-01-01");
+    await userEvent.type(canvas.getByLabelText("Fecha de inicio"), "2027-01-02");
+    await userEvent.click(dates());
+    await userEvent.click(canvas.getByRole("button", { name: "Crear borrador" }));
+    await expect(await canvas.findByText(/Elige una fecha de fin/)).toBeVisible();
+    await expect(dates()).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByLabelText("Fecha de fin")).toHaveFocus();
+    await expect(canvas.getByLabelText("Fecha de fin")).toHaveAttribute("aria-invalid", "true");
+  },
+};
+
 export const InvalidTeamRange: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -184,7 +236,7 @@ export const InvalidTeamRange: Story = {
     await userEvent.clear(canvas.getByLabelText("Mínimo de equipos"));
     await userEvent.type(canvas.getByLabelText("Mínimo de equipos"), "8");
     await userEvent.type(canvas.getByLabelText("Máximo de equipos"), "4");
-    await userEvent.click(canvas.getByRole("button", { name: "Crear competición" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Crear borrador" }));
     await expect(
       await canvas.findByText("El máximo debe ser igual o mayor que el mínimo."),
     ).toBeVisible();
@@ -200,7 +252,7 @@ export const OrganizationTimeZoneFailed: Story = {
       await canvas.findByText(/No pudimos cargar la zona horaria de la organización/),
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Crear competición" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "Crear borrador" })).toBeDisabled();
   },
 };
 

@@ -1,42 +1,64 @@
 "use client";
 
-import { useId, useRef, type ReactNode } from "react";
+import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
+import { useId, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import type { CompetitionCoverPresetDto } from "@futrob/api-contracts";
+
 import {
   applyStyles,
-  Button,
-  ChoiceGroup,
-  ChoiceGroupIndicator,
-  ChoiceGroupItem,
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
   Input,
   typography,
-  useObjectUrl,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { UploadSimpleIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CaretDownIcon } from "@phosphor-icons/react";
+import { competitionScheduleLabel } from "./competition-labels.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import {
-  COMPETITION_COVER_ASSETS,
-  COMPETITION_COVER_PICKER_ORDER,
-  competitionCoverSrc,
-} from "@/modules/competitions/presentation/competition-cover-assets.ts";
 import type {
   CompetitionProfileFieldError,
   CompetitionProfileFieldsValue,
-  CoverSelection,
 } from "@/modules/competitions/presentation/competition-profile-fields-value.ts";
 
 const styles = stylex.create({
-  stack: {
+  stack: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: "1rem" },
+  compactPair: { gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: "0.75rem", minWidth: 0 },
+  field: { minWidth: 0, gap: "0.4375rem" },
+  dates: {
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    paddingTop: "0.625rem",
     display: "grid",
-    gap: "2rem",
+    gap: "0.625rem",
   },
+  toggle: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+    color: colors.foreground,
+    backgroundColor: "transparent",
+    cursor: "pointer",
+    borderWidth: 0,
+    padding: 0,
+    minHeight: {
+      default: "var(--control-height-touch)",
+      [media.md]: "var(--control-height-dense)",
+    },
+    textAlign: "start",
+    fontWeight: 550,
+    fontSize: "var(--text-sm)",
+  },
+  summary: {
+    color: colors.mutedForeground,
+    marginInlineStart: "auto",
+    fontWeight: 450,
+    textAlign: "end",
+  },
+  rotated: { transform: "rotate(180deg)" },
   pair: {
     display: "grid",
     gap: {
@@ -48,84 +70,14 @@ const styles = stylex.create({
       [media.sm]: "repeat(2, minmax(0, 1fr))",
     },
   },
-  fieldset: {
-    display: "grid",
-    gap: "0.75rem",
-    margin: 0,
-    borderWidth: 0,
-    padding: 0,
-    minWidth: 0,
-  },
-  presets: {
-    gridTemplateColumns: {
-      default: "repeat(3, minmax(0, 1fr))",
-      [media.sm]: "repeat(5, minmax(0, 1fr))",
-    },
-    gap: "0.5rem",
-  },
-  presetImage: {
-    width: "100%",
-    maxWidth: "6rem",
-    // The width/height attributes only reserve the ratio; the tile sets the size.
-    height: "auto",
-    aspectRatio: "1",
-    objectFit: "contain",
-  },
-
-  presetIndicator: {
-    top: "0.375rem",
-    right: "0.375rem",
-    width: "1.25rem",
-    height: "1.25rem",
-  },
-  upload: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "1rem",
-  },
-  preview: {
-    width: "5rem",
-    height: "5rem",
-    flexShrink: 0,
-    borderRadius: "var(--corner-lg)",
-    objectFit: "cover",
-    backgroundColor: colors.muted,
-  },
-  previewCopy: {
-    display: "grid",
-    gap: "0.25rem",
-    minWidth: 0,
-    flexGrow: 1,
-  },
-  previewName: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  hiddenInput: {
-    display: "none",
-  },
 });
-
-/** Inline so it outranks the tile's own StyleX row layout and its right-side check padding. */
-const PRESET_TILE = {
-  flexDirection: "column",
-  alignItems: "center",
-  justifyContent: "center",
-  minWidth: 0,
-  minHeight: 0,
-  padding: "0.5rem",
-  borderRadius: "var(--corner-lg)",
-} as const satisfies React.CSSProperties;
-
 export function CompetitionProfileFields({
   value,
   onChange,
   fieldError,
   onClearFieldError,
   disabled = false,
-  coverDisabled = disabled,
+
   idPrefix = "competition",
 }: {
   readonly value: CompetitionProfileFieldsValue;
@@ -133,12 +85,17 @@ export function CompetitionProfileFields({
   readonly fieldError: CompetitionProfileFieldError | null;
   readonly onClearFieldError?: () => void;
   readonly disabled?: boolean;
-  readonly coverDisabled?: boolean;
   readonly idPrefix?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const errorId = useId();
+  const datesId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const dateError = fieldError?.field === "start-date" || fieldError?.field === "end-date";
+  const showDates = expanded || dateError;
+  const reversed = value.startsOn && value.endsOn && value.startsOn > value.endsOn;
   function change(patch: Partial<CompetitionProfileFieldsValue>) {
+    if (patch.startsOn !== undefined || patch.endsOn !== undefined) setExpanded(true);
     onChange(patch);
     onClearFieldError?.();
   }
@@ -156,6 +113,7 @@ export function CompetitionProfileFields({
   return (
     <div {...applyStyles(styles.stack)}>
       <CompetitionTeamCapacityFields
+        dense
         disabled={disabled}
         errorFor={errorFor}
         fieldError={fieldError}
@@ -164,27 +122,53 @@ export function CompetitionProfileFields({
         onChange={change}
         value={value}
       />
-      <CompetitionScheduleFields
-        disabled={disabled}
-        errorFor={errorFor}
-        fieldError={fieldError}
-        idPrefix={idPrefix}
-        invalidProps={invalidProps}
-        onChange={change}
-        value={value}
-      />
-      <CompetitionCoverPicker
-        disabled={coverDisabled}
-        error={errorFor("cover")}
-        idPrefix={idPrefix}
-        onChange={(cover) => change({ cover })}
-        value={value.cover}
-      />
+      <div {...applyStyles(styles.dates)}>
+        <button
+          type="button"
+          aria-expanded={showDates}
+          aria-controls={datesId}
+          onClick={() => {
+            if (dateError) onClearFieldError?.();
+            setExpanded(!showDates);
+          }}
+          {...applyStyles(styles.toggle)}
+        >
+          <CalendarBlankIcon aria-hidden="true" size={17} />
+          {t("competitions.setup.info.dates")}
+          <span {...applyStyles(typography.caption, styles.summary)}>
+            {reversed
+              ? null
+              : (competitionScheduleLabel(
+                  { startsOn: value.startsOn || null, endsOn: value.endsOn || null },
+                  locale,
+                  t,
+                ) ?? t("competitions.create.optional"))}
+          </span>
+          <CaretDownIcon
+            size={15}
+            aria-hidden="true"
+            {...applyStyles(showDates && styles.rotated)}
+          />
+        </button>
+        <div id={datesId} hidden={!showDates}>
+          <CompetitionScheduleFields
+            dense
+            disabled={disabled}
+            errorFor={errorFor}
+            fieldError={fieldError}
+            idPrefix={idPrefix}
+            invalidProps={invalidProps}
+            onChange={change}
+            value={value}
+          />
+        </div>
+      </div>
     </div>
   );
 }
 
 type ProfileFieldHelpers = {
+  readonly dense?: boolean;
   readonly value: CompetitionProfileFieldsValue;
   readonly onChange: (patch: Partial<CompetitionProfileFieldsValue>) => void;
   readonly disabled: boolean;
@@ -200,6 +184,7 @@ type ProfileFieldHelpers = {
 export function CompetitionTeamCapacityFields({
   value,
   onChange,
+  dense = false,
   disabled,
   idPrefix,
   fieldError,
@@ -208,10 +193,14 @@ export function CompetitionTeamCapacityFields({
 }: ProfileFieldHelpers) {
   const { t } = useI18n();
   return (
-    <div {...applyStyles(styles.pair)}>
-      <Field invalid={fieldError?.field === "min-teams"}>
+    <div {...applyStyles(styles.pair, dense && styles.compactPair)}>
+      <Field
+        className={dense ? styles.field : undefined}
+        invalid={fieldError?.field === "min-teams"}
+      >
         <FieldLabel htmlFor={`${idPrefix}-min-teams`}>{t("competitions.form.minTeams")}</FieldLabel>
         <Input
+          dense={dense}
           {...invalidProps("min-teams")}
           disabled={disabled}
           id={`${idPrefix}-min-teams`}
@@ -222,12 +211,16 @@ export function CompetitionTeamCapacityFields({
           type="number"
           value={value.minTeams}
         />
-        <FieldDescription>{t("competitions.form.minTeams.help")}</FieldDescription>
+        {!dense && <FieldDescription>{t("competitions.form.minTeams.help")}</FieldDescription>}
         {errorFor("min-teams")}
       </Field>
-      <Field invalid={fieldError?.field === "max-teams"}>
+      <Field
+        className={dense ? styles.field : undefined}
+        invalid={fieldError?.field === "max-teams"}
+      >
         <FieldLabel htmlFor={`${idPrefix}-max-teams`}>{t("competitions.form.maxTeams")}</FieldLabel>
         <Input
+          dense={dense}
           {...invalidProps("max-teams")}
           disabled={disabled}
           id={`${idPrefix}-max-teams`}
@@ -239,7 +232,7 @@ export function CompetitionTeamCapacityFields({
           type="number"
           value={value.maxTeams}
         />
-        <FieldDescription>{t("competitions.form.maxTeams.help")}</FieldDescription>
+        {!dense && <FieldDescription>{t("competitions.form.maxTeams.help")}</FieldDescription>}
         {errorFor("max-teams")}
       </Field>
     </div>
@@ -249,6 +242,7 @@ export function CompetitionTeamCapacityFields({
 export function CompetitionScheduleFields({
   value,
   onChange,
+  dense = false,
   disabled,
   idPrefix,
   fieldError,
@@ -257,143 +251,46 @@ export function CompetitionScheduleFields({
 }: ProfileFieldHelpers) {
   const { t } = useI18n();
   return (
-    <div {...applyStyles(styles.pair)}>
-      <Field invalid={fieldError?.field === "start-date"}>
+    <div {...applyStyles(styles.pair, dense && styles.compactPair)}>
+      <Field
+        className={dense ? styles.field : undefined}
+        invalid={fieldError?.field === "start-date"}
+      >
         <FieldLabel htmlFor={`${idPrefix}-starts-on`}>{t("competitions.form.startsOn")}</FieldLabel>
-        <Input
+        <DateField
+          label={t("competitions.form.startsOn")}
+          dense={dense}
           {...invalidProps("start-date")}
           disabled={disabled}
           id={`${idPrefix}-starts-on`}
-          onChange={(event) => onChange({ startsOn: event.target.value })}
+          onValueChange={(next) => onChange({ startsOn: next })}
           type="date"
           value={value.startsOn}
         />
-        <FieldDescription>{t("competitions.form.optional")}</FieldDescription>
+        {!dense && <FieldDescription>{t("competitions.form.optional")}</FieldDescription>}
         {errorFor("start-date")}
       </Field>
-      <Field invalid={fieldError?.field === "end-date"}>
+      <Field
+        className={dense ? styles.field : undefined}
+        invalid={fieldError?.field === "end-date"}
+      >
         <FieldLabel htmlFor={`${idPrefix}-ends-on`}>{t("competitions.form.endsOn")}</FieldLabel>
-        <Input
+        {/* In the collapsible form, let the submit handler reveal an invalid date before focusing it. */}
+        <DateField
+          label={t("competitions.form.endsOn")}
+          dense={dense}
           {...invalidProps("end-date")}
           disabled={disabled}
           id={`${idPrefix}-ends-on`}
-          min={value.startsOn || undefined}
-          onChange={(event) => onChange({ endsOn: event.target.value })}
+          min={dense ? undefined : value.startsOn || undefined}
+          earliestDay={value.startsOn || undefined}
+          onValueChange={(next) => onChange({ endsOn: next })}
           type="date"
           value={value.endsOn}
         />
-        <FieldDescription>{t("competitions.form.optional")}</FieldDescription>
+        {!dense && <FieldDescription>{t("competitions.form.optional")}</FieldDescription>}
         {errorFor("end-date")}
       </Field>
     </div>
   );
-}
-
-export function CompetitionCoverPicker({
-  value,
-  onChange,
-  disabled = false,
-  error = null,
-  idPrefix = "competition",
-}: {
-  readonly value: CoverSelection;
-  readonly onChange: (cover: CoverSelection) => void;
-  readonly disabled?: boolean;
-  readonly error?: React.ReactNode;
-  readonly idPrefix?: string;
-}) {
-  const { t } = useI18n();
-  const legendId = useId();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const previewSrc = useCoverPreview(value);
-  const indicator = applyStyles(styles.presetIndicator);
-  const presets = applyStyles(styles.presets);
-
-  return (
-    <fieldset {...applyStyles(styles.fieldset)}>
-      <legend id={legendId} {...applyStyles(typography.label)}>
-        {t("competitions.form.cover")}
-      </legend>
-      <p {...applyStyles(typography.caption)}>{t("competitions.form.cover.help")}</p>
-      <ChoiceGroup<CompetitionCoverPresetDto | null>
-        aria-labelledby={legendId}
-        className={presets.className}
-        disabled={disabled}
-        onValueChange={(preset) => {
-          if (preset) onChange({ kind: "preset", preset });
-        }}
-        style={presets.style}
-        value={value.kind === "preset" ? value.preset : null}
-      >
-        {COMPETITION_COVER_PICKER_ORDER.map((preset) => (
-          <ChoiceGroupItem key={preset} style={PRESET_TILE} value={preset}>
-            <img
-              alt={t(COMPETITION_COVER_ASSETS[preset].labelKey)}
-              data-outline="none"
-              decoding="async"
-              height={512}
-              loading="lazy"
-              {...applyStyles(styles.presetImage)}
-              src={COMPETITION_COVER_ASSETS[preset].src}
-              width={512}
-            />
-            <ChoiceGroupIndicator className={indicator.className} style={indicator.style} />
-          </ChoiceGroupItem>
-        ))}
-      </ChoiceGroup>
-      <div {...applyStyles(styles.upload)}>
-        {previewSrc ? (
-          <>
-            <img
-              alt={t("competitions.form.cover.previewAlt")}
-              src={previewSrc}
-              {...applyStyles(styles.preview)}
-            />
-            <div {...applyStyles(styles.previewCopy)}>
-              <span {...applyStyles(typography.body, styles.previewName)}>
-                {value.kind === "file" ? value.file.name : t("competitions.form.cover.uploaded")}
-              </span>
-              <span {...applyStyles(typography.caption)}>
-                {t("competitions.form.cover.fileHint")}
-              </span>
-            </div>
-            <Button
-              disabled={disabled}
-              onClick={() => onChange({ kind: "preset", preset: "cup" })}
-              variant="outline"
-            >
-              {t("competitions.form.cover.remove")}
-            </Button>
-          </>
-        ) : (
-          <Button disabled={disabled} onClick={() => fileRef.current?.click()} variant="outline">
-            <UploadSimpleIcon aria-hidden />
-            {t("competitions.form.cover.upload")}
-          </Button>
-        )}
-        <input
-          accept="image/png,image/jpeg,image/webp"
-          aria-label={t("competitions.form.cover.uploadLabel")}
-          id={`${idPrefix}-cover-file`}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) onChange({ kind: "file", file });
-            event.target.value = "";
-          }}
-          ref={fileRef}
-          type="file"
-          {...applyStyles(styles.hiddenInput)}
-        />
-      </div>
-      {error}
-    </fieldset>
-  );
-}
-
-function useCoverPreview(value: CoverSelection): string | null {
-  const file = value.kind === "file" ? value.file : null;
-  const objectUrl = useObjectUrl(file);
-  if (value.kind === "file") return objectUrl;
-  if (value.kind === "upload") return competitionCoverSrc(value);
-  return null;
 }

@@ -1,3 +1,4 @@
+import type { CoverSelection } from "./competition-profile-fields-value.ts";
 import type { CompetitionCoverDto, CompetitionCoverPresetDto } from "@futrob/api-contracts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import trophyAmistososUrl from "@/assets/trophy-amistosos.webp";
@@ -43,4 +44,13 @@ export function competitionCoverSrc(cover: CompetitionCoverDto): string {
   return cover.kind === "preset"
     ? COMPETITION_COVER_ASSETS[cover.preset].src
     : `/media/${cover.key}`;
+}
+
+export function collapsedPresets(
+  cover: CoverSelection,
+  count: number,
+): readonly CompetitionCoverPresetDto[] {
+  const first = COMPETITION_COVER_PICKER_ORDER.slice(0, count);
+  if (cover.kind !== "preset" || first.includes(cover.preset)) return first;
+  return [cover.preset, ...first.filter((preset) => preset !== cover.preset)].slice(0, count);
 }

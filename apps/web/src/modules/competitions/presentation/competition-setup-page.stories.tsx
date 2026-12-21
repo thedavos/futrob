@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -129,6 +129,47 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {};
 
+export const CompactNavigation: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nav = within(
+      await canvas.findByRole("navigation", { name: "Configuración de competición" }),
+    );
+    const jump = async (name: RegExp) => userEvent.click(nav.getByRole("button", { name }));
+    await jump(/Formato/);
+    const teams = await canvas.findByLabelText("Equipos previstos");
+    await userEvent.clear(teams);
+    await userEvent.type(teams, "10");
+    await expect(canvas.getAllByText("90")[0]!).toBeVisible();
+    await jump(/Participantes/);
+    await expect(canvas.getByRole("heading", { name: "Equipos participantes" })).toBeVisible();
+    await jump(/Formato/);
+    await expect(canvas.getByLabelText("Equipos previstos")).toHaveValue(10);
+    await jump(/Revisión/);
+    await expect(canvas.getByRole("button", { name: "Publicar competición" })).toBeDisabled();
+    await expect(canvas.queryByRole("button", { name: "Continuar" })).toBeNull();
+  },
+};
+
+export const PendingChanges: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nav = within(
+      await canvas.findByRole("navigation", { name: "Configuración de competición" }),
+    );
+    await userEvent.type(canvas.getByLabelText("Nombre de la competición"), " 2027");
+    await userEvent.click(nav.getByRole("button", { name: /Participantes/ }));
+    await expect(canvas.getByRole("button", { name: "Abrir inscripciones" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "Guardar borrador" })).toBeEnabled();
+    await userEvent.click(nav.getByRole("button", { name: /Revisión/ }));
+    await expect(canvas.getByText(/Guarda los cambios para actualizar/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Abrir inscripciones" })).toBeDisabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Editar Información general" }));
+    await expect(canvas.getByLabelText("Nombre de la competición")).toHaveValue(
+      leagueDraft.competition.name + " 2027",
+    );
+  },
+};
 export const Ready: Story = {
   name: "Con datos",
   play: async ({ canvasElement }) => {

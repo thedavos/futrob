@@ -75,6 +75,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
   play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Reprogramación" }));
     const canvas = within(canvasElement);
     const expiry = canvas.getAllByRole("spinbutton", {
       name: "Plazo de respuesta de la propuesta (horas)",
@@ -117,6 +118,7 @@ export const InvalidExpiry: Story = {
 export const PublishedRules: Story = {
   args: { disabled: true },
   play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Reprogramación" }));
     const canvas = within(canvasElement);
     for (const input of canvas.getAllByRole("spinbutton", {
       name: "Plazo de respuesta de la propuesta (horas)",
@@ -139,6 +141,7 @@ export const ReschedulingDisabled: Story = {
     },
   },
   play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Reprogramación" }));
     await expect(
       within(canvasElement).getByRole("spinbutton", {
         name: "Plazo de respuesta de la propuesta (horas)",
@@ -150,6 +153,7 @@ export const ReschedulingDisabled: Story = {
 export const EnglishExpiry: Story = {
   parameters: { locale: "en" },
   play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Rescheduling" }));
     const canvas = within(canvasElement);
     await expect(
       canvas.getAllByRole("spinbutton", { name: "Proposal response window (hours)" })[0],
