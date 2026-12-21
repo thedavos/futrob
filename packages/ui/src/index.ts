@@ -238,5 +238,5 @@ export type { TextTone } from "./styles/typography";
 export type { TextAlign } from "./styles/text-align";
 export type { TextWeight } from "./styles/text-weight";
 export { elevation } from "./styles/elevation";
-export { motion } from "./styles/motion";
+export { animatePageEntry, motion } from "./styles/motion";
 export { vis } from "./styles/sr-only";

@@ -6,5 +6,6 @@ export const media = stylex.defineConsts({
   lg: "@media (min-width: 64rem)",
   xl: "@media (min-width: 80rem)",
   maxSm: "@media (max-width: 39.999rem)",
+  denseTouch: "@media (max-width: 39.999rem), (any-pointer: coarse)",
   reduceMotion: "@media (prefers-reduced-motion: reduce)",
 });
