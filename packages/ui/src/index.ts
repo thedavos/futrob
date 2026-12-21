@@ -222,7 +222,14 @@ export {
   TableRow,
 } from "./components/table";
 export type { TableAlign, TableCellProps, TableHeadProps, TableProps } from "./components/table";
-export { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "./components/tabs";
+export {
+  Tabs,
+  TabsContent,
+  TabsCount,
+  TabsIndicator,
+  TabsList,
+  TabsTrigger,
+} from "./components/tabs";
 export type { TabsProps, TabsVariant } from "./components/tabs";
 export { Textarea } from "./components/textarea";
 export { ToastProvider, useToast } from "./components/toast";

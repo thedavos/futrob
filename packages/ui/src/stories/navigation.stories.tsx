@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, within, waitFor } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "#styles/tokens.stylex";
@@ -24,6 +24,7 @@ const styles = stylex.create({
     backgroundColor: colors.surface,
     padding: "1.5rem",
   },
+  narrow: { maxWidth: "17rem" },
   tabs: {
     marginTop: "1.5rem",
   },
@@ -86,12 +87,11 @@ export const CompetitionNavigation: Story = {
   ),
 };
 
-export const PillsTabs: Story = {
-  name: "Tabs pills",
-  render: () => (
-    <div {...applyProps(undefined, undefined, styles.panel)}>
+function MatchTabs({ narrow = false }: { narrow?: boolean }) {
+  return (
+    <div {...applyProps(undefined, undefined, styles.panel, narrow && styles.narrow)}>
       <Tabs defaultValue="recent" variant="pills">
-        <TabsList>
+        <TabsList moreLabel="Más" aria-label="Partidos">
           <TabsTrigger value="recent">Recientes</TabsTrigger>
           <TabsTrigger value="league">Liga</TabsTrigger>
           <TabsTrigger value="playoff">Playoff</TabsTrigger>
@@ -118,12 +118,49 @@ export const PillsTabs: Story = {
         </TabsContent>
       </Tabs>
     </div>
-  ),
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector("[data-slot='tabs']")).toHaveAttribute(
-      "data-variant",
-      "pills",
+  );
+}
+
+export const PillsTabs: Story = {
+  name: "Tabs pills",
+  render: () => <MatchTabs />,
+  play: async ({ canvas, userEvent }) => {
+    const league = canvas.getByRole("tab", { name: "Liga" });
+    await userEvent.click(league);
+    await expect(league).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(canvas.getByText("Partidos de liga.")).toBeVisible());
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await expect(canvas.getByRole("tab", { name: "Recientes", selected: true })).toHaveFocus();
+    await waitFor(() =>
+      expect(canvas.getByText("Apariciones de los últimos 7 días.")).toBeVisible(),
     );
-    await expect(canvasElement.querySelector("[data-slot='tabs-indicator']")).toBeNull();
+  },
+};
+
+export const OverflowTabs: Story = {
+  name: "Tabs · Más",
+  render: () => <MatchTabs narrow />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const more = await canvas.findByRole("button", { name: "Más" });
+    const openWithKeyboard = async () => {
+      await userEvent.keyboard("{Enter}");
+      const first = await page.findByRole("menuitem", { name: "Recientes" });
+      await waitFor(() => expect(first).toHaveFocus());
+      await expect(first).toHaveAttribute("aria-current", "true");
+    };
+    more.focus();
+    await openWithKeyboard();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(more).toHaveFocus());
+    await waitFor(() => expect(page.queryByRole("menu", { hidden: true })).toBeNull());
+    await openWithKeyboard();
+    const last = await page.findByRole("menuitem", { name: "Todos los partidos" });
+    await userEvent.keyboard("{End}");
+    await waitFor(() => expect(last).toHaveFocus());
+    await userEvent.keyboard("{Enter}");
+    const selected = await canvas.findByRole("tab", { name: "Todos los partidos", selected: true });
+    await waitFor(() => expect(selected).toHaveFocus());
+    await expect(canvas.getByText("Todas las apariciones.")).toBeVisible();
   },
 };

@@ -3,8 +3,11 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
+import { motion } from "#styles/motion";
 import { media } from "#styles/media.stylex";
 import { colors, space } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
+import { TabsOverflow } from "./tabs-overflow";
 import { typography } from "#styles/typography";
 
 type TabsVariant = "line" | "pills";
@@ -21,6 +24,8 @@ type TabsProps = Omit<TabsPrimitive.Root.Props, "className"> & {
 };
 
 type TabsListProps = Omit<TabsPrimitive.List.Props, "className"> & {
+  /** Localized shortcut for horizontal lists that do not fit their container. */
+  readonly moreLabel?: string;
   className?: HostClassName | TabsPrimitive.List.Props["className"];
 };
 
@@ -51,41 +56,55 @@ const styles = stylex.create({
   // List → content is 24 px: root gap 8 px + content padding-top 16 px. The parent owns the
   // space after the panel, so content has no bottom padding.
   root: {
+    minWidth: 0,
     display: "flex",
     flexDirection: "column",
     gap: space.s2,
   },
   list: {
+    minWidth: 0,
+    maxWidth: "100%",
+    scrollbarWidth: "none",
     position: "relative",
     display: "flex",
     overflowX: "auto",
     color: colors.mutedForeground,
   },
+  scrollable: { scrollSnapType: "x mandatory", scrollPaddingInline: 3 },
   listLine: {
-    minHeight: "var(--control-height)",
+    width: "100%",
+    minHeight: {
+      default: "var(--control-height-dense)",
+      [media.denseTouch]: "var(--control-height-touch)",
+    },
     alignItems: "flex-end",
-    gap: "1.25rem",
+    gap: { default: space.s5, [media.maxSm]: space.s3 },
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: colors.border,
   },
   listPills: {
+    isolation: "isolate",
     display: "inline-flex",
     width: "fit-content",
-    maxWidth: "100%",
-    height: {
-      default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
-    },
-    minHeight: "unset",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 0,
+    justifyContent: "flex-start",
+    gap: 2,
     borderRadius: "var(--corner-lg)",
-    backgroundColor: colors.muted,
+    backgroundColor: colors.surface,
     padding: 3,
   },
   trigger: {
+    minWidth: "var(--control-height-touch)",
+    minHeight: {
+      default: "var(--control-height-dense)",
+      [media.denseTouch]: "var(--control-height-touch)",
+    },
+    fontWeight: "var(--font-weight-semibold)",
+    letterSpacing: "normal",
+    scrollSnapAlign: "start",
+    opacity: { default: 1, ":is([data-partial]):not(:focus-visible)": 0 },
+
     display: "inline-flex",
     flexShrink: 0,
     alignItems: "center",
@@ -100,48 +119,71 @@ const styles = stylex.create({
       ":is([data-disabled])": colors.textDisabled,
     },
     transitionProperty: "color, background-color",
-    transitionDuration: "var(--duration-normal)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
+    transitionDuration: "var(--duration-fast)",
+    transitionTimingFunction: "var(--ease-emphasized)",
     pointerEvents: {
       default: null,
       ":is([data-disabled])": "none",
+      ":is([data-partial]):not(:focus-visible)": "none",
     },
   },
   triggerLine: {
-    // Short labels ("MVP") still get a 44px-wide target; the indicator follows the tab width.
-    minWidth: "var(--control-height)",
-    minHeight: "var(--control-height)",
+    paddingInline: 0,
+    paddingBlock: 0,
     borderBottomWidth: 2,
     borderBottomStyle: "solid",
     borderBottomColor: "transparent",
-    paddingInline: 0,
-    borderRadius: {
-      default: null,
-      ":focus-visible": "var(--corner-sm)",
-    },
+    borderRadius: { default: null, ":focus-visible": "var(--corner-sm)" },
   },
   triggerPills: {
-    height: "100%",
-    minHeight: "unset",
+    position: "relative",
+    zIndex: 1,
     flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
+    maxWidth: "100%",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
     borderRadius: "var(--corner-md)",
-    paddingInline: "0.5rem",
-    paddingBlock: "0.25rem",
+    paddingInline: { default: space.s3, [media.maxSm]: space.s2 },
+    paddingBlock: space.s1,
+    color: {
+      default: colors.mutedForeground,
+      ":hover": colors.foreground,
+      ":is([data-active])": colors.primary,
+      ":is([data-disabled])": colors.textDisabled,
+    },
     backgroundColor: {
       default: "transparent",
-      ":is([data-active])": colors.background,
+      ":hover": colors.surfaceRaised,
+      ":is([data-active])": "transparent",
     },
+  },
+  count: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: "1.125rem",
+    paddingInline: space.s1,
+    height: "1.125rem",
+    fontVariantNumeric: "tabular-nums",
+    fontSize: "var(--text-xs)",
+    fontWeight: 600,
+    borderRadius: "var(--corner-sm)",
+    color: {
+      default: colors.mutedForeground,
+      [stylex.when.ancestor("[data-active]")]: colors.primaryForeground,
+    },
+    backgroundColor: {
+      default: colors.surfaceRaised,
+      [stylex.when.ancestor("[data-active]")]: colors.primary,
+    },
+  },
+  alertCount: {
+    color: colors.warning,
+    backgroundColor: "color-mix(in oklab, var(--warning) 12%, transparent)",
   },
   indicator: {
     position: "absolute",
-    bottom: -1,
+    bottom: 0,
     left: 0,
     height: "0.125rem",
     width: "var(--active-tab-width)",
@@ -149,18 +191,22 @@ const styles = stylex.create({
     borderRadius: "var(--corner-full)",
     backgroundColor: colors.primary,
     transitionProperty: "translate, width",
-    transitionDuration: "var(--duration-slow)",
+    transitionDuration: { default: "var(--duration-normal)", [media.reduceMotion]: "0ms" },
     transitionTimingFunction: "var(--ease-emphasized)",
+  },
+  pillIndicator: {
+    top: 0,
+    bottom: "auto",
+    height: "var(--active-tab-height)",
+    translate: "var(--active-tab-left) var(--active-tab-top)",
+    borderRadius: "var(--corner-md)",
+    backgroundColor: colors.accent,
+    pointerEvents: "none",
+    transitionProperty: "translate, width, height",
   },
   content: {
     flexGrow: 1,
     paddingTop: space.s4,
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
   },
 });
 
@@ -174,16 +220,48 @@ const triggerVariantStyles = {
   pills: styles.triggerPills,
 } as const;
 
-function TabsList({ className, style, ...props }: TabsListProps) {
+function TabsList({ className, style, moreLabel, children, ...props }: TabsListProps) {
   const variant = useTabsVariant();
 
-  return (
+  const list = (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
-      {...applyProps(className, style, styles.list, listVariantStyles[variant])}
+      {...applyProps(
+        className,
+        style,
+        styles.list,
+        listVariantStyles[variant],
+        Boolean(moreLabel) && styles.scrollable,
+      )}
       {...props}
-    />
+    >
+      {children}
+      {variant === "pills" && (
+        <TabsPrimitive.Indicator
+          data-slot="tabs-pill-indicator"
+          aria-hidden
+          {...applyProps(undefined, undefined, styles.indicator, styles.pillIndicator)}
+        />
+      )}
+    </TabsPrimitive.List>
+  );
+  return moreLabel ? <TabsOverflow label={moreLabel}>{list}</TabsOverflow> : list;
+}
+
+export function TabsCount({
+  children,
+  alert = false,
+  ...props
+}: React.ComponentProps<"span"> & { alert?: boolean }) {
+  return (
+    <span
+      data-slot="tabs-count"
+      {...props}
+      {...applyProps(props.className, props.style, styles.count, alert && styles.alertCount)}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -196,9 +274,11 @@ function TabsTrigger({ className, style, ...props }: TabsTriggerProps) {
       {...applyProps(
         className,
         style,
+        stylex.defaultMarker(),
         typography.label,
         styles.trigger,
         triggerVariantStyles[variant],
+        focusRing.inset,
       )}
       {...props}
     />
@@ -236,7 +316,7 @@ function TabsContent({ className, style, ...props }: TabsContentProps) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      {...applyProps(className, style, styles.content)}
+      {...applyProps(className, style, styles.content, motion.panel, focusRing.inset)}
       {...props}
     />
   );
