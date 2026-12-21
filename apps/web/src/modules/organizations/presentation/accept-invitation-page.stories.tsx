@@ -186,7 +186,10 @@ export const Expired: Story = {
     await userEvent.click(
       canvas.getByRole("button", { name: "Código de soporte", expanded: false }),
     );
-    await expect(await canvas.findByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
+    // The panel opens by animating its height from zero.
+    await waitFor(() =>
+      expect(canvas.getByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible(),
+    );
     await expect(canvas.getByLabelText("Código o enlace de invitación")).toHaveValue(
       "copa-invierno-token",
     );
