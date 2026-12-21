@@ -1,13 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
 import { Alert, AlertDescription, applyStyles, Body, Button, Logo } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { accountDeletionGate } from "@futrob/sdk";
 import { authClient } from "@/modules/identity/auth-client.ts";
+import type { OnboardingAccount } from "../server/get-onboarding-bootstrap.functions.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import { changeIdentity } from "@/shared/presentation/query/identity-change.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { FailedScreen, PendingScreen } from "@/shared/presentation/status-screen.tsx";
@@ -47,31 +49,42 @@ const styles = stylex.create({
  */
 export function AccountDeletionGate({
   children,
+  account,
   signOut = async () => {
     await authClient.signOut();
   },
 }: {
   readonly children: ReactNode;
+  readonly account?: OnboardingAccount | null;
   readonly signOut?: () => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const queryClient = useQueryClient();
-  const status = useAccountDeletionQuery();
+  const actorId = useContext(SessionActorContext);
+  const [mountedAt] = useState(Date.now);
+  const snapshot = account?.actorId === actorId && account.checkedAt <= mountedAt ? account : null;
+  const status = useAccountDeletionQuery(snapshot);
   const cancel = useCancelAccountDeletionMutation();
 
   // A failed refresh cannot grant access, but a known grace period still allows cancellation.
-  const gate = accountDeletionGate(status.data);
+  // An older cached "active" result cannot override a newly scheduled deletion.
+  // A subsequent cancellation or status check supersedes the route snapshot.
+  const scheduled =
+    status.data !== undefined &&
+    snapshot?.status.deletion.status === "scheduled" &&
+    status.dataUpdatedAt < snapshot.checkedAt;
+  const gate = accountDeletionGate(scheduled ? snapshot.status : status.data);
   if (status.isError && gate.kind === "open") {
     return (
       <FailedScreen
-        description={t("auth.session.checkFailedDescription")}
+        description={t("auth.session.accountCheckFailedDescription")}
         onRetry={() => void status.refetch()}
         retryLabel={t("common.retry")}
         title={t("auth.session.checkFailed")}
       />
     );
   }
-  if (status.isPending) return <PendingScreen message={t("auth.session.checking")} />;
+  if (status.isPending) return <PendingScreen message={t("onboarding.loading.preparing")} />;
 
   if (gate.kind === "open") return children;
 

@@ -1,7 +1,10 @@
+import { useRef } from "react";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AccountDeletionStatusDto } from "@futrob/api-contracts";
 import { authSessionListSchema, toAccountSessions, type AccountSession } from "@futrob/sdk";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import type { OnboardingAccount } from "../../server/get-onboarding-bootstrap.functions.ts";
+import { DEFAULT_QUERY_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { identityBrowserClient } from "@/modules/identity/presentation/identity-browser-client.ts";
 import type { AccountAuth } from "./account-auth.ts";
 
@@ -79,10 +82,22 @@ async function publishDeletionChange(client: QueryClient, status: AccountDeletio
   client.setQueriesData(queries, status);
 }
 
-export function useAccountDeletionQuery() {
+export function useAccountDeletionQuery(account: OnboardingAccount | null) {
+  const client = useQueryClient();
+  // Query initialData survives resetQueries() across identities. Consume a matching
+  // snapshot only on a cold read, so a reset, retry or invalidation always goes online.
+  const firstRead = useRef(client.getQueryState(deletionKey) ? null : account);
   return useQuery({
     queryKey: deletionKey,
-    queryFn: () => identityBrowserClient.getAccountDeletion(),
+    queryFn: async () => {
+      const snapshot = firstRead.current;
+      firstRead.current = null;
+      if (snapshot && snapshot === account) {
+        const age = Date.now() - snapshot.checkedAt;
+        if (age >= 0 && age < DEFAULT_QUERY_STALE_TIME_MS) return snapshot.status;
+      }
+      return identityBrowserClient.getAccountDeletion();
+    },
   });
 }
 

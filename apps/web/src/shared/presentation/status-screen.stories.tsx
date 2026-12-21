@@ -5,7 +5,7 @@ const meta = {
   title: "Product/Shared/Status screen",
   component: PendingScreen,
   args: {
-    message: "Verificando tu acceso…",
+    message: "Verificando tu sesión…",
     placement: "page",
   },
   argTypes: {
@@ -29,7 +29,7 @@ export const PendingInRegion: Story = {
 export const Failed: Story = {
   render: () => (
     <FailedScreen
-      description="Revisa tu conexión e inténtalo de nuevo."
+      description="Tu cuenta ya está creada. Inténtalo de nuevo en unos segundos."
       onRetry={() => undefined}
       retryLabel="Reintentar"
       title="No se pudo verificar tu acceso"

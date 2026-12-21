@@ -51,11 +51,19 @@ async function answerSession(): Promise<Response> {
 function serve() {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), "http://localhost");
       if (url.pathname === "/api/auth/get-session") {
         sessionChecks++;
-        const read = answerSession();
+        const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
+        const read = signal
+          ? Promise.race([
+              answerSession(),
+              new Promise<Response>((_, reject) => {
+                signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+              }),
+            ])
+          : answerSession();
         sessionReads.add(read);
         try {
           return await read;
@@ -94,11 +102,13 @@ function PlayerSpace() {
 /** One browser tab: its own module graph (session store) and its own QueryClient. */
 async function openTab(locale: Locale = "es") {
   vi.resetModules();
-  const [{ PrivateContentGate }, { I18nProvider }, { loadCatalog }] = await Promise.all([
-    import("./private-content-gate.tsx"),
-    import("@/shared/presentation/i18n/i18n-provider.tsx"),
-    import("@/shared/presentation/i18n/catalogs.ts"),
-  ]);
+  const [{ PrivateContentGate }, { I18nProvider }, { loadCatalog }, { AccessPendingHost }] =
+    await Promise.all([
+      import("./private-content-gate.tsx"),
+      import("@/shared/presentation/i18n/i18n-provider.tsx"),
+      import("@/shared/presentation/i18n/catalogs.ts"),
+      import("@/shared/presentation/status-screen.tsx"),
+    ]);
   await loadCatalog(locale);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   closeTab = () => {
@@ -107,9 +117,11 @@ async function openTab(locale: Locale = "es") {
   render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale={locale}>
-        <PrivateContentGate clock={clock}>
-          <PlayerSpace />
-        </PrivateContentGate>
+        <AccessPendingHost initialMessage={null}>
+          <PrivateContentGate clock={clock}>
+            <PlayerSpace />
+          </PrivateContentGate>
+        </AccessPendingHost>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -281,9 +293,63 @@ describe("private content when the tab comes back", () => {
     expect(firstFrameShows).toBe("Ana Ruiz");
     expect(screen.getByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Nota" })).toHaveValue("draft");
-    expect(screen.queryByText("Checking your access…")).toBeNull();
+    expect(screen.queryByText("Checking your session…")).toBeNull();
     // Checked on the way out moments ago: coming back asks nothing.
     expect(sessionChecks).toBe(checksBefore);
+  });
+
+  it("resumes the same draft after rapid returns using the one check still in flight", async () => {
+    await openTab();
+    await screen.findByRole("heading", { name: "Ana Ruiz" });
+    const input = screen.getByRole("textbox");
+    await userEvent.type(input, "draft");
+    const checks = sessionChecks;
+    const answer = holdNextSessionCheck();
+    setVisibility("hidden");
+    expect(comeBack().firstFrameShows).toBeNull();
+    setVisibility("hidden");
+    expect(comeBack().firstFrameShows).toBeNull();
+    await answer();
+    expect(sessionChecks - checks).toBe(1);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(input).toBeVisible();
+    expect(input).toHaveValue("draft");
+    expect(input).toHaveFocus();
+  });
+
+  it("checks again when another account signs in during the read started on hide", async () => {
+    await openTab();
+    await screen.findByRole("heading", { name: "Ana Ruiz" });
+    const answerOriginal = holdNextSessionCheck();
+    setVisibility("hidden");
+    await anotherTabSignsIn(BRUNO);
+    expect(comeBack().firstFrameShows).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Bruno Díaz" })).toBeVisible();
+    await answerOriginal();
+    expect(screen.queryByText("Ana Ruiz")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Bruno Díaz" })).toBeVisible();
+  });
+
+  it("allows retry without showing private data if the return check never answers", async () => {
+    await openTab();
+    await screen.findByRole("heading", { name: "Ana Ruiz" });
+    await leaveTab();
+    await anotherTabSignsIn(ANA);
+    vi.useFakeTimers();
+    const release = holdNextSessionCheck();
+    try {
+      comeBack();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(screen.queryByRole("heading")).toBeNull();
+      expect(screen.getByRole("alert")).toHaveTextContent("No se pudo verificar tu acceso");
+    } finally {
+      vi.useRealTimers();
+      await release();
+    }
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
   });
 
   it("covers the content in the same frame the tab is hidden", async () => {
@@ -315,7 +381,7 @@ describe("private content when the tab comes back", () => {
     expect(firstFrameShows).toBeNull();
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Nota" })).toBeNull();
-    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
+    expect(screen.getByText("Verificando tu sesión…")).toBeVisible();
 
     heldPrivateRead = hold();
     await answerSessionCheck();
@@ -340,7 +406,7 @@ describe("private content when the tab comes back", () => {
     // The cookie hasn't moved yet and the server still answers Ana, but the answer may
     // predate the change: nothing opens until it ends.
     await sessionReadsAnswered();
-    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
+    expect(screen.getByText("Verificando tu sesión…")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
 
     const answerAfterSignIn = holdNextSessionCheck();
@@ -425,7 +491,7 @@ describe("private content when the tab comes back", () => {
     await answerSessionCheck();
 
     expect(screen.queryByText("Ana Ruiz")).toBeNull();
-    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
+    expect(screen.getByText("Verificando tu sesión…")).toBeVisible();
   });
 
   it("asks the server again only once the revalidation interval has passed", async () => {
@@ -493,7 +559,7 @@ describe("private content when the tab comes back", () => {
     await answerSessionCheck();
 
     expect(screen.queryByText("Ana Ruiz")).toBeNull();
-    expect(screen.getByText("Verificando tu acceso…")).toBeVisible();
+    expect(screen.getByText("Verificando tu sesión…")).toBeVisible();
   });
 
   it("keeps the data hidden when the session can't be checked, and shows it after a retry", async () => {
@@ -547,7 +613,7 @@ describe("private content when the tab comes back", () => {
     await openTab();
 
     expect(await screen.findByRole("heading", { name: "Ana Ruiz" })).toBeVisible();
-    expect(screen.queryByText("Verificando tu acceso…")).toBeNull();
+    expect(screen.queryByText("Verificando tu sesión…")).toBeNull();
   });
 
   it("hides the previous user's data in a visible tab as soon as the notice arrives", async () => {
@@ -557,7 +623,7 @@ describe("private content when the tab comes back", () => {
     const answerSessionCheck = holdNextSessionCheck();
     await anotherTabSignsInAndAnnounces(BRUNO);
 
-    expect(await screen.findByText("Verificando tu acceso…")).toBeVisible();
+    expect(await screen.findByText("Verificando tu sesión…")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Ana Ruiz" })).toBeNull();
 
     await answerSessionCheck();
