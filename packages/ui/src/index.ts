@@ -204,7 +204,7 @@ export {
   sidebarMenuButtonVariants,
   useSidebar,
 } from "./components/sidebar";
-export { Skeleton } from "./components/skeleton";
+export { Skeleton, LoadingPass, LoadingIndicator } from "./components/skeleton";
 export { Stat, StatGroup, StatHint, StatLabel, StatValue } from "./components/stat";
 export type { StatGroupLayout, StatGroupProps, StatProps, StatValueProps } from "./components/stat";
 export { Stepper } from "./components/stepper";

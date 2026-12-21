@@ -6,6 +6,8 @@ import { StatusBadge } from "./status-badge.tsx";
 import {
   COMPETITION_STATUS_BADGE,
   DISPUTE_STATUS_BADGE,
+  ENTRY_STATUS_BADGE,
+  INVITATION_STATUS_BADGE,
   ENCOUNTER_STATUS_BADGE,
   PLAN_STATUS_BADGE,
   SANCTION_STATUS_BADGE,
@@ -16,6 +18,12 @@ afterEach(cleanup);
 
 describe("StatusBadge", () => {
   it("keeps approved reserved strictly for official encounter results", () => {
+    for (const spec of [
+      ...Object.values(ENTRY_STATUS_BADGE),
+      ...Object.values(INVITATION_STATUS_BADGE),
+    ]) {
+      expect(spec.variant).not.toBe("approved");
+    }
     for (const spec of Object.values(COMPETITION_STATUS_BADGE)) {
       expect(spec.variant).not.toBe("approved");
     }
@@ -41,9 +49,11 @@ describe("StatusBadge", () => {
         <StatusBadge domain="dispute" status="disputed" />
         <StatusBadge domain="sanction" status="active" />
         <StatusBadge domain="plan" status="past_due" />
+        <StatusBadge domain="invitation" status="accepted" appearance="inline" />
       </I18nProvider>,
     );
 
+    expect(screen.getByText("Aceptada")).toBeTruthy();
     const published = screen.getByText("Publicada").closest("[data-slot='badge']");
     expect(published?.getAttribute("data-variant")).toBe("primary");
     expect(published?.querySelector("svg[aria-hidden='true']")).toBeTruthy();
@@ -72,9 +82,11 @@ describe("StatusBadge", () => {
         <StatusBadge domain="dispute" status="disputed" />
         <StatusBadge domain="sanction" status="active" />
         <StatusBadge domain="plan" status="past_due" />
+        <StatusBadge domain="invitation" status="accepted" appearance="inline" />
       </I18nProvider>,
     );
 
+    expect(screen.getByText("Accepted")).toBeTruthy();
     expect(screen.getByText("Published")).toBeTruthy();
     expect(screen.getByText("Official result")).toBeTruthy();
     expect(screen.getByText("In dispute")).toBeTruthy();
@@ -82,12 +94,12 @@ describe("StatusBadge", () => {
     expect(screen.getByText("Payment due")).toBeTruthy();
   });
 
-  it("supports custom interpolated labels and dot indicator shape", () => {
+  it("keeps the localized label override and status cue in dense rows", () => {
     render(
       <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
         <StatusBadge
           domain="plan"
-          indicator="dot"
+          appearance="inline"
           label="Prueba hasta el 12 oct 2026"
           status="trialing"
         />
@@ -98,7 +110,6 @@ describe("StatusBadge", () => {
     expect(badge?.getAttribute("data-variant")).toBe(
       statusBadgeSpec({ domain: "plan", status: "trialing" }).variant,
     );
-    expect(badge?.querySelector("span[aria-hidden='true']")).toBeTruthy();
-    expect(badge?.querySelector("svg")).toBeNull();
+    expect(badge?.querySelector("svg[aria-hidden='true']")).toBeTruthy();
   });
 });

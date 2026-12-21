@@ -22,6 +22,12 @@ function renderWithProvider(options: ToastOptions, limit?: number) {
   );
 }
 
+function advance(milliseconds: number) {
+  act(() => {
+    vi.advanceTimersByTime(milliseconds);
+  });
+}
+
 function region() {
   return screen.getByRole("region", { name: "Notificaciones" });
 }
@@ -97,7 +103,49 @@ describe("Toast", () => {
     fireEvent.click(within(region()).getByRole("button", { name: "Deshacer" }));
 
     expect(undo).toHaveBeenCalledOnce();
-    expect(within(region()).getByRole("button", { name: "Cerrar aviso" })).toBeTruthy();
+    const close = within(region()).getByRole("button", { name: "Cerrar aviso" });
+    close.focus();
+    expect(document.activeElement).toBe(close);
+  });
+
+  it("restarts the eight-second action window on replacement and pauses the stack on hover", () => {
+    vi.useFakeTimers();
+    renderWithProvider({
+      id: "invitation",
+      title: "Invitación revocada",
+      action: { label: "Deshacer", onClick: vi.fn() },
+    });
+    const launch = screen.getByRole("button", { name: "Lanzar" });
+    const action = () => within(region()).queryByRole("button", { name: "Deshacer" });
+    fireEvent.click(launch);
+    advance(6000);
+    expect(action()).not.toBeNull();
+    fireEvent.click(launch);
+    advance(3000);
+    fireEvent.mouseEnter(region());
+    advance(8000);
+    expect(action()).not.toBeNull();
+    fireEvent.mouseLeave(region());
+    advance(4900);
+    expect(action()).not.toBeNull();
+    advance(200);
+    expect(action()).toBeNull();
+  });
+
+  it("keeps an untimed action available until explicitly dismissed", () => {
+    vi.useFakeTimers();
+    renderWithProvider({
+      title: "Invitación revocada",
+      action: { label: "Deshacer", onClick: vi.fn() },
+      timeout: 0,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Lanzar" }));
+    advance(10000);
+    expect(within(region()).getByRole("button", { name: "Deshacer" })).toBeTruthy();
+    fireEvent.mouseEnter(region());
+    fireEvent.click(within(region()).getByRole("button", { name: "Cerrar aviso" }));
+    advance(500);
+    expect(within(region()).queryByRole("button", { name: "Deshacer" })).toBeNull();
   });
 
   it("closes on its own after the timeout", () => {
@@ -107,9 +155,7 @@ describe("Toast", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lanzar" }));
     expect(within(region()).queryByText("Cambios guardados")).not.toBeNull();
 
-    act(() => {
-      vi.advanceTimersByTime(1500);
-    });
+    advance(1500);
 
     const toast = region().querySelector("[data-slot='toast']");
     expect(toast === null || toast.hasAttribute("data-ending-style")).toBe(true);

@@ -65,6 +65,7 @@ const meta = {
           "Feedback breve y transitorio sobre Base UI Toast: enlace copiado, cambios guardados. " +
           "El viewport es una región `aria-live` educada, así que cada aviso se anuncia una vez; " +
           "no repetirlo en `LiveStatusRegion`. Los errores de campo siguen junto al control. " +
+          "Insignia por estado, ancho adaptable y cuenta atrás solo para acciones temporales. " +
           "`elevation.md` sin borde, `z.toast`, cierre de 44 px y entrada por `opacity` + " +
           "`translate` con duraciones de token (0 ms con `prefers-reduced-motion`).",
       },
@@ -139,7 +140,8 @@ export const WithAction: Story = {
           {
             label: "Revocar invitación",
             title: "Invitación revocada",
-            description: "ana@club.test ya no puede usar el enlace.",
+            id: "invitation",
+            description: "El enlace ya no funciona.",
             variant: "default",
             action: { label: "Deshacer", onClick: () => undefined },
           },
@@ -237,8 +239,8 @@ export const Mobile: Story = {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Copiar enlace" }));
     await waitFor(() => expect(toasts()).toHaveLength(1));
     const rect = toasts()[0]!.getBoundingClientRect();
-    // 16 px gutters on both sides, no horizontal overflow.
-    await expect(Math.round(rect.left)).toBe(16);
-    await expect(Math.round(window.innerWidth - rect.right)).toBe(16);
+    // A short message can leave more room than the minimum gutter.
+    await expect(Math.round(rect.left)).toBeGreaterThanOrEqual(16);
+    await expect(Math.round(window.innerWidth - rect.right)).toBeGreaterThanOrEqual(16);
   },
 };

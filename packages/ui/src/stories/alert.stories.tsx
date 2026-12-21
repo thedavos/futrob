@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { WarningCircleIcon, CheckCircleIcon, InfoIcon, WarningIcon } from "@phosphor-icons/react";
+
 import * as stylex from "@stylexjs/stylex";
 import { applyProps, applyStyles } from "@futrob/ui";
 import { media } from "#styles/media.stylex";
@@ -46,7 +46,7 @@ const meta = {
     },
     variant: {
       control: "select",
-      options: ["default", "info", "success", "warning", "destructive"],
+      options: ["default", "info", "success", "warning", "destructive", "primary"],
     },
   },
 } satisfies Meta<typeof Alert>;
@@ -57,7 +57,6 @@ type Story = StoryObj<typeof meta>;
 export const Playground: Story = {
   render: (args) => (
     <Alert {...args}>
-      <InfoIcon />
       <AlertTitle>Sincronización pendiente</AlertTitle>
       <AlertDescription>
         Los partidos de EA todavía no se han sincronizado para esta jornada.
@@ -70,27 +69,22 @@ export const ClosedVariants: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.variants)}>
       <Alert variant="default">
-        <InfoIcon />
         <AlertTitle>Aviso</AlertTitle>
         <AlertDescription>Revisa la configuración antes de publicar.</AlertDescription>
       </Alert>
       <Alert variant="info">
-        <InfoIcon />
         <AlertTitle>Sincronización</AlertTitle>
         <AlertDescription>La cola de sync está activa.</AlertDescription>
       </Alert>
       <Alert variant="success">
-        <CheckCircleIcon />
         <AlertTitle>Resultado aprobado</AlertTitle>
         <AlertDescription>El marcador ya alimenta estadísticas oficiales.</AlertDescription>
       </Alert>
       <Alert variant="warning">
-        <WarningIcon />
         <AlertTitle>Datos incompletos</AlertTitle>
         <AlertDescription>Dos jugadores todavía no vincularon su cuenta.</AlertDescription>
       </Alert>
       <Alert variant="destructive">
-        <WarningCircleIcon />
         <AlertTitle>Disputa abierta</AlertTitle>
         <AlertDescription>
           El staff debe resolver el conflicto antes de oficializar.
@@ -104,12 +98,10 @@ export const Elevation: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.elevation)}>
       <Alert elevation="flat" variant="warning">
-        <WarningIcon />
         <AlertTitle>flat</AlertTitle>
         <AlertDescription>Borde semántico · alerts inline en forms.</AlertDescription>
       </Alert>
       <Alert elevation="elevated" variant="warning">
-        <WarningIcon />
         <AlertTitle>elevated</AlertTitle>
         <AlertDescription>elevation.md · panel aislado.</AlertDescription>
       </Alert>

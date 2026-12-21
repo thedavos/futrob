@@ -12,7 +12,6 @@ import {
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateFooter,
-  EmptyStateIcon,
   EmptyStateTitle,
 } from "../components/empty-state";
 import { TextLink } from "../components/text-link";
@@ -57,10 +56,7 @@ function EmptyComposition({
   ...args
 }: ComponentProps<typeof EmptyState> & { action?: boolean; footer?: boolean }) {
   return (
-    <EmptyState {...args}>
-      <EmptyStateIcon>
-        <TrophyIcon />
-      </EmptyStateIcon>
+    <EmptyState visual={TrophyIcon} {...args}>
       <EmptyStateCopy>
         <EmptyStateTitle>Tu club aún no participa en competiciones</EmptyStateTitle>
         <EmptyStateDescription>
@@ -69,7 +65,7 @@ function EmptyComposition({
       </EmptyStateCopy>
       {action ? (
         <EmptyStateActions>
-          <Button>Explorar competiciones</Button>
+          <Button dense>Explorar competiciones</Button>
         </EmptyStateActions>
       ) : null}
       {footer ? (
@@ -104,6 +100,24 @@ export const WithAction: Story = {
     await expect(cta).toBeEnabled();
     await userEvent.click(cta);
   },
+};
+
+export const Filtered: Story = {
+  render: (args) => (
+    <EmptyState {...args} visual="filtered">
+      <EmptyStateCopy>
+        <EmptyStateTitle>Ninguna competición coincide</EmptyStateTitle>
+        <EmptyStateDescription>
+          Prueba otra búsqueda o quita los filtros para verlas todas.
+        </EmptyStateDescription>
+      </EmptyStateCopy>
+      <EmptyStateActions>
+        <Button dense variant="outline">
+          Limpiar filtros
+        </Button>
+      </EmptyStateActions>
+    </EmptyState>
+  ),
 };
 
 export const WithoutAction: Story = {
