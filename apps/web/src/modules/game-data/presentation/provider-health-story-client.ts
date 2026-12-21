@@ -12,13 +12,7 @@ export class ProviderHealthClientError extends TaggedError("ProviderHealthClient
   status: number;
 }> {}
 
-export type ProviderHealthStoryScenario =
-  | "ready"
-  | "empty"
-  | "loading"
-  | "accessLoading"
-  | "error"
-  | "denied";
+export type ProviderHealthStoryScenario = "ready" | "empty" | "loading" | "error" | "denied";
 
 const ready: ProviderHealthResponse = {
   providerKey: "ea-clubs",
@@ -54,7 +48,7 @@ export function setProviderHealthStoryScenario(next: ProviderHealthStoryScenario
   scenario = next;
 }
 
-export function hangQuery(_signal: AbortSignal | undefined): Promise<never> {
+function hangQuery(_signal: AbortSignal | undefined): Promise<never> {
   return new Promise(() => undefined);
 }
 
@@ -65,7 +59,6 @@ export const providerHealthBrowserClient = {
   ): Promise<Result<ProviderHealthResponse, ProviderHealthClientError>> {
     switch (scenario) {
       case "loading":
-      case "accessLoading":
         return hangQuery(options.signal);
       case "denied":
         return err(
