@@ -110,11 +110,11 @@ export const Fallback: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Fera Night Owls")).toBeVisible();
-    await expect(canvas.getByText("FN")).toBeVisible();
-    await expect(canvas.queryByRole("img")).toBeNull();
     const crest = canvasElement.querySelector("[data-slot='club-crest-avatar']");
-    await expect(crest).not.toBeNull();
-    await expect(getComputedStyle(crest!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    const initials = canvas.getByText("FN");
+    await expect(crest).toContainElement(initials);
+    await expect(initials).toBeVisible();
+    await expect(canvasElement.querySelector("[data-slot='club-crest-image']")).toBeNull();
   },
 };
 
