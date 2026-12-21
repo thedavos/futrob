@@ -621,12 +621,13 @@ export const LargeTextRoundPicker: Story = {
     const first = rounds[0]!;
     const below = rounds.find((round) => round.offsetTop > first.offsetTop);
     await expect(below).toBeDefined();
+    await waitFor(() => expect(first).toHaveFocus());
     await userEvent.keyboard("{ArrowDown}");
-    await expect(below).toHaveFocus();
+    await waitFor(() => expect(below).toHaveFocus());
     await userEvent.keyboard("{ArrowUp}");
-    await expect(first).toHaveFocus();
+    await waitFor(() => expect(first).toHaveFocus());
     await userEvent.keyboard("{End}");
-    await expect(rounds.at(-1)).toHaveFocus();
+    await waitFor(() => expect(rounds.at(-1)).toHaveFocus());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(trigger).toHaveFocus());
   },
