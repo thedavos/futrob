@@ -45,6 +45,12 @@ const providerHealthEventRowSchema = z.object({
   job_id: pgTextSchema.nullable(),
 });
 
+const cacheCountsRowSchema = z.object({
+  hits: z.coerce.number(),
+  misses: z.coerce.number(),
+  stale: z.coerce.number(),
+});
+
 const failureOutcomes = new Set<ProviderHealthOutcome>([
   "timeout",
   "network",
@@ -112,14 +118,26 @@ export class PostgresProviderHealthRepository implements ProviderHealthPort {
 
   async getSnapshot(providerKey: GameDataProviderKey): Promise<ProviderHealthSnapshot> {
     const now = this.clock.now();
-    const result = await getPgExecutor(this.pool).query(
+    const windowStartedAt = new Date(now.getTime() - HEALTH_WINDOW_MS).toISOString();
+    const executor = getPgExecutor(this.pool);
+    const result = await executor.query(
       `SELECT id, provider_key, operation, outcome, latency_ms, occurred_at, request_id, job_id
        FROM provider_health_events
        WHERE provider_key = $1 AND occurred_at >= $2
          AND outcome NOT IN ('cache_hit', 'cache_miss', 'cache_stale', 'circuit_half_open')
        ORDER BY occurred_at DESC
        LIMIT $3`,
-      [providerKey, new Date(now.getTime() - HEALTH_WINDOW_MS).toISOString(), HEALTH_SAMPLE_LIMIT],
+      [providerKey, windowStartedAt, HEALTH_SAMPLE_LIMIT],
+    );
+    // Counted apart so cache volume never displaces real calls from the capped sample.
+    const cacheCounts = await executor.query(
+      `SELECT count(*) FILTER (WHERE outcome = 'cache_hit') AS hits,
+              count(*) FILTER (WHERE outcome = 'cache_miss') AS misses,
+              count(*) FILTER (WHERE outcome = 'cache_stale') AS stale
+       FROM provider_health_events
+       WHERE provider_key = $1 AND occurred_at >= $2
+         AND outcome IN ('cache_hit', 'cache_miss', 'cache_stale')`,
+      [providerKey, windowStartedAt],
     );
     return snapshotFromEvents(
       providerKey,
@@ -139,6 +157,7 @@ export class PostgresProviderHealthRepository implements ProviderHealthPort {
       {
         now,
         circuitState: await this.circuit.getProviderState(providerKey, now),
+        cache: cacheCountsRowSchema.parse(cacheCounts.rows[0]),
       },
     );
   }
@@ -147,7 +166,12 @@ export class PostgresProviderHealthRepository implements ProviderHealthPort {
 export function snapshotFromEvents(
   providerKey: GameDataProviderKey,
   allEvents: readonly ProviderHealthEvent[],
-  options: { readonly now?: Date; readonly circuitState?: ProviderCircuitState } = {},
+  options: {
+    readonly now?: Date;
+    readonly circuitState?: ProviderCircuitState;
+    /** Precomputed counts, for callers whose events leave cache lookups out. */
+    readonly cache?: ProviderHealthSnapshot["cache"];
+  } = {},
 ): ProviderHealthSnapshot {
   const providerEvents = allEvents.filter((event) => event.providerKey === providerKey);
   const now =
@@ -199,7 +223,7 @@ export function snapshotFromEvents(
     averageLatencyMs,
     successCount: successes.length,
     failureCount: failures.length,
-    cache: {
+    cache: options.cache ?? {
       hits: windowEvents.filter((event) => event.outcome === "cache_hit").length,
       misses: windowEvents.filter((event) => event.outcome === "cache_miss").length,
       stale: windowEvents.filter((event) => event.outcome === "cache_stale").length,

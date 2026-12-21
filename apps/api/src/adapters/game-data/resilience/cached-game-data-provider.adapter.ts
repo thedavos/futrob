@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { err, ok, type ClockPort, type IdGeneratorPort, type Result } from "@futrob/shared-kernel";
 import {
   externalClubSchema as externalClubWireSchema,
@@ -14,12 +14,21 @@ import {
   type GetRecentMatchesInput,
   type IngestedProviderMatches,
   type ProviderError,
+  type ProviderHealthOutcome,
+  type ProviderHealthPort,
   type ProviderMatch,
   type ProviderMatchIngestionPort,
   type SearchExternalClubsInput,
 } from "@futrob/game-data";
 import type { ProviderResponseCache } from "./provider-response-cache.ts";
-import { logCorrelatedInfo } from "@/context/request-correlation.ts";
+import {
+  currentJobCorrelation,
+  currentRequestCorrelation,
+  logCorrelatedError,
+  logCorrelatedInfo,
+} from "@/context/request-correlation.ts";
+
+type CacheOutcome = Extract<ProviderHealthOutcome, `cache_${string}`>;
 
 const REFRESH_LEASE_MS = 45_000;
 const FOLLOWER_POLL_MS = 50;
@@ -54,6 +63,7 @@ export class CachedGameDataProviderAdapter
       readonly searchTtlMs: number;
       readonly clubTtlMs: number;
       readonly staleMs: number;
+      readonly health?: Pick<ProviderHealthPort, "record">;
     },
   ) {
     this.key = provider.key;
@@ -127,14 +137,46 @@ export class CachedGameDataProviderAdapter
     load: () => Promise<Result<T, ProviderError>>,
     staleMs = this.deps.staleMs,
   ): Promise<Result<T, ProviderError>> {
+    const startedAt = performance.now();
+    // A lookup can log a miss and then a stale or fresh answer; health counts only how it ended.
+    const observed: CacheOutcome[] = [];
+    const observe = (outcome: CacheOutcome) => {
+      observed.push(outcome);
+      this.logCache(operation, outcome);
+    };
+    try {
+      return await this.resolveCached(
+        operation,
+        normalizedInput,
+        ttlMs,
+        schema,
+        load,
+        staleMs,
+        observe,
+      );
+    } finally {
+      const finalOutcome = observed.at(-1);
+      if (finalOutcome) this.recordHealth(operation, finalOutcome, startedAt);
+    }
+  }
+
+  private async resolveCached<T>(
+    operation: string,
+    normalizedInput: Readonly<Record<string, string>>,
+    ttlMs: number,
+    schema: z.ZodType<T>,
+    load: () => Promise<Result<T, ProviderError>>,
+    staleMs: number,
+    observe: (outcome: CacheOutcome) => void,
+  ): Promise<Result<T, ProviderError>> {
     const key = cacheKey(this.key, operation, normalizedInput);
     const now = this.deps.clock.now();
     let cached = await this.deps.cache.read(key);
     if (cached && cached.freshUntil > now) {
-      this.logCache(operation, "cache_hit");
+      observe("cache_hit");
       return ok(schema.parse(cached.value));
     }
-    this.logCache(operation, "cache_miss");
+    observe("cache_miss");
 
     const token = this.deps.ids.generate();
     const acquired = await this.deps.cache.tryAcquireRefresh({
@@ -147,7 +189,7 @@ export class CachedGameDataProviderAdapter
     });
     if (!acquired) {
       if (cached && cached.staleUntil > this.deps.clock.now()) {
-        this.logCache(operation, "cache_stale");
+        observe("cache_stale");
         return ok(schema.parse(cached.value));
       }
       const waits = operation === "profile-matches" ? PROFILE_POLL_DELAYS_MS : [FOLLOWER_POLL_MS];
@@ -155,12 +197,12 @@ export class CachedGameDataProviderAdapter
         await this.deps.sleep(delay);
         cached = await this.deps.cache.read(key);
         if (cached && cached.freshUntil > this.deps.clock.now()) {
-          this.logCache(operation, "cache_hit");
+          observe("cache_hit");
           return ok(schema.parse(cached.value));
         }
       }
       if (cached && cached.staleUntil > this.deps.clock.now()) {
-        this.logCache(operation, "cache_stale");
+        observe("cache_stale");
         return ok(schema.parse(cached.value));
       }
       return err(
@@ -176,7 +218,7 @@ export class CachedGameDataProviderAdapter
       const result = await load();
       if (!result.isOk()) {
         if (cached && cached.staleUntil > now && isRetryableProviderError(result.error)) {
-          this.logCache(operation, "cache_stale");
+          observe("cache_stale");
           return ok(schema.parse(cached.value));
         }
         return result;
@@ -198,8 +240,26 @@ export class CachedGameDataProviderAdapter
     }
   }
 
-  private logCache(operation: string, outcome: "cache_hit" | "cache_miss" | "cache_stale"): void {
+  private logCache(operation: string, outcome: CacheOutcome): void {
     logCorrelatedInfo("provider.cache", { provider: this.key, operation, outcome });
+  }
+
+  /** Best effort: a failed telemetry write never delays or breaks the provider response. */
+  private recordHealth(operation: string, outcome: CacheOutcome, startedAt: number): void {
+    if (!this.deps.health) return;
+    const write = this.deps.health.record({
+      id: randomUUID(),
+      providerKey: this.key,
+      operation,
+      outcome,
+      latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+      occurredAt: this.deps.clock.now(),
+      requestId: currentRequestCorrelation()?.requestId ?? null,
+      jobId: currentJobCorrelation() ?? null,
+    });
+    void write.catch(() => {
+      logCorrelatedError("provider.health.record_failed", { provider: this.key, operation });
+    });
   }
 }
 
