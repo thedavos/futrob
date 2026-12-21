@@ -1,7 +1,8 @@
 "use client";
 
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId, useState } from "react";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { SlidersHorizontalIcon } from "@phosphor-icons/react";
 import {
   AUDIT_ACTOR_ID_MAX_LENGTH,
   type ListOrganizationAuditQuery,
@@ -18,14 +19,6 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
 } from "@futrob/ui";
 import {
   FilterBar,
@@ -36,6 +29,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { auditActionGroups, auditActionLabel } from "./audit-labels.ts";
 import { AuditDateFilter, auditDateSummary } from "./audit-date-filter.tsx";
 import { styles } from "./audit.styles.ts";
+import { styles as competitionStyles } from "./competition-audit.styles.ts";
 
 export type AuditFilters = Pick<
   ListOrganizationAuditQuery,
@@ -113,7 +107,9 @@ export function AuditFilterForm({
 
   const actionSelectItems = [
     { value: ALL_VALUE, label: t("audit.filter.allActions") },
-    ...actionGroups.flatMap((group) => group.items),
+    ...actionGroups.flatMap((group) =>
+      group.items.map((item) => ({ ...item, group: group.label })),
+    ),
   ];
   const actorSelectItems = [
     { value: ALL_VALUE, label: t("audit.filter.allActors") },
@@ -161,80 +157,44 @@ export function AuditFilterForm({
   return (
     <FilterBar chips={chips} label={t("audit.filter.label")} onClear={() => onApply({})}>
       {!competitionId ? (
-        <FilterBarField>
-          <Select
+        <FilterBarField className={styles.organizationField}>
+          <OptionSelect
             items={competitionSelectItems}
             onValueChange={(value) => {
               const nextCompetition = !value || value === ALL_VALUE ? undefined : value;
               onApply({ ...filters, competitionId: nextCompetition });
             }}
             value={filters.competitionId ?? ALL_VALUE}
-          >
-            <SelectTrigger aria-label={t("audit.filter.competition")} dense>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className={styles.selectContent}>
-              {competitionSelectItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            aria-label={t("audit.filter.competition")}
+            dense
+          />
         </FilterBarField>
       ) : null}
 
-      <FilterBarField>
-        <Select
+      <FilterBarField className={competitionId ? undefined : styles.organizationField}>
+        <OptionSelect
+          dense
           items={actionSelectItems}
           onValueChange={(value) => {
             const nextAction = !value || value === ALL_VALUE ? undefined : value;
             onApply({ ...filters, action: nextAction });
           }}
           value={filters.action ?? ALL_VALUE}
-        >
-          <SelectTrigger aria-label={t("audit.filter.action")} dense>
-            <SelectValue>
-              {filters.action ? auditActionLabel(filters.action, t) : t("audit.filter.allActions")}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent className={styles.selectContent}>
-            <SelectItem value={ALL_VALUE}>{t("audit.filter.allActions")}</SelectItem>
-            {actionGroups.map((group) => (
-              <SelectGroup key={group.category}>
-                <SelectSeparator />
-                <SelectLabel>{group.label}</SelectLabel>
-                {group.items.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label={t("audit.filter.action")}
+        />
       </FilterBarField>
 
-      <FilterBarField>
-        <Select
+      <FilterBarField className={competitionId ? undefined : styles.organizationField}>
+        <OptionSelect
           items={actorSelectItems}
           onValueChange={(value) => {
             const nextActor = !value || value === ALL_VALUE ? undefined : value;
             onApply({ ...filters, actorId: nextActor });
           }}
           value={filters.actorId ?? ALL_VALUE}
-        >
-          <SelectTrigger aria-label={t("audit.filter.actor")} dense>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className={styles.selectContent}>
-            {actorSelectItems.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          aria-label={t("audit.filter.actor")}
+          dense
+        />
       </FilterBarField>
 
       <AuditDateFilter filters={filters} onApply={onApply} />
@@ -257,6 +217,7 @@ function AuditActorIdFilter({
   onApply,
 }: {
   readonly filters: AuditFilters;
+
   /** The applied actor came from an ID, not from the picker. */
   readonly applied: boolean;
   readonly onApply: (filters: AuditFilters) => void;
@@ -280,6 +241,7 @@ function AuditActorIdFilter({
 
   return (
     <Popover
+      mobileSheet
       open={open}
       onOpenChange={(next) => {
         if (next) {
@@ -292,17 +254,30 @@ function AuditActorIdFilter({
       <PopoverTrigger
         render={
           <Button
-            className={applied ? styles.advancedTriggerActive : styles.advancedTrigger}
+            aria-label={t("audit.filter.advanced")}
+            title={t("audit.filter.advanced")}
+            className={[
+              applied ? styles.advancedTriggerActive : styles.advancedTrigger,
+              competitionStyles.advanced,
+            ]}
             dense
             type="button"
             variant="outline"
           />
         }
       >
-        <MagnifyingGlassIcon aria-hidden="true" size={16} />
-        <span>{t("audit.filter.advanced")}</span>
+        <SlidersHorizontalIcon aria-hidden size={16} />
+        <span {...applyStyles(competitionStyles.advancedLabel)}>{t("audit.filter.advanced")}</span>
       </PopoverTrigger>
-      <PopoverContent align="start" className={styles.advancedPopover}>
+      <PopoverContent
+        align="start"
+        bodyClassName={styles.advancedPopover}
+        header={{
+          title: t("audit.filter.advanced"),
+          icon: <SlidersHorizontalIcon size={18} aria-hidden />,
+          closeLabel: t("common.close"),
+        }}
+      >
         <Field invalid={tooLong}>
           <FieldLabel htmlFor={`${id}-actor`}>{t("audit.filter.actorIdInput")}</FieldLabel>
           <div {...applyStyles(styles.advancedForm)}>

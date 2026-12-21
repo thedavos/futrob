@@ -14,8 +14,8 @@ import {
   MetaList,
   MetaTerm,
   MetaValue,
-  useCopyToClipboard,
 } from "@futrob/ui";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import { auditReference } from "./audit-narrative.ts";
@@ -33,12 +33,12 @@ function CopyButton({
   readonly children: string;
   readonly copiedLabel: string;
 }) {
-  const { isCopied, copyToClipboard } = useCopyToClipboard();
+  const { isCopied, copyToClipboard } = useCopyFeedback();
   return (
     <Button
       aria-label={label}
       dense
-      onClick={() => void copyToClipboard(value)}
+      onClick={() => void copyToClipboard(value, copiedLabel)}
       type="button"
       variant="ghost"
     >
@@ -47,7 +47,7 @@ function CopyButton({
       ) : (
         <CopyIcon aria-hidden="true" size={14} />
       )}
-      {isCopied ? copiedLabel : children}
+      {children}
     </Button>
   );
 }

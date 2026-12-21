@@ -13,16 +13,7 @@ type AuditNarrativeKey = {
     : never;
 }[keyof MessageParamsByKey];
 
-/** «MT» for the avatar of «María Torres». */
-export function auditActorInitials(name: string): string {
-  const parts = name
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]!.slice(0, 1)}${parts[1]!.slice(0, 1)}`.toUpperCase();
-}
+export { initialsFromName as auditActorInitials } from "@/shared/presentation/initials-from-name.ts";
 
 /** «María Torres» in running copy; never an opaque ID. */
 export function auditActorSubject(entry: OrganizationAuditEntryDto, t: Translator): string {
