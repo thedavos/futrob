@@ -55,7 +55,7 @@ export const Default: Story = {
     await expect(c.getByText(/Busca el mensaje/)).toBeVisible();
   },
 };
-export const Mobile: Story = { parameters: { viewport: { defaultViewport: "mobile1" } } };
+export const Mobile: Story = { globals: { viewport: { value: "mobile1" } } };
 export const ConfirmLink: Story = {
   play: async ({ canvasElement }) => {
     const c = within(canvasElement);
