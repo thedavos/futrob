@@ -5,6 +5,8 @@ import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors, z } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
+import { overlay } from "./overlay.styles";
 import { elevation } from "#styles/elevation";
 import { media } from "#styles/media.stylex";
 
@@ -23,6 +25,8 @@ const styles = stylex.create({
     transitionProperty: "opacity",
     transitionDuration: "var(--duration-normal)",
   },
+  // A parent sheet already occupies the dialog layer. Paint immediately before this viewport.
+  nestedBackdrop: { zIndex: z.dialog },
   viewport: {
     position: "fixed",
     inset: 0,
@@ -48,7 +52,7 @@ const styles = stylex.create({
     },
     // Below md the sheet touches the bottom edge: keep its last row clear of the home indicator.
     paddingBottom: { default: "env(safe-area-inset-bottom)", [media.md]: 0 },
-    backgroundColor: colors.popover,
+    backgroundColor: colors.surface,
     color: colors.popoverForeground,
     transitionProperty: "opacity, translate, scale",
     transitionDuration: { default: "var(--duration-slow)", [media.md]: "var(--duration-normal)" },
@@ -56,104 +60,32 @@ const styles = stylex.create({
     outlineWidth: 0,
     outlineStyle: "none",
   },
-  handle: {
-    display: { default: "block", [media.md]: "none" },
-    flexShrink: 0,
-    width: "2.5rem",
-    height: "0.25rem",
-    marginTop: "0.5rem",
-    marginInline: "auto",
-    borderRadius: "var(--corner-full)",
-    backgroundColor: "color-mix(in oklab, var(--muted-foreground) 45%, transparent)",
-  },
-  close: {
-    position: "absolute",
-    top: { default: "1rem", [media.md]: "0.75rem" },
-    right: "0.75rem",
-    display: "inline-flex",
-    width: "var(--control-height-touch)",
-    height: "var(--control-height-touch)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "var(--corner-lg)",
-    color: {
-      default: colors.mutedForeground,
-      ":hover": colors.foreground,
-    },
-    backgroundColor: {
-      default: "transparent",
-      ":hover": colors.muted,
-    },
-    transitionProperty: "color, background-color",
-    transitionDuration: "var(--duration-normal)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
-  },
-  closeIcon: {
-    width: "1rem",
-    height: "1rem",
-  },
-  header: {
-    display: "flex",
-    flexShrink: 0,
-    flexDirection: "column",
-    gap: "0.5rem",
-    paddingTop: { default: "1rem", [media.md]: "1.5rem" },
-    paddingInlineStart: { default: "1.25rem", [media.md]: "1.5rem" },
-    paddingInlineEnd: "4rem",
-    textAlign: "left",
-  },
-  body: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
-    minHeight: 0,
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    padding: { default: "1.25rem", [media.md]: "1.5rem" },
-  },
-  footer: {
-    display: "flex",
-    flexShrink: 0,
-    flexDirection: {
-      default: "column-reverse",
-      [media.sm]: "row",
-    },
-    justifyContent: {
-      default: null,
-      [media.sm]: "flex-end",
-    },
-    gap: "0.5rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-    paddingBlock: { default: "1rem", [media.md]: "1.25rem" },
-    paddingInline: { default: "1.25rem", [media.md]: "1.5rem" },
-  },
-  title: {
-    fontSize: "1.125rem",
-    lineHeight: "var(--leading-tight)",
-    fontWeight: 600,
-    letterSpacing: "var(--tracking-tight)",
-    color: colors.foreground,
-  },
-  description: {
-    fontSize: "0.875rem",
-    lineHeight: 1.625,
-    color: colors.mutedForeground,
-  },
 });
 
 const AdaptiveDialog = DialogPrimitive.Root;
 const AdaptiveDialogTrigger = DialogPrimitive.Trigger;
 const AdaptiveDialogClose = DialogPrimitive.Close;
 
+export function DialogBackdrop({
+  className,
+  style,
+  ...props
+}: Omit<DialogPrimitive.Backdrop.Props, "className"> & {
+  className?: HostClassName | DialogPrimitive.Backdrop.Props["className"];
+}) {
+  return (
+    <DialogPrimitive.Backdrop
+      data-slot="adaptive-dialog-backdrop"
+      {...applyProps(className, style, styles.backdrop, props.forceRender && styles.nestedBackdrop)}
+      {...props}
+    />
+  );
+}
+
 type AdaptiveDialogContentProps = Omit<DialogPrimitive.Popup.Props, "className"> & {
   className?: HostClassName | DialogPrimitive.Popup.Props["className"];
+  /** Dim the parent surface when opened from another dialog or sheet. */
+  showNestedBackdrop?: boolean;
   hideClose?: boolean;
   closeLabel?: string;
 };
@@ -162,16 +94,14 @@ function AdaptiveDialogContent({
   children,
   className,
   style,
+  showNestedBackdrop = false,
   hideClose = false,
   closeLabel = "Cerrar",
   ...props
 }: AdaptiveDialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Backdrop
-        data-slot="adaptive-dialog-backdrop"
-        {...applyProps(undefined, undefined, styles.backdrop)}
-      />
+      <DialogBackdrop forceRender={showNestedBackdrop} />
       <DialogPrimitive.Viewport {...applyProps(undefined, undefined, styles.viewport)}>
         <DialogPrimitive.Popup
           data-slot="adaptive-dialog-content"
@@ -181,15 +111,15 @@ function AdaptiveDialogContent({
           <span
             aria-hidden="true"
             data-slot="adaptive-dialog-handle"
-            {...applyProps(undefined, undefined, styles.handle)}
+            {...applyProps(undefined, undefined, overlay.handle)}
           />
           {children}
           {!hideClose && (
             <DialogPrimitive.Close
               aria-label={closeLabel}
-              {...applyProps(undefined, undefined, styles.close)}
+              {...applyProps(undefined, undefined, overlay.close, focusRing.outset)}
             >
-              <XIcon aria-hidden="true" {...applyProps(undefined, undefined, styles.closeIcon)} />
+              <XIcon aria-hidden="true" {...applyProps(undefined, undefined, overlay.closeIcon)} />
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Popup>
@@ -204,7 +134,7 @@ function AdaptiveDialogHeader({ className, style, ...props }: SlotProps) {
   return (
     <div
       data-slot="adaptive-dialog-header"
-      {...applyProps(className, style, styles.header)}
+      {...applyProps(className, style, overlay.header)}
       {...props}
     />
   );
@@ -215,7 +145,7 @@ function AdaptiveDialogBody({ className, style, ...props }: SlotProps) {
   return (
     <div
       data-slot="adaptive-dialog-body"
-      {...applyProps(className, style, styles.body)}
+      {...applyProps(className, style, overlay.body)}
       {...props}
     />
   );
@@ -225,7 +155,7 @@ function AdaptiveDialogFooter({ className, style, ...props }: SlotProps) {
   return (
     <div
       data-slot="adaptive-dialog-footer"
-      {...applyProps(className, style, styles.footer)}
+      {...applyProps(className, style, overlay.footer)}
       {...props}
     />
   );
@@ -241,7 +171,7 @@ function AdaptiveDialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="adaptive-dialog-title"
-      {...applyProps(className, style, styles.title)}
+      {...applyProps(className, style, overlay.title)}
       {...props}
     />
   );
@@ -257,7 +187,7 @@ function AdaptiveDialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="adaptive-dialog-description"
-      {...applyProps(className, style, styles.description)}
+      {...applyProps(className, style, overlay.description)}
       {...props}
     />
   );

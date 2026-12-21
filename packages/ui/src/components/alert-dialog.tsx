@@ -1,8 +1,8 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import * as stylex from "@stylexjs/stylex";
 
-import { applyProps, type HostClassName } from "#styles/apply";
+import { applyProps, applyStyles, type HostClassName } from "#styles/apply";
 import { colors, z } from "#styles/tokens.stylex";
 import { elevation } from "#styles/elevation";
 import { media } from "#styles/media.stylex";
@@ -11,7 +11,8 @@ const styles = stylex.create({
   backdrop: {
     position: "fixed",
     inset: 0,
-    zIndex: z.overlay,
+    // Alerts may open over another dialog. Its surface must also be dimmed.
+    zIndex: z.dialog,
     backgroundColor: "color-mix(in oklab, var(--neutral-950) 55%, transparent)",
     backdropFilter: "blur(2px)",
     transitionProperty: "opacity",
@@ -32,7 +33,7 @@ const styles = stylex.create({
     transformOrigin: "center",
     borderRadius: "var(--corner-xl)",
     backgroundColor: colors.popover,
-    padding: "1.5rem",
+    padding: { default: "1.125rem", [media.sm]: "1.375rem" },
     color: colors.popoverForeground,
     transitionProperty: "opacity, scale",
     transitionDuration: "var(--duration-normal)",
@@ -40,14 +41,72 @@ const styles = stylex.create({
     outlineWidth: 0,
     outlineStyle: "none",
   },
+  impactViewport: {
+    padding: { default: 0, [media.md]: "1rem" },
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: { default: "flex-end", [media.md]: "center" },
+    alignItems: "center",
+  },
+  impact: {
+    display: "flex",
+    flexDirection: "column",
+    maxWidth: { default: "none", [media.md]: "28rem" },
+    maxHeight: { default: "85dvh", [media.md]: "calc(100dvh - 2rem)" },
+    borderRadius: {
+      default: "var(--corner-xl) var(--corner-xl) 0 0",
+      [media.md]: "var(--corner-xl)",
+    },
+    padding: 0,
+    paddingBottom: { default: "env(safe-area-inset-bottom)", [media.md]: 0 },
+    transitionProperty: "opacity, translate, scale",
+    transitionDuration: { default: "var(--duration-slow)", [media.md]: "var(--duration-normal)" },
+  },
+  handle: {
+    display: { default: "block", [media.md]: "none" },
+    flexShrink: 0,
+    width: "2.25rem",
+    height: "0.25rem",
+    borderRadius: "var(--corner-xl)",
+    backgroundColor: colors.borderStrong,
+    alignSelf: "center",
+    marginTop: "0.625rem",
+  },
+  heading: {
+    display: "flex",
+    alignItems: "flex-start",
+    flexDirection: { default: "column", [media.sm]: "row" },
+    gap: "0.75rem",
+    minWidth: 0,
+  },
+
+  badge: {
+    display: "grid",
+    placeItems: "center",
+    width: "2.25rem",
+    height: "2.25rem",
+    flexShrink: 0,
+    borderRadius: "var(--corner-lg)",
+    backgroundColor: "color-mix(in srgb, currentColor 10%, var(--surface))",
+  },
+  primary: { color: colors.primary },
+  warning: { color: colors.warning },
+  danger: { color: colors.danger },
   header: {
+    minWidth: 0,
+    overflowWrap: "anywhere",
     display: "flex",
     flexDirection: "column",
     gap: "0.5rem",
     textAlign: "left",
   },
   footer: {
-    marginTop: "1.5rem",
+    "--control-height-dense": {
+      default: null,
+      "@media (max-width: 47.999rem), (any-pointer: coarse)": "var(--control-height-touch)",
+    },
+    marginTop: "1.25rem",
+    flexWrap: "wrap",
     display: "flex",
     flexDirection: {
       default: "column-reverse",
@@ -79,22 +138,29 @@ const AlertDialogAction = AlertDialogPrimitive.Close;
 const AlertDialogCancel = AlertDialogPrimitive.Close;
 
 function AlertDialogContent({
+  layout = "compact",
   children,
   className,
   style,
   ...props
 }: Omit<AlertDialogPrimitive.Popup.Props, "className"> & {
+  layout?: "compact" | "impact";
   className?: HostClassName | AlertDialogPrimitive.Popup.Props["className"];
 }) {
+  const impact = layout === "impact";
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Backdrop {...applyProps(undefined, undefined, styles.backdrop)} />
-      <AlertDialogPrimitive.Viewport {...applyProps(undefined, undefined, styles.viewport)}>
+      <AlertDialogPrimitive.Backdrop forceRender {...applyStyles(styles.backdrop)} />
+      <AlertDialogPrimitive.Viewport
+        {...applyStyles(styles.viewport, impact && styles.impactViewport)}
+      >
         <AlertDialogPrimitive.Popup
           data-slot="alert-dialog-content"
-          {...applyProps(className, style, styles.content, elevation.lg)}
+          data-layout={layout}
+          {...applyProps(className, style, styles.content, impact && styles.impact, elevation.lg)}
           {...props}
         >
+          {impact ? <span aria-hidden {...applyStyles(styles.handle)} /> : null}
           {children}
         </AlertDialogPrimitive.Popup>
       </AlertDialogPrimitive.Viewport>
@@ -105,14 +171,28 @@ function AlertDialogContent({
 function AlertDialogHeader({
   className,
   style,
+  icon,
+  tone = "primary",
+  children,
   ...props
-}: Omit<ComponentProps<"div">, "className"> & { className?: HostClassName }) {
+}: Omit<ComponentProps<"div">, "className"> & {
+  className?: HostClassName;
+  icon?: ReactNode;
+  tone?: "primary" | "warning" | "danger";
+}) {
   return (
     <div
       data-slot="alert-dialog-header"
-      {...applyProps(className, style, styles.header)}
+      {...applyProps(className, style, styles.heading)}
       {...props}
-    />
+    >
+      {icon ? (
+        <span aria-hidden {...applyStyles(styles.badge, styles[tone])}>
+          {icon}
+        </span>
+      ) : null}
+      <div {...applyStyles(styles.header)}>{children}</div>
+    </div>
   );
 }
 

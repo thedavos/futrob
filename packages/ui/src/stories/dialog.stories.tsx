@@ -6,6 +6,7 @@ import { Button } from "../components/button";
 import {
   Dialog,
   DialogClose,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -20,7 +21,6 @@ const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
     gap: "0.75rem",
-    paddingBlock: "1.25rem",
   },
 });
 
@@ -57,13 +57,15 @@ export const Playground: Story = {
           <DialogTitle>Editar marcador</DialogTitle>
           <DialogDescription>Revisa el resultado antes de enviarlo a auditoría.</DialogDescription>
         </DialogHeader>
-        <div {...applyProps(undefined, undefined, styles.scores)}>
-          <Input aria-label="Goles del equipo local" defaultValue="3" type="number" />
-          <Input aria-label="Goles del equipo visitante" defaultValue="1" type="number" />
-        </div>
+        <DialogBody>
+          <div {...applyProps(undefined, undefined, styles.scores)}>
+            <Input aria-label="Goles del equipo local" defaultValue="3" type="number" />
+            <Input aria-label="Goles del equipo visitante" defaultValue="1" type="number" />
+          </div>
+        </DialogBody>
         <DialogFooter>
-          <DialogClose render={<Button variant="ghost" />}>Cancelar</DialogClose>
-          <DialogClose render={<Button />}>Guardar</DialogClose>
+          <DialogClose render={<Button dense variant="ghost" />}>Cancelar</DialogClose>
+          <DialogClose render={<Button dense />}>Guardar</DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

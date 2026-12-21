@@ -61,7 +61,9 @@ function Example({ defaultOpen = true, rows = 3 }: { defaultOpen?: boolean; rows
           </div>
         </AdaptiveDialogBody>
         <AdaptiveDialogFooter>
-          <AdaptiveDialogClose render={<Button variant="outline" />}>Cerrar</AdaptiveDialogClose>
+          <AdaptiveDialogClose render={<Button dense variant="outline" />}>
+            Cerrar
+          </AdaptiveDialogClose>
         </AdaptiveDialogFooter>
       </AdaptiveDialogContent>
     </AdaptiveDialog>

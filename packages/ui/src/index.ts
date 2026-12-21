@@ -78,6 +78,7 @@ export {
 export {
   Dialog,
   DialogBackdrop,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -227,7 +228,13 @@ export { Textarea } from "./components/textarea";
 export { ToastProvider, useToast } from "./components/toast";
 export type { ToastAction, ToastOptions, ToastVariant } from "./components/toast";
 export type { TextareaProps } from "./components/textarea";
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip";
+export {
+  InfoTooltip,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./components/tooltip";
 export { useCopyToClipboard } from "./hooks/use-copy-to-clipboard";
 export { useExternalSync } from "./hooks/use-external-sync";
 export { useObjectUrl } from "./hooks/use-object-url";

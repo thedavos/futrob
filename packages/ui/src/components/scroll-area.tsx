@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
 
 const styles = stylex.create({
   root: {
@@ -15,12 +16,6 @@ const styles = stylex.create({
     boxSizing: "border-box",
     paddingInlineEnd: "0.75rem",
     scrollbarWidth: "none",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
   },
   scrollbar: {
     display: "flex",
@@ -70,7 +65,7 @@ function ScrollArea({ className, style, children, ...props }: ScrollAreaProps) {
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        {...applyProps("base-ui-disable-scrollbar", undefined, styles.viewport)}
+        {...applyProps("base-ui-disable-scrollbar", undefined, styles.viewport, focusRing.inset)}
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ListIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { applyProps, typography } from "@futrob/ui";
 import { colors } from "#styles/tokens.stylex";
 
@@ -95,6 +96,28 @@ export const Playground: Story = {
       </SheetContent>
     </Sheet>
   ),
+  /**
+   * Modal contract: Base UI hides the page with `aria-hidden` while open (axe reports
+   * `aria-hidden-focus` as incomplete there). This proves focus cannot reach that hidden page.
+   */
+  play: async ({ canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const trigger = canvas.getByRole("button", { name: "Abrir navegación" });
+    await userEvent.click(trigger);
+    const dialog = await body.findByRole("dialog", { name: "Navegación" });
+    await expect(dialog).toHaveAccessibleDescription("Áreas de la competición activa.");
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    await expect(body.queryByRole("button", { name: "Abrir navegación" })).toBeNull();
+    for (let step = 0; step < 6; step += 1) {
+      await userEvent.tab();
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    }
+    await userEvent.tab({ shift: true });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(body.getByRole("button", { name: "Abrir navegación" })).toBe(trigger);
+  },
 };
 
 export const Sides: Story = {

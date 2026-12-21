@@ -1,3 +1,4 @@
+import { TrashIcon } from "@phosphor-icons/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import {
@@ -30,15 +31,17 @@ export const Playground: Story = {
         Eliminar partido
       </AlertDialogTrigger>
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader icon={<TrashIcon size={21} />} tone="danger">
           <AlertDialogTitle>¿Eliminar este partido?</AlertDialogTitle>
           <AlertDialogDescription>
             Esta acción elimina la programación y no se puede deshacer.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="ghost" />}>Cancelar</AlertDialogCancel>
-          <AlertDialogAction render={<Button variant="destructive" />}>Eliminar</AlertDialogAction>
+          <AlertDialogCancel render={<Button dense variant="ghost" />}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction render={<Button dense variant="destructive" />}>
+            Eliminar
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
