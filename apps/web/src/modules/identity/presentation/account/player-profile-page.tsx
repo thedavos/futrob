@@ -1,7 +1,7 @@
-import { applyStyles, PageHeader, PageHeaderDescription, PageHeaderTitle } from "@futrob/ui";
+import { applyStyles, PageHeaderTitle } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { ProfileContent, useProfileStates, type ProfileStates } from "./profile-content.tsx";
-import { styles } from "./account.styles.ts";
+import { styles } from "./profile.styles.ts";
 
 /**
  * Direct entry to Profile. The account menu opens the same content in an overlay; this route
@@ -16,10 +16,7 @@ export function PlayerProfilePageView({ identity, accounts }: ProfileStates) {
   const { t } = useI18n();
   return (
     <div {...applyStyles(styles.page)}>
-      <PageHeader>
-        <PageHeaderTitle>{t("profile.title")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("profile.description")}</PageHeaderDescription>
-      </PageHeader>
+      <PageHeaderTitle>{t("profile.title")}</PageHeaderTitle>
       <ProfileContent accounts={accounts} identity={identity} />
     </div>
   );

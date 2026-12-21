@@ -20,7 +20,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { I18nProvider, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   LiveStatusRegion,
   resetLiveStatus,
@@ -88,30 +89,62 @@ function frame(
 ) {
   const client = createTestQueryClient();
   const view = render(
-    <I18nProvider initialLocale="es" persistLocale={persistLocale}>
+    <PresentationTestProvider initialLocale="es" persistLocale={persistLocale}>
       <QueryTestProvider client={client}>{children}</QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
   return { ...view, client };
 }
 
 describe("personal account", () => {
+  it("only offers actions for real edits and restores the original name on cancel", () => {
+    const save = vi.fn();
+    frame(<ProfileEditor identity={{ name: "Alex", email: "alex@example.test" }} save={save} />);
+    const edit = screen.getByRole("button", { name: "Editar nombre" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(edit);
+    const field = screen.getByRole("textbox", { name: "Nombre visible" });
+    expect(field).toHaveFocus();
+    fireEvent.change(field, { target: { value: " Alex " } });
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    fireEvent.change(field, { target: { value: "  " } });
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "Lucía Díaz" } });
+    expect(screen.getByText("LD")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(edit).toHaveFocus();
+    expect(screen.getByText("AL")).toBeVisible();
+    fireEvent.click(edit);
+    expect(screen.getByLabelText("Nombre visible")).toHaveValue("Alex");
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar edición" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("saves a trimmed display name and retains edits after failure", async () => {
     const save = vi
       .fn()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(undefined);
     frame(<ProfileEditor identity={{ name: "Alex", email: "alex@example.test" }} save={save} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar nombre" }));
     fireEvent.change(screen.getByLabelText("Nombre visible"), {
       target: { value: "  Alex García  " },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar perfil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Tus cambios siguen aquí");
     expect(screen.getByLabelText("Nombre visible")).toHaveValue("  Alex García  ");
-    fireEvent.click(screen.getByRole("button", { name: "Guardar perfil" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Perfil guardado");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(
+      await within(screen.getByRole("region", { name: "Notificaciones" })).findByText(
+        "Perfil guardado.",
+      ),
+    ).toBeVisible();
     expect(save.mock.calls.at(-1)?.[0]).toBe("Alex García");
-    expect(screen.getByLabelText("Correo de la cuenta")).toHaveAttribute("readonly");
+    expect(screen.getByText("alex@example.test")).toBeVisible();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Editar nombre" })).toHaveFocus();
   });
 });
 
@@ -155,6 +188,7 @@ describe("account dialog with an unsaved profile name", () => {
   }
 
   async function typeName(name: string) {
+    fireEvent.click(await screen.findByRole("button", { name: "Editar nombre" }));
     fireEvent.change(await screen.findByLabelText("Nombre visible"), { target: { value: name } });
   }
 
@@ -185,7 +219,7 @@ describe("account dialog with an unsaved profile name", () => {
     const router = renderOverlay();
     await typeName("Alex García");
 
-    fireEvent.click(screen.getByRole("link", { name: "Gestionar datos de juego" }));
+    fireEvent.click(screen.getByRole("link", { name: "Añadir cuenta" }));
     const prompt = await screen.findByRole("alertdialog");
     expect(router.state.location.pathname).toBe("/player/matches");
 
@@ -200,7 +234,7 @@ describe("account dialog with an unsaved profile name", () => {
     const onDiscard = vi.fn<() => void>();
     const router = renderOverlay({ onDiscard });
     await typeName("Alex García");
-    const shortcut = () => screen.getByRole("link", { name: "Gestionar datos de juego" });
+    const shortcut = () => screen.getByRole("link", { name: "Añadir cuenta" });
 
     fireEvent.click(shortcut());
     fireEvent.click(
@@ -226,7 +260,7 @@ describe("account dialog with an unsaved profile name", () => {
 
   it("closes without asking when nothing changed", async () => {
     renderOverlay();
-    await screen.findByLabelText("Nombre visible");
+    await screen.findByRole("button", { name: "Editar nombre" });
 
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
 
@@ -264,6 +298,25 @@ const SCHEDULED = {
   blockers: [],
 };
 
+const TEST_SESSIONS = [
+  {
+    id: "s-this",
+    token: "t-this",
+    createdAt: "2026-11-01T10:00:00.000Z",
+    updatedAt: "2026-11-09T10:00:00.000Z",
+    expiresAt: "2026-12-01T10:00:00.000Z",
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0 Safari/537.36",
+  },
+  {
+    id: "s-phone",
+    token: "t-phone",
+    createdAt: "2026-11-02T10:00:00.000Z",
+    updatedAt: "2026-11-08T10:00:00.000Z",
+    expiresAt: "2026-12-02T10:00:00.000Z",
+    userAgent: "okhttp/4.12.0",
+  },
+];
+
 function fakeAuth(overrides: Partial<AccountAuth> = {}): AccountAuth {
   return {
     getSession: async () => ({
@@ -271,24 +324,7 @@ function fakeAuth(overrides: Partial<AccountAuth> = {}): AccountAuth {
       error: null,
     }),
     listSessions: async () => ({
-      data: [
-        {
-          id: "s-this",
-          token: "t-this",
-          createdAt: "2026-11-01T10:00:00.000Z",
-          updatedAt: "2026-11-09T10:00:00.000Z",
-          expiresAt: "2026-12-01T10:00:00.000Z",
-          userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0 Safari/537.36",
-        },
-        {
-          id: "s-phone",
-          token: "t-phone",
-          createdAt: "2026-11-02T10:00:00.000Z",
-          updatedAt: "2026-11-08T10:00:00.000Z",
-          expiresAt: "2026-12-02T10:00:00.000Z",
-          userAgent: "okhttp/4.12.0",
-        },
-      ],
+      data: TEST_SESSIONS,
       error: null,
     }),
     revokeSession: async () => ({ error: null }),
@@ -383,7 +419,7 @@ describe("account dialog", () => {
       "aria-selected",
       "true",
     );
-    expect(within(dialog).getByLabelText("Nombre visible")).toHaveValue("Alex");
+    expect(within(dialog).getByRole("heading", { name: "Alex" })).toBeVisible();
     expect(within(dialog).getByRole("heading", { name: "Cuentas EA vinculadas" })).toBeVisible();
     expect(within(dialog).getByText("Perfil", { selector: "span" })).toBeInTheDocument();
   });
@@ -412,12 +448,45 @@ describe("account dialog", () => {
     expect(screen.getByRole("tab", { name: "Seguridad" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("updates both requirements while typing and keeps drafts masked when returning", async () => {
+    stubApi({
+      "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+    });
+    await openAccount(fakeAuth(), undefined, "security");
+    const user = userEvent.setup();
+    const submit = screen.getByRole("button", { name: "Cambiar contraseña" });
+    const next = screen.getByLabelText("Nueva contraseña");
+    expect(submit).toBeDisabled();
+    await user.type(next, "1234567");
+    expect(screen.getByText("De 8 a 128 caracteres")).toBeVisible();
+    await user.type(next, "8");
+    expect(screen.getByText("Longitud válida")).toBeVisible();
+    await user.type(screen.getByLabelText("Repetir nueva contraseña"), "12345678");
+    expect(screen.getByText("Las contraseñas coinciden")).toBeVisible();
+    expect(submit).toBeDisabled();
+    await user.type(screen.getByLabelText("Contraseña actual"), "previous");
+    expect(submit).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Mostrar nueva contraseña" }));
+    expect(next).toHaveAttribute("type", "text");
+    expect(screen.getByLabelText("Contraseña actual")).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("radio", { name: "Correo de acceso" }));
+    await user.type(screen.getByLabelText("Correo nuevo"), "new@example.test");
+    await user.click(screen.getByRole("radio", { name: "Contraseña" }));
+    const restored = screen.getByLabelText("Nueva contraseña");
+    expect(restored).toHaveAttribute("type", "password");
+    expect(restored).toHaveValue("12345678");
+    await user.type(restored, "9");
+    expect(screen.getByRole("button", { name: "Cambiar contraseña" })).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: "Correo de acceso" }));
+    expect(screen.getByLabelText("Correo nuevo")).toHaveValue("new@example.test");
+  });
+
   it("rejects mismatched passwords before contacting auth", async () => {
     stubApi({
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     const changePassword = vi.fn();
-    await openAccount(fakeAuth({ changePassword }));
+    await openAccount(fakeAuth({ changePassword }), undefined, "security");
     fireEvent.change(screen.getByLabelText("Contraseña actual"), {
       target: { value: "current-password" },
     });
@@ -427,8 +496,10 @@ describe("account dialog", () => {
     fireEvent.change(screen.getByLabelText("Repetir nueva contraseña"), {
       target: { value: "different-password" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Cambiar contraseña", hidden: true }));
-    expect(await screen.findByText(/deben coincidir/)).toBeInTheDocument();
+    const submit = screen.getByRole("button", { name: "Cambiar contraseña" });
+    expect(screen.getByText("Las contraseñas no coinciden.")).toBeVisible();
+    expect(submit).toBeDisabled();
+    fireEvent.submit(screen.getByRole("form", { name: "Cambiar contraseña" }));
     expect(changePassword).not.toHaveBeenCalled();
   });
 
@@ -442,7 +513,7 @@ describe("account dialog", () => {
       duringRotation = readIdentityEpoch();
       return { error: null };
     });
-    await openAccount(fakeAuth({ changePassword }));
+    await openAccount(fakeAuth({ changePassword }), undefined, "security");
     fireEvent.change(screen.getByLabelText("Contraseña actual"), { target: { value: "old-pass" } });
     fireEvent.change(screen.getByLabelText("Nueva contraseña"), {
       target: { value: "new-password" },
@@ -457,7 +528,10 @@ describe("account dialog", () => {
       newPassword: "new-password",
       revokeOtherSessions: true,
     });
-    expect(screen.getByLabelText("Nueva contraseña")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar mensaje" }));
+    expect(await screen.findByLabelText("Nueva contraseña")).toHaveValue("");
+    expect(screen.getByLabelText("Contraseña actual")).toHaveValue("");
+    expect(screen.getByLabelText("Repetir nueva contraseña")).toHaveValue("");
     // Other tabs wait while the cookie rotates; the account stays the same, so the epoch too.
     expect(duringRotation!).toEqual({ epoch: before?.epoch, pending: true });
     expect(readIdentityEpoch()).toEqual(before);
@@ -468,20 +542,21 @@ describe("account dialog", () => {
       "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
     });
     const changeEmail = vi.fn(async () => ({ error: null }));
-    await openAccount(fakeAuth({ changeEmail }));
+    await openAccount(fakeAuth({ changeEmail }), undefined, "security");
+    await userEvent.setup().click(screen.getByRole("radio", { name: "Correo de acceso" }));
     expect(await screen.findByText("Entras con alex@example.test.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Correo nuevo"), {
       target: { value: "alex@example.test" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Cambiar correo", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
     expect(await screen.findByText("Ese ya es tu correo.")).toBeInTheDocument();
     expect(changeEmail).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText("Correo nuevo"), {
       target: { value: " New@Example.test " },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Cambiar correo", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
     expect(await screen.findByText(/Enlace enviado a new@example.test/)).toBeInTheDocument();
     expect(changeEmail).toHaveBeenCalledWith({
       newEmail: "new@example.test",
@@ -503,6 +578,8 @@ describe("account dialog", () => {
   });
 
   describe("sidebar layout", () => {
+    const preview = () => screen.getByRole("list", { name: "Orden de la barra lateral" });
+
     async function chooseWithPendingItems() {
       const layout = screen.getByRole("radiogroup", { name: "Barra lateral" });
       await waitFor(() => expect(layout).not.toHaveAttribute("aria-disabled", "true"));
@@ -525,28 +602,55 @@ describe("account dialog", () => {
       expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([
         { sidebarLayout: "pending-queue" },
       ]);
-      // Saving never disables the group, so the chosen pill keeps keyboard focus.
+      // Saving never disables the group, so the chosen tile keeps keyboard focus.
       expect(choice).toBeChecked();
       expect(choice).toHaveFocus();
+      expect(within(preview()).getByText("Pendientes")).toBeVisible();
     });
 
-    it("keeps the previous layout and says so when saving fails", async () => {
+    it("previews the selection immediately and restores the previous order on failure", async () => {
+      let failSave: () => void = () => undefined;
+      const pending = new Promise<Response>((resolve) => {
+        failSave = () => resolve(Response.json({ code: "api.internal" }, { status: 500 }));
+      });
       stubApi({
         "GET /api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
-        "PUT /api/v1/identity/preferences": () =>
-          Response.json({ code: "api.internal" }, { status: 500 }),
+        "PUT /api/v1/identity/preferences": () => pending,
       });
       await openAccount(fakeAuth());
 
       await chooseWithPendingItems();
+      expect(within(preview()).getByText("Pendientes")).toBeVisible();
+      expect(screen.getByText("Guardando…")).toBeVisible();
 
+      failSave();
       expect(await screen.findByRole("alert")).toHaveTextContent("Sigue la anterior");
       expect(screen.getByRole("radio", { name: "Navegación" })).toBeChecked();
+      expect(within(preview()).queryByText("Pendientes")).toBeNull();
+      expect(screen.queryByText("Guardado.")).toBeNull();
     });
   });
 
   describe("email notifications", () => {
     const notices = () => screen.getByRole("switch", { name: "Avisos informativos por email" });
+
+    it("keeps the switch unavailable while loading and when the preference cannot be read", async () => {
+      let failRead: () => void = () => undefined;
+      const pending = new Promise<Response>((resolve) => {
+        failRead = () => resolve(Response.json({ code: "api.internal" }, { status: 500 }));
+      });
+      stubApi({
+        "GET /api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+        "GET /api/v1/notifications/email-preferences": () => pending,
+      });
+      await openAccount(fakeAuth());
+
+      expect(notices()).toHaveAccessibleDescription(/Cargando…/);
+      expect(notices()).toHaveAttribute("data-disabled");
+      failRead();
+      await waitFor(() => expect(notices()).toHaveAccessibleDescription(/No disponible ahora/));
+      expect(notices()).toHaveAttribute("data-disabled");
+    });
 
     async function turnOffNotices() {
       await waitFor(() => expect(notices()).toBeChecked());
@@ -641,16 +745,19 @@ describe("account dialog", () => {
 
       await turnOffNotices();
       await waitFor(() => expect(emailPuts()).toHaveLength(1));
-      // Changing the sidebar resets the notices mutation while its PUT is still in flight.
+      // Saving the sidebar must not report success while the opt-out is in flight.
       const user = userEvent.setup();
       await user.click(screen.getByRole("radio", { name: "Con pendientes" }));
-      expect(await screen.findByText("Guardado.")).toBeVisible();
+      expect(await screen.findByText("Guardando…")).toBeVisible();
+      expect(screen.queryByText("Guardado.")).toBeNull();
+      expect(notices()).not.toBeChecked();
       const language = screen.getByRole("combobox", { name: "Idioma" });
       expect(language).toBeDisabled();
       fireEvent.click(language);
       expect(screen.queryByRole("option", { name: "English" })).toBeNull();
 
       finishOptOut();
+      expect(await screen.findByText("Guardado.")).toBeVisible();
       await waitFor(() => expect(language).toBeEnabled());
       expect(persist).not.toHaveBeenCalled();
       expect(emailPuts().map((call) => call.body)).toEqual([
@@ -745,9 +852,115 @@ describe("account dialog", () => {
     const items = await screen.findAllByRole("listitem");
     expect(items[0]).toHaveTextContent("Chrome en macOS");
     expect(items[0]).toHaveTextContent("Esta sesión");
-    await user.click(screen.getByRole("button", { name: "Cerrar la sesión de App de Futrob" }));
-
+    const start = () => screen.getByRole("button", { name: "Cerrar la sesión de App de Futrob" });
+    expect(screen.queryByRole("button", { name: "Cerrar las demás" })).toBeNull();
+    expect(within(items[0]).getByRole("button")).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(items[1]).getByRole("button", { name: /App de Futrob.*Última actividad/ }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await user.click(start());
+    expect(revokeSession).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(start()).toHaveFocus();
+    expect(revokeSession).not.toHaveBeenCalled();
+    await user.click(start());
+    await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(await screen.findByText("Cerraste la sesión de App de Futrob.")).toBeVisible();
     expect(revokeSession).toHaveBeenCalledWith({ token: "t-phone" });
+  });
+
+  it("allows only one expanded session and confirms signing out all others", async () => {
+    const user = userEvent.setup();
+    let data = [
+      ...TEST_SESSIONS,
+      { ...TEST_SESSIONS[1], id: "s-other", token: "t-other", userAgent: "Firefox/130.0" },
+    ];
+    const revokeOtherSessions = vi.fn(async () => {
+      data = TEST_SESSIONS.slice(0, 1);
+      return { error: null };
+    });
+    const revokeSession = vi.fn();
+    await openAccount(
+      fakeAuth({
+        listSessions: async () => ({ data, error: null }),
+        revokeSession,
+        revokeOtherSessions,
+      }),
+      undefined,
+      "sessions",
+    );
+    const current = await screen.findByRole("button", { name: /Chrome en macOS.*Esta sesión/ });
+    await user.click(current);
+    expect(current).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /App de Futrob.*Última actividad/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByRole("button", { name: /Cerrar la sesión de Chrome/ })).toBeNull();
+    const bulk = () => screen.getByRole("button", { name: "Cerrar las demás" });
+    await user.click(bulk());
+    expect(screen.getByText("¿Cerrar las otras 2 sesiones?")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(bulk()).toHaveFocus();
+    expect(revokeOtherSessions).not.toHaveBeenCalled();
+    await user.click(bulk());
+    await user.click(bulk());
+    expect(await screen.findByText("Solo tienes abierta esta sesión.")).toBeVisible();
+    expect(await screen.findByText("Cerraste las demás sesiones.")).toBeVisible();
+    expect(revokeOtherSessions).toHaveBeenCalledTimes(1);
+    expect(revokeSession).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("announces session loading and retries when the list cannot be read", async () => {
+    const user = userEvent.setup();
+    let failRead: () => void = () => undefined;
+    const pending = new Promise<Awaited<ReturnType<AccountAuth["listSessions"]>>>((resolve) => {
+      failRead = () => resolve({ error: { message: "offline" } });
+    });
+    const listSessions = vi.fn(fakeAuth().listSessions).mockReturnValueOnce(pending);
+    await openAccount(fakeAuth({ listSessions }), undefined, "sessions");
+    expect(await screen.findByRole("status", { name: "Cargando sesiones…" })).toBeVisible();
+    failRead();
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cargar tus sesiones.");
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Esta sesión")).toBeVisible();
+  });
+
+  it("offers retry instead of sign-out actions when the current session cannot be identified", async () => {
+    const user = userEvent.setup();
+    let found = false;
+    await openAccount(
+      fakeAuth({
+        listSessions: async () => ({
+          data: found ? TEST_SESSIONS : TEST_SESSIONS.slice(1),
+          error: null,
+        }),
+      }),
+      undefined,
+      "sessions",
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /No pudimos identificar esta sesión/,
+    );
+    expect(screen.queryByRole("button", { name: /Cerrar la sesión de/ })).toBeNull();
+    found = true;
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Esta sesión")).toBeVisible();
+  });
+
+  it("keeps the selected session available for retry after a failed revocation", async () => {
+    const user = userEvent.setup();
+    const revokeSession = vi.fn(async () => ({ error: { message: "rejected" } }));
+    await openAccount(fakeAuth({ revokeSession }), undefined, "sessions");
+    await user.click(
+      await screen.findByRole("button", { name: "Cerrar la sesión de App de Futrob" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No pudimos cerrar la sesión");
+    expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeEnabled();
+    expect(screen.queryByText("Cerraste la sesión de App de Futrob.")).toBeNull();
   });
 
   describe("delete account", () => {
@@ -768,7 +981,7 @@ describe("account dialog", () => {
       });
       await openAccount(fakeAuth(), undefined, "preferences", true);
       const user = await openDelete();
-      const action = { name: "Eliminar cuenta" };
+      const action = { name: "Revisar eliminación" };
       expect(await screen.findByRole("button", action)).toBeVisible();
 
       await user.click(screen.getByRole("tab", { name: "Preferencias" }));
@@ -951,6 +1164,7 @@ describe("account dialog", () => {
           Response.json({
             deletion: { status: "active" },
             blockers: [
+              { kind: "player-subscription" },
               { kind: "sole-organizer", organizationId: "org-1", organizationName: "Liga Norte" },
               {
                 kind: "active-captain",
@@ -966,8 +1180,70 @@ describe("account dialog", () => {
       await openDelete();
 
       expect(await screen.findByText(/único organizador de Liga Norte/)).toBeVisible();
+      expect(screen.getByText(/renovación de Player Plus/)).toBeVisible();
       expect(screen.getByText(/capitán de Halcones en Apertura/)).toBeVisible();
-      expect(screen.queryByRole("button", { name: "Eliminar cuenta" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Revisar eliminación" })).toBeNull();
+    });
+
+    it("waits for availability and replaces review with new blockers on conflict", async () => {
+      const first = pendingRead();
+      let blocked = false;
+      stubApi({
+        "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+        "GET /api/v1/identity/account/deletion": () =>
+          blocked
+            ? Response.json({ ...ACTIVE, blockers: [{ kind: "player-subscription" }] })
+            : first.promise,
+        "POST /api/v1/identity/account/deletion": () => {
+          blocked = true;
+          return Response.json(
+            {
+              code: "identity.account_deletion_blocked",
+              messageKey: "errors.identity.account_deletion_blocked",
+            },
+            { status: 409 },
+          );
+        },
+      });
+      await openAccount(fakeAuth());
+      const user = await openDelete();
+      const review = { name: "Revisar eliminación" };
+      expect(screen.getByRole("status", { name: /Comprobando si puedes eliminar/ })).toBeVisible();
+      expect(screen.queryByRole("button", review)).toBeNull();
+      first.resolve(Response.json(ACTIVE));
+      await user.click(await screen.findByRole("button", review));
+      const dialog = within(await screen.findByRole("alertdialog"));
+      await user.type(dialog.getByLabelText("Contraseña actual"), "example");
+      await user.click(dialog.getByRole("button", { name: "Programar eliminación" }));
+      expect(await screen.findByText(/renovación de Player Plus/)).toBeVisible();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(screen.queryByRole("button", review)).toBeNull();
+    });
+
+    it("reviews data and clears the password when the user keeps the account", async () => {
+      const calls = stubApi({
+        "/api/v1/identity/preferences": () => Response.json({ sidebarLayout: "navigation" }),
+        "GET /api/v1/identity/account/deletion": () => Response.json(ACTIVE),
+      });
+      await openAccount(fakeAuth());
+      const user = await openDelete();
+      const review = await screen.findByRole("button", { name: "Revisar eliminación" });
+      for (const name of ["Tienes 30 días para cancelar", "Qué se borra", "Qué se conserva"]) {
+        expect(screen.getByRole("heading", { name })).toBeVisible();
+      }
+      await user.click(review);
+      const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByRole("button", { name: "Programar eliminación" })).toBeDisabled();
+      await user.type(dialog.getByLabelText("Contraseña actual"), "discard");
+      await user.click(dialog.getByRole("button", { name: "Mantener mi cuenta" }));
+      await waitFor(() => expect(review).toHaveFocus());
+      await user.click(review);
+      expect(
+        within(await screen.findByRole("alertdialog")).getByLabelText("Contraseña actual"),
+      ).toHaveValue("");
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(review).toHaveFocus());
+      expect(calls.some((call) => call.method === "POST")).toBe(false);
     });
 
     it("keeps the account when the password is wrong, then schedules it and signs out", async () => {
@@ -989,23 +1265,25 @@ describe("account dialog", () => {
       await openAccount(fakeAuth({ signOut }));
       const user = await openDelete();
 
-      await user.click(await screen.findByRole("button", { name: "Eliminar cuenta" }));
+      await user.click(await screen.findByRole("button", { name: "Revisar eliminación" }));
       await user.type(
-        await screen.findByLabelText("Contraseña", { selector: "#settings-delete-password" }),
+        await screen.findByLabelText("Contraseña actual", {
+          selector: "#settings-delete-password",
+        }),
         "guess",
       );
-      await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
+      await user.click(screen.getByRole("button", { name: "Programar eliminación" }));
       expect(
         await screen.findByText("La contraseña no coincide. La cuenta sigue activa."),
       ).toBeVisible();
       expect(signOut).not.toHaveBeenCalled();
 
-      const password = screen.getByLabelText("Contraseña", {
+      const password = screen.getByLabelText("Contraseña actual", {
         selector: "#settings-delete-password",
       });
       await user.clear(password);
       await user.type(password, "right-pass");
-      await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
+      await user.click(screen.getByRole("button", { name: "Programar eliminación" }));
 
       await waitFor(() => expect(signOut).toHaveBeenCalled());
       expect(calls.filter((call) => call.method === "POST").map((call) => call.body)).toEqual([
@@ -1074,7 +1352,7 @@ function ProfileAnnouncement({ loading }: { readonly loading: boolean }) {
 describe("player profile loading skeletons", () => {
   it("keeps the page announcement when the profile is ready and restores it after closing a loading profile", () => {
     const page = (profile?: ProfileStates) => (
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <StubRouterProvider>
           <LiveStatusRegion />
           <PageScaffold page="player.competitions" loading="Cargando competiciones…" />
@@ -1084,7 +1362,7 @@ describe("player profile loading skeletons", () => {
             </QueryTestProvider>
           )}
         </StubRouterProvider>
-      </I18nProvider>
+      </PresentationTestProvider>
     );
     const view = render(page());
     const status = screen.getByRole("status");
@@ -1134,12 +1412,12 @@ describe("player profile loading skeletons", () => {
     expect(screen.queryByRole("status", { name: "Cargando tu perfil…" })).toBeNull();
 
     view.rerender(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <QueryTestProvider>
           <LiveStatusRegion />
           <ProfileAnnouncement loading />
         </QueryTestProvider>
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     const status = await screen.findByRole("status", { name: "Cargando tu perfil…" });
