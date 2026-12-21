@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   CreateOrganizationRequest,
@@ -12,7 +13,7 @@ import type {
   SetOrganizationLogoRequest,
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { CreateOrganizationProfileForm } from "./create-organization-profile-form.tsx";
 
@@ -90,18 +91,32 @@ afterEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
 });
 
-function renderForm() {
-  return render(
-    <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
+function form() {
+  return (
+    <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
         <CreateOrganizationProfileForm />
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>
   );
 }
 
+function renderForm() {
+  return render(form());
+}
+
+it("labels the organization name before hydration", () => {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(form());
+  expect(
+    within(container).getByRole("textbox", { name: "Nombre de la organización" }),
+  ).toBeTruthy();
+});
+
 const nameField = () => screen.getByRole("textbox", { name: "Nombre de la organización" });
-const slugField = () => screen.getByRole("textbox", { name: "Slug" });
+const slugField = () => screen.getByRole("textbox", { name: "Dirección pública" });
+const addressButton = () => screen.getByRole("button", { name: /Dirección pública/ });
+const zoneButton = () => screen.getByRole("button", { name: /Zona horaria/ });
 const submitButton = () => screen.getByRole("button", { name: "Crear organización" });
 
 function fileInput(container: HTMLElement): HTMLInputElement {
@@ -123,11 +138,44 @@ describe("CreateOrganizationProfileForm", () => {
     renderForm();
 
     fireEvent.change(nameField(), { target: { value: "Liga Ñandú" } });
+    expect(addressButton()).toHaveTextContent("/liga-nandu");
+    expect(screen.queryByRole("textbox", { name: "Dirección pública" })).toBeNull();
+    fireEvent.click(addressButton());
     expect(slugField()).toHaveValue("liga-nandu");
 
     fireEvent.change(slugField(), { target: { value: "norte-fc" } });
     fireEvent.change(nameField(), { target: { value: "Liga del Sur" } });
     expect(slugField()).toHaveValue("norte-fc");
+  });
+
+  it("shows the defaults and opens only one editor at a time without losing a custom address", () => {
+    renderForm();
+    expect(submitButton()).toBeDisabled();
+    expect(zoneButton()).toHaveTextContent("Lima");
+    fireEvent.change(nameField(), { target: { value: "Liga Andina" } });
+    fireEvent.click(addressButton());
+    fireEvent.change(slugField(), { target: { value: "liga-sur" } });
+    fireEvent.click(zoneButton());
+    expect(addressButton()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("combobox", { name: "Zona horaria" })).toBeVisible();
+    expect(addressButton()).toHaveTextContent("/liga-sur");
+    fireEvent.click(addressButton());
+    expect(slugField()).toHaveValue("liga-sur");
+    expect(zoneButton()).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("does not block submission when a manual address check is still running", async () => {
+    mocks.checkSlug.mockImplementationOnce(() => new Promise(() => {}));
+    mocks.create.mockResolvedValueOnce(created);
+    renderForm();
+    fireEvent.change(nameField(), { target: { value: "Liga Norte" } });
+    fireEvent.click(addressButton());
+    fireEvent.blur(slugField());
+    await waitFor(() => expect(mocks.checkSlug).toHaveBeenCalledTimes(1));
+    expect(submitButton()).toBeEnabled();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+    expect(mocks.checkSlug).toHaveBeenCalledTimes(2);
   });
 
   it("creates the organization with its slug, the browser time zone and opens its competitions", async () => {
@@ -161,7 +209,7 @@ describe("CreateOrganizationProfileForm", () => {
 
     fireEvent.click(submitButton());
     expect(
-      await screen.findByText("No pudimos crear la organización. Inténtalo nuevamente."),
+      await screen.findByText("No pudimos crear la organización. Inténtalo de nuevo."),
     ).toBeVisible();
     fireEvent.click(submitButton());
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
@@ -178,7 +226,7 @@ describe("CreateOrganizationProfileForm", () => {
     fireEvent.change(nameField(), { target: { value: "Liga Norte" } });
 
     fireEvent.click(submitButton());
-    await screen.findByText("No pudimos crear la organización. Inténtalo nuevamente.");
+    await screen.findByText("No pudimos crear la organización. Inténtalo de nuevo.");
     fireEvent.change(nameField(), { target: { value: "Liga del Norte" } });
     fireEvent.click(submitButton());
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
@@ -214,13 +262,13 @@ describe("CreateOrganizationProfileForm", () => {
     fireEvent.change(nameField(), { target: { value: "Liga Norte" } });
 
     fireEvent.click(submitButton());
-    expect(await screen.findByText("Ese slug ya está en uso.")).toBeVisible();
+    expect(await screen.findByText("Esa dirección ya está en uso.")).toBeVisible();
     expect(mocks.create).not.toHaveBeenCalled();
     await waitFor(() => expect(slugField()).toHaveFocus());
 
     fireEvent.click(screen.getByRole("button", { name: "Usar «liga-norte-2»" }));
     expect(slugField()).toHaveValue("liga-norte-2");
-    expect(screen.queryByText("Ese slug ya está en uso.")).toBeNull();
+    expect(screen.queryByText("Esa dirección ya está en uso.")).toBeNull();
     fireEvent.click(submitButton());
 
     await waitFor(() =>
@@ -228,6 +276,18 @@ describe("CreateOrganizationProfileForm", () => {
     );
   });
 
+  it("opens an empty custom address for correction without requesting availability", async () => {
+    renderForm();
+    fireEvent.change(nameField(), { target: { value: "Liga Sur" } });
+    fireEvent.click(addressButton());
+    fireEvent.change(slugField(), { target: { value: " " } });
+    fireEvent.click(zoneButton());
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(slugField()).toHaveFocus());
+    expect(slugField()).toHaveAttribute("aria-invalid", "true");
+    expect(mocks.checkSlug).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
   it("explains an invalid slug and checks availability when leaving the field", async () => {
     mocks.checkSlug.mockResolvedValueOnce({
       available: false,
@@ -236,6 +296,7 @@ describe("CreateOrganizationProfileForm", () => {
     });
     renderForm();
 
+    fireEvent.click(addressButton());
     fireEvent.change(slugField(), { target: { value: "admin" } });
     fireEvent.blur(slugField());
 
@@ -255,7 +316,7 @@ describe("CreateOrganizationProfileForm", () => {
     fireEvent.change(nameField(), { target: { value: "Liga Norte" } });
     fireEvent.click(submitButton());
 
-    expect(await screen.findByText("Ese slug ya está en uso.")).toBeVisible();
+    expect(await screen.findByText("Esa dirección ya está en uso.")).toBeVisible();
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 

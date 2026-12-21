@@ -1,7 +1,21 @@
 "use client";
 
 import { useRef } from "react";
-import { applyStyles, useExternalSync, vis } from "@futrob/ui";
+import { applyStyles, useExternalSync, vis, LoadingPass, typography } from "@futrob/ui";
+import * as stylex from "@stylexjs/stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
+
+const styles = stylex.create({
+  line: {
+    display: "flex",
+    gap: "0.5rem",
+    alignItems: "center",
+    color: colors.mutedForeground,
+    minWidth: 0,
+    minHeight: "1.25rem",
+    marginBottom: "0.5rem",
+  },
+});
 
 /**
  * Delay between mounting the empty region and writing its message. Screen
@@ -37,12 +51,9 @@ export function LoadingStatus({ message }: { readonly message: string }) {
   }, [message]);
 
   return (
-    <span
-      aria-atomic="true"
-      aria-live="polite"
-      ref={ref}
-      role="status"
-      {...applyStyles(vis.srOnly)}
-    />
+    <span {...applyStyles(message ? styles.line : vis.srOnly, typography.caption)}>
+      {message ? <LoadingPass /> : null}
+      <span aria-atomic="true" aria-live="polite" ref={ref} role="status" />
+    </span>
   );
 }

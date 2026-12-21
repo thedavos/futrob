@@ -28,6 +28,14 @@ El proceso usa un solo pool `pg` (`database.ts`, configurable vía `AUTH_DB_POOL
 defecto 10 conexiones, con timeouts defensivos de conexión, inactividad y sentencia) sobre
 `DATABASE_URL`.
 
+En `GET /api/auth/get-session`, la lectura del limitador de peticiones y la de la sesión
+comparten un único reintento por petición (`auth.session.retry`). Solo se reintenta la lectura
+que falló al abrir la conexión a Postgres. Así, el limitador cuenta la petición una sola vez.
+Si la petición se canceló o se agotó la espera en la cola del pool, se omite el reintento.
+Si el fallo persiste, el servicio responde 503 con `auth.unavailable` y `Cache-Control: no-store`.
+Registra `auth.session.unavailable` con la causa, sin parámetros de consulta.
+El inicio de sesión y las demás escrituras no se reenvían.
+
 Los actores se crean antes de emitir la sesión (`databaseHooks.session.create.before`),
 en una transacción serializada por sujeto con un advisory lock; la proyección secundaria
 `actor_contact_profiles` corre en `session.create.after` en modo best-effort para que un

@@ -381,18 +381,27 @@ describe("replacing and editing a generated calendar", () => {
     renderLeague(commands, true);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+      await screen.findByRole("button", { name: "Acciones de Atlas FC contra Norte United" }),
     );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Editar enfrentamiento" }));
     await screen.findByRole("dialog");
-    expect(screen.getByLabelText<HTMLInputElement>("Fecha y hora").value).toBe("2026-11-09T21:00");
+    expect(screen.getByLabelText<HTMLInputElement>("Fecha").value).toBe("2026-11-09");
+    expect(screen.getByLabelText<HTMLInputElement>("Hora").value).toBe("21:00");
     type("Motivo", "Cancha ocupada");
-    click("Guardar cambios");
+    click("Revisar cambios");
     expect(
       await screen.findByText("Cambia la fecha, la hora o el cruce antes de guardar."),
     ).toBeTruthy();
 
     expect(commands.editEncounter).not.toHaveBeenCalled();
-    type("Fecha y hora", "2026-11-09T22:30");
+    type("Hora", "22:30");
+    click("Revisar cambios");
+    expect(commands.editEncounter).not.toHaveBeenCalled();
+    expect(screen.getByText("Nuevo horario")).toBeTruthy();
+    click("Editar");
+    expect(screen.getByLabelText<HTMLInputElement>("Hora").value).toBe("22:30");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Motivo").value).toBe("Cancha ocupada");
+    click("Revisar cambios");
     click("Guardar cambios");
 
     await waitFor(() => expect(commands.editEncounter).toHaveBeenCalledTimes(1));
@@ -413,16 +422,20 @@ describe("replacing and editing a generated calendar", () => {
     renderLeague(commands, true);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+      await screen.findByRole("button", { name: "Acciones de Atlas FC contra Norte United" }),
     );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Editar enfrentamiento" }));
     await screen.findByRole("dialog");
-    type("Fecha y hora", "2026-11-09T22:30");
+    type("Hora", "22:30");
     type("Motivo", "Cancha ocupada");
+    click("Revisar cambios");
     click("Guardar cambios");
     expect(await screen.findByText(/No sabemos si se aplicó/)).toBeTruthy();
     click("Guardar cambios");
     await waitFor(() => expect(commands.editEncounter).toHaveBeenCalledTimes(2));
-    type("Fecha y hora", "2026-11-09T23:00");
+    click("Editar");
+    type("Hora", "23:00");
+    click("Revisar cambios");
     click("Guardar cambios");
 
     await waitFor(() => expect(commands.editEncounter).toHaveBeenCalledTimes(3));
@@ -438,11 +451,13 @@ describe("replacing and editing a generated calendar", () => {
     const page = renderLeague(commands, true);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+      await screen.findByRole("button", { name: "Acciones de Atlas FC contra Norte United" }),
     );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Editar enfrentamiento" }));
     await screen.findByRole("dialog");
-    type("Fecha y hora", "2026-11-09T22:30");
+    type("Hora", "22:30");
     type("Motivo", "Cancha ocupada");
+    click("Revisar cambios");
     click("Guardar cambios");
     expect(await screen.findByText(/No sabemos si se aplicó/)).toBeTruthy();
     // The first save did land: the reread calendar already shows the new kickoff.
@@ -463,11 +478,13 @@ describe("replacing and editing a generated calendar", () => {
     renderLeague(commands, true);
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Editar Atlas FC contra Norte United" }),
+      await screen.findByRole("button", { name: "Acciones de Atlas FC contra Norte United" }),
     );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Editar enfrentamiento" }));
     await screen.findByRole("dialog");
-    type("Fecha y hora", "2026-11-09T22:30");
+    type("Hora", "22:30");
     type("Motivo", "Cancha ocupada");
+    click("Revisar cambios");
     click("Guardar cambios");
 
     expect(await screen.findByText(/ya tiene una selección o un resultado oficial/)).toBeTruthy();
@@ -479,6 +496,6 @@ describe("replacing and editing a generated calendar", () => {
 
     expect((await screen.findAllByRole("link", { name: /Atlas FC/ })).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Regenerar calendario" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Acciones de / })).toBeNull();
   });
 });

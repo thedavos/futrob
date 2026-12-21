@@ -1,3 +1,4 @@
+import { ShellPitch } from "./shell-pitch.tsx";
 import type { ComponentType, CSSProperties } from "react";
 import type { SidebarLayoutDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
@@ -5,22 +6,15 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import {
   applyStyles,
   Button,
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetTrigger,
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   useSidebar,
-  vis,
 } from "@futrob/ui";
 import {
   CheckSquareOffsetIcon,
-  ListIcon,
   SidebarIcon as SidebarExpandIcon,
   SidebarSimpleIcon,
 } from "@phosphor-icons/react";
@@ -38,32 +32,39 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { ShellPendingQueue } from "@/modules/notifications/presentation/shell-pending-queue.tsx";
 
 const styles = stylex.create({
-  sheet: {
-    width: "min(20rem, 90vw)",
-    backgroundColor: colors.sidebar,
-  },
-  sheetHeader: {
-    height: "auto",
-    paddingBlock: "1rem",
-    paddingInlineEnd: "4rem",
-  },
-  mobileTitle: {
-    minWidth: 0,
-    flexGrow: 1,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontSize: "0.875rem",
-    lineHeight: "1.25rem",
-    fontWeight: 500,
+  touchTargets: {
+    "--control-height-dense": {
+      default: null,
+      "@media (max-width: 47.999rem), (any-pointer: coarse)": "var(--control-height-touch)",
+    },
   },
   headerCompact: {
     alignItems: "center",
     gap: "0.5rem",
     padding: "0.5rem",
   },
-  headerExpanded: {
-    gap: "0.75rem",
+  headerExpanded: { gap: 0, padding: 0 },
+  accountRow: { paddingBlock: "0.625rem", paddingInline: "0.75rem" },
+  workspaceRow: {
+    position: "relative",
+    isolation: "isolate",
+    overflow: "hidden",
+    minHeight: "4.625rem",
+    paddingInline: "0.75rem",
+    paddingBlock: "0.625rem",
+    backgroundColor: colors.surface,
+  },
+  pendingWorkspace: { minHeight: "3.875rem", paddingBlock: "0.375rem" },
+  pitch: {
+    pointerEvents: "none",
+    position: "absolute",
+    zIndex: -1,
+    top: "50%",
+    right: "-3.9375rem",
+    width: "10.625rem",
+    height: "10.625rem",
+    transform: "translateY(-50%) rotate(-18deg)",
+    color: colors.primary,
   },
   headerRow: {
     display: "flex",
@@ -82,25 +83,20 @@ const styles = stylex.create({
     alignItems: "center",
     padding: "0.5rem",
   },
-  footerCompact: {
-    alignItems: "center",
-    padding: "0.5rem",
-  },
-  navigationHeader: {
-    height: "3.5rem",
-    justifyContent: "center",
-    paddingBlock: 0,
-  },
+  queueFooter: { maxHeight: "62%", overflowY: "auto", scrollbarWidth: "thin" },
+  footerCompact: { paddingInline: "0.3125rem" },
   navigationHeaderCompact: {
     alignItems: "center",
-    paddingInline: "0.5rem",
+    minHeight: "3.5rem",
+    justifyContent: "center",
+    padding: "0.3125rem",
   },
   selectorSlot: {
     minWidth: 0,
     flexGrow: 1,
   },
   navContentCompact: {
-    paddingInline: "0.5rem",
+    paddingInline: "0.3125rem",
   },
   accountFooterCompact: {
     display: "flex",
@@ -131,44 +127,13 @@ export type ShellSidebarProps = {
 export function DesktopSidebar(props: ShellSidebarProps) {
   const { t } = useI18n();
   return (
-    <Sidebar aria-label={t("shell.sidebar.label")}>
+    <Sidebar className={styles.touchTargets} aria-label={t("shell.sidebar.label")}>
       <ShellSidebarBody {...props} />
     </Sidebar>
   );
 }
 
-export function MobileNav(props: ShellSidebarProps & { readonly title: string }) {
-  const { t } = useI18n();
-  const { openMobile, setOpenMobile } = useSidebar();
-
-  return (
-    <>
-      <Sheet onOpenChange={setOpenMobile} open={openMobile}>
-        <SheetTrigger
-          render={<Button aria-label={t("shell.nav.open")} size="icon" variant="ghost" />}
-        >
-          <ListIcon aria-hidden="true" />
-        </SheetTrigger>
-        <SheetContent closeLabel={t("common.close")} className={styles.sheet} side="left">
-          <SheetTitle className={vis.srOnly}>{t("shell.nav.title")}</SheetTitle>
-          <ShellSidebarBody
-            {...props}
-            forceExpanded
-            onSelect={(next) => {
-              props.onSelect(next);
-              setOpenMobile(false);
-            }}
-          />
-        </SheetContent>
-      </Sheet>
-      <span {...applyStyles(styles.mobileTitle)}>{props.title}</span>
-    </>
-  );
-}
-
-type ShellSidebarBodyProps = ShellSidebarProps & { readonly forceExpanded?: boolean };
-
-function ShellSidebarBody(props: ShellSidebarBodyProps) {
+function ShellSidebarBody(props: ShellSidebarProps) {
   const Body = SIDEBAR_BODIES[props.sidebarLayout];
   return <Body {...props} />;
 }
@@ -212,109 +177,93 @@ function CollapseButton({
   );
 }
 
-function NavigationSidebarBody({
+function WorkspaceRow({
   selection,
-  pathname,
   model,
-  allowedPermissions,
-  navPending = false,
   onSelect,
   onRequestAddClub,
   onPrefetchWorkspace,
-  forceExpanded = false,
-}: ShellSidebarBodyProps) {
+
+  sidebarLayout,
+}: ShellSidebarProps) {
+  const navigation = sidebarLayout === "navigation";
+  return (
+    <div
+      {...applyStyles(
+        styles.headerRow,
+        styles.workspaceRow,
+        !navigation && styles.pendingWorkspace,
+      )}
+    >
+      <ShellPitch {...applyStyles(styles.pitch)} />
+      <div {...applyStyles(styles.selectorSlot)}>
+        <WorkspaceSelector
+          borderless
+          model={model}
+          onPrefetchOption={onPrefetchWorkspace}
+          onRequestAddClub={onRequestAddClub}
+          onSelect={onSelect}
+          selection={selection}
+        />
+      </div>
+      {navigation ? <CollapseButton /> : null}
+    </div>
+  );
+}
+
+function NavigationSidebarBody(props: ShellSidebarProps) {
+  const { selection, pathname, allowedPermissions, navPending } = props;
   const { collapsed } = useSidebar();
   const { t } = useI18n();
-  const compact = collapsed && !forceExpanded;
+  const compact = collapsed;
   const items = sidebarNavItems(selection, allowedPermissions, t);
-
   return (
     <>
-      <SidebarHeader
-        className={[
-          styles.navigationHeader,
-          compact && styles.navigationHeaderCompact,
-          forceExpanded && styles.sheetHeader,
-        ]}
-      >
-        <div {...applyStyles(styles.headerRow)}>
-          {compact ? null : (
-            <div {...applyStyles(styles.selectorSlot)}>
-              <WorkspaceSelector
-                borderless
-                model={model}
-                onPrefetchOption={onPrefetchWorkspace}
-                onRequestAddClub={onRequestAddClub}
-                onSelect={onSelect}
-                selection={selection}
-              />
-            </div>
-          )}
-          {forceExpanded ? null : <CollapseButton />}
-        </div>
+      <SidebarHeader className={compact ? styles.navigationHeaderCompact : styles.headerExpanded}>
+        {compact ? <CollapseButton /> : <WorkspaceRow {...props} />}
       </SidebarHeader>
       <SidebarContent className={compact && styles.navContentCompact}>
         {navPending ? (
           <NavItemListSkeleton compact={compact} />
         ) : (
-          <NavItemList compact={compact} items={items} pathname={pathname} />
+          <NavItemList
+            compact={compact}
+            groupBy={selection.kind}
+            items={items}
+            pathname={pathname}
+          />
         )}
       </SidebarContent>
       <SidebarFooter className={compact && styles.accountFooterCompact}>
-        <AccountMenu
-          compact={compact}
-          placement="footer"
-          surface={forceExpanded ? "sheet" : "sidebar"}
-        />
+        <AccountMenu compact={compact} placement="footer" surface="sidebar" />
       </SidebarFooter>
     </>
   );
 }
 
-function PendingQueueSidebarBody({
-  selection,
-  pathname,
-  model,
-  allowedPermissions,
-  navPending = false,
-  onSelect,
-  onRequestAddClub,
-  onPrefetchWorkspace,
-  forceExpanded = false,
-}: ShellSidebarBodyProps) {
-  const { collapsed, toggleCollapsed } = useSidebar();
+function PendingQueueSidebarBody(props: ShellSidebarProps) {
+  const { selection, pathname, allowedPermissions, navPending } = props;
+  const { collapsed, toggleCollapsed, setOpenMobile } = useSidebar();
   const { t } = useI18n();
-  const compact = collapsed && !forceExpanded;
+  const compact = collapsed;
   const footerItems = sidebarNavItems(selection, allowedPermissions, t);
-  const showCollapseControl = !forceExpanded;
+
   const collapse = applyStyles(styles.collapseButton);
 
   return (
     <>
-      <SidebarHeader
-        className={[
-          compact ? styles.headerCompact : styles.headerExpanded,
-          forceExpanded && styles.sheetHeader,
-        ]}
-      >
-        <div {...applyStyles(styles.headerRow, compact && styles.headerRowCompact)}>
-          <AccountMenu compact={compact} surface={forceExpanded ? "sheet" : "sidebar"} />
-          {showCollapseControl ? (
-            <CollapseButton
-              className={compact ? undefined : collapse.className}
-              style={compact ? undefined : collapse.style}
-            />
-          ) : null}
-        </div>
-        {compact ? null : (
-          <WorkspaceSelector
-            model={model}
-            onPrefetchOption={onPrefetchWorkspace}
-            onRequestAddClub={onRequestAddClub}
-            onSelect={onSelect}
-            selection={selection}
+      <SidebarHeader className={compact ? styles.headerCompact : styles.headerExpanded}>
+        <div
+          {...applyStyles(styles.headerRow, compact ? styles.headerRowCompact : styles.accountRow)}
+        >
+          <AccountMenu compact={compact} surface="sidebar" />
+
+          <CollapseButton
+            className={compact ? undefined : collapse.className}
+            style={compact ? undefined : collapse.style}
           />
-        )}
+        </div>
+        {compact ? null : <WorkspaceRow {...props} />}
       </SidebarHeader>
       {compact ? (
         <SidebarContent className={styles.contentCompact}>
@@ -332,12 +281,15 @@ function PendingQueueSidebarBody({
       ) : (
         <SidebarContent>
           <SidebarGroup className={styles.queueGroup}>
-            <SidebarGroupLabel>{t("shell.queue.label")}</SidebarGroupLabel>
-            <ShellPendingQueue allowedPermissions={allowedPermissions} selection={selection} />
+            <ShellPendingQueue
+              onNavigate={() => setOpenMobile(false)}
+              allowedPermissions={allowedPermissions}
+              selection={selection}
+            />
           </SidebarGroup>
         </SidebarContent>
       )}
-      <SidebarFooter className={compact && styles.footerCompact}>
+      <SidebarFooter className={[styles.queueFooter, compact && styles.footerCompact]}>
         {navPending ? (
           <NavItemListSkeleton compact={compact} />
         ) : (
@@ -351,4 +303,4 @@ function PendingQueueSidebarBody({
 const SIDEBAR_BODIES = {
   navigation: NavigationSidebarBody,
   "pending-queue": PendingQueueSidebarBody,
-} satisfies Record<SidebarLayoutDto, ComponentType<ShellSidebarBodyProps>>;
+} satisfies Record<SidebarLayoutDto, ComponentType<ShellSidebarProps>>;

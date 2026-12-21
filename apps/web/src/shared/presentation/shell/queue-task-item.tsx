@@ -46,15 +46,11 @@ const styles = stylex.create({
       default: colors.foreground,
       ":disabled": colors.textDisabled,
     },
-    outlineWidth: 0,
-    outlineStyle: "none",
+    outlineOffset: -2,
     transitionProperty: "color, background-color",
     transitionDuration: "var(--duration-fast)",
     transitionTimingFunction: "var(--ease-standard)",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
+
     pointerEvents: {
       default: null,
       ":disabled": "none",

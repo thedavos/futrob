@@ -1,5 +1,5 @@
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
-import { applyStyles, Badge, Tooltip, TooltipContent, TooltipTrigger, type Icon } from "@futrob/ui";
+import { applyStyles, Badge, InfoTooltip, motion, type Icon } from "@futrob/ui";
 import {
   EqualsIcon,
   RectangleIcon,
@@ -9,6 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { compact } from "./compact-match.styles.ts";
 import { rowTypography, styles } from "./player-match-row.styles.ts";
 import {
   playedAppearance,
@@ -40,11 +41,6 @@ export function appearanceRedCardsAria(
     return null;
   }
   return `${t("player.matches.metric.redCards")} ${appearance.redCards}`;
-}
-
-export function scoreDigitStyle(homeGoals: number, awayGoals: number, side: "home" | "away") {
-  const leads = side === "home" ? homeGoals > awayGoals : awayGoals > homeGoals;
-  return leads ? styles.scoreLead : styles.scoreTrail;
 }
 
 export function matchTypeBadgeVariant(mode: ProviderMatchMode): "emphasis" | "info" | "neutral" {
@@ -86,7 +82,10 @@ export function MatchOutcomeCaption({
 }) {
   const OutcomeIcon = matchOutcomeIcon(outcome);
   return (
-    <span data-match-outcome={outcome} {...applyStyles(rowTypography.caption, styles.outcome)}>
+    <span
+      data-match-outcome={outcome}
+      {...applyStyles(rowTypography.caption, styles.outcome, compact.outcome, compact[outcome])}
+    >
       <OutcomeIcon
         aria-hidden="true"
         data-match-outcome-icon={outcome}
@@ -98,38 +97,46 @@ export function MatchOutcomeCaption({
 }
 
 export function MatchClubSide({
+  side,
+  small,
   imageUrl,
   name,
   redCards,
   redCardsLabel,
 }: {
+  readonly side: "home" | "away";
+  readonly small: boolean;
   readonly imageUrl: string | null;
   readonly name: string;
   readonly redCards: number | null;
   readonly redCardsLabel: string;
 }) {
-  const crest = applyStyles(styles.crest);
-  const fallback = applyStyles(styles.crestFallback);
   return (
-    <div {...applyStyles(styles.club)}>
+    <div
+      {...applyStyles(
+        styles.club,
+        small ? compact.club : styles.detailClub,
+        !small && (side === "home" ? motion.home : motion.away),
+        small && side === "home" && compact.home,
+      )}
+    >
       <ClubCrestAvatar
-        className={crest.className}
-        fallbackClassName={fallback.className}
-        framed={false}
+        className={[styles.crest, small ? compact.crest : styles.detailCrest]}
         imageUrl={imageUrl}
         name={name}
-        style={crest.style}
       />
-      <MatchClubMeta name={name} redCards={redCards} redCardsLabel={redCardsLabel} />
+      <MatchClubMeta small={small} name={name} redCards={redCards} redCardsLabel={redCardsLabel} />
     </div>
   );
 }
 
 function MatchClubMeta({
+  small,
   name,
   redCards,
   redCardsLabel,
 }: {
+  readonly small: boolean;
   readonly name: string;
   readonly redCards: number | null;
   readonly redCardsLabel: string;
@@ -138,8 +145,15 @@ function MatchClubMeta({
 
   return (
     <div {...applyStyles(styles.clubMeta)}>
-      <p {...applyStyles(rowTypography.subtitle, styles.clubName)}>
-        <span {...applyStyles(styles.clubNameText)}>{name}</span>
+      <p
+        title={name}
+        {...applyStyles(
+          rowTypography.subtitle,
+          styles.clubName,
+          small ? compact.clubName : styles.detailName,
+        )}
+      >
+        {name}
       </p>
       {showRed && redCards !== null ? (
         <span
@@ -161,13 +175,17 @@ function MatchClubMeta({
 }
 
 export function ScoringFeatBadge({
+  highlight,
   feat,
   featLabel,
   scorerName,
+  goals,
   t,
 }: {
+  readonly highlight: boolean;
   readonly feat: ScoringFeat;
   readonly featLabel: string;
+  readonly goals: number | null;
   readonly scorerName: string | null;
   readonly t: Translator;
 }) {
@@ -180,17 +198,22 @@ export function ScoringFeatBadge({
       style={surface.style}
       variant="warning"
     >
-      <SoccerBallIcon aria-hidden="true" />
+      <SoccerBallIcon aria-hidden="true" {...applyStyles(highlight && motion.confirm)} />
       {featLabel}
     </Badge>
   );
-  if (scorerName === null) return badge;
+  if (scorerName === null || goals === null) return badge;
   return (
-    <Tooltip>
-      <TooltipTrigger render={<span tabIndex={0} {...applyStyles(styles.featTrigger)} />}>
-        {badge}
-      </TooltipTrigger>
-      <TooltipContent>{t("player.matches.feat.scorer", { name: scorerName })}</TooltipContent>
-    </Tooltip>
+    <InfoTooltip
+      trigger={
+        <button type="button" {...applyStyles(styles.featTrigger)}>
+          {badge}
+        </button>
+      }
+      icon={<SoccerBallIcon size={16} aria-hidden />}
+    >
+      <strong>{scorerName}</strong> ·{" "}
+      {t("player.matches.contributions.goalsOnly", { count: goals })}
+    </InfoTooltip>
   );
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -25,16 +24,11 @@ import {
 import { styles } from "./sanctions.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
-/**
- * Sanctions with their audit trail. Revoked rows stay listed with who withdrew them and
- * why; `action` renders the operator's revoke control, absent on read-only views.
- */
+/** Read-only history shared by the team and roster pages. */
 export function SanctionTable({
-  action,
   label,
   sanctions,
 }: {
-  readonly action?: (sanction: CompetitionSanctionDto) => ReactNode;
   readonly label: string;
   readonly sanctions: readonly CompetitionSanctionDto[];
 }) {
@@ -49,11 +43,6 @@ export function SanctionTable({
           <TableHead>{t("sanctions.column.reason")}</TableHead>
           <TableHead>{t("sanctions.column.imposedAt")}</TableHead>
           <TableHead>{t("sanctions.column.status")}</TableHead>
-          {action ? (
-            <TableHead align="end">
-              <span {...applyStyles(styles.muted)}>{t("sanctions.column.actions")}</span>
-            </TableHead>
-          ) : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -95,7 +84,7 @@ export function SanctionTable({
                 {sanction.revocation ? (
                   <div {...applyStyles(styles.stack)}>
                     <div {...applyStyles(styles.badges)}>
-                      <StatusBadge domain="sanction" status="revoked" />
+                      <StatusBadge appearance="inline" domain="sanction" status="revoked" />
                     </div>
                     <Caption as="span">
                       <time dateTime={sanction.revocation.revokedAt}>
@@ -106,10 +95,9 @@ export function SanctionTable({
                     </Caption>
                   </div>
                 ) : (
-                  <StatusBadge domain="sanction" status="active" />
+                  <StatusBadge appearance="inline" domain="sanction" status="active" />
                 )}
               </TableCell>
-              {action ? <TableCell align="end">{action(sanction)}</TableCell> : null}
             </TableRow>
           );
         })}
@@ -121,7 +109,7 @@ export function SanctionTable({
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5] as const;
 
 /** Table-shaped loading bones. The overflow scroller is out of the tab order. */
-export function SanctionTableSkeleton({ showActions = false }: { readonly showActions?: boolean }) {
+export function SanctionTableSkeleton() {
   const { t } = useI18n();
   return (
     <Table className={styles.table} containerTabIndex={-1} dense>
@@ -132,11 +120,6 @@ export function SanctionTableSkeleton({ showActions = false }: { readonly showAc
           <TableHead>{t("sanctions.column.reason")}</TableHead>
           <TableHead>{t("sanctions.column.imposedAt")}</TableHead>
           <TableHead>{t("sanctions.column.status")}</TableHead>
-          {showActions ? (
-            <TableHead align="end">
-              <span {...applyStyles(styles.muted)}>{t("sanctions.column.actions")}</span>
-            </TableHead>
-          ) : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -163,11 +146,6 @@ export function SanctionTableSkeleton({ showActions = false }: { readonly showAc
             <TableCell>
               <Skeleton {...applyStyles(styles.boneBadge)} />
             </TableCell>
-            {showActions ? (
-              <TableCell align="end">
-                <Skeleton {...applyStyles(styles.boneAction)} />
-              </TableCell>
-            ) : null}
           </TableRow>
         ))}
       </TableBody>

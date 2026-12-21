@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import {
   applyStyles,
-  Caption,
+  LoadingIndicator,
   EmptyState,
+  type EmptyStateProps,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
@@ -18,18 +19,17 @@ import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 export function MembersEmptyState({
   title,
   description,
-  icon,
+  visual,
   action,
 }: {
   readonly title: string;
   readonly description: string;
-  readonly icon?: ReactNode;
+  readonly visual?: EmptyStateProps["visual"];
   readonly action?: ReactNode;
 }) {
   return (
     <div {...applyStyles(styles.placeholder)}>
-      <EmptyState>
-        {icon ? <span aria-hidden="true">{icon}</span> : null}
+      <EmptyState visual={visual}>
         <EmptyStateCopy>
           <Heading as="h3" className={typography.title}>
             {title}
@@ -53,8 +53,8 @@ export function MembersSectionFeedback({
   switch (state.kind) {
     case "loading":
       return (
-        <div role="status" {...applyStyles(styles.skeletons)}>
-          <Caption>{t(`organizations.members.${area}.loading`)}</Caption>
+        <div {...applyStyles(styles.skeletons)}>
+          <LoadingIndicator label={t(`organizations.members.${area}.loading`)} />
           <Skeleton {...applyStyles(styles.skeletonLabel)} aria-hidden="true" />
           {[0, 1, 2, 3].map((row) => (
             <div key={row} aria-hidden="true" {...applyStyles(styles.skeletonRow)}>
@@ -103,7 +103,7 @@ export function MembersRefreshNotice<T>({
 }) {
   const { t } = useI18n();
   if (state.refresh.kind === "pending")
-    return <Caption role="status">{t("organizations.members.refreshing")}</Caption>;
+    return <LoadingIndicator label={t("organizations.members.refreshing")} />;
   if (state.refresh.kind !== "error") return null;
   return (
     <RetryAlert

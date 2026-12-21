@@ -1,5 +1,5 @@
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
-import { LEGAL_DOCUMENT_ID, type LegalDocumentId } from "./legal-hrefs.ts";
+import { LEGAL_ANCHOR, LEGAL_DOCUMENT_ID, type LegalDocumentId } from "./legal-hrefs.ts";
 
 export type LegalSection = {
   readonly id?: string;
@@ -75,21 +75,26 @@ export const LEGAL_DOCUMENTS = {
         bodyKeys: ["legal.privacy.data.body", "legal.privacy.data.body2"],
       },
       {
+        id: LEGAL_ANCHOR.eaData,
         titleKey: "legal.privacy.ea.title",
         bodyKeys: ["legal.privacy.ea.body"],
       },
       {
         titleKey: "legal.privacy.providers.title",
-        bodyKeys: ["legal.privacy.providers.body"],
+        bodyKeys: ["legal.privacy.providers.body", "legal.privacy.providers.body2"],
       },
       {
         titleKey: "legal.privacy.retention.title",
         bodyKeys: ["legal.privacy.retention.body"],
       },
       {
-        id: "account-deletion",
+        id: LEGAL_ANCHOR.accountDeletion,
         titleKey: "legal.privacy.deletion.title",
-        bodyKeys: ["legal.privacy.deletion.body", "legal.privacy.deletion.body2"],
+        bodyKeys: [
+          "legal.privacy.deletion.body",
+          "legal.privacy.deletion.body2",
+          "legal.privacy.deletion.body3",
+        ],
       },
       {
         titleKey: "legal.privacy.contact.title",
@@ -108,6 +113,7 @@ export const LEGAL_DOCUMENTS = {
         bodyKeys: ["legal.refunds.current.body"],
       },
       {
+        id: LEGAL_ANCHOR.cancellations,
         titleKey: "legal.refunds.charges.title",
         bodyKeys: ["legal.refunds.charges.body"],
       },

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import {
   getClubResponseSchema,
   playerExternalClubSelectionInputSchema,
+  type AccountDeletionStatusDto,
   type ExternalClubDto,
   type OnboardingStatusDto,
   type PostAuthDestinationDto,
@@ -9,30 +10,38 @@ import {
 import { recordOnboardingEntry } from "./record-onboarding-entry.ts";
 import { withAuthenticatedProductApi } from "@/context/with-authenticated-product-api.server.ts";
 
-export type OnboardingBootstrap =
-  | {
-      readonly status: OnboardingStatusDto;
-      readonly destination: null;
-    }
-  | {
-      readonly status: OnboardingStatusDto;
-      readonly destination: PostAuthDestinationDto;
-    };
+export interface OnboardingAccount {
+  readonly actorId: string;
+  readonly checkedAt: number;
+  readonly status: AccountDeletionStatusDto;
+}
+
+export interface OnboardingBootstrap {
+  readonly status: OnboardingStatusDto;
+  readonly destination: PostAuthDestinationDto | null;
+  readonly account: OnboardingAccount | null;
+}
 
 export const getOnboardingBootstrap = createServerFn({ method: "GET" }).handler(
   async (): Promise<OnboardingBootstrap> =>
-    withAuthenticatedProductApi(async ({ client }) => {
+    withAuthenticatedProductApi(async ({ client, actorId }) => {
+      // Both reads share the authenticated request. A failed preload leaves the gate
+      // closed until its regular browser query succeeds or offers a retry.
+      const checkedAt = Date.now();
+      const account = client.identity
+        .getAccountDeletion()
+        .then((status) => ({ actorId, checkedAt, status }))
+        .catch(() => null);
       const status = await client.identity.getOnboardingStatus();
-
       if (!status.completed) {
         await recordOnboardingEntry(status, (input) =>
           client.identity.saveOnboardingProgress(input),
         );
-        return { status, destination: null };
+        return { status, destination: null, account: await account };
       }
 
       const { destination } = await client.organizations.resolvePostAuthDestination();
-      return { status, destination };
+      return { status, destination, account: null };
     }),
 );
 

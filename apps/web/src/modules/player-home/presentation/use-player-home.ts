@@ -18,6 +18,7 @@ import {
   useMyPlayerProfileQuery,
   useMyRosterInvitationsQuery,
 } from "@/modules/teams/presentation/player-queries.ts";
+import { displayStatusFor } from "@/modules/teams/presentation/invitation-inbox-model.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   resolvePlayerHome,
@@ -49,6 +50,7 @@ export type PlayerHomeView =
       readonly phase: "ready";
       readonly layout: PlayerHomeLayout;
       readonly facts: PlayerHomeFacts;
+      readonly invitationTeam?: string;
       readonly slots: PlayerHomeSlots;
       readonly refreshMatches: () => Promise<void>;
       readonly matchesRefreshing: boolean;
@@ -66,6 +68,7 @@ type QueryLike<T> = {
 export function usePlayerHome(
   externalClubId: string | undefined,
   profileReady: boolean,
+  clock: ClockPort = systemClock,
 ): PlayerHomeView {
   const queryClient = useQueryClient();
   const profileQuery = useMyPlayerProfileQuery();
@@ -96,6 +99,11 @@ export function usePlayerHome(
   if (profileQuery.isPending) return { phase: "loading" };
   if (!profileQuery.data) return { phase: "error", retry: () => void profileQuery.refetch() };
 
+  const now = clock.now();
+  const pending =
+    invitationsQuery.data?.invitations.filter(
+      (item) => displayStatusFor(item.status, item.expiresAt, now) === "pending",
+    ) ?? [];
   const facts = factsFromQueries({
     externalClubId,
     profile: profileQuery.data,
@@ -103,14 +111,14 @@ export function usePlayerHome(
     gameProfile: gameProfileQuery.data,
     competitions: competitionsQuery.data?.competitions ?? [],
     nextEncounter: nextEncounterQuery.data?.encounter ?? null,
-    pendingInvitations:
-      invitationsQuery.data?.invitations.filter((item) => item.status === "pending").length ?? 0,
+    pendingInvitations: pending.length,
   });
   const layout = resolvePlayerHome(facts);
 
   return {
     phase: "ready",
     layout,
+    invitationTeam: pending.length === 1 ? pending[0].teamName : undefined,
     facts,
     slots: {
       hero: combineSlotStatus([nextEncounterQuery, competitionsQuery, profileQuery]),

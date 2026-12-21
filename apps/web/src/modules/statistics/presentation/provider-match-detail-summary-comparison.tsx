@@ -1,8 +1,20 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
+import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
+import { SectionHeading } from "@/shared/presentation/section-heading.tsx";
 import * as stylex from "@stylexjs/stylex";
-import { applyProps, applyStyles, Card, CardContent, CardHeader, typography } from "@futrob/ui";
+import {
+  applyProps,
+  applyStyles,
+  Card,
+  CardContent,
+  CardHeader,
+  ChoiceGroup,
+  ChoiceGroupItem,
+  motion,
+  typography,
+} from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -11,99 +23,145 @@ import {
   TEAM_COMPARISON_METRICS,
   type TeamComparisonMetric,
   type TeamComparisonModel,
+  type TeamComparisonMetricKey,
   type TeamStatValue,
 } from "./provider-match-detail-model.ts";
 
+const filters = ["all", "attack", "pass", "defense"] as const;
+type Filter = (typeof filters)[number];
+const category = {
+  goals: "attack",
+  shots: "attack",
+  assists: "attack",
+  passesMade: "pass",
+  passAccuracy: "pass",
+  tacklesMade: "defense",
+  redCards: "defense",
+  yellowCards: "defense",
+} as const satisfies Record<TeamComparisonMetricKey, Exclude<Filter, "all">>;
+
 const styles = stylex.create({
-  section: {
-    display: "flex",
+  filters: {
+    backgroundColor: colors.background,
+    borderRadius: "var(--corner-lg)",
+    padding: "0.1875rem",
+    display: "grid",
+    gap: "0.125rem",
+    gridTemplateColumns: "repeat(4,minmax(0,1fr))",
+  },
+  filter: {
     minWidth: 0,
-    height: "100%",
-    flexDirection: "column",
-    gap: "1rem",
+    paddingInline: "0.125rem",
+    fontSize: "var(--text-xs)",
+    fontWeight: 500,
+    borderWidth: 0,
+    borderRadius: "var(--corner-md)",
+    color: { default: colors.mutedForeground, ":is([data-checked])": colors.primary },
+    backgroundColor: {
+      default: "transparent",
+      ":hover": colors.muted,
+      ":is([data-checked])": colors.accent,
+    },
+  },
+  key: { width: "0.5rem", height: "0.5rem", borderRadius: "0.125rem", flexShrink: 0 },
+  score: {
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+    fontSize: "var(--text-lg)",
+    fontWeight: 600,
   },
   card: {
     display: "flex",
     minWidth: 0,
     minHeight: 0,
-    flexGrow: 1,
+    alignSelf: "start",
     flexDirection: "column",
   },
   header: {
     display: "flex",
     flexDirection: "column",
-    paddingInline: "1.25rem",
-    paddingTop: "1.25rem",
-    paddingBottom: "1rem",
+    padding: "0.75rem",
+    gap: "0.625rem",
   },
   clubs: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)",
     alignItems: "center",
-    gap: "0.75rem",
+    gap: "0.5625rem",
   },
   content: {
     display: "flex",
     minHeight: 0,
     flexGrow: 1,
     flexDirection: "column",
-    paddingInline: "1.25rem",
-    paddingBottom: "1.25rem",
+    paddingInline: "0.75rem",
+    paddingBottom: "0.875rem",
   },
   list: {
     display: "flex",
+    flexGrow: 1,
+    padding: 0,
+    margin: 0,
+    listStyleType: "none",
     flexDirection: "column",
-    gap: "0.75rem",
+    gap: "0.625rem",
   },
   club: {
     display: "flex",
     minWidth: 0,
     alignItems: "center",
-    gap: "0.5rem",
+    gap: "0.375rem",
   },
   clubEnd: {
     justifyContent: "flex-end",
   },
   clubName: {
+    fontWeight: 600,
     minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    overflowWrap: "anywhere",
   },
   clubNameEnd: {
     textAlign: "end",
   },
   crest: {
-    width: "2rem",
-    height: "2rem",
+    width: "1.625rem",
+    height: "1.625rem",
     flexShrink: 0,
   },
   row: {
     display: "grid",
-    gridTemplateColumns: "3.5rem minmax(0, 1fr) 3.5rem",
+    gridTemplateColumns: "3rem minmax(0, 1fr) 3rem",
     gridTemplateRows: "auto auto",
-    columnGap: "0.75rem",
+    columnGap: "0.25rem",
     rowGap: "0.25rem",
     alignItems: "center",
   },
   metricLabel: {
-    gridColumn: "span 3",
+    gridColumn: "2",
+    gridRow: "1",
+    letterSpacing: "normal",
     textAlign: "center",
     color: colors.mutedForeground,
   },
   selectedValue: {
-    textAlign: "end",
+    gridColumn: "1",
+    gridRow: "1",
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
     fontWeight: 600,
   },
   bars: {
+    gridColumn: "1 / -1",
+    gridRow: "2",
     display: "grid",
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
     alignItems: "center",
     gap: "0.25rem",
   },
   opponentValue: {
+    gridColumn: "3",
+    gridRow: "1",
+    textAlign: "end",
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
     fontWeight: 600,
@@ -112,7 +170,7 @@ const styles = stylex.create({
     height: "0.375rem",
     overflow: "hidden",
     borderRadius: "var(--corner-full)",
-    backgroundColor: colors.muted,
+    backgroundColor: colors.border,
   },
   fill: {
     height: "100%",
@@ -121,10 +179,12 @@ const styles = stylex.create({
   fillPrimary: {
     backgroundColor: colors.primary,
   },
-  fillMuted: {
-    backgroundColor: "color-mix(in oklab, var(--muted-foreground) 45%, transparent)",
+  fillOpponent: {
+    backgroundColor: colors.info,
   },
+  fillStart: { transformOrigin: "left" },
   fillEnd: {
+    transformOrigin: "right",
     marginInlineStart: "auto",
   },
 });
@@ -141,35 +201,68 @@ export function TeamComparisonSection({
   readonly t: Translator;
 }) {
   const headingId = useId();
+  const [filter, setFilter] = useState<Filter>("all");
+  const metrics = TEAM_COMPARISON_METRICS.filter(
+    ({ key }) => filter === "all" || category[key] === filter,
+  );
+  const selectedGoals = comparison.selected.stats.goals;
+  const opponentGoals = comparison.opponent.stats.goals;
   return (
-    <section data-team-comparison="" {...applyStyles(styles.section)}>
-      <h2 id={headingId} {...applyStyles(typography.label)}>
-        {t("player.matchDetail.comparison")}
-      </h2>
-      <Card aria-labelledby={headingId} className={styles.card}>
-        <CardHeader className={styles.header}>
-          <div {...applyStyles(styles.clubs)}>
-            <ComparisonClubSide side="selected" team={comparison.selected.team} />
-            <ComparisonClubSide side="opponent" team={comparison.opponent.team} />
-          </div>
-        </CardHeader>
-        <CardContent className={styles.content}>
-          <ul {...applyStyles(styles.list)}>
-            {TEAM_COMPARISON_METRICS.map((metric) => (
-              <ComparisonMetricRow
-                key={metric.key}
-                metric={metric}
-                numberFormat={numberFormat}
-                opponent={comparison.opponent.stats[metric.key]}
-                percentFormat={percentFormat}
-                selected={comparison.selected.stats[metric.key]}
-                t={t}
-              />
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-    </section>
+    <Card data-team-comparison="" aria-labelledby={headingId} className={styles.card}>
+      <CardHeader className={styles.header}>
+        <SectionHeading
+          id={headingId}
+          icon={ArrowsLeftRightIcon}
+          title={t("player.matchDetail.comparison")}
+        />
+        <div {...applyStyles(styles.clubs)}>
+          <ComparisonClubSide side="selected" team={comparison.selected.team} />
+          <span {...applyStyles(styles.score)}>
+            {selectedGoals.kind === "ready" && opponentGoals.kind === "ready"
+              ? numberFormat.format(selectedGoals.value) +
+                " – " +
+                numberFormat.format(opponentGoals.value)
+              : "–"}
+          </span>
+          <ComparisonClubSide side="opponent" team={comparison.opponent.team} />
+        </div>
+        <ChoiceGroup<Filter>
+          aria-label={t("player.matchDetail.comparison.filter")}
+          value={filter}
+          onValueChange={setFilter}
+          className={styles.filters}
+        >
+          {filters.map((option) => (
+            <ChoiceGroupItem
+              key={option}
+              appearance="pill"
+              dense
+              className={styles.filter}
+              value={option}
+            >
+              {option === "all"
+                ? t("player.matchDetail.comparison.all")
+                : t(`player.statistics.attribute.${option}`)}
+            </ChoiceGroupItem>
+          ))}
+        </ChoiceGroup>
+      </CardHeader>
+      <CardContent className={styles.content}>
+        <ul key={filter} {...applyStyles(styles.list, motion.reveal)}>
+          {metrics.map((metric) => (
+            <ComparisonMetricRow
+              key={metric.key}
+              metric={metric}
+              numberFormat={numberFormat}
+              opponent={comparison.opponent.stats[metric.key]}
+              percentFormat={percentFormat}
+              selected={comparison.selected.stats[metric.key]}
+              t={t}
+            />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -181,29 +274,19 @@ function ComparisonClubSide({
   readonly team: TeamComparisonModel["selected"]["team"];
 }) {
   const isOpponent = side === "opponent";
-  const crest = applyStyles(styles.crest);
+
   return (
     <div data-comparison-club={side} {...applyStyles(styles.club, isOpponent && styles.clubEnd)}>
       {isOpponent ? null : (
-        <ClubCrestAvatar
-          className={crest.className}
-          framed={false}
-          imageUrl={team.imageUrl}
-          name={team.name}
-          style={crest.style}
-        />
+        <ClubCrestAvatar className={styles.crest} imageUrl={team.imageUrl} name={team.name} />
       )}
-      <p {...applyStyles(typography.body, styles.clubName, isOpponent && styles.clubNameEnd)}>
+      {isOpponent && <span aria-hidden {...applyStyles(styles.key, styles.fillOpponent)} />}
+      <p {...applyStyles(typography.caption, styles.clubName, isOpponent && styles.clubNameEnd)}>
         {team.name}
       </p>
+      {!isOpponent && <span aria-hidden {...applyStyles(styles.key, styles.fillPrimary)} />}
       {isOpponent ? (
-        <ClubCrestAvatar
-          className={crest.className}
-          framed={false}
-          imageUrl={team.imageUrl}
-          name={team.name}
-          style={crest.style}
-        />
+        <ClubCrestAvatar className={styles.crest} imageUrl={team.imageUrl} name={team.name} />
       ) : null}
     </div>
   );
@@ -224,7 +307,7 @@ function ComparisonMetricRow({
   readonly selected: TeamStatValue;
   readonly t: Translator;
 }) {
-  const shares = comparisonBarShares(selected, opponent);
+  const shares = comparisonBarShares(selected, opponent, metric.format);
   const label = t(metric.labelKey);
   const selectedLabel = formatStatValue(selected, metric, numberFormat, percentFormat);
   const opponentLabel = formatStatValue(opponent, metric, numberFormat, percentFormat);
@@ -235,12 +318,12 @@ function ComparisonMetricRow({
       {...applyStyles(styles.row)}
     >
       <p {...applyStyles(typography.label, styles.metricLabel)}>{label}</p>
-      <p {...applyStyles(typography.caption, styles.selectedValue)}>{selectedLabel}</p>
+      <p {...applyStyles(typography.subtitle, styles.selectedValue)}>{selectedLabel}</p>
       <div {...applyStyles(styles.bars)}>
         <ComparisonBar fill="primary" percent={shares.selected} side="selected" />
-        <ComparisonBar fill="muted" percent={shares.opponent} side="opponent" />
+        <ComparisonBar fill="opponent" percent={shares.opponent} side="opponent" />
       </div>
-      <p {...applyStyles(typography.caption, styles.opponentValue)}>{opponentLabel}</p>
+      <p {...applyStyles(typography.subtitle, styles.opponentValue)}>{opponentLabel}</p>
     </li>
   );
 }
@@ -250,7 +333,7 @@ function ComparisonBar({
   percent,
   side,
 }: {
-  readonly fill: "primary" | "muted";
+  readonly fill: "primary" | "opponent";
   readonly percent: number;
   readonly side: "selected" | "opponent";
 }) {
@@ -262,8 +345,9 @@ function ComparisonBar({
           undefined,
           { width: `${percent}%` },
           styles.fill,
-          fill === "primary" ? styles.fillPrimary : styles.fillMuted,
-          side === "selected" && styles.fillEnd,
+          fill === "primary" ? styles.fillPrimary : styles.fillOpponent,
+          side === "selected" ? styles.fillEnd : styles.fillStart,
+          motion.fill,
         )}
       />
     </div>

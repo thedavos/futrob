@@ -2,7 +2,8 @@
 
 import * as stylex from "@stylexjs/stylex";
 import type { SentEntryInvitationDto } from "@futrob/api-contracts";
-import { Alert, AlertDescription, applyStyles, Badge, Button, typography } from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles, Button, typography } from "@futrob/ui";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 
@@ -51,14 +52,6 @@ const styles = stylex.create({
 });
 
 type SentStatus = "pending" | "accepted" | "declined" | "revoked" | "expired";
-
-const STATUS_BADGES = {
-  pending: "warning",
-  accepted: "neutral",
-  declined: "destructive",
-  revoked: "outline",
-  expired: "outline",
-} as const satisfies Readonly<Record<SentStatus, string>>;
 
 function sentStatus(invitation: SentEntryInvitationDto, now: Date): SentStatus {
   if (
@@ -122,9 +115,11 @@ export function SentEntryInvitations({
                   </span>
                 ) : null}
               </span>
-              <Badge data-invitation-status={status} variant={STATUS_BADGES[status]}>
-                {t(`competitions.entryInvitation.sent.status.${status}`)}
-              </Badge>
+              <StatusBadge
+                domain="invitation"
+                status={status}
+                label={t(`competitions.entryInvitation.sent.status.${status}`)}
+              />
               {status === "pending" ? (
                 <Button
                   aria-busy={pendingInvitationId === invitation.id || undefined}

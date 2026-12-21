@@ -1,221 +1,240 @@
 "use client";
+import { MatchScore, MatchMarker } from "@/shared/presentation/match-score.tsx";
+import { rounds } from "./competition-encounters-rounds.styles.ts";
 
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, EyeIcon } from "@phosphor-icons/react";
 import type { CompetitionEncounterDto, CompetitionEncounterStatusDto } from "@futrob/api-contracts";
-import { applyStyles, Badge, Caption, Heading, Text, typography, vis } from "@futrob/ui";
+import {
+  applyStyles,
+  Button,
+  Caption,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogFooter,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuActionsTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  typography,
+  vis,
+} from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
-
-import { encounterRoundLabel } from "./competition-encounters-labels.ts";
+import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import {
+  encounterRoundKey,
   encounterScoreView,
-  type EncounterRoundGroup,
+  NO_ENCOUNTER_FILTERS,
+  type CompetitionEncountersFilters,
   type EncounterScoreView,
 } from "./competition-encounters-model.ts";
 import { styles } from "./competition-encounters-page.styles.ts";
 import { encounterLink, type EncounterDetailSearch } from "./encounter-list-return.ts";
 
-type Scope = { readonly organizationId: string; readonly competitionId: string };
+export type EncounterRowContext = {
+  readonly organizationId: string;
+  readonly competitionId: string;
+  readonly returnSearch: EncounterDetailSearch;
+  readonly timeZone: string;
+  readonly timeFormat: Intl.DateTimeFormat;
+  readonly dateFormat: Intl.DateTimeFormat;
+  readonly onFiltersChange: (next: CompetitionEncountersFilters) => void;
+};
 
-/** The Match Center search that brings the user back to this list as they left it. */
-type ReturnSearch = { readonly returnSearch: EncounterDetailSearch };
-
-export function RoundGroupSection({
-  competitionId,
-  group,
-  organizationId,
-  rangeDateFormat,
-  returnSearch,
-  shortDateFormat,
-  shortDateTimeFormat,
-  t,
-  timeFormat,
-  withStage,
-}: Scope &
-  ReturnSearch & {
-    readonly group: EncounterRoundGroup;
-    readonly rangeDateFormat: Intl.DateTimeFormat;
-    readonly shortDateFormat: Intl.DateTimeFormat;
-    readonly shortDateTimeFormat: Intl.DateTimeFormat;
-    readonly t: Translator;
-    readonly timeFormat: Intl.DateTimeFormat;
-    /** Rounds of several stages share numbers, so headings name the stage. */
-    readonly withStage: boolean;
-  }) {
-  const headingId = useId();
-  const roundLabel = encounterRoundLabel(group.round, withStage, t);
-
-  const dateLabel = group.spansMultipleDays
-    ? rangeDateFormat.formatRange(new Date(group.firstKickoffIso), new Date(group.lastKickoffIso))
-    : shortDateFormat.format(new Date(group.firstKickoffIso));
-
-  const total = group.encounters.length;
-  const allOfficial = group.officialCount === total;
-  const hasAwaiting = group.awaitingCount > 0;
-  const progressLabel = allOfficial
-    ? t("encounters.list.roundProgress.official", { official: group.officialCount, total })
-    : hasAwaiting
-      ? t("encounters.list.roundProgress.attention", {
-          awaiting: group.awaitingCount,
-          official: group.officialCount,
-          total,
-        })
-      : group.officialCount > 0
-        ? t("encounters.list.roundProgress.partial", { official: group.officialCount, total })
-        : t("encounters.list.roundProgress.scheduled");
-
-  return (
-    <section aria-labelledby={headingId} {...applyStyles(styles.roundSection)}>
-      <div {...applyStyles(styles.roundHeader)}>
-        <div {...applyStyles(styles.roundHeadingGroup)}>
-          <Heading as="h2" className={typography.title} id={headingId}>
-            {roundLabel}
-          </Heading>
-          <Caption as="span" className={styles.roundDate}>
-            {dateLabel}
-          </Caption>
-        </div>
-        <Caption
-          as="p"
-          className={
-            allOfficial
-              ? styles.roundProgressDone
-              : hasAwaiting
-                ? styles.roundProgressAttention
-                : styles.roundProgress
-          }
-        >
-          {progressLabel}
-        </Caption>
-      </div>
-
-      <div {...applyStyles(styles.roundCard)}>
-        <ol aria-labelledby={headingId} {...applyStyles(styles.list)}>
-          {group.encounters.map((encounter) => (
-            <li key={encounter.encounterId} {...applyStyles(styles.listItem)}>
-              <EncounterRow
-                competitionId={competitionId}
-                encounter={encounter}
-                organizationId={organizationId}
-                returnSearch={returnSearch}
-                roundLabel={roundLabel}
-                shortDateTimeFormat={shortDateTimeFormat}
-                showDateInRow={group.spansMultipleDays}
-                t={t}
-                timeFormat={timeFormat}
-              />
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
+export function encounterFormatLabel(item: CompetitionEncounterDto, t: Translator) {
+  const count = t("encounters.list.slots", { count: item.officialMatchCount });
+  if (item.officialMatchCount === 1) return count;
+  return [
+    count,
+    item.resolutionMode === "aggregate_score"
+      ? t("encounter.preview.aggregate")
+      : t("encounters.manage.independent"),
+  ].join(" · ");
 }
 
-function EncounterRow({
+export function EncounterRow({
   competitionId,
-  encounter,
   organizationId,
+  encounter,
   returnSearch,
   roundLabel,
-  shortDateTimeFormat,
-  showDateInRow,
-  t,
   timeFormat,
-}: Scope &
-  ReturnSearch & {
-    readonly encounter: CompetitionEncounterDto;
-    readonly roundLabel: string;
-    readonly shortDateTimeFormat: Intl.DateTimeFormat;
-    readonly showDateInRow: boolean;
-    readonly t: Translator;
-    readonly timeFormat: Intl.DateTimeFormat;
-  }) {
-  const detailsId = useId();
+  dateFormat,
+  timeZone,
+  onFiltersChange,
+  showDate,
+  showFormat,
+}: EncounterRowContext & {
+  readonly encounter: CompetitionEncounterDto;
+  readonly roundLabel: string;
+  readonly showDate: boolean;
+  readonly showFormat: boolean;
+}) {
+  const { t } = useI18n();
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const { home, away, status, administrativeKind } = encounter;
+  const names = { home: home.name, away: away.name };
+  const link = encounterLink(
+    { orgId: organizationId, competitionId, encounterId: encounter.encounterId },
+    returnSearch,
+  );
   const score = encounterScoreView(encounter);
-  const kickoffDate = new Date(encounter.scheduledStartAt);
-  const kickoffVisible = showDateInRow
-    ? shortDateTimeFormat.format(kickoffDate)
-    : timeFormat.format(kickoffDate);
-  const kickoffFull = shortDateTimeFormat.format(kickoffDate);
-  const homeTrailing =
-    (score?.kind === "single" || score?.kind === "aggregate") && score.leader === "away";
-  const awayTrailing =
-    (score?.kind === "single" || score?.kind === "aggregate") && score.leader === "home";
-  const slotsLabel = t("encounters.list.slots", { count: encounter.officialMatchCount });
-  const scoreLabel = score ? scoreAccessibleLabel(score, t) : null;
-
-  return (
-    <Link
-      aria-describedby={[
-        `${detailsId}-meta`,
-        scoreLabel ? `${detailsId}-score` : null,
-        `${detailsId}-status`,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      aria-label={t("encounters.list.open", {
-        home: encounter.home.name,
-        away: encounter.away.name,
-      })}
-      {...encounterLink(
-        { orgId: organizationId, competitionId, encounterId: encounter.encounterId },
-        returnSearch,
+  const kickoff = new Date(encounter.scheduledStartAt);
+  const date = dateFormat.format(kickoff);
+  const time = timeFormat.format(kickoff);
+  const format = encounterFormatLabel(encounter, t);
+  const administrative = administrativeKind
+    ? t(`encounter.administrative.kind.${administrativeKind}`)
+    : null;
+  const state = t(`encounters.list.status.${status}`);
+  const team = (name: string, isHome: boolean) => (
+    <span
+      {...applyStyles(
+        rounds.team,
+        isHome && rounds.home,
+        score &&
+          score.kind !== "independent" &&
+          score.leader === (isHome ? "away" : "home") &&
+          rounds.muted,
       )}
-      {...applyStyles(styles.rowLayout, styles.rowInteractive)}
     >
-      <div id={`${detailsId}-meta`} {...applyStyles(styles.timeCol)}>
-        <span {...applyStyles(vis.srOnly)}>{roundLabel}</span>
-        <Text className={styles.timePrimary} tone="muted" weight="semibold">
-          <time dateTime={encounter.scheduledStartAt} title={kickoffFull}>
-            {kickoffVisible}
-          </time>
-        </Text>
-        {encounter.officialMatchCount > 1 ? (
-          <Caption as="span" className={styles.slotsCaption}>
-            {slotsLabel}
-          </Caption>
-        ) : (
-          <span {...applyStyles(vis.srOnly)}>{slotsLabel}</span>
-        )}
-      </div>
-
-      <div {...applyStyles(styles.matchup)}>
-        <Text
-          className={styles.home}
-          tone={homeTrailing ? "muted" : "default"}
-          weight={homeTrailing ? "medium" : "semibold"}
+      <WorkspaceClubCrest name={name} imageUrl={null} className={rounds.crest} />
+      <span>{name}</span>
+    </span>
+  );
+  const matchup = (
+    <div {...applyStyles(rounds.matchup)}>
+      {team(home.name, true)}
+      {score ? (
+        <div {...applyStyles(rounds.result)}>
+          <ScoreCenter encounterStatus={status} score={score} t={t} />
+        </div>
+      ) : (
+        <span aria-hidden {...applyStyles(typography.caption, rounds.desktop, rounds.muted)}>
+          <MatchMarker size="fixture">{t("encounter.vs")}</MatchMarker>
+        </span>
+      )}
+      {team(away.name, false)}
+    </div>
+  );
+  return (
+    <>
+      <Link
+        {...link}
+        aria-label={t("encounters.list.open", names)}
+        aria-describedby={id}
+        {...applyStyles(rounds.row, rounds.interactive)}
+      >
+        <span id={id} {...applyStyles(vis.srOnly)}>
+          {[
+            roundLabel,
+            date,
+            time,
+            format,
+            score && scoreAccessibleLabel(score, t),
+            state,
+            administrative,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </span>
+        <time dateTime={encounter.scheduledStartAt} {...applyStyles(rounds.time)}>
+          {showDate && <span {...applyStyles(typography.caption, rounds.muted)}>{date}</span>}
+          {time}
+        </time>
+        {matchup}
+        <div {...applyStyles(typography.label, rounds.status, rounds.muted)}>
+          <StatusBadge
+            domain="encounter"
+            status={status}
+            label={t(`encounters.manage.status.${status}`)}
+          />
+          {administrative && <span>{administrative}</span>}
+        </div>
+        {showFormat && <span {...applyStyles(typography.caption, rounds.format)}>{format}</span>}
+      </Link>
+      <DropdownMenu>
+        <DropdownMenuActionsTrigger label={t("fixture.actions.for", names)} ref={trigger} />
+        <DropdownMenuContent
+          align="end"
+          contextLabel={home.name + " " + t("encounter.vs") + " " + away.name}
         >
-          {encounter.home.name}
-        </Text>
-        <ScoreCenter encounterStatus={encounter.status} score={score} t={t} />
-        {scoreLabel ? (
-          <span id={`${detailsId}-score`} {...applyStyles(vis.srOnly)}>
-            {scoreLabel}
-          </span>
-        ) : null}
-        <Text
-          className={styles.away}
-          tone={awayTrailing ? "muted" : "default"}
-          weight={awayTrailing ? "medium" : "semibold"}
-        >
-          {encounter.away.name}
-        </Text>
-      </div>
-
-      <div id={`${detailsId}-status`} {...applyStyles(styles.statusWrap)}>
-        <StatusBadge domain="encounter" status={encounter.status} />
-        {encounter.administrativeKind ? (
-          <Badge variant="outline">
-            {t(`encounter.administrative.kind.${encounter.administrativeKind}`)}
-          </Badge>
-        ) : null}
-      </div>
-
-      <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-    </Link>
+          <DropdownMenuItem onClick={() => setOpen(true)}>
+            <EyeIcon aria-hidden />
+            {t("encounters.manage.quick")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() =>
+              onFiltersChange({
+                ...NO_ENCOUNTER_FILTERS,
+                order: returnSearch.order,
+                roundKey: encounterRoundKey(encounter.round),
+              })
+            }
+          >
+            <CalendarBlankIcon aria-hidden />
+            {t("encounters.manage.showRound", { round: roundLabel })}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("encounters.manage.filterTeam")}</DropdownMenuLabel>
+            {[home, away].map((side) => (
+              <DropdownMenuItem
+                key={side.teamId}
+                aria-label={t("encounters.manage.showTeam", { team: side.name })}
+                onClick={() =>
+                  onFiltersChange({
+                    ...NO_ENCOUNTER_FILTERS,
+                    order: returnSearch.order,
+                    teamId: side.teamId,
+                  })
+                }
+              >
+                <WorkspaceClubCrest name={side.name} imageUrl={null} className={rounds.crest} />
+                {side.name}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent finalFocus={trigger} closeLabel={t("common.close")}>
+          <DialogHeader>
+            <DialogTitle>{roundLabel}</DialogTitle>
+            <DialogDescription>
+              {date} · {time} · {timeZone}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <div {...applyStyles(rounds.preview)}>
+              {matchup}
+              {score && <span {...applyStyles(vis.srOnly)}>{scoreAccessibleLabel(score, t)}</span>}
+              <div {...applyStyles(rounds.previewMeta)}>
+                <StatusBadge domain="encounter" status={status} />
+                <Caption as="p">{[administrative, format].filter(Boolean).join(" · ")}</Caption>
+              </div>
+            </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button role="link" dense render={<Link {...link} />}>
+              {t("fixture.actions.view")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -223,7 +242,7 @@ const legsText = (legs: readonly { homeGoals: number; awayGoals: number }[]) =>
   legs.map((leg) => `${leg.homeGoals}–${leg.awayGoals}`).join(" · ");
 
 /** The official score as the row's description reads it, since the link name replaces its text. */
-function scoreAccessibleLabel(score: EncounterScoreView, t: Translator): string {
+export function scoreAccessibleLabel(score: EncounterScoreView, t: Translator): string {
   switch (score.kind) {
     case "single":
       return t("encounters.list.score.singleAria", {
@@ -246,93 +265,50 @@ function scoreAccessibleLabel(score: EncounterScoreView, t: Translator): string 
 }
 
 /** Visual score only: the row's description carries the spoken one. */
-function ScoreCenter({
+export function ScoreCenter({
   encounterStatus,
+  onPitch = false,
   score,
   t,
 }: {
+  readonly onPitch?: boolean;
   readonly encounterStatus: CompetitionEncounterStatusDto;
   readonly score: EncounterScoreView | null;
   readonly t: Translator;
 }) {
-  if (score?.kind === "single") {
+  if (score) {
     return (
       <div aria-hidden="true" {...applyStyles(styles.scoreCenter)}>
-        <span {...applyStyles(styles.scorePill)}>
-          <span {...applyStyles(score.leader === "home" && styles.scoreLeader)}>
-            {score.homeGoals}
+        {score.kind === "independent" ? (
+          <span {...applyStyles(styles.legs)}>
+            {score.legs.map((leg, index) => (
+              <MatchScore key={index} home={leg.homeGoals} away={leg.awayGoals} size="inline" />
+            ))}
           </span>
-          <span aria-hidden="true" {...applyStyles(styles.scoreSeparator)}>
-            –
-          </span>
-          <span {...applyStyles(score.leader === "away" && styles.scoreLeader)}>
-            {score.awayGoals}
-          </span>
-        </span>
+        ) : (
+          <MatchScore
+            home={score.kind === "single" ? score.homeGoals : score.aggregateHome}
+            away={score.kind === "single" ? score.awayGoals : score.aggregateAway}
+            leader={score.leader}
+            size={onPitch ? "detail" : "inline"}
+          />
+        )}
+        {score.kind === "aggregate" && (
+          <Caption as="span" className={styles.scoreSubLabel}>
+            {t("encounters.list.score.aggregateMeta", { legs: legsText(score.legs) })}
+          </Caption>
+        )}
       </div>
     );
   }
 
-  if (score?.kind === "aggregate") {
-    return (
-      <div aria-hidden="true" {...applyStyles(styles.scoreCenter)}>
-        <span {...applyStyles(styles.scorePill)}>
-          <span {...applyStyles(score.leader === "home" && styles.scoreLeader)}>
-            {score.aggregateHome}
-          </span>
-          <span aria-hidden="true" {...applyStyles(styles.scoreSeparator)}>
-            –
-          </span>
-          <span {...applyStyles(score.leader === "away" && styles.scoreLeader)}>
-            {score.aggregateAway}
-          </span>
-        </span>
-        <Caption as="span" className={styles.scoreSubLabel}>
-          {t("encounters.list.score.aggregateMeta", { legs: legsText(score.legs) })}
-        </Caption>
-      </div>
-    );
-  }
-
-  if (score?.kind === "independent") {
-    return (
-      <div aria-hidden="true" {...applyStyles(styles.scoreCenter)}>
-        <span {...applyStyles(styles.scorePill)}>
-          {score.legs.map((leg, index) => {
-            const legLeader =
-              leg.homeGoals > leg.awayGoals
-                ? "home"
-                : leg.awayGoals > leg.homeGoals
-                  ? "away"
-                  : "draw";
-            return (
-              <span key={index}>
-                {index > 0 ? (
-                  <span aria-hidden="true" {...applyStyles(styles.scoreSeparator)}>
-                    {" · "}
-                  </span>
-                ) : null}
-                <span {...applyStyles(legLeader === "home" && styles.scoreLeader)}>
-                  {leg.homeGoals}
-                </span>
-                <span aria-hidden="true" {...applyStyles(styles.scoreSeparator)}>
-                  –
-                </span>
-                <span {...applyStyles(legLeader === "away" && styles.scoreLeader)}>
-                  {leg.awayGoals}
-                </span>
-              </span>
-            );
-          })}
-        </span>
-      </div>
-    );
-  }
-
-  if (encounterStatus === "awaiting_result") {
+  if (encounterStatus === "awaiting_result" || onPitch) {
     return (
       <div {...applyStyles(styles.scoreCenter)}>
-        <span aria-hidden="true" {...applyStyles(styles.scorePending)}>
+        <span
+          aria-hidden="true"
+          {...applyStyles(styles.scorePending, onPitch && styles.pitchPlaceholder)}
+        >
           – : –
         </span>
       </div>

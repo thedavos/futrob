@@ -8,11 +8,7 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 import { formatSignedNumber } from "@/shared/presentation/stats/format-signed-number.ts";
-import {
-  ProfileKpiGroup,
-  ProfileKpiSkeletonGroup,
-  ProfileKpiStat,
-} from "@/shared/presentation/stats/profile-kpi.tsx";
+import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
 import { ratingTrendVsLast, type MatchRecordSummary } from "./player-match-view.ts";
 
 type TrendDirection = "up" | "down" | "flat";
@@ -66,8 +62,9 @@ export function ViewRecord({
 
   return (
     <section aria-label={t("player.matches.record.label")}>
-      <ProfileKpiGroup>
+      <ProfileKpiGroup compact>
         <ProfileKpiStat
+          compact
           emptyLabel={emptyLabel}
           hint={<StatHint>{balanceHint}</StatHint>}
           icon={ChartPieIcon}
@@ -76,6 +73,7 @@ export function ViewRecord({
           value={balanceValue}
         />
         <ProfileKpiStat
+          compact
           emptyLabel={emptyLabel}
           hint={
             ratingHint ? (
@@ -93,6 +91,7 @@ export function ViewRecord({
           value={ratingValue}
         />
         <ProfileKpiStat
+          compact
           emptyLabel={emptyLabel}
           hint={goalsHint ? <StatHint>{goalsHint}</StatHint> : null}
           icon={SoccerBallIcon}
@@ -101,6 +100,7 @@ export function ViewRecord({
           value={goalsValue}
         />
         <ProfileKpiStat
+          compact
           emptyLabel={emptyLabel}
           hint={assistsHint ? <StatHint>{assistsHint}</StatHint> : null}
           icon={HandshakeIcon}
@@ -113,9 +113,41 @@ export function ViewRecord({
   );
 }
 
-export function RecordLoading() {
+export function RecordLoading({ integrated = false }: { readonly integrated?: boolean }) {
   const { t } = useI18n();
-  return <ProfileKpiSkeletonGroup count={4} label={t("player.matches.record.loading")} />;
+  const items = [
+    [ChartPieIcon, t("player.statistics.record")],
+    [
+      StarIcon,
+      integrated ? t("player.metric.rating") : t("player.matches.performance.averageRating"),
+    ],
+    [SoccerBallIcon, t("player.metric.goals")],
+    [HandshakeIcon, t("player.metric.assists")],
+  ] as const;
+  return (
+    <section
+      role={integrated ? "group" : "status"}
+      data-profile-kpi-skeleton={items.length}
+      aria-busy="true"
+      aria-label={integrated ? t("player.statistics.summary") : t("player.matches.record.loading")}
+    >
+      <ProfileKpiGroup compact={!integrated} integrated={integrated}>
+        {items.map(([icon, label]) => (
+          <ProfileKpiStat
+            key={label}
+            icon={icon}
+            label={label}
+            loading
+            compact={!integrated}
+            integrated={integrated}
+            value={null}
+            hint={null}
+            emptyLabel={t("player.noData")}
+          />
+        ))}
+      </ProfileKpiGroup>
+    </section>
+  );
 }
 
 type RatingHintView = {

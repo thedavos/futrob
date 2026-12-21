@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { ScalesIcon } from "@phosphor-icons/react";
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { ScalesIcon, TrophyIcon } from "@phosphor-icons/react";
 import { FutrobApiError } from "@futrob/sdk";
 import {
   Alert,
@@ -21,11 +22,6 @@ import {
   FieldError,
   FieldLabel,
   Heading,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Text,
   Textarea,
 } from "@futrob/ui";
@@ -48,7 +44,9 @@ export function FixtureTiePanel({
   commands,
   fixturePlanId,
   ties,
+  renderPending,
 }: {
+  readonly renderPending?: (tie: FixtureTie, action: ReactNode) => ReactNode;
   /** Absent for anyone who cannot manage the schedule: the panel only reads. */
   readonly commands?: FixtureTieCommands;
   readonly fixturePlanId: string;
@@ -60,6 +58,31 @@ export function FixtureTiePanel({
   // Without commands, a decided place is just a Team in the draw.
   const shown = commands ? ties : ties.filter((tie) => !tie.decided);
   if (shown.length === 0 && !notice) return null;
+  const pending = shown.length === 1 ? shown[0] : undefined;
+  if (renderPending && pending && !pending.decided) {
+    return (
+      <>
+        {notice && (
+          <Alert variant={notice.tone}>
+            <AlertDescription>{notice.text}</AlertDescription>
+          </Alert>
+        )}
+        {renderPending(
+          pending,
+          commands ? (
+            <TieDialog
+              dense
+              key={pending.key}
+              commands={commands}
+              fixturePlanId={fixturePlanId}
+              onNotice={setNotice}
+              tie={pending}
+            />
+          ) : null,
+        )}
+      </>
+    );
+  }
   return (
     <section aria-labelledby={headingId} {...applyStyles(styles.panel)}>
       <div {...applyStyles(styles.header)}>
@@ -122,6 +145,7 @@ export function tieSummary(tie: FixtureTie, t: Translator): string {
 }
 
 type TieDialogProps = {
+  readonly dense?: boolean;
   readonly commands: FixtureTieCommands;
   readonly fixturePlanId: string;
   readonly onNotice: (notice: Notice) => void;
@@ -139,7 +163,9 @@ function TieDialog(props: TieDialogProps) {
       }}
       open={open}
     >
-      <AlertDialogTrigger render={<Button variant={props.tie.decided ? "outline" : "default"} />}>
+      <AlertDialogTrigger
+        render={<Button dense={props.dense} variant={props.tie.decided ? "outline" : "default"} />}
+      >
         {props.tie.decided ? t("fixture.tie.changeTrigger") : t("fixture.tie.resolveTrigger")}
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -230,7 +256,7 @@ function TieForm({
         void submit(uncertain ?? "resolve");
       }}
     >
-      <AlertDialogHeader>
+      <AlertDialogHeader icon={<TrophyIcon size={21} />} tone="primary">
         <AlertDialogTitle>{t("fixture.tie.dialogTitle", { place })}</AlertDialogTitle>
         <AlertDialogDescription>
           {t("fixture.tie.pending", { place, teams: fixtureTieTeamsLabel(tie.candidates, t) })}.{" "}
@@ -245,7 +271,7 @@ function TieForm({
         ) : null}
         <Field disabled={pending !== null || uncertain !== null} invalid={teamInvalid}>
           <FieldLabel htmlFor={`${id}-team`}>{t("fixture.tie.team")}</FieldLabel>
-          <Select
+          <OptionSelect
             disabled={pending !== null || uncertain !== null}
             items={items}
             onValueChange={(value) => {
@@ -254,18 +280,11 @@ function TieForm({
               setInvalid((current) => current.filter((entry) => entry !== "team"));
             }}
             value={teamId || null}
-          >
-            <SelectTrigger aria-invalid={teamInvalid} id={`${id}-team`}>
-              <SelectValue placeholder={t("fixture.tie.teamPlaceholder")} />
-            </SelectTrigger>
-            <SelectContent>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            aria-invalid={teamInvalid}
+            id={`${id}-team`}
+            teamOptions
+            placeholder={t("fixture.tie.teamPlaceholder")}
+          />
           {invalid.includes("team") ? (
             <FieldError match>{t("fixture.tie.teamRequired")}</FieldError>
           ) : null}
@@ -274,7 +293,7 @@ function TieForm({
           disabled={pending !== null || uncertain !== null}
           invalid={invalid.includes("reason")}
         >
-          <FieldLabel htmlFor={`${id}-reason`}>{t("fixture.action.reason")}</FieldLabel>
+          <FieldLabel>{t("fixture.action.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid.includes("reason")}
             id={`${id}-reason`}
@@ -293,11 +312,12 @@ function TieForm({
         </Field>
       </div>
       <AlertDialogFooter className={styles.footer}>
-        <AlertDialogCancel disabled={pending !== null} render={<Button variant="ghost" />}>
+        <AlertDialogCancel disabled={pending !== null} render={<Button dense variant="ghost" />}>
           {t("common.cancel")}
         </AlertDialogCancel>
         {tie.decided && uncertain !== "resolve" ? (
           <Button
+            dense
             disabled={pending !== null}
             onClick={() => void submit("clear")}
             type="button"
@@ -307,7 +327,7 @@ function TieForm({
           </Button>
         ) : null}
         {uncertain !== "clear" ? (
-          <Button disabled={pending !== null} type="submit">
+          <Button dense disabled={pending !== null} type="submit">
             {t("fixture.tie.confirm")}
           </Button>
         ) : null}

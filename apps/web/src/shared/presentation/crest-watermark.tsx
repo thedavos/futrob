@@ -38,8 +38,8 @@ export function CrestWatermark({
   return (
     <span aria-hidden="true" data-crest-watermark={side}>
       <ClubCrestAvatar
+        watermark
         className={side === "home" ? styles.watermarkHome : styles.watermarkAway}
-        framed={false}
         imageUrl={imageUrl}
         name={name}
       />

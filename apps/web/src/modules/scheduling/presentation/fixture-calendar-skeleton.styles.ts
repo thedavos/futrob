@@ -2,14 +2,14 @@ import * as stylex from "@stylexjs/stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
-/** Bones sized to the Agenda toolbar, filters and schedule they reserve. */
+/** Bones sized to the matchday toolbar, filters and schedule they reserve. */
 export const bones = stylex.create({
   inert: {
     pointerEvents: "none",
   },
-  /** Match the ready toolbar wrap: filters sit on their own row below `sm`. */
+
   controls: {
-    flexBasis: { default: "100%", [media.sm]: "auto" },
+    display: { default: "none", [media.sm]: "flex" },
   },
   tabsList: {
     display: "inline-flex",
@@ -43,10 +43,8 @@ export const bones = stylex.create({
     backgroundColor: colors.background,
     color: colors.foreground,
   },
-  tabMonth: {
-    display: { default: "none", [media.md]: "inline-flex" },
-  },
   tabIcon: {
+    display: { default: "none", [media.sm]: "block" },
     width: "1rem",
     height: "1rem",
     flexShrink: 0,
@@ -59,70 +57,9 @@ export const bones = stylex.create({
     },
     borderRadius: "var(--corner-md)",
   },
-  summary: {
-    width: "14rem",
-    maxWidth: "100%",
-    height: "1rem",
-  },
-  zone: {
-    width: "11rem",
-    maxWidth: "100%",
-    height: "1rem",
-  },
-  stampFill: {
-    width: "1.75rem",
-    height: "1.75rem",
-    borderRadius: "var(--corner-sm)",
-  },
-  dayTitle: {
-    width: "12rem",
-    maxWidth: "100%",
-    height: "1.25rem",
-  },
-  dayMeta: {
-    width: "16rem",
-    maxWidth: "100%",
-    height: "0.75rem",
-  },
-  time: {
-    width: "2.75rem",
-    height: "1rem",
-  },
-  sideHome: {
-    width: "7.5rem",
-    maxWidth: "100%",
-    height: "1rem",
-    justifySelf: { default: null, [media.md]: "end" },
-  },
-  versus: {
-    width: "2.25rem",
-    height: "1.125rem",
-  },
-  sideAway: {
-    width: "7.5rem",
-    maxWidth: "100%",
-    height: "1rem",
-  },
-  chevron: {
-    width: "1rem",
-    height: "1rem",
-    justifySelf: "end",
-  },
-  indexTitle: {
-    width: "5.5rem",
-    height: "1.25rem",
-  },
-  indexStage: {
-    width: "3.5rem",
-    height: "0.75rem",
-  },
-  indexLabel: {
-    width: "5rem",
-    height: "0.75rem",
-  },
-  indexDate: {
-    width: "2.25rem",
-    height: "0.75rem",
-    flexShrink: 0,
-  },
+  group: { display: "grid", gap: "1rem" },
+  hero: { width: "100%", height: "8.5rem" },
+  strip: { display: "flex", gap: "0.375rem" },
+  round: { flex: 1, height: "3rem" },
+  row: { height: "3.5rem", width: "100%" },
 });

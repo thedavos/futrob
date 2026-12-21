@@ -267,6 +267,10 @@ const config: StorybookConfig = {
           replacement: resolve(configDir, "mocks/auth-client.ts"),
         },
         {
+          find: /^@\/shared\/infrastructure\/seo\/site-origin(?:\.ts)?$/,
+          replacement: resolve(configDir, "mocks/site-origin.ts"),
+        },
+        {
           find: /^@\/observability\/capture-unexpected-error(?:\.ts)?$/,
           replacement: resolve(configDir, "mocks/capture-unexpected-error.ts"),
         },

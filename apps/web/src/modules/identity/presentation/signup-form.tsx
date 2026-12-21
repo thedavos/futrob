@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
@@ -185,7 +186,7 @@ export function SignupForm() {
     isPasswordVisible ? styles.swapVisible : styles.swapHidden,
   );
   const submit = applyStyles(styles.submit);
-  const link = applyStyles(styles.link);
+  const link = applyStyles(navigationLink.target, styles.link);
 
   async function handleSubmit(formValues: SignupValues) {
     const values = {
@@ -247,8 +248,9 @@ export function SignupForm() {
           name="name"
           validate={(value) => translateKey(validateSignupField("name", readFormString(value)))}
         >
-          <FieldLabel htmlFor="name">{t("auth.field.name.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.name.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="name"
             disabled={isSubmitting}
             id="name"
@@ -265,8 +267,9 @@ export function SignupForm() {
           name="email"
           validate={(value) => translateKey(validateSignupField("email", readFormString(value)))}
         >
-          <FieldLabel htmlFor="email">{t("auth.field.email.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.email.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="email"
             disabled={isSubmitting}
             id="email"
@@ -284,8 +287,9 @@ export function SignupForm() {
           name="password"
           validate={(value) => translateKey(validateSignupField("password", readFormString(value)))}
         >
-          <FieldLabel htmlFor="password">{t("auth.field.password.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.password.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={
@@ -336,8 +340,9 @@ export function SignupForm() {
             )
           }
         >
-          <FieldLabel htmlFor="confirmPassword">{t("auth.field.confirmPassword.label")}</FieldLabel>
+          <FieldLabel>{t("auth.field.confirmPassword.label")}</FieldLabel>
           <InputWithIcon
+            aria-required="true"
             autoComplete="new-password"
             disabled={isSubmitting}
             endAction={

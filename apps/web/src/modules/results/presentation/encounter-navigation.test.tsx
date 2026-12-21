@@ -132,7 +132,7 @@ async function openAWithBCached(user: UserEvent) {
   const route = renderRoute();
   await heading(B);
   await (await findReview()).findByRole("button", { name: "Devolver a selección" });
-  await user.click(screen.getByRole("tab", { name: /^Selección y candidatos EA/ }));
+  await user.click(screen.getByRole("tab", { name: /^Partidos EA/ }));
   await team().findByRole("radiogroup", { name: "Actúas por" });
   route.navigate("encounter-1");
   await heading(A);
@@ -144,7 +144,7 @@ const reason = (name: string) =>
   dialog(name).getByRole<HTMLTextAreaElement>("textbox", { name: "Motivo" });
 
 async function openSelectionTab(user: UserEvent) {
-  await user.click(await screen.findByRole("tab", { name: /^Selección y candidatos EA/ }));
+  await user.click(await screen.findByRole("tab", { name: /^Partidos EA/ }));
 }
 
 async function openReviewTab(user: UserEvent) {

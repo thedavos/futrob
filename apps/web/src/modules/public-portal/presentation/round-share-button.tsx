@@ -8,8 +8,8 @@ import {
   AdaptiveDialogTrigger,
   Button,
   Textarea,
-  useCopyToClipboard,
 } from "@futrob/ui";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
@@ -256,15 +256,9 @@ function RoundPreview({
   const field = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<
-    | "hint"
-    | "cancelled"
-    | "shareFailed"
-    | "manualCaption"
-    | "captionCopied"
-    | "manualLink"
-    | "copied"
+    "hint" | "cancelled" | "shareFailed" | "manualCaption" | "manualLink"
   >("hint");
-  const { copyToClipboard } = useCopyToClipboard({ timeout: 0 });
+  const { copyToClipboard } = useCopyFeedback({ timeout: 0, failure: "inline" });
   const caption = text + "\n\n" + url;
   const data = { title, text, url };
   const supported = canShareData(data);
@@ -286,9 +280,11 @@ function RoundPreview({
     if (busy || checking) return;
     setBusy(true);
     const linkOnly = target === "link";
-    const copied = await copyToClipboard(linkOnly ? url : caption);
+    const copied = linkOnly
+      ? await copyToClipboard(url)
+      : await copyToClipboard(caption, t("portal.resultShare.captionCopied"));
     if (copied) {
-      setNotice(linkOnly ? "copied" : "captionCopied");
+      setNotice("hint");
     } else {
       setNotice(linkOnly ? "manualLink" : "manualCaption");
       const preview = field.current;

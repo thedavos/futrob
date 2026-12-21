@@ -1,29 +1,31 @@
 "use client";
 
+import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
+import { FilterChoices } from "@/shared/presentation/filters/filter-tabs.tsx";
+import { FilterSearch } from "@/shared/presentation/filters/filter-search.tsx";
 import type { CompetitionTeamManagementSummaryDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
-  ChoiceGroup,
-  ChoiceGroupItem,
   EmptyState,
+  EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   Field,
-  InputWithIcon,
   typography,
 } from "@futrob/ui";
 import {
-  CircleNotchIcon,
-  MagnifyingGlassIcon,
   UsersThreeIcon,
-  WarningIcon,
+  ArrowUpRightIcon,
+  LockSimpleIcon,
+  LockSimpleOpenIcon,
 } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { runAction } from "@/shared/presentation/run-action.ts";
 import {
   filterCompetitionTeams,
+  groupCompetitionTeams,
   summarizeCompetitionTeams,
   type CompetitionTeamsFilter,
   type CompetitionTeamsSummary,
@@ -32,9 +34,6 @@ import type { CompetitionTeamsViewProps } from "./competition-teams-view.tsx";
 import { EntryBadge } from "./competition-teams-view-entry.tsx";
 import { styles } from "./competition-teams-view-list.styles.ts";
 import { TeamListSkeleton } from "./competition-teams-view-skeleton.tsx";
-
-const more = applyStyles(styles.more);
-const spinner = applyStyles(styles.spinner);
 
 export type TeamListProps = CompetitionTeamsViewProps & {
   readonly query?: string;
@@ -47,9 +46,10 @@ export type TeamListProps = CompetitionTeamsViewProps & {
 export function TeamList({
   items,
   loadingList,
-  selectedTeamId,
   onSelectTeam,
   hasMoreTeams,
+  hasLoadedMoreTeams,
+  loadMoreFailed,
   loadingMoreTeams,
   onLoadMoreTeams,
   query = "",
@@ -67,14 +67,13 @@ export function TeamList({
   if (items.length === 0) {
     return (
       <div {...applyStyles(styles.emptyWrap)}>
-        <EmptyState className={styles.empty}>
-          <EmptyStateIcon>
-            <UsersThreeIcon />
-          </EmptyStateIcon>
-          <EmptyStateTitle>{t("competition.teams.list.emptyTitle")}</EmptyStateTitle>
-          <EmptyStateDescription>
-            {t("competition.teams.list.emptyDescription")}
-          </EmptyStateDescription>
+        <EmptyState visual={UsersThreeIcon} className={styles.empty}>
+          <EmptyStateCopy>
+            <EmptyStateTitle>{t("competition.teams.list.emptyTitle")}</EmptyStateTitle>
+            <EmptyStateDescription>
+              {t("competition.teams.list.emptyDescription")}
+            </EmptyStateDescription>
+          </EmptyStateCopy>
         </EmptyState>
       </div>
     );
@@ -82,55 +81,47 @@ export function TeamList({
 
   const counts = summary ?? summarizeCompetitionTeams(items);
   const visibleItems = filterCompetitionTeams(items, query, filter);
+  const { attention, others } = groupCompetitionTeams(visibleItems);
+  const grouped = filter === "all" && attention.length > 0;
   const hasActiveFilters = query.trim().length > 0 || filter !== "all";
 
   return (
     <>
       {onQueryChange && onFilterChange ? (
         <div role="search" {...applyStyles(styles.toolbar)}>
-          <Field name="competition-teams-search">
-            <InputWithIcon
-              aria-label={t("competition.teams.search")}
-              autoComplete="off"
-              dense
-              onChange={(event) => onQueryChange(event.target.value)}
-              placeholder={t("competition.teams.search")}
-              startIcon={MagnifyingGlassIcon}
-              type="search"
-              value={query}
-            />
-          </Field>
-          <ChoiceGroup
-            aria-label={t("competition.teams.filter.label")}
-            className={styles.pills}
-            onValueChange={(value) => {
-              if (value === "all" || value === "pending" || value === "no_club") {
-                onFilterChange(value);
-              }
-            }}
+          <FilterChoices
+            label={t("competition.teams.filter.label")}
             value={filter}
-          >
-            <ChoiceGroupItem appearance="pill" dense value="all">
-              {t("competition.teams.filter.all", { count: counts.loaded })}
-            </ChoiceGroupItem>
-            <ChoiceGroupItem appearance="pill" dense value="pending">
-              {counts.pending > 0 ? (
-                <span aria-hidden="true" {...applyStyles(styles.pendingDot)} />
-              ) : null}
-              {t("competition.teams.filter.pending", { count: counts.pending })}
-            </ChoiceGroupItem>
-            <ChoiceGroupItem appearance="pill" dense value="no_club">
-              {t("competition.teams.filter.noClub", { count: counts.noClub })}
-            </ChoiceGroupItem>
-          </ChoiceGroup>
+            onChange={onFilterChange}
+            items={[
+              { value: "all", label: t("competition.teams.filter.all"), count: counts.loaded },
+              {
+                value: "pending",
+                label: t("competition.teams.filter.pending"),
+                count: counts.pending,
+              },
+              {
+                value: "no_club",
+                label: t("competition.teams.filter.noClub"),
+                count: counts.noClub,
+              },
+            ]}
+          />
+          <div {...applyStyles(styles.search)}>
+            <Field name="competition-teams-search">
+              <FilterSearch
+                label={t("competition.teams.search")}
+                value={query}
+                onValueChange={onQueryChange}
+              />
+            </Field>
+          </div>
         </div>
       ) : null}
 
       {visibleItems.length === 0 ? (
-        <div {...applyStyles(styles.filteredEmpty)}>
-          <p {...applyStyles(typography.caption, styles.filteredEmptyText)}>
-            {t("competition.teams.list.noMatches")}
-          </p>
+        <EmptyState visual="filtered">
+          <EmptyStateTitle>{t("competition.teams.list.noMatches")}</EmptyStateTitle>
           {hasActiveFilters && onQueryChange && onFilterChange ? (
             <Button
               dense
@@ -144,87 +135,122 @@ export function TeamList({
               {t("competition.teams.list.clearFilters")}
             </Button>
           ) : null}
-        </div>
+        </EmptyState>
       ) : (
         <nav aria-label={t("competition.teams.list.navAria")} {...applyStyles(styles.nav)}>
-          {visibleItems.map((item, index) => {
-            const selected = selectedTeamId === item.team.id;
-            const isLast = index === visibleItems.length - 1;
-            return (
-              <button
-                aria-current={selected ? "true" : undefined}
-                key={item.team.id}
-                onClick={() => onSelectTeam(item.team.id)}
-                type="button"
-                {...applyStyles(styles.item, isLast && styles.itemLast)}
-              >
-                {selected ? (
-                  <span aria-hidden="true" {...applyStyles(styles.selectionBar)} />
-                ) : null}
-                <span {...applyStyles(styles.row)}>
-                  <span {...applyStyles(styles.copy)}>
-                    <span
-                      title={item.team.name}
-                      {...applyStyles(styles.name, selected && styles.selectedName)}
-                    >
-                      {item.team.name}
-                    </span>
-                    <span {...applyStyles(styles.metaRow)}>
-                      <span {...applyStyles(typography.caption, styles.meta)}>
-                        {t("competition.teams.list.rosterMeta", {
-                          count: item.roster.memberCount,
-                          max: item.roster.maxSize,
-                          state: rosterState(item, t),
-                        })}
-                      </span>
-                      {item.externalClub === null ? (
-                        <span {...applyStyles(typography.caption, styles.warningMeta)}>
-                          <WarningIcon aria-hidden="true" {...applyStyles(styles.warningIcon)} />
-                          {t("competition.teams.list.noClubBadge")}
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-                  <EntryBadge status={item.entry.status} />
-                </span>
-              </button>
-            );
-          })}
+          {grouped ? (
+            <>
+              <TeamGrid
+                title={t("competition.teams.list.attention")}
+                items={attention}
+                onSelectTeam={onSelectTeam}
+              />
+              {others.length ? (
+                <TeamGrid
+                  title={t("competition.teams.list.others")}
+                  items={others}
+                  onSelectTeam={onSelectTeam}
+                />
+              ) : null}
+            </>
+          ) : (
+            <TeamGrid items={visibleItems} onSelectTeam={onSelectTeam} />
+          )}
         </nav>
       )}
 
-      {hasMoreTeams && onLoadMoreTeams ? (
-        <div {...applyStyles(styles.moreWrap)}>
-          <Button
-            aria-busy={loadingMoreTeams || undefined}
-            className={more.className}
-            dense
-            disabled={loadingMoreTeams}
-            onClick={() => runAction(onLoadMoreTeams)}
-            style={more.style}
-            variant="outline"
-          >
-            {loadingMoreTeams ? (
-              <CircleNotchIcon
-                aria-hidden="true"
-                className={spinner.className}
-                data-icon="inline-start"
-                style={spinner.style}
-              />
-            ) : null}
-            {t("competition.teams.list.loadMore")}
-          </Button>
-        </div>
+      {(hasMoreTeams || hasLoadedMoreTeams) && onLoadMoreTeams ? (
+        <LoadMore
+          label={loadMoreFailed ? t("common.retry") : t("competition.teams.list.loadMore")}
+          summary={t("pagination.teams", { count: items.length })}
+          loading={loadingMoreTeams}
+          finished={!hasMoreTeams}
+          onLoad={() => runAction(onLoadMoreTeams)}
+        />
       ) : null}
     </>
   );
 }
 
-function rosterState(
-  item: CompetitionTeamManagementSummaryDto,
-  t: (key: "competition.teams.list.rosterOpen" | "competition.teams.list.rosterClosed") => string,
-): string {
-  return item.roster.state === "open"
-    ? t("competition.teams.list.rosterOpen")
-    : t("competition.teams.list.rosterClosed");
+function TeamGrid({
+  title,
+  items,
+  onSelectTeam,
+}: Pick<TeamListProps, "items" | "onSelectTeam"> & { readonly title?: string }) {
+  return (
+    <div {...applyStyles(styles.group)}>
+      {title ? (
+        <h2 {...applyStyles(typography.subtitle, styles.heading)}>
+          {title}
+          <span {...applyStyles(typography.caption, styles.meta)}>{items.length}</span>
+        </h2>
+      ) : null}
+      <div {...applyStyles(styles.grid)}>
+        {items.map((item) => (
+          <TeamTile key={item.team.id} item={item} onSelectTeam={onSelectTeam} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TeamTile({
+  item,
+  onSelectTeam,
+}: {
+  readonly item: CompetitionTeamManagementSummaryDto;
+  readonly onSelectTeam: TeamListProps["onSelectTeam"];
+}) {
+  const { t } = useI18n();
+  const { team, roster, entry, externalClub } = item;
+  const rejected = entry.status === "rejected";
+  const open = !rejected && roster.state === "open";
+  const Lock = open ? LockSimpleOpenIcon : LockSimpleIcon;
+  const percent =
+    roster.maxSize > 0 ? Math.min(100, (roster.memberCount / roster.maxSize) * 100) : 0;
+  return (
+    <button type="button" {...applyStyles(styles.item)} onClick={() => onSelectTeam(team.id)}>
+      <span {...applyStyles(styles.row)}>
+        <EntryBadge status={entry.status} />
+        <ArrowUpRightIcon aria-hidden="true" size={16} {...applyStyles(styles.meta)} />
+      </span>
+      <span {...applyStyles(styles.identity)}>
+        <WorkspaceClubCrest className={styles.crest} name={team.name} imageUrl={null} />
+        <span {...applyStyles(styles.copy)}>
+          <span title={team.name} {...applyStyles(typography.subtitle, styles.name)}>
+            {team.name}
+          </span>
+          <span
+            {...applyStyles(
+              typography.caption,
+              styles.meta,
+              !externalClub && !rejected && styles.warningMeta,
+            )}
+          >
+            {externalClub
+              ? t("competition.teams.list.linked")
+              : t("competition.teams.list.noClubBadge")}
+          </span>
+        </span>
+      </span>
+      <span {...applyStyles(styles.capacity)}>
+        <span {...applyStyles(styles.row)}>
+          <span {...applyStyles(typography.caption, styles.state)}>
+            <Lock aria-hidden="true" size={15} />
+            {rejected
+              ? t("competition.teams.list.readOnly")
+              : open
+                ? t("competition.teams.list.rosterOpen")
+                : t("competition.teams.list.rosterClosed")}
+          </span>
+          <span {...applyStyles(typography.label, styles.count)}>
+            {roster.memberCount}/{roster.maxSize}
+          </span>
+        </span>
+        <span aria-hidden="true" {...applyStyles(styles.track)}>
+          <span {...applyStyles(styles.fill(percent), rejected && styles.inactive)} />
+        </span>
+      </span>
+    </button>
+  );
 }

@@ -3,16 +3,7 @@
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Caption,
-  Card,
-  CardContent,
-  CardHeader,
-  Heading,
-  Text,
-  typography,
-} from "@futrob/ui";
+import { applyStyles, Caption, Heading, Text, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 
 const styles = stylex.create({
@@ -27,26 +18,27 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: "0.75rem",
-    padding: "1.25rem",
+    minHeight: "2.25rem",
+    paddingBottom: "0.375rem",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: colors.border,
   },
   content: {
     display: "flex",
     flexDirection: "column",
-    gap: "0.75rem",
-    paddingTop: 0,
-    paddingInline: "1.25rem",
-    paddingBottom: "1.25rem",
-  },
-  flushContent: {
-    paddingTop: 0,
-    paddingInline: 0,
-    paddingBottom: 0,
+    gap: "0.5rem",
+    paddingTop: "0.375rem",
+    minWidth: 0,
   },
   chevron: {
+    flexShrink: 0,
+    color: colors.mutedForeground,
     width: "1rem",
     height: "1rem",
   },
   empty: {
+    paddingBlock: "1rem",
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-start",
@@ -54,6 +46,7 @@ const styles = stylex.create({
     color: colors.mutedForeground,
   },
   emptyWithIcon: {
+    paddingBlock: "1rem",
     display: "flex",
     alignItems: "center",
     gap: "0.75rem",
@@ -70,26 +63,24 @@ const styles = stylex.create({
 export function OverviewCard({
   action,
   children,
-  flush = false,
   titleId,
   title,
 }: {
   readonly action?: ReactNode;
   readonly children: ReactNode;
-  readonly flush?: boolean;
   readonly titleId: string;
   readonly title: string;
 }) {
   return (
-    <Card aria-labelledby={titleId} className={styles.card}>
-      <CardHeader className={styles.header}>
+    <section aria-labelledby={titleId} {...applyStyles(styles.card)}>
+      <div {...applyStyles(styles.header)}>
         <Heading className={typography.title} id={titleId}>
           {title}
         </Heading>
         {action}
-      </CardHeader>
-      <CardContent className={flush ? styles.flushContent : styles.content}>{children}</CardContent>
-    </Card>
+      </div>
+      <div {...applyStyles(styles.content)}>{children}</div>
+    </section>
   );
 }
 

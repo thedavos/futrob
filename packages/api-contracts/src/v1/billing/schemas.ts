@@ -199,54 +199,63 @@ export type ListPlanRequestsResponse = z.infer<typeof listPlanRequestsResponseSc
 const country = z.string().regex(/^[A-Z]{2}$/);
 const orderId = z.string().min(1).max(128);
 const hostedUrl = z.url({ protocol: /^https$/ }).nullable();
-export const paymentCommandSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("status"), country }),
-  z.strictObject({
-    action: z.literal("checkout"),
-    accepted: z.literal(true),
-    locale: z.enum(["es", "en"]),
-    version: z.string().max(32),
-    clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
-    userAgent: z.string().max(384).optional(),
-    country,
-    plan: requestablePlanKeySchema,
-    card: z
-      .strictObject({
-        accepted: z.literal(true),
-        token: z
-          .string()
-          .regex(/^tkn_(test|live)_[A-Za-z0-9]+$/)
-          .max(128),
-        email: z.email().max(254),
-        first_name: z.string().trim().min(2).max(50),
-        last_name: z.string().trim().min(2).max(50),
-        address: z.string().trim().min(5).max(100),
-        address_city: z.string().trim().min(2).max(50),
-        phone_number: z.string().regex(/^\d{6,15}$/),
-      })
-      .optional(),
-  }),
+const readPayment = z.strictObject({ action: z.literal("status"), country });
+const checkout = z.strictObject({
+  action: z.literal("checkout"),
+  accepted: z.literal(true),
+  locale: z.enum(["es", "en"]),
+  version: z.string().max(32),
+  clientIp: z.union([z.ipv4(), z.ipv6()]).optional(),
+  userAgent: z.string().max(384).optional(),
+  country,
+  plan: requestablePlanKeySchema,
+  card: z
+    .strictObject({
+      accepted: z.literal(true),
+      token: z
+        .string()
+        .regex(/^tkn_(test|live)_[A-Za-z0-9]+$/)
+        .max(128),
+      email: z.email().max(254),
+      first_name: z.string().trim().min(2).max(50),
+      last_name: z.string().trim().min(2).max(50),
+      address: z.string().trim().min(5).max(100),
+      address_city: z.string().trim().min(2).max(50),
+      phone_number: z.string().regex(/^\d{6,15}$/),
+    })
+    .optional(),
+});
+const orderActions = [
   z.strictObject({ action: z.literal("portal"), orderId }),
   z.strictObject({ action: z.literal("cancel"), orderId }),
   z.strictObject({ action: z.literal("refresh"), orderId }),
+] as const;
+export const paymentCommandSchema = z.discriminatedUnion("action", [
+  readPayment,
+  checkout,
+  ...orderActions,
 ]);
+export const playerPaymentCommandSchema = z.discriminatedUnion("action", [
+  readPayment,
+  checkout.extend({ plan: z.literal("player_premium") }),
+  ...orderActions,
+]);
+const paymentOrder = z.strictObject({
+  id: orderId,
+  plan: requestablePlanKeySchema,
+  phase: z.enum(["creating", "pending", "active", "past_due", "closed"]),
+  ending: z.boolean(),
+  paidUntil: z.iso.datetime().nullable(),
+  canManage: z.boolean(),
+  canCancel: z.boolean(),
+  url: hostedUrl,
+});
 export const paymentStatusSchema = z.strictObject({
   enabled: z.boolean(),
   contactVerified: z.boolean().optional(),
   provider: z.enum(["stripe", "paddle", "culqi"]).nullable(),
   publicKey: z.string().nullable(),
-  order: z
-    .strictObject({
-      id: orderId,
-      plan: requestablePlanKeySchema,
-      phase: z.enum(["creating", "pending", "active", "past_due", "closed"]),
-      ending: z.boolean(),
-      paidUntil: z.iso.datetime().nullable(),
-      canManage: z.boolean(),
-      canCancel: z.boolean(),
-      url: hostedUrl,
-    })
-    .nullable(),
+  order: paymentOrder.nullable(),
   receipts: z.array(
     z.strictObject({
       reference: z.string(),
@@ -256,6 +265,15 @@ export const paymentStatusSchema = z.strictObject({
     }),
   ),
 });
+export const playerPaymentStatusSchema = paymentStatusSchema.extend({
+  order: paymentOrder.extend({ plan: z.literal("player_premium") }).nullable(),
+});
+export const playerPaymentResultSchema = z.union([
+  playerPaymentStatusSchema,
+  z.strictObject({ url: hostedUrl }),
+]);
+export type PlayerPaymentCommandInput = z.infer<typeof playerPaymentCommandSchema>;
+export type PlayerPaymentStatus = z.infer<typeof playerPaymentStatusSchema>;
 export const paymentResultSchema = z.union([
   paymentStatusSchema,
   z.strictObject({ url: hostedUrl }),
@@ -344,7 +362,7 @@ export const playerPlusDetailsSchema = z
   .strict();
 export const assignPlayerPlusSchema = playerPlusQuerySchema
   .extend({
-    state: z.object({ status: z.enum(["active", "trialing", "past_due", "canceled"]) }).strict(),
+    state: z.object({ status: z.enum(["active", "past_due", "canceled"]) }).strict(),
     reason: z.string().trim().min(1).max(500),
   })
   .strict();

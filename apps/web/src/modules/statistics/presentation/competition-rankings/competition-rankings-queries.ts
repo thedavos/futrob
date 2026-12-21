@@ -141,7 +141,8 @@ async function readRoster(
  * Resolves player and Team names through each Team's roster read.
  * Ranking rows only carry ids; names are never inferred from them. The roster endpoint
  * authorizes every Team on its own, so each row's Team is read and a refusal only hides
- * that Team's names.
+ * that Team's names. Each read settles on its own too: a Team whose roster is still pending
+ * (it just joined the ranking, or its cached read is gone) keeps only its own rows loading.
  */
 export function useRankingNames(
   organizationId: string,
@@ -157,22 +158,36 @@ export function useRankingNames(
       enabled,
     })),
   });
-  if (results.some((result) => result.isPending)) return { status: "loading" };
+  const reads = results.map((result, index) => ({ teamId: uniqueTeamIds[index]!, result }));
+  const pendingTeams = new Set(
+    reads.flatMap(({ teamId, result }) => (result.isPending ? [teamId] : [])),
+  );
   const names = rankingNamesFromTeams(
-    results.flatMap((result) => (result.data?.kind === "loaded" ? [result.data.detail] : [])),
+    reads.flatMap(({ teamId, result }) =>
+      // Only the requested Team's roster in this competition may name its rows.
+      result.data?.kind === "loaded" &&
+      result.data.detail.team.id === teamId &&
+      result.data.detail.entry.competitionId === competitionId
+        ? [result.data.detail]
+        : [],
+    ),
   );
   const restricted = rankingNamesRestriction(
     results.filter((result) => result.data?.kind === "refused").length,
     results.length,
   );
   const failed = results.filter((result) => result.isError);
-  if (failed.length === 0) return { status: "ready", names, restricted };
-  return {
-    status: "failed",
-    names,
-    restricted,
-    retry: () => {
-      for (const result of failed) void result.refetch();
-    },
-  };
+  if (failed.length > 0) {
+    return {
+      status: "failed",
+      names,
+      restricted,
+      pendingTeams,
+      retry: () => {
+        for (const result of failed) void result.refetch();
+      },
+    };
+  }
+  if (pendingTeams.size > 0) return { status: "loading", names, restricted, pendingTeams };
+  return { status: "ready", names, restricted };
 }

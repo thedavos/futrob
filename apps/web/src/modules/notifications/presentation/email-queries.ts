@@ -53,6 +53,8 @@ export function useUnsubscribeEmailMutation(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
+    // Let a failed request surface immediately. Never queue an opt-out for reconnect.
+    networkMode: "always",
     mutationFn: (token: string) => unsubscribe(token),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.emailPreferences() }),

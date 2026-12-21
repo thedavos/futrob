@@ -54,7 +54,8 @@ export function CommandPaletteTrigger({
     >
       <span {...applyStyles(styles.triggerBarLeft)}>
         <MagnifyingGlassIcon aria-hidden="true" size={16} weight="regular" />
-        <span>{t("shell.commandPalette.triggerShort")}</span>
+        <span {...applyStyles(styles.triggerLabel)}>{t("shell.commandPalette.trigger")}</span>
+        <span {...applyStyles(styles.triggerShort)}>{t("shell.commandPalette.triggerShort")}</span>
       </span>
       <kbd aria-hidden="true" {...applyStyles(styles.shortcutKbd)}>
         {shortcut}

@@ -3,12 +3,10 @@ import {
   attributeExtremes,
   defaultAttributeCategory,
   formOutcomeSplit,
-  hasFormResults,
   lastOutcomeSplit,
   lastOutcomes,
   playedMatchCount,
   primaryClubName,
-  ratingAxisScale,
   ratingEvolutionView,
   winPercent,
 } from "./player-profile-model.ts";
@@ -30,21 +28,6 @@ describe("player-profile-model", () => {
         losses: 0,
       }),
     ).toBeNull();
-  });
-
-  it("builds half-step rating axis ticks from the visible range", () => {
-    expect(ratingAxisScale([6.4, 7.1, null, 7.8, 7.2])).toEqual({
-      domain: [6, 8],
-      ticks: [6, 6.5, 7, 7.5, 8],
-    });
-    expect(ratingAxisScale([7.2, 7.2])).toEqual({
-      domain: [7, 7.5],
-      ticks: [7, 7.5],
-    });
-    expect(ratingAxisScale([null, null])).toEqual({
-      domain: [0, 10],
-      ticks: [0, 2, 4, 6, 8, 10],
-    });
   });
 
   it("classifies rating evolution as empty, unavailable, or ready", () => {
@@ -85,7 +68,7 @@ describe("player-profile-model", () => {
 
   it("picks strength and the category to improve from distinct scores", () => {
     const attributes = gameProfileReadyFixture().attributes;
-    expect(defaultAttributeCategory(attributes)?.category).toBe("discipline");
+    expect(defaultAttributeCategory(attributes)?.category).toBe("attack");
     expect(attributeExtremes(attributes)).toEqual({
       strength: expect.objectContaining({ category: "discipline", score: 88 }),
       toImprove: expect.objectContaining({ category: "defense", score: 41 }),
@@ -111,11 +94,6 @@ describe("player-profile-model", () => {
       losses: 0,
       unknowns: 2,
     });
-  });
-
-  it("treats unknown-only samples as a non-empty form", () => {
-    expect(hasFormResults({ wins: 0, draws: 0, losses: 0, unknowns: 2 })).toBe(true);
-    expect(hasFormResults({ wins: 0, draws: 0, losses: 0, unknowns: 0 })).toBe(false);
   });
 
   it("uses the first club as the identity club", () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 /** Responsibility the account holder must hand over before deleting the account. */
 export const accountDeletionBlockerSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("player-subscription") }),
   z.object({
     kind: z.literal("sole-organizer"),
     organizationId: z.string().min(1),

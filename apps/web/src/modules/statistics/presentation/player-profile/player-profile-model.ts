@@ -83,10 +83,6 @@ export function formOutcomeSplit(
   };
 }
 
-export function hasFormResults(split: OutcomeSplit): boolean {
-  return split.wins + split.draws + split.losses + split.unknowns > 0;
-}
-
 export function primaryClubName(profile: PlayerGameProfileDto): string | null {
   return profile.byTeam[0]?.clubName ?? null;
 }
@@ -94,7 +90,7 @@ export function primaryClubName(profile: PlayerGameProfileDto): string | null {
 export function defaultAttributeCategory(
   attributes: PlayerGameProfileDto["attributes"],
 ): AttributeCategory | null {
-  return attributeByHighestScore(attributes);
+  return attributes.find((attribute) => attribute.category === "attack") ?? attributes[0] ?? null;
 }
 
 export function attributeExtremes(attributes: PlayerGameProfileDto["attributes"]): {
@@ -129,55 +125,9 @@ function pickAttribute(
   return attributes.reduce((current, next) => (preferNext(current, next) ? next : current), first);
 }
 
-export type RatingAxisScale = {
-  readonly domain: readonly [number, number];
-  readonly ticks: readonly number[];
-};
-
-export function ratingAxisScale(ratings: readonly (number | null)[]): RatingAxisScale {
-  const values = ratings.filter((value): value is number => value !== null);
-  const first = values[0];
-  if (first === undefined) {
-    return { domain: [0, 10], ticks: [0, 2, 4, 6, 8, 10] };
-  }
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const low = Math.floor(min * 2) / 2;
-  const high = Math.max(low + 0.5, Math.ceil(max * 2) / 2);
-  const ticks: number[] = [];
-  for (let tick = low; tick <= high + Number.EPSILON; tick += 0.5) {
-    ticks.push(Number(tick.toFixed(1)));
-  }
-  return { domain: [low, high], ticks };
-}
-
 export const CHART_COLORS = {
-  line: "var(--muted-foreground)",
-  grid: "var(--border-subtle)",
+  grid: "var(--border)",
   axis: "var(--muted-foreground)",
-  tooltipSurface: "var(--surface)",
-  tooltipBorder: "var(--border)",
-  radarFill: "color-mix(in oklab, var(--primary) 22%, transparent)",
+  radarFill: "color-mix(in oklab, var(--primary) 18%, transparent)",
   radarStroke: "var(--primary)",
-  win: "var(--success)",
-  draw: "var(--warning)",
-  loss: "var(--danger)",
-  unknown: "var(--muted-foreground)",
 } as const;
-
-export function outcomeColor(outcome: MatchOutcome): string {
-  switch (outcome) {
-    case "win":
-      return CHART_COLORS.win;
-    case "draw":
-      return CHART_COLORS.draw;
-    case "loss":
-      return CHART_COLORS.loss;
-    case "unknown":
-      return CHART_COLORS.unknown;
-    default: {
-      const _exhaustive: never = outcome;
-      return _exhaustive;
-    }
-  }
-}

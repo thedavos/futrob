@@ -125,11 +125,24 @@ export const Ready: StoryObject = {
       await canvas.findByRole("heading", { level: 1, name: "Estadísticas" }),
     ).toBeVisible();
     const summary = canvas.getByRole("region", { name: "Resumen" });
-    await expect(summary).toHaveTextContent("Partidos");
+    await expect(summary).toHaveTextContent("6 partidos");
     await expect(summary).toHaveTextContent("7,5");
     await expect(summary).toHaveTextContent("12");
     await expect(summary).toHaveTextContent("0 por partido");
     await expect(canvas.queryByRole("alert")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: /^Pases/ }));
+    await expect(canvas.getByText("85%")).toBeVisible();
+    await userEvent.click(canvas.getByRole("radio", { name: "Por 90 min" }));
+    await expect(canvas.getByText("85%")).toBeVisible();
+    await expect(summary).toHaveTextContent("7,5");
+    await userEvent.click(canvas.getByRole("radio", { name: "Totales" }));
+    const attack = canvas.getByRole("button", { name: /^Ataque/ });
+    await expect(attack).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(attack);
+    await expect(attack).toHaveTextContent("Goles · 12");
+    await expect(canvas.getByText("85%")).toBeVisible();
+    await userEvent.click(attack);
+    await userEvent.click(canvas.getByRole("button", { name: /^Pases/ }));
   },
 };
 

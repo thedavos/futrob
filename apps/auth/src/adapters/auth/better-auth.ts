@@ -1,5 +1,6 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
-import { isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, customSession } from "better-auth/plugins";
 import type { ActorProvisionerPort } from "@futrob/identity";
@@ -7,7 +8,7 @@ import type { ClockPort, IdGeneratorPort } from "@futrob/shared-kernel";
 import type { AuthEnv } from "../../auth-env.ts";
 import { CLIENT_IP_HEADER } from "../../client-ip.ts";
 import { authSchema } from "./drizzle-schema.ts";
-import type { AuthDb } from "./database.ts";
+import { authPoolTimeout, type AuthDb } from "./database.ts";
 import {
   betterAuthSubject,
   createPostgresActorProvisioner,
@@ -114,11 +115,75 @@ export function createAuthErrorHandler(
   };
 }
 
+// The database rate limiter runs before endpoint hooks. Both stages share
+// one retry per HTTP request, without replaying the rate-limit increment,
+// session renewal, or any other writes.
+const sessionCheck = new AsyncLocalStorage<{ signal: AbortSignal; retried: boolean }>();
+
+async function retrySessionRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (cause) {
+    const check = sessionCheck.getStore();
+    if (
+      !check ||
+      check.retried ||
+      check.signal.aborted ||
+      authPoolTimeout(cause) !== "connect_timeout"
+    ) {
+      throw cause;
+    }
+    check.retried = true;
+    console.warn(JSON.stringify({ event: "auth.session.retry", reason: "connect_timeout" }));
+    return read();
+  }
+}
+
+function createAuthAdapter(db: AuthDb) {
+  const createAdapter = drizzleAdapter(db, { provider: "pg", schema: authSchema });
+  return (options: BetterAuthOptions) => {
+    const adapter = createAdapter(options);
+    return {
+      ...adapter,
+      findMany<T>(query: Parameters<typeof adapter.findMany>[0]) {
+        const read = () => adapter.findMany<T>(query);
+        return query.model === "rateLimit" ? retrySessionRead(read) : read();
+      },
+    };
+  };
+}
+
+// Better Auth converts a failed lookup into FAILED_TO_GET_SESSION before Hono
+// sees the error. Map terminal timeouts here, on the request-local adapter.
+function createSessionReadHandler(reportDefect: (cause: Error) => void) {
+  return createAuthMiddleware(async (ctx) => {
+    if (ctx.request?.method !== "GET") return;
+    const adapter = ctx.context.internalAdapter;
+    ctx.context.internalAdapter = {
+      ...adapter,
+      async findSession(...args) {
+        try {
+          return await retrySessionRead(() => adapter.findSession(...args));
+        } catch (cause) {
+          const reason = authPoolTimeout(cause);
+          if (!reason || !(cause instanceof Error)) throw cause;
+          console.error(JSON.stringify({ event: "auth.session.unavailable", reason }));
+          reportDefect(cause);
+          throw new APIError(
+            "SERVICE_UNAVAILABLE",
+            { code: "auth.unavailable", messageKey: "errors.auth.unavailable", cause },
+            { "Cache-Control": "no-store" },
+          );
+        }
+      },
+    };
+  });
+}
+
 /**
  * Better Auth instance bound to the product Postgres (ADR-0021). The server
  * builds one per process over a shared pool.
  *
- * The server hands Better Auth plain fetch requests, so only `bearer()` is enabled.
  * Cookies are set/read by Better Auth core on the Request/Response.
  *
  * `get-session` also returns the resolved `actorId` so web/BFF never query
@@ -156,10 +221,7 @@ export function createAuth(input: {
     baseURL: input.env.BETTER_AUTH_URL,
     secret: input.env.BETTER_AUTH_SECRET,
     trustedOrigins: [...input.env.BETTER_AUTH_TRUSTED_ORIGINS, PASSWORD_RESET_APP_CALLBACK],
-    database: drizzleAdapter(input.db, {
-      provider: "pg",
-      schema: authSchema,
-    }),
+    database: createAuthAdapter(input.db),
     session: {
       expiresIn: SESSION_EXPIRES_IN_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
@@ -256,6 +318,17 @@ export function createAuth(input: {
       input.reportDefect,
     ),
     plugins: [
+      {
+        id: "futrob-session-read",
+        hooks: {
+          before: [
+            {
+              matcher: (ctx) => ctx.path === "/get-session",
+              handler: createSessionReadHandler(input.reportDefect),
+            },
+          ],
+        },
+      },
       // `bearer()` lets native clients (apps/mobile) present the session token
       // via `Authorization: Bearer <token>`; browsers keep using cookies.
       bearer(),
@@ -267,7 +340,15 @@ export function createAuth(input: {
     ],
   });
   isSignedIn = async (headers) => (await auth.api.getSession({ headers })) !== null;
-  return auth;
+  const handler = (request: Request) => {
+    if (request.method !== "GET" || new URL(request.url).pathname !== "/api/auth/get-session") {
+      return auth.handler(request);
+    }
+    return sessionCheck.run({ signal: request.signal, retried: false }, () =>
+      auth.handler(request),
+    );
+  };
+  return { ...auth, handler, fetch: handler };
 }
 
 export type FutrobAuth = ReturnType<typeof createAuth>;

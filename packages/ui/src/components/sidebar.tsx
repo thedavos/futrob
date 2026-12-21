@@ -5,6 +5,7 @@ import { applyProps, type HostClassName } from "#styles/apply";
 import { colors } from "#styles/tokens.stylex";
 import { media } from "#styles/media.stylex";
 import { typography } from "#styles/typography";
+import { focusRing } from "./focus-ring.styles";
 
 type SidebarContextValue = {
   readonly openMobile: boolean;
@@ -126,14 +127,9 @@ const styles = stylex.create({
     fontSize: "0.875rem",
     lineHeight: "1.25rem",
     fontWeight: 500,
-    outlineWidth: 0,
-    outlineStyle: "none",
+    transitionTimingFunction: "var(--ease-emphasized)",
     transitionProperty: "color, background-color",
-    transitionDuration: "var(--duration-normal)",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
+    transitionDuration: "var(--duration-fast)",
     pointerEvents: {
       default: null,
       ":disabled": "none",
@@ -350,6 +346,7 @@ function SidebarMenuButton({
         styles.menuButton,
         active ? styles.menuButtonActive : styles.menuButtonInactive,
         dense ? styles.menuButtonDense : styles.menuButtonDefault,
+        focusRing.inset,
       )}
       {...props}
     />
@@ -379,6 +376,7 @@ function SidebarMenuLink({
         styles.menuButton,
         active ? styles.menuButtonActive : styles.menuButtonInactive,
         dense ? styles.menuButtonDense : styles.menuButtonDefault,
+        focusRing.inset,
       )}
       {...props}
     />

@@ -1,16 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Alert,
-  AlertDescription,
-  applyStyles,
-  Badge,
-  PageHeader,
-  PageHeaderDescription,
-  PageHeaderTitle,
-  Stepper,
-} from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles } from "@futrob/ui";
 import type {
   CompetitionDraftDto,
   CompetitionFormatDto,
@@ -61,11 +52,13 @@ import {
   useUpdateCompetitionDraftMutation,
 } from "./competition-queries.ts";
 
-const stepper = applyStyles(styles.stepper);
-const setupTitle = applyStyles(styles.title);
-
-export type CompetitionSetupStep = "information" | "format" | "rules" | "participants" | "review";
-const steps = ["information", "format", "rules", "participants", "review"] as const;
+import {
+  SetupNavigation,
+  steps,
+  type CompetitionSetupStep,
+} from "./competition-setup-navigation.tsx";
+import type { Legs } from "./competition-format-copy.ts";
+export type { CompetitionSetupStep } from "./competition-setup-navigation.tsx";
 /**
  * How "Continuar" leaves each step. Every save sends the whole form, so a failed background save
  * is repaired by the next one; rules wait for the server because it rejects rules the form allows.
@@ -110,6 +103,9 @@ export function CompetitionSetupPage({
   const caps = useCapabilities({ organizationId, competitionId }, SETUP_CAPABILITIES);
   const [form, setForm] = useState<UpdateCompetitionDraftRequest | null>(null);
   const [continueInput, setContinueInput] = useState<UpdateCompetitionDraftRequest | null>(null);
+  // The preview belongs to this editing session, not the persisted competition rules.
+  const [expectedTeams, setExpectedTeams] = useState("8");
+  const [legs, setLegs] = useState<Legs>("double");
   const [pendingFormat, setPendingFormat] = useState<CompetitionFormatDto | null>(null);
   const draft = draftQuery.data ?? null;
   // Keep dirty checks against the last confirmed draft so in-flight saves guard exits and rollbacks keep form edits.
@@ -164,6 +160,7 @@ export function CompetitionSetupPage({
     const invalid = validateCompetitionProfileFields(profile);
     if (invalid) {
       setProfileError(invalid);
+      if (currentStep !== "information") onStepChange("information");
       return null;
     }
     return { ...form, ...toTeamsAndSchedule(profile) };
@@ -219,23 +216,14 @@ export function CompetitionSetupPage({
       <CompetitionSetupLoadingStatus active={false} />
       <main {...applyStyles(styles.main)}>
         <DirtyFormGuard dirty={dirty} onDiscard={discardEdits} />
-        <PageHeader>
-          <div {...applyStyles(styles.titleRow)}>
-            <PageHeaderTitle className={setupTitle.className} style={setupTitle.style} truncate>
-              {t("competitions.setup.title")}
-            </PageHeaderTitle>
-            <Badge variant={registrationOpen ? "info" : "neutral"}>
-              {t(setupStatusKey(status))}
-            </Badge>
-          </div>
-          <PageHeaderDescription>{t("competitions.setup.description")}</PageHeaderDescription>
-        </PageHeader>
-        <Stepper
-          aria-label={t("competitions.setup.stepperLabel")}
-          className={stepper.className}
-          currentStepId={currentStep}
-          steps={steps.map((id) => ({ id, label: t(`competitions.setup.step.${id}`) }))}
-          style={stepper.style}
+        <SetupNavigation
+          name={form.name.trim() || draft.competition.name}
+          status={t(setupStatusKey(status))}
+          registrationOpen={registrationOpen}
+          currentStep={currentStep}
+          onStepChange={onStepChange}
+          busy={busy}
+          minimumMet={approvedParticipantCount >= draft.competition.teams.min}
         />
         <div {...applyStyles(styles.body)}>
           {registrationOpen ? (
@@ -277,6 +265,10 @@ export function CompetitionSetupPage({
           ) : null}
           {currentStep === "format" ? (
             <FormatStep
+              expectedTeams={expectedTeams}
+              legs={legs}
+              onExpectedTeams={setExpectedTeams}
+              onLegs={setLegs}
               disabled={readOnly}
               form={form}
               onFormatChange={(next) => {
@@ -292,6 +284,11 @@ export function CompetitionSetupPage({
               form={form}
               onChange={(rules) => setForm({ ...form, rules })}
             />
+          ) : null}
+          {currentStep === "participants" && dirty && canPublish && !update.isPending ? (
+            <Alert>
+              <AlertDescription>{t("competitions.setup.registration.unsaved")}</AlertDescription>
+            </Alert>
           ) : null}
           {currentStep === "participants" ? (
             <ParticipantsStep
@@ -325,6 +322,7 @@ export function CompetitionSetupPage({
           {currentStep === "review" ? (
             <ReviewStep
               draft={draft}
+              dirty={dirty}
               onEdit={onStepChange}
               participants={participantsQuery.data?.participants ?? []}
               teams={teamsQuery.data?.teams ?? []}
@@ -343,7 +341,7 @@ export function CompetitionSetupPage({
           publish={
             currentStep === "review" && !participantsLocked && canPublish
               ? {
-                  disabled: approvedParticipantCount < draft.competition.teams.min,
+                  disabled: dirty || approvedParticipantCount < draft.competition.teams.min,
                   label: t(
                     publish.isPending
                       ? "competitions.setup.publishing"
@@ -358,6 +356,8 @@ export function CompetitionSetupPage({
             !participantsLocked &&
             canPublish
               ? {
+                  disabled: dirty,
+                  pending: registration.isPending,
                   label: t(registrationKey(registrationOpen, registration.isPending)),
                   onRegistration: () =>
                     void registration.mutateAsync(registrationOpen ? "close" : "open"),

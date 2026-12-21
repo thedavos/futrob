@@ -39,7 +39,10 @@ export const Route = createFileRoute("/_app/onboarding")({
           : Promise.resolve(null);
 
       if (bootstrap.destination) {
-        if (handoff?.kind === "club") throw redirect({ to: "/player/ea-clubs", replace: true });
+        if (handoff?.kind === "player-plus")
+          throw redirect({ to: "/player/statistics", search: { plus: "manage" }, replace: true });
+        if (handoff?.kind === "club")
+          throw redirect({ to: "/player/game-accounts", replace: true });
         const resolved = await resolve();
         if (resolved?.kind === "competition") {
           throw redirect({ ...competitionHandoffDestination(resolved), replace: true });
@@ -47,7 +50,11 @@ export const Route = createFileRoute("/_app/onboarding")({
         redirectToPostAuthDestination(bootstrap.destination);
       }
 
-      return { initialStatus: bootstrap.status, handoff: await resolve() };
+      return {
+        initialStatus: bootstrap.status,
+        account: bootstrap.account,
+        handoff: await resolve(),
+      };
     },
   },
   shouldReload: ({ cause }) => cause === "enter",

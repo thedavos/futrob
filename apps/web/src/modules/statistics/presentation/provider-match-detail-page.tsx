@@ -1,5 +1,6 @@
 "use client";
 
+import { PageTrail } from "@/shared/presentation/page-trail.tsx";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type {
@@ -8,17 +9,13 @@ import type {
 } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
+  LoadingIndicator,
   Button,
   EmptyState,
+  type Icon,
+  EmptyStateCopy,
   EmptyStateActions,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   Skeleton,
   Tabs,
@@ -27,8 +24,14 @@ import {
   TabsTrigger,
   TooltipProvider,
 } from "@futrob/ui";
-import { detailTypography, detailVis, styles } from "./provider-match-detail-page.styles.ts";
-import { GameControllerIcon, SoccerBallIcon } from "@phosphor-icons/react";
+import { detailVis, styles } from "./provider-match-detail-page.styles.ts";
+import {
+  ChartBarIcon,
+  UsersThreeIcon,
+  ShieldPlusIcon,
+  GameControllerIcon,
+  SoccerBallIcon,
+} from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { usePlayerMatchContext } from "./player-matches-context.ts";
@@ -112,28 +115,23 @@ function MatchDetailBreadcrumb({
 }) {
   const context = usePlayerMatchContext();
   return (
-    <Breadcrumb aria-label={t("player.matchDetail.breadcrumb")}>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink
-            className={styles.backLink}
-            render={
-              <Link
-                search={{ ...context, sort, view }}
-                state={(previous) => ({ playerListScrollKey: previous.playerListScrollKey })}
-                to="/player/matches"
-              />
-            }
-          >
-            {t("player.nav.matches")}
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
-        <BreadcrumbItem>
-          <BreadcrumbPage>{pageLabel}</BreadcrumbPage>
-        </BreadcrumbItem>
-      </BreadcrumbList>
-    </Breadcrumb>
+    <PageTrail
+      label={t("player.matchDetail.breadcrumb")}
+      showCurrent
+      items={[
+        {
+          label: t("player.nav.matches"),
+          link: (
+            <Link
+              search={{ ...context, sort, view }}
+              state={(previous) => ({ playerListScrollKey: previous.playerListScrollKey })}
+              to="/player/matches"
+            />
+          ),
+        },
+        { label: pageLabel },
+      ]}
+    />
   );
 }
 
@@ -158,9 +156,8 @@ function MatchScoreboard({
         dateTimeFormat={dateTimeFormat}
         item={item}
         numberFormat={numberFormat}
-        showAppearanceStrip={false}
         showMatchType
-        showOpenMatch={false}
+        variant="detail"
         sortOrder={sort}
         t={t}
         view={view}
@@ -185,12 +182,12 @@ function MatchDetailBody({
       return (
         <DetailEmptyState
           action={
-            <Button render={<Link to="/player/ea-clubs" />} role="link">
+            <Button dense render={<Link to="/player/game-accounts" />} role="link">
               {t("shell.workspace.addClub")}
             </Button>
           }
           description={t("player.matchDetail.needsClub.description")}
-          icon={<SoccerBallIcon aria-hidden="true" />}
+          icon={ShieldPlusIcon}
           title={t("player.matchDetail.needsClub.title")}
         />
       );
@@ -198,12 +195,12 @@ function MatchDetailBody({
       return (
         <DetailEmptyState
           action={
-            <Button render={<Link to="/player/game-accounts" />} role="link">
+            <Button dense render={<Link to="/player/game-accounts" />} role="link">
               {t("player.gameData.review")}
             </Button>
           }
           description={t("player.matchDetail.needsGameAccount.description")}
-          icon={<GameControllerIcon aria-hidden="true" />}
+          icon={GameControllerIcon}
           title={t("player.matchDetail.needsGameAccount.title")}
         />
       );
@@ -211,7 +208,7 @@ function MatchDetailBody({
       return (
         <DetailEmptyState
           description={t("player.matchDetail.notFound.description")}
-          icon={<SoccerBallIcon aria-hidden="true" />}
+          icon={SoccerBallIcon}
           title={t("player.matchDetail.notFound.title")}
         />
       );
@@ -221,24 +218,31 @@ function MatchDetailBody({
       const model = providerMatchDetailModel(state.detail);
       return (
         <Tabs defaultValue="summary" variant="pills">
-          <TabsList {...applyStyles(styles.tabs)}>
+          <TabsList
+            moreLabel={t("common.more")}
+            aria-label={t("player.matchDetail.breadcrumb.match")}
+            className={styles.tabs}
+          >
             <TabsTrigger className={styles.tab} value="summary">
+              <SoccerBallIcon aria-hidden size={16} {...applyStyles(styles.tabIcon)} />
               {t("player.matchDetail.tab.summary")}
             </TabsTrigger>
             <TabsTrigger className={styles.tab} value="players">
+              <UsersThreeIcon aria-hidden size={16} {...applyStyles(styles.tabIcon)} />
               {t("player.matchDetail.tab.players")}
             </TabsTrigger>
             <TabsTrigger className={styles.tab} value="facts">
+              <ChartBarIcon aria-hidden size={16} {...applyStyles(styles.tabIcon)} />
               {t("player.matchDetail.tab.facts")}
             </TabsTrigger>
           </TabsList>
-          <TabsContent value="summary" {...applyStyles(styles.panel)}>
+          <TabsContent value="summary" className={styles.panel}>
             <MatchDetailSummary model={model} numberFormat={numberFormat} t={t} />
           </TabsContent>
-          <TabsContent value="players" {...applyStyles(styles.panel)}>
+          <TabsContent value="players" className={styles.panel}>
             <MatchRosters numberFormat={numberFormat} sides={model.sides} t={t} />
           </TabsContent>
-          <TabsContent value="facts" {...applyStyles(styles.panel)}>
+          <TabsContent value="facts" className={styles.panel}>
             <MatchFacts detail={state.detail} t={t} />
           </TabsContent>
         </Tabs>
@@ -253,15 +257,8 @@ function MatchDetailBody({
 
 function RosterLoading({ t }: { readonly t: Translator }) {
   return (
-    <div
-      aria-busy="true"
-      aria-label={t("player.matchDetail.loading")}
-      role="status"
-      {...applyStyles(styles.loading)}
-    >
-      <p {...applyStyles(detailTypography.caption, styles.muted)}>
-        {t("player.matchDetail.loading")}
-      </p>
+    <div {...applyStyles(styles.loading)}>
+      <LoadingIndicator label={t("player.matchDetail.loading")} />
       {[0, 1].map((section) => (
         <div key={section} {...applyStyles(styles.loadingSection)}>
           <Skeleton {...applyStyles(styles.skeletonTitle)} />
@@ -280,14 +277,15 @@ function DetailEmptyState({
 }: {
   readonly action?: ReactNode;
   readonly description: string;
-  readonly icon: ReactNode;
+  readonly icon: Icon;
   readonly title: string;
 }) {
   return (
-    <EmptyState {...applyStyles(styles.empty)}>
-      <EmptyStateIcon>{icon}</EmptyStateIcon>
-      <EmptyStateTitle>{title}</EmptyStateTitle>
-      <EmptyStateDescription>{description}</EmptyStateDescription>
+    <EmptyState visual={icon} {...applyStyles(styles.empty)}>
+      <EmptyStateCopy>
+        <EmptyStateTitle>{title}</EmptyStateTitle>
+        <EmptyStateDescription>{description}</EmptyStateDescription>
+      </EmptyStateCopy>
       {action ? <EmptyStateActions>{action}</EmptyStateActions> : null}
     </EmptyState>
   );

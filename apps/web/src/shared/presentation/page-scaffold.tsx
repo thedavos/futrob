@@ -1,21 +1,14 @@
-import { Fragment, type ReactElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderTitle,
-} from "@futrob/ui";
+import { applyStyles, LoadingIndicator, PageHeaderDescription } from "@futrob/ui";
 import type { MessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useLiveStatus } from "@/shared/presentation/live-status-region.tsx";
+
+import { InlineConnection, type ConnectionRead } from "./connection/connection-scope.tsx";
+import { PageHeading } from "./page-heading.tsx";
+import type { PageBreadcrumbItem } from "./page-trail.tsx";
+export type { PageBreadcrumbItem } from "./page-trail.tsx";
 
 const styles = stylex.create({
   main: {
@@ -36,18 +29,10 @@ const styles = stylex.create({
     flexGrow: 1,
     flexDirection: "column",
   },
-  breadcrumb: {
-    marginBottom: "0.75rem",
-  },
+  heading: { marginBottom: "1rem" },
 });
 
 export type PageScaffoldWidth = "default" | "narrow" | "wide";
-
-/** One crumb: an ancestor with its typed `<Link>` element, or the current page without one. */
-export type PageBreadcrumbItem = {
-  readonly label: string;
-  readonly link?: ReactElement;
-};
 
 /** Page ids with a `pages.<id>.title` / `pages.<id>.subtitle` pair in the catalogs. */
 export type ScaffoldPageId = {
@@ -65,7 +50,10 @@ export function PageScaffold({
   width = "default",
   breadcrumb,
   actions,
+  moreActions,
   loading,
+  connectionRead,
+  hideSubtitle = false,
   fill = false,
   children,
 }: Readonly<{
@@ -73,39 +61,34 @@ export function PageScaffold({
   width?: PageScaffoldWidth;
   /** Stretch to the shell's remaining height so a centered empty state can fill it. */
   fill?: boolean;
+  hideSubtitle?: boolean;
   breadcrumb?: readonly PageBreadcrumbItem[];
   actions?: ReactNode;
+  moreActions?: ReactNode;
   /** What is loading, announced politely while set; omit or pass `null` once ready. */
   loading?: string | null;
+  connectionRead?: ConnectionRead;
   children?: ReactNode;
 }>) {
   const { t } = useI18n();
   useLiveStatus(loading ?? "");
   return (
     <main {...applyStyles(styles.main, styles[width], fill && styles.fill)}>
-      {breadcrumb?.length ? (
-        <Breadcrumb aria-label={t("common.breadcrumb")} className={styles.breadcrumb}>
-          <BreadcrumbList>
-            {breadcrumb.map((item, index) => (
-              <Fragment key={`${index}-${item.label}`}>
-                {index > 0 ? <BreadcrumbSeparator /> : null}
-                <BreadcrumbItem>
-                  {item.link ? (
-                    <BreadcrumbLink render={item.link}>{item.label}</BreadcrumbLink>
-                  ) : (
-                    <BreadcrumbPage>{item.label}</BreadcrumbPage>
-                  )}
-                </BreadcrumbItem>
-              </Fragment>
-            ))}
-          </BreadcrumbList>
-        </Breadcrumb>
-      ) : null}
-      <PageHeader>
-        <PageHeaderTitle>{t(`pages.${page}.title`)}</PageHeaderTitle>
-        <PageHeaderDescription>{t(`pages.${page}.subtitle`)}</PageHeaderDescription>
-        {actions ? <PageHeaderActions>{actions}</PageHeaderActions> : null}
-      </PageHeader>
+      <div {...applyStyles(styles.heading)}>
+        <PageHeading
+          title={t(`pages.${page}.title`)}
+          breadcrumb={breadcrumb}
+          actions={actions}
+          moreActions={moreActions}
+          description={
+            !hideSubtitle ? (
+              <PageHeaderDescription>{t(`pages.${page}.subtitle`)}</PageHeaderDescription>
+            ) : null
+          }
+        />
+      </div>
+      <InlineConnection read={connectionRead} spaced />
+      {loading ? <LoadingIndicator label={loading} decorative /> : null}
       {children}
     </main>
   );

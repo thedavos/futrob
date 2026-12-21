@@ -1,10 +1,19 @@
+import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import type { MouseEvent } from "react";
 import type { PlayerGameAccountDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
-import * as stylex from "@stylexjs/stylex";
-import { CaretRightIcon, ChartBarIcon, GameControllerIcon } from "@phosphor-icons/react";
-import { Alert, AlertDescription, applyStyles, Button, Caption } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import statsImage from "@/assets/illustration-my-stats.webp";
+import { CaretRightIcon, ArrowUpRightIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  Alert,
+  AlertDescription,
+  applyStyles,
+  LoadingIndicator,
+  Button,
+  Caption,
+  SectionTitle,
+  typography,
+} from "@futrob/ui";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useMyPlayerProfileQuery } from "@/modules/teams/presentation/player-queries.ts";
 import { platformLabel } from "@/modules/teams/presentation/platform-label.ts";
@@ -16,7 +25,7 @@ import {
   PlayerProfileAccountsSkeleton,
   PlayerProfileIdentitySkeleton,
 } from "./player-profile-skeleton.tsx";
-import { SettingRow, SettingsGroup } from "./setting-row.tsx";
+import { styles } from "./profile.styles.ts";
 
 export type ProfileIdentityState =
   | { readonly status: "pending" | "error" }
@@ -73,48 +82,6 @@ export function useProfileStates(): ProfileStates {
   };
 }
 
-const styles = stylex.create({
-  list: {
-    display: "flex",
-    flexDirection: "column",
-    margin: 0,
-    padding: 0,
-    listStyle: "none",
-  },
-  platform: {
-    width: "1.25rem",
-    height: "1.25rem",
-    flexShrink: 0,
-    color: colors.mutedForeground,
-  },
-  linkRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.75rem",
-    minHeight: "var(--control-height-touch)",
-    paddingInline: "0.75rem",
-    marginInline: "-0.75rem",
-    borderRadius: "var(--corner-lg)",
-    color: colors.foreground,
-    textDecoration: "none",
-    fontSize: "0.875rem",
-    fontWeight: 500,
-    backgroundColor: { default: "transparent", ":hover": colors.muted },
-    transitionProperty: "background-color",
-    transitionDuration: "var(--duration-normal)",
-    transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
-  },
-  linkIcon: { width: "1.25rem", height: "1.25rem", flexShrink: 0, color: colors.mutedForeground },
-  linkLabel: { flexGrow: 1, minWidth: 0 },
-  chevron: { width: "1rem", height: "1rem", flexShrink: 0, color: colors.mutedForeground },
-});
-
 /**
  * Profile body: visible identity, linked EA accounts and shortcuts. `onNavigate` runs before a
  * shortcut navigates, so an overlay can close itself first. `headingLevel` follows the page
@@ -132,9 +99,10 @@ export function ProfileContent({
   const { t } = useI18n();
   const loading = identity.status === "pending" || accounts.status === "pending";
   useLiveStatus(loading ? t("profile.loading") : "");
-  const ready = accounts.status === "ready" && accounts.items.length > 0;
+  const empty = accounts.status === "ready" && !accounts.items.length;
   return (
-    <>
+    <div {...applyStyles(styles.content)}>
+      {loading ? <LoadingIndicator decorative label={t("profile.loading")} /> : null}
       {identity.status === "pending" ? (
         <PlayerProfileIdentitySkeleton />
       ) : identity.status === "ready" ? (
@@ -144,71 +112,75 @@ export function ProfileContent({
           <AlertDescription>{t("profile.loadError")}</AlertDescription>
         </Alert>
       )}
-      <SettingsGroup
-        footer={
-          <>
-            {accounts.status === "pending" ? (
-              <PlayerProfileAccountsSkeleton />
-            ) : accounts.status === "error" ? (
-              <Alert variant="destructive">
-                <AlertDescription>{t("profile.gamesError")}</AlertDescription>
-                <Button onClick={accounts.retry} variant="outline">
-                  {t("account.retry")}
-                </Button>
-              </Alert>
-            ) : ready ? null : (
-              <Caption>{t("profile.gamesEmpty")}</Caption>
-            )}
-            <nav aria-label={t("profile.shortcuts")}>
-              <ul {...applyStyles(styles.list)}>
-                <li>
-                  <Link
-                    onClick={onNavigate}
-                    to="/player/game-accounts"
-                    {...applyStyles(styles.linkRow)}
-                  >
-                    <GameControllerIcon aria-hidden {...applyStyles(styles.linkIcon)} />
-                    <span {...applyStyles(styles.linkLabel)}>{t("profile.gameData")}</span>
-                    <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    onClick={onNavigate}
-                    to="/player/statistics"
-                    {...applyStyles(styles.linkRow)}
-                  >
-                    <ChartBarIcon aria-hidden {...applyStyles(styles.linkIcon)} />
-                    <span {...applyStyles(styles.linkLabel)}>{t("profile.statistics")}</span>
-                    <CaretRightIcon aria-hidden {...applyStyles(styles.chevron)} />
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-          </>
-        }
-        headingLevel={headingLevel}
-        list
-        title={t("profile.games")}
+      <section aria-label={t("profile.games")}>
+        <div {...applyStyles(styles.heading)}>
+          <SectionTitle as={headingLevel} className={styles.sectionTitle}>
+            {t("profile.games")}
+          </SectionTitle>
+          {!empty && (
+            <Link
+              to="/player/game-accounts"
+              onClick={onNavigate}
+              aria-label={t("profile.gameData")}
+              {...applyStyles(styles.link, styles.manage)}
+            >
+              {t("profile.manage")} <ArrowUpRightIcon aria-hidden="true" size={16} />
+            </Link>
+          )}
+        </div>
+        {accounts.status === "pending" ? (
+          <PlayerProfileAccountsSkeleton />
+        ) : accounts.status === "error" ? (
+          <RetryAlert
+            t={t}
+            message={t("profile.gamesError")}
+            retry={accounts.retry}
+            actionLabel={t("account.retry")}
+          />
+        ) : empty ? (
+          <div {...applyStyles(styles.empty)}>
+            <span {...applyStyles(typography.body, styles.muted)}>{t("profile.gamesEmpty")}</span>
+            <Button render={<Link to="/player/game-accounts" onClick={onNavigate} />} role="link">
+              <PlusIcon aria-hidden="true" />
+              {t("profile.addAccount")}
+            </Button>
+          </div>
+        ) : (
+          <ul {...applyStyles(styles.list)}>
+            {accounts.items.map((account) => (
+              <GameAccountRow account={account} key={account.id} />
+            ))}
+          </ul>
+        )}
+      </section>
+      <Link
+        to="/player/statistics"
+        onClick={onNavigate}
+        aria-label={t("profile.statistics")}
+        {...applyStyles(styles.link, styles.statistics)}
       >
-        {ready
-          ? accounts.items.map((account) => <GameAccountRow account={account} key={account.id} />)
-          : null}
-      </SettingsGroup>
-    </>
+        <img src={statsImage} alt="" data-outline="none" {...applyStyles(styles.shirt)} />
+        <div {...applyStyles(styles.copy)}>
+          <strong {...applyStyles(styles.statTitle)}>{t("player.statistics.title")}</strong>
+          <Caption as="span">{t("profile.statsHint")}</Caption>
+        </div>
+        <CaretRightIcon aria-hidden="true" size={18} {...applyStyles(styles.chevron)} />
+      </Link>
+    </div>
   );
 }
 
 function GameAccountRow({ account }: { readonly account: PlayerGameAccountDto }) {
-  const logo = applyStyles(styles.platform);
+  const logo = applyStyles(styles.logo);
   return (
-    <SettingRow
-      as="li"
-      description={platformLabel(account.platform)}
-      label={account.identifier}
-      leading={
+    <li {...applyStyles(styles.row)}>
+      <span {...applyStyles(styles.platform)}>
         <PlatformLogo className={logo.className} platform={account.platform} style={logo.style} />
-      }
-    />
+      </span>
+      <strong {...applyStyles(typography.body, styles.identifier)}>{account.identifier}</strong>
+      <Caption as="span" className={styles.platformLabel}>
+        {platformLabel(account.platform)}
+      </Caption>
+    </li>
   );
 }

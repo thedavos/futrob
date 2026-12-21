@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getTableName } from "drizzle-orm";
 import { Client } from "pg";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { SystemClock } from "../../clock.ts";
 import { CryptoIdGenerator } from "../../id-generator.ts";
 import { buildAuthEnv } from "../../auth-env.ts";
@@ -18,6 +18,7 @@ import { createInternalActorOperations } from "./internal-actor-operations.ts";
 import { createSessionRevocationReader } from "./session-revocations.ts";
 import {
   authSchema,
+  authRateLimits,
   authVerifications,
   identitySubjects,
   actors,
@@ -189,7 +190,7 @@ suite("auth on product Postgres (migration 0043)", () => {
     });
   });
 
-  it("signs up, then get-session returns the provisioned actorId", async () => {
+  it("returns the provisioned actor and counts get-session once after a limiter connection timeout", async () => {
     await withSchema(async ({ connect }) => {
       const client = await connect();
       const auth = createAuth({
@@ -220,16 +221,29 @@ suite("auth on product Postgres (migration 0043)", () => {
         .map((value) => value.split(";")[0])
         .join("; ");
 
+      const query = vi
+        .spyOn(client, "query")
+        .mockRejectedValueOnce(new Error("Connection terminated due to connection timeout"));
       const session = await auth.handler(
         new Request("http://localhost:3000/api/auth/get-session", {
           headers: { cookie },
         }),
       );
+      expect(query.mock.calls[0]?.[0]).toMatchObject({
+        text: expect.stringContaining("auth_rate_limits"),
+      });
+      query.mockRestore();
+      expect(session.status).toBe(200);
       const body = (await session.json()) as { user: { email: string }; actorId: string | null };
       expect(body.user.email).toBe(email);
       expect(body.actorId).toEqual(expect.any(String));
 
       const db = createAuthDb(client);
+      // One sign-up and one session check, even though the first read failed.
+      expect(await db.select({ count: authRateLimits.count }).from(authRateLimits)).toEqual([
+        { count: 1 },
+        { count: 1 },
+      ]);
       const [original] = await db.select().from(actorContactProfiles);
       expect(original).toMatchObject({ actorId: body.actorId, displayName: "Captain", email });
       const update = await auth.handler(

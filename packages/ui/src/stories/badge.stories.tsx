@@ -64,6 +64,7 @@ const meta = {
     variant: "neutral",
   },
   argTypes: {
+    appearance: { control: "inline-radio", options: ["soft", "inline"] },
     variant: {
       control: "select",
       options: [
@@ -92,7 +93,7 @@ export const ClosedVariants: Story = {
       <Badge variant="primary">Acción</Badge>
       <Badge variant="approved">
         <CheckCircleIcon />
-        Aprobado
+        Resultado oficial
       </Badge>
       <Badge variant="info">
         <LightningIcon />
@@ -123,15 +124,21 @@ export const InDenseRow: Story = {
       <li {...applyProps(undefined, undefined, rowStyles.row)}>
         <span {...applyProps(undefined, undefined, rowStyles.name)}>Liga Metropolitana</span>
         <span {...applyProps(undefined, undefined, rowStyles.badges)}>
-          <Badge variant="neutral">Liga</Badge>
-          <Badge variant="outline">Borrador</Badge>
+          <Badge appearance="inline" variant="neutral">
+            Liga
+          </Badge>
+          <Badge appearance="inline" variant="outline">
+            Borrador
+          </Badge>
         </span>
       </li>
       <li {...applyProps(undefined, undefined, rowStyles.row)}>
         <span {...applyProps(undefined, undefined, rowStyles.name)}>Copa de Invierno</span>
         <span {...applyProps(undefined, undefined, rowStyles.badges)}>
-          <Badge variant="neutral">Copa</Badge>
-          <Badge variant="warning">
+          <Badge appearance="inline" variant="neutral">
+            Copa
+          </Badge>
+          <Badge appearance="inline" variant="warning">
             <WarningIcon />
             Auditar
           </Badge>
@@ -140,9 +147,9 @@ export const InDenseRow: Story = {
       <li {...applyProps(undefined, undefined, rowStyles.row)}>
         <span {...applyProps(undefined, undefined, rowStyles.name)}>Nova FC vs Atlas</span>
         <span {...applyProps(undefined, undefined, rowStyles.badges)}>
-          <Badge variant="approved">
+          <Badge appearance="inline" variant="approved">
             <CheckCircleIcon />
-            Aprobado
+            Resultado oficial
           </Badge>
         </span>
       </li>

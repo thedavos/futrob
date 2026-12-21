@@ -2,7 +2,7 @@ import { stripe } from "./stripe.ts";
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import type { PaymentOrder } from "@futrob/billing";
-import { asOrganizationId, MS_PER_DAY } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId, MS_PER_DAY } from "@futrob/shared-kernel";
 import { paymentSettings } from "@/di/payment-settings.ts";
 import { paddle } from "./paddle.ts";
 import { culqi } from "./culqi.ts";
@@ -11,7 +11,7 @@ import { signedNotification } from "./transport.ts";
 const prices = { pro: "price_pro", league: "price_league" };
 const order: PaymentOrder = {
   id: "order1",
-  organizationId: asOrganizationId("a"),
+  subject: { type: "organization", organizationId: asOrganizationId("a") },
   plan: "pro",
   price: prices.pro,
   country: "PE",
@@ -44,6 +44,47 @@ describe("processor adapters", () => {
         fetch,
       ),
     ).toThrow("CULQI_PRICE");
+  });
+  it("routes a separate Stripe price and checkout return to the player", async () => {
+    const web = "https://example.com";
+    const env = {
+      BILLING_ROUTES: '{"*":"stripe"}',
+      BILLING_MODE: "test",
+      STRIPE_PRICE_PRO_MONTHLY: prices.pro,
+      STRIPE_PRICE_LEAGUE_MONTHLY: prices.league,
+      STRIPE_SECRET_KEY: "sk_test_fake",
+      STRIPE_WEBHOOK_SECRET: "whsec_fake",
+    };
+    expect(
+      paymentSettings(env, web, fetch)?.providers.stripe?.prices.player_premium,
+    ).toBeUndefined();
+    expect(() =>
+      paymentSettings({ ...env, STRIPE_PRICE_PLAYER_PLUS_MONTHLY: prices.pro }, web, fetch),
+    ).toThrow("Invalid monthly prices");
+    const requests: URLSearchParams[] = [];
+    const gateway = paymentSettings(
+      { ...env, STRIPE_PRICE_PLAYER_PLUS_MONTHLY: "price_player" },
+      web,
+      async (_input, init) => {
+        requests.push(new URLSearchParams(String(init?.body)));
+        return Response.json({ id: "cs_plus", url: "https://checkout.example.com" });
+      },
+    )?.providers.stripe;
+    if (!gateway?.prices.player_premium) throw new Error("Player price unavailable");
+    const personal = {
+      ...order,
+      provider: "stripe" as const,
+      subject: { type: "actor" as const, actorId: asActorId("actor") },
+      plan: "player_premium" as const,
+      price: gateway.prices.player_premium,
+    };
+    await gateway.createCheckoutSession(personal);
+    await gateway.createCustomerPortalSession?.({ ...personal, customer: "cus_plus" });
+    const back = web + "/player/statistics?plus=manage";
+    expect(requests[0]?.get("line_items[0][price]")).toBe("price_player");
+    expect(requests[0]?.get("success_url")).toBe(back);
+    expect(requests[0]?.get("cancel_url")).toBe(back);
+    expect(requests[1]?.get("return_url")).toBe(back);
   });
   it("verifies Paddle timestamps, signatures and exact payload", () => {
     const verify = signedNotification("paddle", "key");

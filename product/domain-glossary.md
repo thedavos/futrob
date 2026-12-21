@@ -137,7 +137,7 @@ Estados sugeridos: `draft`, `pending_opponent`, `counter_proposal`, `accepted`, 
 | **Subscription** | Vínculo entre un sujeto (organización o actor) y un Plan, con estado tipado `trialing`, `active`, `past_due` o `canceled`. | Una organización sin suscripción o con suscripción cancelada o con prueba vencida usa `free`. En la Fase 0 solo el superusuario la asigna; cada cambio queda auditado.      |
 | **Entitlement**  | Lo que el plan efectivo del sujeto incluye: límites, cupos y features.                                                     | No es una capacidad (ADR-0017): la capacidad dice si el actor puede actuar; el entitlement dice si el plan de la organización lo incluye. Ambos se comprueban por separado. |
 | **Quota**        | Entitlement consumible por periodo (por ejemplo, jobs de sync con el proveedor por mes calendario UTC).                    | El consumo se registra en un ledger idempotente por clave de uso: un job deduplicado o reintentado no vuelve a consumir. Agotarlo solo bloquea acciones nuevas.             |
-| **Player Plus**  | Add-on personal de un Actor (`player_premium`).                                                                            | No pertenece a ninguna organización ni amplía sus entitlements. Beta personal o beneficio voluntario del creador que sigue organizando en Pro o Liga.                       |
+| **Player Plus**  | Add-on personal de un Actor (`player_premium`).                                                                            | No pertenece a ninguna organización ni amplía sus entitlements. USD 3 al mes o beneficio voluntario del creador que sigue organizando en Pro o Liga.                        |
 
 ## 10. Términos retirados o renombrados
 

@@ -1,23 +1,27 @@
 # Activity feed
 
-Operators read organization activity, and players read their directed invitations and the activity of teams they represent. Home shows up to ten rows with a full-feed link. The full feed pages 25 rows at a time. Pending includes only open, actionable, unexpired rows for the selected space.
+Operators read organization activity, and players read their directed invitations and the activity of teams they represent. Organization home shows four events grouped by local date, expandable to ten. Player home shows up to ten rows. Both link to the full feed. The full feed pages 25 rows at a time. Pending includes only open, actionable, unexpired rows for the selected space.
 
 ## Sub-features
 
 - `feed-organization` covers organization home, `/orgs/$orgId/activity`, pagination, and operator permission denial.
+- `feed-competition` covers the competition menu, scoped history and pending requests, priority selection, and the expandable timeline.
 - `feed-player` covers `/player`, its activity CTA, `/player/activity`, the four personal filters, local date groups, and the empty personal feed. Captain and vice-captain rows are scoped to the competition where they represent a team.
 - `feed-pending` covers the account's **Con pendientes** sidebar layout in organization, competition, and personal spaces. Closed and expired rows stay out of Pending.
 - `feed-actions` covers publication, selection confirmation, disputes, directed roster invitations, reschedule negotiation and expiry, registration decisions, audience isolation, and command replay.
 
 ## How to get to it (user POV)
 
-- Organization home → **Actividad reciente** → **Ver toda la actividad** → full activity → row destination. Use the workspace selector to return to the organization or personal home.
-- Personal **Inicio** → first open team confirmation or reschedule → Match Center with `from=player-matches` → personal competition matches. **Ver pendientes** opens `/player/activity?filter=pending`. An invitation alone must not displace the next match. After responding, return to Home and check that the pending action has cleared.
+- Competition → **Actividad** → `/orgs/$orgId/competitions/$competitionId/activity`. Confirm the competition stays selected. Inspect both requests and **Cargar más** for the same competition ID on every cursor. Switch competitions and verify the previous rows disappear. Select another pending dispute and check its **Ver disputa** destination. Return, expand a closed dispute and check the encounter link. Verify **Partidos**, **Inscripciones**, **Pendientes**, sort order, reload, browser Back, empty results, and denied access.
+- Organization home → **Competiciones**. Check the five most recently updated competitions. Use the **Activas** and **Borradores** tiles and tabs, reload to confirm the filter, open a draft and return without saving. **Ver todas** expands the list in place and **Ver recientes** restores it. The **Equipos** tile goes to the organization team directory.
+- Organization home → **Actividad reciente** → expand and collapse when more than four events are available → **Ver toda la actividad** → full activity → expand row → destination. Repeat from the organization sidebar **Actividad**. In **Todas**, switch priorities, check the competition and team, and verify the history excludes pending rows. Open **Ver pendientes**, switch to **Por competición**, open a different group, and reload. Filter by competition and check both requests and each cursor use the selected competition while the workspace remains the organization. Verify **Partidos**, **Inscripciones**, **Cronología**, empty results, **Cargar más**, Back and denied access. Use the workspace selector to return to the organization or personal home.
+- Personal **Inicio** → open team confirmation or reschedule with the nearest deadline → Match Center with `from=player-matches` → personal competition matches. **Ver pendientes** opens `/player/activity?filter=pending`. An invitation alone must not displace the next match. After responding, return to Home and check that the pending action has cleared.
 - Personal **Inicio** → **Forma reciente · EA** → **Ver estadísticas**. At 360 px and desktop, compare matches played, wins, average rating and goals plus assists with the active club’s EA profile summary. Compare the separate form badges with the last five available outcomes. **Ver mi partido** or the compact EA result opens provider detail. **Mis partidos** opens the personal list. Keep official results separate.
-- On desktop with a linked club and recent activity, tab from **Ver estadísticas** through **Ver toda la actividad** and the activity rows before **Mis partidos**. At 360 px, check that the four summary indicators form two rows of two.
-- Personal **Inicio** → header **Actividad** or **Actividad reciente** → **Ver toda la actividad** → `/player/activity` → row destination. Check keyboard focus and a minimum 44 × 44 px target on each personal filter, including `All` in English on desktop.
+- On desktop with a linked club and recent activity, tab from **Ver estadísticas** through **Ver toda la actividad** and the activity rows to the first quick link. When the form card contains **Mis partidos**, it comes before **Ver estadísticas** and the quick links start with **Mis competiciones**. At 360 px, check that the four summary indicators form two rows of two.
+- Without a selected club, check the pending roster invitation beside the verification notice. A match action takes precedence. When both places are taken the invitation count remains in **Invitaciones**. An empty personal feed hides the recent section on Home and keeps its guidance under **Actividad**.
+- Personal **Inicio** → header **Actividad** or **Actividad reciente** → **Ver toda la actividad** → `/player/activity` → expand an event → follow its action link. Check that expanding another event closes the first, that deadlines use local time and that expired items disappear from **Pendientes** while the page stays open. Check keyboard focus and a minimum 44 × 44 px target on each personal filter, including `All` in English on desktop.
 - Account menu → **Configuración** (dialog title **Cuenta**, **Preferencias**) → **Barra lateral** → **Con pendientes**. The layout saves on select (`Guardado.`), then **Cerrar**. Pending follows the current workspace. Select **Navegación** to restore navigation links.
-- Direct URLs reach the same authenticated pages. The organization endpoint still requires `encounters.results.approve` at organization scope. An ordinary member or another organization's operator receives 403.
+- Direct URLs reach the same authenticated pages. The organization endpoint checks `encounters.results.approve` and respects competition grants and denials. The competition page checks the active competition permission before requesting either feed. Verify that an operator authorized only elsewhere sees no rows.
 
 ## Driving it with verify-futrob
 
@@ -48,6 +52,19 @@ Modes are `inspect`, `selections`, `invitations`, `reschedules`, `expiry`, `regi
 - Apply through CLI as two players. Verify operator Pending rows. Approve one and reject the other. Read each applicant's current application and closed team decision. Replay the decision and verify no extra rows.
 - In the browser, assert ten recent rows, the CTA, 25 rows on the first full page, and **Cargar más** when a cursor exists. Capture personal and organization views. Switch sidebar layout and capture Pending in both spaces. Exercise an empty account and an ordinary member's denied organization deep link.
 - Save screenshots, ARIA snapshots, CLI output, and SDK readbacks under the run's evidence directory. Record the feature IDs and entry points in `NOTES.md`. Keep unit and Storybook results distinct from live proof.
+
+### Connectivity in the signed-in web app
+
+- In the player, organization or competition activity feed, wait for the first read and go
+  offline. Confirm a single **Sin conexión** notice, the last read time and unchanged filters.
+  On a screen without a local notice, check the fallback above the page content.
+- From the competition sidebar open **Clasificación**. At 320 px and desktop, go offline with
+  the table visible. Keep the rows and distinguish the last read time from the table calculation.
+  **Reintentar** tests reachability. Restore networking and confirm **Reconectando…**, then
+  **Conexión restablecida** only after a successful check. Verify that the notice clears.
+- Separately intercept the web ping and the competition standings read with a 503. Check the
+  distinct messages and verify recovery from each. A standings retry must issue the real read.
+  Keep 401/403/404 refusal tests separate. Record simulated failures as browser fixtures.
 
 ## Gotchas
 

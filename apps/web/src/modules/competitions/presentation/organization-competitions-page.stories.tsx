@@ -203,6 +203,7 @@ function OrganizationCompetitionsStoryShell({
               });
             }}
             organizationId={ORG_ID}
+            organizationName="Liga Andina"
             search={query}
           />
         );
@@ -283,21 +284,47 @@ export const Ready = story("Con datos", { scenario: "ready" }, async ({ canvasEl
     "href",
     "/orgs/org-story/competitions/new",
   );
-  const table = await canvas.findByRole("table", { name: "Lista de competiciones" });
-  await expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toHaveAttribute(
+  await canvas.findByRole("list", { name: "Activas" });
+  await expect(canvas.getByRole("link", { name: "Liga Metropolitana" })).toHaveAttribute(
     "href",
     "/orgs/org-story/competitions/league",
   );
-  await expect(within(table).getByText("16 / 16")).toBeVisible();
-  await expect(within(table).getByText("Sin datos")).toBeVisible();
-  await expect(within(table).getByRole("link", { name: "Copa de otoño" })).toHaveAttribute(
+  await expect(canvas.getByText("16 / 16")).toBeVisible();
+  await expect(canvas.getByText("Sin datos")).toBeVisible();
+  await expect(canvas.getByRole("link", { name: "Copa de otoño" })).toHaveAttribute(
     "href",
     "/orgs/org-story/competitions/cup/setup",
   );
-  await userEvent.click(canvas.getByRole("tab", { name: "Activas" }));
-  await expect(within(table).queryByRole("link", { name: "Copa de otoño" })).toBeNull();
-  await expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toBeVisible();
+  await userEvent.click(canvas.getByRole("button", { name: /Finalizadas y archivadas/ }));
+  await expect(canvas.findByRole("link", { name: "Torneo Invitacional" })).resolves.toBeVisible();
+  await userEvent.click(canvas.getByRole("button", { name: /Borradores/ }));
+  await expect(canvas.queryByRole("link", { name: "Copa de otoño" })).toBeNull();
+  await expect(canvas.getByRole("link", { name: "Liga Metropolitana" })).toBeVisible();
 });
+
+export const FilterAndOrder = story(
+  "Estado y orden",
+  { scenario: "ready" },
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const popup = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("combobox", { name: "Ordenar competiciones" }));
+    await userEvent.click(await popup.findByRole("option", { name: "Nombre A–Z" }));
+    const active = within(await canvas.findByRole("list", { name: "Activas" }));
+    await waitFor(() =>
+      expect(active.getAllByRole("link")[0]).toHaveTextContent("Apertura Nocturna"),
+    );
+    await userEvent.click(canvas.getByRole("combobox", { name: "Estado" }));
+    await userEvent.click(await popup.findByRole("option", { name: "Inscripciones abiertas" }));
+    await waitFor(() =>
+      expect(canvas.queryByRole("link", { name: "Liga Metropolitana" })).toBeNull(),
+    );
+    await expect(canvas.getByRole("link", { name: "Apertura Nocturna" })).toBeVisible();
+    await expect(canvas.getByRole("combobox", { name: "Ordenar competiciones" })).toHaveTextContent(
+      "Nombre A–Z",
+    );
+  },
+);
 
 export const ReadyNarrow = story(
   "Con datos · 390",
@@ -306,10 +333,10 @@ export const ReadyNarrow = story(
     const canvas = within(canvasElement);
     await expect(canvas.findByRole("heading", { name: "Competiciones" })).resolves.toBeVisible();
     await expect(canvas.getByRole("button", { name: "Crear competición" })).toBeVisible();
-    const list = await canvas.findByRole("list", { name: "Lista de competiciones" });
+    const list = await canvas.findByRole("list", { name: "Activas" });
     await expect(within(list).getByRole("link", { name: "Liga Metropolitana" })).toBeVisible();
     await expect(within(list).getByText("16 / 16")).toBeVisible();
-    await expect(within(list).getByText("Sin datos")).toBeVisible();
+    await expect(canvas.getByText("Sin datos")).toBeVisible();
   },
   {
     globals: { viewport: { value: "phone390", isRotated: false } },
@@ -324,9 +351,8 @@ export const ReadyEnglish = story(
     const canvas = within(canvasElement);
     await expect(canvas.findByRole("heading", { name: "Competitions" })).resolves.toBeVisible();
     await expect(canvas.getByRole("button", { name: "Create competition" })).toBeVisible();
-    await expect(canvas.getByRole("tab", { name: "Active" })).toBeVisible();
-    const table = await canvas.findByRole("table", { name: "Competitions list" });
-    await expect(within(table).getByText("No data")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /^Active/ })).toBeVisible();
+    await expect(canvas.getByText("No data")).toBeVisible();
   },
 );
 
@@ -335,9 +361,7 @@ export const ReadOnly = story(
   { scenario: "readOnly" },
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.findByRole("table", { name: "Lista de competiciones" }),
-    ).resolves.toBeVisible();
+    await expect(canvas.findByRole("list", { name: "Activas" })).resolves.toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Crear competición" })).toBeNull();
   },
 );
@@ -428,7 +452,7 @@ export const FilteredEmpty = story(
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      canvas.findByRole("heading", { name: "Sin competiciones que coincidan" }),
+      canvas.findByRole("heading", { name: "Ninguna competición coincide" }),
     ).resolves.toBeVisible();
     await expect(canvas.getByRole("button", { name: "Crear competición" })).toBeVisible();
     await expect(canvas.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
@@ -440,11 +464,11 @@ export const FilteredNarrow = story(
   { scenario: "ready", narrow: true, search: "?tab=drafts" },
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const chip = await canvas.findByRole("button", {
-      name: "Quitar filtro Estado: Borradores",
-    });
-    const frame = canvasElement.querySelector("main")!.getBoundingClientRect();
-    await expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(frame.right);
+    await expect(canvas.findByRole("combobox", { name: "Estado" })).resolves.toHaveTextContent(
+      "Borrador",
+    );
+    await expect(canvas.findByRole("link", { name: "Copa de otoño" })).resolves.toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Liga Metropolitana" })).toBeNull();
   },
   {
     globals: { viewport: { value: "phone390", isRotated: false } },

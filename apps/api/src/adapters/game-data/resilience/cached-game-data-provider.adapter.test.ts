@@ -5,6 +5,7 @@ import type {
   ExternalClub,
   GameDataProviderPort,
   ProviderError,
+  ProviderHealthEvent,
   ProviderMatchIngestionPort,
 } from "@futrob/game-data";
 import { CachedGameDataProviderAdapter } from "./cached-game-data-provider.adapter.ts";
@@ -19,6 +20,17 @@ const club: ExternalClub = {
   imageUrl: null,
   crestAssetId: null,
 };
+
+function healthRecorder() {
+  const events: ProviderHealthEvent[] = [];
+  return {
+    events,
+    outcomes: () => events.map((event) => event.outcome),
+    record: async (event: ProviderHealthEvent) => {
+      events.push(event);
+    },
+  };
+}
 
 describe("CachedGameDataProviderAdapter", () => {
   it("single-flights concurrent misses and fails fast when the follower has no stale value", async () => {
@@ -45,7 +57,9 @@ describe("CachedGameDataProviderAdapter", () => {
       getRecentMatches: async () => ok([]),
       ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
     } satisfies GameDataProviderPort & ProviderMatchIngestionPort;
+    const health = healthRecorder();
     const adapter = new CachedGameDataProviderAdapter(provider, {
+      health,
       cache: new InMemoryProviderResponseCache(),
       clock: { now: () => new Date("2026-08-11T20:00:00.000Z") },
       ids: { generate: () => "refresh-lease" },
@@ -72,6 +86,12 @@ describe("CachedGameDataProviderAdapter", () => {
     expect(calls).toBe(1);
     expect((await adapter.searchClubs(query)).isOk()).toBe(true);
     expect(calls).toBe(1);
+    expect(health.outcomes()).toEqual(["cache_miss", "cache_miss", "cache_hit"]);
+    expect(health.events[0]).toMatchObject({
+      providerKey: "ea-clubs",
+      operation: "search-clubs",
+      occurredAt: new Date("2026-08-11T20:00:00.000Z"),
+    });
   });
 
   it("serves fresh hits and bounded stale data only for transient failures", async () => {
@@ -104,7 +124,9 @@ describe("CachedGameDataProviderAdapter", () => {
       getRecentMatches: async () => ok([]),
       ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
     } satisfies GameDataProviderPort & ProviderMatchIngestionPort;
+    const health = healthRecorder();
     const adapter = new CachedGameDataProviderAdapter(provider, {
+      health,
       cache: new InMemoryProviderResponseCache(),
       clock: { now: () => now },
       ids: { generate: () => `lease-${calls}` },
@@ -128,10 +150,45 @@ describe("CachedGameDataProviderAdapter", () => {
     expect((await adapter.getClubInfo(input)).isOk()).toBe(true);
     now = new Date("2026-08-11T20:00:03.500Z");
     expect((await adapter.getClubInfo(input)).isOk()).toBe(false);
+    // One outcome per lookup: the stale answer is not also a miss.
+    expect(health.outcomes()).toEqual(["cache_miss", "cache_hit", "cache_stale", "cache_miss"]);
+  });
+
+  it("keeps answering when recording cache health fails", async () => {
+    const adapter = new CachedGameDataProviderAdapter(
+      {
+        key: "ea-clubs",
+        capabilities: {
+          searchClubs: true,
+          getClubInfo: true,
+          getRecentMatches: true,
+          getPlayerStats: true,
+          getTeamStats: true,
+        },
+        searchClubs: async () => ok([club]),
+        getClubInfo: async () => ok(club),
+        getRecentMatches: async () => ok([]),
+        ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
+      },
+      {
+        health: { record: () => Promise.reject(new Error("health store down")) },
+        cache: new InMemoryProviderResponseCache(),
+        clock: { now: () => new Date(0) },
+        ids: { generate: () => "lease" },
+        sleep: async () => Promise.resolve(),
+        searchTtlMs: 30_000,
+        clubTtlMs: 300_000,
+        staleMs: 300_000,
+      },
+    );
+    const query = { query: "fera", platform: "common-gen5", gameEdition: "fc26" };
+    expect((await adapter.searchClubs(query)).isOk()).toBe(true);
+    expect((await adapter.searchClubs(query)).isOk()).toBe(true);
   });
 
   it("waits for another profile reader across multiple cache polls", async () => {
     const cache = new InMemoryProviderResponseCache();
+    const health = healthRecorder();
     let release: () => void = () => {};
     const upstream = new Promise<void>((resolve) => {
       release = resolve;
@@ -167,6 +224,7 @@ describe("CachedGameDataProviderAdapter", () => {
           ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
         },
         {
+          health,
           cache,
           clock: { now: () => new Date(0) },
           ids: { generate: () => "lease" },
@@ -188,6 +246,7 @@ describe("CachedGameDataProviderAdapter", () => {
     expect(follower).toEqual(await leader);
     expect(calls).toBe(1);
     expect(polls).toBe(2);
+    expect(health.outcomes().sort()).toEqual(["cache_hit", "cache_miss"]);
   });
 
   it("shares only fresh profile matches within a club window and retries errors", async () => {

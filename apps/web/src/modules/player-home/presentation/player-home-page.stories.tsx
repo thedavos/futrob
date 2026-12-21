@@ -46,7 +46,6 @@ import {
   recentMatchesNoneFixture,
   recentMatchesSomeFixture,
 } from "./player-home-page.fixtures.ts";
-import { ClubAssociationNotice } from "./club-association-notice.tsx";
 import { PlayerHomePage } from "./player-home-page.tsx";
 
 const styles = stylex.create({
@@ -73,6 +72,8 @@ const SCENARIO_IDS = [
   "matrix12",
   "empty",
   "selectClub",
+  "invitedWithoutClub",
+  "urgentWithoutClub",
   "loadingWithClub",
   "loadingNoClub",
   "partialLoading",
@@ -201,6 +202,10 @@ function scenarioState(id: ScenarioId): HomeStoryState {
         competitions: competitionsMineFixture([]),
         overlay: null,
       };
+    case "urgentWithoutClub":
+      return { ...scenarioState("invitedWithoutClub"), pendingMatch: true };
+    case "invitedWithoutClub":
+      return { ...scenarioState("selectClub"), rosterInvitations: invitationsPendingFixture() };
     case "selectClub":
       return {
         profile: playerHomeProfileFixture({ linked: true, club: false }),
@@ -208,7 +213,7 @@ function scenarioState(id: ScenarioId): HomeStoryState {
         rosterInvitations: invitationsEmptyFixture(),
         recent: recentMatchesNoneFixture(),
         gameProfile: gameProfileHomeFixture(),
-        competitions: competitionsMineFixture(),
+        competitions: competitionsMineFixture([]),
         overlay: null,
       };
     case "loadingWithClub":
@@ -395,9 +400,20 @@ function PlayerHomeStoryShell({
               new Date(scenario === "matchday" ? "2026-09-08T01:00:00Z" : "2026-09-07T05:00:00Z"),
           }}
           externalClubId={state.externalClubId}
-          notice={
-            clubAssociationFailed ? <ClubAssociationNotice onDismiss={() => undefined} /> : null
+          viewerName="David Vargas"
+          verification={
+            scenario === "selectClub" ||
+            scenario === "invitedWithoutClub" ||
+            scenario === "urgentWithoutClub"
+              ? {
+                  email: "david@example.test",
+                  sending: false,
+                  feedback: null,
+                  resend: async () => undefined,
+                }
+              : undefined
           }
+          onDismissClubFailure={clubAssociationFailed ? () => undefined : undefined}
           profileReady
         />
       ),
@@ -420,7 +436,6 @@ function PlayerHomeStoryShell({
         stub("/player/competitions/$competitionId/matches"),
         stub("/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"),
         stub("/player/game-accounts"),
-        stub("/player/ea-clubs"),
         stub("/invitations"),
       ]),
       history: createMemoryHistory({ initialEntries: ["/player"] }),
@@ -513,6 +528,11 @@ export const DatosCompletos = story("Datos completos", "matrix01", async ({ canv
     await expect(summary.getByText(text)).toBeVisible();
   }
   await expectText(canvasElement, "Últimos 5 partidos");
+  await expect(canvas.getByRole("link", { name: "Ver todas · Mis competiciones" })).toHaveAttribute(
+    "href",
+    "/player/competitions",
+  );
+
   await expect(
     canvas.getByRole("link", { name: desktopHome() ? "Ver enfrentamiento" : /vs MADERAS FC/ }),
   ).toHaveAttribute(
@@ -524,7 +544,7 @@ export const DatosCompletos = story("Datos completos", "matrix01", async ({ canv
   await expect(canvas.getByText("10,0")).toBeVisible();
   await expect(canvas.getByText("Goles")).toBeVisible();
   await expect(canvas.getByText("Asistencias")).toBeVisible();
-  await expect(canvas.getByRole("link", { name: "Calendario" })).toHaveAttribute(
+  await expect(canvas.getByRole("link", { name: /^Calendario/ })).toHaveAttribute(
     "href",
     "/player/competitions/competition-liga/matches",
   );
@@ -553,7 +573,7 @@ export const Matchday = story("Antes del inicio", "matchday", async ({ canvasEle
   if (desktopHome()) {
     await expect(canvas.getByRole("heading", { name: "davos282" })).toBeVisible();
     await expect(canvas.getByText("10,0")).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Calendario" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: /^Calendario/ })).toHaveAttribute(
       "href",
       "/player/competitions/competition-liga/matches",
     );
@@ -660,6 +680,9 @@ export const VinculadoEsperando = story(
   async ({ canvasElement }) => {
     await expectText(canvasElement, "Ver historial");
     await expectText(canvasElement, "Mis competiciones");
+    await expectText(canvasElement, /Tu rendimiento en /);
+    await expectText(canvasElement, "Actualizar partidos");
+    await expect(within(canvasElement).queryByRole("region", { name: "Resumen" })).toBeNull();
   },
 );
 
@@ -702,9 +725,54 @@ export const Empty = story("Empty", "empty", async ({ canvasElement }) => {
 });
 
 export const SelectClub = story("Select club", "selectClub", async ({ canvasElement }) => {
-  await expectText(canvasElement, "Selecciona un club");
-  await expectText(canvasElement, "Seleccionar club");
+  const canvas = within(canvasElement);
+  await expectText(canvasElement, "Hola, David");
+  await expectText(canvasElement, "¿En qué club juegas?");
+  await expect(canvas.getByRole("button", { name: "Buscar mi club" })).toBeVisible();
+  await expect(canvas.getByRole("link", { name: /Explorar competiciones/ })).toHaveAttribute(
+    "href",
+    "/player/competitions/explore",
+  );
+  await expect(canvas.getByRole("link", { name: /Invitaciones/ })).toHaveAttribute(
+    "href",
+    "/invitations",
+  );
+  await expect(canvas.queryByText("Actividad reciente")).toBeNull();
+  await expect(canvas.queryByText("Tu club quedó sin asociar")).toBeNull();
 });
+
+export const InvitacionSinClub = story(
+  "Sin club · correo e invitación",
+  "invitedWithoutClub",
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectText(canvasElement, "Invitación de Sirius FC");
+    await expect(canvas.getByRole("button", { name: "Reenviar enlace" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Ver invitación" })).toHaveAttribute(
+      "href",
+      "/invitations",
+    );
+    await expect(canvas.getByRole("link", { name: /Datos de juego/ })).toHaveAttribute(
+      "href",
+      "/player/game-accounts",
+    );
+  },
+);
+
+export const PendienteSinClub = story(
+  "Sin club · confirmación pendiente",
+  "urgentWithoutClub",
+  async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectText(canvasElement, "Ver pendientes");
+    await expectText(canvasElement, "Confirma tu correo");
+    await expect(canvas.queryByText("Invitación de Sirius FC")).toBeNull();
+    await expect(canvas.getByRole("link", { name: /1 invitación por responder/ })).toHaveAttribute(
+      "href",
+      "/invitations",
+    );
+  },
+);
 
 export const LoadingWithClub = story("Loading with club", "loadingWithClub");
 
@@ -777,13 +845,15 @@ export const DesktopActivity: Story = {
     const invitation = canvas.getByRole("link", { name: /Responder invitación/ });
     const matches = canvas.getByRole("link", { name: "Mis partidos" });
     await expect(desktopHome()).toBe(true);
-    stats.focus();
+    matches.focus();
+    await userEvent.tab();
+    await expect(stats).toHaveFocus();
     await userEvent.tab();
     await expect(activity).toHaveFocus();
     await userEvent.tab();
     await expect(invitation).toHaveFocus();
     await userEvent.tab();
-    await expect(matches).toHaveFocus();
+    await expect(canvas.getByRole("link", { name: /Mis competiciones/ })).toHaveFocus();
   }),
   globals: { viewport: { value: "desktop1366", isRotated: false } },
 };
@@ -806,16 +876,17 @@ export const Mobile: Story = {
 /** Onboarding finished but EA did not answer when saving the club (`?clubAssociation=failed`). */
 export const ClubSinAsociar: Story = {
   name: "Club sin asociar",
-  args: { scenario: "empty" },
+  args: { scenario: "selectClub" },
   render: (args) => (
     <PlayerHomeStoryShell clubAssociationFailed key={args.scenario} scenario={args.scenario} />
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Tu club quedó sin asociar")).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Ir a Clubes EA" })).toHaveAttribute(
+    await expect(canvas.getByRole("button", { name: "Buscar de nuevo" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Ir a Datos de juego" })).toHaveAttribute(
       "href",
-      "/player/ea-clubs",
+      "/player/game-accounts",
     );
     await expect(canvas.getByRole("button", { name: "Cerrar aviso" })).toBeVisible();
   },

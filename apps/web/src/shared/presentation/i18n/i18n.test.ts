@@ -5,6 +5,8 @@ import {
   createCatalogStore,
   loadCatalog,
   type Locale,
+  type Message,
+  type MessageKey,
   type MessageParamsByKey,
 } from "./catalogs.ts";
 import { resolveLocale } from "./locale.ts";
@@ -14,6 +16,40 @@ import { localizedHead } from "./localized-head.ts";
 describe("onboarding i18n", () => {
   it("keeps the English catalog in exact key parity with Spanish", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(es).sort());
+  });
+
+  it("keeps message shape, placeholders and non-empty copy in parity across locales", () => {
+    // Track numeric parameters too. Formatting a marker with Number() would lose its name.
+    function inspect(message: Message, count: number) {
+      const keys = new Set<string>();
+      const params = new Proxy<Record<string, string | number>>(
+        {},
+        {
+          get(_, name: string) {
+            keys.add(name);
+            return name === "count" ? count : `⟦${name}⟧`;
+          },
+        },
+      );
+      const text = typeof message === "function" ? message(params) : message;
+      const interpolated = text.match(/⟦[^⟧]+⟧|\{[a-zA-Z][a-zA-Z0-9]*\}/g) ?? [];
+      return { text, names: [...new Set([...keys, ...interpolated])].sort() };
+    }
+
+    const mismatches = (Object.keys(es) as MessageKey[]).flatMap((key) => {
+      const [source, target] = [es[key], en[key]];
+      if (typeof source !== typeof target) return [`${key}: message kind differs`];
+      for (const count of [0, 1, 2]) {
+        const left = inspect(source, count);
+        const right = inspect(target, count);
+        if (!left.text.trim() || !right.text.trim()) return [`${key}: empty copy`];
+        if (left.names.join() !== right.names.join()) {
+          return [`${key} (${count}): es ${left.names.join()} ≠ en ${right.names.join()}`];
+        }
+      }
+      return [];
+    });
+    expect(mismatches).toEqual([]);
   });
 
   it("lazily loads and caches each locale catalog", async () => {
@@ -61,7 +97,7 @@ describe("onboarding i18n", () => {
 
   it("returns the localized safe fallback for an unknown API error code", () => {
     expect(createTranslator("es").error("provider.unknown")).toBe(
-      "No pudimos completar la operación. Inténtalo nuevamente.",
+      "No pudimos completar la operación. Inténtalo de nuevo.",
     );
     expect(createTranslator("en").error("provider.unknown")).toBe(
       "We couldn't complete the operation. Try again.",
@@ -81,13 +117,13 @@ describe("onboarding i18n", () => {
   it("builds localized route titles for server rendering", () => {
     const head = localizedHead("onboarding.account.title");
     expect(head({ matches: [{ loaderData: "es" }] })).toEqual({
-      meta: [{ title: "Configura tus datos de juego | Futrob" }],
+      meta: [{ title: "¿Con qué cuenta juegas? | Futrob" }],
     });
     expect(head({ matches: [{ loaderData: "en" }] })).toEqual({
-      meta: [{ title: "Set up your game details | Futrob" }],
+      meta: [{ title: "Which account do you play with? | Futrob" }],
     });
     expect(head({ matches: [] })).toEqual({
-      meta: [{ title: "Configura tus datos de juego | Futrob" }],
+      meta: [{ title: "¿Con qué cuenta juegas? | Futrob" }],
     });
   });
 

@@ -1,7 +1,8 @@
 "use client";
 
+import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
 import type { Ref } from "react";
-import { Field, FieldDescription, FieldError, FieldLabel, Input } from "@futrob/ui";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { resolutionInstant } from "./schedule-resolution-time.ts";
 
@@ -29,14 +30,18 @@ export function ScheduleChangeDateField({
   const instant = resolutionInstant(value, timeZone);
   return (
     <Field disabled={disabled} invalid={error !== null}>
-      <FieldLabel htmlFor={id}>{t("reschedule.newStart")}</FieldLabel>
-      <Input
+      <FieldLabel>{t("reschedule.newStart")}</FieldLabel>
+      <DateField
+        matchTimes
+        timeZone={timeZone}
+        label={t("reschedule.newStart")}
+        disabled={disabled}
         ref={inputRef}
         id={id}
         type="datetime-local"
         required
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onValueChange={(next) => onChange(next)}
         aria-describedby={`${id}-zone ${id}-preview`}
         aria-invalid={error !== null}
       />

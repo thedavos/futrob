@@ -20,6 +20,114 @@ const styles = stylex.create({
     columnGap: "1rem",
     rowGap: "1rem",
   },
+  compactGroup: {
+    gridTemplateColumns: {
+      default: "repeat(2,minmax(0,1fr))",
+      "@container (min-width: 44rem)": "repeat(4,minmax(0,1fr))",
+    },
+    columnGap: { default: "0.625rem", "@container (min-width: 44rem)": "0.875rem" },
+    rowGap: { default: "0.625rem", "@container (min-width: 44rem)": "0.875rem" },
+  },
+  integratedGroup: {
+    columnGap: 0,
+    rowGap: "0.75rem",
+    borderTopColor: colors.border,
+    borderTopStyle: "solid",
+    borderTopWidth: { default: 1, "@container (min-width: 57rem)": 0 },
+    paddingTop: { default: "0.625rem", "@container (min-width: 57rem)": 0 },
+  },
+  integratedPanel: {
+    backgroundColor: "transparent",
+    borderRadius: 0,
+    borderWidth: 0,
+    borderInlineStartWidth: {
+      default: 1,
+      "@container (width < 44rem)": { default: 1, ":nth-child(odd)": 0 },
+      "@container (44rem <= width < 57rem)": { default: 1, ":first-child": 0 },
+    },
+    paddingBlock: 0,
+    paddingInlineStart: {
+      default: "0.875rem",
+      "@container (width < 44rem)": { default: "0.75rem", ":nth-child(odd)": 0 },
+      "@container (44rem <= width < 57rem)": { default: "0.875rem", ":first-child": 0 },
+    },
+    paddingInlineEnd: { default: "0.75rem", ":last-child": 0 },
+  },
+  integratedStack: { position: "relative", width: "100%", gridTemplateColumns: "minmax(0,1fr)" },
+  integratedText: { gridColumn: "1", gap: "0.125rem" },
+  integratedLabel: {
+    fontWeight: 600,
+    paddingInlineEnd: { default: "1.25rem", "@container profile-kpi (max-width: 7rem)": 0 },
+  },
+  integratedCell: {
+    position: "absolute",
+    insetBlockStart: 0,
+    insetInlineEnd: 0,
+    display: { default: "block", "@container profile-kpi (max-width: 7rem)": "none" },
+  },
+  integratedIcon: { width: "1rem", height: "1rem" },
+  integratedValue: {
+    fontSize: "clamp(var(--text-base), 16cqi, var(--text-2xl))",
+    lineHeight: 1,
+    whiteSpace: "nowrap",
+  },
+  integratedEmpty: {
+    fontSize: "var(--text-base)",
+    lineHeight: "var(--text-2xl)",
+    whiteSpace: "normal",
+  },
+  compactPanel: {
+    borderRadius: "var(--corner-xl)",
+    paddingBlock: { default: "0.75rem", "@container (min-width: 56rem)": "0.875rem" },
+    paddingInline: { default: "0.75rem", "@container (min-width: 56rem)": "1rem" },
+  },
+  compactStack: {
+    width: "100%",
+    position: "relative",
+    gridTemplateColumns: {
+      default: "auto minmax(0,1fr)",
+      "@container profile-kpi (max-width: 12rem)": "minmax(0,1fr)",
+    },
+  },
+  compactCell: {
+    display: { default: "grid", "@container profile-kpi (max-width: 7rem)": "none" },
+    position: { default: "static", "@container profile-kpi (max-width: 12rem)": "absolute" },
+    insetBlockStart: 0,
+    insetInlineEnd: 0,
+    placeItems: "center",
+    width: { default: "2.875rem", "@container profile-kpi (max-width: 12rem)": "1rem" },
+    height: { default: "2.875rem", "@container profile-kpi (max-width: 12rem)": "1rem" },
+    borderRadius: "var(--corner-full)",
+    color: colors.primary,
+    backgroundColor: {
+      default: "color-mix(in oklab, var(--primary) 16%, transparent)",
+      "@container profile-kpi (max-width: 12rem)": "transparent",
+    },
+  },
+  compactIcon: { width: "min(100%,1.5rem)", height: "min(100%,1.5rem)" },
+  compactLabel: {
+    fontWeight: 600,
+    paddingInlineEnd: { default: 0, "@container profile-kpi (7rem < width <= 12rem)": "1.25rem" },
+  },
+  compactValue: {
+    whiteSpace: "nowrap",
+    fontSize: {
+      default: "var(--text-3xl)",
+      "@container profile-kpi (max-width: 12rem)": "var(--text-2xl)",
+      "@container profile-kpi (max-width: 7rem)": "var(--text-xl)",
+    },
+  },
+  longValue: {
+    fontSize: {
+      default: "clamp(var(--text-base), 11cqi, var(--text-3xl))",
+      "@container profile-kpi (max-width: 12rem)":
+        "clamp(var(--text-base), 16cqi, var(--text-2xl))",
+    },
+  },
+  compactText: {
+    gridColumn: { default: "2", "@container profile-kpi (max-width: 12rem)": "1" },
+    gap: "0.125rem",
+  },
   responsive: {
     containerType: "inline-size",
     containerName: "profile-kpi",
@@ -68,101 +176,133 @@ const styles = stylex.create({
     width: "2rem",
     height: "2rem",
   },
-  skeletonIcon: {
-    width: "2rem",
-    height: "2rem",
-    borderRadius: "var(--corner-md)",
-  },
-  skeletonLabel: {
-    width: "5.5rem",
-    maxWidth: "100%",
-    height: "0.875rem",
-  },
   skeletonValue: {
-    width: "4.5rem",
-    maxWidth: "100%",
-    height: "2rem",
+    width: "min(45%, 4rem)",
+    height: "1.25rem",
+    marginBlock: "0.25rem",
   },
   skeletonHint: {
-    width: "7.5rem",
-    maxWidth: "100%",
-    height: "0.875rem",
+    width: "min(80%, 7rem)",
+    height: "0.5rem",
+    marginBlock: "0.25rem",
   },
 });
 
 /** Grid of the profile stat composition (design.md, "Composición Stat perfil"). */
-export function ProfileKpiGroup({ children }: { readonly children: ReactNode }) {
-  return <StatGroup className={styles.group}>{children}</StatGroup>;
-}
-
-/** Loading strip aligned with `ProfileKpiGroup` and `ProfileKpiStat` geometry. */
-export function ProfileKpiSkeletonGroup({
-  count = 4,
-  label,
+export function ProfileKpiGroup({
+  children,
+  compact,
+  integrated,
 }: {
-  readonly count?: number;
-  readonly label: string;
+  readonly integrated?: boolean;
+  readonly children: ReactNode;
+  readonly compact?: boolean;
 }) {
   return (
-    <div
-      aria-busy="true"
-      aria-label={label}
-      data-profile-kpi-skeleton={count}
-      role="status"
-      {...applyStyles(styles.group)}
+    <StatGroup
+      className={[
+        styles.group,
+        (compact || integrated) && styles.compactGroup,
+        integrated && styles.integratedGroup,
+      ]}
     >
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} {...applyStyles(styles.panel)}>
-          <div {...applyStyles(styles.stack)}>
-            <span aria-hidden {...applyStyles(styles.iconCell)}>
-              <Skeleton {...applyStyles(styles.skeletonIcon)} />
-            </span>
-            <div {...applyStyles(styles.textCol)}>
-              <Skeleton {...applyStyles(styles.skeletonLabel)} />
-              <Skeleton {...applyStyles(styles.skeletonValue)} />
-              <Skeleton {...applyStyles(styles.skeletonHint)} />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
+      {children}
+    </StatGroup>
   );
 }
 
 /** Profile tile: muted icon without an island, value and an optional hint with context. */
 export function ProfileKpiStat({
+  compact,
+  integrated,
   emptyLabel,
   hint,
   icon: Glyph,
+  loading = false,
   adaptToWidth = false,
   label,
   metric,
   value,
 }: {
+  readonly integrated?: boolean;
+  readonly compact?: boolean;
   readonly emptyLabel: string;
   readonly hint: ReactNode;
   readonly icon: Icon;
+  readonly loading?: boolean;
   readonly adaptToWidth?: boolean;
   readonly label: string;
   readonly metric?: string;
   readonly value: string | null;
 }) {
   return (
-    <Stat className={[styles.panel, adaptToWidth && styles.responsive]}>
-      <div {...applyStyles(styles.stack)}>
-        <span aria-hidden {...applyStyles(styles.iconCell)}>
-          <Glyph aria-hidden size={KPI_ICON_SIZE} {...applyStyles(styles.icon)} />
-        </span>
-        <div {...applyStyles(styles.textCol)}>
-          <StatLabel>{label}</StatLabel>
-          <MetricStatValue
-            className={styles.value}
-            emptyLabel={emptyLabel}
-            metric={metric}
-            size="default"
-            value={value}
+    <Stat
+      className={[
+        styles.panel,
+        (adaptToWidth || compact || integrated) && styles.responsive,
+        compact && styles.compactPanel,
+        integrated && styles.integratedPanel,
+      ]}
+    >
+      <div
+        {...applyStyles(
+          styles.stack,
+          compact && styles.compactStack,
+          integrated && styles.integratedStack,
+        )}
+      >
+        <span
+          aria-hidden
+          {...applyStyles(
+            styles.iconCell,
+            compact && styles.compactCell,
+            integrated && styles.integratedCell,
+          )}
+        >
+          <Glyph
+            aria-hidden
+            size={KPI_ICON_SIZE}
+            {...applyStyles(
+              styles.icon,
+              compact && styles.compactIcon,
+              integrated && styles.integratedIcon,
+            )}
           />
-          {hint}
+        </span>
+        <div
+          {...applyStyles(
+            styles.textCol,
+            compact && styles.compactText,
+            integrated && styles.integratedText,
+          )}
+        >
+          <StatLabel
+            className={[compact && styles.compactLabel, integrated && styles.integratedLabel]}
+          >
+            {label}
+          </StatLabel>
+          {loading ? (
+            <>
+              <Skeleton className={styles.skeletonValue} />
+              <Skeleton className={styles.skeletonHint} />
+            </>
+          ) : (
+            <>
+              <MetricStatValue
+                className={[
+                  styles.value,
+                  integrated && (value === null ? styles.integratedEmpty : styles.integratedValue),
+                  compact && value !== null && styles.compactValue,
+                  compact && value !== null && value.length > 5 && styles.longValue,
+                ]}
+                emptyLabel={emptyLabel}
+                metric={metric}
+                size="default"
+                value={value}
+              />
+              {hint}
+            </>
+          )}
         </div>
       </div>
     </Stat>

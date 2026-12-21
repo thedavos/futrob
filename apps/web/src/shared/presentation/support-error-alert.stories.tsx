@@ -17,7 +17,7 @@ const meta = {
   component: SupportErrorAlert,
   args: {
     error: {
-      message: "No pudimos finalizar tu configuración. Inténtalo nuevamente.",
+      message: "No pudimos finalizar tu configuración. Inténtalo de nuevo.",
       requestId: "2170e2f6-a47e-4338-83c3-27c054630800",
     },
   },
@@ -39,7 +39,7 @@ export const WithSupportCode: Story = {};
 
 export const LegacyWithoutSupportCode: Story = {
   args: {
-    error: { message: "No pudimos finalizar tu configuración. Inténtalo nuevamente." },
+    error: { message: "No pudimos finalizar tu configuración. Inténtalo de nuevo." },
   },
 };
 

@@ -6,22 +6,19 @@ import type {
 } from "@futrob/api-contracts";
 import {
   applyStyles,
-  Badge,
-  Caption,
   Card,
   CardContent,
   Heading,
   PageHeaderTitle,
   Progress,
   ProgressIndicator,
-  ProgressLabel,
   ProgressTrack,
-  ProgressValue,
-  Separator,
   TextLink,
   typography,
 } from "@futrob/ui";
 import {
+  BookOpenTextIcon,
+  UsersThreeIcon,
   CalendarBlankIcon,
   ClockIcon,
   GameControllerIcon,
@@ -29,6 +26,8 @@ import {
   TrophyIcon,
   ArrowUpRightIcon,
 } from "@phosphor-icons/react";
+import stadium from "@/assets/landing-stadium.webp";
+import stadiumSmall from "@/assets/landing-stadium-small.webp";
 import { OrganizationAvatar } from "@/modules/organizations/presentation/organization-avatar.tsx";
 import {
   portalPath,
@@ -40,7 +39,7 @@ import { competitionCoverSrc } from "../competition-cover-assets.ts";
 import {
   competitionPlatformLabel,
   competitionRegionLabel,
-  competitionScheduleLabel,
+  competitionScheduleDates,
   competitionStatusLabel,
   competitionTeamsLabel,
 } from "../competition-labels.ts";
@@ -58,101 +57,117 @@ export function CompetitionIdentity({
   const src = competitionCoverSrc(c.cover);
   const [failed, setFailed] = useState<string | null>(null);
   return (
-    <header {...applyStyles(styles.hero)}>
-      {failed !== src ? (
+    <header {...applyStyles(styles.panel)}>
+      <div {...applyStyles(styles.hero)}>
         <img
-          src={src}
           alt=""
           data-outline="none"
-          onError={() => setFailed(src)}
-          {...applyStyles(styles.art)}
+          src={stadium}
+          srcSet={`${stadiumSmall} 768w, ${stadium} 1536w`}
+          sizes="(max-width: 64rem) 100vw, 80vw"
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+          }}
+          {...applyStyles(styles.stadium)}
         />
-      ) : null}
-      <div {...applyStyles(styles.heroBody)}>
-        <div {...applyStyles(styles.summary)}>
+        <div {...applyStyles(styles.heroBody)}>
+          {failed !== src ? (
+            <img
+              src={src}
+              alt=""
+              data-outline="none"
+              onError={() => setFailed(src)}
+              {...applyStyles(styles.art)}
+            />
+          ) : null}
           <StatusBadge
             domain="competition"
             label={competitionStatusLabel(c.status, t)}
+            className={styles.badge}
             status={c.status}
           />
           <PageHeaderTitle className={styles.title}>{c.name}</PageHeaderTitle>
-          <div {...applyStyles(styles.identity)}>
+          <div {...applyStyles(styles.identity, typography.body)}>
             <OrganizationAvatar name={organization.name} logo={logo} size="sm" />
-            <span {...applyStyles(typography.label)}>{organization.name}</span>
+            <span>{organization.name}</span>
+          </div>
+          <div {...applyStyles(styles.chips, typography.body)}>
+            <span {...applyStyles(styles.chip)}>
+              <TrophyIcon aria-hidden size={16} />
+              {t(`competitionRules.format.${c.format}`)}
+            </span>
+            <span {...applyStyles(styles.chip)}>
+              <GameControllerIcon aria-hidden size={16} />
+              {competitionPlatformLabel(c.platform)}
+            </span>
+            <span {...applyStyles(styles.chip)}>
+              <GlobeHemisphereWestIcon aria-hidden size={16} />
+              {competitionRegionLabel(c.region, t)}
+            </span>
           </div>
         </div>
-        <div {...applyStyles(styles.chips)}>
-          <Badge variant="neutral" className={styles.chip}>
-            <TrophyIcon aria-hidden />
-            {t(`competitionRules.format.${c.format}`)}
-          </Badge>
-          <Badge variant="neutral" className={styles.chip}>
-            <GameControllerIcon aria-hidden />
-            {competitionPlatformLabel(c.platform)}
-          </Badge>
-          <Badge variant="neutral" className={styles.chip}>
-            <GlobeHemisphereWestIcon aria-hidden />
-            {competitionRegionLabel(c.region, t)}
-          </Badge>
-        </div>
       </div>
+      <CompetitionFacts item={item} />
     </header>
   );
 }
 
-export function CompetitionFacts({ item }: { readonly item: ExploreCompetitionDto }) {
+function CompetitionFacts({ item }: { readonly item: ExploreCompetitionDto }) {
   const { t, locale } = useI18n();
   const { competition, approvedTeamCount: count } = item;
-  const max = competition.teams.max;
+  const {
+    schedule,
+    teams: { max },
+  } = competition;
   const capacity = competitionTeamsLabel(count, max, t);
-  const label = t("player.competitions.detail.meta.teams");
-  const schedule = competitionScheduleLabel(competition.schedule, locale, t);
+  const teamsLabel = t("player.competitions.detail.meta.teams");
+  const dateLabel =
+    schedule.startsOn && !schedule.endsOn
+      ? t("competitions.form.startsOn")
+      : schedule.endsOn && !schedule.startsOn
+        ? t("competitions.form.endsOn")
+        : t("player.competitions.detail.meta.startsOn");
   return (
-    <Card>
-      <CardContent className={styles.card}>
+    <dl {...applyStyles(styles.facts)}>
+      <div {...applyStyles(styles.fact)}>
+        <dt {...applyStyles(typography.caption, styles.factLabel)}>
+          <CalendarBlankIcon aria-hidden size={16} />
+          {dateLabel}
+        </dt>
+        <dd {...applyStyles(typography.body, styles.value)}>
+          {competitionScheduleDates(schedule, locale) ??
+            t("player.competitions.detail.unscheduled")}
+        </dd>
+      </div>
+      <div {...applyStyles(styles.fact, styles.divider)}>
+        <dt {...applyStyles(typography.caption, styles.factLabel)}>
+          <ClockIcon aria-hidden size={16} />
+          {t("player.competitions.detail.meta.timeZone")}
+        </dt>
+        <dd {...applyStyles(typography.body, styles.value)}>{competition.timeZone}</dd>
+      </div>
+      <div {...applyStyles(styles.fact, styles.divider, styles.teams)}>
+        <dt {...applyStyles(typography.caption, styles.factLabel)}>
+          <UsersThreeIcon aria-hidden size={16} />
+          {teamsLabel}
+        </dt>
+        <dd {...applyStyles(typography.body, styles.value)}>{capacity}</dd>
         {max ? (
-          <Progress max={max} value={Math.min(count, max)} aria-valuetext={capacity}>
-            <ProgressLabel>{label}</ProgressLabel>
-            <ProgressValue>{() => capacity}</ProgressValue>
-            <ProgressTrack>
-              <ProgressIndicator />
-            </ProgressTrack>
-          </Progress>
-        ) : (
-          <div {...applyStyles(styles.capacity)}>
-            <span {...applyStyles(typography.label)}>{label}</span>
-            <Caption>{capacity}</Caption>
-          </div>
-        )}
-        <Separator />
-        <div {...applyStyles(styles.schedule)}>
-          <div {...applyStyles(styles.fact)}>
-            <span {...applyStyles(styles.icon)}>
-              <CalendarBlankIcon aria-hidden size={20} />
-            </span>
-            <dl>
-              <dt {...applyStyles(typography.caption, styles.muted)}>
-                {t("player.competitions.detail.meta.startsOn")}
-              </dt>
-              <dd {...applyStyles(typography.label)}>
-                {schedule ?? t("player.competitions.detail.unscheduled")}
-              </dd>
-            </dl>
-          </div>
-          <div {...applyStyles(styles.fact)}>
-            <span {...applyStyles(styles.icon)}>
-              <ClockIcon aria-hidden size={20} />
-            </span>
-            <dl>
-              <dt {...applyStyles(typography.caption, styles.muted)}>
-                {t("player.competitions.detail.meta.timeZone")}
-              </dt>
-              <dd {...applyStyles(typography.label)}>{competition.timeZone}</dd>
-            </dl>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+          <dd {...applyStyles(styles.meter)}>
+            <Progress
+              aria-label={teamsLabel}
+              max={max}
+              value={Math.min(count, max)}
+              aria-valuetext={capacity}
+            >
+              <ProgressTrack className={[styles.track, max <= 32 && styles.segments(max)]}>
+                <ProgressIndicator />
+              </ProgressTrack>
+            </Progress>
+          </dd>
+        ) : null}
+      </div>
+    </dl>
   );
 }
 
@@ -166,11 +181,14 @@ export function RulesSummary({
   const { t } = useI18n();
   if (!rules.stages.length && !rules.teams) return null;
   return (
-    <Card>
+    <Card variant="flat">
       <CardContent className={styles.card}>
-        <Heading>{t("portal.rules.competitionTitle")}</Heading>
+        <Heading className={[typography.title, styles.sectionTitle]}>
+          <BookOpenTextIcon aria-hidden size={20} {...applyStyles(styles.live)} />
+          {t("portal.rules.competitionTitle")}
+        </Heading>
         {rules.teams ? (
-          <dl {...applyStyles(styles.capacity)}>
+          <dl {...applyStyles(styles.spread)}>
             <dt {...applyStyles(typography.body, styles.muted)}>{t("portal.rules.roster")}</dt>
             <dd {...applyStyles(typography.label)}>
               {rules.maxRosterSize === null
@@ -180,21 +198,28 @@ export function RulesSummary({
           </dl>
         ) : null}
         {rules.stages.map((stage) => (
-          <section key={stage.stage} {...applyStyles(styles.stack)}>
+          <section key={stage.stage} {...applyStyles(styles.stage)}>
             <Heading as="h3" className={typography.label}>
               {t(`portal.rules.stage.${stage.stage}`)}
             </Heading>
-            <dl {...applyStyles(styles.actions)}>
-              <div {...applyStyles(styles.capacity)}>
+            <dl {...applyStyles(styles.ruleFacts)}>
+              <div {...applyStyles(styles.spread)}>
                 <dt {...applyStyles(typography.body, styles.muted)}>{t("portal.rules.matches")}</dt>
                 <dd {...applyStyles(typography.label)}>{stage.officialMatchesPerEncounter}</dd>
               </div>
-              <div {...applyStyles(styles.capacity)}>
-                <dt {...applyStyles(typography.body, styles.muted)}>{t("portal.rules.points")}</dt>
-                <dd {...applyStyles(typography.label, styles.numbers)}>
-                  {[stage.winPoints, stage.drawPoints, stage.lossPoints].join(" · ")}
-                </dd>
-              </div>
+              {(["win", "draw", "loss"] as const).map((outcome) => (
+                <div key={outcome} {...applyStyles(styles.point)}>
+                  <dt {...applyStyles(typography.caption, styles.muted)}>
+                    {t(`competitionRules.scoring.${outcome}`)}
+                  </dt>
+                  <dd {...applyStyles(typography.title, styles.numbers)}>
+                    {t("portal.rules.pointValue", {
+                      count: stage[`${outcome}Points`],
+                      points: String(stage[`${outcome}Points`]),
+                    })}
+                  </dd>
+                </div>
+              ))}
             </dl>
           </section>
         ))}

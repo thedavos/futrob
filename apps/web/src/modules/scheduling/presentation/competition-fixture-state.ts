@@ -42,7 +42,7 @@ export type CompetitionFixturePageState =
       readonly retry: () => void;
       /** Swiss organizer commands are offered; the server re-checks them. */
       readonly canManageSwiss: boolean;
-      /** «Editar» is offered beside each Encounter; the server re-checks it. */
+      /** The encounter menu offers editing; the server re-checks it. */
       readonly canEdit: boolean;
       /** Set when this actor may replace the calendar with a new generation. */
       readonly regenerate: FixtureGenerateContext | null;

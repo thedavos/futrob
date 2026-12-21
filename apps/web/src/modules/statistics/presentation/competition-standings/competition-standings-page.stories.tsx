@@ -195,6 +195,7 @@ type Scenario =
   | "emptyNoEncounters"
   | "emptyRefreshFailed"
   | "loading"
+  | "paused"
   | "forbidden"
   | "notFound"
   | "accessError"
@@ -254,6 +255,8 @@ function stateFor(scenario: Scenario, canViewEncounters: boolean): CompetitionSt
       return { kind: "empty", refreshFailed: false, canViewEncounters: false, retry: noop };
     case "emptyRefreshFailed":
       return { kind: "empty", refreshFailed: true, canViewEncounters: true, retry: noop };
+    case "paused":
+      return { kind: "paused" };
     case "loading":
       return { kind: "loading" };
     case "forbidden":
@@ -323,6 +326,16 @@ function StandingsStory({ canViewEncounters, locale, narrow, scenario }: StoryAr
   );
 }
 
+const phone360 = {
+  globals: { viewport: { value: "phone360" } },
+  parameters: {
+    a11y: { test: "error" },
+    viewport: {
+      options: { phone360: { name: "Phone 360", styles: { width: "360px", height: "800px" } } },
+    },
+  },
+} as const;
+
 const meta = {
   title: "Product/Competition/Standings",
   parameters: { layout: "fullscreen" },
@@ -345,6 +358,7 @@ const meta = {
         "emptyNoEncounters",
         "emptyRefreshFailed",
         "loading",
+        "paused",
         "forbidden",
         "notFound",
         "accessError",
@@ -376,8 +390,11 @@ export const Ready: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Real Vicuña")).toBeVisible();
+    await expect(
+      await canvas.findByRole("button", { name: "Estadísticas de Real Vicuña" }),
+    ).toBeVisible();
     await expect(canvas.getByText("Oficial")).toBeVisible();
+    await userEvent.click(canvas.getByText("Criterios de desempate"));
     await expect(canvas.getByText("Desempate: Puntos → DG → GF")).toBeVisible();
     await expect(canvas.getByText("18 pts")).toBeVisible();
     await expect(canvas.getByText("Mejor ataque")).toBeVisible();
@@ -442,16 +459,11 @@ export const PlayoffsEnglishNarrow: Story = {
   name: "Con corte de playoff · EN 360",
   args: { scenario: "playoffs", locale: "en", narrow: true },
   // A real 360 px viewport, so the `md` media queries hide the secondary columns as on a phone.
-  globals: { viewport: { value: "phone360" } },
-  parameters: {
-    a11y: { test: "error" },
-    viewport: {
-      options: { phone360: { name: "Phone 360", styles: { width: "360px", height: "800px" } } },
-    },
-  },
+  ...phone360,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("The top four advance to the playoffs")).toBeVisible();
+    await userEvent.click(canvas.getByText("Tiebreakers"));
     await expect(canvas.getByText("Tiebreaker: Points → GD → GF")).toBeVisible();
 
     const table = canvas.getByRole("table");
@@ -536,7 +548,7 @@ export const Empty: Story = {
 export const EmptyEnglishNarrow: Story = {
   name: "Sin resultados aprobados · EN 360",
   args: { scenario: "empty", locale: "en", narrow: true },
-  parameters: { a11y: { test: "error" } },
+  ...phone360,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const action = await canvas.findByRole("link", { name: "View encounters" });
@@ -562,6 +574,7 @@ export const EmptyRefreshFailed: Story = {
     await expect(canvas.getByText("Aún no hay clasificación oficial")).toBeVisible();
   },
 };
+export const Paused: Story = { name: "Primera lectura sin conexión", args: { scenario: "paused" } };
 export const Loading: Story = { name: "Cargando", args: { scenario: "loading" } };
 export const Forbidden: Story = {
   name: "Sin permiso",

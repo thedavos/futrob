@@ -1,0 +1,39 @@
+<svg viewBox="-310 0 920 310" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="knit" x1="0" y1="0" x2=".92" y2=".36">
+<stop stop-color="#111619"/><stop offset=".16" stop-color="#47514f"/><stop offset=".27" stop-color="#171c20"/><stop offset=".44" stop-color="#303739"/><stop offset=".71" stop-color="#21272b"/><stop offset=".88" stop-color="#14191b"/><stop offset="1" stop-color="#394041"/>
+</linearGradient>
+<linearGradient id="light" x1=".35" y1="0" x2=".62" y2="1">
+<stop stop-color="#f6ffd7" stop-opacity=".47"/><stop offset=".16" stop-color="#d0dbe3" stop-opacity=".09"/><stop offset=".48" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".57"/>
+</linearGradient>
+<linearGradient id="lime"><stop stop-color="#88ad2b"/><stop offset=".28" stop-color="#dbff63"/><stop offset=".76" stop-color="#cafc35"/><stop offset="1" stop-color="#849e3a"/></linearGradient>
+<pattern id="mesh" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#030608" opacity=".48"/></pattern>
+<pattern id="pin" width="12" height="22" patternUnits="userSpaceOnUse"><path d="M2 0v22" stroke="#939d98" opacity=".15"/><path d="M3 0v22" stroke="#080909" opacity=".38"/></pattern>
+<path id="kit" d="M113 36 Q149 43 187 36 L239 56 Q252 60 259 74 L291 132 L242 158 L224 126 Q219 171 228 273 Q153 288 72 273 Q80 163 76 126 L58 158 L9 132 L41 74 Q48 60 61 56Z"/>
+<clipPath id="outline"><use href="#kit"/></clipPath>
+<path id="number" fill-rule="evenodd" d="M97 144L116 127H132V227H111V151L97 161ZM150 141L164 127H191L205 141V213L191 227H164L150 213ZM170 149V205L174 209H181L185 205V149L181 145H174Z"/>
+</defs>
+<linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a5ae9c"/><stop offset=".4" stop-color="#394444"/><stop offset="1" stop-color="#12171b"/></linearGradient>
+<rect x="-310" width="920" y="7" height="7" fill="url(#bar)"/>
+<path d="M139 16a11 11 0 1 1 16 9l-5 4v8M71 59l76-25h6l76 25" stroke="#7f8984" stroke-width="4" fill="none" stroke-linecap="round"/>
+<use href="#kit" fill="url(#knit)" stroke="#788275" stroke-width=".9"/>
+<g clip-path="url(#outline)">
+<use href="#kit" fill="url(#pin)"/>
+<path d="M58 50Q84 76 76 127L59 163L5 133L39 64Z M242 50Q216 76 224 127L241 163L295 133L261 64Z" fill="#0c1215" opacity=".67"/>
+<path d="M69 63Q100 80 98 155L77 118 M231 63Q200 80 202 155L223 118" fill="#0b1011" opacity=".64"/>
+<path d="M75 125Q83 157 91 180L84 254L77 290H68Z M225 125Q217 157 209 180L216 254L223 290H232Z" fill="#080d10" opacity=".66"/>
+<path d="M78 273l20-99-5 94m3 20 9-56 11 45m65 6 11-55 14 56m14-9-7-93-12 82" fill="#616866" opacity=".24"/>
+<path d="M75 271Q151 284 225 271M76 267Q151 280 224 267" fill="none" stroke="#697269" opacity=".56"/>
+<path d="M96 40 55 56 37 83 M204 40 245 56 263 83" fill="none" stroke="url(#lime)" stroke-width="8"/>
+<path d="M3 122l60 32m234-32-60 32" stroke="url(#lime)" stroke-width="9"/>
+<path d="M4 113l65 35m227-35-65 35" stroke="#caff35" stroke-width="1.6"/>
+<path d="M107 35Q150 83 193 35" fill="none" stroke="#0a1011" stroke-width="17"/>
+<path d="M107 35Q150 83 193 35" fill="none" stroke="url(#lime)" stroke-width="8"/>
+<path d="M107 39Q150 87 193 39" fill="none" stroke="#738736"/>
+<use href="#kit" fill="url(#light)"/>
+<text x="150" y="107" font-family="Satoshi,Arial,sans-serif" font-size="25" font-weight="900" letter-spacing="3" text-anchor="middle" fill="#dbff66" textLength="114" lengthAdjust="spacingAndGlyphs">FUTROB</text>
+<use href="#number" fill="url(#lime)"/>
+<path d="M99 148l16-14v88m41-80 11-10h21l11 11v67l-10 11h-22l-11-11z" fill="none" stroke="#171c1e" opacity=".2"/>
+<use href="#kit" fill="url(#mesh)" opacity=".46"/>
+</g>
+</svg>

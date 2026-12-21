@@ -68,18 +68,12 @@ const styles = stylex.create({
   stack: { display: "flex", flexDirection: "column", gap: space.s2, alignItems: "center" },
   name: { overflowWrap: "anywhere", maxWidth: "100%" },
   crest: { width: "3.5rem", height: "3.5rem" },
-  initials: { fontSize: "1rem" },
 });
 
 function ResultSide({ team }: { readonly team: Result["home"] }) {
   return (
     <div {...applyStyles(styles.stack)}>
-      <ClubCrestAvatar
-        name={team.name}
-        imageUrl={team.crestUrl}
-        className={styles.crest}
-        fallbackClassName={styles.initials}
-      />
+      <ClubCrestAvatar name={team.name} imageUrl={team.crestUrl} className={styles.crest} />
       <Heading as="h2" className={styles.name}>
         {team.name}
       </Heading>

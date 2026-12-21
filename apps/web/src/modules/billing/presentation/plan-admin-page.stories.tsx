@@ -52,7 +52,6 @@ const STATES = {
     ],
   },
   empty: { kind: "ready", requests: [] },
-  checking: { kind: "checking" },
   loading: { kind: "loading" },
   denied: { kind: "denied" },
   error: { kind: "error", retry: noop },
@@ -78,8 +77,13 @@ function PlanAdminStory({ locale, narrow = false, scenario }: StoryArgs) {
       path: "/orgs/$orgId/settings/plan",
       component: () => <p>Destino</p>,
     });
+    const player = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/player",
+      component: () => <p>Destino</p>,
+    });
     return createRouter({
-      routeTree: rootRoute.addChildren([page, orgPlan]),
+      routeTree: rootRoute.addChildren([page, orgPlan, player]),
       history: createMemoryHistory({ initialEntries: ["/admin/billing"] }),
     });
   }, [scenario]);
@@ -99,17 +103,8 @@ async function expectLayoutSkeleton(canvasElement: HTMLElement, statusName: stri
   const status = await canvas.findByRole("status");
   await expect(status).toHaveTextContent(statusName);
   await expect(status.closest("[aria-busy='true']")).toBeNull();
-  await expect(canvas.getByRole("heading", { name: "Asignar un plan" })).toBeVisible();
-  await expect(canvas.getByRole("heading", { name: "Solicitudes pendientes" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Organización" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Plan pedido" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Pedida el" })).toBeVisible();
-  await expect(canvas.getByRole("columnheader", { name: "Acción" })).toBeVisible();
-  await expect(canvas.queryByRole("button", { name: "Asignar plan" })).toBeNull();
-  const queueTable = canvasElement.querySelector("[data-slot='table-container']");
-  await expect(queueTable).toHaveAttribute("tabindex", "-1");
-  await userEvent.tab();
-  await expect(queueTable).not.toHaveFocus();
+  await expect(canvas.queryByRole("button", { name: "Asignar por ID" })).toBeNull();
+  await expect(canvas.queryByRole("tab")).toBeNull();
 }
 
 const meta = {
@@ -134,7 +129,12 @@ export const Queue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Liga Norte")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Asignar plan" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Asignar Pro a Liga Norte" }));
+    await userEvent.type(canvas.getByLabelText("Motivo"), "Pago confirmado");
+    await userEvent.click(canvas.getByRole("button", { name: "Revisar cambio" }));
+    await expect(canvas.getByText("Liga Norte · org-1")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Editar" }));
+    await expect(canvas.getByLabelText("Motivo")).toHaveValue("Pago confirmado");
   },
 };
 
@@ -144,14 +144,6 @@ export const QueueEnglish: Story = {
 };
 
 export const Empty: Story = { name: "Sin solicitudes", args: { scenario: "empty" } };
-
-export const Checking: Story = {
-  name: "Comprobando permisos",
-  args: { scenario: "checking" },
-  play: async ({ canvasElement }) => {
-    await expectLayoutSkeleton(canvasElement, "Comprobando permisos…");
-  },
-};
 
 export const Loading: Story = {
   name: "Cargando",
@@ -167,10 +159,25 @@ export const LoadingNarrow: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("status")).toHaveTextContent("Cargando las solicitudes…");
-    await expect(canvas.getByRole("heading", { name: "Asignar un plan" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Solicitudes pendientes" })).toBeVisible();
+    await expect(canvas.queryByRole("tab")).toBeNull();
   },
 };
 
 export const Denied: Story = { name: "Sin permiso", args: { scenario: "denied" } };
 export const LoadError: Story = { name: "Error", args: { scenario: "error" } };
+
+export const Narrow: Story = {
+  name: "Filtro y búsqueda · 390",
+  args: { narrow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const search = await canvas.findByPlaceholderText("Buscar organización");
+    await userEvent.type(search, "sur");
+    await expect(canvas.queryByText("Liga Norte")).toBeNull();
+    await expect(canvas.getByText("Copa Sur FC")).toBeVisible();
+    await userEvent.type(search, "x");
+    await expect(canvas.getByText("Ninguna solicitud coincide con los filtros.")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
+    await expect(canvas.getByText("Liga Norte")).toBeVisible();
+  },
+};

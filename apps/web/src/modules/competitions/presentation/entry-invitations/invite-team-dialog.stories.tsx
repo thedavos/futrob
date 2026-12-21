@@ -10,7 +10,7 @@ import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { INVITE_TEAM_TAB, InviteTeamDialog, type InviteTeamTab } from "./invite-team-dialog.tsx";
 import type { InviteTeamCaptainInput } from "./invite-team-futrob-tab.tsx";
 import type { InvitationLinkState } from "./invite-team-link-tab.tsx";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 
 const COMPETITION = "Liga Interclubes";
 const ORIGIN = "https://futrob.app";
@@ -119,9 +119,9 @@ function InviteTeamStory({
 const meta = {
   decorators: [
     (Story, context) => (
-      <I18nProvider initialLocale={context.parameters.locale === "en" ? "en" : "es"}>
+      <PresentationTestProvider initialLocale={context.parameters.locale === "en" ? "en" : "es"}>
         <Story />
-      </I18nProvider>
+      </PresentationTestProvider>
     ),
   ],
   title: "Product/Organizer/Competition setup/Invite team",
@@ -186,7 +186,7 @@ export const FutrobInvite: Story = {
         message: "¡Hola! Nos gustaría contar con Cóndor FC.",
       }),
     );
-    await expect(await body.findByText(/Invitación enviada a condor10/)).toBeVisible();
+    await waitFor(() => expect(body.getByText(/Invitación enviada a condor10/)).toBeVisible());
     await expect(body.getByText("Ningún jugador seleccionado")).toBeVisible();
   },
 };
@@ -290,7 +290,7 @@ export const LinkShare: Story = {
     const copyButton = body.getByRole("button", { name: "Copiar enlace" });
     await waitFor(() => expect(copyButton).toBeVisible());
     await userEvent.click(copyButton);
-    await waitFor(() => expect(body.getByRole("button", { name: "Copiado" })).toBeVisible());
+    await waitFor(() => expect(body.getByText("Enlace copiado")).toBeVisible());
     await expect(writeText).toHaveBeenCalledWith(
       "https://futrob.app/entry-invitations/link/liga-8K2Mabcd",
     );
@@ -375,6 +375,7 @@ export const English: Story = {
   play: async ({ canvasElement }) => {
     const body = screen(canvasElement);
     const dialog = await body.findByRole("dialog", { name: "Invite team" });
+    await expect(within(dialog).getByText(/Enter at least 3 characters/)).toBeVisible();
     await expect(within(dialog).getByRole("button", { name: "Close" })).toBeVisible();
     await expect(within(dialog).getByRole("tab", { name: "Team on Futrob" })).toBeVisible();
   },

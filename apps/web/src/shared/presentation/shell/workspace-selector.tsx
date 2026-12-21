@@ -1,72 +1,51 @@
 "use client";
 
-import * as stylex from "@stylexjs/stylex";
+import { useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import {
-  applyStyles,
+  AdaptiveDialog,
+  AdaptiveDialogContent,
+  AdaptiveDialogTitle,
+  AdaptiveDialogTrigger,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  TooltipProvider,
+  applyStyles,
+  vis,
 } from "@futrob/ui";
-import { BuildingsIcon, CaretDownIcon, TrophyIcon } from "@phosphor-icons/react";
-import { OrganizationAvatar } from "@/modules/organizations/presentation/organization-avatar.tsx";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
-import type { WorkspaceSelectorModel } from "./workspace-selector-model.ts";
-import {
-  AssociatedClubMenuItem,
-  RoleAwareMenuItem,
-  SectionHeaderAction,
-  SelectorTriggerIcon,
-  selectorTriggerLabel,
-} from "./workspace-selector-items.tsx";
+import { WorkspaceDirectory, type DirectoryProps } from "./workspace-selector-directory.tsx";
+import { SelectorTriggerIcon, selectorTriggerLabel } from "./workspace-selector-items.tsx";
 import { useWorkspaceActions, WorkspaceHostDialogs } from "./use-workspace-actions.tsx";
+import { styles } from "./workspace-selector.styles.ts";
 
-const styles = stylex.create({
-  trigger: {
-    width: "fit-content",
-    maxWidth: "100%",
-    alignSelf: "flex-start",
-    justifyContent: "flex-start",
-    fontWeight: 500,
-  },
-  triggerLabel: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
-    gap: "0.5rem",
-  },
-  truncate: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  caret: {
-    width: "1rem",
-    height: "1rem",
-    flexShrink: 0,
-    transitionProperty: "transform",
-    transitionDuration: "var(--duration-normal)",
-    transitionTimingFunction: "var(--ease-emphasized)",
-  },
-  menu: {
-    minWidth: "14rem",
-    scrollbarWidth: "thin",
-  },
-});
-
-export {
-  AssociatedClubMenuItem,
-  RoleAwareMenuItem,
-  RoleIcon,
-  SectionHeaderAction,
-  SelectorTriggerIcon,
-  selectorTriggerLabel,
-} from "./workspace-selector-items.tsx";
+type SelectorProps = Pick<
+  DirectoryProps,
+  "selection" | "model" | "onSelect" | "onRequestAddClub" | "onPrefetchOption"
+> & {
+  readonly borderless?: boolean;
+  readonly triggerContent?: ReactNode;
+  readonly control?: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void };
+};
+function handleNavigation(event: KeyboardEvent<HTMLElement>) {
+  if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+  const input = event.target instanceof HTMLInputElement;
+  if (input && event.key === "Enter") {
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLButtonElement>("[data-destination]")?.click();
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const options = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-navigable]"));
+  if (!options.length) return;
+  event.preventDefault();
+  const index = options.findIndex((item) => item === event.target);
+  const next =
+    event.key === "ArrowDown"
+      ? (index + 1) % options.length
+      : index <= 0
+        ? options.length - 1
+        : index - 1;
+  options[next]?.focus();
+}
 
 export function WorkspaceSelector({
   selection,
@@ -75,16 +54,14 @@ export function WorkspaceSelector({
   onRequestAddClub,
   onPrefetchOption,
   borderless = false,
-}: {
-  readonly selection: WorkspaceSelection;
-  readonly model: WorkspaceSelectorModel;
-  readonly onSelect: (selection: WorkspaceSelection) => void;
-  readonly onRequestAddClub: () => void;
-  /** Fired on hover or focus of a single workspace option to prefetch only its access. */
-  readonly onPrefetchOption?: (selection: WorkspaceSelection) => void;
-  readonly borderless?: boolean;
-}) {
+  triggerContent,
+  control,
+}: SelectorProps) {
   const { t } = useI18n();
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = control?.open ?? localOpen;
+  const setOpen = control?.onOpenChange ?? setLocalOpen;
+  const panel = useRef<HTMLDivElement>(null);
   const {
     dialog,
     setDialog,
@@ -93,141 +70,111 @@ export function WorkspaceSelector({
     startCreateCompetition,
     startCreateOrganization,
   } = useWorkspaceActions({ onSelect });
-
-  const trigger = applyStyles(styles.trigger);
-  const menu = applyStyles(styles.menu);
-  const selectedClub =
-    selection.kind === WORKSPACE_SELECTION_KIND.personal
-      ? (model.clubs.find((club) => club.externalClubId === selection.externalClubId) ??
-        model.clubs[0])
-      : model.clubs[0];
-  const personalLabel = selectedClub?.name ?? t("shell.workspace.addClub");
-
+  const club =
+    selection.kind === "personal"
+      ? (model.clubs.find((c) => c.externalClubId === selection.externalClubId) ?? model.clubs[0])
+      : undefined;
+  const current = club
+    ? { kind: "personal" as const, externalClubId: club.externalClubId }
+    : selection;
+  const context =
+    selection.kind === "personal"
+      ? club
+        ? t("shell.workspace.eaClub")
+        : t("player.workspace.eyebrow")
+      : selection.kind === "organization"
+        ? t("shell.workspace.organizationFallback")
+        : t("shell.workspace.competitionFallback");
+  const label = selectorTriggerLabel(
+    selection,
+    club?.name ?? t("shell.workspace.addClub"),
+    t("shell.workspace.organizationFallback"),
+    t("shell.workspace.competitionFallback"),
+  );
+  const trigger = applyStyles(styles.trigger, borderless && styles.contextTrigger);
+  function run(action: () => void) {
+    setOpen(false);
+    action();
+  }
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
+      <AdaptiveDialog open={open} onOpenChange={setOpen}>
+        <AdaptiveDialogTrigger
           render={
             <Button
               className={trigger.className}
               dense
-              style={borderless ? { ...trigger.style, paddingInline: "0.625rem" } : trigger.style}
+              style={trigger.style}
               variant={borderless ? "ghost" : "outline"}
             />
           }
         >
-          <span {...applyStyles(styles.triggerLabel)}>
-            <SelectorTriggerIcon
-              clubs={model.clubs}
-              organizations={model.organizations}
-              selection={selection}
-            />
-            <span {...applyStyles(styles.truncate)}>
-              {selectorTriggerLabel(
-                selection,
-                personalLabel,
-                t("shell.workspace.organizationFallback"),
-                t("shell.workspace.competitionFallback"),
-              )}
+          {triggerContent ? (
+            <>
+              <span {...applyStyles(vis.srOnly)}>{t("shell.workspace.switch")} </span>
+              {triggerContent}
+            </>
+          ) : (
+            <span {...applyStyles(styles.triggerLabel)}>
+              <SelectorTriggerIcon
+                prominent={borderless}
+                clubs={model.clubs}
+                organizations={model.organizations}
+                selection={selection}
+              />
+              <span {...applyStyles(styles.copy)}>
+                {borderless && label !== context ? (
+                  <span aria-hidden="true" {...applyStyles(styles.caption, styles.truncate)}>
+                    {context}
+                  </span>
+                ) : null}
+                <span
+                  title={label}
+                  {...applyStyles(styles.truncate, borderless && styles.contextName)}
+                >
+                  {label}
+                </span>
+              </span>
             </span>
-          </span>
+          )}
           <CaretDownIcon aria-hidden="true" {...applyStyles(styles.caret)} data-caret="expand" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className={menu.className} style={menu.style}>
-          <TooltipProvider>
-            <DropdownMenuGroup>
-              <SectionHeaderAction
-                actionLabel={t("shell.workspace.createCompetition")}
-                onAction={() => startCreateCompetition(model.createCompetitionIntent)}
-                title={t("shell.workspace.competitions")}
-              />
-              {model.competitions.length === 0 ? (
-                <DropdownMenuItem disabled>{t("shell.workspace.noCompetitions")}</DropdownMenuItem>
-              ) : (
-                model.competitions.map((competition) => {
-                  const option: WorkspaceSelection = {
-                    kind: WORKSPACE_SELECTION_KIND.competition,
-                    competitionId: competition.competitionId,
-                    organizationId: competition.organizationId,
-                    label: competition.name,
-                  };
-                  return (
-                    <RoleAwareMenuItem
-                      EntityIcon={TrophyIcon}
-                      key={competition.competitionId}
-                      name={competition.name}
-                      onPrefetch={() => onPrefetchOption?.(option)}
-                      onSelect={() => chooseWorkspace(option)}
-                      role={competition.role}
-                    />
-                  );
-                })
-              )}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <SectionHeaderAction
-                actionLabel={t("shell.workspace.addClub")}
-                onAction={onRequestAddClub}
-                title={t("shell.workspace.eaClubs")}
-              />
-              {model.clubs.length === 0 ? (
-                <DropdownMenuItem disabled>{t("shell.workspace.noClubs")}</DropdownMenuItem>
-              ) : (
-                model.clubs.map((club) => (
-                  <AssociatedClubMenuItem
-                    club={club}
-                    key={club.externalClubId}
-                    onSelect={() => chooseClub(club.externalClubId)}
-                    selected={
-                      selection.kind === WORKSPACE_SELECTION_KIND.personal &&
-                      selection.externalClubId === club.externalClubId
-                    }
-                  />
-                ))
-              )}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <SectionHeaderAction
-                actionLabel={t("shell.workspace.createOrganization")}
-                onAction={startCreateOrganization}
-                title={t("shell.workspace.organizations")}
-              />
-              {model.organizations.length === 0 ? (
-                <DropdownMenuItem disabled>{t("shell.workspace.noOrganizations")}</DropdownMenuItem>
-              ) : (
-                model.organizations.map((membership) => {
-                  const option: WorkspaceSelection = {
-                    kind: WORKSPACE_SELECTION_KIND.organization,
-                    organizationId: membership.organizationId,
-                    label: membership.name,
-                  };
-                  return (
-                    <RoleAwareMenuItem
-                      EntityIcon={BuildingsIcon}
-                      key={membership.organizationId}
-                      leading={
-                        <OrganizationAvatar
-                          bare
-                          logo={membership.logo}
-                          name={membership.name}
-                          size="sm"
-                        />
-                      }
-                      name={membership.name}
-                      onPrefetch={() => onPrefetchOption?.(option)}
-                      onSelect={() => chooseWorkspace(option)}
-                      role={membership.role}
-                    />
-                  );
-                })
-              )}
-            </DropdownMenuGroup>
-          </TooltipProvider>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
+        </AdaptiveDialogTrigger>
+        <AdaptiveDialogContent
+          ref={panel}
+          showNestedBackdrop
+          initialFocus={(type) =>
+            type === "touch"
+              ? panel.current
+              : (panel.current?.querySelector("input") ?? panel.current)
+          }
+          className={styles.panel}
+          closeLabel={t("common.close")}
+          onKeyDown={handleNavigation}
+        >
+          <AdaptiveDialogTitle className={vis.srOnly}>
+            {t("shell.workspace.switch")}
+          </AdaptiveDialogTitle>
+          <WorkspaceDirectory
+            model={model}
+            selection={current}
+            label={club || selection.kind !== "personal" ? label : context}
+            context={context}
+            onPrefetchOption={onPrefetchOption}
+            onSelect={(next) =>
+              run(() =>
+                next.kind === "personal" && next.externalClubId
+                  ? chooseClub(next.externalClubId)
+                  : chooseWorkspace(next),
+              )
+            }
+            onRequestAddClub={() => run(onRequestAddClub)}
+            onCreateCompetition={() =>
+              run(() => startCreateCompetition(model.createCompetitionIntent))
+            }
+            onCreateOrganization={() => run(startCreateOrganization)}
+          />
+        </AdaptiveDialogContent>
+      </AdaptiveDialog>
       <WorkspaceHostDialogs dialog={dialog} onClose={() => setDialog({ kind: "closed" })} />
     </>
   );

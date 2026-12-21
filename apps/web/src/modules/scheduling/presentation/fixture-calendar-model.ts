@@ -1,10 +1,16 @@
+import { compareTime } from "@futrob/shared-kernel";
 import type {
   CompetitionFixtureView,
   FixtureEncounterView,
   FixtureRoundName,
   FixtureStageKind,
 } from "./competition-fixture-view.ts";
-import { monthOf, zonedDateKey, type DateKey, type MonthKey } from "./fixture-calendar-dates.ts";
+import {
+  monthOf,
+  zonedDateKey,
+  type DateKey,
+  type MonthKey,
+} from "@/shared/presentation/date-picker/calendar-dates.ts";
 
 /** One Encounter placed on the calendar: its round, stage and local day. */
 export type FixtureCalendarEntry = {
@@ -209,7 +215,7 @@ export type FixtureRoundBoard = {
 };
 
 /**
- * Rounds side by side, one board per stage. A round filter keeps only that round;
+ * Navigation order and date ranges for each stage. A round filter keeps only that round;
  * a Team filter keeps every round so the reader sees where the Team rests.
  */
 export function fixtureRoundBoards(
@@ -241,12 +247,20 @@ export function fixtureRoundBoards(
     .filter((board) => board.columns.length > 0);
 }
 
-/** The round the next date belongs to, to mark it as current on the board. */
-export function currentFixtureRoundId(
+/** Sorted kickoffs are the only signal the fixture has for the next scheduled encounter. */
+export function fixtureFocus(
   entries: readonly FixtureCalendarEntry[],
-  today: DateKey,
-): string | null {
-  return entries.find((entry) => entry.date >= today)?.roundId ?? null;
+  now: Date,
+  day?: DateKey,
+  roundId?: string,
+) {
+  const inRound = roundId ? entries.filter((entry) => entry.roundId === roundId) : [];
+  const candidates = inRound.length ? inRound : entries;
+  return (
+    (day ? candidates.find((entry) => entry.date === day) : undefined) ??
+    candidates.find((entry) => compareTime(new Date(entry.encounter.scheduledStartAt), now) >= 0) ??
+    candidates.at(-1)
+  );
 }
 
 /**

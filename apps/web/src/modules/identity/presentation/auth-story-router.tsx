@@ -68,7 +68,7 @@ export type AuthStoryPath =
   | `/reset-password${string}`
   | `/verify-email${string}`;
 
-function createAuthStoryRouter(initialPath: AuthStoryPath) {
+export function createAuthStoryRouter(initialPath: AuthStoryPath) {
   const rootRoute = createRootRoute({
     component: () => <Outlet />,
   });

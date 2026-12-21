@@ -8,7 +8,7 @@ import {
   dispatchBillingMail,
 } from "@/adapters/billing/payments/communications.ts";
 import { ResendEmailSender } from "@/adapters/notifications/resend-email-sender.ts";
-import type { PaymentSettings, Processor } from "@futrob/billing";
+import type { PaymentProviderPort, PaymentSettings, Processor } from "@futrob/billing";
 import { z } from "zod";
 import { stripe } from "@/adapters/billing/payments/stripe.ts";
 import { paddle } from "@/adapters/billing/payments/paddle.ts";
@@ -52,11 +52,16 @@ export function paymentSettings(
     enabled.add(processor.parse(old.trim()));
   for (const key of enabled) {
     const prefix = key.toUpperCase();
-    const prices = {
+    const plus = env[prefix + "_PRICE_PLAYER_PLUS_MONTHLY"]?.trim();
+    const prices: PaymentProviderPort["prices"] = {
       pro: required(prefix + "_PRICE_PRO_MONTHLY"),
       league: required(prefix + "_PRICE_LEAGUE_MONTHLY"),
     };
-    if (prices.pro === prices.league || Object.values(prices).some((p) => !/^[-\w]+$/.test(p)))
+    if (plus) prices.player_premium = plus;
+    if (
+      new Set(Object.values(prices)).size !== Object.keys(prices).length ||
+      Object.values(prices).some((p) => !/^[-\w]+$/.test(p))
+    )
       throw new Error("Invalid monthly prices for " + key);
     if (key === "stripe")
       providers.stripe = stripe(

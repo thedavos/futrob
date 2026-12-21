@@ -18,7 +18,6 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: {
       default: "transparent",
-      ":focus-visible": colors.ring,
       ':is([aria-invalid="true"])': colors.danger,
       ':is([aria-invalid="true"]):focus-visible': colors.danger,
     },
@@ -28,19 +27,16 @@ const styles = stylex.create({
     fontWeight: "var(--font-weight-semibold)",
     whiteSpace: "nowrap",
     textDecorationLine: "none",
-    transitionProperty: "background-color, border-color, box-shadow, color, scale",
-    transitionDuration: "var(--duration-normal)",
+    transitionProperty: "background-color, border-color, color, scale",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0s" },
     transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    userSelect: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-      ':is([aria-invalid="true"])': "0 0 0 2px color-mix(in oklab, var(--danger) 15%, transparent)",
-      ':is([aria-invalid="true"]):focus-visible':
-        "0 0 0 2px color-mix(in oklab, var(--danger) 25%, transparent)",
+    outlineColor: {
+      default: colors.ring,
+      ':is([aria-invalid="true"])': colors.danger,
     },
+    outlineOffset: 3,
+    outlineStyle: { default: "none", ":focus-visible": "solid" },
+    outlineWidth: 2,
     pointerEvents: {
       default: null,
       ":disabled": "none",
@@ -59,7 +55,6 @@ const styles = stylex.create({
   defaultVariant: {
     borderColor: {
       default: "transparent",
-      ":focus-visible": colors.ring,
       ":disabled": colors.border,
     },
     backgroundColor: {
@@ -75,12 +70,12 @@ const styles = stylex.create({
   },
   outline: {
     borderColor: {
-      default: colors.borderStrong,
-      ":focus-visible": colors.ring,
+      default: "color-mix(in oklab, var(--text-tertiary) 75%, var(--border))",
+      ":hover": colors.borderStrong,
       ":disabled": colors.border,
     },
     backgroundColor: {
-      default: colors.surface,
+      default: "transparent",
       ":hover": colors.muted,
       ":active": colors.mutedActive,
       ':is([aria-expanded="true"])': colors.muted,
@@ -94,14 +89,13 @@ const styles = stylex.create({
   secondary: {
     borderColor: {
       default: "transparent",
-      ":focus-visible": colors.ring,
       ":disabled": colors.border,
     },
     backgroundColor: {
-      default: colors.secondary,
-      ":hover": colors.secondaryHover,
-      ":active": colors.secondaryActive,
-      ':is([aria-expanded="true"])': colors.secondaryHover,
+      default: colors.border,
+      ":hover": "color-mix(in oklab, var(--border) 90%, var(--foreground))",
+      ":active": colors.surfaceRaised,
+      ':is([aria-expanded="true"])': colors.surfaceRaised,
       ":disabled": colors.muted,
     },
     color: {
@@ -118,7 +112,9 @@ const styles = stylex.create({
       ":disabled": "transparent",
     },
     color: {
-      default: colors.foreground,
+      default: colors.mutedForeground,
+      ":hover": colors.foreground,
+      ':is([aria-expanded="true"])': colors.foreground,
       ":disabled": colors.textDisabled,
     },
   },
@@ -135,22 +131,32 @@ const styles = stylex.create({
     },
     borderColor: {
       default: "transparent",
-      ":focus-visible": colors.danger,
       ":disabled": colors.border,
     },
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--danger) 25%, transparent)",
+    outlineColor: colors.danger,
+  },
+  destructiveTrigger: {
+    backgroundColor: {
+      default: "color-mix(in oklab, var(--danger) 7%, transparent)",
+      ":hover": "color-mix(in oklab, var(--danger) 14%, transparent)",
+      ":active": "color-mix(in oklab, var(--danger) 20%, transparent)",
     },
+    color: colors.danger,
+  },
+  busy: {
+    backgroundColor: "color-mix(in oklab, var(--primary) 10%, var(--surface))",
+    borderColor: "transparent",
+    color: colors.primary,
   },
   link: {
     borderColor: "transparent",
     backgroundColor: "transparent",
     color: {
-      default: colors.primary,
+      default: colors.mutedForeground,
+      ":hover": colors.foreground,
       ":disabled": colors.textDisabled,
     },
-    textUnderlineOffset: "4px",
+    textUnderlineOffset: "3px",
     textDecorationLine: {
       default: "none",
       ":hover": "underline",
@@ -169,6 +175,19 @@ const styles = stylex.create({
       ":has([data-icon=inline-start])": "0.75rem",
     },
   },
+  compact: {
+    gap: "0.375rem",
+    borderRadius: "var(--corner-md)",
+    paddingInline: "0.75rem",
+    paddingLeft: "0.75rem",
+    paddingRight: "0.75rem",
+  },
+  inline: {
+    gap: "0.375rem",
+    paddingInline: "0.25rem",
+    paddingLeft: "0.25rem",
+    paddingRight: "0.25rem",
+  },
   sizeIcon: {
     aspectRatio: "1",
     paddingInline: 0,
@@ -176,7 +195,8 @@ const styles = stylex.create({
   pressable: {
     scale: {
       default: 1,
-      ":active": 0.96,
+      ":active": 0.975,
+      [media.reduceMotion]: 1,
     },
   },
   heightDefault: {
@@ -189,17 +209,17 @@ const styles = stylex.create({
   heightDense: {
     minHeight: {
       default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
+      [media.denseTouch]: "var(--control-height-touch)",
     },
   },
   heightDenseIcon: {
     width: {
       default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
+      [media.denseTouch]: "var(--control-height-touch)",
     },
     height: {
       default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
+      [media.denseTouch]: "var(--control-height-touch)",
     },
   },
 });
@@ -235,6 +255,8 @@ type ButtonProps = Omit<ButtonPrimitive.Props, "className"> & {
   size?: ButtonSize;
   /** Compact desktop/operator mode. Touch layouts stay at the accessible 44px target. */
   dense?: boolean;
+  /** Use a quiet red surface when opening a destructive confirmation. */
+  destructiveTrigger?: boolean;
   /** Turn off press feedback for controls that should remain visually anchored. */
   static?: boolean;
 };
@@ -243,6 +265,7 @@ function Button({
   className,
   style,
   dense = false,
+  destructiveTrigger = false,
   nativeButton,
   render,
   variant = "default",
@@ -263,7 +286,10 @@ function Button({
         style,
         styles.base,
         variantStyles[variant],
+        variant === "destructive" && destructiveTrigger && styles.destructiveTrigger,
         size === "icon" ? styles.sizeIcon : styles.sizeDefault,
+        dense && size !== "icon" && styles.compact,
+        variant === "link" && size !== "icon" && styles.inline,
         isStatic ? null : styles.pressable,
         dense
           ? size === "icon"
@@ -273,6 +299,10 @@ function Button({
             ? styles.heightDefaultIcon
             : styles.heightDefault,
         props.disabled ? disabledVariantStyles[variant] : null,
+        props.disabled &&
+          variant === "default" &&
+          (props["aria-busy"] === true || props["aria-busy"] === "true") &&
+          styles.busy,
         stylex.defaultMarker(),
       )}
       {...props}

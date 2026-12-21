@@ -1,5 +1,5 @@
+import type { PaymentStore } from "../../domain/ports/payment-provider.port.ts";
 import {
-  addDays,
   err,
   ok,
   type ActorId,
@@ -12,7 +12,6 @@ import {
 import type {
   ActorSubscription,
   PlanChangeAuditEntry,
-  SubscriptionState,
 } from "../../domain/entities/subscription.ts";
 import { BillingForbidden, InvalidSubscription } from "../../domain/errors/billing.errors.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
@@ -34,6 +33,7 @@ export interface PlayerPlusStore extends SubscriptionRepository {
 }
 
 interface Dependencies {
+  payments?: Pick<PaymentStore, "current">;
   subscriptions: PlayerPlusStore;
   clock: ClockPort;
   ids: IdGeneratorPort;
@@ -124,7 +124,7 @@ export class PlayerPlus {
   async assign(
     operator: ActorId,
     actorId: ActorId,
-    requested: { status: SubscriptionState["status"] },
+    requested: { status: "active" | "past_due" | "canceled" },
     reason: string,
   ) {
     const { subscriptions, clock, ids, audit, transaction } = this.deps;
@@ -134,16 +134,17 @@ export class PlayerPlus {
     return subscriptions.withActorLock(actorId, () =>
       transaction.runInTransaction(async () => {
         if (!(await subscriptions.actorExists(actorId))) return err(this.invalidAccount());
+        if (await this.deps.payments?.current({ type: "actor", actorId }))
+          return err(
+            new InvalidSubscription({
+              code: "billing.invalid_subscription",
+              message: "Manage this subscription through its payment provider",
+            }),
+          );
         const now = clock.now();
         const before = await subscriptions.findForActor(actorId);
         if (!before && requested.status === "canceled") return ok(null);
-        if (
-          before?.state.status === requested.status &&
-          (requested.status !== "trialing" ||
-            (before.state.status === "trialing" &&
-              before.state.trialEndsAt.getTime() > now.getTime()))
-        )
-          return ok(null);
+        if (before?.state.status === requested.status) return ok(null);
         const subscription: ActorSubscription = {
           id: before?.id ?? ids.generate(),
           subject: { type: "actor", actorId },
@@ -155,9 +156,7 @@ export class PlayerPlus {
               ? { status: "past_due", pastDueSince: now }
               : requested.status === "canceled"
                 ? { status: "canceled", canceledAt: now }
-                : requested.status === "trialing"
-                  ? { status: "trialing", trialEndsAt: addDays(now, 14) }
-                  : { status: "active" },
+                : { status: "active" },
         };
         await subscriptions.save(subscription);
         await audit.append({

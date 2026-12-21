@@ -1,34 +1,11 @@
 "use client";
 
-import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Button,
-  EmptyState,
-  EmptyStateActions,
-  EmptyStateCopy,
-  EmptyStateDescription,
-  EmptyStateIcon,
-  Logo,
-  PageHeaderTitle,
-} from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { ArrowRightIcon, HouseIcon } from "@phosphor-icons/react";
+import { Button } from "@futrob/ui";
 import { Link } from "@tanstack/react-router";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-
-const styles = stylex.create({
-  page: {
-    display: "flex",
-    minHeight: "100svh",
-    flexDirection: "column",
-    backgroundColor: colors.background,
-  },
-  logo: {
-    height: "2.5rem",
-    width: "auto",
-  },
-});
+import { RouteScoreboard } from "./route-scoreboard.tsx";
 
 export type NotFoundAudience = "visitor" | "member";
 
@@ -63,23 +40,18 @@ function notFoundExit(audience: NotFoundAudience) {
 export function NotFoundPage({ audience }: { readonly audience: NotFoundAudience }) {
   const { t } = useI18n();
   const exit = notFoundExit(audience);
+  const Icon = audience === "visitor" ? HouseIcon : ArrowRightIcon;
   return (
-    <main {...applyStyles(styles.page)}>
-      <EmptyState fill>
-        <EmptyStateIcon>
-          <Logo {...applyStyles(styles.logo)} />
-        </EmptyStateIcon>
-        <EmptyStateCopy>
-          <PageHeaderTitle>{t("notFound.title")}</PageHeaderTitle>
-          <EmptyStateDescription>{t("notFound.description")}</EmptyStateDescription>
-        </EmptyStateCopy>
-        <EmptyStateActions>
-          <Button render={<Link to={exit.to} />} role="link">
-            {t(exit.actionKey)}
-          </Button>
-        </EmptyStateActions>
-      </EmptyState>
-    </main>
+    <RouteScoreboard
+      signal="notFound"
+      title={t("notFound.title")}
+      description={t("notFound.description")}
+    >
+      <Button nativeButton={false} render={<Link to={exit.to} />} role="link">
+        <Icon aria-hidden size={17} />
+        {t(exit.actionKey)}
+      </Button>
+    </RouteScoreboard>
   );
 }
 

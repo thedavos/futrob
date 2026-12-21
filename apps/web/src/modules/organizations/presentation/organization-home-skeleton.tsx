@@ -1,13 +1,11 @@
 "use client";
 
+import { SectionHeading } from "@/shared/presentation/section-heading.tsx";
+import { PulseIcon } from "@phosphor-icons/react";
 import { useId } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
-  Card,
-  CardContent,
-  CardHeader,
-  Heading,
   Skeleton,
   Table,
   TableBody,
@@ -15,7 +13,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  typography,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { ActivityFeedSkeleton } from "@/modules/notifications/presentation/activity-feed-list.tsx";
@@ -26,6 +23,13 @@ import { organizationHomeLayout as layout } from "./organization-home.styles.ts"
 const COMPETITION_ROWS = Array.from({ length: ORGANIZATION_HOME_LIST_LIMIT }, (_, index) => index);
 
 const bones = stylex.create({
+  tabs: {
+    width: "15rem",
+    maxWidth: "100%",
+    height: "var(--control-height-dense)",
+    marginBottom: "0.5rem",
+  },
+  mobile: { height: "5rem", marginBlock: "0.5rem" },
   viewAll: {
     width: "4.75rem",
     height: "1rem",
@@ -88,15 +92,15 @@ export function OrganizationHomeSectionsSkeleton() {
 
   return (
     <div aria-busy="true" {...applyStyles(layout.stack)}>
-      <Card className={layout.card}>
-        <CardHeader className={layout.header}>
-          <Heading className={typography.title} id={titleId}>
-            {t("org.home.competitions")}
-          </Heading>
-          <Skeleton aria-hidden="true" tabIndex={-1} {...applyStyles(bones.viewAll)} />
-        </CardHeader>
-        <CardContent className={layout.tableContent}>
-          <Table containerLabelledBy={titleId} containerTabIndex={-1}>
+      <section {...applyStyles(layout.card)}>
+        <SectionHeading
+          id={titleId}
+          title={t("org.home.competitions")}
+          end={<Skeleton aria-hidden="true" tabIndex={-1} {...applyStyles(bones.viewAll)} />}
+        />
+        <Skeleton className={bones.tabs} />
+        <div {...applyStyles(layout.desktop)}>
+          <Table dense containerLabelledBy={titleId} containerTabIndex={-1}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("org.home.table.name")}</TableHead>
@@ -137,16 +141,19 @@ export function OrganizationHomeSectionsSkeleton() {
               ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
-      <Card className={layout.card}>
-        <CardHeader className={layout.header}>
-          <Heading className={typography.title}>{t("activity.recent.title")}</Heading>
-        </CardHeader>
-        <CardContent className={layout.activityContent}>
-          <ActivityFeedSkeleton />
-        </CardContent>
-      </Card>
+        </div>
+        <ul {...applyStyles(layout.list)} aria-hidden>
+          {COMPETITION_ROWS.map((index) => (
+            <li key={index}>
+              <Skeleton className={bones.mobile} />
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section {...applyStyles(layout.card)}>
+        <SectionHeading title={t("activity.recent.title")} icon={PulseIcon} />
+        <ActivityFeedSkeleton />
+      </section>
     </div>
   );
 }

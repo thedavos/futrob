@@ -9,8 +9,7 @@ import {
   applyStyles,
   Button,
   Caption,
-  PageHeader,
-  PageHeaderActions,
+  typography,
   PageHeaderDescription,
   PageHeaderTitle,
   Progress,
@@ -22,10 +21,11 @@ import {
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { organizationCompetitionStatusLabel } from "@/modules/organizations/presentation/organization-home-copy.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
+import stadium from "@/assets/landing-stadium-small.webp";
+import { media } from "@futrob/ui/styles/media.stylex";
+import { competitionDraftFormatLabel } from "../competition-draft-meta.ts";
 import { competitionCoverSrc } from "../competition-cover-assets.ts";
 import {
-  competitionFormatLabel,
   competitionPlatformLabel,
   competitionScheduleLabel,
   competitionTeamsLabel,
@@ -41,21 +41,35 @@ const styles = stylex.create({
     height: "100%",
     objectFit: "contain",
   },
-  coverFallback: {
-    color: colors.primary,
+  backdrop: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    objectPosition: "center 45%",
+    zIndex: -2,
   },
-  statusBadge: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "0.375rem",
-    flexShrink: 0,
+  shade: {
+    position: "absolute",
+    inset: 0,
+    zIndex: -1,
+    backgroundImage: {
+      default: "linear-gradient(90deg, #101214fa, #101214cf 60%, #10121460)",
+      [media.sm]: "linear-gradient(90deg, #101214f5, #101214e6 40%, #10121456)",
+    },
   },
-  statusDot: {
-    width: "0.375rem",
-    height: "0.375rem",
-    flexShrink: 0,
-    borderRadius: "var(--corner-full)",
-    backgroundColor: "currentColor",
+  status: { display: "inline-flex", alignItems: "center", gap: "0.375rem", color: colors.primary },
+  title: {
+    margin: 0,
+  },
+  action: {
+    marginTop: "0.5rem",
+    maxWidth: "100%",
+    whiteSpace: "normal",
+    height: "auto",
+    minHeight: { default: "2.75rem", "@media (min-width: 40rem) and (pointer: fine)": "2.25rem" },
+    paddingBlock: "0.5rem",
   },
   progressValue: {
     color: colors.primary,
@@ -77,88 +91,72 @@ export function CompetitionOverviewHeader({
   readonly portalHref: string | null;
 }) {
   const { locale, t } = useI18n();
-  const summaryMeta =
-    competition.status === "ready"
-      ? [
-          competitionFormatLabel(competition.data.format, t),
-          competitionPlatformLabel(competition.data.platform),
-          approvedTeams === null
-            ? null
-            : competitionTeamsLabel(approvedTeams, competition.data.teams.max, t),
-          competitionScheduleLabel(competition.data.schedule, locale, t),
-        ]
-          .filter((part): part is string => part !== null)
-          .join(" · ")
-      : null;
-
-  let identity;
-  switch (competition.status) {
-    case "loading":
-      identity = <OverviewHeaderSkeleton />;
-      break;
-    case "ready":
-      identity = (
-        <div {...applyStyles(overviewLayout.identity)}>
-          <CompetitionCoverMark cover={competition.data.cover} />
-          <div {...applyStyles(overviewLayout.identityCopy)}>
-            <div {...applyStyles(overviewLayout.titleRow)}>
-              <PageHeaderTitle truncate>{competition.data.name}</PageHeaderTitle>
-              <StatusBadge
-                className={styles.statusBadge}
-                domain="competition"
-                label={organizationCompetitionStatusLabel(competition.data.status, t)}
-                status={competition.data.status}
-              />
-            </div>
-            {summaryMeta ? <Caption as="p">{summaryMeta}</Caption> : null}
-          </div>
-        </div>
-      );
-      break;
-    case "error":
-      identity = (
-        <div {...applyStyles(overviewLayout.identityCopy)}>
-          <PageHeaderTitle>{t("shell.nav.competition.overview")}</PageHeaderTitle>
-          <PageHeaderDescription>{t("competition.overview.description")}</PageHeaderDescription>
-        </div>
-      );
-      break;
-    default: {
-      const _exhaustive: never = competition;
-      return _exhaustive;
-    }
-  }
-
+  if (competition.status === "loading") return <OverviewHeaderSkeleton />;
+  if (competition.status === "error")
+    return (
+      <header>
+        <PageHeaderTitle>{t("shell.nav.competition.overview")}</PageHeaderTitle>
+        <PageHeaderDescription>{t("competition.overview.description")}</PageHeaderDescription>
+      </header>
+    );
+  const { name, status, cover } = competition.data;
+  const summaryMeta = [
+    competitionDraftFormatLabel(competition.data.format, t),
+    competitionPlatformLabel(competition.data.platform),
+    approvedTeams === null
+      ? null
+      : competitionTeamsLabel(approvedTeams, competition.data.teams.max, t),
+    competitionScheduleLabel(competition.data.schedule, locale, t),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const params = { orgId: organizationId, competitionId };
   return (
-    <PageHeader className={overviewLayout.header}>
-      {identity}
-      {competition.status === "ready" && competition.data.status === "draft" ? (
-        <PageHeaderActions className={overviewLayout.headerActions}>
+    <header {...applyStyles(overviewLayout.header)}>
+      <img alt="" data-outline="none" src={stadium} {...applyStyles(styles.backdrop)} />
+      <span aria-hidden {...applyStyles(styles.shade)} />
+      <div {...applyStyles(overviewLayout.identityCopy)}>
+        <span {...applyStyles(typography.caption, styles.status)}>
+          <TrophyIcon aria-hidden size={15} />
+          {organizationCompetitionStatusLabel(status, t)}
+        </span>
+        <PageHeaderTitle className={styles.title}>{name}</PageHeaderTitle>
+        <Caption as="p" tone="default">
+          {summaryMeta}
+        </Caption>
+        {status === "draft" ? (
           <Button
-            render={
-              <Link
-                params={{ orgId: organizationId, competitionId }}
-                to="/orgs/$orgId/competitions/$competitionId/setup"
-              />
-            }
+            dense
+            className={styles.action}
+            role="link"
+            render={<Link params={params} to="/orgs/$orgId/competitions/$competitionId/setup" />}
           >
             {t("competition.overview.continueSetup")}
           </Button>
-        </PageHeaderActions>
-      ) : null}
-      {portalHref ? (
-        <PageHeaderActions className={overviewLayout.headerActions}>
+        ) : status === "registration" ? (
           <Button
+            dense
+            className={styles.action}
+            role="link"
+            render={<Link params={params} to="/orgs/$orgId/competitions/$competitionId/teams" />}
+          >
+            {t("competition.overview.reviewEntries")}
+          </Button>
+        ) : portalHref ? (
+          <Button
+            dense
+            className={styles.action}
             render={<a href={portalHref} rel="noopener" target="_blank" />}
             role="link"
             variant="outline"
           >
-            <ArrowSquareOutIcon aria-hidden="true" />
+            <ArrowSquareOutIcon aria-hidden />
             {t("competition.overview.viewPortal")}
           </Button>
-        </PageHeaderActions>
-      ) : null}
-    </PageHeader>
+        ) : null}
+      </div>
+      <CompetitionCoverMark key={competitionCoverSrc(cover)} cover={cover} />
+    </header>
   );
 }
 
@@ -167,7 +165,7 @@ function CompetitionCoverMark({ cover }: { readonly cover: CompetitionCoverDto }
   return (
     <div aria-hidden="true" {...applyStyles(overviewLayout.coverFrame)}>
       {failed ? (
-        <TrophyIcon size={24} {...applyStyles(styles.coverFallback)} />
+        <TrophyIcon size="70%" />
       ) : (
         <img
           alt=""
@@ -206,12 +204,12 @@ export function CompetitionProgressBanner({
       data-slot="competition-overview-progress"
       {...applyStyles(overviewLayout.progressPanel)}
     >
-      <Progress max={100} value={progress.percent}>
+      <Progress className={overviewLayout.progress} max={100} value={progress.percent}>
         <ProgressLabel>{label}</ProgressLabel>
         <ProgressValue className={styles.progressValue}>
           {() => `${progress.percent}%`}
         </ProgressValue>
-        <ProgressTrack>
+        <ProgressTrack className={overviewLayout.progressTrack}>
           <ProgressIndicator />
         </ProgressTrack>
       </Progress>

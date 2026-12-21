@@ -73,3 +73,11 @@ export function auditSearchAtPage(search: AuditSearch, pages: readonly string[])
 export function auditPreviousSkipsPages(search: AuditSearch): boolean {
   return search.trimmed === true && (search.pages?.length ?? 0) === 1;
 }
+
+export const competitionAuditSearchSchema = auditSearchSchema.and(
+  z.object({ view: z.literal("resource").optional().catch(undefined) }),
+);
+
+export const organizationAuditSearchSchema = auditSearchSchema.and(
+  z.object({ view: z.literal("scope").optional().catch(undefined) }),
+);

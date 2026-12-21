@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ProviderMatchDto } from "@futrob/api-contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -38,6 +38,23 @@ afterEach(() => {
 });
 
 describe("ProviderMatchDetailView", () => {
+  it("filters both clubs by category and restores every metric", async () => {
+    const user = userEvent.setup();
+    renderDetail({ kind: "ready", detail: recentProviderMatchDetailFixture() });
+    const duel = within(screen.getByRole("region", { name: "Comparación de equipos" }));
+    expect(duel.getAllByRole("listitem")).toHaveLength(8);
+    for (const [label, metric, count] of [
+      ["Ataque", "Goles", 3],
+      ["Pase", "Pases completados", 2],
+      ["Defensa", "Tarjetas rojas", 3],
+      ["Todo", "Asistencias", 8],
+    ] as const) {
+      await user.click(duel.getByRole("radio", { name: label }));
+      expect(duel.getAllByRole("listitem")).toHaveLength(count);
+      expect(duel.getByText(metric)).toBeTruthy();
+    }
+  });
+
   it("renders the summary comparison, personal performance, and selected-club-first rosters", async () => {
     const user = userEvent.setup();
     const detail = recentProviderMatchDetailFixture({
@@ -76,27 +93,30 @@ describe("ProviderMatchDetailView", () => {
       "Comparación de equipos",
       "Destacados del partido",
     ]);
-    expect(document.querySelector("[data-summary-stats]")).toBeTruthy();
-    expect(document.querySelector("[data-personal-summary] [data-slot='card']")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Tu rendimiento" }).textContent).toContain("Alpha");
+    expect(screen.getByRole("region", { name: "Pases, entradas y tarjetas" })).toBeTruthy();
     expect(document.querySelector("[data-comparison-metric='goals']")?.textContent).toContain("2");
     expect(document.querySelector("[data-highlight='mvp']")?.textContent).toContain("Alpha");
-    const personal = document.querySelector("[data-personal-summary]");
-    expect(personal?.querySelector("[data-metric='goals']")?.textContent).toBe("0");
-    expect(personal?.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
+    const personal = screen.getByRole("region", { name: "Pases, entradas y tarjetas" });
+    expect(
+      screen.getByRole("region", { name: "Tu rendimiento" }).querySelector("[data-metric='goals']")
+        ?.textContent,
+    ).toBe("0");
+    expect(personal.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
       passAccuracyPercent("es", 6, 8),
     );
-    expect(personal?.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe(
+    expect(personal.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe(
       passAccuracyPercent("es", 1, 1),
     );
-    expect(personal?.querySelector("[data-metric='yellowCards']")?.textContent).toBe("0");
-    expect(personal?.querySelector("[data-metric='passesMade']")?.textContent).toBe("6/8");
-    expect(personal?.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("1/1");
-    expect(personal?.textContent).toContain("Precisión de pase");
-    expect(personal?.textContent).toContain("Precisión de entradas");
-    expect(personal?.textContent).toContain("Pases completados");
-    expect(personal?.textContent).toContain("Entradas completadas");
-    expect(personal?.textContent).toContain("Tarjetas amarillas");
-    expect(personal?.textContent).toContain("Alpha");
+    expect(personal.querySelector("[data-metric='yellowCards']")?.textContent).toBe("0");
+    expect(personal.querySelector("[data-metric='passesMade']")?.textContent).toBe("6/8");
+    expect(personal.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("1/1");
+    expect(personal.textContent).toContain("Precisión de pase");
+    expect(personal.textContent).toContain("Precisión de entradas");
+    expect(personal.textContent).toContain("Pases completados");
+    expect(personal.textContent).toContain("Entradas completadas");
+    expect(personal.textContent).toContain("Tarjetas amarillas");
+
     expect(screen.queryByText("Club seleccionado")).toBeNull();
 
     await user.click(screen.getByRole("tab", { name: "Jugadores" }));
@@ -139,6 +159,19 @@ describe("ProviderMatchDetailView", () => {
     ).toHaveLength(7);
   });
 
+  it("expands and collapses an award without leaving the summary", async () => {
+    const user = userEvent.setup();
+    renderDetail({ kind: "ready", detail: highlightPassDetail() });
+    const summary = document.querySelector("summary");
+    if (!summary) throw new Error("Expected a highlight with supporting stats");
+    const details = summary.closest("details");
+    expect(details?.open).toBe(false);
+    await user.click(summary);
+    expect(details?.open).toBe(true);
+    await user.click(summary);
+    expect(details?.open).toBe(false);
+  });
+
   it("shows No jugaste without a personal summary or highlighted roster row", async () => {
     const user = userEvent.setup();
     const detail = recentProviderMatchDetailFixture({
@@ -153,7 +186,7 @@ describe("ProviderMatchDetailView", () => {
     expect(screen.getByText("No jugaste")).toBeTruthy();
     expect(screen.queryByText("Tu rendimiento")).toBeNull();
     expect(document.querySelector("[data-personal-summary]")).toBeNull();
-    expect(document.querySelector("[data-summary-stats]")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Pases, entradas y tarjetas" })).toBeNull();
     expect(screen.getByText("Destacados del partido")).toBeTruthy();
     expect(summaryHeadingOrder()).toEqual(["Comparación de equipos", "Destacados del partido"]);
     expect(document.querySelector("[data-personal-player]")).toBeNull();
@@ -191,7 +224,7 @@ describe("ProviderMatchDetailView", () => {
   });
 
   it.each([
-    [{ kind: "needs_club" } as const, "Añadir club", "/player/ea-clubs"],
+    [{ kind: "needs_club" } as const, "Añadir club", "/player/game-accounts"],
     [{ kind: "needs_game_account" } as const, "Revisar datos de juego", "/player/game-accounts"],
   ])("points the %s state to its setup destination", (state, label, href) => {
     renderDetail(state);
@@ -225,11 +258,7 @@ describe("ProviderMatchDetailView", () => {
     expect(document.querySelector("[data-match-status='finalized']")?.textContent).toBe(
       "Finalizado",
     );
-    expect(
-      document
-        .querySelector("[data-match-status='finalized']")
-        ?.nextElementSibling?.getAttribute("data-match-score"),
-    ).toBe("");
+    expect(document.querySelector("[data-match-score]")).toBeTruthy();
     expect(document.querySelector("[data-match-chevron]")).toBeNull();
   });
 
@@ -296,17 +325,17 @@ describe("ProviderMatchDetailView", () => {
     expect(screen.getByRole("link", { name: "My matches" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Summary" })).toBeTruthy();
     expect(screen.getByText("Your performance")).toBeTruthy();
-    const personal = document.querySelector("[data-personal-summary]");
-    expect(personal?.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
+    const personal = screen.getByRole("region", { name: "Passes, tackles and cards" });
+    expect(personal.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
       passAccuracyPercent("en", 6, 8),
     );
-    expect(personal?.querySelector("[data-metric='passesMade']")?.textContent).toBe("6/8");
-    expect(personal?.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("1/1");
-    expect(personal?.textContent).toContain("Pass accuracy");
-    expect(personal?.textContent).toContain("Tackle accuracy");
-    expect(personal?.textContent).toContain("Passes completed");
-    expect(personal?.textContent).toContain("Tackles completed");
-    expect(personal?.textContent).toContain("Yellow cards");
+    expect(personal.querySelector("[data-metric='passesMade']")?.textContent).toBe("6/8");
+    expect(personal.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("1/1");
+    expect(personal.textContent).toContain("Pass accuracy");
+    expect(personal.textContent).toContain("Tackle accuracy");
+    expect(personal.textContent).toContain("Passes completed");
+    expect(personal.textContent).toContain("Tackles completed");
+    expect(personal.textContent).toContain("Yellow cards");
     await user.click(screen.getByRole("tab", { name: "Players" }));
     expect(screen.getByRole("heading", { name: "Match rosters" })).toBeTruthy();
     expect(screen.getByText("0 registered players")).toBeTruthy();
@@ -353,18 +382,20 @@ describe("ProviderMatchDetailView", () => {
       });
 
       renderDetail({ kind: "ready", detail }, locale);
-      const personal = document.querySelector("[data-personal-summary]");
+      const personal = screen.getByRole("region", {
+        name: /Pases, entradas y tarjetas|Passes, tackles and cards/,
+      });
 
-      expect(personal?.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
+      expect(personal.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
         passAccuracyPercent(locale, 24, 34),
       );
-      expect(personal?.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe(
+      expect(personal.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe(
         passAccuracyPercent(locale, 2, 9),
       );
-      expect(personal?.querySelector("[data-metric='passesMade']")?.textContent).toBe("24/34");
-      expect(personal?.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("2/9");
-      expect(personal?.textContent).toContain(passLabel);
-      expect(personal?.textContent).toContain(tackleLabel);
+      expect(personal.querySelector("[data-metric='passesMade']")?.textContent).toBe("24/34");
+      expect(personal.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("2/9");
+      expect(personal.textContent).toContain(passLabel);
+      expect(personal.textContent).toContain(tackleLabel);
     },
   );
 
@@ -396,29 +427,18 @@ describe("ProviderMatchDetailView", () => {
     });
 
     renderDetail({ kind: "ready", detail });
-    const personal = document.querySelector("[data-personal-summary]");
+    const personal = screen.getByRole("region", { name: "Pases, entradas y tarjetas" });
 
-    expect(personal?.querySelector("[data-metric='passAccuracy']")?.textContent).toBe("Sin datos");
-    expect(personal?.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe(
-      "Sin datos",
-    );
-    expect(personal?.querySelector("[data-metric='passesMade']")?.textContent).toBe("0/0");
-    expect(personal?.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("Sin datos");
-    expect(personal?.textContent).not.toContain("0 %");
-    expect(personal?.textContent).not.toContain("0%");
+    expect(personal.querySelector("[data-metric='passAccuracy']")?.textContent).toBe("Sin datos");
+    expect(personal.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe("Sin datos");
+    expect(personal.querySelector("[data-metric='passesMade']")?.textContent).toBe("0/0");
+    expect(personal.querySelector("[data-metric='tacklesMade']")).toBeNull();
+    expect(personal.textContent).not.toContain("0 %");
+    expect(personal.textContent).not.toContain("0%");
 
-    const metricItems = [
-      ...document.querySelectorAll(
-        "[data-personal-summary] [data-performance-item]:not([data-performance-item='rating'])",
-      ),
-    ];
-    expect(metricItems).toHaveLength(9);
-    for (const item of metricItems) {
-      expect(item.querySelector("[data-slot='badge']")).toBeNull();
-      const stat = item.querySelector("[data-slot='stat']");
-      expect(stat?.children).toHaveLength(2);
-      expect(stat?.children[0]?.getAttribute("data-slot")).toBe("stat-label");
-      expect(stat?.children[1]?.getAttribute("data-slot")).toBe("stat-value");
+    const summary = screen.getByRole("region", { name: "Tu rendimiento" });
+    for (const label of ["Rating", "Goles", "Asistencias", "Tiros"]) {
+      expect(summary.textContent).toContain(label);
     }
   });
 

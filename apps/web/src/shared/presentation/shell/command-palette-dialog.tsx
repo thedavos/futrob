@@ -4,68 +4,29 @@ import { useId, useRef, useState } from "react";
 import {
   AdaptiveDialog,
   AdaptiveDialogBody,
+  AdaptiveDialogClose,
   AdaptiveDialogContent,
   AdaptiveDialogDescription,
   AdaptiveDialogFooter,
   AdaptiveDialogHeader,
   AdaptiveDialogTitle,
   applyStyles,
-  Badge,
   Button,
   Caption,
   Skeleton,
   Text,
-  typography,
   useExternalSync,
   vis,
   type AdaptiveDialogContentProps,
 } from "@futrob/ui";
-import {
-  BuildingsIcon,
-  GameControllerIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
-  TrophyIcon,
-  XIcon,
-} from "@phosphor-icons/react";
+import { MagnifyingGlassIcon, MagnifyingGlassMinusIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { SHELL_NAV_ICONS } from "./nav-icons.ts";
-import type {
-  CommandPaletteIconKind,
-  CommandPaletteItem,
-  CommandPaletteResult,
-} from "./command-palette-model.ts";
+import { ShellPitch } from "./shell-pitch.tsx";
+import { PaletteFilters, PaletteResults, type PaletteFilter } from "./command-palette-results.tsx";
+import type { CommandPaletteItem, CommandPaletteResult } from "./command-palette-model.ts";
 import { styles } from "./command-palette.styles.ts";
 
 export { CommandPaletteTrigger } from "./command-palette-trigger.tsx";
-
-function CommandPaletteIcon({
-  active,
-  icon,
-}: {
-  readonly active: boolean;
-  readonly icon: CommandPaletteIconKind;
-}) {
-  const iconStyles = applyStyles(styles.optionIcon, active && styles.optionIconActive);
-  switch (icon.kind) {
-    case "nav": {
-      const NavIcon = SHELL_NAV_ICONS[icon.icon];
-      return <NavIcon aria-hidden="true" weight="regular" {...iconStyles} />;
-    }
-    case "competition":
-      return <TrophyIcon aria-hidden="true" weight="regular" {...iconStyles} />;
-    case "organization":
-      return <BuildingsIcon aria-hidden="true" weight="regular" {...iconStyles} />;
-    case "club":
-      return <GameControllerIcon aria-hidden="true" weight="regular" {...iconStyles} />;
-    case "action":
-      return <PlusIcon aria-hidden="true" weight="regular" {...iconStyles} />;
-    default: {
-      const _exhaustive: never = icon;
-      return _exhaustive;
-    }
-  }
-}
 
 type ActiveSelection =
   | { readonly kind: "auto" }
@@ -103,15 +64,25 @@ export function CommandPaletteDialog({
   const [prevOpen, setPrevOpen] = useState(open);
   const [prevQuery, setPrevQuery] = useState(query);
 
-  const flatItems = result.flatItems;
+  const [filter, setFilter] = useState<PaletteFilter>("all");
+  const groups = result.groups.filter((group) => filter === "all" || group.category === filter);
+  const flatItems = filter === "all" ? result.flatItems : groups.flatMap((group) => group.items);
+  const filteredEmpty = flatItems.length === 0 && result.flatItems.length > 0;
+
+  function changeFilter(next: PaletteFilter) {
+    setFilter(next);
+    setSelection({ kind: "auto" });
+    inputRef.current?.focus();
+  }
 
   // Reset active selection when the dialog opens/closes or the search query changes;
   // lock onto the first rendered option on initial/query match, and clear active selection
   // (without falling back to another option) if a selected option disappears on refresh.
   if (prevOpen !== open || prevQuery !== query) {
+    if (prevOpen !== open) setFilter("all");
     setPrevOpen(open);
     setPrevQuery(query);
-    setSelection(flatItems[0] ? { kind: "selected", id: flatItems[0].id } : { kind: "auto" });
+    setSelection({ kind: "auto" });
   } else if (selection.kind === "auto" && flatItems[0]) {
     setSelection({ kind: "selected", id: flatItems[0].id });
   } else if (selection.kind === "selected" && !flatItems.some((item) => item.id === selection.id)) {
@@ -135,16 +106,19 @@ export function CommandPaletteDialog({
 
   const showInitialLoading = loading || (result.isLoadingScopes && result.totalAvailable === 0);
   const hasQuery = query.trim().length > 0;
-  const showNoMatches = !showInitialLoading && hasQuery && flatItems.length === 0;
-  const showEmpty = !showInitialLoading && !hasQuery && flatItems.length === 0;
+  const showNoMatches =
+    !showInitialLoading && (hasQuery || filteredEmpty) && flatItems.length === 0;
+  const showEmpty = !showInitialLoading && !hasQuery && result.flatItems.length === 0;
 
   const statusAnnouncement = showInitialLoading
     ? t("shell.commandPalette.loading")
-    : showNoMatches
-      ? t("shell.commandPalette.noMatchesDescription", { query: query.trim() })
-      : showEmpty
-        ? t("shell.commandPalette.emptyTitle")
-        : t("shell.commandPalette.resultsCount", { count: flatItems.length });
+    : filteredEmpty
+      ? t("shell.commandPalette.otherMatches")
+      : showNoMatches
+        ? t("shell.commandPalette.noMatchesDescription", { query: query.trim() })
+        : showEmpty
+          ? t("shell.commandPalette.emptyTitle")
+          : t("shell.commandPalette.resultsCount", { count: flatItems.length });
 
   function handleQueryChange(next: string) {
     setSelection({ kind: "auto" });
@@ -152,7 +126,7 @@ export function CommandPaletteDialog({
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (flatItems.length === 0) return;
+    if (event.nativeEvent.isComposing || flatItems.length === 0) return;
     switch (event.key) {
       case "ArrowDown": {
         event.preventDefault();
@@ -194,16 +168,11 @@ export function CommandPaletteDialog({
     }
   }
 
-  const indexById = new Map<string, number>();
-  flatItems.forEach((item, index) => {
-    indexById.set(item.id, index);
-  });
-
   return (
     <AdaptiveDialog onOpenChange={onOpenChange} open={open}>
       <AdaptiveDialogContent
         className={styles.dialogContent}
-        closeLabel={t("common.close")}
+        hideClose
         finalFocus={finalFocus}
         initialFocus={inputRef}
       >
@@ -215,21 +184,24 @@ export function CommandPaletteDialog({
             {t("shell.commandPalette.description")}
           </AdaptiveDialogDescription>
           <div {...applyStyles(styles.searchRow)}>
-            <MagnifyingGlassIcon
-              aria-hidden="true"
-              weight="regular"
-              {...applyStyles(styles.searchIcon)}
-            />
+            <ShellPitch {...applyStyles(styles.pitch)} />
+            <span {...applyStyles(styles.searchTile)}>
+              <MagnifyingGlassIcon
+                aria-hidden="true"
+                weight="regular"
+                {...applyStyles(styles.searchIcon)}
+              />
+            </span>
             <input
               aria-activedescendant={activeOptionId}
               aria-autocomplete="list"
-              aria-controls={listboxId}
-              aria-expanded={true}
+              aria-controls={flatItems.length ? listboxId : undefined}
+              aria-expanded={flatItems.length > 0}
               aria-label={t("shell.commandPalette.inputLabel")}
               autoComplete="off"
               onChange={(event) => handleQueryChange(event.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={t("shell.commandPalette.placeholder")}
+              placeholder={t("shell.commandPalette.trigger")}
               ref={inputRef}
               role="combobox"
               spellCheck={false}
@@ -248,13 +220,23 @@ export function CommandPaletteDialog({
                 type="button"
                 variant="ghost"
               >
-                <XIcon aria-hidden="true" size={16} weight="regular" />
+                <XCircleIcon aria-hidden="true" size={18} weight="regular" />
               </Button>
             ) : null}
+            <AdaptiveDialogClose aria-label={t("common.close")} {...applyStyles(styles.close)}>
+              <kbd {...applyStyles(styles.shortcutKbd, styles.closeKey)}>Esc</kbd>
+              <span {...applyStyles(styles.closeText)}>{t("common.close")}</span>
+            </AdaptiveDialogClose>
           </div>
+          <PaletteFilters groups={result.groups} filter={filter} onChange={changeFilter} />
         </AdaptiveDialogHeader>
 
-        <AdaptiveDialogBody className={styles.body}>
+        <AdaptiveDialogBody
+          className={styles.body}
+          role="region"
+          aria-label={t("shell.commandPalette.listLabel")}
+          tabIndex={0}
+        >
           <span aria-live="polite" role="status" {...applyStyles(vis.srOnly)}>
             {statusAnnouncement}
           </span>
@@ -275,21 +257,29 @@ export function CommandPaletteDialog({
             </div>
           ) : showNoMatches ? (
             <div {...applyStyles(styles.stateBox)}>
+              <MagnifyingGlassMinusIcon aria-hidden="true" size={26} />
               <Text tone="default" weight="semibold">
-                {t("shell.commandPalette.noMatchesTitle")}
+                {filteredEmpty
+                  ? t("shell.commandPalette.filteredEmptyTitle")
+                  : t("shell.commandPalette.noMatchesTitle")}
               </Text>
               <Caption as="p">
-                {t("shell.commandPalette.noMatchesDescription", { query: query.trim() })}
+                {filteredEmpty
+                  ? t("shell.commandPalette.otherMatches")
+                  : t("shell.commandPalette.noMatchesDescription", { query: query.trim() })}
               </Caption>
               <Button
                 onClick={() => {
-                  handleQueryChange("");
-                  inputRef.current?.focus();
+                  if (!filteredEmpty) handleQueryChange("");
+                  changeFilter("all");
                 }}
                 type="button"
-                variant="outline"
+                dense
+                variant="link"
               >
-                {t("shell.commandPalette.clearSearch")}
+                {filteredEmpty
+                  ? t("shell.commandPalette.showAll")
+                  : t("shell.commandPalette.clearSearch")}
               </Button>
             </div>
           ) : showEmpty ? (
@@ -306,57 +296,15 @@ export function CommandPaletteDialog({
               role="listbox"
               {...applyStyles(styles.listbox)}
             >
-              {result.groups.map((group) => {
-                const groupHeadingId = `${listboxId}-group-${group.id}`;
-                return (
-                  <div
-                    aria-labelledby={groupHeadingId}
-                    key={group.id}
-                    role="group"
-                    {...applyStyles(styles.group)}
-                  >
-                    <div id={groupHeadingId} {...applyStyles(typography.label, styles.groupLabel)}>
-                      {group.label}
-                    </div>
-                    {group.items.map((item) => {
-                      const itemIndex = indexById.get(item.id) ?? -1;
-                      const isActive = itemIndex === effectiveIndex;
-                      return (
-                        <div
-                          aria-selected={isActive}
-                          id={`${listboxId}-${item.id}`}
-                          key={item.id}
-                          onClick={() => onSelectItem(item)}
-                          onMouseEnter={() => {
-                            setSelection({ kind: "selected", id: item.id });
-                          }}
-                          ref={(node) => {
-                            if (node) optionRefs.current.set(item.id, node);
-                            else optionRefs.current.delete(item.id);
-                          }}
-                          role="option"
-                          {...applyStyles(styles.option, isActive && styles.optionActive)}
-                        >
-                          <span {...applyStyles(styles.optionMain)}>
-                            <CommandPaletteIcon active={isActive} icon={item.icon} />
-                            <span {...applyStyles(styles.optionText)}>
-                              <span {...applyStyles(styles.optionLabel)}>{item.label}</span>
-                              {item.subtitle ? (
-                                <Caption as="span" className={styles.optionSubtitle}>
-                                  {item.subtitle}
-                                </Caption>
-                              ) : null}
-                            </span>
-                          </span>
-                          {item.active ? (
-                            <Badge variant="outline">{t("shell.commandPalette.current")}</Badge>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
+              <PaletteResults
+                groups={groups}
+                listboxId={listboxId}
+                showCounts={hasQuery}
+                activeId={activeItem?.id}
+                onHighlight={(id) => setSelection({ kind: "selected", id })}
+                onSelect={onSelectItem}
+                optionRefs={optionRefs}
+              />
               {result.isLoadingScopes ? (
                 <Caption as="p" className={styles.loadingMore}>
                   {t("shell.commandPalette.loadingMore")}
@@ -375,9 +323,10 @@ export function CommandPaletteDialog({
             <kbd {...applyStyles(styles.shortcutKbd)}>↵</kbd>
             <span>{t("shell.commandPalette.hint.select")}</span>
           </Caption>
-          <Caption as="span" className={styles.hintPair}>
-            <kbd {...applyStyles(styles.shortcutKbd)}>Esc</kbd>
-            <span>{t("shell.commandPalette.hint.close")}</span>
+          <Caption as="span" className={styles.count}>
+            {showInitialLoading
+              ? t("shell.commandPalette.loading")
+              : t("shell.commandPalette.resultsCount", { count: flatItems.length })}
           </Caption>
         </AdaptiveDialogFooter>
       </AdaptiveDialogContent>

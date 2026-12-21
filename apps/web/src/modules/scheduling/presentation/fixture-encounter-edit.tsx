@@ -1,7 +1,17 @@
 "use client";
 
-import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
-import { PencilSimpleIcon } from "@phosphor-icons/react";
+import { FixtureEditFields } from "./fixture-edit-fields.tsx";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { fixtureReturnSearch } from "./fixture-calendar-search.ts";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CheckIcon,
+  TrophyIcon,
+  EyeIcon,
+  PencilSimpleIcon,
+} from "@phosphor-icons/react";
 import type { EditFixtureEncounterRequest } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import {
@@ -9,29 +19,23 @@ import {
   AlertDescription,
   applyStyles,
   Button,
-  Caption,
   Dialog,
+  DialogBody,
   DialogClose,
+  vis,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Textarea,
+  DropdownMenu,
+  DropdownMenuActionsTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { fixtureSideLabel } from "./competition-fixture-labels.ts";
+import { editStyles, FixturePair, FixtureEditSummary } from "./fixture-edit-summary.tsx";
+import { fixtureRoundLabel, fixtureSideLabel } from "./competition-fixture-labels.ts";
 import { styles } from "./competition-fixture-page.styles.ts";
 import type { CompetitionFixtureView, FixtureEncounterView } from "./competition-fixture-view.ts";
 import {
@@ -51,6 +55,7 @@ import {
 } from "./swiss-fixture-commands.ts";
 
 type FixtureEditor = {
+  readonly competitionName?: string;
   readonly view: CompetitionFixtureView;
   readonly commands: Pick<FixtureCommands, "editEncounter">;
   readonly onNotice: (notice: FixtureNotice) => void;
@@ -58,7 +63,7 @@ type FixtureEditor = {
 
 const FixtureEditorContext = createContext<FixtureEditor | null>(null);
 
-/** Offers «Editar» beside every Encounter of the calendar below; absent, the calendar only reads. */
+/** Only schedule managers get the encounter actions menu. */
 export function FixtureEditorProvider({
   children,
   editor,
@@ -76,8 +81,12 @@ export function FixtureEditorProvider({
 export function EditableEncounter({
   children,
   encounter,
+  organizationId,
+  competitionId,
 }: {
   readonly children: ReactNode;
+  readonly organizationId: string;
+  readonly competitionId: string;
   readonly encounter: FixtureEncounterView;
 }) {
   const editor = useContext(FixtureEditorContext);
@@ -85,15 +94,21 @@ export function EditableEncounter({
   return (
     <div {...applyStyles(styles.editableRow)}>
       {children}
-      <EncounterEditDialog editor={editor} encounter={encounter} />
+      <EncounterActions
+        editor={editor}
+        encounter={encounter}
+        params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}
+      />
     </div>
   );
 }
 
-function EncounterEditDialog({
+function EncounterActions({
+  params,
   editor,
   encounter,
 }: {
+  readonly params: { orgId: string; competitionId: string; encounterId: string };
   readonly editor: FixtureEditor;
   readonly encounter: FixtureEncounterView;
 }) {
@@ -102,31 +117,53 @@ function EncounterEditDialog({
   const busy = useRef(false);
   const home = fixtureSideLabel(encounter.home, t);
   const away = fixtureSideLabel(encounter.away, t);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <Dialog
-      onOpenChange={(next) => {
-        if (next || !busy.current) setOpen(next);
-      }}
-      open={open}
-    >
-      <DialogTrigger
-        render={<Button aria-label={t("fixture.edit.trigger", { home, away })} variant="ghost" />}
-      >
-        <PencilSimpleIcon aria-hidden="true" />
-        {t("fixture.edit.action")}
-      </DialogTrigger>
-      <DialogContent>
-        {/* The popup unmounts on close, so every open starts clean with its own request id. */}
-        <EncounterEditForm
-          away={away}
-          busy={busy}
-          editor={editor}
-          encounter={encounter}
-          home={home}
-          onClose={() => setOpen(false)}
+    <>
+      <DropdownMenu>
+        <DropdownMenuActionsTrigger
+          label={t("fixture.actions.for", { home, away })}
+          ref={trigger}
         />
-      </DialogContent>
-    </Dialog>
+        <DropdownMenuContent align="end" contextLabel={home + " " + t("encounter.vs") + " " + away}>
+          <DropdownMenuItem
+            render={
+              <Link
+                params={params}
+                from="/orgs/$orgId/competitions/$competitionId/fixture"
+                search={fixtureReturnSearch}
+                to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+              />
+            }
+          >
+            <EyeIcon aria-hidden="true" />
+            {t("fixture.actions.view")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setOpen(true)}>
+            <PencilSimpleIcon aria-hidden="true" />
+            {t("fixture.edit.title")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog
+        onOpenChange={(next) => {
+          if (next || !busy.current) setOpen(next);
+        }}
+        open={open}
+      >
+        <DialogContent finalFocus={trigger} closeLabel={t("common.close")}>
+          {/* The popup unmounts on close, so every open starts clean with its own request id. */}
+          <EncounterEditForm
+            away={away}
+            busy={busy}
+            editor={editor}
+            encounter={encounter}
+            home={home}
+            onClose={() => setOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -140,13 +177,14 @@ function EncounterEditForm({
 }: {
   readonly away: string;
   readonly busy: { current: boolean };
+
   readonly editor: FixtureEditor;
   readonly encounter: FixtureEncounterView;
   readonly home: string;
   readonly onClose: () => void;
 }) {
   const { t } = useI18n();
-  const id = useId();
+
   const { view } = editor;
   // A retry resends exactly what was sent, with its id, so it replays instead of applying twice
   // even once the calendar rereads the saved kickoff. A field changed after a send is a
@@ -157,12 +195,18 @@ function EncounterEditForm({
   const [invalid, setInvalid] = useState<readonly EncounterEditField[]>([]);
   const [failure, setFailure] = useState<SwissCommandRecovery | null>(null);
   const [pending, setPending] = useState(false);
+  const [review, setReview] = useState<EditFixtureEncounterRequest | null>(null);
+  const round = view.stages
+    .flatMap((stage) => stage.rounds)
+    .find((item) => item.encounters.some((row) => row.id === encounter.id));
   const pairing = encounterPairingTeams(view, encounter.id);
   const teamItems = (pairing ?? []).map((team) => ({
     value: team.teamId,
     label: team.name ?? t("fixture.side.unknownTeam"),
   }));
 
+  const selectedHome = teamItems.find((team) => team.value === values.homeTeamId)?.label ?? home;
+  const selectedAway = teamItems.find((team) => team.value === values.awayTeamId)?.label ?? away;
   const field = (name: keyof EncounterEditValues, value: string) => {
     if (sent.current) {
       sent.current = null;
@@ -177,7 +221,7 @@ function EncounterEditForm({
   async function submit() {
     if (busy.current) return;
     setFailure(null);
-    let request = sent.current;
+    let request = review ?? sent.current;
     if (!request) {
       const validation = validateEncounterEdit({
         values,
@@ -193,6 +237,10 @@ function EncounterEditForm({
       request = validation.request;
     }
     setInvalid([]);
+    if (!review) {
+      setReview(request);
+      return;
+    }
     busy.current = true;
     sent.current = request;
     setPending(true);
@@ -215,36 +263,9 @@ function EncounterEditForm({
     }
   }
 
-  const sideSelect = (side: "homeTeamId" | "awayTeamId", label: string) => (
-    <Field disabled={pending} invalid={invalid.includes("pairing")}>
-      <FieldLabel htmlFor={`${id}-${side}`}>{label}</FieldLabel>
-      <Select
-        disabled={pending}
-        items={teamItems}
-        onValueChange={(value) => {
-          if (value !== null) field(side, String(value));
-        }}
-        value={values[side] || null}
-      >
-        <SelectTrigger aria-invalid={invalid.includes("pairing")} id={`${id}-${side}`}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {teamItems.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {side === "awayTeamId" && invalid.includes("pairing") ? (
-        <FieldError match>{t("fixture.edit.pairingInvalid")}</FieldError>
-      ) : null}
-    </Field>
-  );
-
   return (
     <form
+      {...applyStyles(editStyles.form)}
       aria-busy={pending}
       noValidate
       onSubmit={(event) => {
@@ -253,68 +274,88 @@ function EncounterEditForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{t("fixture.edit.title")}</DialogTitle>
-        <DialogDescription>{t("fixture.edit.description", { home, away })}</DialogDescription>
+        <div {...applyStyles(editStyles.meta)}>
+          <TrophyIcon aria-hidden="true" size={16} {...applyStyles(editStyles.icon)} />
+          {[editor.competitionName, round && fixtureRoundLabel(round.name, t)]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+        <DialogTitle aria-live="polite">
+          {review ? t("fixture.edit.review") : t("fixture.edit.title")}
+        </DialogTitle>
+        <DialogDescription className={vis.srOnly}>
+          {t("fixture.edit.description", { home, away })}
+        </DialogDescription>
       </DialogHeader>
-      <div {...applyStyles(styles.dialogFields)}>
-        {failure ? (
-          <Alert variant="destructive">
-            <AlertDescription>{swissRecoveryText(failure, t)}</AlertDescription>
-          </Alert>
-        ) : null}
-        <Field disabled={pending} invalid={invalid.includes("startsAt")}>
-          <FieldLabel htmlFor={`${id}-start`}>{t("fixture.edit.start")}</FieldLabel>
-          <Input
-            aria-describedby={`${id}-start-zone`}
-            aria-invalid={invalid.includes("startsAt")}
-            id={`${id}-start`}
-            onChange={(event) => field("startsAt", event.target.value)}
-            required
-            type="datetime-local"
-            value={values.startsAt}
-          />
-          <FieldDescription id={`${id}-start-zone`}>
-            {t("fixture.timeZone", { zone: view.timeZone })}
-          </FieldDescription>
-          {invalid.includes("startsAt") ? (
-            <FieldError match>{t("fixture.edit.startInvalid")}</FieldError>
+      <DialogBody key={review ? "review" : "edit"}>
+        <div {...applyStyles(editStyles.fields)}>
+          {failure ? (
+            <Alert variant="destructive">
+              <AlertDescription>{swissRecoveryText(failure, t)}</AlertDescription>
+            </Alert>
           ) : null}
-        </Field>
-        {pairing ? (
-          <>
-            {sideSelect("homeTeamId", t("encounter.side.home"))}
-            {sideSelect("awayTeamId", t("encounter.side.away"))}
-          </>
+          {review ? (
+            <>
+              <FixturePair home={selectedHome} away={selectedAway} />
+              <FixtureEditSummary
+                request={review}
+                previousStart={encounter.scheduledStartAt}
+                timeZone={view.timeZone}
+                previousTeams={[home, away].join(" " + t("encounter.vs") + " ")}
+                nextTeams={[selectedHome, selectedAway].join(" " + t("encounter.vs") + " ")}
+              />
+            </>
+          ) : (
+            <FixtureEditFields
+              home={selectedHome}
+              away={selectedAway}
+              field={field}
+              timeZone={view.timeZone}
+              values={values}
+              invalid={invalid}
+              teamItems={pairing ? teamItems : null}
+            />
+          )}
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        {review ? (
+          <Button
+            type="button"
+            disabled={pending}
+            dense
+            variant="ghost"
+            onClick={() => {
+              setReview(null);
+              setFailure(null);
+            }}
+          >
+            <ArrowLeftIcon aria-hidden="true" size={16} />
+            {t("common.edit")}
+          </Button>
         ) : (
-          <Caption as="p">{t("fixture.edit.pairingLocked")}</Caption>
+          <DialogClose disabled={pending} render={<Button dense variant="ghost" />}>
+            {t("common.cancel")}
+          </DialogClose>
         )}
-        <Field disabled={pending} invalid={invalid.includes("reason")}>
-          <FieldLabel htmlFor={`${id}-reason`}>{t("fixture.action.reason")}</FieldLabel>
-          <Textarea
-            aria-invalid={invalid.includes("reason")}
-            id={`${id}-reason`}
-            maxLength={500}
-            onChange={(event) => field("reason", event.target.value)}
-            required
-            rows={3}
-            value={values.reason}
-          />
-          {invalid.includes("reason") ? (
-            <FieldError match>{t("fixture.action.reasonRequired")}</FieldError>
-          ) : null}
-        </Field>
-        {invalid.includes("unchanged") ? (
-          <Caption as="p" role="alert">
-            {t("fixture.edit.unchanged")}
-          </Caption>
-        ) : null}
-      </div>
-      <DialogFooter className={styles.footer}>
-        <DialogClose disabled={pending} render={<Button variant="ghost" />}>
-          {t("common.cancel")}
-        </DialogClose>
-        <Button disabled={pending} type="submit">
-          {t("fixture.edit.confirm")}
+        <Button
+          dense
+          className={editStyles.action}
+          disabled={pending}
+          focusableWhenDisabled
+          type="submit"
+        >
+          {review ? (
+            <>
+              <CheckIcon aria-hidden="true" size={16} />
+              {t("fixture.edit.confirm")}
+            </>
+          ) : (
+            <>
+              {t("fixture.edit.review")}
+              <ArrowRightIcon aria-hidden="true" size={16} />
+            </>
+          )}
         </Button>
       </DialogFooter>
     </form>

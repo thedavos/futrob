@@ -15,14 +15,6 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
 export { eaPlatformLabel, eaSearchPlatforms, MAX_EXTERNAL_CLUB_SEARCH_RESULTS };
 
-export function intentionSteps(t: Translator): readonly StepperStep[] {
-  return [
-    { id: "intention", label: t("onboarding.step.start") },
-    { id: "configure", label: t("onboarding.step.configure") },
-    { id: "review", label: t("onboarding.step.review") },
-  ];
-}
-
 export function stepsForPath(
   t: Translator,
   path: OnboardingPathDto,

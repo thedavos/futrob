@@ -7,6 +7,7 @@ describe("fixtureCalendarSearchSchema", () => {
       view: "month",
       team: "atlas",
       round: "round-3",
+      focusRound: "round-3",
       month: "2026-11",
       day: "2026-11-16",
     };

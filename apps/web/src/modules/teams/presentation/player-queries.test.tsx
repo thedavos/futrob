@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { PropsWithChildren } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -78,6 +78,55 @@ describe("useAssociateMyExternalClubMutation", () => {
     expect(queryClient.getQueryData(queryKeys.players.me())).toEqual(existingProfile);
   });
 
+  it("surfaces an offline failure instead of queuing a club for later", async () => {
+    const error = new TypeError("Failed to fetch");
+    vi.spyOn(teamsBrowserClient, "associateMyExternalClub").mockRejectedValue(error);
+    const queryClient = createClient();
+    queryClient.setQueryData(queryKeys.players.me(), existingProfile);
+    const { result } = renderHook(() => useAssociateMyExternalClubMutation(), {
+      wrapper: wrapperFor(queryClient),
+    });
+
+    const wasOnline = onlineManager.isOnline();
+    onlineManager.setOnline(false);
+    try {
+      act(() => result.current.mutate(newClubInput));
+      await waitFor(() => expect(result.current.isError || result.current.isPaused).toBe(true));
+      expect(result.current.error).toBe(error);
+      expect(queryClient.getQueryData(queryKeys.players.me())).toEqual(existingProfile);
+    } finally {
+      onlineManager.setOnline(wasOnline);
+    }
+  });
+
+  it("refreshes an existing club in place so the default active club stays first", async () => {
+    const active = existingProfile.externalClubs[0]!;
+    const other = { ...active, externalClubId: "22110", externalClubName: "Cuervos FC1" };
+    const updated = { ...active, externalClubName: "Fera Night Owls" };
+    vi.spyOn(teamsBrowserClient, "associateMyExternalClub").mockResolvedValue({
+      profile: existingProfile.profile!,
+      externalClub: updated,
+    });
+    const queryClient = createClient();
+    queryClient.setQueryData(queryKeys.players.me(), {
+      ...existingProfile,
+      externalClubs: [active, other],
+    });
+    const { result } = renderHook(() => useAssociateMyExternalClubMutation(), {
+      wrapper: wrapperFor(queryClient),
+    });
+    await act(() =>
+      result.current.mutateAsync({
+        ...newClubInput,
+        externalClubId: updated.externalClubId,
+        name: updated.externalClubName,
+      }),
+    );
+    expect(
+      queryClient.getQueryData<GetMyPlayerProfileResponse>(queryKeys.players.me())?.externalClubs,
+    ).toEqual([updated, other]);
+  });
+
   it("writes the server association into the profile cache", async () => {
     const associate = vi.spyOn(teamsBrowserClient, "associateMyExternalClub").mockResolvedValue({
       profile: { id: "profile-1", createdAt: "2026-08-01T00:00:00.000Z" },
@@ -112,7 +161,8 @@ describe("useAssociateMyExternalClubMutation", () => {
 
 describe("PlayerGameAccountsPage retry recovery", () => {
   it("shows RetryAlert on load failure without empty setup and recovers on retry", async () => {
-    vi.spyOn(teamsBrowserClient, "getMyProfile")
+    const profile = vi
+      .spyOn(teamsBrowserClient, "getMyProfile")
       .mockRejectedValueOnce(futrobApiError(500, "api.internal_error"))
       .mockResolvedValue({
         ...existingProfile,
@@ -159,12 +209,24 @@ describe("PlayerGameAccountsPage retry recovery", () => {
     );
 
     expect(await screen.findByText("No se pudieron cargar tus datos de juego.")).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Registra tu identificador de EA" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
 
     expect(await screen.findByText("davos282")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+    profile.mockRejectedValueOnce(futrobApiError(500, "api.internal_error"));
+    fireEvent.click(screen.getByRole("button", { name: "Actualizar datos" }));
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeVisible();
+    expect(screen.getByText("davos282")).toBeVisible();
+    profile.mockRejectedValueOnce(futrobApiError(403, "authorization.forbidden"));
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("No tienes acceso a esta página")).toBeVisible();
+    expect(screen.queryByText("davos282")).toBeNull();
+    expect(screen.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute(
+      "href",
+      "/player",
+    );
   });
 });
 

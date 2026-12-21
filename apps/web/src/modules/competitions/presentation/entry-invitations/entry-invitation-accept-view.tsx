@@ -1,36 +1,45 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import * as stylex from "@stylexjs/stylex";
 import type { EntryInvitationPreviewDto, GamePlatformDto } from "@futrob/api-contracts";
 import {
   Alert,
   AlertDescription,
   applyStyles,
   Button,
-  Card,
-  CardContent,
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
   ChoiceGroup,
   ChoiceGroupIndicator,
   ChoiceGroupItem,
   Field,
-  FieldDescription,
   FieldLabel,
   Input,
-  Skeleton,
   typography,
 } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { TeamShield } from "@/shared/presentation/competition-team-shield.tsx";
+import {
+  ArrowRightIcon,
+  EnvelopeSimpleIcon,
+  PencilSimpleIcon,
+  ShieldStarIcon,
+} from "@phosphor-icons/react";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import {
   entryInvitationErrorText,
   type EntryInvitationErrorCopy,
 } from "./entry-invitation-copy.ts";
 import { EntryInvitationLoadError } from "./entry-invitation-load-error.tsx";
-import { InvitedCompetitionHeader } from "./invited-competition-header.tsx";
+import { EntryInvitationCard, EntryInvitationLoading } from "./entry-invitation-card.tsx";
+import { styles } from "./entry-invitation.styles.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   EntryInvitationUnavailable,
@@ -45,77 +54,6 @@ export type EntryInvitationPreviewState =
 const TEAM_NAME_MAX_LENGTH = 120;
 /** `ChoiceGroup` value for typing a name instead of using a declared club. */
 const OTHER_NAME = "__other__";
-
-const styles = stylex.create({
-  body: {
-    display: "grid",
-    gap: "1.5rem",
-    padding: {
-      default: "1.25rem",
-      [media.sm]: "2rem",
-    },
-  },
-  muted: {
-    margin: 0,
-    color: colors.mutedForeground,
-  },
-  quote: {
-    margin: 0,
-    borderInlineStartWidth: 2,
-    borderInlineStartStyle: "solid",
-    borderInlineStartColor: colors.borderSubtle,
-    paddingInlineStart: "0.75rem",
-    color: colors.foreground,
-  },
-  form: {
-    display: "grid",
-    gap: "1rem",
-  },
-  actions: {
-    display: "flex",
-    flexDirection: {
-      default: "column",
-      [media.sm]: "row",
-    },
-    gap: "0.5rem",
-  },
-  fieldset: {
-    display: "grid",
-    gap: "0.75rem",
-    margin: 0,
-    borderWidth: 0,
-    padding: 0,
-  },
-  // A `<legend>` is not a grid item, so the fieldset gap never reaches it.
-  legend: {
-    marginBottom: "0.75rem",
-  },
-  clubs: {
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-    },
-  },
-  clubIndicator: {
-    position: "absolute",
-    left: "0.75rem",
-    right: "auto",
-    top: "50%",
-    marginTop: "-0.625rem",
-    width: "1.25rem",
-    height: "1.25rem",
-  },
-  clubPill: {
-    justifyContent: "center",
-    textAlign: "center",
-  },
-  skeletonLine: {
-    height: "1.5rem",
-  },
-  skeletonBlock: {
-    height: "var(--control-height)",
-  },
-});
 
 /**
  * What an invited player sees: the competition, the organizer's message and the name of
@@ -141,22 +79,14 @@ export function EntryInvitationAcceptView({
   const { t } = useI18n();
   switch (state.kind) {
     case "loading":
-      return (
-        <Card aria-busy="true" aria-label={t("competitions.entryInvitation.loading")}>
-          <CardContent className={styles.body}>
-            <Skeleton {...applyStyles(styles.skeletonLine)} />
-            <Skeleton {...applyStyles(styles.skeletonBlock)} />
-            <Skeleton {...applyStyles(styles.skeletonBlock)} />
-          </CardContent>
-        </Card>
-      );
+      return <EntryInvitationLoading />;
     case "error": {
       const reason = entryInvitationUnavailableReason(state.error?.code ?? null);
       if (reason) {
         return (
           <EntryInvitationUnavailable
             action={
-              <Button render={<Link to="/player" />} role="link" variant="outline">
+              <Button dense render={<Link to="/player" />} role="link" variant="outline">
                 {t("competitions.entryInvitation.goToPlayer")}
               </Button>
             }
@@ -169,6 +99,7 @@ export function EntryInvitationAcceptView({
     case "ready":
       return (
         <ReadyInvitation
+          key={state.preview.invitation.id}
           onAccept={onAccept}
           onDecline={state.preview.invitation.channel === "directed" ? onDecline : undefined}
           onOpenCompetition={onOpenCompetition}
@@ -197,7 +128,9 @@ function ReadyInvitation({
   readonly onOpenCompetition: (competitionId: string) => void;
 }) {
   const { t } = useI18n();
-  const ids = { legend: useId(), name: useId(), hint: useId() };
+  const ids = { legend: useId(), name: useId(), hint: useId(), error: useId() };
+  const nameInput = useRef<HTMLInputElement>(null);
+  const firstClub = useRef<HTMLElement>(null);
   const { competition, invitation, existing } = preview;
   const clubs = preview.suggestedTeamNames;
   // With several declared clubs the player picks one (or another name); none is preselected.
@@ -209,6 +142,9 @@ function ReadyInvitation({
   const [pending, setPending] = useState<"accept" | "decline" | null>(null);
   const [error, setError] = useState<EntryInvitationErrorCopy | null>(null);
   const [declined, setDeclined] = useState(false);
+
+  const invalidChoice = error?.kind === "message" && !typing;
+  const invalidName = error?.kind === "message" && typing;
 
   async function run(kind: "accept" | "decline", action: () => Promise<void>) {
     setPending(kind);
@@ -231,6 +167,7 @@ function ReadyInvitation({
     event.preventDefault();
     const name = teamName.trim();
     if (!name) {
+      (typing ? nameInput : firstClub).current?.focus();
       setError({
         kind: "message",
         key:
@@ -248,14 +185,13 @@ function ReadyInvitation({
     body = (
       <>
         <Alert variant="success">
-          <CheckCircleIcon aria-hidden="true" />
           <AlertDescription>
             {t("competitions.entryInvitation.accept.alreadyEntered", { name: existing.teamName })}
           </AlertDescription>
         </Alert>
         <div {...applyStyles(styles.actions)}>
-          <Button onClick={() => onOpenCompetition(competition.id)} type="button">
-            {t("competitions.entryInvitation.goToCompetition")}
+          <Button dense onClick={() => onOpenCompetition(competition.id)} type="button">
+            {t("competitions.entryInvitation.goToTeam")}
           </Button>
         </div>
       </>
@@ -268,14 +204,26 @@ function ReadyInvitation({
     );
   } else {
     body = (
-      <form noValidate onSubmit={submit} {...applyStyles(styles.form)}>
-        {choosing ? (
+      <form noValidate onSubmit={submit} {...applyStyles(styles.stack, styles.form)}>
+        <div {...applyStyles(styles.stack)}>
+          <h2 {...applyStyles(typography.title)}>
+            {t("competitions.entryInvitation.accept.title")}
+          </h2>
+          <p id={ids.hint} {...applyStyles(typography.body, styles.muted)}>
+            {choosing
+              ? t("competitions.entryInvitation.accept.clubHint")
+              : t("competitions.entryInvitation.accept.captainHint")}
+          </p>
+        </div>
+        {choosing && (
           <fieldset aria-describedby={ids.hint} {...applyStyles(styles.fieldset)}>
             <legend id={ids.legend} {...applyStyles(typography.label, styles.legend)}>
               {t("competitions.entryInvitation.accept.teamName")}
             </legend>
             <ChoiceGroup
-              aria-invalid={error !== null && choice === null ? true : undefined}
+              disabled={pending !== null}
+              aria-invalid={invalidChoice || undefined}
+              aria-describedby={invalidChoice ? ids.error : undefined}
               aria-labelledby={ids.legend}
               className={styles.clubs}
               onValueChange={(next: string) => {
@@ -284,68 +232,70 @@ function ReadyInvitation({
               }}
               value={choice ?? ""}
             >
-              {[...clubs, OTHER_NAME].map((value) => (
+              {[...clubs, OTHER_NAME].map((value, index) => (
                 <ChoiceGroupItem
+                  ref={index === 0 ? firstClub : undefined}
                   appearance="pill"
-                  className={styles.clubPill}
+                  className={styles.option}
                   key={value}
                   value={value}
                 >
-                  <ChoiceGroupIndicator {...applyStyles(styles.clubIndicator)} />
-                  {value === OTHER_NAME
-                    ? t("competitions.entryInvitation.accept.otherName")
-                    : value}
+                  <span {...applyStyles(styles.emblem)}>
+                    {value === OTHER_NAME ? (
+                      <PencilSimpleIcon size={18} aria-hidden />
+                    ) : (
+                      <TeamShield name={value} />
+                    )}
+                  </span>
+                  <span {...applyStyles(typography.label)}>
+                    {value === OTHER_NAME
+                      ? t("competitions.entryInvitation.accept.otherName")
+                      : value}
+                  </span>
+                  <span aria-hidden {...applyStyles(styles.circle)}>
+                    <ChoiceGroupIndicator className={styles.indicator} />
+                  </span>
                 </ChoiceGroupItem>
               ))}
             </ChoiceGroup>
-            {typing ? (
-              <Field>
-                <FieldLabel htmlFor={ids.name}>
-                  {t("competitions.entryInvitation.accept.otherName")}
-                </FieldLabel>
-                <Input
-                  aria-invalid={error !== null && !teamName.trim() ? true : undefined}
-                  autoComplete="off"
-                  id={ids.name}
-                  maxLength={TEAM_NAME_MAX_LENGTH}
-                  onChange={(event) => setCustomName(event.target.value)}
-                  required
-                  value={customName}
-                />
-              </Field>
-            ) : null}
-            <p id={ids.hint} {...applyStyles(typography.caption, styles.muted)}>
-              {t("competitions.entryInvitation.accept.clubHint")}
-            </p>
           </fieldset>
-        ) : (
+        )}
+        {typing && (
           <Field>
-            <FieldLabel htmlFor={ids.name}>
-              {t("competitions.entryInvitation.accept.teamName")}
+            <FieldLabel>
+              {t(
+                choosing
+                  ? "competitions.entryInvitation.accept.otherName"
+                  : "competitions.entryInvitation.accept.teamName",
+              )}
             </FieldLabel>
             <Input
-              aria-describedby={ids.hint}
-              aria-invalid={error !== null && !teamName.trim() ? true : undefined}
+              ref={nameInput}
+              aria-describedby={invalidName ? `${ids.error} ${ids.hint}` : ids.hint}
+              aria-invalid={invalidName || undefined}
               autoComplete="off"
+              disabled={pending !== null}
               id={ids.name}
               maxLength={TEAM_NAME_MAX_LENGTH}
-              onChange={(event) => setCustomName(event.target.value)}
+              onChange={(event) => {
+                setCustomName(event.target.value);
+                setError(null);
+              }}
               required
               value={customName}
             />
-            <FieldDescription id={ids.hint}>
-              {t("competitions.entryInvitation.accept.captainHint")}
-            </FieldDescription>
           </Field>
         )}
+        <TeamPreview name={teamName.trim()} />
         {error ? (
           <Alert variant="destructive">
-            <WarningCircleIcon aria-hidden="true" />
-            <AlertDescription>{entryInvitationErrorText(t, error)}</AlertDescription>
+            <AlertDescription id={ids.error}>{entryInvitationErrorText(t, error)}</AlertDescription>
           </Alert>
         ) : null}
         <div {...applyStyles(styles.actions)}>
           <Button
+            dense
+            className={styles.accept}
             aria-busy={pending === "accept" || undefined}
             disabled={pending !== null}
             type="submit"
@@ -355,17 +305,14 @@ function ReadyInvitation({
                 ? "competitions.entryInvitation.accept.submitting"
                 : "competitions.entryInvitation.accept.submit",
             )}
+            <ArrowRightIcon aria-hidden size={16} />
           </Button>
           {onDecline ? (
-            <Button
-              aria-busy={pending === "decline" || undefined}
+            <DeclineInvitation
               disabled={pending !== null}
-              onClick={() => void run("decline", onDecline)}
-              type="button"
-              variant="outline"
-            >
-              {t("competitions.entryInvitation.accept.decline")}
-            </Button>
+              pending={pending === "decline"}
+              onConfirm={() => void run("decline", onDecline)}
+            />
           ) : null}
         </div>
       </form>
@@ -373,16 +320,75 @@ function ReadyInvitation({
   }
 
   return (
-    <Card>
-      <CardContent className={styles.body}>
-        <InvitedCompetitionHeader competition={competition} platformLabel={platformLabel} />
-        {invitation.message ? (
-          <blockquote {...applyStyles(typography.body, styles.quote)}>
-            {invitation.message}
-          </blockquote>
-        ) : null}
-        {body}
-      </CardContent>
-    </Card>
+    <EntryInvitationCard
+      competition={competition}
+      platformLabel={platformLabel}
+      invitation={existing || declined ? undefined : invitation}
+    >
+      {body}
+    </EntryInvitationCard>
+  );
+}
+
+function TeamPreview({ name }: { readonly name: string }) {
+  const { t } = useI18n();
+  return (
+    <div {...applyStyles(styles.preview)}>
+      <span {...applyStyles(styles.emblem)}>
+        {name ? <TeamShield name={name} /> : <ShieldStarIcon size={26} aria-hidden />}
+      </span>
+      <div>
+        <p {...applyStyles(typography.caption, styles.muted)}>
+          {t("competitions.entryInvitation.accept.preview")}
+        </p>
+        <output {...applyStyles(typography.label)} aria-live="polite">
+          {name || t("competitions.entryInvitation.accept.unnamed")}
+        </output>
+      </div>
+      <div {...applyStyles(styles.role)}>
+        <p {...applyStyles(typography.caption, styles.muted)}>{t("captain.team.role")}</p>
+        <p {...applyStyles(typography.label)}>{t("roster.role.captain")}</p>
+      </div>
+    </div>
+  );
+}
+
+function DeclineInvitation({
+  disabled,
+  pending,
+  onConfirm,
+}: {
+  readonly disabled: boolean;
+  readonly pending: boolean;
+  readonly onConfirm: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger
+        disabled={disabled}
+        render={<Button dense aria-busy={pending || undefined} variant="ghost" type="button" />}
+      >
+        {t("competitions.entryInvitation.accept.decline")}
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader icon={<EnvelopeSimpleIcon size={21} />} tone="danger">
+          <AlertDialogTitle>
+            {t("competitions.entryInvitation.accept.declineTitle")}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("competitions.entryInvitation.accept.declineDescription")}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel render={<Button dense variant="ghost" />}>
+            {t("common.cancel")}
+          </AlertDialogCancel>
+          <AlertDialogAction render={<Button dense variant="destructive" />} onClick={onConfirm}>
+            {t("competitions.entryInvitation.accept.confirmDecline")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

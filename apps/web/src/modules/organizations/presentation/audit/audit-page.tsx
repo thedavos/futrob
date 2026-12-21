@@ -1,27 +1,16 @@
 "use client";
 
+import { PageNavigation } from "@/shared/presentation/pagination/page-navigation.tsx";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+
 import type { ListOrganizationAuditResponse } from "@futrob/api-contracts";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
-import {
-  applyStyles,
-  Button,
-  Caption,
-  EmptyState,
-  EmptyStateActions,
-  EmptyStateCopy,
-  EmptyStateDescription,
-  EmptyStateIcon,
-  EmptyStateTitle,
-} from "@futrob/ui";
-import accessUrl from "@/assets/illustration-permissions.webp";
-import rulesUrl from "@/assets/illustration-rules.webp";
+import { applyStyles } from "@futrob/ui";
+import { AuditFeedback, AuditEmpty } from "./audit-states.tsx";
 import { useOrganizationCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
-import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+
 import { useCan } from "@/shared/presentation/permissions/use-can.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -33,7 +22,7 @@ import {
   type AuditFilterOption,
   type AuditFilters,
 } from "./audit-filters.tsx";
-import { AuditLoadingSkeleton } from "./audit-loading.tsx";
+import { AuditFrame, AuditLoading } from "./audit-frame.tsx";
 import {
   auditCursors,
   auditFiltersFromSearch,
@@ -48,7 +37,14 @@ import {
   isAuditRefusal,
   useOrganizationAuditQuery,
 } from "./audit-queries.ts";
-import { AuditTable } from "./audit-table.tsx";
+import {
+  auditResourceKey,
+  groupAuditEntries,
+  groupAuditScopes,
+  auditScopeKey,
+} from "./competition-audit-model.ts";
+import { AuditResources, AuditTimeline } from "./competition-audit.tsx";
+import { AuditScopes } from "./audit-scopes.tsx";
 import { styles } from "./audit.styles.ts";
 
 export type AuditPageState =
@@ -65,6 +61,12 @@ export type AuditPageState =
       readonly refreshError?: () => void;
     };
 
+type AuditPresentation = {
+  readonly name?: string;
+  readonly grouped: boolean;
+  readonly onGroupChange: (grouped: boolean) => void;
+};
+
 type Scope = { readonly organizationId: string; readonly competitionId?: string };
 
 /** Filters reset scroll-free in place; a new page starts at the top. */
@@ -73,8 +75,10 @@ export type AuditSearchChange = "filters" | "page";
 export function AuditPageRoute({
   search,
   onSearchChange,
+  presentation,
   ...scope
 }: Scope & {
+  readonly presentation: AuditPresentation;
   /** Validated by the route (`auditSearchSchema`); the URL is the only filter state. */
   readonly search: AuditSearch;
   readonly onSearchChange: (next: AuditSearch, change: AuditSearchChange) => void;
@@ -151,6 +155,7 @@ export function AuditPageRoute({
   return (
     <AuditPageView
       {...scope}
+      presentation={presentation}
       actorOptions={actorOptions}
       competitionOptions={competitionOptions}
       state={state}
@@ -179,8 +184,10 @@ export function AuditPageView({
   canPrevious,
   page,
   previousToFirst = false,
+  presentation,
   now = new Date(),
 }: Scope & {
+  readonly presentation: AuditPresentation;
   readonly state: AuditPageState;
   readonly filters: AuditFilters;
   readonly actorOptions?: readonly AuditFilterOption[];
@@ -203,197 +210,160 @@ export function AuditPageView({
     null,
   );
   const filtered = hasAuditFilters(filters, competitionId);
-  const entries = state.kind === "ready" ? state.data.entries : [];
+  const [expanded, setExpanded] = useState<string | null>();
+  const { grouped } = presentation;
+  const [collapsed, setCollapsed] = useState<readonly string[]>([]);
+  const competitionNames = new Map(competitionOptions.map((option) => [option.id, option.label]));
+  const scopeName = (entry: ListOrganizationAuditResponse["entries"][number]) =>
+    entry.competitionId
+      ? (competitionNames.get(entry.competitionId) ?? t("audit.detail.unnamedCompetition"))
+      : t("audit.objectType.organization");
+  const pageEntries = state.kind === "ready" ? state.data.entries : [];
+  const groups = !grouped
+    ? []
+    : competitionId
+      ? groupAuditEntries(pageEntries, auditResourceKey)
+      : groupAuditScopes(pageEntries);
+  const entries = grouped ? groups.flatMap((group) => group.events) : pageEntries;
   const loading = state.kind === "loading";
   const detailIndex = detail ? entries.findIndex((entry) => entry.id === detail.id) : -1;
   const detailEntry = detailIndex >= 0 ? entries[detailIndex]! : null;
-  const showEntry = (index: number) => setDetail({ id: entries[index]!.id, open: true });
+  const showEntry = (index: number) => {
+    const entry = entries[index]!;
+    if (grouped && competitionId) setExpanded(auditResourceKey(entry));
+    if (grouped && !competitionId)
+      setCollapsed((keys) => keys.filter((key) => key !== auditScopeKey(entry)));
+    setDetail({ id: entry.id, open: true });
+  };
+  const selectEntry = (entry: ListOrganizationAuditResponse["entries"][number]) =>
+    setDetail({ id: entry.id, open: true });
   const competitionName = detailEntry?.competitionId
-    ? competitionOptions.find((option) => option.id === detailEntry.competitionId)?.label
+    ? competitionNames.get(detailEntry.competitionId)
     : undefined;
 
-  return (
-    <PageScaffold
-      breadcrumb={
-        // An actor without the audit permission gets the safe exit, not a trail into settings.
-        competitionId || state.kind === "denied"
-          ? undefined
-          : [
-              {
-                label: t("pages.organization.settings.title"),
-                link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId/settings" />,
-              },
-              { label: t("pages.organization.audit.title") },
-            ]
-      }
-      loading={loading ? t("audit.loading") : null}
-      page={competitionId ? "competition.audit" : "organization.audit"}
-      width="wide"
-    >
-      <div {...applyStyles(styles.body)}>
-        {state.kind !== "denied" ? (
-          <AuditFilterForm
-            actorOptions={actorOptions}
-            competitionId={competitionId}
-            competitionOptions={competitionOptions}
-            entries={entries}
-            filters={filters}
-            onApply={onFilter}
-          />
-        ) : null}
-        {loading ? <AuditLoadingSkeleton /> : null}
-        {state.kind === "error" ? (
-          <RetryAlert message={t("audit.loadError")} retry={state.retry} t={t} />
-        ) : null}
-        {state.kind === "pageExpired" ? (
-          <RetryAlert
-            actionLabel={t("audit.firstPage")}
-            message={t("audit.pageExpired.message")}
-            retry={state.firstPage}
-            t={t}
-            variant="warning"
-          />
-        ) : null}
-        {state.kind === "denied" ? (
-          <AccessDeniedState
-            description={t("audit.denied.description")}
-            exit={
-              competitionId
-                ? {
-                    label: t("audit.denied.backToCompetition"),
-                    link: (
-                      <Link
-                        params={{ orgId: organizationId, competitionId }}
-                        to="/orgs/$orgId/competitions/$competitionId"
-                      />
-                    ),
-                  }
-                : {
-                    label: t("audit.denied.backToOrganization"),
-                    link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
-                  }
-            }
-            title={t("audit.denied.title")}
-          />
-        ) : null}
-        {state.kind === "competitionDenied" ? (
-          <EmptyState>
-            <EmptyStateIcon>
-              <img alt="" data-outline="none" decoding="async" loading="lazy" src={accessUrl} />
-            </EmptyStateIcon>
-            <EmptyStateCopy>
-              <EmptyStateTitle>{t("audit.competitionDenied.title")}</EmptyStateTitle>
-              <EmptyStateDescription>
-                {t("audit.competitionDenied.description")}
-              </EmptyStateDescription>
-            </EmptyStateCopy>
-            <EmptyStateActions>
-              <Button
-                onClick={() => onFilter({ ...filters, competitionId: undefined })}
-                type="button"
-                variant="outline"
-              >
-                {t("audit.competitionDenied.showAll")}
-              </Button>
-            </EmptyStateActions>
-          </EmptyState>
-        ) : null}
-        {state.kind === "ready" ? (
-          <>
-            {state.refreshError ? (
-              <RetryAlert
-                message={t("audit.refreshError")}
-                retry={state.refreshError}
-                t={t}
-                variant="warning"
-              />
-            ) : null}
-            {entries.length ? (
-              <div
-                aria-busy={state.updating || undefined}
-                data-placeholder={state.updating ? "true" : undefined}
-                {...applyStyles(state.updating && styles.dimmed)}
-              >
-                <AuditTable
-                  entries={entries}
-                  now={now}
-                  onSelect={(entry) => setDetail({ id: entry.id, open: true })}
-                  selectedId={detail?.open ? detailEntry?.id : undefined}
-                />
-              </div>
-            ) : (
-              <EmptyState>
-                <EmptyStateIcon>
-                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={rulesUrl} />
-                </EmptyStateIcon>
-                <EmptyStateCopy>
-                  <EmptyStateTitle>
-                    {t(filtered ? "audit.filteredEmpty.title" : "audit.empty.title")}
-                  </EmptyStateTitle>
-                  <EmptyStateDescription>
-                    {t(filtered ? "audit.filteredEmpty.description" : "audit.empty.description")}
-                  </EmptyStateDescription>
-                </EmptyStateCopy>
-                {filtered ? (
-                  <EmptyStateActions>
-                    <Button onClick={() => onFilter({})} type="button" variant="outline">
-                      {t("filters.clear")}
-                    </Button>
-                  </EmptyStateActions>
-                ) : null}
-              </EmptyState>
-            )}
-            <div {...applyStyles(styles.pagination)}>
-              <Caption>
-                {entries.length > 0
-                  ? `${
-                      page === undefined
-                        ? t("audit.showing", { count: entries.length })
-                        : t("audit.showingPage", { count: entries.length, page })
-                    } · ${t("audit.order")}`
-                  : t("audit.order")}
-              </Caption>
-              <div {...applyStyles(styles.paginationActions)}>
-                <Button
-                  dense
-                  onClick={onPrevious}
-                  disabled={!canPrevious || Boolean(state.updating)}
-                  variant="outline"
-                >
-                  {t(previousToFirst ? "audit.firstPage" : "audit.previous")}
-                </Button>
-                <Button
-                  dense
-                  onClick={() => {
-                    if (state.data.nextCursor) onNext(state.data.nextCursor);
-                  }}
-                  disabled={!state.data.nextCursor || Boolean(state.updating)}
-                  variant="outline"
-                >
-                  {t("audit.next")}
-                </Button>
-              </div>
-            </div>
-            <AuditDetailSheet
-              competitionName={competitionName}
-              competitionScoped={Boolean(competitionId)}
-              entry={detailEntry}
-              filters={filters}
-              now={now}
-              onClose={() => setDetail((current) => current && { ...current, open: false })}
-              onFilter={onFilter}
-              onNext={
-                detailIndex >= 0 && detailIndex < entries.length - 1
-                  ? () => showEntry(detailIndex + 1)
-                  : undefined
-              }
-              onPrevious={detailIndex > 0 ? () => showEntry(detailIndex - 1) : undefined}
-              open={detail?.open === true}
-              position={detailEntry ? { index: detailIndex + 1, total: entries.length } : null}
+  const controls =
+    state.kind !== "denied" ? (
+      <AuditFilterForm
+        actorOptions={actorOptions}
+        competitionId={competitionId}
+        competitionOptions={competitionOptions}
+        entries={entries}
+        filters={filters}
+        onApply={onFilter}
+      />
+    ) : null;
+  const content = (
+    <div {...applyStyles(styles.body)}>
+      {loading ? <AuditLoading /> : null}
+      <AuditFeedback
+        state={state}
+        competitionId={competitionId}
+        organizationId={organizationId}
+        filters={filters}
+        onFilter={onFilter}
+      />
+      {state.kind === "ready" ? (
+        <>
+          {state.refreshError ? (
+            <RetryAlert
+              message={t("audit.refreshError")}
+              retry={state.refreshError}
+              t={t}
+              variant="warning"
             />
-          </>
-        ) : null}
-      </div>
-    </PageScaffold>
+          ) : null}
+          {entries.length ? (
+            <section
+              aria-label={t("audit.table.label")}
+              aria-busy={state.updating || undefined}
+              data-placeholder={state.updating ? "true" : undefined}
+              {...applyStyles(state.updating && styles.dimmed)}
+            >
+              {grouped ? (
+                competitionId ? (
+                  <AuditResources
+                    groups={groups}
+                    expanded={expanded}
+                    onExpand={setExpanded}
+                    now={now}
+                    onSelect={selectEntry}
+                  />
+                ) : (
+                  <AuditScopes
+                    groups={groups}
+                    collapsed={collapsed}
+                    scopeName={scopeName}
+                    onToggle={(key) =>
+                      setCollapsed((keys) =>
+                        keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key],
+                      )
+                    }
+                    now={now}
+                    onSelect={selectEntry}
+                  />
+                )
+              ) : (
+                <AuditTimeline
+                  entries={entries}
+                  scopeName={competitionId ? undefined : scopeName}
+                  now={now}
+                  onSelect={selectEntry}
+                />
+              )}
+            </section>
+          ) : (
+            <AuditEmpty filtered={filtered} onClear={() => onFilter({})} />
+          )}
+          <PageNavigation
+            summary={
+              entries.length > 0
+                ? `${t("audit.showing", { count: entries.length })} · ${t(grouped && !competitionId ? "audit.view.scopeOrder" : "audit.order")}`
+                : t("audit.order")
+            }
+            page={page}
+            previousToFirst={previousToFirst}
+            updating={state.updating}
+            onPrevious={canPrevious ? onPrevious : undefined}
+            onNext={
+              state.data.nextCursor
+                ? () => {
+                    if (state.data.nextCursor) onNext(state.data.nextCursor);
+                  }
+                : undefined
+            }
+          />
+          <AuditDetailSheet
+            entries={entries}
+            onSelect={showEntry}
+            competitionName={competitionName}
+            competitionScoped={Boolean(competitionId)}
+            entry={detailEntry}
+            filters={filters}
+            now={now}
+            onClose={() => setDetail((current) => current && { ...current, open: false })}
+            onFilter={onFilter}
+            onNext={
+              detailIndex >= 0 && detailIndex < entries.length - 1
+                ? () => showEntry(detailIndex + 1)
+                : undefined
+            }
+            onPrevious={detailIndex > 0 ? () => showEntry(detailIndex - 1) : undefined}
+            open={detail?.open === true}
+            position={detailEntry ? { index: detailIndex + 1, total: entries.length } : null}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+  return (
+    <AuditFrame
+      {...presentation}
+      organizationId={competitionId ? undefined : organizationId}
+      loading={loading}
+      filters={controls}
+      filtered={filtered}
+    >
+      {content}
+    </AuditFrame>
   );
 }

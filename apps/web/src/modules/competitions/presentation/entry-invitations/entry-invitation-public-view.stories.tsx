@@ -59,11 +59,11 @@ export const Open: Story = {
     await expect(canvas.getByText("Organiza Liga Andina")).toBeVisible();
     await expect(canvas.getByText("Nintendo Switch 2")).toBeVisible();
     const back = encodeURIComponent(REDIRECT_TO);
-    await expect(canvas.getByRole("link", { name: "Crear cuenta y aceptar" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute(
       "href",
       `/signup?redirectTo=${back}`,
     );
-    await expect(canvas.getByRole("link", { name: "Ya tengo cuenta" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "Iniciar sesión" })).toHaveAttribute(
       "href",
       `/login?redirectTo=${back}`,
     );
@@ -103,7 +103,7 @@ export const Loading: Story = {
       "aria-busy",
       "true",
     );
-    await expect(canvas.queryByRole("link", { name: "Crear cuenta y aceptar" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Crear cuenta" })).toBeNull();
   },
 };
 
@@ -116,7 +116,7 @@ export const Invalid: Story = {
       await canvas.findByRole("heading", { name: "Esta invitación ya no funciona" }),
     ).toBeVisible();
     await expect(canvas.getByRole("link", { name: "Conocer Futrob" })).toHaveAttribute("href", "/");
-    await expect(canvas.queryByRole("link", { name: "Crear cuenta y aceptar" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Crear cuenta" })).toBeNull();
   },
 };
 
@@ -128,7 +128,7 @@ export const Closed: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Las inscripciones están cerradas" }),
     ).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: "Crear cuenta y aceptar" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Crear cuenta" })).toBeNull();
   },
 };
 

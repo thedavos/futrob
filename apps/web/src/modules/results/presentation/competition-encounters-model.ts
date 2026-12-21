@@ -1,3 +1,4 @@
+import { compareTime } from "@futrob/shared-kernel";
 import { z } from "zod";
 import type {
   CompetitionEncounterDto,
@@ -11,6 +12,11 @@ export type EncounterStatusFilter = "all" | CompetitionEncounterStatusDto;
 
 /** Query choices survive opening a Match Center, browser Back, reload and a shared link. */
 export const competitionEncountersSearchSchema = z.object({
+  openRounds: z
+    .union([z.literal("all"), z.array(z.string().min(1))])
+    .optional()
+    .catch(undefined),
+  order: z.enum(["oldest", "newest"]).optional().catch(undefined),
   cursor: z.string().min(1).optional().catch(undefined),
   status: z.enum(["scheduled", "awaiting_result", "official"]).optional().catch(undefined),
   /** Round key (see `encounterRoundKey`): round numbers repeat across stages, ids do not. */
@@ -21,6 +27,8 @@ export const competitionEncountersSearchSchema = z.object({
 export type CompetitionEncountersSearch = z.infer<typeof competitionEncountersSearchSchema>;
 
 export interface CompetitionEncountersFilters {
+  readonly openRounds?: CompetitionEncountersSearch["openRounds"];
+  readonly order?: CompetitionEncountersSearch["order"];
   readonly cursor?: string;
   readonly status: EncounterStatusFilter;
   readonly roundKey: string | null;
@@ -37,6 +45,8 @@ export function filtersFromSearch(
   search: CompetitionEncountersSearch,
 ): CompetitionEncountersFilters {
   return {
+    openRounds: search.openRounds,
+    order: search.order,
     cursor: search.cursor,
     status: search.status ?? "all",
     roundKey: search.round ?? null,
@@ -48,6 +58,8 @@ export function searchFromFilters(
   filters: CompetitionEncountersFilters,
 ): CompetitionEncountersSearch {
   return {
+    openRounds: filters.openRounds,
+    order: filters.order,
     cursor: filters.cursor,
     status: filters.status === "all" ? undefined : filters.status,
     round: filters.roundKey ?? undefined,
@@ -79,7 +91,7 @@ export function encounterRoundKey(round: CompetitionEncounterDto["round"]): stri
   return round.id ?? String(round.number);
 }
 
-function roundOption(round: CompetitionEncounterDto["round"]): EncounterRoundOption {
+export function roundOption(round: CompetitionEncounterDto["round"]): EncounterRoundOption {
   return {
     key: encounterRoundKey(round),
     number: round.number,
@@ -148,6 +160,8 @@ export function validEncounterFilters(
 ): CompetitionEncountersFilters {
   const teamValid = filters.teamId !== null && teams.some((team) => team.teamId === filters.teamId);
   return {
+    openRounds: filters.openRounds,
+    order: filters.order,
     cursor: filters.cursor,
     status: filters.status,
     roundKey: resolveRoundKey(filters.roundKey, rounds),
@@ -208,6 +222,21 @@ export function filterEncounters(
   });
 }
 
+/** Reprogrammed kickoffs may no longer follow round order. Keep the first tie stable. */
+export function nextScheduledEncounter(
+  visible: readonly CompetitionEncounterDto[],
+  now: Date,
+): CompetitionEncounterDto | undefined {
+  let next: CompetitionEncounterDto | undefined;
+  for (const item of visible) {
+    if (item.status !== "scheduled") continue;
+    const kickoff = new Date(item.scheduledStartAt);
+    if (compareTime(kickoff, now) <= 0) continue;
+    if (!next || compareTime(kickoff, new Date(next.scheduledStartAt)) < 0) next = item;
+  }
+  return next;
+}
+
 export interface EncounterRoundGroup {
   readonly round: EncounterRoundOption;
   readonly encounters: readonly CompetitionEncounterDto[];
@@ -262,6 +291,27 @@ export function groupEncountersByRound(
         firstKickoffIso: first.scheduledStartAt,
         lastKickoffIso: last.scheduledStartAt,
         spansMultipleDays: days.size > 1,
+      };
+    });
+}
+
+/** Stable partition after grouping, so priority never changes the kickoff date range. */
+export function orderedEncounterRounds(
+  groups: readonly EncounterRoundGroup[],
+  order: CompetitionEncountersFilters["order"],
+): readonly EncounterRoundGroup[] {
+  if (order === "oldest") return groups;
+  if (order === "newest") return [...groups].reverse();
+  const priority = (group: EncounterRoundGroup) => (group.awaitingCount > 0 ? 0 : 1);
+  return [...groups]
+    .sort((a, b) => priority(a) - priority(b))
+    .map((group) => {
+      if (!group.awaitingCount || group.awaitingCount === group.encounters.length) return group;
+      return {
+        ...group,
+        encounters: [...group.encounters].sort(
+          (a, b) => Number(b.status === "awaiting_result") - Number(a.status === "awaiting_result"),
+        ),
       };
     });
 }

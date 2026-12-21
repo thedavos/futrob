@@ -159,8 +159,19 @@ describe("provider match detail model", () => {
     expect(comparison.selected.stats.yellowCards).toEqual({ kind: "ready", value: 1 });
     expect(comparison.opponent.stats.shots).toEqual({ kind: "ready", value: 8 });
     expect(
-      comparisonBarShares(comparison.selected.stats.goals, comparison.opponent.stats.goals),
+      comparisonBarShares(
+        comparison.selected.stats.goals,
+        comparison.opponent.stats.goals,
+        "count",
+      ),
     ).toEqual({ selected: 100, opponent: 50 });
+    expect(
+      comparisonBarShares(
+        comparison.selected.stats.passAccuracy,
+        comparison.opponent.stats.passAccuracy,
+        "percent",
+      ),
+    ).toEqual({ selected: 75, opponent: 75 });
   });
 
   it("treats a roster with any missing player stat as unknown for that team total", () => {

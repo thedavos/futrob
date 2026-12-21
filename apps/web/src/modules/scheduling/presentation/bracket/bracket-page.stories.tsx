@@ -239,6 +239,11 @@ export const Advanced: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("link", {
+        name: /Cuervos FC contra Maderas FC.*Marcador oficial 3 a 1/,
+      }),
+    ).toBeVisible();
     await expect(canvasElement.querySelectorAll("[data-slot=bracket-wire]")).toHaveLength(2);
     await expect(canvas.getByText("2 oficiales")).toBeVisible();
     await expect(
@@ -276,7 +281,7 @@ export const AccessibleList: Story = {
   name: "Lista por rondas",
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("tab", { name: "Lista" }));
+    await userEvent.click(await canvas.findByRole("tab", { name: "Lista" }));
     await waitFor(async () => {
       await expect(canvas.getByRole("link", { name: /Cuervos FC vs Maderas FC/ })).toBeVisible();
       await expect(
@@ -304,8 +309,9 @@ export const TwoLegs: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { level: 2, name: "Knockout" })).toBeVisible();
-    await expect(canvas.getAllByText(/Two legs/).length).toBeGreaterThan(1);
+    await expect(await canvas.findByRole("heading", { level: 2, name: "Knockout" })).toBeVisible();
+    await expect(canvas.getByText("Two legs")).toBeVisible();
+    await expect(canvas.getAllByRole("link", { name: /Two legs/ })).toHaveLength(6);
   },
 };
 
@@ -378,9 +384,15 @@ export const Narrow: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Desliza el cuadro/)).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "Octavos de final", pressed: true }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Semifinales" }));
+    await expect(canvas.getAllByRole("link")).toHaveLength(2);
+    await userEvent.click(canvas.getByRole("button", { name: "Ver final" }));
+    await expect(canvas.getByRole("link", { name: /^Final,/ })).toBeVisible();
     const region = canvas.getByRole("region", { name: /Cuadro desplazable/ });
-    await expect(region.scrollWidth).toBeGreaterThan(region.clientWidth);
+    await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
       document.documentElement.clientWidth + 1,
     );
@@ -473,10 +485,9 @@ export const LoadingNarrow: Story = {
     await expect(status.closest("[inert]")).toBeNull();
     const scroller = canvasElement.querySelector("[data-slot='bracket-skeleton-scroller']");
     await expect(scroller).not.toBeNull();
-    await expect(scroller?.scrollWidth ?? 0).toBeGreaterThan(scroller?.clientWidth ?? 0);
+    await expect(scroller?.scrollWidth ?? 0).toBeLessThanOrEqual(scroller?.clientWidth ?? 0);
 
-    // Synthetic Tab skips scrollers, but Chromium makes an overflowing scroller
-    // focusable. `focus()` is a no-op only while the decorative tree is inert.
+    // The decorative loading state stays outside the keyboard path.
     (scroller as HTMLElement).focus();
     await expect(document.activeElement).not.toBe(scroller);
   },

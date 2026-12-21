@@ -53,6 +53,21 @@ const fromSearch = (search: unknown) =>
   onboardingHandoffFromSearch(onboardingHandoffSearchSchema.parse(search));
 
 describe("onboarding handoff links", () => {
+  it("takes a new player from pricing through review to Player Plus billing", async () => {
+    const handoff = fromUrlSearch("?intent=player-plus");
+    expect(handoff).toEqual({ kind: "player-plus" });
+    if (!handoff) throw new Error("Expected Player Plus handoff");
+    expect(onboardingHandoffHref(handoff)).toBe("/onboarding/review?intent=player-plus");
+    const resolved = await resolveOnboardingHandoff(handoff, vi.fn());
+    const state = onboardingStateForHandoff(resolved, null);
+    expect(state).toMatchObject({ path: "player", step: "review" });
+    await expect(
+      finishOnboardingPath.player(createFakeOnboardingGateway(), state.draft),
+    ).resolves.toMatchObject({
+      destination: { to: "/player/statistics", search: { plus: "manage" } },
+    });
+  });
+
   it("reads back the club a landing link carries, numeric id included", () => {
     const href = onboardingHandoffHref(clubHandoff);
     const url = new URL(href, "https://futrob.test");

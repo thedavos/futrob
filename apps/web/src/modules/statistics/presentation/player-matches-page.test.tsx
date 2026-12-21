@@ -3,7 +3,7 @@
 import { PlayerMatchesContext } from "./player-matches-context.ts";
 import type { PlayerMatchContext } from "./player-matches-search.ts";
 import type { ReactNode } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { GetMyRecentMatchesResponse } from "@futrob/api-contracts";
@@ -110,7 +110,7 @@ describe("PlayerMatchesPage", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Asocia un club para ver partidos recientes")).toBeTruthy();
+    expect(await screen.findByText("Asocia tu club de EA")).toBeTruthy();
     expect(screen.queryByText("V–E–D")).toBeNull();
     expect(screen.queryByRole("button", { name: "Revisar datos de juego" })).toBeNull();
     expect(screen.queryByText("Oficiales")).toBeNull();
@@ -166,7 +166,7 @@ describe("PlayerMatchesPage", () => {
 
     expect(await screen.findByRole("listitem", { name: /Inter 2 – 1 Milan/ })).toBeTruthy();
     expect(screen.getByText("Hoy")).toBeTruthy();
-    expect(screen.getByText("davos282 MVP")).toBeTruthy();
+    expect(screen.getByTitle("davos282 MVP")).toBeTruthy();
     expect(document.querySelectorAll("[data-slot='club-crest-avatar']").length).toBe(4);
     expect(document.querySelector("[data-slot='club-crest-image']")?.getAttribute("src")).toBe(
       "https://example.com/inter.png",
@@ -238,6 +238,30 @@ describe("PlayerMatchesPage", () => {
     ).toBeTruthy();
     expect(within(summary).getByText("0/partido · 1 G+A")).toBeTruthy();
     expect(screen.queryByText("Oficial")).toBeNull();
+  });
+
+  it("reveals the next matches locally and keeps the full filtered record", async () => {
+    const user = userEvent.setup();
+    const games = Array.from({ length: 12 }, (_, index) =>
+      recentProviderMatchFixture({
+        id: "provider-" + index,
+        externalMatchId: "match-" + index,
+      }),
+    );
+    getMyRecentMatches.mockResolvedValue(recentMatchesReadyFixture(games));
+    renderPage();
+    const more = await screen.findByRole("button", { name: "Cargar más partidos" });
+    expect(screen.getByText("12 partidos")).toBeTruthy();
+    expect(screen.getAllByText("Fera Enjaulada")).toHaveLength(10);
+    await user.click(more);
+    expect(screen.getAllByText("Fera Enjaulada")).toHaveLength(12);
+    expect(screen.queryByRole("button", { name: "Cargar más partidos" })).toBeNull();
+    expect(screen.getByText("Fin de la lista")).toBeTruthy();
+    await user.click(screen.getByLabelText("Orden de partidos"));
+    await user.click(await screen.findByRole("option", { name: "Más antiguos" }));
+    expect(screen.getAllByText("Fera Enjaulada")).toHaveLength(10);
+    expect(screen.getByText("10 de 12 partidos")).toBeTruthy();
+    expect(getMyRecentMatches).toHaveBeenCalledTimes(1);
   });
 
   it("groups matches by day and keeps KPIs on the active filter", async () => {
@@ -501,6 +525,11 @@ describe("PlayerMatchesPage", () => {
     expect(document.querySelector("[data-scoring-feat='repoker']")?.textContent).toContain(
       "Repóker",
     );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Repóker" }));
+    expect((await screen.findByRole("tooltip")).textContent).toContain("davos282 · 6 goles");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
   });
 
   it("omits the hat-trick scorer tooltip when the name is missing", async () => {
@@ -611,6 +640,10 @@ describe("PlayerMatchesPage", () => {
     renderPage("es", { externalClubId: "10754" });
 
     expect(await screen.findByText("No jugaste")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("1 partido · Jugaste 0");
+    expect(screen.getByRole("link", { name: "Mis estadísticas" }).getAttribute("href")).toContain(
+      "/player/statistics",
+    );
     expect(screen.getByRole("listitem", { name: /No jugaste/ })).toBeTruthy();
     expect(document.querySelector("[data-played='false']")?.textContent).toBe("No jugaste");
     expect(

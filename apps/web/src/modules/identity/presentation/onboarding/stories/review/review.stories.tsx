@@ -32,8 +32,7 @@ export const Complete: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Empezar como jugador/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Empezar como jugador/ }));
     await userEvent.type(
       await canvas.findByRole("textbox", { name: "Identificador de EA" }),
       "gamer23",
@@ -61,8 +60,7 @@ export const EditNavigation: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Empezar como jugador/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Empezar como jugador/ }));
     await userEvent.type(
       await canvas.findByRole("textbox", { name: "Identificador de EA" }),
       "gamer23",
@@ -72,7 +70,7 @@ export const EditNavigation: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "Omitir por ahora" }));
     await userEvent.click(await canvas.findByRole("button", { name: "Editar cuenta de juego" }));
     await expect(
-      await canvas.findByRole("heading", { name: "Configura tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
     ).toBeVisible();
   },
 };

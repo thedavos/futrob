@@ -48,7 +48,9 @@ type CreateOrganizationField = keyof CreateOrganizationValues;
 
 export function CreateOrganizationForm({
   onCreated,
+  dense = false,
 }: {
+  readonly dense?: boolean;
   readonly onCreated?: (created: {
     readonly organizationId: string;
     readonly name: string;
@@ -136,8 +138,10 @@ export function CreateOrganizationForm({
           return null;
         }}
       >
-        <FieldLabel htmlFor="organization-name">{t("organizations.create.name.label")}</FieldLabel>
+        <FieldLabel>{t("organizations.create.name.label")}</FieldLabel>
         <Input
+          aria-required="true"
+          dense={dense}
           autoComplete="organization"
           disabled={submitting}
           id="organization-name"
@@ -150,7 +154,7 @@ export function CreateOrganizationForm({
         <FieldError />
       </Field>
 
-      <Button disabled={submitting} type="submit">
+      <Button dense={dense} disabled={submitting} type="submit">
         {submitting ? t("organizations.create.submitting") : t("organizations.create.submit")}
       </Button>
     </Form>

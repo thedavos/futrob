@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import type { ReactNode } from "react";
-import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -122,7 +127,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// The same team can also appear in the leader banner and below the table.
+async function findMaderasInTable() {
+  return within(await screen.findByRole("table")).findByText("Maderas FC");
+}
+
 describe("Competition standings page", () => {
+  it("waits for connectivity without treating the first paused read as empty or unauthorized", async () => {
+    const wasOnline = onlineManager.isOnline();
+    const requests = serve({});
+    try {
+      onlineManager.setOnline(false);
+      renderRoute();
+      expect(
+        screen.getByText("La clasificación se cargará cuando vuelvas a tener conexión."),
+      ).toBeVisible();
+      expect(requests).not.toHaveBeenCalled();
+      expect(screen.queryByText("Aún no hay clasificación oficial")).toBeNull();
+      act(() => onlineManager.setOnline(true));
+      expect(await findMaderasInTable()).toBeVisible();
+    } finally {
+      onlineManager.setOnline(wasOnline);
+    }
+  });
   it("updates the open table after another device confirms, and stops polling on refusal", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const standings = vi.fn(
@@ -169,7 +196,7 @@ describe("Competition standings page", () => {
     expect(standings).toHaveBeenCalledTimes(1);
     await act(async () => focusManager.setFocused(true));
     expect(standings).toHaveBeenCalledTimes(2);
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     route.unmount();
     await act(() => vi.advanceTimersByTimeAsync(30_000));
@@ -180,7 +207,7 @@ describe("Competition standings page", () => {
     serve({});
     renderRoute();
 
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText("Maderas FC")).toBeTruthy();
@@ -197,11 +224,29 @@ describe("Competition standings page", () => {
     expect(screen.getByRole("link", { name: "Ver enfrentamientos" })).toBeTruthy();
   });
 
+  it("explains a tied lead and reveals each team's secondary figures on demand", async () => {
+    serve({
+      standings: () =>
+        Response.json({
+          standings: { ...snapshot, rows: [row(1, "t2", 4, 3), row(2, "t1", 4, 1)] },
+        }),
+    });
+    renderRoute();
+    const toggle = await screen.findByRole("button", { name: "Estadísticas de Maderas FC" });
+    expect(screen.getByText("La diferencia de goles decide el primer puesto.")).toBeTruthy();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Goles a favor")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(screen.queryByText("Goles a favor")).toBeNull();
+  });
+
   it("hides the header Encounters action when the actor cannot read encounters", async () => {
     serve({ access: allow(true, false) });
     renderRoute();
 
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Ver enfrentamientos" })).toBeNull();
   });
 
@@ -225,7 +270,7 @@ describe("Competition standings page", () => {
     const fetch = serve({});
     renderRoute();
 
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
     expect(screen.getByText("Cuervos FC")).toBeTruthy();
     expect(screen.queryByText(/No pudimos cargar los nombres/)).toBeNull();
     expect(screen.queryByText("Equipo sin nombre disponible")).toBeNull();
@@ -241,14 +286,14 @@ describe("Competition standings page", () => {
     serve({ teams: () => pages.shift()!() });
     renderRoute();
 
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
     expect(screen.getByText("Cuervos FC")).toBeTruthy();
   });
 
   it("reads each team's form oldest first, with a name for every result", async () => {
     serve({});
     renderRoute();
-    await screen.findByText("Maderas FC");
+    await screen.findByRole("button", { name: "Estadísticas de Maderas FC" });
     const leader = screen.getAllByRole("row")[1]!;
     expect(
       within(leader).getAllByText("Últimos 5 partidos, el más reciente al final:").length,
@@ -267,7 +312,7 @@ describe("Competition standings page", () => {
   it("draws no cut when every team reaches the playoffs", async () => {
     serve({ standings: () => Response.json({ standings: { ...snapshot, playoffSpots: 2 } }) });
     renderRoute();
-    await screen.findByText("Maderas FC");
+    await screen.findByRole("button", { name: "Estadísticas de Maderas FC" });
     expect(screen.queryByText(/pasan? al playoff/)).toBeNull();
   });
 
@@ -374,7 +419,7 @@ describe("Competition standings page", () => {
     expect(await screen.findByText("Aún no hay clasificación oficial")).toBeTruthy();
     await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
     fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -491,7 +536,7 @@ describe("Competition standings page", () => {
       ),
     });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
     expect(await screen.findByText("No tienes acceso a la clasificación")).toBeTruthy();
@@ -499,7 +544,7 @@ describe("Competition standings page", () => {
     expect(screen.queryByText("Maderas FC")).toBeNull();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
   });
 
   it("drops cached standings when a refetch returns 401", async () => {
@@ -510,7 +555,7 @@ describe("Competition standings page", () => {
       ),
     });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
     expect(
@@ -527,17 +572,17 @@ describe("Competition standings page", () => {
       ),
     });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
-    expect(screen.getByText("Maderas FC")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("Maderas FC")).toBeTruthy();
     expect(screen.queryByText("No tienes acceso a la clasificación")).toBeNull();
     expect(await screen.findByText(/No pudimos actualizar la clasificación/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-    expect(screen.getByText("Maderas FC")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("Maderas FC")).toBeTruthy();
   });
 
   it.each([
@@ -554,7 +599,9 @@ describe("Competition standings page", () => {
         ),
       });
       const queryClient = renderRoute();
-      expect(await screen.findByText("Maderas FC")).toBeTruthy();
+      expect(
+        await screen.findByRole("button", { name: "Estadísticas de Maderas FC" }),
+      ).toBeTruthy();
 
       await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
       expect(await screen.findByText(message)).toBeTruthy();
@@ -572,7 +619,9 @@ describe("Competition standings page", () => {
       expect(screen.queryByText("Maderas FC")).toBeNull();
 
       await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
-      expect(await screen.findByText("Maderas FC")).toBeTruthy();
+      expect(
+        await screen.findByRole("button", { name: "Estadísticas de Maderas FC" }),
+      ).toBeTruthy();
     },
   );
 
@@ -585,7 +634,7 @@ describe("Competition standings page", () => {
       ),
     });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["teams"] }));
     expect(await screen.findByText(/No pudimos cargar los nombres/)).toBeTruthy();
@@ -594,7 +643,7 @@ describe("Competition standings page", () => {
     expect(screen.getByRole("table")).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["teams"] }));
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
   });
 
   it("keeps hiding cached names after a refusal followed by a transient error", async () => {
@@ -608,7 +657,7 @@ describe("Competition standings page", () => {
       ),
     });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["teams"] }));
     expect(await screen.findByText(/No pudimos cargar los nombres/)).toBeTruthy();
@@ -618,18 +667,18 @@ describe("Competition standings page", () => {
     expect(screen.queryByText("Cuervos FC")).toBeNull();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["teams"] }));
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
   });
 
   it("keeps cached names across a refresh failure and says the refresh failed", async () => {
     const teamsOk = () => teamsPage(["t1", "Cuervos FC"], ["t2", "Maderas FC"]);
     serve({ teams: sequence(teamsOk, fail(500, "api.unexpected"), teamsOk) });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["teams"] }));
     expect(await screen.findByText(/No pudimos actualizar los nombres/)).toBeTruthy();
-    expect(screen.getByText("Maderas FC")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("Maderas FC")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
@@ -649,7 +698,7 @@ describe("Competition standings page", () => {
         ),
       });
       const queryClient = renderRoute(locale);
-      expect(await screen.findByText("Maderas FC")).toBeTruthy();
+      expect(await findMaderasInTable()).toBeTruthy();
 
       await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
       expect(await screen.findByText(title)).toBeTruthy();
@@ -686,7 +735,7 @@ describe("Competition standings page", () => {
       teams: sequence(teamsOk, fail(404, "api.not_found"), fail(500, "api.unexpected")),
     });
     const queryClient = renderRoute();
-    expect(await screen.findByText("Maderas FC")).toBeTruthy();
+    expect(await findMaderasInTable()).toBeTruthy();
 
     await act(() => queryClient.refetchQueries({ queryKey: ["teams"] }));
     expect(await screen.findByText(/No pudimos cargar los nombres/)).toBeTruthy();

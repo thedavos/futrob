@@ -1,11 +1,13 @@
 "use client";
 
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId, type ReactNode, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
   Badge,
   ChoiceGroup,
+  ChoiceGroupItem,
   Field,
   FieldDescription,
   FieldError,
@@ -18,12 +20,13 @@ import {
   SelectValue,
   typography,
 } from "@futrob/ui";
-import { media } from "@futrob/ui/styles/media.stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import type { CompetitionFormatDto, GamePlatformDto } from "@futrob/api-contracts";
 import { competitionFormatSchema, competitionRegionSchema } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import {
   competitionFormatOptions,
+  competitionPlatformLabel,
   competitionRegionOptions,
   competitionTimeZones,
 } from "@/modules/competitions/presentation/competition-draft-meta.ts";
@@ -34,57 +37,75 @@ import type {
   CompetitionDraftFieldsValue,
 } from "@/modules/competitions/presentation/validate-competition-draft-input.ts";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
-import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
+import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
+import { CompetitionFormatPicker } from "./competition-format-picker.tsx";
 
 const styles = stylex.create({
-  stack: {
-    display: "grid",
-    gap: "2rem",
-  },
-  fieldGap: {
-    gap: "0.75rem",
-  },
-  fieldset: {
-    margin: 0,
-    borderWidth: 0,
-    padding: 0,
-  },
-  legend: {
-    marginBottom: "0.75rem",
-  },
+  stack: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: "1rem" },
+  fieldGap: { gap: "0.4375rem", minWidth: 0 },
+  fieldset: { margin: 0, borderWidth: 0, padding: 0, minWidth: 0 },
+  legend: { marginBottom: "0.4375rem" },
   platformGrid: {
     gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(3, minmax(0, 1fr))",
-      [media.lg]: "repeat(5, minmax(0, 1fr))",
+      default: "repeat(5,minmax(0,1fr))",
+      "@container (max-width: 26rem)":
+        "minmax(0,1.36fr) minmax(2.75rem,.84fr) minmax(2.75rem,.76fr) repeat(2,minmax(0,1fr))",
+    },
+    gap: { default: "0.5rem", "@container (max-width: 26rem)": "0.25rem" },
+  },
+  platform: {
+    minWidth: 0,
+    minHeight: "3.875rem",
+    paddingLeft: 0,
+    paddingRight: 0,
+    paddingTop: "0.25rem",
+    paddingBottom: "0.25rem",
+    borderRadius: "var(--corner-lg)",
+    flexDirection: "column",
+    justifyContent: "center",
+    textAlign: "center",
+    gap: "0.3125rem",
+    fontSize: "var(--text-xs)",
+    fontWeight: 550,
+    lineHeight: "1rem",
+    overflowWrap: "anywhere",
+    color: {
+      default: colors.mutedForeground,
+      ":is([data-checked])": colors.primary,
+      ":hover": colors.foreground,
+    },
+    backgroundColor: {
+      default: colors.surface,
+      ":is([data-checked])": "color-mix(in oklab, var(--primary) 10%, var(--surface))",
+      ":hover": colors.muted,
     },
   },
+  logo: { flexShrink: 0, width: "1.3125rem", height: "1.3125rem" },
   pair: {
     display: "grid",
-    gap: {
-      default: "2rem",
-      [media.sm]: "1rem",
-    },
+    gap: "0.75rem",
     gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
+      default: "repeat(2,minmax(0,1fr))",
+      "@container (max-width:20rem)": "minmax(0,1fr)",
     },
   },
+  formatLine: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.375rem",
+    flexWrap: "wrap",
+  },
+  trigger: { minWidth: 0, backgroundColor: colors.background, fontSize: "var(--text-sm)" },
+  value: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   formatItem: {
     display: "flex",
     alignItems: "center",
     gap: "0.5rem",
   },
-  selectContent: {
-    maxHeight: "var(--available-height)",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-  },
 });
 
 const fieldGap = applyStyles(styles.fieldGap);
-const platformGrid = applyStyles(styles.platformGrid);
-const selectContent = applyStyles(styles.selectContent);
 
 export type CompetitionDraftFieldsProps = {
   readonly value: CompetitionDraftFieldsValue;
@@ -93,7 +114,7 @@ export type CompetitionDraftFieldsProps = {
   readonly onClearFieldError?: () => void;
   readonly disabled?: boolean;
   readonly idPrefix?: string;
-  readonly showFormatDescription?: boolean;
+
   readonly nameInputRef?: Ref<HTMLInputElement>;
   readonly timeZoneTriggerRef?: Ref<HTMLButtonElement>;
   /** Formats the organization's plan leaves out: listed with a badge and not selectable. */
@@ -112,16 +133,16 @@ function draftFieldsCopy(t: Translator) {
   return {
     nameLabel: t("competitions.form.name"),
     namePlaceholder: t("competitions.form.namePlaceholder"),
-    platformLabel: t("competitions.form.platform"),
+    platformLabel: t("competitions.setup.info.platform"),
     regionLabel: t("competitions.form.region"),
     regionPlaceholder: t("competitions.form.regionPlaceholder"),
     regions: competitionRegionOptions(t),
     timeZoneLabel: t("competitions.form.timeZone"),
     timeZonePlaceholder: t("competitions.form.timeZonePlaceholder"),
-    formatLabel: t("competitions.form.format"),
+
     initialFormatLabel: t("competitions.form.initialFormat"),
     formatPlaceholder: t("competitions.form.formatPlaceholder"),
-    formatDescription: t("competitions.form.formatDescription"),
+
     formats: competitionFormatOptions(t),
   };
 }
@@ -133,7 +154,7 @@ export function CompetitionDraftFields({
   onClearFieldError,
   disabled = false,
   idPrefix = "competition",
-  showFormatDescription = false,
+
   nameInputRef,
   timeZoneTriggerRef,
   formatAvailability,
@@ -147,6 +168,11 @@ export function CompetitionDraftFields({
     onClearFieldError?.();
   }
 
+  function selectFormat(format: CompetitionFormatDto) {
+    onChange({ format });
+    clearError();
+  }
+
   return (
     <div {...applyStyles(styles.stack)}>
       <Field
@@ -155,8 +181,10 @@ export function CompetitionDraftFields({
         name="name"
         style={fieldGap.style}
       >
-        <FieldLabel htmlFor={`${idPrefix}-name`}>{copy.nameLabel}</FieldLabel>
+        <FieldLabel>{copy.nameLabel}</FieldLabel>
         <Input
+          aria-required="true"
+          dense
           aria-describedby={fieldError?.field === "name" ? errorId : undefined}
           aria-invalid={fieldError?.field === "name"}
           disabled={disabled}
@@ -185,20 +213,37 @@ export function CompetitionDraftFields({
         <ChoiceGroup<GamePlatformDto | "">
           aria-describedby={fieldError?.field === "platform" ? errorId : undefined}
           aria-invalid={fieldError?.field === "platform"}
+          disabled={disabled}
           aria-labelledby={platformLabelId}
-          className={platformGrid.className}
+          className={styles.platformGrid}
           onValueChange={(next) => {
             if (next) onChange({ platform: next });
             clearError();
           }}
-          style={platformGrid.style}
           value={value.platform ?? ""}
         >
-          <PlatformChoice label="PlayStation" value={GAME_PLATFORM.PLAYSTATION} />
-          <PlatformChoice label="Xbox" value={GAME_PLATFORM.XBOX} />
-          <PlatformChoice label="PC" value={GAME_PLATFORM.PC} />
-          <PlatformChoice label="Nintendo Switch 1" value={GAME_PLATFORM.NINTENDO_SWITCH_1} />
-          <PlatformChoice label="Nintendo Switch 2" value={GAME_PLATFORM.NINTENDO_SWITCH_2} />
+          {(
+            [
+              GAME_PLATFORM.PLAYSTATION,
+              GAME_PLATFORM.XBOX,
+              GAME_PLATFORM.PC,
+              GAME_PLATFORM.NINTENDO_SWITCH_1,
+              GAME_PLATFORM.NINTENDO_SWITCH_2,
+            ] as const
+          ).map((platform) => {
+            const label = competitionPlatformLabel(platform);
+            return (
+              <ChoiceGroupItem
+                key={platform}
+                value={platform}
+                className={styles.platform}
+                aria-label={label}
+              >
+                <PlatformLogo platform={platform} {...applyStyles(styles.logo)} />
+                <span>{label.replace("Nintendo ", "")}</span>
+              </ChoiceGroupItem>
+            );
+          })}
         </ChoiceGroup>
         {fieldError?.field === "platform" ? (
           <FieldsetError id={errorId}>{t(fieldError.messageKey)}</FieldsetError>
@@ -213,7 +258,7 @@ export function CompetitionDraftFields({
           style={fieldGap.style}
         >
           <FieldLabel htmlFor={`${idPrefix}-region`}>{copy.regionLabel}</FieldLabel>
-          <Select
+          <OptionSelect
             items={copy.regions}
             onValueChange={(next) => {
               if (!next) return;
@@ -222,23 +267,15 @@ export function CompetitionDraftFields({
               clearError();
             }}
             value={value.region}
-          >
-            <SelectTrigger
-              aria-describedby={fieldError?.field === "region" ? errorId : undefined}
-              aria-invalid={fieldError?.field === "region"}
-              disabled={disabled}
-              id={`${idPrefix}-region`}
-            >
-              <SelectValue placeholder={copy.regionPlaceholder} />
-            </SelectTrigger>
-            <SelectContent>
-              {copy.regions.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+            dense
+            className={styles.trigger}
+            aria-describedby={fieldError?.field === "region" ? errorId : undefined}
+            aria-invalid={fieldError?.field === "region"}
+            disabled={disabled}
+            id={`${idPrefix}-region`}
+            placeholder={copy.regionPlaceholder}
+          />
           {fieldError?.field === "region" ? (
             <FieldError id={errorId} match>
               {t(fieldError.messageKey)}
@@ -252,31 +289,23 @@ export function CompetitionDraftFields({
           style={fieldGap.style}
         >
           <FieldLabel htmlFor={`${idPrefix}-time-zone`}>{copy.timeZoneLabel}</FieldLabel>
-          <Select
+          <OptionSelect
             items={competitionTimeZones}
             onValueChange={(next) => {
               if (next) onChange({ timeZone: next });
               clearError();
             }}
             value={value.timeZone}
-          >
-            <SelectTrigger
-              aria-describedby={fieldError?.field === "time-zone" ? errorId : undefined}
-              aria-invalid={fieldError?.field === "time-zone"}
-              disabled={disabled}
-              id={`${idPrefix}-time-zone`}
-              ref={timeZoneTriggerRef}
-            >
-              <SelectValue placeholder={copy.timeZonePlaceholder} />
-            </SelectTrigger>
-            <SelectContent className={selectContent.className} style={selectContent.style}>
-              {competitionTimeZones.map((tz) => (
-                <SelectItem key={tz.value} value={tz.value}>
-                  {tz.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+
+            dense
+            className={styles.trigger}
+            aria-describedby={fieldError?.field === "time-zone" ? errorId : undefined}
+            aria-invalid={fieldError?.field === "time-zone"}
+            disabled={disabled}
+            id={`${idPrefix}-time-zone`}
+            ref={timeZoneTriggerRef}
+            placeholder={copy.timeZonePlaceholder}
+          />
           {fieldError?.field === "time-zone" ? (
             <FieldError id={errorId} match>
               {t(fieldError.messageKey)}
@@ -291,26 +320,33 @@ export function CompetitionDraftFields({
         invalid={fieldError?.field === "format"}
         style={fieldGap.style}
       >
-        <FieldLabel htmlFor={`${idPrefix}-format`}>
-          {showFormatDescription ? copy.initialFormatLabel : copy.formatLabel}
-        </FieldLabel>
+        <div {...applyStyles(styles.formatLine)}>
+          <FieldLabel htmlFor={`${idPrefix}-format`}>{copy.initialFormatLabel}</FieldLabel>
+          <CompetitionFormatPicker
+            options={copy.formats}
+            value={value.format}
+            disabled={disabled}
+            availability={formatAvailability}
+            onSelect={selectFormat}
+          />
+        </div>
         <Select
           items={copy.formats}
           onValueChange={(next) => {
             if (!next) return;
-            const format = competitionFormatSchema.parse(next);
-            onChange({ format });
-            clearError();
+            selectFormat(competitionFormatSchema.parse(next));
           }}
           value={value.format}
         >
           <SelectTrigger
+            dense
+            className={styles.trigger}
             aria-describedby={fieldError?.field === "format" ? errorId : undefined}
             aria-invalid={fieldError?.field === "format"}
             disabled={disabled}
             id={`${idPrefix}-format`}
           >
-            <SelectValue placeholder={copy.formatPlaceholder} />
+            <SelectValue {...applyStyles(styles.value)} placeholder={copy.formatPlaceholder} />
           </SelectTrigger>
           <SelectContent>
             {copy.formats.map((item) => {
@@ -330,9 +366,6 @@ export function CompetitionDraftFields({
             })}
           </SelectContent>
         </Select>
-        {showFormatDescription ? (
-          <FieldDescription>{copy.formatDescription}</FieldDescription>
-        ) : null}
         {formatAvailability?.hint && formatAvailability.unavailable.size > 0 ? (
           <FieldDescription>{formatAvailability.hint}</FieldDescription>
         ) : null}

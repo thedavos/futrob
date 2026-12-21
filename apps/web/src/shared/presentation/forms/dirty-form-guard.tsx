@@ -1,5 +1,6 @@
 "use client";
 
+import { NotePencilIcon } from "@phosphor-icons/react";
 import {
   createContext,
   useContext,
@@ -164,15 +165,15 @@ function DiscardPrompt({ open, onKeep, onDiscard }: DiscardPromptProps) {
       open={open}
     >
       <AlertDialogContent data-slot="dirty-form-guard">
-        <AlertDialogHeader>
+        <AlertDialogHeader icon={<NotePencilIcon size={21} />} tone="danger">
           <AlertDialogTitle>{t("dirtyForm.title")}</AlertDialogTitle>
           <AlertDialogDescription>{t("dirtyForm.description")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="outline" />}>
+          <AlertDialogCancel render={<Button dense variant="outline" />}>
             {t("dirtyForm.keep")}
           </AlertDialogCancel>
-          <Button onClick={onDiscard} type="button" variant="destructive">
+          <Button dense onClick={onDiscard} type="button" variant="destructive">
             {t("dirtyForm.discard")}
           </Button>
         </AlertDialogFooter>

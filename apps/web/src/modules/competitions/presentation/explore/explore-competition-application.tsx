@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { ArrowRightIcon, ShieldIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { CompetitionApplicationDto, CompetitionStatusDto } from "@futrob/api-contracts";
 import {
@@ -10,11 +11,11 @@ import {
   applyStyles,
   Button,
   Heading,
-  Caption,
+  typography,
   Skeleton,
   Field,
   FieldLabel,
-  Input,
+  InputWithIcon,
   useExternalSync,
 } from "@futrob/ui";
 import { CompetitionsClientError } from "@/modules/competitions/presentation/competitions-browser-client.ts";
@@ -26,16 +27,17 @@ import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalog
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { detailStyles } from "./explore-detail.styles.ts";
-import { styles } from "./explore-competitions-page.styles.ts";
 
 /** Viewer's own entry, or the self-service application form while registration is open. */
 export function ExploreCompetitionApplication({
   competitionId,
+  organizer,
   prefill = null,
   status,
   participating,
 }: {
   readonly competitionId: string;
+  readonly organizer: string;
   /** From the landing handoff: the form takes focus with this team name filled in. */
   readonly prefill?: { readonly teamName: string } | null;
   readonly status: CompetitionStatusDto;
@@ -47,11 +49,22 @@ export function ExploreCompetitionApplication({
   if (application || participating)
     return (
       <>
-        {application ? (
-          <ApplicationStatus application={application} />
-        ) : (
-          <Heading>{t("player.competitions.explore.card.participating")}</Heading>
-        )}
+        <div {...applyStyles(detailStyles.actionCopy)}>
+          {application ? (
+            <ApplicationStatus application={application} />
+          ) : (
+            <>
+              <span {...applyStyles(typography.label, detailStyles.participating)}>
+                <ShieldCheckIcon aria-hidden size={18} />
+                {t("player.competitions.explore.card.participating")}
+              </span>
+              <Heading className={typography.title}>{t("player.matches.title")}</Heading>
+              <p {...applyStyles(typography.body, detailStyles.muted)}>
+                {t("player.competitions.detail.matchesDescription")}
+              </p>
+            </>
+          )}
+        </div>
         {participating || application?.status === "approved" ? (
           <Button
             className={detailStyles.button}
@@ -61,6 +74,7 @@ export function ExploreCompetitionApplication({
             }
           >
             {t("player.competitions.viewMatches")}
+            <ArrowRightIcon aria-hidden />
           </Button>
         ) : null}
       </>
@@ -70,7 +84,7 @@ export function ExploreCompetitionApplication({
       <Skeleton
         aria-label={t("player.competitions.detail.actionLoading")}
         role="status"
-        className={styles.skeletonTitle}
+        className={detailStyles.loadingAction}
       />
     );
   if (query.isError)
@@ -81,15 +95,22 @@ export function ExploreCompetitionApplication({
         t={t}
       />
     );
-  if (status !== "registration") return <Heading>{t("player.competitions.detail.closed")}</Heading>;
-  return <ApplicationForm competitionId={competitionId} prefill={prefill} />;
+  if (status !== "registration")
+    return (
+      <Heading className={[typography.title, detailStyles.actionCopy]}>
+        {t("player.competitions.detail.closed")}
+      </Heading>
+    );
+  return <ApplicationForm competitionId={competitionId} prefill={prefill} organizer={organizer} />;
 }
 
 function ApplicationForm({
   competitionId,
+  organizer,
   prefill,
 }: {
   readonly competitionId: string;
+  readonly organizer: string;
   readonly prefill: { readonly teamName: string } | null;
 }) {
   const { t } = useI18n();
@@ -112,16 +133,17 @@ function ApplicationForm({
 
   return (
     <>
-      <div>
-        <Heading>{t("player.competitions.apply.title")}</Heading>
-        <Caption>{t("player.competitions.apply.description")}</Caption>
+      <div {...applyStyles(detailStyles.intro)}>
+        <Heading className={typography.title}>{t("player.competitions.apply.title")}</Heading>
+        <p {...applyStyles(typography.body, detailStyles.formCopy)}>
+          {t("player.competitions.apply.description", { organizer })}
+        </p>
       </div>
-      <form onSubmit={submit} {...applyStyles(styles.applyForm)}>
-        <Field {...applyStyles(styles.applyField)}>
-          <FieldLabel htmlFor="competition-apply-team-name">
-            {t("player.competitions.apply.teamName")}
-          </FieldLabel>
-          <Input
+      <form onSubmit={submit} {...applyStyles(detailStyles.applyForm)}>
+        <Field {...applyStyles(detailStyles.applyField)}>
+          <FieldLabel>{t("player.competitions.apply.teamName")}</FieldLabel>
+          <InputWithIcon
+            startIcon={ShieldIcon}
             autoComplete="off"
             id="competition-apply-team-name"
             maxLength={120}
@@ -131,17 +153,22 @@ function ApplicationForm({
             value={teamName}
           />
         </Field>
-        <Button disabled={!trimmed || apply.isPending} type="submit">
+        <Button
+          className={detailStyles.submit}
+          disabled={!trimmed || apply.isPending}
+          type="submit"
+        >
           {apply.isPending
             ? t("player.competitions.apply.submitting")
             : t("player.competitions.apply.submit")}
+          <ArrowRightIcon aria-hidden />
         </Button>
+        {apply.isError ? (
+          <p role="alert" {...applyStyles(detailStyles.applyError)}>
+            {t(applyErrorKey(apply.error))}
+          </p>
+        ) : null}
       </form>
-      {apply.isError ? (
-        <p role="alert" {...applyStyles(styles.applyError)}>
-          {t(applyErrorKey(apply.error))}
-        </p>
-      ) : null}
     </>
   );
 }

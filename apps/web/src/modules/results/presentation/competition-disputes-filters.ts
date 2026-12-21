@@ -6,12 +6,17 @@ export type DisputeStatusFilter = CompetitionDisputeDto["status"];
 /** Queue filters live in the URL: Back from the Match Center returns to the same cut. */
 export const competitionDisputesSearchSchema = z.object({
   status: z.enum(["disputed", "organizer_review"]).optional().catch(undefined),
+  focus: z.string().min(1).optional().catch(undefined),
+  order: z.literal("newest").optional().catch(undefined),
   team: z.string().min(1).optional().catch(undefined),
 });
 
 export type CompetitionDisputesSearch = z.infer<typeof competitionDisputesSearchSchema>;
 
 export interface CompetitionDisputesFilters {
+  /** Presentation only. Neither changes which cases match the filters. */
+  readonly focus?: string;
+  readonly order?: "newest";
   readonly status: DisputeStatusFilter | null;
   readonly teamId: string | null;
 }
@@ -21,13 +26,23 @@ export const NO_DISPUTE_FILTERS: CompetitionDisputesFilters = { status: null, te
 export function disputeFiltersFromSearch(
   search: CompetitionDisputesSearch,
 ): CompetitionDisputesFilters {
-  return { status: search.status ?? null, teamId: search.team ?? null };
+  return {
+    status: search.status ?? null,
+    teamId: search.team ?? null,
+    focus: search.focus,
+    order: search.order,
+  };
 }
 
 export function disputeSearchFromFilters(
   filters: CompetitionDisputesFilters,
 ): CompetitionDisputesSearch {
-  return { status: filters.status ?? undefined, team: filters.teamId ?? undefined };
+  return {
+    status: filters.status ?? undefined,
+    team: filters.teamId ?? undefined,
+    focus: filters.focus,
+    order: filters.order,
+  };
 }
 
 export function hasDisputeFilters(filters: CompetitionDisputesFilters): boolean {

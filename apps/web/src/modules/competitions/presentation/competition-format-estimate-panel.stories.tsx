@@ -17,10 +17,10 @@ const meta = {
   args: {
     expectedTeams: "8",
     format: "league",
-    formatLabel: "Liga",
+
     legs: "double",
-    legsLabel: "Ida y vuelta",
-    matchesLabel: "2 partidos",
+    regularMatches: 2,
+    knockoutMatches: 2,
   },
 } satisfies Meta<typeof FormatPlayEstimate>;
 
@@ -34,10 +34,10 @@ export const League: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "Así se jugará" })).toBeVisible();
     await expect(canvas.getByText("Estimación con 8 equipos.")).toBeVisible();
-    await expect(canvas.getByText("Ida y vuelta")).toBeVisible();
-    await expect(canvas.getByText("2 partidos")).toBeVisible();
-    await expect(canvas.getByText("Jornada")).toBeVisible();
-    await expect(canvas.getByText("Enfrentamientos")).toBeVisible();
+    await expect(canvas.getByText("112")).toBeVisible();
+    await expect(canvas.getByText("Partidos")).toBeVisible();
+    await expect(canvas.getByText("Jornadas")).toBeVisible();
+    await expect(canvas.getByText("Cruces")).toBeVisible();
     await expect(canvas.getByText("14")).toBeVisible();
     await expect(canvas.getByText("56")).toBeVisible();
     await expect(
@@ -49,15 +49,12 @@ export const League: Story = {
 export const Knockout: Story = {
   args: {
     format: "knockout",
-    formatLabel: "Eliminatoria",
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Eliminatoria")).toBeVisible();
+    await expect(canvas.getByText("14")).toBeVisible();
     await expect(canvas.getByText("3")).toBeVisible();
     await expect(canvas.getByText("7")).toBeVisible();
-    const turns = canvas.getByText("Vueltas").closest("div");
-    await expect(turns).toHaveTextContent("—");
   },
 };
 

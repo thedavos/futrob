@@ -8,6 +8,7 @@ import {
   Alert,
   AlertDescription,
   applyStyles,
+  typography,
   Button,
   Caption,
   Card,
@@ -29,7 +30,8 @@ import { EncounterCandidateRowsSkeleton } from "./encounter-page-skeleton.tsx";
 import { styles } from "./encounter-page.styles.ts";
 import { type Formats } from "./encounter-parts.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
-import { ProviderSyncButton, ProviderSyncNotice } from "./encounter-provider-sync.tsx";
+import { ProviderSyncPanel } from "./encounter-provider-sync.tsx";
+import { syncStyles } from "./encounter-provider-sync.styles.ts";
 
 export type CandidatesState =
   | { readonly kind: "loading" }
@@ -71,37 +73,56 @@ export function CandidatesSection({
 }) {
   // Syncing needs both EA clubs, and an official result closes the selection: past that,
   // a sync would only spend quota.
-  const sync =
-    state.kind === "ready" && state.data.status === "ready" && !selectionLocked
-      ? state.sync
-      : undefined;
+  const ready = state.kind === "ready" ? state : null;
+  const data = ready?.data.status === "ready" ? ready.data : null;
+  const sync = data && !selectionLocked ? ready?.sync : undefined;
+  const refreshLabel = t(
+    ready?.refreshing ? "encounter.candidates.refreshing" : "encounter.candidates.refresh",
+  );
   return (
-    <Card aria-labelledby="encounter-candidates" className={styles.panelCard}>
-      <div {...applyStyles(styles.sectionHead)}>
+    <Card
+      aria-labelledby="encounter-candidates"
+      className={[styles.panelCard, sync && syncStyles.card]}
+    >
+      <div {...applyStyles(sync ? syncStyles.head : styles.sectionHead)}>
         <div {...applyStyles(styles.sectionCopy)}>
-          <SectionTitle id="encounter-candidates">{t("encounter.candidates.title")}</SectionTitle>
-          <Caption>{t("encounter.candidates.description")}</Caption>
-          {state.kind === "ready" ? (
+          <div {...applyStyles(syncStyles.heading)}>
+            <SectionTitle id="encounter-candidates" className={sync && syncStyles.sectionTitle}>
+              {t("encounter.candidates.title")}
+            </SectionTitle>
+            {sync && data && (
+              <span {...applyStyles(typography.caption, syncStyles.count)}>
+                {data.candidates.length}
+              </span>
+            )}
+          </div>
+          {!sync && <Caption>{t("encounter.candidates.description")}</Caption>}
+          {!sync && state.kind === "ready" && (
             <Caption>
               {t("encounter.candidates.updated", {
                 time: formats.clock.format(new Date(state.updatedAt)),
               })}
             </Caption>
-          ) : null}
+          )}
         </div>
-        {state.kind === "ready" ? (
-          <div {...applyStyles(styles.actions)}>
-            {sync ? <ProviderSyncButton state={sync} t={t} /> : null}
-            <Button disabled={state.refreshing} onClick={state.refresh} variant="ghost">
-              <ArrowsClockwiseIcon aria-hidden="true" />
-              {state.refreshing
-                ? t("encounter.candidates.refreshing")
-                : t("encounter.candidates.refresh")}
-            </Button>
-          </div>
-        ) : null}
+        {state.kind === "ready" && (
+          <Button
+            dense={!!sync}
+            disabled={state.refreshing}
+            onClick={state.refresh}
+            variant="ghost"
+            className={sync && syncStyles.refresh}
+            aria-label={refreshLabel}
+            title={sync ? refreshLabel : undefined}
+          >
+            <ArrowsClockwiseIcon aria-hidden="true" />
+            <span {...applyStyles(sync && syncStyles.refreshLabel)}>{refreshLabel}</span>
+          </Button>
+        )}
       </div>
-      {sync ? <ProviderSyncNotice clock={formats.clock} state={sync} t={t} /> : null}
+      {sync && state.kind === "ready" && (
+        <ProviderSyncPanel clock={formats.clock} state={sync} t={t} updatedAt={state.updatedAt} />
+      )}
       {state.kind === "ready" && state.refreshFailed ? (
         <Alert variant="warning">
           <AlertDescription>{t("encounter.candidates.refreshFailed")}</AlertDescription>

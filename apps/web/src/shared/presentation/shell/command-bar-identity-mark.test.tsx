@@ -9,28 +9,35 @@ describe("CommandBarIdentityMark", () => {
     cleanup();
   });
 
-  it("renders EA logo, gamertag, club crest and club name in that order", () => {
-    const { container } = render(
+  it("moves the club crest into the top bar when the selector is hidden", () => {
+    const identity = { gamertag: "davos282", clubName: "Fera Enjaulada", imageUrl: null };
+    const view = (showClubCrest: boolean) => (
       <CommandBarIdentityMark
         emptyLabel="Sin organización"
-        identity={{
-          gamertag: "davos282",
-          clubName: "Fera Enjaulada",
-          imageUrl: null,
-        }}
+        identity={identity}
+        showClubCrest={showClubCrest}
+      />
+    );
+    const { container, rerender, getByText } = render(view(false));
+    expect(container.querySelector("[data-ea-logo]")).toBeTruthy();
+    expect(container.querySelector("[data-slot='club-crest-avatar']")).toBeNull();
+    rerender(view(true));
+    expect(getByText("davos282")).toBeVisible();
+    expect(getByText("Fera Enjaulada")).toBeVisible();
+    expect(container.querySelector("[data-ea-logo]")).toBeNull();
+    expect(container.querySelector("[data-slot='club-crest-avatar']")).toBeTruthy();
+  });
+
+  it("keeps the game identity when there is no club to show", () => {
+    const { container, getByText } = render(
+      <CommandBarIdentityMark
+        emptyLabel="Sin organización"
+        showClubCrest
+        identity={{ gamertag: "Solo_Gol", clubName: null, imageUrl: null }}
       />,
     );
-
-    const row = container.querySelector("p");
-    expect(row?.textContent).toContain("davos282");
-    expect(row?.textContent).toContain("Fera Enjaulada");
-    const ea = row?.querySelector("[data-ea-logo]");
-    const crest = row?.querySelector("[data-slot='club-crest-avatar']");
-    expect(ea).toBeTruthy();
-    expect(crest).toBeTruthy();
-    expect(
-      ea && crest && Boolean(ea.compareDocumentPosition(crest) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
+    expect(getByText("Solo_Gol")).toBeVisible();
+    expect(container.querySelector("[data-ea-logo]")).toBeTruthy();
   });
 
   it("renders the loading caption while the profile is loading", () => {

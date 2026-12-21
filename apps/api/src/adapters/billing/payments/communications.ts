@@ -34,7 +34,14 @@ export async function recordChange(
   ]);
   if (!contact.rowCount) return;
   const es = contact.rows[0].locale === "es";
-  const name = order.plan === "pro" ? "Pro" : es ? "Liga" : "League";
+  const name =
+    order.plan === "player_premium"
+      ? "Player Plus"
+      : order.plan === "pro"
+        ? "Pro"
+        : es
+          ? "Liga"
+          : "League";
   const enqueue = async (kind: string, key: string, subject: string, body: string, due?: Date) => {
     // Immutable notices can be reactivated only for the plan named in their body.
     const identity = [order.id, kind, key];
@@ -58,9 +65,13 @@ export async function recordChange(
           "\n" +
           body +
           "\n" +
-          (es
-            ? "Gestiona tu suscripción en Plan y uso."
-            : "Manage your subscription in Plan & usage."),
+          (order.subject.type === "actor"
+            ? es
+              ? "Gestiona Player Plus en Mis estadísticas."
+              : "Manage Player Plus in My statistics."
+            : es
+              ? "Gestiona tu suscripción en Plan y uso."
+              : "Manage your subscription in Plan & usage."),
         due,
       ],
     );

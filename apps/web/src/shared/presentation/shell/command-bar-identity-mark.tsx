@@ -1,9 +1,12 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { BuildingsIcon, TrophyIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import { media } from "@futrob/ui/styles/media.stylex";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { EaLogo } from "@/shared/presentation/ea-logo.tsx";
 import {
   commandBarIdentityLabel,
@@ -11,161 +14,106 @@ import {
   type CommandBarIdentity,
   type CommandBarWorkspace,
 } from "./command-bar-identity.ts";
-import { WORKSPACE_ROLE_ICONS } from "./workspace-role-icons.ts";
-
-/** Ink bounds of `EaLogo` (24×24 viewBox), cropped so the wordmark can size to cap-height. */
-const EA_WORDMARK_VIEW_BOX = "0 6 24 12";
 
 const styles = stylex.create({
   root: {
     display: "flex",
     minWidth: 0,
     alignItems: "center",
-    gap: "0.5rem",
-    overflow: "hidden",
+    gap: { default: "0.5rem", [media.md]: "0.625rem" },
   },
-  gamertag: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
-    gap: "0.375rem",
-    fontSize: "0.875rem",
-    lineHeight: 1,
-    fontWeight: 600,
-  },
-  eaLogo: {
-    display: "block",
-    height: {
-      default: "0.72em",
-      "@supports (height: 1cap)": "1cap",
-    },
-    width: "auto",
+  tile: {
+    display: "grid",
+    placeItems: "center",
     flexShrink: 0,
-    color: colors.foreground,
+    width: { default: "2rem", [media.md]: "2.25rem" },
+    height: { default: "2rem", [media.md]: "2.25rem" },
+    borderRadius: "var(--corner-md)",
+    backgroundColor: "color-mix(in oklab, var(--primary) 10%, var(--sidebar))",
+    backgroundImage:
+      "repeating-linear-gradient(-63deg, transparent 0 8px, color-mix(in oklab, var(--primary) 5%, transparent) 8px 17px)",
+    color: colors.primary,
   },
+  copy: { textAlign: "start", display: "flex", flexDirection: "column", minWidth: 0, gap: 1 },
   truncate: {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  slash: {
-    display: "flex",
-    alignItems: "center",
-    fontSize: "0.875rem",
-    lineHeight: 1,
-    color: colors.mutedForeground,
-  },
-  club: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
-    gap: "0.375rem",
-    lineHeight: 1,
-  },
-  workspaceName: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontSize: "0.875rem",
-    lineHeight: 1,
+  name: {
+    color: colors.foreground,
+    fontSize: "var(--text-sm)",
     fontWeight: 600,
+    lineHeight: "1.125rem",
   },
-  role: {
-    display: "flex",
-    flexShrink: 0,
-    alignItems: "center",
-    gap: "0.375rem",
-    lineHeight: 1,
-    color: colors.mutedForeground,
-  },
-  roleIcon: {
-    width: "1rem",
-    height: "1rem",
-    flexShrink: 0,
-  },
-  roleLabel: {
-    whiteSpace: "nowrap",
-    fontWeight: 600,
-    lineHeight: 1,
-  },
-  crest: {
-    width: "1.25rem",
-    height: "1.25rem",
-  },
-  clubName: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontWeight: 600,
-    lineHeight: 1,
-    color: colors.mutedForeground,
-  },
-  empty: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    color: colors.mutedForeground,
-  },
+  detail: { color: colors.mutedForeground, lineHeight: "1rem", fontWeight: 500 },
 });
+
+function IdentityMark({
+  label,
+  mark,
+  name,
+  detail,
+}: {
+  readonly label: string;
+  readonly mark?: ReactNode;
+  readonly name?: string | null;
+  readonly detail?: string | null;
+}) {
+  if (!name) {
+    return (
+      <span title={label} {...applyStyles(typography.caption, styles.detail, styles.truncate)}>
+        {label}
+      </span>
+    );
+  }
+  return (
+    <span title={label} {...applyStyles(styles.root)}>
+      {mark}
+      <span {...applyStyles(styles.copy)}>
+        <span {...applyStyles(styles.name, styles.truncate)}>{name}</span>
+        {detail ? (
+          <span {...applyStyles(typography.caption, styles.detail, styles.truncate)}>{detail}</span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
 
 export function CommandBarIdentityMark({
   emptyLabel,
   identity,
   loadingLabel,
   ready = true,
+  showClubCrest = false,
 }: {
   readonly emptyLabel: string;
   readonly identity: CommandBarIdentity;
   readonly loadingLabel?: string;
   readonly ready?: boolean;
+  readonly showClubCrest?: boolean;
 }) {
-  const label = commandBarIdentityLabel(identity, emptyLabel);
-  if (!ready) {
-    return (
-      <p title={loadingLabel ?? emptyLabel} {...applyStyles(styles.root)}>
-        <span {...applyStyles(typography.caption, styles.empty)}>{loadingLabel ?? emptyLabel}</span>
-      </p>
-    );
-  }
+  if (!ready) return <IdentityMark label={loadingLabel ?? emptyLabel} />;
 
-  const hasGamertag = Boolean(identity.gamertag);
-  const hasClub = Boolean(identity.clubName);
-  const logo = applyStyles(styles.eaLogo);
-  const crest = applyStyles(styles.crest);
-
+  const { gamertag, clubName, imageUrl } = identity;
   return (
-    <p title={label} {...applyStyles(styles.root)}>
-      {hasGamertag ? (
-        <span {...applyStyles(styles.gamertag)}>
-          <EaLogo className={logo.className} style={logo.style} viewBox={EA_WORDMARK_VIEW_BOX} />
-          <span {...applyStyles(styles.truncate)}>{identity.gamertag}</span>
-        </span>
-      ) : null}
-      {hasGamertag && hasClub ? (
-        <span aria-hidden="true" {...applyStyles(styles.slash)}>
-          /
-        </span>
-      ) : null}
-      {hasClub ? (
-        <span {...applyStyles(styles.club)}>
-          <ClubCrestAvatar
-            className={crest.className}
-            framed={false}
-            imageUrl={identity.imageUrl}
-            name={identity.clubName ?? emptyLabel}
-            style={crest.style}
-          />
-          <span {...applyStyles(typography.caption, styles.clubName)}>{identity.clubName}</span>
-        </span>
-      ) : null}
-      {!hasGamertag && !hasClub ? (
-        <span {...applyStyles(typography.caption, styles.empty)}>{emptyLabel}</span>
-      ) : null}
-    </p>
+    <IdentityMark
+      label={commandBarIdentityLabel(identity, emptyLabel)}
+      name={gamertag ?? clubName}
+      detail={gamertag ? clubName : null}
+      mark={
+        showClubCrest && clubName ? (
+          <WorkspaceClubCrest name={clubName} imageUrl={imageUrl} />
+        ) : (
+          <span aria-hidden="true" {...applyStyles(styles.tile)}>
+            <EaLogo width={22} height={22} />
+          </span>
+        )
+      }
+    />
   );
 }
 
-/** Organization or competition context: `{name} / {role}`. */
 export function CommandBarWorkspaceMark({
   emptyLabel,
   roleLabel,
@@ -175,34 +123,17 @@ export function CommandBarWorkspaceMark({
   readonly roleLabel: string | null;
   readonly workspace: CommandBarWorkspace;
 }) {
-  const label = commandBarWorkspaceLabel(workspace, roleLabel, emptyLabel);
-  const RoleIcon = workspace.role ? WORKSPACE_ROLE_ICONS[workspace.role] : null;
-  const roleIcon = applyStyles(styles.roleIcon);
-
-  if (!workspace.name && !roleLabel) {
-    return (
-      <p title={label} {...applyStyles(styles.root)}>
-        <span {...applyStyles(typography.caption, styles.empty)}>{emptyLabel}</span>
-      </p>
-    );
-  }
-
+  const Icon = workspace.kind === "competition" ? TrophyIcon : BuildingsIcon;
   return (
-    <p title={label} {...applyStyles(styles.root)}>
-      {workspace.name ? <span {...applyStyles(styles.workspaceName)}>{workspace.name}</span> : null}
-      {workspace.name && roleLabel ? (
-        <span aria-hidden="true" {...applyStyles(styles.slash)}>
-          /
+    <IdentityMark
+      label={commandBarWorkspaceLabel(workspace, roleLabel, emptyLabel)}
+      name={workspace.name ?? roleLabel}
+      detail={workspace.name ? roleLabel : null}
+      mark={
+        <span aria-hidden="true" {...applyStyles(styles.tile)}>
+          <Icon size={20} />
         </span>
-      ) : null}
-      {roleLabel ? (
-        <span {...applyStyles(styles.role)}>
-          {RoleIcon ? (
-            <RoleIcon aria-hidden="true" className={roleIcon.className} style={roleIcon.style} />
-          ) : null}
-          <span {...applyStyles(typography.caption, styles.roleLabel)}>{roleLabel}</span>
-        </span>
-      ) : null}
-    </p>
+      }
+    />
   );
 }

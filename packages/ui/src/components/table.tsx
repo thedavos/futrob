@@ -70,8 +70,9 @@ const styles = stylex.create({
       ":hover": "color-mix(in oklab, var(--muted) 45%, transparent)",
       ':is([data-state="selected"])': "color-mix(in oklab, var(--primary) 10%, transparent)",
     },
+    transitionTimingFunction: "var(--ease-emphasized)",
     transitionProperty: "background-color",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: "var(--duration-fast)",
   },
   head: {
     height: "var(--control-height)",

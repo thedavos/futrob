@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ACCOUNT_DELETION_GRACE_DAYS } from "@futrob/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   createMemoryHistory,
@@ -23,7 +25,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderDocument(documentId: LegalDocumentId, locale: "es" | "en" = "es") {
+function renderDocument(documentId: LegalDocumentId, locale: "es" | "en" = "es", hash = "") {
   const root = createRootRoute({ component: Outlet });
   const terms = createRoute({
     getParentRoute: () => root,
@@ -40,7 +42,7 @@ function renderDocument(documentId: LegalDocumentId, locale: "es" | "en" = "es")
     path: "/refunds",
     component: () => <LegalDocumentPage documentId={LEGAL_DOCUMENT_ID.refunds} />,
   });
-  const href = `/${documentId}`;
+  const href = `/${documentId}${hash}`;
   const router = createRouter({
     routeTree: root.addChildren([terms, privacy, refunds]),
     history: createMemoryHistory({ initialEntries: [href] }),
@@ -59,7 +61,7 @@ describe("LegalDocumentPage", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Política de privacidad" }),
     ).toBeTruthy();
-    expect(screen.getByText("Última actualización: 12 de diciembre de 2026")).toBeTruthy();
+    expect(screen.getByText("Última actualización: 18 de diciembre de 2026")).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent("Borrador pendiente de revisión legal");
     const deletion = screen.getByRole("heading", {
       level: 2,
@@ -73,11 +75,42 @@ describe("LegalDocumentPage", () => {
     expect(screen.getByRole("link", { name: "Reembolsos" })).toHaveAttribute("href", "/refunds");
   });
 
+  it("expands and collapses the full document and updates the action for individual sections", async () => {
+    const user = userEvent.setup();
+    renderDocument("refunds");
+    await user.click(await screen.findByRole("button", { name: "Expandir todo" }));
+    const charges = screen.getByText(/Cancelar detiene renovaciones/);
+    expect(charges).toBeVisible();
+    await user.click(screen.getByRole("heading", { name: "Cancelaciones y devoluciones" }));
+    expect(charges).not.toBeVisible();
+    await user.click(await screen.findByRole("button", { name: "Expandir todo" }));
+    await user.click(screen.getByRole("button", { name: "Contraer todo" }));
+    expect(screen.getByText(/Al contratar Player Plus/)).not.toBeVisible();
+    expect(charges).not.toBeVisible();
+  });
+
+  it("reveals a direct link, reopens it and follows shortcuts across documents", async () => {
+    const user = userEvent.setup();
+    renderDocument("privacy", "es", "#account-deletion");
+    const deletion = await screen.findByText(
+      new RegExp("Tienes " + ACCOUNT_DELETION_GRACE_DAYS + " días"),
+    );
+    expect(deletion).toBeVisible();
+    await user.click(screen.getByRole("heading", { name: "Eliminación de la cuenta" }));
+    expect(deletion).not.toBeVisible();
+    await user.click(screen.getByRole("link", { name: "Eliminar cuenta" }));
+    expect(deletion).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "Datos de EA" }));
+    expect(screen.getByText(/Si asocias un club/)).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "Cancelaciones" }));
+    expect(await screen.findByText(/Cancelar detiene renovaciones/)).toBeVisible();
+  });
+
   it("renders English terms copy without claiming legal counsel", async () => {
     renderDocument(LEGAL_DOCUMENT_ID.terms, "en");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Terms of service" })).toBeTruthy();
-    expect(screen.getByText("Last updated: December 12, 2026")).toBeTruthy();
+    expect(screen.getByText("Last updated: December 18, 2026")).toBeTruthy();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "This text describes how Futrob works today. It is not legal advice",
     );

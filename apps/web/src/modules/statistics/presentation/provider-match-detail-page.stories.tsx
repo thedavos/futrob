@@ -178,7 +178,14 @@ export const Ready: Story = {
       "Finalizado",
     );
     await expect(canvas.getByText("Tu rendimiento")).toBeVisible();
-    await expect(canvas.getByText("Comparación de equipos")).toBeVisible();
+    const comparison = within(
+      await canvas.findByRole("region", { name: "Comparación de equipos" }),
+    );
+    await userEvent.click(comparison.getByRole("radio", { name: "Pase" }));
+    await expect(comparison.getByText("Precisión de pase")).toBeVisible();
+    await expect(comparison.queryByText("Goles")).toBeNull();
+    await userEvent.click(comparison.getByRole("radio", { name: "Todo" }));
+    await expect(comparison.getByText("Goles")).toBeVisible();
     await expect(canvas.getByText("Destacados del partido")).toBeVisible();
     await expect(canvas.getAllByText("davos282")[0]).toBeVisible();
   },
@@ -189,7 +196,10 @@ export const NotPlayed: Story = {
   render: (args) => <DetailStory {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("No jugaste")).toBeVisible();
+    await expect(await canvas.findByText("No jugaste")).toBeVisible();
+    await expect(
+      await canvas.findByRole("region", { name: "Comparación de equipos" }),
+    ).toBeVisible();
     await expect(canvas.queryByText("Tu rendimiento")).toBeNull();
     await expect(canvas.getByText("Destacados del partido")).toBeVisible();
   },

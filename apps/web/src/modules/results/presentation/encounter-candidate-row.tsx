@@ -156,7 +156,11 @@ export function CandidateRow({
 }
 
 // The nearest kickoff is context only. Association and eligibility remain server decisions.
-function kickoffOffset(view: EncounterViewDto, candidate: EncounterCandidateDto, t: Translator) {
+export function kickoffOffset(
+  view: EncounterViewDto,
+  candidate: EncounterCandidateDto,
+  t: Translator,
+) {
   const at = new Date(candidate.occurredAt);
   const offsets = view.officialMatches.map((match) => ({
     slot: match.officialSlot,

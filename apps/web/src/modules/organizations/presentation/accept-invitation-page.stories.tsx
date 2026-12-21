@@ -62,6 +62,11 @@ function InvitationStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
       path: "/invitations/accept",
       component: AcceptInvitationPage,
     });
+    const listRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/player/competitions",
+      component: () => <InvitationStub label="Mis competiciones" />,
+    });
     const competitionRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: "/orgs/$orgId/competitions/$competitionId",
@@ -73,7 +78,7 @@ function InvitationStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
       component: () => <InvitationStub label="Organización (stub de Storybook)" />,
     });
     return createRouter({
-      routeTree: rootRoute.addChildren([acceptRoute, competitionRoute, orgRoute]),
+      routeTree: rootRoute.addChildren([acceptRoute, competitionRoute, orgRoute, listRoute]),
       history: createMemoryHistory({ initialEntries: ["/invitations/accept"] }),
     });
   }, [scenario]);
@@ -93,13 +98,13 @@ async function submitInvitationToken(
   canvas: ReturnType<typeof within>,
   token = "copa-invierno-token",
 ): Promise<void> {
-  const input = await canvas.findByLabelText("Código de invitación");
+  const input = await canvas.findByLabelText("Código o enlace de invitación");
   await userEvent.type(input, token);
-  await userEvent.click(canvas.getByRole("button", { name: "Unirme a la competición" }));
+  await userEvent.click(canvas.getByRole("button", { name: "Aceptar invitación" }));
 }
 
 const meta = {
-  title: "Product/Player/Invitations/Organization invitation",
+  title: "Product/Player/Invitations/Accept invitation",
   parameters: { layout: "fullscreen" },
   args: {
     scenario: "success",
@@ -120,16 +125,15 @@ export const Playground: Story = {
 };
 
 export const Default: Story = {
+  parameters: { a11y: { test: "error" } },
   name: "Default",
   args: { scenario: "success" },
   render: (args) => <InvitationStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Únete a una competición" }),
-    ).toBeVisible();
-    await expect(canvas.getByLabelText("Código de invitación")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Unirme a la competición" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "Aceptar invitación" })).toBeVisible();
+    await expect(canvas.getByLabelText("Código o enlace de invitación")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Aceptar invitación" })).toBeVisible();
   },
 };
 
@@ -139,9 +143,9 @@ export const FieldValidation: Story = {
   render: (args) => <InvitationStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Unirme a la competición" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Aceptar invitación" }));
     await waitFor(() => {
-      expect(canvas.getByText("Escribe el código de invitación.")).toBeVisible();
+      expect(canvas.getByText("Escribe un código o pega el enlace de invitación.")).toBeVisible();
     });
   },
 };
@@ -157,6 +161,20 @@ export const Success: Story = {
   },
 };
 
+export const Link: Story = {
+  parameters: { a11y: { test: "error" } },
+  name: "Enlace reconocido",
+  render: (args) => <InvitationStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText("Código o enlace de invitación");
+    await userEvent.type(input, window.location.origin + "/invitations/accept/story-example");
+    await expect(canvas.getByText("Enlace reconocido. Confirma para unirte.")).toBeVisible();
+    await userEvent.click(canvas.getByText("¿Dónde encuentro mi invitación?"));
+    await expect(canvas.getByText(/Busca el mensaje/)).toBeVisible();
+  },
+};
+
 export const Expired: Story = {
   name: "Expired",
   args: { scenario: "expired" },
@@ -165,8 +183,13 @@ export const Expired: Story = {
     const canvas = within(canvasElement);
     await submitInvitationToken(canvas);
     await expect(await canvas.findByText("La invitación ha caducado.")).toBeVisible();
-    await expect(canvas.getByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
-    await expect(canvas.getByLabelText("Código de invitación")).toHaveValue("copa-invierno-token");
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Código de soporte", expanded: false }),
+    );
+    await expect(await canvas.findByText("2170e2f6-a47e-4338-83c3-27c054630810")).toBeVisible();
+    await expect(canvas.getByLabelText("Código o enlace de invitación")).toHaveValue(
+      "copa-invierno-token",
+    );
   },
 };
 

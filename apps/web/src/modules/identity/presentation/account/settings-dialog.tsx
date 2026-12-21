@@ -34,7 +34,8 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { AccountChip } from "./account-chip.tsx";
 import { defaultAccountAuth, type AccountAuth } from "./account-auth.ts";
 import { DeleteAccountSection } from "./account-delete-section.tsx";
-import { PreferencesSection, SecuritySection } from "./account-sections.tsx";
+import { PreferencesSection } from "./preferences-section.tsx";
+import { SecuritySection } from "./account-sections.tsx";
 import { SessionsSection } from "./account-sessions-section.tsx";
 import { ProfileContent, useProfileStates, type ProfileStates } from "./profile-content.tsx";
 
@@ -84,7 +85,7 @@ function subscribeWide(onChange: () => void) {
 
 /**
  * Arrow keys follow the layout: up and down in the rail from `md`, left and right in the
- * tabs below it. Only the keyboard orientation reads this; the layout itself is CSS.
+ * tabs below it. Keep the selected mobile tab in view without moving keyboard focus.
  */
 function useWideLayout(): boolean {
   return useSyncExternalStore(
@@ -102,6 +103,7 @@ const styles = stylex.create({
     overflow: "hidden",
   },
   layout: {
+    backgroundColor: colors.background,
     display: "grid",
     flexGrow: 1,
     minHeight: 0,
@@ -226,6 +228,17 @@ const styles = stylex.create({
     paddingTop: 0,
   },
 });
+
+function revealMobileTab(tab: HTMLElement | null) {
+  if (!tab) return;
+  const reveal = () => tab.scrollIntoView?.({ block: "nearest", inline: "center" });
+  reveal();
+  // A narrower sheet can clip the last tab without crossing the desktop breakpoint.
+  if (!tab.parentElement || !globalThis.ResizeObserver) return;
+  const observer = new ResizeObserver(reveal);
+  observer.observe(tab.parentElement);
+  return () => observer.disconnect();
+}
 
 type SettingsDialogProps = {
   readonly open: boolean;
@@ -386,7 +399,12 @@ function AccountPanes({
               const SectionIcon = SECTION_ICONS[id];
               const icon = applyStyles(styles.triggerIcon);
               return (
-                <TabsTrigger className={styles.trigger} key={id} value={id}>
+                <TabsTrigger
+                  className={styles.trigger}
+                  key={id}
+                  value={id}
+                  ref={!wide && section === id ? revealMobileTab : undefined}
+                >
                   <SectionIcon aria-hidden className={icon.className} style={icon.style} />
                   {t(SECTION_LABELS[id])}
                 </TabsTrigger>
@@ -408,7 +426,7 @@ function AccountPanes({
           <PreferencesSection />
         </TabsContent>
         <TabsContent className={styles.panel} keepMounted value="security">
-          <SecuritySection auth={auth} />
+          <SecuritySection active={section === "security"} auth={auth} />
         </TabsContent>
         <TabsContent className={styles.panel} keepMounted value="sessions">
           <SessionsSection active={section === "sessions"} auth={auth} />

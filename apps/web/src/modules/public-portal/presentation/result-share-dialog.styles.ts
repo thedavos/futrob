@@ -253,7 +253,15 @@ export const styles = stylex.create({
   storyMatch: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))", rowGap: "5cqi" },
   team: { display: "grid", justifyItems: "center", gap: "2cqi", minWidth: 0 },
   crest: { width: "17cqi", height: "19cqi", display: "grid", placeItems: "center" },
-  avatar: { width: "16cqi", height: "16cqi" },
+  avatar: {
+    width: "16cqi",
+    height: "16cqi",
+    display: "grid",
+    placeItems: "center",
+    borderRadius: "var(--corner-full)",
+    backgroundColor: colors.muted,
+    color: colors.foreground,
+  },
   initials: { fontSize: "6cqi", fontWeight: 700 },
   name: {
     display: "-webkit-box",

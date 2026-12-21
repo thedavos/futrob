@@ -42,6 +42,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {};
 
+export const Inline: Story = { args: { inline: true } };
+
 export const Idle: Story = {
   name: "Idle",
   render: () => <Stepper className={playground.className} steps={steps} style={playground.style} />,

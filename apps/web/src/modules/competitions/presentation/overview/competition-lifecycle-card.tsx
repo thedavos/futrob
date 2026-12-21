@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, useRef, type RefObject } from "react";
 import type { CompetitionStatusDto } from "@futrob/api-contracts";
 import { availableLifecycleActions, type CompetitionLifecycleAction } from "@futrob/competitions";
 import * as stylex from "@stylexjs/stylex";
@@ -10,11 +10,6 @@ import {
   AlertDialog,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
   applyStyles,
   Button,
   Caption,
@@ -22,28 +17,40 @@ import {
   FieldDescription,
   FieldLabel,
   Textarea,
+  vis,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { organizationCompetitionStatusLabel } from "@/modules/organizations/presentation/organization-home-copy.ts";
+import { ImpactConfirmation } from "@/shared/presentation/impact-confirmation.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   CompetitionsClientError,
   type CompetitionLifecycleCommand,
 } from "../competitions-browser-client.ts";
-import { OverviewCard } from "./competition-overview-card.tsx";
+import {
+  PauseCircleIcon,
+  PlayCircleIcon,
+  FlagIcon,
+  ArchiveIcon,
+  TrashIcon,
+  TrophyIcon,
+  GlobeIcon,
+  TicketIcon,
+  ProhibitIcon,
+  EyeSlashIcon,
+  ShieldCheckIcon,
+  UsersThreeIcon,
+} from "@phosphor-icons/react";
 
 const REASON_MAX_LENGTH = 500;
 
 const styles = stylex.create({
+  body: { display: "flex", flexDirection: "column", gap: "0.625rem" },
   actions: {
     display: "flex",
     flexWrap: "wrap",
     gap: "0.5rem",
-  },
-  dialogFields: {
-    display: "grid",
-    gap: "1rem",
-    paddingBlock: "1rem",
   },
   error: {
     color: colors.danger,
@@ -52,6 +59,7 @@ const styles = stylex.create({
 
 /** What the organizer can do with the competition's lifecycle; absent without `competitions.publish`. */
 export interface CompetitionLifecycleControl {
+  readonly name: string;
   readonly status: CompetitionStatusDto;
   /** Encounters still without an official result; `null` while they load or failed to load. */
   readonly unofficialEncounters: number | null;
@@ -69,24 +77,50 @@ const ACTION_LABEL = {
 
 const CONFIRMATION = {
   pause: {
+    icon: PauseCircleIcon,
+    tone: "primary",
     title: "competition.overview.lifecycle.pauseTitle",
-    description: "competition.overview.lifecycle.pauseDescription",
+    facts: [
+      [ProhibitIcon, "competition.overview.lifecycle.pauseDescription"],
+      [GlobeIcon, "competition.overview.lifecycle.visible"],
+      [TicketIcon, "competition.overview.lifecycle.keepSlot"],
+    ],
+    notice: "competition.overview.lifecycle.canResume",
   },
   finish: {
+    icon: FlagIcon,
+    tone: "warning",
     title: "competition.overview.lifecycle.finishTitle",
-    description: "competition.overview.lifecycle.finishDescription",
+    facts: [
+      [GlobeIcon, "competition.overview.lifecycle.finishDescription"],
+      [TicketIcon, "competition.overview.lifecycle.freeSlot"],
+    ],
+    notice: "competition.overview.lifecycle.cannotResume",
   },
   archive: {
+    icon: ArchiveIcon,
+    tone: "warning",
     title: "competition.overview.lifecycle.archiveTitle",
-    description: "competition.overview.lifecycle.archiveDescription",
+    facts: [
+      [EyeSlashIcon, "competition.overview.lifecycle.archiveDescription"],
+      [ShieldCheckIcon, "competition.overview.lifecycle.keepHistory"],
+    ],
+    notice: "competition.overview.lifecycle.cannotUnarchive",
   },
   delete_draft: {
+    icon: TrashIcon,
+    tone: "danger",
     title: "competition.overview.lifecycle.deleteTitle",
-    description: "competition.overview.lifecycle.deleteDescription",
+    facts: [
+      [UsersThreeIcon, "competition.overview.lifecycle.deleteDescription"],
+      [TicketIcon, "competition.overview.lifecycle.freeSlot"],
+      [ShieldCheckIcon, "competition.overview.lifecycle.keepAudit"],
+    ],
+    notice: "competition.overview.lifecycle.cannotRecover",
   },
 } as const;
 
-type ConfirmedAction = keyof typeof CONFIRMATION;
+export type ConfirmedAction = keyof typeof CONFIRMATION;
 
 const STATE_COPY = {
   draft: "competition.overview.lifecycle.state.draft",
@@ -107,7 +141,9 @@ function failureText(cause: unknown, t: Translator): string {
  */
 export function CompetitionLifecycleCard({
   control,
+  onConfirm,
 }: {
+  readonly onConfirm: (action: ConfirmedAction) => void;
   readonly control: CompetitionLifecycleControl;
 }) {
   const { t } = useI18n();
@@ -125,29 +161,36 @@ export function CompetitionLifecycleCard({
   }
 
   return (
-    <OverviewCard title={t("competition.overview.lifecycle.title")} titleId={titleId}>
+    <section aria-labelledby={titleId} {...applyStyles(styles.body)}>
+      <h2 {...applyStyles(vis.srOnly)} id={titleId}>
+        {t("competition.overview.lifecycle.title")}
+      </h2>
       <Caption as="p">{t(STATE_COPY[control.status])}</Caption>
       {actions.length > 0 ? (
         <div {...applyStyles(styles.actions)}>
-          {actions.map((action) =>
-            action === "resume" ? (
+          {actions.map((action) => {
+            const Icon = action === "resume" ? PlayCircleIcon : CONFIRMATION[action].icon;
+            return (
               <Button
+                dense
                 disabled={control.pending}
                 key={action}
-                onClick={() => void resume()}
-                variant="outline"
+                variant={
+                  action === "delete_draft"
+                    ? "destructive"
+                    : action === "finish"
+                      ? "outline"
+                      : "secondary"
+                }
+                destructiveTrigger={action === "delete_draft"}
+                aria-haspopup={action === "resume" ? undefined : "dialog"}
+                onClick={() => (action === "resume" ? void resume() : onConfirm(action))}
               >
-                {t(ACTION_LABEL.resume)}
+                <Icon aria-hidden />
+                {t(ACTION_LABEL[action])}
               </Button>
-            ) : (
-              <LifecycleConfirmDialog
-                action={action}
-                control={control}
-                key={action}
-                label={t(ACTION_LABEL[action])}
-              />
-            ),
-          )}
+            );
+          })}
         </div>
       ) : null}
       {failure ? (
@@ -155,41 +198,37 @@ export function CompetitionLifecycleCard({
           {failure}
         </Caption>
       ) : null}
-    </OverviewCard>
+    </section>
   );
 }
 
-function LifecycleConfirmDialog({
+export function LifecycleConfirmDialog({
   action,
   control,
-  label,
+  onClose,
+  finalFocus,
 }: {
-  readonly action: ConfirmedAction;
+  readonly action: ConfirmedAction | null;
   readonly control: CompetitionLifecycleControl;
-  readonly label: string;
+  readonly onClose: () => void;
+  readonly finalFocus?: RefObject<HTMLElement | null>;
 }) {
-  const [open, setOpen] = useState(false);
-  const destructive = action === "delete_draft";
+  const cancel = useRef<HTMLButtonElement>(null);
   return (
-    <AlertDialog onOpenChange={setOpen} open={open}>
-      <AlertDialogTrigger
-        render={
-          <Button
-            disabled={control.pending}
-            variant={destructive ? "destructive" : action === "finish" ? "default" : "outline"}
-          />
-        }
-      >
-        {label}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        {/* Remounted on every opening, so a previous reason or failure never lingers. */}
-        {open ? (
+    <AlertDialog
+      open={action !== null}
+      onOpenChange={(open) => {
+        if (!open && !control.pending) onClose();
+      }}
+    >
+      <AlertDialogContent layout="impact" finalFocus={finalFocus} initialFocus={cancel}>
+        {action ? (
           <LifecycleConfirmForm
+            key={action}
             action={action}
             control={control}
-            label={label}
-            onClose={() => setOpen(false)}
+            onClose={onClose}
+            cancel={cancel}
           />
         ) : null}
       </AlertDialogContent>
@@ -200,12 +239,12 @@ function LifecycleConfirmDialog({
 function LifecycleConfirmForm({
   action,
   control,
-  label,
+  cancel,
   onClose,
 }: {
   readonly action: ConfirmedAction;
   readonly control: CompetitionLifecycleControl;
-  readonly label: string;
+  readonly cancel: RefObject<HTMLButtonElement | null>;
   readonly onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -249,63 +288,65 @@ function LifecycleConfirmForm({
   }
 
   return (
-    <form
-      aria-busy={pending}
-      noValidate
+    <ImpactConfirmation
+      icon={copy.icon}
+      title={t(copy.title)}
+      context={[
+        TrophyIcon,
+        `${control.name} · ${organizationCompetitionStatusLabel(control.status, t)}`,
+      ]}
+      tone={copy.tone}
+      facts={copy.facts.map(([Icon, key]) => [Icon, t(key)] as const)}
+      notice={
+        unofficial > 0
+          ? `${t("competition.overview.lifecycle.finishUnofficial", { count: unofficial })} ${t(copy.notice)}`
+          : t(copy.notice)
+      }
+      pending={pending}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
+      actions={
+        <>
+          <AlertDialogCancel
+            ref={cancel}
+            disabled={pending}
+            render={<Button dense variant="outline" />}
+          >
+            {t("common.cancel")}
+          </AlertDialogCancel>
+          <Button
+            dense
+            disabled={pending}
+            type="submit"
+            variant={action === "delete_draft" ? "destructive" : "default"}
+          >
+            {pending ? t("competition.overview.lifecycle.pending") : t(ACTION_LABEL[action])}
+          </Button>
+        </>
+      }
     >
-      <AlertDialogHeader>
-        <AlertDialogTitle>{t(copy.title)}</AlertDialogTitle>
-        <AlertDialogDescription>{t(copy.description)}</AlertDialogDescription>
-      </AlertDialogHeader>
-      {failure || unofficial > 0 || action === "finish" ? (
-        <div {...applyStyles(styles.dialogFields)}>
-          {failure ? (
-            <Alert variant="destructive">
-              <AlertDescription>{failure}</AlertDescription>
-            </Alert>
-          ) : null}
-          {unofficial > 0 ? (
-            <Alert variant="warning">
-              <AlertDescription>
-                {t("competition.overview.lifecycle.finishUnofficial", { count: unofficial })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {action === "finish" ? (
-            <Field disabled={pending}>
-              <FieldLabel htmlFor={reasonId}>
-                {t("competition.overview.lifecycle.finishReason")}
-              </FieldLabel>
-              <Textarea
-                id={reasonId}
-                maxLength={REASON_MAX_LENGTH}
-                onChange={(event) => setReason(event.target.value)}
-                rows={3}
-                value={reason}
-              />
-              <FieldDescription>
-                {t("competition.overview.lifecycle.finishReasonHint")}
-              </FieldDescription>
-            </Field>
-          ) : null}
-        </div>
+      {failure ? (
+        <Alert variant="destructive">
+          <AlertDescription>{failure}</AlertDescription>
+        </Alert>
       ) : null}
-      <AlertDialogFooter>
-        <AlertDialogCancel disabled={pending} render={<Button variant="ghost" />}>
-          {t("common.cancel")}
-        </AlertDialogCancel>
-        <Button
-          disabled={pending}
-          type="submit"
-          variant={action === "delete_draft" ? "destructive" : "default"}
-        >
-          {pending ? t("competition.overview.lifecycle.pending") : label}
-        </Button>
-      </AlertDialogFooter>
-    </form>
+      {action === "finish" ? (
+        <Field disabled={pending}>
+          <FieldLabel>{t("competition.overview.lifecycle.finishReason")}</FieldLabel>
+          <Textarea
+            id={reasonId}
+            maxLength={REASON_MAX_LENGTH}
+            onChange={(event) => setReason(event.target.value)}
+            rows={2}
+            value={reason}
+          />
+          <FieldDescription>
+            {t("competition.overview.lifecycle.finishReasonHint")}
+          </FieldDescription>
+        </Field>
+      ) : null}
+    </ImpactConfirmation>
   );
 }

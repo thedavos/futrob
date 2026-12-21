@@ -264,8 +264,8 @@ export const styles = stylex.create({
   },
   badgeBone: {
     width: "5rem",
-    height: "1.5rem",
-    borderRadius: "var(--corner-full)",
+    height: "1.375rem",
+    borderRadius: "var(--corner-sm)",
   },
   timeZoneBone: {
     width: "10rem",

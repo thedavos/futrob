@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { createLink } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
@@ -11,8 +12,10 @@ import {
   EmptyStateCopy,
   EmptyStateDescription,
   EmptyStateTitle,
+  SidebarGroupLabel,
   Skeleton,
 } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueueTaskItem } from "@/shared/presentation/shell/queue-task-item.tsx";
@@ -24,6 +27,26 @@ import { activityRowView, formatActivityTime } from "./activity-view.ts";
 const QueueTaskLink = createLink(QueueTaskItem);
 
 const styles = stylex.create({
+  heading: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.5rem",
+    paddingInline: "0.375rem",
+  },
+  previewCount: { marginInlineEnd: "auto" },
+  expand: { minHeight: "var(--control-height-touch)" },
+  count: {
+    display: "inline-grid",
+    placeItems: "center",
+    minWidth: "1.375rem",
+    height: "1.375rem",
+    paddingInline: "0.375rem",
+    fontVariantNumeric: "tabular-nums",
+    borderRadius: "var(--corner-full)",
+    color: colors.primary,
+    backgroundColor: "color-mix(in oklab, var(--primary) 10%, transparent)",
+  },
   list: {
     display: "flex",
     flexDirection: "column",
@@ -67,9 +90,11 @@ export type PendingQueueState =
 export function PendingQueueView({
   state,
   now = new Date(),
+  onNavigate,
 }: {
   readonly state: PendingQueueState;
   readonly now?: Date;
+  readonly onNavigate?: () => void;
 }) {
   const { locale, t } = useI18n();
 
@@ -121,7 +146,7 @@ export function PendingQueueView({
           tone: view.tone,
         };
         return view.destination ? (
-          <QueueTaskLink key={view.id} {...shared} {...view.destination} />
+          <QueueTaskLink onClick={onNavigate} key={view.id} {...shared} {...view.destination} />
         ) : (
           <QueueTaskItem key={view.id} {...shared} disabled />
         );
@@ -133,10 +158,20 @@ export function PendingQueueView({
 export function ShellPendingQueue({
   selection,
   allowedPermissions,
+  onNavigate,
 }: {
+  readonly onNavigate?: () => void;
   readonly selection: WorkspaceSelection;
   readonly allowedPermissions: ReadonlySet<string>;
 }) {
+  const queue = useShellPendingQueue(selection, allowedPermissions);
+  return <PendingQueueGroup {...queue} onNavigate={onNavigate} />;
+}
+
+export function useShellPendingQueue(
+  selection: WorkspaceSelection,
+  allowedPermissions: ReadonlySet<string>,
+) {
   const source = pendingActivitySource(selection, allowedPermissions);
   const query = usePendingActivitiesQuery(source);
   const state: PendingQueueState = query.isPending
@@ -144,5 +179,45 @@ export function ShellPendingQueue({
     : query.isError
       ? { status: "error", retry: () => void query.refetch() }
       : { status: "success", activities: query.data.activities };
-  return <PendingQueueView state={state} />;
+  return { state, hasMore: !!query.data?.nextCursor };
+}
+
+export function PendingQueueGroup({
+  state,
+  hasMore,
+  onNavigate,
+  preview = false,
+}: ReturnType<typeof useShellPendingQueue> & {
+  readonly onNavigate?: () => void;
+  readonly preview?: boolean;
+}) {
+  const { t } = useI18n();
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = preview && state.status === "success" && state.activities.length > 1;
+  const visible =
+    canExpand && !expanded ? { ...state, activities: state.activities.slice(0, 1) } : state;
+  return (
+    <>
+      <SidebarGroupLabel className={styles.heading}>
+        <span>{t("shell.queue.label")}</span>
+        {state.status === "success" && state.activities.length > 0 ? (
+          <span {...applyStyles(styles.count, canExpand && styles.previewCount)}>
+            {state.activities.length}
+            {hasMore ? "+" : ""}
+          </span>
+        ) : null}
+        {canExpand ? (
+          <Button
+            className={styles.expand}
+            variant="ghost"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {t(expanded ? "shell.mobile.collapse" : "shell.mobile.expand")}
+          </Button>
+        ) : null}
+      </SidebarGroupLabel>
+      <PendingQueueView state={visible} onNavigate={onNavigate} />
+    </>
+  );
 }

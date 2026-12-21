@@ -6,12 +6,11 @@ import {
   AlertDescription,
   AlertTitle,
   applyStyles,
-  Button,
+  Caption,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   SectionTitle,
   Table,
@@ -23,7 +22,6 @@ import {
   typography,
 } from "@futrob/ui";
 import {
-  ArrowLeftIcon,
   CheckCircleIcon,
   ClockCountdownIcon,
   LinkIcon,
@@ -32,6 +30,8 @@ import {
   UsersThreeIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
+import stadium from "@/assets/landing-stadium-small.webp";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -49,34 +49,12 @@ import { platformLabel } from "./platform-label.ts";
 import { RosterPlayerCell } from "./roster-player-cell.tsx";
 import { useRoleLabels } from "./roster-role-labels.ts";
 
-const back = applyStyles(styles.back);
-
 export function TeamDetail(props: CompetitionTeamsViewProps) {
   const { t } = useI18n();
   const roleLabel = useRoleLabels();
 
-  if (!props.selectedTeamId) {
-    if (props.loadingList) {
-      return <TeamDetailSkeleton />;
-    }
-    return (
-      <div {...applyStyles(styles.emptyWrap)}>
-        <EmptyState className={styles.empty}>
-          <EmptyStateIcon>
-            <UsersThreeIcon />
-          </EmptyStateIcon>
-          <EmptyStateTitle>{t("competition.teams.detail.emptyTitle")}</EmptyStateTitle>
-          <EmptyStateDescription>
-            {t("competition.teams.detail.emptyDescription")}
-          </EmptyStateDescription>
-        </EmptyState>
-      </div>
-    );
-  }
-
-  if (props.loadingDetail || !props.detail) {
-    return <TeamDetailSkeleton busy={Boolean(props.loadingDetail)} />;
-  }
+  if (props.loadingDetail) return <TeamDetailSkeleton />;
+  if (!props.detail) return null;
 
   const { detail, capabilities } = props;
   const isPending = detail.entry.status === "pending";
@@ -160,20 +138,12 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
           </Alert>
         ) : null}
         <div {...applyStyles(styles.header)}>
+          <img alt="" src={stadium} {...applyStyles(styles.stadium)} />
           <div {...applyStyles(styles.identity)}>
-            <Button
-              className={back.className}
-              dense
-              onClick={() => props.onSelectTeam(null)}
-              style={back.style}
-              variant="ghost"
-            >
-              <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
-              {t("competition.teams.detail.back")}
-            </Button>
+            <WorkspaceClubCrest name={detail.team.name} imageUrl={null} className={styles.crest} />
             <div {...applyStyles(styles.titleBlock)}>
               <div {...applyStyles(styles.titleRow)}>
-                <h2 title={detail.team.name} {...applyStyles(typography.heading, styles.title)}>
+                <h2 title={detail.team.name} {...applyStyles(typography.title, styles.title)}>
                   {detail.team.name}
                 </h2>
                 <EntryBadge status={detail.entry.status} />
@@ -303,37 +273,46 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
               ) : null}
             </EmptyState>
           ) : (
-            <Table dense>
+            <Table dense className={styles.table}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("competition.teams.detail.column.player")}</TableHead>
-                  <TableHead>{t("competition.teams.detail.column.account")}</TableHead>
-                  <TableHead>{t("competition.teams.detail.column.role")}</TableHead>
+                  <TableHead className={styles.desktop}>
+                    {t("competition.teams.detail.column.account")}
+                  </TableHead>
+                  <TableHead className={styles.roleColumn}>
+                    {t("competition.teams.detail.column.role")}
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {detail.members.map((member) => {
                   const account = member.presentation.gameAccount;
+                  const platform = account
+                    ? platformLabel(account.platform)
+                    : t("competition.teams.detail.accountMissing");
                   return (
                     <TableRow key={member.membership.id}>
-                      <TableCell>
+                      <TableCell className={styles.cell}>
                         <RosterPlayerCell
+                          secondary={
+                            <Caption as="span" className={styles.mobile}>
+                              {platform}
+                            </Caption>
+                          }
                           avatarUrl={member.presentation.avatarUrl}
                           displayName={member.presentation.displayName}
                         />
                       </TableCell>
-                      <TableCell>
-                        {account ? (
-                          platformLabel(account.platform)
-                        ) : (
-                          <span {...applyStyles(styles.accountMuted)}>
-                            {t("competition.teams.detail.accountMissing")}
-                          </span>
-                        )}
+                      <TableCell
+                        className={[styles.desktop, styles.cell, !account && styles.accountMuted]}
+                      >
+                        {platform}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={[styles.roleColumn, styles.cell]}>
                         {canChangeRoles ? (
                           <RosterRoleEditor
+                            compact
                             busy={props.busy}
                             displayName={member.presentation.displayName}
                             membershipId={member.membership.id}

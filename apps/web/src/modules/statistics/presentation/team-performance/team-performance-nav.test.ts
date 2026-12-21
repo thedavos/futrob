@@ -28,7 +28,8 @@ describe("team performance navigation", () => {
       label: "Team performance",
       href: "/orgs/org-1/competitions/c1/team-performance",
     });
-    expect(ids.indexOf("team-performance")).toBe(ids.indexOf("rankings") + 1);
+    expect(ids.indexOf("stats")).toBe(ids.indexOf("rankings") + 1);
+    expect(ids.indexOf("team-performance")).toBe(ids.indexOf("stats") + 1);
     expect(ids).toContain("standings");
   });
 

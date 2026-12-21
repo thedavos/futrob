@@ -11,6 +11,7 @@ export interface PlayerStatisticsCalendarRange {
 }
 
 export const playerStatisticsSearchSchema = z.object({
+  plus: z.literal("manage").optional().catch(undefined),
   club: playerClubSearchSchema,
   from: z.string().regex(CALENDAR_DATE_PATTERN).optional().catch(undefined),
   to: z.string().regex(CALENDAR_DATE_PATTERN).optional().catch(undefined),

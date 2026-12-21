@@ -7,62 +7,50 @@ import { colors } from "#styles/tokens.stylex";
 const styles = stylex.create({
   base: {
     display: "inline-flex",
-    minHeight: "1.5rem",
+    minHeight: "1.375rem",
+    minWidth: 0,
+    maxWidth: "100%",
+    width: "fit-content",
     alignItems: "center",
+    verticalAlign: "middle",
     gap: "0.25rem",
-    borderRadius: "var(--corner-full)",
-    borderWidth: 1,
-    borderStyle: "solid",
-    paddingInline: "0.5rem",
-    paddingBlock: "0.125rem",
+    borderRadius: "var(--corner-sm)",
+    paddingInline: "0.4375rem",
+    paddingBlock: "0.1875rem",
     fontSize: "var(--text-xs)",
     lineHeight: "1rem",
     fontWeight: "var(--font-weight-semibold)",
-    whiteSpace: "nowrap",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    backgroundColor: "color-mix(in oklab, currentColor 11%, transparent)",
   },
-  // Neutral and outline pills sit next to entity names in dense rows; 500 keeps them quieter.
-  // Status variants keep 600 because the status is the message.
+  inline: {
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    minHeight: "1.25rem",
+    paddingInline: 0,
+    paddingBlock: 0,
+    fontWeight: "var(--font-weight-medium)",
+    fontVariantNumeric: "tabular-nums",
+  },
   neutral: {
     fontWeight: "var(--font-weight-medium)",
-    borderColor: colors.border,
-    backgroundColor: colors.muted,
     color: colors.mutedForeground,
   },
-  primary: {
-    borderColor: "color-mix(in oklab, var(--primary) 20%, transparent)",
-    backgroundColor: "color-mix(in oklab, var(--primary) 10%, transparent)",
-    color: colors.accentForeground,
-  },
-  approved: {
-    borderColor: "color-mix(in oklab, var(--approved) 25%, transparent)",
-    backgroundColor: colors.approvedSubtle,
-    color: colors.approvedSubtleForeground,
-  },
-  info: {
-    borderColor: "color-mix(in oklab, var(--info) 25%, transparent)",
-    backgroundColor: "color-mix(in oklab, var(--info) 10%, transparent)",
-    color: colors.info,
-  },
-  warning: {
-    borderColor: "color-mix(in oklab, var(--warning) 25%, transparent)",
-    backgroundColor: "color-mix(in oklab, var(--warning) 10%, transparent)",
-    color: colors.warning,
-  },
-  destructive: {
-    borderColor: "color-mix(in oklab, var(--danger) 25%, transparent)",
-    backgroundColor: "color-mix(in oklab, var(--danger) 10%, transparent)",
-    color: colors.danger,
-  },
-  emphasis: {
-    borderColor: "color-mix(in oklab, var(--emphasis) 25%, transparent)",
-    backgroundColor: "color-mix(in oklab, var(--emphasis) 10%, transparent)",
-    color: colors.emphasis,
-  },
+  primary: { color: colors.accentForeground },
+  approved: { color: colors.approvedSubtleForeground },
+  info: { color: colors.info },
+  warning: { color: colors.warning },
+  destructive: { color: colors.danger },
+  emphasis: { color: colors.emphasis },
   outline: {
     fontWeight: "var(--font-weight-medium)",
-    borderColor: colors.borderStrong,
+    color: colors.mutedForeground,
     backgroundColor: "transparent",
-    color: colors.foreground,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    paddingBlock: "0.125rem",
   },
 });
 
@@ -83,16 +71,24 @@ function Badge({
   className,
   style,
   variant = "neutral",
+  appearance = "soft",
   ...props
 }: Omit<React.ComponentProps<"span">, "className"> & {
   className?: HostClassName;
   variant?: BadgeVariant;
+  appearance?: "soft" | "inline";
 }) {
   return (
     <span
       data-slot="badge"
       data-variant={variant}
-      {...applyProps(className, style, styles.base, variantStyles[variant])}
+      {...applyProps(
+        className,
+        style,
+        styles.base,
+        variantStyles[variant],
+        appearance === "inline" && styles.inline,
+      )}
       {...props}
     />
   );

@@ -433,7 +433,11 @@ describe("Match Center return to its list", () => {
           },
         }),
       );
-      await screen.findByText("Candidatos restringidos");
+      const restricted = await screen.findByRole("button", {
+        name: /Partidos EA.*Acceso restringido/,
+      });
+      await userEvent.setup().click(restricted);
+      expect(screen.getByText(/Solo los equipos del enfrentamiento/)).toBeTruthy();
       expect(screen.queryByText(/Partido EA m-1/)).toBeNull();
       expect(read).toHaveBeenCalledTimes(2);
     },
@@ -575,7 +579,7 @@ describe("Match Center return to its list", () => {
     );
   });
 
-  it("goes Back from a dispute's Match Center to the disputes queue with its filters", async () => {
+  it("goes Back from a dispute's Match Center to its focused case, ordering and filters", async () => {
     const disputes: ListCompetitionDisputesResponse = {
       competition: list.competition,
       disputes: [
@@ -586,6 +590,15 @@ describe("Match Center return to its list", () => {
           away: { teamId: "team-cuervos", name: "Cuervos FC" },
           scheduledStartAt: "2026-10-26T16:00:00.000Z",
           since: "2026-10-27T02:00:00.000Z",
+          dispute: null,
+        },
+        {
+          encounterId: "encounter-4",
+          status: "organizer_review",
+          home: { teamId: "team-maderas", name: "Maderas FC" },
+          away: { teamId: "team-cuervos", name: "Cuervos FC" },
+          scheduledStartAt: "2026-10-26T17:00:00.000Z",
+          since: "2026-10-27T02:30:00.000Z",
           dispute: null,
         },
         {
@@ -647,25 +660,30 @@ describe("Match Center return to its list", () => {
     );
     const user = userEvent.setup();
 
+    await user.click(await screen.findByRole("button", { name: "Más antiguos primero" }));
+    await screen.findByRole("link", { name: "Abrir revisión de Maderas FC vs Cuervos FC" });
+    await user.click(screen.getByRole("button", { name: "Caso siguiente" }));
     expect(
-      screen.queryByRole("link", { name: "Revisar la disputa de Maderas FC vs Halcones FC" }),
+      screen.queryByRole("link", { name: "Abrir revisión de Maderas FC vs Halcones FC" }),
     ).toBeNull();
     await user.click(
       await screen.findByRole("link", {
-        name: "Revisar la disputa de Halcones FC vs Cuervos FC",
+        name: "Abrir revisión de Halcones FC vs Cuervos FC",
       }),
     );
     await screen.findByRole("heading", { name: "Centro del partido" });
 
     router.history.back();
 
-    await screen.findByRole("link", { name: "Revisar la disputa de Halcones FC vs Cuervos FC" });
-    expect(router.state.location.search).toEqual({ status: "organizer_review" });
+    await screen.findByRole("link", { name: "Abrir revisión de Halcones FC vs Cuervos FC" });
+    expect(router.state.location.search).toEqual({
+      status: "organizer_review",
+      order: "newest",
+      focus: "encounter-2",
+    });
+    expect(screen.getByRole("radio", { name: /En revisión/, checked: true })).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Quitar filtro Estado: Revisión del organizador" }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("link", { name: "Revisar la disputa de Maderas FC vs Halcones FC" }),
+      screen.queryByRole("link", { name: "Abrir revisión de Maderas FC vs Halcones FC" }),
     ).toBeNull();
   });
 });

@@ -72,11 +72,13 @@ export {
   DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuSeparator,
+  DropdownMenuActionsTrigger,
   DropdownMenuTrigger,
 } from "./components/dropdown-menu";
 export {
   Dialog,
   DialogBackdrop,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -158,10 +160,12 @@ export {
   ProgressValue,
 } from "./components/progress";
 export { ScrollArea, ScrollAreaContent, ScrollBar } from "./components/scroll-area";
+export { SearchableSelect, hasOptionSearch } from "./components/searchable-select";
 export {
   Select,
   SelectContent,
   SelectGroup,
+  SelectGroupLabel,
   SelectItem,
   SelectLabel,
   SelectSeparator,
@@ -200,7 +204,7 @@ export {
   sidebarMenuButtonVariants,
   useSidebar,
 } from "./components/sidebar";
-export { Skeleton } from "./components/skeleton";
+export { Skeleton, LoadingPass, LoadingIndicator } from "./components/skeleton";
 export { Stat, StatGroup, StatHint, StatLabel, StatValue } from "./components/stat";
 export type { StatGroupLayout, StatGroupProps, StatProps, StatValueProps } from "./components/stat";
 export { Stepper } from "./components/stepper";
@@ -218,13 +222,26 @@ export {
   TableRow,
 } from "./components/table";
 export type { TableAlign, TableCellProps, TableHeadProps, TableProps } from "./components/table";
-export { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "./components/tabs";
+export {
+  Tabs,
+  TabsContent,
+  TabsCount,
+  TabsIndicator,
+  TabsList,
+  TabsTrigger,
+} from "./components/tabs";
 export type { TabsProps, TabsVariant } from "./components/tabs";
 export { Textarea } from "./components/textarea";
 export { ToastProvider, useToast } from "./components/toast";
 export type { ToastAction, ToastOptions, ToastVariant } from "./components/toast";
 export type { TextareaProps } from "./components/textarea";
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/tooltip";
+export {
+  InfoTooltip,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./components/tooltip";
 export { useCopyToClipboard } from "./hooks/use-copy-to-clipboard";
 export { useExternalSync } from "./hooks/use-external-sync";
 export { useObjectUrl } from "./hooks/use-object-url";
@@ -238,5 +255,5 @@ export type { TextTone } from "./styles/typography";
 export type { TextAlign } from "./styles/text-align";
 export type { TextWeight } from "./styles/text-weight";
 export { elevation } from "./styles/elevation";
-export { motion } from "./styles/motion";
+export { animatePageEntry, motion } from "./styles/motion";
 export { vis } from "./styles/sr-only";

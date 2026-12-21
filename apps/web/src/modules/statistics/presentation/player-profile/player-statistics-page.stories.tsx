@@ -40,7 +40,7 @@ const CHARTS_TIMEOUT_MS = 10_000;
 async function waitForLazyChartHeadings(canvas: ReturnType<typeof within>): Promise<void> {
   await waitFor(
     () => {
-      expect(canvas.getByRole("heading", { name: "Récord" })).toBeVisible();
+      expect(canvas.getByRole("list", { name: "Rating por partido" })).toBeVisible();
       expect(canvas.getByRole("heading", { name: "Atributos" })).toBeVisible();
     },
     { timeout: CHARTS_TIMEOUT_MS },
@@ -62,7 +62,12 @@ const styles = stylex.create({
 
 const SCENARIO_IDS = [
   "plus",
+  "offer",
+  "included",
+  "shortPeriod",
+  "allPositions",
   "ready",
+  "longHistory",
   "loading",
   "error",
   "needsClub",
@@ -81,6 +86,15 @@ type StoryArgs = {
 
 function scenarioState(id: ScenarioId): PlayerStatisticsStoryState {
   switch (id) {
+    case "shortPeriod":
+      return {
+        profile: {
+          status: "ready",
+          profile: { ...gameProfileReadyFixture(), sampleSize: 7 },
+          insights: { status: "insufficient", count: 7 },
+        },
+      };
+    case "allPositions":
     case "plus":
       return {
         profile: {
@@ -90,13 +104,43 @@ function scenarioState(id: ScenarioId): PlayerStatisticsStoryState {
             status: "ready",
             previous: { rating: 7, goals: 0.4, assists: 0.2, accuracy: 0.79 },
             current: { rating: 7.6, goals: 0.8, assists: 0.6, accuracy: 0.86 },
-            roles: [
-              { role: "attack", count: 8, rating: 7.5 },
-              { role: "midfield", count: 2, rating: 6.5 },
+            roles:
+              id === "allPositions"
+                ? [
+                    { role: "attack", rating: 7.8, count: 3 },
+                    { role: "midfield", rating: 7.4, count: 3 },
+                    { role: "defense", rating: 6.8, count: 2 },
+                    { role: "goalkeeper", rating: 6.3, count: 1 },
+                    { role: "unknown", rating: null, count: 1 },
+                  ]
+                : [
+                    { role: "attack", count: 8, rating: 7.5 },
+                    { role: "midfield", count: 2, rating: 6.5 },
+                  ],
+          },
+        },
+      };
+    case "longHistory": {
+      const profile = gameProfileReadyFixture();
+      return {
+        profile: {
+          status: "ready",
+          profile: {
+            ...profile,
+            evolution: [
+              ...profile.evolution,
+              { occurredAt: "2026-08-18T22:00:00.000Z", rating: 0, outcome: "loss" },
+              { occurredAt: "2026-08-19T22:00:00.000Z", rating: 3.2, outcome: "loss" },
+              { occurredAt: "2026-08-20T22:00:00.000Z", rating: 8.1, outcome: "win" },
+              { occurredAt: "2026-08-21T22:00:00.000Z", rating: 6.9, outcome: "draw" },
+              { occurredAt: "2026-08-22T22:00:00.000Z", rating: 10, outcome: "win" },
             ],
           },
         },
       };
+    }
+    case "offer":
+    case "included":
     case "ready":
       return { profile: { status: "ready", profile: gameProfileReadyFixture() } };
     case "loading":
@@ -125,17 +169,55 @@ function scenarioState(id: ScenarioId): PlayerStatisticsStoryState {
 function hydratePlayerStatisticsQueries(
   client: QueryClient,
   state: PlayerStatisticsStoryState,
+  scenario: ScenarioId,
 ): void {
   const active =
     state.profile !== "pending" &&
     state.profile !== "error" &&
     state.profile.status === "ready" &&
     !!state.profile.insights;
+  client.setQueryDefaults(queryKeys.billing.playerPayments(), { enabled: false });
+  client.setQueryData([...queryKeys.billing.playerPayments(), "PE"], {
+    enabled: scenario === "offer" || scenario === "plus",
+    provider: scenario === "offer" || scenario === "plus" ? "stripe" : null,
+    contactVerified: false,
+    order:
+      scenario === "plus"
+        ? {
+            id: "story-player-payment",
+            plan: "player_premium",
+            phase: "active",
+            ending: false,
+            paidUntil: "2027-01-18T18:00:00.000Z",
+            canManage: true,
+            canCancel: true,
+            url: null,
+          }
+        : null,
+    receipts: [],
+    publicKey: null,
+  });
+  if (scenario === "offer") {
+    for (const [country, provider] of [
+      ["BR", null],
+      ["MX", "paddle"],
+      ["US", "stripe"],
+    ] as const) {
+      client.setQueryData([...queryKeys.billing.playerPayments(), country], {
+        enabled: true,
+        provider,
+        contactVerified: false,
+        order: null,
+        receipts: [],
+        publicKey: null,
+      });
+    }
+  }
   client.setQueryDefaults(queryKeys.billing.playerPlan(), { enabled: false });
   client.setQueryData(queryKeys.billing.playerPlan(), {
     personal: active,
     active,
-    eligible: false,
+    eligible: scenario === "included",
     optedIn: false,
   });
   if (state.profile !== "pending" && state.profile !== "error") {
@@ -168,7 +250,7 @@ function PlayerStatisticsStoryShell({
         mutations: { retry: false },
       },
     });
-    hydratePlayerStatisticsQueries(queryClient, next);
+    hydratePlayerStatisticsQueries(queryClient, next, scenario);
     return queryClient;
   }, [scenario]);
 
@@ -181,6 +263,9 @@ function PlayerStatisticsStoryShell({
       path: "/player/statistics",
       component: () => (
         <PlayerStatisticsPage
+          showPlusFirst={["plus", "offer", "included", "shortPeriod", "allPositions"].includes(
+            scenario,
+          )}
           externalClubId="10754"
           identity={
             scenario === "needsClub"
@@ -201,11 +286,6 @@ function PlayerStatisticsStoryShell({
       path: "/player",
       component: () => <StoryStub label="Espacio personal (stub de Storybook)" />,
     });
-    const clubsRoute = createRoute({
-      getParentRoute: () => rootRoute,
-      path: "/player/ea-clubs",
-      component: () => <StoryStub label="Clubs EA (stub de Storybook)" />,
-    });
     const gameAccountsRoute = createRoute({
       getParentRoute: () => rootRoute,
       path: "/player/game-accounts",
@@ -220,7 +300,6 @@ function PlayerStatisticsStoryShell({
       routeTree: rootRoute.addChildren([
         statisticsRoute,
         workspaceRoute,
-        clubsRoute,
         gameAccountsRoute,
         matchesRoute,
       ]),
@@ -283,7 +362,7 @@ export const Ready: Story = {
     await expect(await canvas.findByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "davos282" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Rango de fechas" })).toBeVisible();
-    await expect(canvas.getByText("Delantero · Cuervos FC1 · 28 partidos jugados")).toBeVisible();
+    await expect(canvas.getByText("Delantero · Cuervos FC1")).toBeVisible();
     expect(
       [
         ...canvas
@@ -301,24 +380,18 @@ export const Ready: Story = {
     await expect(canvas.getAllByText("Sin resultado")[0]).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Rating por partido" })).toBeVisible();
     await expect(canvas.queryByRole("tab")).toBeNull();
-    // Charts are decorative next to their text values: no SVG node is a tab stop.
-    await waitFor(() =>
-      expect(
-        canvasElement.querySelector("[data-slot='player-chart'] .recharts-pie"),
-      ).not.toBeNull(),
-    );
-    await expect(
-      canvasElement.querySelectorAll(
-        "[data-slot='player-chart'] svg[tabindex='0'], [data-slot='player-chart'] svg [tabindex='0']",
-      ),
-    ).toHaveLength(0);
-    canvas.getByRole("button", { name: "Rango de fechas" }).focus();
-    await userEvent.tab();
-    await expect(canvasElement.ownerDocument.activeElement?.closest("svg")).toBeNull();
+    const recent = canvas.queryByRole("list", { name: "Últimos 5 partidos" });
+    const chart = within(canvas.getByRole("list", { name: "Rating por partido" }));
+    await expect(canvas.getByText("Media")).toBeVisible();
+    if (recent) await userEvent.click(within(recent).getByRole("button", { name: /7,8/ }));
+    else await userEvent.click(canvas.getByRole("button", { name: "Partido anterior" }));
+    await expect(chart.getByRole("button", { name: /7,8/, pressed: true })).toBeVisible();
     await expect(canvas.getByText("16 victorias")).toBeVisible();
     await expect(canvas.getByText("4 empates")).toBeVisible();
     await expect(canvas.getByText("8 derrotas")).toBeVisible();
-    await expect(canvas.getByText("Últimos 5 partidos")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Partido anterior" }));
+    await expect(chart.getByRole("button", { name: /Sin datos/, pressed: true })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Partido siguiente" }));
     await expect(canvas.queryByRole("heading", { name: "Desglose" })).toBeNull();
     await expect(canvas.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
     await expect(canvas.queryByText("Datos parciales")).toBeNull();
@@ -332,9 +405,9 @@ export const CategoryDetail: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await waitForLazyChartHeadings(canvas);
-    await expect(canvas.getByRole("heading", { name: "Disciplina · 88" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Ataque 72 / 100" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Pase 68" }));
-    await expect(canvas.getByRole("heading", { name: "Pase · 68" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Pase 68 / 100" })).toBeVisible();
     await expect(canvas.getByText("Éxito de pase")).toBeVisible();
   },
 };
@@ -388,8 +461,10 @@ export const Loading: Story = {
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Cuervos FC1")).toBeVisible();
-    await expect(canvas.getByText("Cargando tus estadísticas…")).toBeVisible();
+    await expect(await canvas.findByText("Cuervos FC1")).toBeVisible();
+    await expect(
+      await canvas.findByRole("status", { name: "Cargando tus estadísticas…" }),
+    ).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
     await expect(canvas.queryByText("11")).toBeNull();
   },
@@ -406,7 +481,7 @@ export const NeedsClub: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("link", { name: "Añadir club" })).toHaveAttribute(
       "href",
-      "/player/ea-clubs",
+      "/player/game-accounts",
     );
   },
 };
@@ -456,7 +531,7 @@ export const ErrorState: Story = {
 
 export const Mobile: Story = {
   name: "Mobile",
-  args: { scenario: "ready" },
+  args: { scenario: "longHistory" },
   globals: { viewport: { value: "mobile1" } },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
 };
@@ -466,7 +541,47 @@ export const PlayerPlus: Story = {
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("table", { name: /Player Plus/ })).toBeVisible();
+    const region = within(await canvas.findByRole("region", { name: "Player Plus" }));
+    const passes = await region.findByRole("button", { name: /Precisión de pase/ });
+    await expect(passes).toHaveTextContent("+7 pp");
+    await userEvent.click(passes);
+    await expect(passes).toHaveAttribute("aria-pressed", "true");
+    await expect(region.getByText("Mejoró tu precisión de pase.")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    await expect(passes).toHaveAttribute("aria-pressed", "false");
     await expect(canvas.getByText(/Tu valoración media subió/)).toBeVisible();
   },
+};
+
+export const PlusOffer: Story = {
+  args: { scenario: "offer" },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("button", { name: "Obtener Player Plus" }));
+    const dialog = within(await body.findByRole("dialog", { name: "Player Plus" }));
+    await expect(dialog.getByRole("button", { name: /Contratar Player Plus/ })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+  },
+};
+export const PlusIncluded: Story = {
+  args: { scenario: "included" },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole("button", { name: "Activar Player Plus incluido" }),
+    ).toBeEnabled();
+    await expect(canvas.queryByRole("button", { name: "Obtener Player Plus" })).toBeNull();
+  },
+};
+export const PlusShortPeriod: Story = {
+  args: { scenario: "shortPeriod" },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+};
+export const PlusEnglish: Story = {
+  args: { scenario: "allPositions" },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} locale="en" />,
 };

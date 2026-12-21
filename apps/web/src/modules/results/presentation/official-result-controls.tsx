@@ -14,6 +14,8 @@ import {
   type AdministrativeEncounter,
   type AdministrativeIntent,
 } from "@futrob/sdk";
+import { GavelIcon, ProhibitIcon } from "@phosphor-icons/react";
+import { review } from "./encounter-review.styles.ts";
 import { applyStyles, Button, Text } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { administrativePrefillFor, type AdministrativeEntry } from "./administrative-entry.ts";
@@ -121,13 +123,22 @@ function ResultControls({
 
   return (
     <>
-      <Text aria-live="polite" as="p" role="status" tone="default" weight="medium">
+      <Text
+        aria-live="polite"
+        className={review.emptyStatus}
+        as="p"
+        role="status"
+        tone="default"
+        weight="medium"
+      >
         {currentNotice ? t(`encounter.${currentNotice}.success`) : ""}
       </Text>
       {actions.record || actions.void ? (
         <div {...applyStyles(styles.actions)}>
           {actions.record ? (
             <Button
+              dense
+              className={review.command}
               ref={trigger}
               variant="outline"
               onClick={() => {
@@ -136,12 +147,16 @@ function ResultControls({
                 dispatch({ type: "open", command: ADMINISTRATIVE_COMMAND });
               }}
             >
-              {t("encounter.administrative.trigger")}
+              <GavelIcon aria-hidden /> {t("encounter.administrative.trigger")}
             </Button>
           ) : null}
           {actions.void ? (
             <Button
+              dense
+              className={review.command}
               ref={voidTrigger}
+              destructiveTrigger
+              aria-haspopup="dialog"
               variant="destructive"
               onClick={() => {
                 onInteract?.();
@@ -149,7 +164,7 @@ function ResultControls({
                 setVoiding(true);
               }}
             >
-              {t("encounter.void.trigger")}
+              <ProhibitIcon aria-hidden /> {t("encounter.void.trigger")}
             </Button>
           ) : null}
         </div>

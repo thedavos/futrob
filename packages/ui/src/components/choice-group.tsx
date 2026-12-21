@@ -5,6 +5,7 @@ import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
 import { media } from "#styles/media.stylex";
 
 const styles = stylex.create({
@@ -35,18 +36,13 @@ const styles = stylex.create({
     },
     color: {
       default: colors.foreground,
+      ":is([data-checked])": colors.primary,
       ":is([data-disabled])": colors.textDisabled,
       ":is([data-checked][data-disabled])": colors.textDisabled,
     },
-    outlineWidth: 0,
-    outlineStyle: "none",
     transitionProperty: "background-color, border-color, color, scale",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0ms" },
     transitionTimingFunction: "var(--ease-emphasized)",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
     pointerEvents: {
       default: null,
       ":is([data-disabled])": "none",
@@ -103,14 +99,14 @@ const styles = stylex.create({
     minHeight: "var(--control-height)",
     justifyContent: "center",
     gap: "0.5rem",
-    borderRadius: "var(--corner-full)",
-    paddingInline: "1.25rem",
+    borderRadius: "var(--corner-md)",
+    paddingInline: "1rem",
     paddingBlock: "0.5rem",
   },
   pillDense: {
     minHeight: {
       default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
+      [media.denseTouch]: "var(--control-height-touch)",
     },
     paddingInline: "0.75rem",
     paddingBlock: 0,
@@ -130,7 +126,7 @@ const styles = stylex.create({
     backgroundColor: colors.primary,
     color: colors.primaryForeground,
     transitionProperty: "opacity, scale",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0ms" },
     transitionTimingFunction: "var(--ease-emphasized)",
     scale: {
       default: 1,
@@ -195,6 +191,7 @@ function ChoiceGroupItem<Value>({
         styles.item,
         appearanceStyles[appearance],
         dense && appearance === "pill" && styles.pillDense,
+        focusRing.outset,
       )}
       {...props}
     />

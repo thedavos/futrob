@@ -2,144 +2,213 @@
 
 import * as stylex from "@stylexjs/stylex";
 import type { CompetitionFormatDto } from "@futrob/api-contracts";
-import { InfoIcon } from "@phosphor-icons/react";
-import { applyStyles, Separator, Stat, StatLabel, typography } from "@futrob/ui";
+import { applyStyles, Stat, StatLabel, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
+import { ShellPitch } from "@/shared/presentation/shell/shell-pitch.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { StepHeading } from "./competition-setup-fields.tsx";
-import { estimateFixtureCounts, parseExpectedTeams } from "./competition-format-estimate.ts";
+import { competitionDraftFormatLabel } from "./competition-draft-meta.ts";
+import { FormatDiagram } from "./competition-format-picker.tsx";
+import { estimateMatchCounts, parseExpectedTeams } from "./competition-format-estimate.ts";
 import type { Legs } from "./competition-format-copy.ts";
 
+const wide = "@container (min-width: 40rem)";
 const styles = stylex.create({
-  stack: {
+  board: {
+    position: "relative",
+    isolation: "isolate",
+    overflow: "hidden",
+    backgroundColor: colors.surface,
+    borderRadius: "var(--corner-xl)",
     display: "grid",
-    gap: "1.25rem",
+    gap: "0.875rem",
+    padding: { default: "1rem", [wide]: "1.25rem" },
   },
-  facts: {
-    display: "grid",
-    gap: "0.75rem",
-    margin: 0,
+  pitch: {
+    position: "absolute",
+    width: "21rem",
+    height: "21rem",
+    right: "-5rem",
+    top: "50%",
+    transform: "translateY(-50%) rotate(-24deg)",
+    zIndex: -1,
+    pointerEvents: "none",
+    color: colors.primary,
+    opacity: 0.28,
   },
-  fact: {
+  heading: {
     display: "flex",
     alignItems: "baseline",
     justifyContent: "space-between",
-    gap: "1rem",
+    gap: "0.5rem",
+    flexWrap: "wrap",
   },
-  factLabel: {
-    color: colors.mutedForeground,
-  },
-  factValue: {
-    margin: 0,
-    fontWeight: 600,
-    textAlign: "end",
-  },
-  counts: {
+  title: { fontSize: "1rem", fontWeight: 600, margin: 0 },
+  data: {
     display: "grid",
-    alignItems: "stretch",
-    gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
+    alignItems: "center",
+    gap: "1rem",
+    gridTemplateColumns: { default: "minmax(0,1fr)", [wide]: "minmax(0,1.15fr) minmax(0,1fr)" },
+  },
+  graphic: {
+    display: "flex",
+    justifyContent: "space-evenly",
+    alignItems: "center",
+    gap: "1rem",
+    color: colors.primary,
+    minHeight: "6rem",
+  },
+  tree: { width: "100%", maxWidth: "16rem", height: "6.5rem", minWidth: 0 },
+  symbol: {
+    display: "grid",
+    justifyItems: "center",
+    color: colors.primary,
+    gap: "0.375rem",
+    textAlign: "center",
+  },
+  matches: { display: "grid", justifyItems: "center", flexShrink: 0, gap: "0.125rem" },
+  value: {
+    fontWeight: 700,
+    fontSize: "1.75rem",
+    lineHeight: 1.1,
+    fontVariantNumeric: "tabular-nums",
+  },
+  facts: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+    gap: 0,
+    alignItems: "center",
+  },
+  stat: {
+    display: "grid",
+    justifyItems: "center",
+    minWidth: 0,
+    textAlign: "center",
+    paddingInline: "0.25rem",
   },
   divider: {
-    display: "flex",
-    justifyContent: "center",
+    borderInlineStartWidth: 1,
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: colors.border,
   },
-  note: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "0.75rem",
-    margin: 0,
-    borderRadius: "var(--corner-lg)",
-    backgroundColor: colors.muted,
-    padding: "0.75rem 1rem",
+  label: {
+    color: colors.mutedForeground,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    textAlign: "center",
+    fontSize: "var(--text-xs)",
   },
+  hint: { color: colors.mutedForeground, margin: 0 },
 });
 
 export function FormatPlayEstimate({
   format,
-  formatLabel,
   legs,
-  legsLabel,
   expectedTeams,
-  matchesLabel,
+  regularMatches,
+  knockoutMatches,
 }: {
   readonly format: CompetitionFormatDto;
-  readonly formatLabel: string;
   readonly legs: Legs;
-  readonly legsLabel: string;
   readonly expectedTeams: string;
-  readonly matchesLabel: string;
+  readonly regularMatches: 1 | 2;
+  readonly knockoutMatches: 1 | 2;
 }) {
   const { t } = useI18n();
   const teams = parseExpectedTeams(expectedTeams);
-  const estimate = teams === null ? null : estimateFixtureCounts(format, teams, legs);
-
+  const estimate =
+    teams === null
+      ? null
+      : estimateMatchCounts(format, teams, legs, regularMatches, knockoutMatches);
+  const counts = [
+    [t("competitions.setup.estimate.teams"), teams],
+    [
+      t(
+        format === "league"
+          ? "competitions.setup.estimate.matchdays"
+          : "competitions.setup.estimate.rounds",
+      ),
+      estimate?.rounds,
+    ],
+    [t("competitions.setup.estimate.encounters"), estimate?.encounters],
+  ] as const;
   return (
-    <div {...applyStyles(styles.stack)}>
-      <StepHeading
-        copy={
-          teams === null
+    <section {...applyStyles(styles.board)}>
+      <ShellPitch {...applyStyles(styles.pitch)} />
+      <div {...applyStyles(styles.heading)}>
+        <h2 {...applyStyles(styles.title)}>{t("competitions.setup.estimate.title")}</h2>
+        <span {...applyStyles(typography.caption, styles.hint)}>
+          {teams === null
             ? t("competitions.setup.estimate.needTeams")
-            : t("competitions.setup.estimate.withTeams", { count: teams })
-        }
-        title={t("competitions.setup.estimate.title")}
-      />
-      <dl {...applyStyles(styles.facts)}>
-        <Fact label={t("competitions.setup.estimate.format")} value={formatLabel} />
-        <Fact
-          label={t("competitions.setup.format.legs")}
-          value={format === "knockout" || format === "swiss" ? "—" : legsLabel}
-        />
-        <Fact
-          label={t("competitions.setup.estimate.teams")}
-          value={teams === null ? "—" : String(teams)}
-        />
-        <Fact label={t("competitions.setup.format.matchesPerEncounter")} value={matchesLabel} />
-      </dl>
-      <Separator />
-      <div {...applyStyles(styles.counts)}>
-        <CountStat
-          label={t(
-            format === "swiss"
-              ? "competitions.setup.estimate.rounds"
-              : "competitions.setup.estimate.matchdays",
-          )}
-          value={estimate === null ? null : String(estimate.rounds)}
-        />
-        <div {...applyStyles(styles.divider)}>
-          <Separator orientation="vertical" />
-        </div>
-        <CountStat
-          label={t("competitions.setup.estimate.encounters")}
-          value={estimate === null ? null : String(estimate.encounters)}
-        />
+            : t("competitions.setup.estimate.withTeams", { count: teams })}
+        </span>
       </div>
-      <p {...applyStyles(styles.note)}>
-        <InfoIcon
-          aria-hidden
-          size={20}
-          style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
-        />
+      <div aria-live="polite" aria-atomic="true" {...applyStyles(styles.data)}>
+        <div {...applyStyles(styles.graphic)}>
+          {format === "knockout" && teams !== null && [2, 4, 8, 16].includes(teams) ? (
+            <KnockoutTree teams={teams} />
+          ) : (
+            <div {...applyStyles(styles.symbol)}>
+              <FormatDiagram format={format} />
+              <span {...applyStyles(typography.caption)}>
+                {competitionDraftFormatLabel(format, t)}
+              </span>
+            </div>
+          )}
+          <div {...applyStyles(styles.matches)}>
+            <strong {...applyStyles(styles.value)}>{estimate?.matches ?? "—"}</strong>
+            <span {...applyStyles(typography.caption, styles.label)}>
+              {t("competitions.setup.estimate.matches")}
+            </span>
+          </div>
+        </div>
+        <div {...applyStyles(styles.facts)}>
+          {counts.map(([label, value], index) => (
+            <Stat key={label} align="center" className={[styles.stat, index > 0 && styles.divider]}>
+              <MetricStatValue
+                emptyLabel="—"
+                size="compact"
+                value={value == null ? null : String(value)}
+              />
+              <StatLabel className={styles.label}>{label}</StatLabel>
+            </Stat>
+          ))}
+        </div>
+      </div>
+      <p {...applyStyles(typography.caption, styles.hint)}>
         {t("competitions.setup.estimate.notice")}
       </p>
-    </div>
+    </section>
   );
 }
 
-function Fact({ label, value }: { readonly label: string; readonly value: string }) {
+// Other field sizes use the format symbol, so a schematic never invents byes or seeding.
+function KnockoutTree({ teams }: { teams: number }) {
+  const rounds = Math.log2(teams);
+  const width = 240 / rounds;
   return (
-    <div {...applyStyles(styles.fact)}>
-      <dt {...applyStyles(typography.caption, styles.factLabel)}>{label}</dt>
-      <dd {...applyStyles(styles.factValue)}>{value}</dd>
-    </div>
-  );
-}
-
-function CountStat({ label, value }: { readonly label: string; readonly value: string | null }) {
-  return (
-    <Stat align="center">
-      <MetricStatValue emptyLabel="—" size="default" value={value} />
-      <StatLabel>{label}</StatLabel>
-    </Stat>
+    <svg viewBox="0 0 258 144" aria-hidden="true" fill="currentColor" {...applyStyles(styles.tree)}>
+      {Array.from({ length: rounds }, (_, round) => {
+        const count = teams / 2 ** round;
+        const height = 144 / count;
+        const x = 8 + round * width;
+        return Array.from({ length: count }, (_, n) => {
+          const y = (n + 0.5) * height;
+          return (
+            <g key={round + "-" + n}>
+              <path
+                d={`M${x} ${y} h${width / 2} v${((n % 2 === 0 ? 1 : -1) * height) / 2} h${width / 2}`}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity=".6"
+                strokeWidth="1.5"
+              />
+              <circle cx={x} cy={y} r={count > 8 ? 3 : 4.5} />
+            </g>
+          );
+        });
+      })}
+      <circle cx={248} cy={72} r={7} />
+    </svg>
   );
 }

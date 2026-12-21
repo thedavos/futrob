@@ -1,10 +1,14 @@
 "use client";
 
+import { RankingIcon, SealCheckIcon, SoccerBallIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
 import { standingsTeamNamesFromSnapshot } from "@futrob/sdk";
 import {
   applyStyles,
+  LoadingIndicator,
+  Caption,
+  PageHeaderTitle,
   Button,
   EmptyState,
   EmptyStateActions,
@@ -14,18 +18,23 @@ import {
   EmptyStateTitle,
   Skeleton,
 } from "@futrob/ui";
-import emptyStandingsUrl from "@/assets/illustration-empty-standings.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import notFoundUrl from "@/assets/illustration-sports-venue.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { InlineConnection } from "@/shared/presentation/connection/connection-scope.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
-import { standingsAreEmpty, teamNamesFrom, type TeamNames } from "./competition-standings-model.ts";
+import {
+  standingsSummary,
+  standingsAreEmpty,
+  teamNamesFrom,
+  type TeamNames,
+} from "./competition-standings-model.ts";
 import {
   isRefusal,
   useCompetitionStandings,
   useStandingsTeamNames,
 } from "./competition-standings-queries.ts";
-import { CompetitionStandingsSummary } from "./competition-standings-summary.tsx";
+import { CompetitionStandingsSummary, StandingsLeader } from "./competition-standings-summary.tsx";
 import { CompetitionStandingsTable } from "./competition-standings-table.tsx";
 import { styles } from "./competition-standings.styles.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -33,6 +42,7 @@ import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 /** Each state is distinct: no approved results is not a failure, and a refusal is not empty. */
 export type CompetitionStandingsState =
   | { readonly kind: "loading" }
+  | { readonly kind: "paused" }
   | { readonly kind: "access_error"; readonly retry: () => void }
   | { readonly kind: "forbidden" }
   | { readonly kind: "not_found" }
@@ -86,7 +96,8 @@ export function CompetitionStandingsRoute({
     if (access.capability.status === "unavailable") {
       return { kind: "access_error", retry: () => void access.query.refetch() };
     }
-    if (access.capability.status === "loading") return { kind: "loading" };
+    if (access.capability.status === "loading")
+      return { kind: access.query.isPaused ? "paused" : "loading" };
     if (!allowed) return { kind: "forbidden" };
     if (refusal?.refused === "permission") return { kind: "forbidden" };
     if (refusal?.refused === "not_found") return { kind: "not_found" };
@@ -118,7 +129,7 @@ export function CompetitionStandingsRoute({
       };
     }
     if (standings.isError) return { kind: "error", retry: () => void standings.refetch() };
-    return { kind: "loading" };
+    return { kind: standings.isPaused ? "paused" : "loading" };
   })();
 
   return (
@@ -126,6 +137,8 @@ export function CompetitionStandingsRoute({
       competitionId={competitionId}
       organizationId={organizationId}
       state={state}
+      updatedAt={standings.dataUpdatedAt}
+      fetching={standings.isFetching}
     />
   );
 }
@@ -134,46 +147,104 @@ export function CompetitionStandingsPageView({
   competitionId,
   organizationId,
   state,
+  updatedAt,
+  fetching,
 }: {
+  readonly updatedAt?: number;
+  readonly fetching?: boolean;
   readonly competitionId: string;
   readonly organizationId: string;
   readonly state: CompetitionStandingsState;
 }) {
   const { t } = useI18n();
-  const headerActions =
-    state.kind === "ready" && state.canViewEncounters ? (
-      <Button
-        render={
-          <Link
-            params={{ orgId: organizationId, competitionId }}
-            to="/orgs/$orgId/competitions/$competitionId/encounters"
+  const current = state.kind === "ready" || state.kind === "empty";
+  const failure =
+    state.kind === "error"
+      ? { message: t("standings.error"), retry: state.retry }
+      : current && state.refreshFailed
+        ? { message: t("standings.refreshError"), retry: state.retry }
+        : undefined;
+  const read = { updatedAt: current ? updatedAt : undefined, fetching, failure };
+  if (state.kind === "ready") {
+    const summary = standingsSummary(state.snapshot);
+    return (
+      <main {...applyStyles(styles.stack, styles.page)}>
+        <header {...applyStyles(styles.metaBar, styles.pageHeader)}>
+          <div>
+            <PageHeaderTitle>{t("pages.competition.standings.title")}</PageHeaderTitle>
+            <div {...applyStyles(styles.meta)}>
+              <span {...applyStyles(styles.official)}>
+                <SealCheckIcon size={16} aria-hidden />
+                {t("standings.officialBadge")}
+              </span>
+              <Caption as="span">
+                {t("standings.summary.counts", {
+                  teams: summary.teamCount,
+                  results: summary.computedResults,
+                })}
+              </Caption>
+            </div>
+          </div>
+          {state.canViewEncounters && (
+            <Button
+              dense
+              className={styles.link}
+              render={
+                <Link
+                  params={{ orgId: organizationId, competitionId }}
+                  to="/orgs/$orgId/competitions/$competitionId/encounters"
+                />
+              }
+              aria-label={t("standings.empty.action")}
+              title={t("standings.empty.action")}
+              role="link"
+              variant="outline"
+            >
+              <SoccerBallIcon size={18} aria-hidden />
+              <span {...applyStyles(styles.linkText)}>{t("standings.empty.action")}</span>
+            </Button>
+          )}
+        </header>
+        <InlineConnection read={read} />
+        {state.names.kind === "unavailable" || state.namesRefreshFailed ? (
+          <RetryAlert
+            message={
+              state.names.kind === "unavailable"
+                ? t("standings.teamNames.error")
+                : t("standings.teamNames.refreshError")
+            }
+            retry={state.retryNames}
+            t={t}
           />
-        }
-        role="link"
-        variant="outline"
-      >
-        {t("standings.empty.action")}
-      </Button>
-    ) : undefined;
+        ) : null}
 
+        <StandingsLeader names={state.names} snapshot={state.snapshot} summary={summary} t={t} />
+        <CompetitionStandingsTable names={state.names} snapshot={state.snapshot} t={t} />
+        <CompetitionStandingsSummary names={state.names} summary={summary} t={t} />
+      </main>
+    );
+  }
   return (
-    <PageScaffold actions={headerActions} page="competition.standings" width="wide">
+    <PageScaffold page="competition.standings" width="wide" connectionRead={read}>
       {(() => {
         switch (state.kind) {
+          case "paused":
+            return (
+              <EmptyState visual={RankingIcon}>
+                <EmptyStateCopy>
+                  <EmptyStateTitle>{t("standings.paused")}</EmptyStateTitle>
+                </EmptyStateCopy>
+              </EmptyState>
+            );
           case "loading":
             return (
               <div
                 aria-busy="true"
                 aria-label={t("standings.loading")}
-                role="status"
                 {...applyStyles(styles.stack)}
               >
-                <div {...applyStyles(styles.skeletonKpiGrid)}>
-                  <Skeleton className={styles.skeletonKpi} />
-                  <Skeleton className={styles.skeletonKpi} />
-                  <Skeleton className={styles.skeletonKpi} />
-                  <Skeleton className={styles.skeletonKpi} />
-                </div>
+                <LoadingIndicator label={t("standings.loading")} />
+                <Skeleton className={styles.skeletonHero} />
                 <div {...applyStyles(styles.skeletonList)}>
                   <Skeleton className={styles.skeleton} />
                   <Skeleton className={styles.skeleton} />
@@ -184,7 +255,7 @@ export function CompetitionStandingsPageView({
           case "access_error":
             return <RetryAlert message={t("standings.accessError")} retry={state.retry} t={t} />;
           case "error":
-            return <RetryAlert message={t("standings.error")} retry={state.retry} t={t} />;
+            return null;
           case "forbidden":
             return (
               <EmptyState>
@@ -242,19 +313,7 @@ export function CompetitionStandingsPageView({
           case "empty":
             return (
               <div {...applyStyles(styles.stack)}>
-                {state.refreshFailed ? (
-                  <RetryAlert message={t("standings.refreshError")} retry={state.retry} t={t} />
-                ) : null}
-                <EmptyState>
-                  <EmptyStateIcon>
-                    <img
-                      alt=""
-                      data-outline="none"
-                      decoding="async"
-                      loading="lazy"
-                      src={emptyStandingsUrl}
-                    />
-                  </EmptyStateIcon>
+                <EmptyState visual={RankingIcon}>
                   <EmptyStateCopy>
                     <EmptyStateTitle>{t("standings.empty.title")}</EmptyStateTitle>
                     <EmptyStateDescription>
@@ -264,6 +323,7 @@ export function CompetitionStandingsPageView({
                   {state.canViewEncounters ? (
                     <EmptyStateActions>
                       <Button
+                        dense
                         render={
                           <Link
                             params={{ orgId: organizationId, competitionId }}
@@ -277,27 +337,6 @@ export function CompetitionStandingsPageView({
                     </EmptyStateActions>
                   ) : null}
                 </EmptyState>
-              </div>
-            );
-          case "ready":
-            return (
-              <div {...applyStyles(styles.stack)}>
-                {state.refreshFailed ? (
-                  <RetryAlert message={t("standings.refreshError")} retry={state.retry} t={t} />
-                ) : null}
-                {state.names.kind === "unavailable" || state.namesRefreshFailed ? (
-                  <RetryAlert
-                    message={
-                      state.names.kind === "unavailable"
-                        ? t("standings.teamNames.error")
-                        : t("standings.teamNames.refreshError")
-                    }
-                    retry={state.retryNames}
-                    t={t}
-                  />
-                ) : null}
-                <CompetitionStandingsSummary names={state.names} snapshot={state.snapshot} t={t} />
-                <CompetitionStandingsTable names={state.names} snapshot={state.snapshot} t={t} />
               </div>
             );
           default: {

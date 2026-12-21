@@ -1,11 +1,16 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Badge, Stat, StatLabel, typography } from "@futrob/ui";
+import { applyStyles, Card, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { StarIcon } from "@phosphor-icons/react";
+import {
+  StarIcon,
+  SoccerBallIcon,
+  HandshakeIcon,
+  MedalIcon,
+  CaretDownIcon,
+} from "@phosphor-icons/react";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
-import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { MatchHighlight, MatchHighlightKind } from "./provider-match-detail-model.ts";
 
@@ -16,95 +21,64 @@ const HIGHLIGHT_TITLE_KEYS = {
   rival: "player.matchDetail.highlights.rival",
 } as const satisfies Record<MatchHighlightKind, ParameterlessMessageKey>;
 
+const icons = { mvp: StarIcon, scorer: SoccerBallIcon, playmaker: HandshakeIcon, rival: MedalIcon };
 const styles = stylex.create({
   section: {
-    display: "flex",
     minWidth: 0,
-    flexDirection: "column",
-    gap: "1rem",
+    paddingInline: { default: "1rem", "@container (min-width: 48rem)": "1.25rem" },
+    paddingBlock: "0.875rem",
     containerType: "inline-size",
   },
-  empty: {
-    maxWidth: "65ch",
-    color: colors.mutedForeground,
-  },
-  list: {
-    display: "grid",
-    flexGrow: 1,
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      "@container (min-width: 40rem)": "repeat(2, minmax(0, 1fr))",
-      "@container (min-width: 64rem)": "repeat(4, minmax(0, 1fr))",
-    },
-    alignContent: "stretch",
-    gap: "1rem",
-  },
+  empty: { marginTop: "0.75rem", color: colors.mutedForeground },
+  list: { marginTop: "0.375rem" },
   item: {
-    display: "flex",
-    height: "100%",
-    minWidth: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    gap: "0.5rem",
-    borderRadius: "var(--corner-lg)",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingInline: "1rem",
-    paddingBlock: "1rem",
-    gridColumn: {
-      default: null,
-      "@container (min-width: 40rem)": {
-        default: null,
-        ":nth-child(odd):last-child": "span 2",
-      },
-      "@container (min-width: 64rem)": {
-        default: null,
-        ":nth-child(odd):last-child": "auto",
-      },
+    borderTopStyle: "solid",
+    borderTopWidth: { default: 1, ":first-child": 0 },
+    borderTopColor: colors.border,
+  },
+  row: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "minmax(0,1fr) auto 1rem",
+      "@container (min-width: 21rem)": "minmax(0,1.1fr) minmax(0,1fr) auto 1rem",
     },
+    columnGap: "0.625rem",
+    alignItems: "center",
+    minHeight: "var(--control-height-touch)",
+    paddingBlock: "0.375rem",
+    listStyle: "none",
   },
-  itemHeader: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: "0.75rem",
+  interactive: {
+    cursor: "pointer",
+    color: { default: colors.foreground, ":hover": colors.primary },
+    outlineColor: colors.primary,
+    borderRadius: "var(--corner-sm)",
   },
-  itemCopy: {
-    display: "flex",
-    minWidth: 0,
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: "0.25rem",
-    textAlign: "start",
-  },
-  badge: {
-    flexShrink: 0,
-  },
+  title: { display: "flex", alignItems: "center", gap: "0.5rem", color: colors.mutedForeground },
+  icon: { color: colors.primary, flexShrink: 0 },
+  star: { color: colors.warning },
   name: {
-    minWidth: 0,
-    maxWidth: "100%",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    fontWeight: 600,
+    overflowWrap: "anywhere",
+    gridColumn: { default: "1", "@container (min-width: 21rem)": "2" },
+  },
+  metric: {
+    gridRow: { default: "1 / span 2", "@container (min-width: 21rem)": "1" },
+    gridColumn: "-3",
+    display: "flex",
+    alignItems: "baseline",
+    gap: "0.375rem",
+    fontVariantNumeric: "tabular-nums",
     fontWeight: 600,
   },
-  stat: {
-    flexShrink: 0,
-  },
-  secondary: {
-    textAlign: "start",
+  unit: { color: colors.mutedForeground },
+  arrow: {
+    gridColumn: "-2",
+    gridRow: { default: "1 / span 2", "@container (min-width: 21rem)": "1" },
     color: colors.mutedForeground,
-    overflow: "hidden",
-    display: "-webkit-box",
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: "vertical",
+    transform: { default: null, ":is(details[open] *)": "rotate(180deg)" },
   },
-  pretty: {
-    textWrap: "pretty",
-  },
+  secondary: { paddingBottom: "0.75rem", color: colors.mutedForeground },
 });
 
 export function MatchHighlightsSection({
@@ -119,8 +93,8 @@ export function MatchHighlightsSection({
   readonly t: Translator;
 }) {
   return (
-    <section data-match-highlights="" {...applyStyles(styles.section)}>
-      <h2 {...applyStyles(typography.label)}>{t("player.matchDetail.highlights")}</h2>
+    <Card data-match-highlights="" className={styles.section}>
+      <h2 {...applyStyles(typography.title)}>{t("player.matchDetail.highlights")}</h2>
       {highlights.length === 0 ? (
         <p {...applyStyles(typography.caption, styles.empty)}>
           {t("player.matchDetail.highlights.empty")}
@@ -138,7 +112,7 @@ export function MatchHighlightsSection({
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -155,23 +129,35 @@ function HighlightItem({
 }) {
   const primary = highlightPrimary(item, numberFormat, t);
   const secondary = highlightSecondary(item, numberFormat, percentFormat, t);
-  const badge = applyStyles(styles.badge);
+  const Icon = icons[item.kind];
+  const row = (
+    <>
+      <span {...applyStyles(typography.caption, styles.title)}>
+        <Icon
+          aria-hidden
+          size={18}
+          {...applyStyles(styles.icon, item.kind === "mvp" && styles.star)}
+        />
+        {t(HIGHLIGHT_TITLE_KEYS[item.kind])}
+      </span>
+      <span {...applyStyles(typography.body, styles.name)}>{item.player.displayName}</span>
+      <span {...applyStyles(typography.subtitle, styles.metric)}>
+        {primary.value ?? t("player.noData")}
+        <span {...applyStyles(typography.caption, styles.unit)}>{primary.label}</span>
+      </span>
+      {secondary ? <CaretDownIcon size={14} aria-hidden {...applyStyles(styles.arrow)} /> : null}
+    </>
+  );
   return (
     <li data-highlight={item.kind} {...applyStyles(styles.item)}>
-      <header {...applyStyles(styles.itemHeader)}>
-        <div {...applyStyles(styles.itemCopy)}>
-          <Badge className={badge.className} style={badge.style} variant="outline">
-            {item.kind === "mvp" ? <StarIcon aria-hidden="true" weight="fill" /> : null}
-            {t(HIGHLIGHT_TITLE_KEYS[item.kind])}
-          </Badge>
-          <p {...applyStyles(typography.body, styles.name)}>{item.player.displayName}</p>
-        </div>
-        <Stat align="end" className={styles.stat}>
-          <MetricStatValue emptyLabel={t("player.noData")} value={primary.value} />
-          <StatLabel className={styles.pretty}>{primary.label}</StatLabel>
-        </Stat>
-      </header>
-      {secondary ? <p {...applyStyles(typography.caption, styles.secondary)}>{secondary}</p> : null}
+      {secondary ? (
+        <details>
+          <summary {...applyStyles(styles.row, styles.interactive)}>{row}</summary>
+          <p {...applyStyles(typography.caption, styles.secondary)}>{secondary}</p>
+        </details>
+      ) : (
+        <div {...applyStyles(styles.row)}>{row}</div>
+      )}
     </li>
   );
 }

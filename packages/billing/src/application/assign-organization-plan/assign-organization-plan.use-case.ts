@@ -109,7 +109,12 @@ export class AssignOrganizationPlanUseCase {
 
     return this.deps.subscriptions.withOrganizationLock(input.organizationId, () =>
       this.deps.transaction.runInTransaction(async () => {
-        if (await this.deps.payments?.current(input.organizationId))
+        if (
+          await this.deps.payments?.current({
+            type: "organization",
+            organizationId: input.organizationId,
+          })
+        )
           return err(
             new InvalidSubscription({
               code: "billing.invalid_subscription",

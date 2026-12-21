@@ -23,8 +23,8 @@ const DIALOG_SECTIONS = {
   settings: "preferences",
 } as const satisfies Record<ShellAccountDialog, AccountSection>;
 
-/** Where an account menu lives: the sidebar, or the navigation sheet on mobile. */
-export type ShellAccountMenuSurface = "sidebar" | "sheet";
+/** Where an account menu lives: the sidebar, mobile header or navigation sheet. */
+export type ShellAccountMenuSurface = "sidebar" | "sheet" | "rail";
 
 interface ShellAccountDialogsValue {
   /** Opens `dialog` and returns focus to `trigger` on `surface` when it closes. */

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { orgMembershipRoleSchema, type OrgMembershipRoleDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import {
+  useToast,
   Alert,
   AlertDescription,
   applyStyles,
@@ -44,6 +45,7 @@ export function OrganizationMemberRoleEditor({
   readonly role: OrgMembershipRoleDto;
 }) {
   const { t } = useI18n();
+  const toast = useToast();
   // A draft only applies to the role it was picked against, so a confirmed or refreshed role wins.
   const [draft, setDraft] = useState<{
     readonly role: OrgMembershipRoleDto;
@@ -58,7 +60,18 @@ export function OrganizationMemberRoleEditor({
       {...applyStyles(styles.form)}
       onSubmit={(event) => {
         event.preventDefault();
-        change.mutate({ role: selected });
+        change.mutate(
+          { role: selected },
+          {
+            onSuccess: () => {
+              toast.show({
+                id: "member-role",
+                variant: "success",
+                title: t("organizations.members.roleEditor.saved"),
+              });
+            },
+          },
+        );
       }}
     >
       <Field name="organization-member-role">
@@ -74,7 +87,7 @@ export function OrganizationMemberRoleEditor({
           }}
           value={selected}
         >
-          <SelectTrigger>
+          <SelectTrigger dense>
             <SelectValue />
           </SelectTrigger>
           <SelectContent className={medium.className} style={medium.style}>
@@ -92,13 +105,12 @@ export function OrganizationMemberRoleEditor({
           <AlertDescription>{t(roleChangeFailure(change.error))}</AlertDescription>
         </Alert>
       ) : null}
-      {change.isSuccess ? (
-        <Alert variant="success">
-          <AlertDescription>{t("organizations.members.roleEditor.saved")}</AlertDescription>
-        </Alert>
-      ) : null}
       <div {...applyStyles(styles.actions)}>
-        <Button disabled={change.isPending || change.isSuccess || selected === role} type="submit">
+        <Button
+          dense
+          disabled={change.isPending || change.isSuccess || selected === role}
+          type="submit"
+        >
           {t(
             change.isPending
               ? "organizations.members.roleEditor.saving"

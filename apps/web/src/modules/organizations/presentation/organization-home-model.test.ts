@@ -3,6 +3,8 @@ import type { CompetitionDto, TeamDto } from "@futrob/api-contracts";
 import {
   countActiveCompetitions,
   countDraftCompetitions,
+  homeCompetitions,
+  organizationHomeSearchSchema,
   recentOrganizationActivity,
   recentOrganizationCompetitions,
 } from "./organization-home-model.ts";
@@ -58,6 +60,34 @@ describe("organization home summary", () => {
       "draft",
       "active",
     ]);
+  });
+
+  it("filters the entire organization, including older competitions outside the preview", () => {
+    const items = [
+      ...competitions,
+      competition({
+        id: "old-active",
+        status: "registration",
+        updatedAt: "2025-02-01T00:00:00.000Z",
+      }),
+      competition({ id: "old-draft", status: "draft", updatedAt: "2025-01-01T00:00:00.000Z" }),
+    ];
+    expect(homeCompetitions(items, "recent").map((c) => c.id)).toEqual([
+      "draft",
+      "active",
+      "open",
+      "paused",
+      "done",
+    ]);
+    expect(homeCompetitions(items, "active").map((c) => c.id)).toEqual([
+      "active",
+      "open",
+      "paused",
+      "old-active",
+    ]);
+    expect(homeCompetitions(items, "drafts").map((c) => c.id)).toEqual(["draft", "old-draft"]);
+    expect(homeCompetitions(items, "all")).toHaveLength(items.length);
+    expect(organizationHomeSearchSchema.parse({ homeTab: "obsolete" }).homeTab).toBeUndefined();
   });
 
   it("merges competitions and teams by time without inventing an actor", () => {

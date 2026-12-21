@@ -8,7 +8,6 @@ import {
   CaretRightIcon,
   CheckIcon,
   HouseIcon,
-  ListIcon,
   RankingIcon,
   TableIcon,
   TreeStructureIcon,
@@ -26,6 +25,7 @@ import {
   SheetTitle,
   SheetTrigger,
   typography,
+  useExternalSync,
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
@@ -99,6 +99,23 @@ export function PortalNavigation({
     interactive ? "sections" : "center",
   );
 
+  // Measure the whole row, including space currently occupied by the shortcut.
+  const [overflow, setOverflow] = useState(true);
+  useExternalSync(() => {
+    const list = tabsRef.current;
+    const row = list?.parentElement;
+    if (!interactive || !list || !row || !globalThis.ResizeObserver) return;
+    const observer = new ResizeObserver(() => {
+      const style = getComputedStyle(row);
+      const width =
+        row.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+      if (width > 0) setOverflow(list.scrollWidth > width + 1);
+    });
+    observer.observe(row);
+    for (const item of list.children) observer.observe(item);
+    return () => observer.disconnect();
+  }, [interactive, tabsRef, competition?.format]);
+
   const CurrentIcon = SECTION_ICONS[current];
   const showNativeMenu = !hydrated && competition && portalRef && tabs.includes(current);
 
@@ -134,12 +151,20 @@ export function PortalNavigation({
                     active && styles.sectionCurrent,
                   ))}
             >
-              {inSheet ? <Icon aria-hidden="true" size={20} /> : null}
+              {inSheet ? (
+                <Icon aria-hidden="true" size={20} />
+              ) : mode === "tabs" ? (
+                <Icon aria-hidden size={16} {...applyStyles(styles.tabIcon)} />
+              ) : null}
               <span>{label}</span>
               {count ? (
                 <span
                   aria-hidden="true"
-                  {...applyStyles(styles.tabCount, inSheet && styles.sectionCount)}
+                  {...applyStyles(
+                    styles.tabCount,
+                    inSheet && styles.sectionCount,
+                    active && styles.activeCount,
+                  )}
                 >
                   {count}
                 </span>
@@ -199,7 +224,7 @@ export function PortalNavigation({
             <ul {...applyStyles(styles.sectionList, native.list)}>{links("native")}</ul>
           </details>
         ) : null}
-        {hydrated && competition && portalRef ? (
+        {hydrated && competition && portalRef && (overflow || open) ? (
           <Sheet open={open} onOpenChange={setOpen}>
             <div {...applyStyles(styles.sectionTrigger)}>
               <SheetTrigger
@@ -209,9 +234,16 @@ export function PortalNavigation({
                     trigger.focus({ preventScroll: true });
                   }
                 }}
-                render={<Button aria-label={t("portal.nav.open")} size="icon" variant="ghost" />}
+                render={
+                  <Button
+                    aria-label={t("portal.nav.open")}
+                    dense
+                    className={styles.more}
+                    variant="secondary"
+                  />
+                }
               >
-                <ListIcon aria-hidden="true" size={20} />
+                {t("common.more")} <CaretDownIcon aria-hidden size={14} />
               </SheetTrigger>
             </div>
             <SheetContent

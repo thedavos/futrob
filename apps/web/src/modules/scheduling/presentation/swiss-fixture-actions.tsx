@@ -1,5 +1,7 @@
 "use client";
 
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
+import { CalendarXIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import { FutrobApiError } from "@futrob/sdk";
 import {
@@ -18,11 +20,6 @@ import {
   Field,
   FieldError,
   FieldLabel,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Textarea,
 } from "@futrob/ui";
 import { PlanUpsellAlert } from "@/modules/billing/presentation/plan-upsell-alert.tsx";
@@ -211,7 +208,7 @@ function SwissActionForm({
         void submit();
       }}
     >
-      <AlertDialogHeader>
+      <AlertDialogHeader icon={<CalendarXIcon size={21} />} tone="danger">
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
       </AlertDialogHeader>
@@ -227,7 +224,7 @@ function SwissActionForm({
           <Field disabled={pending || uncertain} invalid={teamInvalid}>
             <FieldLabel htmlFor={`${id}-team`}>{t("fixture.withdraw.team")}</FieldLabel>
             {/* After an unknown outcome the same request must carry the same Team to replay. */}
-            <Select
+            <OptionSelect
               disabled={pending || uncertain}
               items={items}
               onValueChange={(value) => {
@@ -236,25 +233,18 @@ function SwissActionForm({
                 setInvalid((current) => current.filter((entry) => entry !== "team"));
               }}
               value={teamId || null}
-            >
-              <SelectTrigger aria-invalid={teamInvalid} id={`${id}-team`}>
-                <SelectValue placeholder={t("fixture.withdraw.teamPlaceholder")} />
-              </SelectTrigger>
-              <SelectContent>
-                {items.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              aria-invalid={teamInvalid}
+              id={`${id}-team`}
+              teamOptions
+              placeholder={t("fixture.withdraw.teamPlaceholder")}
+            />
             {invalid.includes("team") ? (
               <FieldError match>{t("fixture.withdraw.teamRequired")}</FieldError>
             ) : null}
           </Field>
         ) : null}
         <Field disabled={pending} invalid={invalid.includes("reason")}>
-          <FieldLabel htmlFor={`${id}-reason`}>{t("fixture.action.reason")}</FieldLabel>
+          <FieldLabel>{t("fixture.action.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid.includes("reason")}
             id={`${id}-reason`}
@@ -273,10 +263,10 @@ function SwissActionForm({
         </Field>
       </div>
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={pending} render={<Button variant="ghost" />}>
+        <AlertDialogCancel disabled={pending} render={<Button dense variant="ghost" />}>
           {t("common.cancel")}
         </AlertDialogCancel>
-        <Button disabled={pending} type="submit" variant="destructive">
+        <Button dense disabled={pending} type="submit" variant="destructive">
           {confirmLabel}
         </Button>
       </AlertDialogFooter>

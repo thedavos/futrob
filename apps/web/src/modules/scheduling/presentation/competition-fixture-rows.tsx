@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchMarker } from "@/shared/presentation/match-score.tsx";
 import { Link } from "@tanstack/react-router";
 import { fixtureReturnSearch } from "./fixture-calendar-search.ts";
 import { CalendarBlankIcon, ProhibitIcon, UserMinusIcon } from "@phosphor-icons/react";
@@ -119,9 +120,7 @@ function Matchup({
         </Text>
         <WithdrawnMark side={encounter.home} t={t} />
       </div>
-      <Text tone="muted" weight="bold">
-        {t("encounter.vs")}
-      </Text>
+      <MatchMarker size="fixture">{t("encounter.vs")}</MatchMarker>
       <div {...applyStyles(styles.sideAway)}>
         <Text align="start" className={styles.side} tone={tone} weight="semibold">
           {fixtureSideLabel(encounter.away, t)}
@@ -146,7 +145,11 @@ export function EncounterRow({
   const home = fixtureSideAccessibleName(encounter.home, t);
   const away = fixtureSideAccessibleName(encounter.away, t);
   return (
-    <EditableEncounter encounter={encounter}>
+    <EditableEncounter
+      encounter={encounter}
+      organizationId={organizationId}
+      competitionId={competitionId}
+    >
       <Link
         aria-label={t("fixture.open", { home, away })}
         params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}

@@ -4,11 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { GetOrganizationPlanResponse, OrganizationPlan } from "@futrob/api-contracts";
 import { BILLING_PERMISSION } from "@futrob/billing";
-import { applyStyles, Button } from "@futrob/ui";
+import { applyStyles, LoadingIndicator, Caption, PageHeaderTitle, TextLink } from "@futrob/ui";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+import { useLiveStatus } from "@/shared/presentation/live-status-region.tsx";
+import { ArrowUpRightIcon } from "@phosphor-icons/react";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { invalidateEffectiveAccessQueries } from "@/shared/presentation/query/invalidate-effective-access.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -22,7 +23,6 @@ import {
   PlanChangesCard,
   PlanFeaturesCard,
   PlanSummaryCard,
-  PlanUsageCard,
   type PlanRequestControls,
   type PublicPlanCatalogState,
 } from "./organization-plan-sections.tsx";
@@ -54,7 +54,13 @@ async function fetchPublicPlanCatalog(): Promise<readonly OrganizationPlan[]> {
   return response.plans;
 }
 
-export function OrganizationPlanRoute({ organizationId }: { readonly organizationId: string }) {
+export function OrganizationPlanRoute({
+  organizationId,
+  name,
+}: {
+  readonly organizationId: string;
+  readonly name?: string;
+}) {
   const queryClient = useQueryClient();
   const caps = useCapabilities({ organizationId }, PLAN_CAPABILITIES);
   const query = useOrganizationPlanQuery(organizationId, caps.read);
@@ -112,87 +118,105 @@ export function OrganizationPlanRoute({ organizationId }: { readonly organizatio
     return { kind: "loading" };
   })();
 
-  return <OrganizationPlanPageView organizationId={organizationId} state={state} />;
+  return (
+    <OrganizationPlanPageView
+      key={organizationId}
+      name={name}
+      organizationId={organizationId}
+      state={state}
+    />
+  );
 }
 
 export function OrganizationPlanPageView({
   organizationId,
+  name,
   state,
 }: {
   readonly organizationId: string;
   readonly state: OrganizationPlanState;
+  readonly name?: string;
 }) {
   const { t } = useI18n();
+  useLiveStatus(state.kind === "loading" ? t("billing.loading") : "");
   return (
-    <PageScaffold
-      loading={state.kind === "loading" ? t("billing.loading") : null}
-      page="organization.plan"
-    >
-      {(() => {
-        switch (state.kind) {
-          case "loading":
-            return <OrganizationPlanSkeleton />;
-          case "error":
-            return (
-              <RetryAlert
-                message={t(state.cause === "access" ? "billing.accessError" : "billing.error")}
-                retry={state.retry}
-                t={t}
-              />
-            );
-          case "forbidden":
-            return (
-              <AccessDeniedState
-                description={t("billing.forbidden.description")}
-                exit={{
-                  label: t("common.backToOrganization"),
-                  link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
-                }}
-                title={t("billing.forbidden.title")}
-              />
-            );
-          case "ready":
-            return (
-              <>
-                {state.refreshRetry ? (
-                  <RetryAlert
-                    message={t("billing.error")}
-                    retry={state.refreshRetry}
-                    t={t}
-                    variant="warning"
-                  />
-                ) : null}
-                <div {...applyStyles(styles.grid)}>
-                  <PlanUsageCard plan={state.plan} />
-                  <PlanSummaryCard
-                    catalog={state.catalog}
-                    plan={state.plan}
-                    request={state.request}
-                    payments={
-                      state.showPayments
-                        ? (manual, comparison) => (
-                            <PaymentControls
-                              key={organizationId}
-                              organizationId={organizationId}
-                              manual={manual}
-                              comparison={comparison}
-                            />
-                          )
-                        : undefined
-                    }
-                  />
-                  <PlanFeaturesCard plan={state.plan} />
-                  {state.plan.plan.key !== "free" ? (
-                    <Button variant="outline" render={<Link to="/player/statistics" />}>
-                      {t("plus.request")}
-                    </Button>
+    <main {...applyStyles(styles.page)}>
+      <PageHeaderTitle>{t("pages.organization.plan.title")}</PageHeaderTitle>
+      {name && state.kind !== "forbidden" ? <Caption as="p">{name}</Caption> : null}
+      {state.kind === "loading" ? (
+        <LoadingIndicator decorative label={t("billing.loading")} />
+      ) : null}
+      <div {...applyStyles(styles.grid)}>
+        {(() => {
+          switch (state.kind) {
+            case "loading":
+              return <OrganizationPlanSkeleton />;
+            case "error":
+              return (
+                <RetryAlert
+                  message={t(state.cause === "access" ? "billing.accessError" : "billing.error")}
+                  retry={state.retry}
+                  t={t}
+                />
+              );
+            case "forbidden":
+              return (
+                <AccessDeniedState
+                  description={t("billing.forbidden.description")}
+                  exit={{
+                    label: t("common.backToOrganization"),
+                    link: <Link params={{ orgId: organizationId }} to="/orgs/$orgId" />,
+                  }}
+                  title={t("billing.forbidden.title")}
+                />
+              );
+            case "ready": {
+              const summary = (manual: boolean) => (
+                <PlanSummaryCard
+                  plan={state.plan}
+                  catalog={state.catalog}
+                  request={state.request}
+                  manual={manual}
+                />
+              );
+              return (
+                <>
+                  {state.refreshRetry ? (
+                    <RetryAlert
+                      message={t("billing.error")}
+                      retry={state.refreshRetry}
+                      t={t}
+                      variant="warning"
+                    />
                   ) : null}
+                  {state.showPayments ? (
+                    <PaymentControls
+                      organizationId={organizationId}
+                      manual={summary(true)}
+                      comparison={summary(false)}
+                    />
+                  ) : (
+                    summary(true)
+                  )}
+                  <PlanFeaturesCard plan={state.plan} />
                   <PlanChangesCard changes={state.plan.recentChanges} />
-                </div>
-              </>
-            );
-        }
-      })()}
-    </PageScaffold>
+                  {state.plan.plan.key !== "free" ? (
+                    <div {...applyStyles(styles.personal)}>
+                      <Caption>{t("billing.plan.personal")}</Caption>
+                      <TextLink
+                        text="caption"
+                        render={<Link to="/player/statistics" search={{ plus: "manage" }} />}
+                      >
+                        {t("plus.request")} <ArrowUpRightIcon size={14} aria-hidden />
+                      </TextLink>
+                    </div>
+                  ) : null}
+                </>
+              );
+            }
+          }
+        })()}
+      </div>
+    </main>
   );
 }

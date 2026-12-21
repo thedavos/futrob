@@ -15,6 +15,7 @@ import {
 
 /** Where the actor lands once a path finishes; each is a typed app route. */
 export type OnboardingFinishDestination =
+  | { readonly to: "/player/statistics"; readonly search: { readonly plus: "manage" } }
   | {
       readonly to: "/orgs/$orgId";
       readonly params: { readonly orgId: string };
@@ -87,6 +88,12 @@ export const finishOnboardingPath = {
       gameAccount: playerAccountFromDraft(draft),
       externalClub: externalClubLocatorFromDraft(draft),
     });
+    if (draft.playerPlus) {
+      return {
+        path: "player",
+        destination: { to: "/player/statistics", search: { plus: "manage" } },
+      };
+    }
     if (draft.joiningCompetitionId) {
       return {
         path: "player",

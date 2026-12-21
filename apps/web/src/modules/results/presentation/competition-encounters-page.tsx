@@ -1,9 +1,12 @@
 "use client";
 
+import { SoccerBallIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
-import type { ListCompetitionEncountersResponse } from "@futrob/api-contracts";
+import type { CompetitionCoverDto, ListCompetitionEncountersResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
+  LoadingIndicator,
+  vis,
   Button,
   EmptyState,
   EmptyStateActions,
@@ -12,15 +15,18 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
   Skeleton,
-  vis,
 } from "@futrob/ui";
-import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { PageScaffold, type ScaffoldPageId } from "@/shared/presentation/page-scaffold.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
+import {
+  PlayerCalendar,
+  PlayerMatchesFrame,
+  PlayerCalendarSkeleton,
+} from "./player-match-calendar.tsx";
 import { EncounterFiltersToolbar } from "./competition-encounters-filters.tsx";
 import {
   encounterFilterRounds,
@@ -35,7 +41,7 @@ import {
   type CompetitionEncountersFilters,
 } from "./competition-encounters-model.ts";
 import { styles } from "./competition-encounters-page.styles.ts";
-import { RoundGroupSection } from "./competition-encounters-rows.tsx";
+import { EncounterRounds } from "./competition-encounters-rounds.tsx";
 import type { EncounterDetailSearch, EncounterListOrigin } from "./encounter-list-return.ts";
 import { isRefusal, useCompetitionEncountersQuery } from "./encounter-queries.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -53,6 +59,7 @@ type Scope = { readonly organizationId: string; readonly competitionId: string }
  * under «Partidos», where the server keeps only the Encounters they may open.
  */
 type ListPage = {
+  readonly cover?: CompetitionCoverDto;
   readonly page?: Extract<ScaffoldPageId, "competition.encounters" | "competitionPlayer.matches">;
   readonly filters?: CompetitionEncountersFilters;
   readonly onFiltersChange?: (next: CompetitionEncountersFilters) => void;
@@ -60,14 +67,8 @@ type ListPage = {
   readonly origin?: EncounterListOrigin;
 };
 
-export function CompetitionEncountersRoute({
-  filters,
-  onFiltersChange,
-  origin,
-  page,
-  ...scope
-}: Scope & ListPage) {
-  const query = useCompetitionEncountersQuery(scope.organizationId, scope.competitionId);
+export function CompetitionEncountersRoute(props: Scope & ListPage) {
+  const query = useCompetitionEncountersQuery(props.organizationId, props.competitionId);
   const state: CompetitionEncountersState = (() => {
     if (isRefusal(query.error)) return { kind: "not_found" };
     if (query.data) return { kind: "ready", data: query.data };
@@ -76,16 +77,7 @@ export function CompetitionEncountersRoute({
     }
     return { kind: "loading" };
   })();
-  return (
-    <CompetitionEncountersPageView
-      {...scope}
-      filters={filters}
-      onFiltersChange={onFiltersChange}
-      origin={origin}
-      page={page}
-      state={state}
-    />
-  );
+  return <CompetitionEncountersPageView {...props} state={state} />;
 }
 
 type UnresolvedEncountersState = Exclude<CompetitionEncountersState, { kind: "ready" }>;
@@ -95,18 +87,29 @@ export function CompetitionEncountersStatus({
   state,
 }: Pick<ListPage, "page"> & { readonly state: UnresolvedEncountersState }) {
   const { t } = useI18n();
-  return (
+  const player = page === "competitionPlayer.matches";
+  const status = (
+    <>
+      <LoadingIndicator label={state.kind === "loading" ? t("encounters.list.loading") : ""} />
+      {player && state.kind === "loading" ? (
+        <PlayerCalendarSkeleton />
+      ) : (
+        <EncountersStatusBody state={state} t={t} />
+      )}
+    </>
+  );
+  return player ? (
+    <PlayerMatchesFrame>{status}</PlayerMatchesFrame>
+  ) : (
     <PageScaffold page={page} width="wide">
-      <span aria-atomic="true" role="status" {...applyStyles(vis.srOnly)}>
-        {state.kind === "loading" ? t("encounters.list.loading") : ""}
-      </span>
-      <EncountersStatusBody state={state} t={t} />
+      {status}
     </PageScaffold>
   );
 }
 
 export function CompetitionEncountersPageView({
   competitionId,
+  cover,
   filters,
   onFiltersChange,
   organizationId,
@@ -120,42 +123,40 @@ export function CompetitionEncountersPageView({
   );
   const chosenFilters = filters ?? localFilters;
   const setFilters = onFiltersChange ?? setLocalFilters;
-
+  const player = page === "competitionPlayer.matches";
+  if (state.kind !== "ready") return <CompetitionEncountersStatus page={page} state={state} />;
+  const content =
+    state.data.encounters.length === 0 ? (
+      <EmptyState visual={SoccerBallIcon}>
+        <EmptyStateCopy>
+          <EmptyStateTitle>{t("encounters.list.empty.title")}</EmptyStateTitle>
+          <EmptyStateDescription>{t("encounters.list.empty.description")}</EmptyStateDescription>
+        </EmptyStateCopy>
+      </EmptyState>
+    ) : (
+      <EncounterList
+        competitionId={competitionId}
+        data={state.data}
+        filters={chosenFilters}
+        locale={locale}
+        onFiltersChange={(next) => setFilters({ ...next, cursor: undefined })}
+        organizationId={organizationId}
+        origin={origin}
+        player={player}
+        t={t}
+      />
+    );
+  if (player) {
+    return (
+      <PlayerMatchesFrame competition={state.data.competition} cover={cover}>
+        {content}
+      </PlayerMatchesFrame>
+    );
+  }
+  if (state.data.encounters.length) return <main {...applyStyles(styles.main)}>{content}</main>;
   return (
     <PageScaffold page={page} width="wide">
-      <span aria-atomic="true" role="status" {...applyStyles(vis.srOnly)}>
-        {state.kind === "loading" ? t("encounters.list.loading") : ""}
-      </span>
-      {state.kind !== "ready" ? (
-        <EncountersStatusBody state={state} t={t} />
-      ) : state.data.encounters.length === 0 ? (
-        <EmptyState>
-          <EmptyStateIcon>
-            <img
-              alt=""
-              data-outline="none"
-              decoding="async"
-              loading="lazy"
-              src={emptyFixturesUrl}
-            />
-          </EmptyStateIcon>
-          <EmptyStateCopy>
-            <EmptyStateTitle>{t("encounters.list.empty.title")}</EmptyStateTitle>
-            <EmptyStateDescription>{t("encounters.list.empty.description")}</EmptyStateDescription>
-          </EmptyStateCopy>
-        </EmptyState>
-      ) : (
-        <EncounterList
-          competitionId={competitionId}
-          data={state.data}
-          filters={chosenFilters}
-          locale={locale}
-          onFiltersChange={(next) => setFilters({ ...next, cursor: undefined })}
-          organizationId={organizationId}
-          origin={origin}
-          t={t}
-        />
-      )}
+      {content}
     </PageScaffold>
   );
 }
@@ -193,94 +194,33 @@ function EncountersStatusBody({
   }
 }
 
-const LOADING_ROUNDS = [
-  { key: "round-a", rows: 3 },
-  { key: "round-b", rows: 2 },
-] as const;
-
 function EncountersListSkeleton({ t }: { readonly t: Translator }) {
-  const label = t("encounters.list.loading");
   return (
-    <section aria-busy="true" aria-label={label} {...applyStyles(styles.section)}>
-      <div aria-hidden="true" {...applyStyles(styles.controls)}>
-        <div {...applyStyles(styles.toolbar)}>
-          <div {...applyStyles(styles.statusGroup)}>
-            <Skeleton {...applyStyles(styles.skeletonPill, styles.skeletonPillAll)} />
-            <Skeleton {...applyStyles(styles.skeletonPill, styles.skeletonPillAwaiting)} />
-            <Skeleton {...applyStyles(styles.skeletonPill, styles.skeletonPillOfficial)} />
-            <Skeleton {...applyStyles(styles.skeletonPill, styles.skeletonPillScheduled)} />
-          </div>
-          <Skeleton {...applyStyles(styles.skeletonZone)} />
-        </div>
-        <div {...applyStyles(styles.filters)}>
-          <div {...applyStyles(styles.filterField)}>
-            <div {...applyStyles(styles.skeletonField)}>
-              <Skeleton {...applyStyles(styles.skeletonFieldLabel)} />
-              <Skeleton {...applyStyles(styles.skeletonSelect)} />
-            </div>
-          </div>
-          <div {...applyStyles(styles.filterField)}>
-            <div {...applyStyles(styles.skeletonField)}>
-              <Skeleton {...applyStyles(styles.skeletonFieldLabel)} />
-              <Skeleton {...applyStyles(styles.skeletonSelect)} />
-            </div>
-          </div>
-          <Skeleton {...applyStyles(styles.skeletonFilterStatus, styles.filterStatus)} />
-        </div>
-      </div>
-      <ol aria-hidden="true" {...applyStyles(styles.rounds)}>
-        {LOADING_ROUNDS.map((round) => (
-          <li key={round.key}>
-            <RoundGroupSkeleton rows={round.rows} />
-          </li>
+    <section
+      aria-busy="true"
+      aria-label={t("encounters.list.loading")}
+      {...applyStyles(styles.section)}
+    >
+      <div aria-hidden="true" {...applyStyles(styles.metrics)}>
+        {[1, 2, 3, 4].map((id) => (
+          <Skeleton key={id} {...applyStyles(styles.skeletonMetric)} />
         ))}
-      </ol>
-    </section>
-  );
-}
-
-function RoundGroupSkeleton({ rows }: { readonly rows: number }) {
-  return (
-    <section {...applyStyles(styles.roundSection)}>
-      <div {...applyStyles(styles.roundHeader)}>
-        <div {...applyStyles(styles.roundHeadingGroup)}>
-          <Skeleton {...applyStyles(styles.skeletonRoundTitle)} />
-          <Skeleton {...applyStyles(styles.skeletonRoundDate)} />
-        </div>
-        <Skeleton {...applyStyles(styles.skeletonRoundProgress)} />
       </div>
-      <div {...applyStyles(styles.roundCard)}>
-        <ol {...applyStyles(styles.list)}>
-          {Array.from({ length: rows }, (_, index) => (
-            <li key={index} {...applyStyles(styles.listItem)}>
-              <EncounterRowSkeleton />
-            </li>
-          ))}
-        </ol>
+      <Skeleton {...applyStyles(styles.track)} />
+      <div aria-hidden="true">
+        <Skeleton {...applyStyles(styles.skeletonHeading)} />
+        {[1, 2, 3, 4].map((id) => (
+          <div data-slot="encounter-skeleton-row" key={id} {...applyStyles(styles.skeletonRow)}>
+            <Skeleton {...applyStyles(styles.skeletonTime)} />
+            <Skeleton {...applyStyles(styles.skeletonTeams)} />
+            <Skeleton {...applyStyles(styles.skeletonTime)} />
+          </div>
+        ))}
+        {[1, 2, 3].map((id) => (
+          <Skeleton key={id} {...applyStyles(styles.skeletonHeading)} />
+        ))}
       </div>
     </section>
-  );
-}
-
-function EncounterRowSkeleton() {
-  return (
-    <div data-slot="encounter-skeleton-row" {...applyStyles(styles.rowLayout)}>
-      <div {...applyStyles(styles.timeCol)}>
-        <Skeleton {...applyStyles(styles.skeletonTime)} />
-        <Skeleton {...applyStyles(styles.skeletonSlots)} />
-      </div>
-      <div {...applyStyles(styles.matchup)}>
-        <Skeleton {...applyStyles(styles.skeletonTeam, styles.skeletonTeamHome, styles.home)} />
-        <div {...applyStyles(styles.scoreCenter)}>
-          <Skeleton {...applyStyles(styles.skeletonScore)} />
-        </div>
-        <Skeleton {...applyStyles(styles.skeletonTeam, styles.away)} />
-      </div>
-      <div {...applyStyles(styles.statusWrap)}>
-        <Skeleton {...applyStyles(styles.skeletonBadge)} />
-      </div>
-      <Skeleton {...applyStyles(styles.chevron)} />
-    </div>
   );
 }
 
@@ -292,6 +232,7 @@ function EncounterList({
   onFiltersChange,
   organizationId,
   origin,
+  player,
   t,
 }: Scope & {
   readonly data: ListCompetitionEncountersResponse;
@@ -299,6 +240,7 @@ function EncounterList({
   readonly locale: string;
   readonly onFiltersChange: (next: CompetitionEncountersFilters) => void;
   readonly origin: EncounterListOrigin;
+  readonly player: boolean;
   readonly t: Translator;
 }) {
   const statusGroupRef = useRef<HTMLDivElement>(null);
@@ -323,14 +265,6 @@ function EncounterList({
     day: "numeric",
     month: "short",
   });
-  const shortDateTimeFormat = getDateTimeFormat(locale, {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   const rangeDateFormat = getDateTimeFormat(locale, {
     timeZone,
     day: "numeric",
@@ -338,33 +272,33 @@ function EncounterList({
   });
 
   const resetFilters = () => {
-    onFiltersChange(NO_ENCOUNTER_FILTERS);
+    onFiltersChange({ ...NO_ENCOUNTER_FILTERS, order: filters.order });
     const firstRadio = statusGroupRef.current?.querySelector<HTMLElement>('[role="radio"]');
     firstRadio?.focus();
   };
 
   return (
-    <section aria-labelledby="competition-encounters" {...applyStyles(styles.section)}>
-      <h2 id="competition-encounters" {...applyStyles(vis.srOnly)}>
-        {t("encounters.list.label")}
-      </h2>
+    <section aria-label={t("encounters.list.label")} {...applyStyles(styles.section)}>
+      {player && <h2 {...applyStyles(vis.srOnly)}>{t("encounters.list.label")}</h2>}
 
       <EncounterFiltersToolbar
+        player={player}
+        competitionName={data.competition.name}
+        total={data.encounters.length}
         counts={counts}
         filteredCount={filtered.length}
         filters={filters}
-        onFiltersChange={onFiltersChange}
+        onFiltersChange={(next) => onFiltersChange({ ...next, openRounds: undefined })}
         onReset={resetFilters}
         roundCount={groups.length}
         rounds={rounds}
         statusGroupRef={statusGroupRef}
         t={t}
         teams={teams}
-        timeZone={timeZone}
       />
 
       {filtered.length === 0 ? (
-        <EmptyState>
+        <EmptyState visual="filtered">
           <EmptyStateCopy>
             <EmptyStateTitle>{t("encounters.list.filtered.title")}</EmptyStateTitle>
             <EmptyStateDescription>
@@ -372,30 +306,34 @@ function EncounterList({
             </EmptyStateDescription>
           </EmptyStateCopy>
           <EmptyStateActions>
-            <Button onClick={resetFilters} variant="outline">
+            <Button dense onClick={resetFilters} variant="outline">
               {t("encounters.list.filters.reset")}
             </Button>
           </EmptyStateActions>
         </EmptyState>
+      ) : player ? (
+        <PlayerCalendar
+          competitionId={competitionId}
+          organizationId={organizationId}
+          encounters={filtered}
+          returnSearch={returnSearch}
+          shortDateFormat={shortDateFormat}
+          timeFormat={timeFormat}
+          withStage={withStage}
+        />
       ) : (
-        <ol {...applyStyles(styles.rounds)}>
-          {groups.map((group) => (
-            <li key={group.round.key}>
-              <RoundGroupSection
-                competitionId={competitionId}
-                group={group}
-                organizationId={organizationId}
-                rangeDateFormat={rangeDateFormat}
-                returnSearch={returnSearch}
-                shortDateFormat={shortDateFormat}
-                shortDateTimeFormat={shortDateTimeFormat}
-                t={t}
-                timeFormat={timeFormat}
-                withStage={withStage}
-              />
-            </li>
-          ))}
-        </ol>
+        <EncounterRounds
+          competitionId={competitionId}
+          organizationId={organizationId}
+          groups={groups}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          dateFormat={rangeDateFormat}
+          returnSearch={returnSearch}
+          timeFormat={timeFormat}
+          timeZone={timeZone}
+          withStage={withStage}
+        />
       )}
     </section>
   );

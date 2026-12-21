@@ -2,17 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Badge,
-  Card,
-  CardContent,
-  Field,
-  FieldLabel,
-  Input,
-  Separator,
-  typography,
-} from "@futrob/ui";
+import { applyStyles, Badge, Field, FieldLabel, Input, Separator, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { CompetitionEntryDto, TeamDto } from "@futrob/api-contracts";
@@ -28,30 +18,15 @@ import type { InviteTeamAction } from "./entry-invitations/use-competition-entry
 const STATUS_FILTERS = ["all", "approved", "pending", "rejected"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
+import { styles as layout } from "./competition-setup-steps.styles.ts";
 const styles = stylex.create({
+  progress: { width: "100%", height: "0.375rem", accentColor: colors.primary },
   headingRow: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: "1rem",
-  },
-  columns: {
-    display: "grid",
-    alignItems: "start",
-    gap: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 1.5fr) minmax(18rem, 0.85fr)",
-    },
-  },
-  cardBody: {
-    display: "grid",
-    gap: "1.5rem",
-    padding: {
-      default: "1.25rem",
-      [media.sm]: "2rem",
-    },
   },
   filters: {
     display: "grid",
@@ -102,7 +77,7 @@ const styles = stylex.create({
   },
   aside: {
     display: "grid",
-    gap: "1.5rem",
+    gap: "1rem",
   },
 });
 
@@ -153,135 +128,136 @@ export function ParticipantsStep({
   const minimumMet = approved >= capacity.min;
 
   return (
-    <div {...applyStyles(styles.columns)}>
-      <Card>
-        <CardContent className={styles.cardBody}>
-          <div {...applyStyles(styles.headingRow)}>
-            <StepHeading
-              badge={<Badge variant="neutral">{participants.length}</Badge>}
-              copy={t("competitions.setup.participants.copy")}
-              title={t("competitions.setup.participants.title")}
+    <div {...applyStyles(layout.columns)}>
+      <div {...applyStyles(layout.content)}>
+        <div {...applyStyles(styles.headingRow)}>
+          <StepHeading
+            badge={<Badge appearance="inline">{participants.length}</Badge>}
+            copy={t("competitions.setup.participants.copy")}
+            title={t("competitions.setup.participants.title")}
+          />
+          {invite && participants.length > 0 ? <InviteTeamButton invite={invite} /> : null}
+        </div>
+        {participants.length === 0 ? null : (
+          <div {...applyStyles(styles.filters)}>
+            <Field>
+              <FieldLabel>{t("competitions.setup.participants.search")}</FieldLabel>
+              <Input
+                dense
+                id="participant-search"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("competitions.setup.participants.search")}
+                value={query}
+              />
+            </Field>
+            <SelectField
+              disabled={false}
+              id="participant-status"
+              items={STATUS_FILTERS.map((value) => ({
+                value,
+                label: t(`competitions.setup.participants.filter.${value}`),
+              }))}
+              label={t("competitions.setup.participants.statusLabel")}
+              onChange={(value) => {
+                if (isStatusFilter(value)) setStatus(value);
+              }}
+              value={status}
             />
-            {invite && participants.length > 0 ? <InviteTeamButton invite={invite} /> : null}
           </div>
-          {participants.length === 0 ? null : (
-            <div {...applyStyles(styles.filters)}>
-              <Field>
-                <FieldLabel htmlFor="participant-search">
-                  {t("competitions.setup.participants.search")}
-                </FieldLabel>
-                <Input
-                  id="participant-search"
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t("competitions.setup.participants.search")}
-                  value={query}
-                />
-              </Field>
-              <SelectField
-                disabled={false}
-                id="participant-status"
-                items={STATUS_FILTERS.map((value) => ({
-                  value,
-                  label: t(`competitions.setup.participants.filter.${value}`),
-                }))}
-                label={t("competitions.setup.participants.statusLabel")}
-                onChange={(value) => {
-                  if (isStatusFilter(value)) setStatus(value);
-                }}
-                value={status}
-              />
-            </div>
-          )}
-          {participants.length === 0 ? (
-            <ParticipantsEmpty invite={invite} />
-          ) : (
-            <>
-              <div {...applyStyles(styles.list)}>
-                <div {...applyStyles(typography.caption, styles.header)}>
-                  <span>{t("competitions.setup.participants.column.team")}</span>
-                  <span>{t("competitions.setup.participants.column.club")}</span>
-                  <span>{t("competitions.setup.participants.statusLabel")}</span>
-                  <span />
-                </div>
-                {visible.length === 0 ? (
-                  <p {...applyStyles(typography.caption, styles.empty)}>
-                    {t("competitions.setup.participants.noMatch")}
-                  </p>
-                ) : (
-                  visible.map((entry) => (
-                    <ParticipantRow
-                      club={clubs[entry.teamId]}
-                      clubsPending={clubsPending}
-                      disabled={disabled}
-                      entry={entry}
-                      key={entry.id}
-                      name={names.get(entry.teamId) ?? entry.teamId}
-                      onRemove={onRemove}
-                      removing={removingEntryId === entry.id}
-                    />
-                  ))
-                )}
+        )}
+        {participants.length === 0 ? (
+          <ParticipantsEmpty invite={invite} />
+        ) : (
+          <>
+            <div {...applyStyles(styles.list)}>
+              <div {...applyStyles(typography.caption, styles.header)}>
+                <span>{t("competitions.setup.participants.column.team")}</span>
+                <span>{t("competitions.setup.participants.column.club")}</span>
+                <span>{t("competitions.setup.participants.statusLabel")}</span>
+                <span />
               </div>
-              <p {...applyStyles(typography.caption, styles.factLabel)}>
-                {t("competitions.setup.review.teamCount", { count: participants.length })}
-              </p>
-            </>
-          )}
-          {sentInvitations}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className={styles.cardBody}>
+              {visible.length === 0 ? (
+                <p {...applyStyles(typography.caption, styles.empty)}>
+                  {t("competitions.setup.participants.noMatch")}
+                </p>
+              ) : (
+                visible.map((entry) => (
+                  <ParticipantRow
+                    club={clubs[entry.teamId]}
+                    clubsPending={clubsPending}
+                    disabled={disabled}
+                    entry={entry}
+                    key={entry.id}
+                    name={names.get(entry.teamId) ?? entry.teamId}
+                    onRemove={onRemove}
+                    removing={removingEntryId === entry.id}
+                  />
+                ))
+              )}
+            </div>
+            <p {...applyStyles(typography.caption, styles.factLabel)}>
+              {t("competitions.setup.review.teamCount", { count: participants.length })}
+            </p>
+          </>
+        )}
+        {sentInvitations}
+      </div>
+      <aside {...applyStyles(layout.side)}>
+        <div {...applyStyles(styles.aside)}>
           <div {...applyStyles(styles.aside)}>
-            <div {...applyStyles(styles.aside)}>
-              <StepHeading title={t("competitions.setup.participants.summary")} />
-              <dl {...applyStyles(styles.facts)}>
-                <Fact
-                  label={t("competitions.setup.participants.confirmed")}
-                  value={String(approved)}
-                />
-                <Fact
-                  label={t("competitions.setup.participants.filter.pending")}
-                  value={String(pending)}
-                />
-                <Fact
-                  label={t("competitions.setup.participants.filter.rejected")}
-                  value={String(rejected)}
-                />
-                <Fact
-                  label={t("competitions.setup.participants.minimum")}
-                  value={String(capacity.min)}
-                />
-                <Fact
-                  label={t("competitions.setup.participants.maximum")}
-                  value={
-                    capacity.max === null
-                      ? t("competitions.form.maxTeams.placeholder")
-                      : String(capacity.max)
-                  }
-                />
-              </dl>
-              <p {...applyStyles(typography.caption, styles.factLabel)}>
-                {minimumMet
-                  ? t("competitions.setup.participants.minimumMet")
-                  : t("competitions.setup.participants.missing", {
-                      count: capacity.min - approved,
-                    })}
-              </p>
-            </div>
-            <Separator />
-            <div {...applyStyles(styles.aside)}>
-              <StepHeading
-                copy={platformLabel}
-                title={t("competitions.setup.participants.eaTitle")}
+            <StepHeading title={t("competitions.setup.participants.summary")} />
+            <progress
+              aria-label={t("competitions.setup.participants.minimum")}
+              max={capacity.min}
+              value={Math.min(approved, capacity.min)}
+              {...applyStyles(styles.progress)}
+            />
+            <dl {...applyStyles(styles.facts)}>
+              <Fact
+                label={t("competitions.setup.participants.confirmed")}
+                value={String(approved)}
               />
-              <p {...applyStyles(typography.caption, styles.factLabel)}>
-                {t("competitions.setup.participants.eaNote")}
-              </p>
-            </div>
+              <Fact
+                label={t("competitions.setup.participants.filter.pending")}
+                value={String(pending)}
+              />
+              <Fact
+                label={t("competitions.setup.participants.filter.rejected")}
+                value={String(rejected)}
+              />
+              <Fact
+                label={t("competitions.setup.participants.minimum")}
+                value={String(capacity.min)}
+              />
+              <Fact
+                label={t("competitions.setup.participants.maximum")}
+                value={
+                  capacity.max === null
+                    ? t("competitions.form.maxTeams.placeholder")
+                    : String(capacity.max)
+                }
+              />
+            </dl>
+            <p {...applyStyles(typography.caption, styles.factLabel)}>
+              {minimumMet
+                ? t("competitions.setup.participants.minimumMet")
+                : t("competitions.setup.participants.missing", {
+                    count: capacity.min - approved,
+                  })}
+            </p>
           </div>
-        </CardContent>
-      </Card>
+          <Separator />
+          <div {...applyStyles(styles.aside)}>
+            <StepHeading
+              copy={platformLabel}
+              title={t("competitions.setup.participants.eaTitle")}
+            />
+            <p {...applyStyles(typography.caption, styles.factLabel)}>
+              {t("competitions.setup.participants.eaNote")}
+            </p>
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }

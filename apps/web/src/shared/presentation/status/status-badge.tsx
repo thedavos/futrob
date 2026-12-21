@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, type HostClassName } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { statusBadgeSpec, type StatusBadgeTarget } from "./status-badge-maps.ts";
 
@@ -12,31 +13,25 @@ const styles = stylex.create({
     height: "0.875rem",
     flexShrink: 0,
   },
-  dot: {
-    width: "0.375rem",
-    height: "0.375rem",
-    flexShrink: 0,
-    borderRadius: "var(--corner-full)",
-    backgroundColor: "currentColor",
-  },
+  inlineLabel: { color: colors.foreground },
 });
 
 export type StatusBadgeProps = StatusBadgeTarget & {
   /** Override localized text when the caller has perspective-specific or interpolated copy. */
   readonly label?: string;
-  /** Icon (default) or dot shape so color is never the sole status cue. */
-  readonly indicator?: "icon" | "dot";
+  /** Use inline for counters and dense data rows. */
+  readonly appearance?: ComponentProps<typeof Badge>["appearance"];
   readonly className?: HostClassName;
   readonly style?: CSSProperties;
 };
 
 /**
  * Canonical domain status badge: always renders semantic tone + non-color cue (Phosphor `regular`
- * icon or dot) + localized ES/EN label from exhaustive per-domain maps.
+ * icon) + localized ES/EN label from exhaustive per-domain maps.
  */
 export function StatusBadge({
   label,
-  indicator = "icon",
+  appearance = "soft",
   className,
   style,
   ...target
@@ -49,17 +44,23 @@ export function StatusBadge({
   return (
     <Badge
       className={className}
+      appearance={appearance}
       data-status-domain={target.domain}
       data-status-value={target.status}
       style={style}
       variant={spec.variant}
     >
-      {indicator === "dot" ? (
-        <span aria-hidden="true" {...applyStyles(styles.dot)} />
-      ) : (
-        <IconGlyph aria-hidden="true" weight="regular" {...applyStyles(styles.icon)} />
-      )}
-      {text}
+      <IconGlyph aria-hidden="true" weight="regular" {...applyStyles(styles.icon)} />
+      <span
+        {...applyStyles(
+          appearance === "inline" &&
+            spec.variant !== "neutral" &&
+            spec.variant !== "outline" &&
+            styles.inlineLabel,
+        )}
+      >
+        {text}
+      </span>
     </Badge>
   );
 }

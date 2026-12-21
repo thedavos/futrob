@@ -19,7 +19,7 @@ import type {
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { overviewCompetition } from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   createTestQueryClient,
@@ -146,11 +146,11 @@ function renderAt(path: string, locale: Locale = "es", client = createTestQueryC
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
-    <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
+    <PresentationTestProvider initialLocale={locale} persistLocale={async () => undefined}>
       <QueryTestProvider client={client}>
         <RouterProvider router={router} />
       </QueryTestProvider>
-    </I18nProvider>,
+    </PresentationTestProvider>,
   );
   return router;
 }
@@ -167,6 +167,23 @@ afterEach(() => {
 });
 
 describe("invitations in members and roles", () => {
+  it("restores the member filter after visiting the invitations tab and clears the hash", async () => {
+    const user = userEvent.setup();
+    stubBff({
+      allowed: [ORGANIZATION_PERMISSION.membershipsRead, ORGANIZATION_PERMISSION.invitationsManage],
+      members: [STAFF],
+    });
+    const router = renderAt(`/orgs/${ORG}/settings/members`);
+    const search = await screen.findByRole("searchbox", { name: "Buscar miembros" });
+    await user.type(search, "Marcos");
+    await user.click(screen.getByRole("tab", { name: "Invitaciones" }));
+    expect(await screen.findByRole("region", { name: "Invitaciones" })).toBeVisible();
+    expect(router.state.location.hash).toBe("invitations");
+    await user.click(screen.getByRole("tab", { name: "Miembros" }));
+    expect(await screen.findByRole("searchbox", { name: "Buscar miembros" })).toHaveValue("Marcos");
+    expect(router.state.location.hash).toBe("");
+  });
+
   it("lists pending invitations first and requests the status the manager picks", async () => {
     const user = userEvent.setup();
     const requests = stubBff({
@@ -176,6 +193,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
     await user.click(section.getByRole("radio", { name: "Aceptadas" }));
@@ -203,6 +221,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     await user.click(
       await section.findByRole("button", {
@@ -240,6 +259,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     await user.click(
       await section.findByRole("button", {
@@ -266,6 +286,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     const morningRow = await section.findByRole("row", { name: /#A1B2C3/ });
     const eveningRow = section.getByRole("row", { name: /#D4E5F6/ });
@@ -298,6 +319,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
     expect(section.queryByRole("row", { name: /older@example.com/ })).toBeNull();
@@ -337,6 +359,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     expect(await section.findByRole("row", { name: /sofia@example.com/ })).toBeVisible();
     await user.click(section.getByRole("button", { name: "Ver más" }));
@@ -367,6 +390,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     const row = await section.findByRole("row", { name: /sofia@example.com/ });
     await user.click(within(row).getByRole("button", { name: /^Revocar la invitación/ }));
@@ -375,7 +399,10 @@ describe("invitations in members and roles", () => {
 
     await waitFor(() => expect(refresh).not.toBeNull());
     // The confirm dialog stays open until the refresh lands and hides the page from the tree.
-    expect(section.getByRole("button", { name: "Cargando…", hidden: true })).toBeDisabled();
+    // An aria-hidden control has no accessible name while the dialog owns focus.
+    const loading = section.getByRole("button", { hidden: true });
+    expect(loading).toHaveTextContent("Cargando…");
+    expect(loading).toBeDisabled();
     refresh!({ invitations: [], nextCursor: "page-2" });
     await waitFor(() =>
       expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull(),
@@ -400,6 +427,7 @@ describe("invitations in members and roles", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
 
+    await user.click(await screen.findByRole("tab", { name: "Invitaciones" }));
     const section = within(await screen.findByRole("region", { name: "Invitaciones" }));
     const row = await section.findByRole("row", { name: /sofia@example.com/ });
     await user.click(within(row).getByRole("button", { name: /^Revocar la invitación/ }));
@@ -407,7 +435,7 @@ describe("invitations in members and roles", () => {
     await user.click(dialog.getByRole("button", { name: "Revocar invitación" }));
 
     await waitFor(() => expect(refresh).not.toBeNull());
-    expect(section.queryByRole("button", { name: "Cargando…", hidden: true })).toBeNull();
+    expect(section.queryByText("Cargando…")).toBeNull();
     refresh!([]);
     await waitFor(() =>
       expect(section.queryByRole("row", { name: /sofia@example.com/ })).toBeNull(),
@@ -458,7 +486,7 @@ const STAFF: OrganizationMemberDto = {
   access: { kind: "inherited" },
 };
 
-it("retries a failed members refresh with the previous table still visible", async () => {
+it("retries a failed members refresh with the previous list still visible", async () => {
   const user = userEvent.setup();
   const client = createTestQueryClient();
   client.setQueryData(queryKeys.organizations.members(ORG), { kind: "data", members: [STAFF] });
@@ -472,11 +500,11 @@ it("retries a failed members refresh with the previous table still visible", asy
   const members = within(await screen.findByRole("region", { name: "Miembros" }));
   const alert = await members.findByRole("alert");
   expect(alert).toHaveTextContent("Se muestran los últimos datos disponibles.");
-  expect(members.getByRole("row", { name: /Marcos Díaz/ })).toBeVisible();
+  expect(members.getByRole("button", { name: /Marcos Díaz/ })).toBeVisible();
   expect(read).toHaveBeenCalledOnce();
   await user.click(within(alert).getByRole("button", { name: "Reintentar" }));
 
-  expect(await members.findByRole("row", { name: /Marcos López/ })).toBeVisible();
+  expect(await members.findByRole("button", { name: /Marcos López/ })).toBeVisible();
   expect(members.queryByRole("alert")).toBeNull();
   expect(read).toHaveBeenCalledTimes(2);
 });
@@ -512,7 +540,7 @@ const DOTTED_KEY = /[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*/;
 
 async function openGrants(name = "Permisos específicos") {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("row", { name: /Marcos Díaz/ }));
+  await user.click(await screen.findByRole("button", { name: /Marcos Díaz/ }));
   return { user, section: within(await screen.findByRole("region", { name })) };
 }
 
@@ -564,7 +592,6 @@ describe("delegated permissions in member detail", () => {
       await section.findByText(labels[1]!);
       expect(section.getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
         ...scopes,
-        locale === "es" ? "Otorgar permiso" : "Grant a permission",
       ]);
       const league = section.getByRole("heading", { name: "Liga Apertura" }).parentElement!;
       expect(within(league).getByText(labels[1]!)).toBeVisible();
@@ -594,6 +621,7 @@ describe("delegated permissions in member detail", () => {
     const { user, section } = await openGrants();
 
     expect(await section.findByText("Sin permisos delegados")).toBeVisible();
+    await user.click(await section.findByRole("button", { name: "Otorgar permiso" }));
     expect(section.getByRole("combobox", { name: "Ámbito" })).toHaveTextContent("Liga Apertura");
     await user.click(section.getByRole("combobox", { name: "Permiso" }));
     // Answering for a team belongs to its representatives, never to delegated staff.
@@ -603,7 +631,7 @@ describe("delegated permissions in member detail", () => {
     );
     await user.click(section.getByRole("button", { name: "Otorgar permiso" }));
 
-    expect(await section.findByText("Permiso otorgado")).toBeVisible();
+    expect(await screen.findByText("Permiso otorgado")).toBeVisible();
     expect(requests.filter((request) => request.method === "PUT")).toEqual([
       {
         method: "PUT",
@@ -659,7 +687,7 @@ describe("delegated permissions in member detail", () => {
       expect(requests.some((request) => request.method === "DELETE")).toBe(false);
       await user.click(dialog.getByRole("button", { name: "Revocar permiso" }));
 
-      expect(await section.findByText("Permiso revocado")).toBeVisible();
+      expect(await screen.findByText("Permiso revocado")).toBeVisible();
       expect(await section.findByText("Sin permisos delegados")).toBeVisible();
       const deletes = requests.filter((request) => request.method === "DELETE");
       expect(deletes.map((request) => request.path)).toEqual(["/api/v1/authorization/grants/g-a"]);
@@ -685,6 +713,7 @@ describe("delegated permissions in member detail", () => {
     renderAt(`/orgs/${ORG}/settings/members`);
     const { user, section } = await openGrants();
 
+    await user.click(await section.findByRole("button", { name: "Otorgar permiso" }));
     await user.click(await section.findByRole("combobox", { name: "Permiso" }));
     await user.click(await screen.findByRole("option", { name: "Gestionar sanciones" }));
     await user.click(section.getByRole("button", { name: "Otorgar permiso" }));
@@ -703,9 +732,10 @@ describe("delegated permissions in member detail", () => {
     });
     renderAt(`/orgs/${ORG}/settings/members`);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("row", { name: /Marcos Díaz/ }));
+    await user.click(await screen.findByRole("button", { name: /Marcos Díaz/ }));
 
     const detail = within(screen.getByRole("region", { name: "Detalle del miembro" }));
+    await user.click(detail.getByRole("button", { name: "Cambiar rol" }));
     expect(await detail.findByRole("combobox", { name: "Cambiar rol" })).toBeVisible();
     expect(detail.queryByRole("region", { name: "Permisos específicos" })).toBeNull();
     expect(detail.queryByRole("button", { name: /Revocar|Otorgar permiso/ })).toBeNull();

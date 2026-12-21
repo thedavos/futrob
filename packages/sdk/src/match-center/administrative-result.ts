@@ -227,7 +227,24 @@ export type AdministrativeMissing =
 
 export type AdministrativeIntentCheck =
   | { readonly ok: true; readonly intent: AdministrativeIntent }
-  | { readonly ok: false; readonly missing: AdministrativeMissing };
+  | {
+      readonly ok: false;
+      readonly missing: Exclude<
+        AdministrativeMissing,
+        "score" | "contradiction" | "provider_match"
+      >;
+    }
+  | {
+      readonly ok: false;
+      readonly missing: "contradiction" | "provider_match";
+      readonly officialSlot: 1 | 2;
+    }
+  | {
+      readonly ok: false;
+      readonly missing: "score";
+      readonly officialSlot: 1 | 2;
+      readonly side: "home" | "away";
+    };
 
 function goals(text: string): number | null {
   const trimmed = text.trim();
@@ -264,7 +281,8 @@ export function buildAdministrativeIntent(
   const slots: RecordAdministrativeResultRequest["slots"][number][] = [];
   for (const slot of input.slots) {
     if (slot.source === "provider") {
-      if (!slot.providerExternalId) return { ok: false, missing: "provider_match" };
+      if (!slot.providerExternalId)
+        return { ok: false, missing: "provider_match", officialSlot: slot.officialSlot };
       slots.push({
         officialSlot: slot.officialSlot,
         source: "provider",
@@ -274,11 +292,18 @@ export function buildAdministrativeIntent(
     }
     const homeGoals = goals(slot.homeGoals);
     const awayGoals = goals(slot.awayGoals);
-    if (homeGoals === null || awayGoals === null) return { ok: false, missing: "score" };
+    if (homeGoals === null || awayGoals === null)
+      return {
+        ok: false,
+        missing: "score",
+        officialSlot: slot.officialSlot,
+        side: homeGoals === null ? "home" : "away",
+      };
     if (decisive) {
       const winnerGoals = winner === encounter.homeTeamId ? homeGoals : awayGoals;
       const loserGoals = winner === encounter.homeTeamId ? awayGoals : homeGoals;
-      if (winnerGoals <= loserGoals) return { ok: false, missing: "contradiction" };
+      if (winnerGoals <= loserGoals)
+        return { ok: false, missing: "contradiction", officialSlot: slot.officialSlot };
     }
     slots.push({ officialSlot: slot.officialSlot, source: "administrative", homeGoals, awayGoals });
   }

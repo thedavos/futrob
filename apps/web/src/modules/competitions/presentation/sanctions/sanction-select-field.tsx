@@ -1,15 +1,7 @@
 "use client";
 
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@futrob/ui";
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
+import { Field, FieldError, FieldLabel } from "@futrob/ui";
 
 export type SanctionSelectItem = { readonly value: string; readonly label: string };
 
@@ -38,25 +30,17 @@ export function SanctionSelectField({
   return (
     <Field disabled={disabled} invalid={invalid}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select
+      <OptionSelect
         disabled={disabled}
         items={items}
         onValueChange={(next) => {
           if (next !== null) onChange(next);
         }}
         value={value || null}
-      >
-        <SelectTrigger aria-invalid={invalid} id={id}>
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-invalid={invalid}
+        id={id}
+        placeholder={placeholder}
+      />
       {error ? <FieldError match>{error}</FieldError> : null}
     </Field>
   );

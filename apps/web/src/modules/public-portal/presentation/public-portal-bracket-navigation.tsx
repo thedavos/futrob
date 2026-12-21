@@ -1,3 +1,4 @@
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId, useState, type ReactNode, type RefObject } from "react";
 import { Link, useHydrated } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
@@ -9,17 +10,7 @@ import {
   UsersThreeIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import {
-  applyStyles,
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  TabsList,
-  TabsTrigger,
-  typography,
-} from "@futrob/ui";
+import { applyStyles, Button, TabsList, TabsTrigger, typography } from "@futrob/ui";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -101,23 +92,20 @@ export function BracketNavigation({
       {teams.length > 0 ? (
         <div {...applyStyles(styles.filter)}>
           {hydrated ? (
-            <Select
+            <OptionSelect
               defaultOpen={openedBeforeHydration}
               items={options}
               onValueChange={(value) => onTeamChange(value ? String(value) : undefined)}
               value={team ?? ""}
+              ref={teamSelect}
+              className={styles.trigger}
+              {...filterProps}
+              align="end"
+              teamOptions
+              allTeamsValue=""
             >
-              <SelectTrigger ref={teamSelect} className={styles.trigger} {...filterProps}>
-                {filterLabel}
-              </SelectTrigger>
-              <SelectContent align="end" className={styles.popup}>
-                {options.map(({ label, value }) => (
-                  <SelectItem className={styles.option} key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {filterLabel}
+            </OptionSelect>
           ) : (
             <details
               ref={(menu) => {
@@ -272,7 +260,7 @@ const styles = stylex.create({
     flexShrink: 0,
     rotate: { default: "0deg", [stylex.when.ancestor("[open]")]: "180deg" },
   },
-  popup: { width: "min(21rem, calc(100vw - 2.5rem))" },
+
   options: {
     position: "absolute",
     insetInlineEnd: 0,

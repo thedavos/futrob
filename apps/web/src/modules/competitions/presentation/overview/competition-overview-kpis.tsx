@@ -1,9 +1,41 @@
 "use client";
 
-import { CalendarBlankIcon, ClockIcon, SealCheckIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import {
+  ShieldCheckIcon,
+  TrophyIcon,
+  CalendarBlankIcon,
+  ClockIcon,
+  SealCheckIcon,
+  UsersThreeIcon,
+} from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { HomeKpiGroup, HomeKpiStat } from "@/shared/presentation/stats/home-kpi.tsx";
+import type { CompetitionDto } from "@futrob/api-contracts";
+import * as stylex from "@stylexjs/stylex";
+import { applyStyles, Skeleton, Stat, StatLabel } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { media } from "@futrob/ui/styles/media.stylex";
+import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+
+const styles = stylex.create({
+  grid: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "repeat(2,minmax(0,1fr))",
+      [media.md]: "repeat(4,minmax(0,1fr))",
+    },
+    gap: "0.5rem",
+  },
+  metric: {
+    padding: { default: "0.75rem", [media.sm]: "0.875rem" },
+    backgroundColor: colors.surface,
+    borderRadius: "var(--corner-lg)",
+    gap: "0.375rem",
+  },
+  number: { display: "flex", alignItems: "center", gap: "0.5rem", maxWidth: "100%", minWidth: 0 },
+  icon: { color: colors.primary, flexShrink: 0 },
+  loading: { width: "3rem", height: "1.25rem" },
+});
 
 /** A KPI value: a real count (zero included), still loading, or unavailable after a failed read. */
 export type OverviewMetric = number | "loading" | "unavailable";
@@ -27,11 +59,13 @@ function formatRatio(metric: OverviewRatioMetric, format: Intl.NumberFormat): st
 }
 
 export function CompetitionOverviewKpis({
+  teamRange,
   officialized,
   pending,
   teams,
   upcoming,
 }: {
+  readonly teamRange?: CompetitionDto["teams"] | null;
   readonly officialized: OverviewRatioMetric;
   readonly pending: OverviewPendingMetric;
   readonly teams: OverviewMetric;
@@ -49,18 +83,27 @@ export function CompetitionOverviewKpis({
     },
     {
       id: "officialized",
-      icon: SealCheckIcon,
-      label: t("competition.overview.kpi.officialized"),
-      loading: officialized === "loading",
-      value: formatRatio(officialized, numberFormat),
+      icon: teamRange ? ShieldCheckIcon : SealCheckIcon,
+      label: teamRange
+        ? t("competitions.form.minTeams")
+        : t("competition.overview.kpi.officialized"),
+      loading: !teamRange && officialized === "loading",
+      value: teamRange
+        ? numberFormat.format(teamRange.min)
+        : formatRatio(officialized, numberFormat),
     },
     {
       id: "upcoming",
-      icon: CalendarBlankIcon,
-      label: t("competition.overview.kpi.upcoming"),
-      loading: upcoming === "loading",
-      value:
-        upcoming === "loading" || upcoming === "unavailable" ? null : numberFormat.format(upcoming),
+      icon: teamRange ? TrophyIcon : CalendarBlankIcon,
+      label: teamRange ? t("competitions.form.maxTeams") : t("competition.overview.kpi.upcoming"),
+      loading: !teamRange && upcoming === "loading",
+      value: teamRange
+        ? teamRange.max === null
+          ? t("competitions.form.maxTeams.placeholder")
+          : numberFormat.format(teamRange.max)
+        : upcoming === "loading" || upcoming === "unavailable"
+          ? null
+          : numberFormat.format(upcoming),
     },
     {
       id: "pending",
@@ -79,18 +122,21 @@ export function CompetitionOverviewKpis({
 
   return (
     <section aria-busy={allLoading || undefined} aria-label={t("competition.overview.kpi.label")}>
-      <HomeKpiGroup columns={4}>
-        {metrics.map((metric) => (
-          <HomeKpiStat
-            emptyLabel={emptyLabel}
-            icon={metric.icon}
-            key={metric.id}
-            label={metric.label}
-            loading={metric.loading}
-            value={metric.value}
-          />
+      <div {...applyStyles(styles.grid)}>
+        {metrics.map(({ id, label, icon: Icon, value, loading }) => (
+          <Stat key={id} className={styles.metric}>
+            <div {...applyStyles(styles.number)}>
+              <Icon size={18} aria-hidden {...applyStyles(styles.icon)} />
+              {loading ? (
+                <Skeleton role="status" aria-label={label} {...applyStyles(styles.loading)} />
+              ) : (
+                <MetricStatValue value={value} emptyLabel={emptyLabel} />
+              )}
+            </div>
+            <StatLabel>{label}</StatLabel>
+          </Stat>
         ))}
-      </HomeKpiGroup>
+      </div>
     </section>
   );
 }

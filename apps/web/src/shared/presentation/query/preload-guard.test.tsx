@@ -240,7 +240,7 @@ describe("private competition route loader preloads", () => {
     await waitFor(() => expect(rankingsReads).toHaveLength(1));
 
     fireEvent.click(link);
-    expect(await screen.findByText("Lucía Pérez")).toBeTruthy();
+    expect((await screen.findAllByText("Lucía Pérez")).length).toBeGreaterThan(0);
     expect(rankingsReads).toHaveLength(1);
   });
 

@@ -18,6 +18,8 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { currentProposalOf } from "./selection-draft.ts";
 import { ProposalSlots } from "./selection-slots.tsx";
+import { ReviewEvent } from "./encounter-review-event.tsx";
+import { review } from "./encounter-review.styles.ts";
 import { styles } from "./selection.styles.ts";
 
 /*
@@ -59,35 +61,51 @@ export function teamNameIn(encounter: EncounterViewDto, t: Translator) {
         : t("encounter.selection.team.unknown");
 }
 
-export function SelectionStatusSummary({ view, encounter, format, t }: SelectionRecordProps) {
+export function SelectionStatusSummary({
+  view,
+  encounter,
+  format,
+  t,
+  operator = false,
+}: SelectionRecordProps & { readonly operator?: boolean }) {
   const status: SelectionStatus = view.selection?.status ?? "none";
   const { variant, icon: StatusIcon } = STATUS[status];
   const current = currentProposalOf(view);
   const teamName = teamNameIn(encounter, t);
+  if (
+    operator &&
+    status === "voided" &&
+    !view.activeDispute &&
+    !view.integrityFlags.length &&
+    !view.approvedResultId
+  )
+    return null;
   return (
     <div {...applyStyles(styles.summary)}>
-      <div {...applyStyles(styles.inline)}>
-        <Badge variant={variant}>
-          <StatusIcon aria-hidden="true" />
-          {t(`encounter.selection.status.${status}`)}
-        </Badge>
-        {view.selection ? (
-          <>
-            <Caption as="span">
-              {t("encounter.selection.version", { version: view.selection.version })}
-            </Caption>
-            <Caption as="span">
-              {t("encounter.selection.round", { round: view.selection.round })}
-            </Caption>
-          </>
-        ) : null}
-      </div>
+      {(!operator || (status !== "voided" && status !== "approved")) && (
+        <div {...applyStyles(styles.inline)}>
+          <Badge variant={variant}>
+            <StatusIcon aria-hidden="true" />
+            {t(`encounter.selection.status.${status}`)}
+          </Badge>
+          {view.selection && !operator ? (
+            <>
+              <Caption as="span">
+                {t("encounter.selection.version", { version: view.selection.version })}
+              </Caption>
+              <Caption as="span">
+                {t("encounter.selection.round", { round: view.selection.round })}
+              </Caption>
+            </>
+          ) : null}
+        </div>
+      )}
       {view.approvedResultId ? (
         <Text tone="default" weight="semibold" className={styles.status}>
           <SealCheckIcon aria-hidden="true" />
           {t("encounter.selection.approved")}
         </Text>
-      ) : view.selection ? (
+      ) : view.selection && !operator ? (
         <Caption>{t("encounter.selection.notOfficial")}</Caption>
       ) : null}
       {current && status === "awaiting_opponent_confirmation" ? (
@@ -145,7 +163,7 @@ const STANDING = {
   }
 >;
 
-function standingOf(view: OfficialSelectionViewDto, proposal: OfficialSelectionProposalDto) {
+export function standingOf(view: OfficialSelectionViewDto, proposal: OfficialSelectionProposalDto) {
   const selection = view.selection;
   if (proposal.id === selection?.currentProposalId) {
     return selection.status === "approved" ? STANDING.approved : STANDING.current;
@@ -218,12 +236,14 @@ export function SelectionProposalList({
 }
 
 export function SelectionHistory({
+  timelineCandidates,
   actions,
   encounter,
   format,
   proposals,
   t,
 }: {
+  readonly timelineCandidates?: readonly EncounterCandidateDto[];
   readonly actions: readonly OfficialSelectionActionDto[];
   readonly encounter: EncounterViewDto;
   readonly format: Intl.DateTimeFormat;
@@ -245,20 +265,19 @@ export function SelectionHistory({
   return (
     <ol
       aria-label={t("encounter.selection.history.title")}
-      {...applyStyles(styles.history, styles.list)}
+      {...applyStyles(timelineCandidates ? review.events : [styles.history, styles.list])}
     >
-      {[...actions].reverse().map((action) => {
+      {[...actions].reverse().map((action, index) => {
         const selected = chosen(action);
         const acknowledged = action.details?.acknowledgedFlags?.length ?? 0;
-        return (
-          <li key={action.id} {...applyStyles(styles.summary)}>
-            <Text tone="default" weight="medium">
-              {t(`encounter.selection.history.action.${action.type}`)}
-            </Text>
-            <Caption>
-              {by(action)} ·{" "}
-              <time dateTime={action.occurredAt}>{format.format(new Date(action.occurredAt))}</time>
-            </Caption>
+        const meta = (
+          <>
+            {by(action)} ·{" "}
+            <time dateTime={action.occurredAt}>{format.format(new Date(action.occurredAt))}</time>
+          </>
+        );
+        const facts = (
+          <>
             {selected ? (
               <Caption>
                 {t("encounter.selection.history.selected", {
@@ -282,6 +301,38 @@ export function SelectionHistory({
               </Caption>
             ) : null}
             {action.reason ? <Text className={styles.reason}>{action.reason}</Text> : null}
+          </>
+        );
+        if (timelineCandidates) {
+          const linked =
+            selected ?? proposals.find((proposal) => proposal.id === action.proposalId);
+          return (
+            <ReviewEvent
+              key={action.id}
+              meta={meta}
+              action={action}
+              last={index === actions.length - 1}
+              t={t}
+            >
+              {facts}
+              {linked && (
+                <ProposalSlots
+                  encounter={encounter}
+                  candidates={timelineCandidates}
+                  slots={linked.slots}
+                  t={t}
+                />
+              )}
+            </ReviewEvent>
+          );
+        }
+        return (
+          <li key={action.id} {...applyStyles(styles.summary)}>
+            <Text tone="default" weight="medium">
+              {t(`encounter.selection.history.action.${action.type}`)}
+            </Text>
+            <Caption>{meta}</Caption>
+            {facts}
           </li>
         );
       })}
@@ -289,19 +340,9 @@ export function SelectionHistory({
   );
 }
 
-/**
- * How the case ended last: the operator's latest resolution and, once approved, the
- * slots that became official and on what basis.
- */
-export function SelectionOutcome({
-  candidates,
-  encounter,
-  format,
-  t,
-  view,
-}: SelectionRecordProps & { readonly candidates: readonly EncounterCandidateDto[] }) {
+/** The most recent resolution and any administrative award. */
+export function SelectionOutcome({ encounter, format, t, view }: SelectionRecordProps) {
   const resolved = view.disputes.filter((dispute) => dispute.status === "resolved").at(-1);
-  const approved = view.selection?.status === "approved" ? currentProposalOf(view) : null;
   const administrative =
     view.selection?.status === "approved" && view.selection.currentProposalId === null
       ? [...view.actions]
@@ -309,11 +350,7 @@ export function SelectionOutcome({
           .find((action) => action.type === "administrative_result_approved")?.details
           ?.administrative
       : undefined;
-  const byOperator =
-    approved !== null &&
-    resolved?.resolution === "approved_proposal" &&
-    resolved.resolutionProposalId === approved.id;
-  if (!resolved && !approved && !administrative) return null;
+  if (!resolved && !administrative) return null;
   return (
     <div {...applyStyles(styles.summary)}>
       {administrative ? (
@@ -330,26 +367,6 @@ export function SelectionOutcome({
               })}
             </Caption>
           ) : null}
-        </div>
-      ) : null}
-      {approved ? (
-        <div aria-label={t("encounter.selection.outcome.approved")} role="group">
-          <Text look="label">{t("encounter.selection.outcome.approved")}</Text>
-          <Caption>
-            {proposalLabel(approved, t)} ·{" "}
-            {t(
-              byOperator
-                ? "encounter.selection.outcome.byOperator"
-                : "encounter.selection.outcome.byAgreement",
-            )}
-          </Caption>
-          <ProposalSlots
-            approved
-            candidates={candidates}
-            encounter={encounter}
-            slots={approved.slots}
-            t={t}
-          />
         </div>
       ) : null}
       {resolved?.resolution ? (

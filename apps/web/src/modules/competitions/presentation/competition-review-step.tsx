@@ -3,12 +3,12 @@
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { CheckCircleIcon, CircleIcon, InfoIcon, PencilSimpleIcon } from "@phosphor-icons/react";
-import { applyStyles, Button, Card, CardContent, Separator, typography, vis } from "@futrob/ui";
+import { applyStyles, Button, Separator, typography, vis } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
+
 import type { CompetitionDraftDto, CompetitionEntryDto, TeamDto } from "@futrob/api-contracts";
 import { timeZoneLabel } from "@/shared/presentation/time-zone-options.ts";
-import backgroundStripesUrl from "@/assets/background-stripes.webp";
+import { SetupCover } from "./competition-setup-cover.tsx";
 import { competitionCoverSrc } from "./competition-cover-assets.ts";
 import { competitionDraftFormatLabel, competitionPlatformLabel } from "./competition-draft-meta.ts";
 import { competitionRegionLabel } from "./competition-labels.ts";
@@ -23,24 +23,8 @@ import {
 } from "./competition-review-model.ts";
 import { StepHeading } from "./competition-setup-fields.tsx";
 
+import { styles as layout } from "./competition-setup-steps.styles.ts";
 const styles = stylex.create({
-  columns: {
-    display: "grid",
-    alignItems: "start",
-    gap: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.lg]: "minmax(0, 1.5fr) minmax(18rem, 0.85fr)",
-    },
-  },
-  cardBody: {
-    display: "grid",
-    gap: "1.5rem",
-    padding: {
-      default: "1.25rem",
-      [media.sm]: "2rem",
-    },
-  },
   block: {
     display: "grid",
     gap: "0.75rem",
@@ -64,10 +48,10 @@ const styles = stylex.create({
   },
   fact: {
     display: "grid",
-    gap: "0.25rem 1rem",
+    gap: "0.25rem 0.75rem",
     gridTemplateColumns: {
       default: "minmax(0, 1fr)",
-      [media.sm]: "8rem minmax(0, 1fr)",
+      "@container (min-width: 18rem)": "minmax(5.5rem,0.5fr) minmax(0, 1fr)",
     },
   },
   factLabel: {
@@ -77,6 +61,7 @@ const styles = stylex.create({
   factValue: {
     margin: 0,
     fontWeight: 600,
+    overflowWrap: "anywhere",
   },
   names: {
     display: "flex",
@@ -91,32 +76,6 @@ const styles = stylex.create({
     backgroundColor: colors.muted,
     padding: "0.375rem 0.75rem",
     fontWeight: 600,
-  },
-  preview: {
-    display: "grid",
-    justifyItems: "center",
-    gap: "0.75rem",
-    borderRadius: "var(--corner-lg)",
-    padding: "1.5rem 1rem",
-    textAlign: "center",
-    backgroundColor: colors.background,
-    backgroundRepeat: "no-repeat",
-    backgroundPosition: "center",
-    backgroundSize: "cover",
-  },
-  artwork: {
-    width: "8rem",
-    height: "8rem",
-    objectFit: "contain",
-  },
-  previewName: {
-    margin: 0,
-    fontWeight: 600,
-  },
-  meta: {
-    display: "grid",
-    gap: "0.125rem",
-    color: colors.mutedForeground,
   },
   checks: {
     display: "grid",
@@ -145,8 +104,10 @@ export function ReviewStep({
   draft,
   participants,
   teams,
+  dirty = false,
   onEdit,
 }: {
+  readonly dirty?: boolean;
   readonly draft: CompetitionDraftDto;
   readonly participants: readonly CompetitionEntryDto[];
   readonly teams: readonly TeamDto[];
@@ -164,146 +125,135 @@ export function ReviewStep({
   ].every((value) => value.trim().length > 0);
   const rulesReady = rulesArePublishable(competition.format, draft.rules);
   const minimumMet = approved.length >= competition.teams.min;
-  const preview = applyStyles(styles.preview);
 
   return (
-    <div {...applyStyles(styles.columns)}>
-      <Card>
-        <CardContent className={styles.cardBody}>
-          <StepHeading
-            copy={t("competitions.setup.review.copy")}
-            title={t("competitions.setup.review.title")}
+    <div {...applyStyles(layout.columns)}>
+      <div {...applyStyles(layout.content)}>
+        <StepHeading
+          copy={t(dirty ? "competitions.setup.review.unsaved" : "competitions.setup.review.copy")}
+          title={t("competitions.setup.review.title")}
+        />
+        <SummaryBlock
+          title={t("competitions.setup.info.title")}
+          onEdit={() => onEdit("information")}
+        >
+          <Fact label={t("competitions.setup.review.name")} value={competition.name} />
+          <Fact
+            label={t("competitions.setup.info.platform")}
+            value={competitionPlatformLabel(competition.platform)}
           />
-          <SummaryBlock
-            title={t("competitions.setup.info.title")}
-            onEdit={() => onEdit("information")}
-          >
-            <Fact label={t("competitions.setup.review.name")} value={competition.name} />
-            <Fact
-              label={t("competitions.setup.info.platform")}
-              value={competitionPlatformLabel(competition.platform)}
-            />
-            <Fact
-              label={t("competitions.setup.info.region")}
-              value={competitionRegionLabel(competition.region, t)}
-            />
-            <Fact
-              label={t("competitions.form.timeZone")}
-              value={timeZoneLabel(competition.timeZone)}
-            />
-            <Fact
-              label={t("competitions.setup.info.dates")}
-              value={datesLabel(t, competition.schedule)}
-            />
-          </SummaryBlock>
-          <Separator />
-          <SummaryBlock
-            title={t("competitions.setup.estimate.format")}
-            onEdit={() => onEdit("format")}
-          >
-            <Fact
-              label={t("competitions.setup.review.type")}
-              value={competitionDraftFormatLabel(competition.format, t)}
-            />
-            <Fact
-              label={t("competitions.setup.estimate.encounters")}
-              value={matchesSummary(t, competition.format, draft.rules)}
-            />
-          </SummaryBlock>
-          <Separator />
-          <SummaryBlock title={t("competitions.setup.review.rules")} onEdit={() => onEdit("rules")}>
-            <Fact
-              label={t("competitionRules.scoring.title")}
-              value={pointsSummary(t, competition.format, draft.rules)}
-            />
-            <Fact
-              label={t("competitions.setup.review.tiebreak")}
-              value={reviewTiebreaks(t, competition.format)}
-            />
-            <Fact
-              label={t("competitions.setup.review.validation")}
-              value={t("competitions.setup.review.validationValue")}
-            />
-          </SummaryBlock>
-          <Separator />
-          <SummaryBlock
-            title={t("competitions.setup.info.participants")}
-            onEdit={() => onEdit("participants")}
-          >
-            <Fact
-              label={t("competitions.setup.review.confirmed")}
-              value={teamCountLabel(t, approved.length)}
-            />
-            {approved.length > 0 ? (
-              <ul {...applyStyles(styles.names)}>
-                {approved.map((entry) => (
-                  <li key={entry.id} {...applyStyles(styles.name)}>
-                    {names.get(entry.teamId) ?? t("competitions.setup.review.teamFallback")}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p {...applyStyles(typography.caption, styles.factLabel)}>
-                {t("competitions.setup.review.noTeams")}
-              </p>
-            )}
-          </SummaryBlock>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className={styles.cardBody}>
-          <div {...applyStyles(styles.block)}>
-            <h2 {...applyStyles(styles.title)}>{t("competitions.setup.review.preview")}</h2>
-            <div
-              {...preview}
-              style={{
-                ...preview.style,
-                backgroundImage: `url(${backgroundStripesUrl})`,
-              }}
-            >
-              <img
-                alt=""
-                data-outline="none"
-                src={competitionCoverSrc(competition.cover)}
-                {...applyStyles(styles.artwork)}
-              />
-              <p {...applyStyles(styles.previewName)}>{competition.name}</p>
-              <div {...applyStyles(typography.caption, styles.meta)}>
-                <span>{competitionPlatformLabel(competition.platform)}</span>
-                <span>
-                  {competitionDraftFormatLabel(competition.format, t)} ·{" "}
-                  {teamCountLabel(t, approved.length)}
-                </span>
-              </div>
-            </div>
-          </div>
-          <Separator />
-          <div {...applyStyles(styles.block)}>
-            <h2 {...applyStyles(styles.title)}>{t("competitions.setup.review.readiness")}</h2>
-            <ul {...applyStyles(styles.checks)}>
-              <Check done={infoReady} label={t("competitions.setup.review.check.info")} />
-              <Check done={rulesReady} label={t("competitions.setup.review.check.rules")} />
-              <Check done={minimumMet} label={t("competitions.setup.review.check.minimum")} />
+          <Fact
+            label={t("competitions.setup.info.region")}
+            value={competitionRegionLabel(competition.region, t)}
+          />
+          <Fact
+            label={t("competitions.form.timeZone")}
+            value={timeZoneLabel(competition.timeZone)}
+          />
+          <Fact
+            label={t("competitions.setup.info.dates")}
+            value={datesLabel(t, competition.schedule)}
+          />
+        </SummaryBlock>
+        <Separator />
+        <SummaryBlock
+          title={t("competitions.setup.estimate.format")}
+          onEdit={() => onEdit("format")}
+        >
+          <Fact
+            label={t("competitions.setup.review.type")}
+            value={competitionDraftFormatLabel(competition.format, t)}
+          />
+          <Fact
+            label={t("competitions.setup.estimate.encounters")}
+            value={matchesSummary(t, competition.format, draft.rules)}
+          />
+        </SummaryBlock>
+        <Separator />
+        <SummaryBlock title={t("competitions.setup.review.rules")} onEdit={() => onEdit("rules")}>
+          <Fact
+            label={t("competitionRules.scoring.title")}
+            value={pointsSummary(t, competition.format, draft.rules)}
+          />
+          <Fact
+            label={t("competitions.setup.review.tiebreak")}
+            value={reviewTiebreaks(t, competition.format)}
+          />
+          <Fact
+            label={t("competitions.setup.review.validation")}
+            value={t("competitions.setup.review.validationValue")}
+          />
+        </SummaryBlock>
+        <Separator />
+        <SummaryBlock
+          title={t("competitions.setup.info.participants")}
+          onEdit={() => onEdit("participants")}
+        >
+          <Fact
+            label={t("competitions.setup.review.confirmed")}
+            value={teamCountLabel(t, approved.length)}
+          />
+          {approved.length > 0 ? (
+            <ul {...applyStyles(styles.names)}>
+              {approved.map((entry) => (
+                <li key={entry.id} {...applyStyles(styles.name)}>
+                  {names.get(entry.teamId) ?? t("competitions.setup.review.teamFallback")}
+                </li>
+              ))}
             </ul>
-            <p {...applyStyles(typography.caption, styles.note)}>
-              <InfoIcon
-                aria-hidden
-                size={20}
-                style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
-              />
-              {t("competitions.setup.review.datesLater")}
+          ) : (
+            <p {...applyStyles(typography.caption, styles.factLabel)}>
+              {t("competitions.setup.review.noTeams")}
             </p>
-            <p {...applyStyles(typography.caption, styles.note)}>
-              <InfoIcon
-                aria-hidden
-                size={20}
-                style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
-              />
-              {t("competitions.setup.review.structureLocks")}
+          )}
+        </SummaryBlock>
+      </div>
+      <aside {...applyStyles(layout.side)}>
+        <div {...applyStyles(styles.block)}>
+          <h2 {...applyStyles(styles.title)}>{t("competitions.setup.review.preview")}</h2>
+          <SetupCover
+            src={competitionCoverSrc(competition.cover)}
+            name={competition.name}
+            meta={[
+              competitionPlatformLabel(competition.platform),
+              competitionDraftFormatLabel(competition.format, t),
+              teamCountLabel(t, approved.length),
+            ].join(" · ")}
+          />
+        </div>
+        <Separator />
+        <div {...applyStyles(styles.block)}>
+          <h2 {...applyStyles(styles.title)}>{t("competitions.setup.review.readiness")}</h2>
+          <ul {...applyStyles(styles.checks)}>
+            <Check done={infoReady} label={t("competitions.setup.review.check.info")} />
+            <Check done={rulesReady} label={t("competitions.setup.review.check.rules")} />
+            <Check done={minimumMet} label={t("competitions.setup.review.check.minimum")} />
+          </ul>
+          {!minimumMet && (
+            <p {...applyStyles(typography.caption, styles.factLabel)}>
+              {t("competitions.setup.participants.missing", {
+                count: competition.teams.min - approved.length,
+              })}
             </p>
-          </div>
-        </CardContent>
-      </Card>
+          )}
+          <p {...applyStyles(typography.caption, styles.note)}>
+            <InfoIcon
+              aria-hidden
+              size={20}
+              style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
+            />
+            {t("competitions.setup.review.datesLater")}
+          </p>
+          <p {...applyStyles(typography.caption, styles.note)}>
+            <InfoIcon
+              aria-hidden
+              size={20}
+              style={{ color: "var(--muted-foreground)", flexShrink: 0 }}
+            />
+            {t("competitions.setup.review.structureLocks")}
+          </p>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -326,7 +276,8 @@ function SummaryBlock({
           aria-label={t("competitions.setup.review.editSection", { section: title })}
           onClick={onEdit}
           type="button"
-          variant="ghost"
+          dense
+          variant="link"
         >
           <PencilSimpleIcon aria-hidden size={16} />
           {t("competitions.setup.review.edit")}

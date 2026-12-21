@@ -46,10 +46,12 @@ vi.mock("@/modules/identity/presentation/onboarding/onboarding-flow.tsx", () => 
 }));
 
 const { Route } = await import("./onboarding.tsx");
+const { Route: legacyClubs } = await import("./player_.ea-clubs.tsx");
 
 const BOOTSTRAP: OnboardingBootstrap = {
   status: { completed: false } as OnboardingBootstrap["status"],
   destination: null,
+  account: null,
 };
 
 beforeEach(() => {
@@ -64,7 +66,7 @@ afterEach(() => {
 });
 
 /** The real `/_app/onboarding` loader and layout under the same route id, beside a page to leave to. */
-function renderRouter() {
+function renderRouter(initialPath = "/onboarding?club=10754&platform=common-gen5&edition=fc27") {
   const root = createRootRoute({ component: () => <Outlet /> });
   const app = createRoute({ getParentRoute: () => root, id: "_app" });
   // Typed against the app's registered tree, so loosen them for this smaller one.
@@ -77,15 +79,25 @@ function renderRouter() {
     shouldReload: real.shouldReload,
     component: real.component,
   });
+  const clubs = createRoute({
+    getParentRoute: () => app,
+    path: "player/ea-clubs",
+    beforeLoad: legacyClubs.options.beforeLoad as () => never,
+  });
+  const gameData = createRoute({
+    getParentRoute: () => app,
+    path: "player/game-accounts",
+    component: () => <p>Datos de juego</p>,
+  });
   const away = createRoute({
     getParentRoute: () => root,
     path: "/away",
     component: () => <p>away</p>,
   });
   const router = createRouter({
-    routeTree: root.addChildren([app.addChildren([onboarding]), away]),
+    routeTree: root.addChildren([app.addChildren([onboarding, clubs, gameData]), away]),
     history: createMemoryHistory({
-      initialEntries: ["/onboarding?club=10754&platform=common-gen5&edition=fc27"],
+      initialEntries: [initialPath],
     }),
   });
   render(
@@ -97,6 +109,19 @@ function renderRouter() {
 }
 
 describe("/_app/onboarding", () => {
+  it.each(["/player/ea-clubs", "/onboarding?club=10754&platform=common-gen5&edition=fc27"])(
+    "opens game data for a returning player at %s",
+    async (path) => {
+      server.getOnboardingBootstrap.mockResolvedValue({
+        ...BOOTSTRAP,
+        destination: { kind: "personal" },
+      });
+      const router = renderRouter(path);
+      await screen.findByText("Datos de juego");
+      expect(router.state.location.pathname).toBe("/player/game-accounts");
+      expect(server.getOnboardingHandoffClub).not.toHaveBeenCalled();
+    },
+  );
   it("does not hand a consumed club off again when the visitor comes back", async () => {
     server.getOnboardingBootstrap.mockResolvedValue(BOOTSTRAP);
     server.getOnboardingHandoffClub.mockResolvedValue({

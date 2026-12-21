@@ -79,8 +79,12 @@ export const AcceptDirected: Story = {
     await userEvent.clear(name);
     await userEvent.click(canvas.getByRole("button", { name: "Aceptar e inscribir equipo" }));
     await expect(canvas.getByText("Escribe el nombre de tu equipo.")).toBeVisible();
+    await expect(name).toHaveFocus();
+    await expect(name).toHaveAccessibleDescription(/Escribe el nombre de tu equipo/);
     await expect(args.onAccept).not.toHaveBeenCalled();
     await userEvent.type(name, "  Los Cóndores  ");
+    await expect(canvas.getByRole("status")).toHaveTextContent("Los Cóndores");
+    await expect(canvas.getByText("Capitán")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Aceptar e inscribir equipo" }));
     await waitFor(() => expect(args.onAccept).toHaveBeenCalledWith("Los Cóndores"));
   },
@@ -101,15 +105,20 @@ export const SeveralClubs: Story = {
       await expect(canvas.getByRole("radio", { name: club })).not.toBeChecked();
     }
     await expect(canvas.queryByRole("textbox", { name: "Otro nombre" })).toBeNull();
-
+    await expect(canvas.getByRole("status")).toHaveTextContent("Nombre por elegir");
     await userEvent.click(accept);
     await expect(canvas.getByText("Elige uno de tus clubes o escribe otro nombre.")).toBeVisible();
+    await expect(canvas.getByRole("radio", { name: "Cóndor FC" })).toHaveFocus();
+    await expect(canvas.getByRole("radiogroup")).toHaveAccessibleDescription(
+      /Elige uno de tus clubes/,
+    );
     await expect(args.onAccept).not.toHaveBeenCalled();
 
     await userEvent.click(canvas.getByRole("radio", { name: "Otro nombre" }));
     await userEvent.type(canvas.getByRole("textbox", { name: "Otro nombre" }), "Cóndores B");
     await userEvent.click(canvas.getByRole("radio", { name: "Fera Enjaulada" }));
     await expect(canvas.queryByRole("textbox", { name: "Otro nombre" })).toBeNull();
+    await expect(canvas.getByRole("status")).toHaveTextContent("Fera Enjaulada");
     await userEvent.click(accept);
     await waitFor(() => expect(args.onAccept).toHaveBeenCalledWith("Fera Enjaulada"));
   },
@@ -131,7 +140,18 @@ export const Decline: Story = {
   name: "Rechazar",
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
+    const name = canvas.getByRole("textbox", { name: "Nombre de tu equipo" });
+    await userEvent.type(name, " B");
     await userEvent.click(canvas.getByRole("button", { name: "Rechazar" }));
+    const dialog = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(dialog.getByRole("alertdialog")).toBeVisible());
+    await expect(args.onDecline).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(dialog.queryByRole("alertdialog")).toBeNull());
+    await expect(name).toHaveValue("Cóndor FC B");
+    await expect(args.onDecline).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole("button", { name: "Rechazar" }));
+    await userEvent.click(await dialog.findByRole("button", { name: "Sí, rechazar" }));
     await waitFor(() => expect(args.onDecline).toHaveBeenCalledTimes(1));
     await expect(await canvas.findByText(/Rechazaste la invitación/)).toBeVisible();
     await expect(canvas.queryByRole("textbox", { name: "Nombre de tu equipo" })).toBeNull();
@@ -199,7 +219,7 @@ export const AlreadyEntered: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Ya inscribiste a Cóndor FC en esta competición.")).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Ir a la competición" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Ir a mi equipo" }));
     await expect(args.onOpenCompetition).toHaveBeenCalledWith("cmp-1");
   },
 };

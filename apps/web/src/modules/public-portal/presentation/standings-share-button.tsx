@@ -142,6 +142,7 @@ function StandingsShareContent({ table, updatedAt, graphic, portalRef, readStand
   const navigation = (
     <AdaptiveDialogFooter className={styles.viewerPages}>
       <Button
+        dense
         size="icon"
         variant="outline"
         className={styles.viewerStep}
@@ -161,6 +162,7 @@ function StandingsShareContent({ table, updatedAt, graphic, portalRef, readStand
         </Caption>
       </div>
       <Button
+        dense
         size="icon"
         variant="outline"
         className={styles.viewerStep}

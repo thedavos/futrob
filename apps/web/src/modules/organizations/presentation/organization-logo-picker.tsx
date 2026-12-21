@@ -1,19 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { CameraIcon, ShieldPlusIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { OrganizationLogoDto } from "@futrob/api-contracts";
-import {
-  applyStyles,
-  Button,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  useObjectUrl,
-} from "@futrob/ui";
+import { applyStyles, useObjectUrl } from "@futrob/ui";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { OrganizationAvatar } from "./organization-avatar.tsx";
-import { LOGO_ACCEPT, logoFileProblem } from "./organization-logo.ts";
+import { LOGO_ACCEPT } from "./organization-logo.ts";
 
 /** What the user picked: leave the stored logo, go back to the monogram, or upload a file. */
 export type LogoChoice =
@@ -22,115 +17,113 @@ export type LogoChoice =
   | { readonly kind: "file"; readonly file: File };
 
 const styles = stylex.create({
-  row: {
-    display: "flex",
-    alignItems: "center",
-    gap: "1rem",
-  },
-  copy: {
+  avatar: { position: "relative", flexShrink: 0 },
+  picker: {
+    position: "absolute",
+    bottom: "-0.75rem",
+    right: "-0.75rem",
+    width: "var(--control-height-touch)",
+    height: "var(--control-height-touch)",
+    padding: 0,
     display: "grid",
-    minWidth: 0,
-    gap: "0.5rem",
+    placeItems: "center",
+    cursor: { default: "pointer", ":disabled": "wait" },
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderRadius: "50%",
+    outlineColor: colors.ring,
   },
-  actions: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "0.5rem",
+  camera: {
+    display: "grid",
+    placeItems: "center",
+    width: "1.875rem",
+    height: "1.875rem",
+    borderRadius: "50%",
+    backgroundColor: colors.primary,
+    color: colors.primaryForeground,
+    borderWidth: 2,
+    borderStyle: "solid",
+    borderColor: colors.surface,
+  },
+  placeholder: {
+    display: "grid",
+    placeItems: "center",
+    width: "4rem",
+    height: "4rem",
+    borderRadius: "26%",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    backgroundColor: colors.muted,
+    color: colors.mutedForeground,
   },
 });
 
-const row = applyStyles(styles.row);
-const copy = applyStyles(styles.copy);
-const actions = applyStyles(styles.actions);
-
-/** Previews the pick locally; nothing is uploaded until the form is submitted. */
 export function OrganizationLogoPicker({
-  idPrefix,
-  organizationName,
-  currentLogo,
+  name,
   choice,
-  onChange,
+  currentLogo,
   disabled,
+  onLogoChange,
 }: Readonly<{
-  idPrefix: string;
-  organizationName: string;
-  /** The stored logo, or `null` while the organization does not exist yet. */
-  currentLogo: OrganizationLogoDto | null;
+  name: string;
   choice: LogoChoice;
-  onChange: (choice: LogoChoice) => void;
+  currentLogo?: OrganizationLogoDto;
   disabled?: boolean;
+  onLogoChange?: (file: File) => void;
 }>) {
   const { t } = useI18n();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState<"invalidType" | "tooLarge" | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const previewUrl = useObjectUrl(choice.kind === "file" ? choice.file : null);
-
-  const hasStoredUpload = currentLogo?.kind === "upload";
-  const showsImage = choice.kind === "file" || (choice.kind === "keep" && hasStoredUpload === true);
-  const inputId = `${idPrefix}-logo-file`;
-  const problemId = `${idPrefix}-logo-error`;
-
+  const logo = choice.kind === "keep" ? currentLogo : undefined;
+  const label =
+    previewUrl || logo?.kind === "upload"
+      ? t("organizations.profile.logo.change")
+      : t("organizations.profile.logo.upload");
   return (
-    <div {...row}>
-      <OrganizationAvatar
-        logo={choice.kind === "keep" ? (currentLogo ?? undefined) : undefined}
-        name={organizationName}
-        previewUrl={previewUrl}
-        size="lg"
-      />
-      <div {...copy}>
-        <FieldLabel htmlFor={inputId}>{t("organizations.profile.logo.label")}</FieldLabel>
-        <FieldDescription>{t("organizations.profile.logo.description")}</FieldDescription>
-        <input
-          accept={LOGO_ACCEPT}
-          aria-describedby={problem ? problemId : undefined}
-          aria-label={t("organizations.profile.logo.label")}
-          hidden
-          id={inputId}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            const found = logoFileProblem(file);
-            setProblem(found);
-            if (!found) onChange({ kind: "file", file });
-          }}
-          ref={inputRef}
-          type="file"
+    <div {...applyStyles(styles.avatar)}>
+      {name.trim() || previewUrl || logo?.kind === "upload" ? (
+        <OrganizationAvatar
+          name={name.trim() || t("organizations.create.placeholder")}
+          logo={logo}
+          previewUrl={previewUrl}
+          size="lg"
         />
-        <div {...actions}>
-          <Button
+      ) : (
+        <span {...applyStyles(styles.placeholder)}>
+          <ShieldPlusIcon size={27} aria-hidden />
+        </span>
+      )}
+      {onLogoChange ? (
+        <>
+          <input
+            type="file"
+            aria-label={t("organizations.profile.logo.label")}
+            hidden
+            ref={fileInput}
             disabled={disabled}
-            onClick={() => inputRef.current?.click()}
+            accept={LOGO_ACCEPT}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onLogoChange(file);
+            }}
+          />
+          <button
             type="button"
-            variant="outline"
+            aria-label={label}
+            aria-description={t("organizations.profile.logo.description")}
+            title={label}
+            disabled={disabled}
+            onClick={() => fileInput.current?.click()}
+            {...applyStyles(styles.picker)}
           >
-            {showsImage
-              ? t("organizations.profile.logo.change")
-              : t("organizations.profile.logo.upload")}
-          </Button>
-          {showsImage ? (
-            <Button
-              disabled={disabled}
-              onClick={() => {
-                setProblem(null);
-                onChange({ kind: "monogram" });
-              }}
-              type="button"
-              variant="ghost"
-            >
-              {t("organizations.profile.logo.remove")}
-            </Button>
-          ) : null}
-        </div>
-        {problem ? (
-          <FieldError id={problemId} match>
-            {problem === "invalidType"
-              ? t("organizations.profile.logo.invalidType")
-              : t("organizations.profile.logo.tooLarge")}
-          </FieldError>
-        ) : null}
-      </div>
+            <span {...applyStyles(styles.camera)}>
+              <CameraIcon aria-hidden size={15} />
+            </span>
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

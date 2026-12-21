@@ -35,40 +35,25 @@ import {
   typography,
 } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import {
+  PLAN_ORDER,
+  formatQuotaLimit,
+  formatSyncQuota,
+  formatPlanDate,
+  planNameKey,
+} from "./plan-copy.ts";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { styles } from "./organization-plan-compare-dialog.styles.ts";
 import { requestablePlans } from "./organization-plan-model.ts";
 import type { PlanRequestControls } from "./organization-plan-sections.tsx";
-import { formatPlanDate, planNameKey } from "./plan-copy.ts";
+
 import { planPrice } from "./pricing-model.ts";
 
 export type PublicPlanCatalogState =
   | { readonly kind: "loading" }
   | { readonly kind: "error"; readonly retry: () => void }
   | { readonly kind: "ready"; readonly plans: readonly OrganizationPlan[] };
-
-const PLAN_ORDER: readonly OrganizationPlanKey[] = ["free", "pro", "league"];
-
-function formatQuotaLimit(
-  value: number | null,
-  numberFormat: Intl.NumberFormat,
-  t: Translator,
-): string {
-  return value === null ? t("billing.compare.unlimited") : numberFormat.format(value);
-}
-
-function formatSyncQuota(
-  plan: OrganizationPlan,
-  numberFormat: Intl.NumberFormat,
-  t: Translator,
-): string {
-  const sync = plan.entitlements.quotas.provider_sync_jobs;
-  if (sync.amount === null) return t("billing.usage.fairUse");
-  const formatted = numberFormat.format(sync.amount);
-  return sync.fairUse ? `${formatted} · ${t("billing.usage.fairUse")}` : formatted;
-}
 
 function isRequestable(
   key: OrganizationPlanKey,
@@ -273,7 +258,13 @@ export function PlanCompareDialog({
               </div>
             )}
 
-            <Caption>{t("billing.compare.referenceNote")}</Caption>
+            <Caption>
+              {t(
+                request?.canRequest && !pending && options.length > 0
+                  ? "billing.request.hint"
+                  : "billing.compare.referenceNote",
+              )}
+            </Caption>
           </div>
         </AdaptiveDialogBody>
 
@@ -285,6 +276,7 @@ export function PlanCompareDialog({
               </TextLink>
               {pending && request?.canRequest ? (
                 <Button
+                  dense
                   disabled={request.busy}
                   onClick={() => request.onCancel({ onSuccess: () => onOpenChange(false) })}
                   type="button"
@@ -294,7 +286,7 @@ export function PlanCompareDialog({
                 </Button>
               ) : null}
             </div>
-            <AdaptiveDialogClose render={<Button type="button" variant="outline" />}>
+            <AdaptiveDialogClose render={<Button dense type="button" variant="outline" />}>
               {t("billing.compare.close")}
             </AdaptiveDialogClose>
           </div>

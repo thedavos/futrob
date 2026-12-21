@@ -18,7 +18,7 @@ import {
   typography,
   useExternalSync,
 } from "@futrob/ui";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, MagnifyingGlassIcon, XCircleIcon } from "@phosphor-icons/react";
 import {
   DEFAULT_GAME_EDITION,
   type EaSearchPlatform,
@@ -33,6 +33,7 @@ import {
 import { buildSupportFields } from "@/shared/presentation/support-fields.ts";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
 import {
+  eaPlatformLabel,
   eaSearchPlatforms,
   MAX_EXTERNAL_CLUB_SEARCH_RESULTS,
 } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
@@ -44,10 +45,8 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./ea-club-link-form.styles.ts";
 
 const fieldGap = applyStyles(styles.fieldGap);
-const platformTrigger = applyStyles(styles.platformTrigger);
 const logo = applyStyles(styles.logo);
 const platformMenu = applyStyles(styles.platformMenu);
-const searchButton = applyStyles(styles.searchButton);
 
 type ClubSearchState =
   | { readonly status: "idle" }
@@ -76,6 +75,7 @@ export type EaClubLinkSelection = {
 };
 
 export type EaClubLinkFormProps = {
+  readonly appearance?: "default" | "dialog";
   readonly initialPlatform?: GamePlatformDto | null;
   readonly selected: EaClubLinkSelection | null;
   readonly busy?: boolean;
@@ -92,6 +92,7 @@ export type EaClubLinkFormProps = {
 };
 
 export function EaClubLinkForm({
+  appearance = "default",
   initialPlatform = null,
   selected,
   busy = false,
@@ -100,6 +101,7 @@ export function EaClubLinkForm({
   searchExternalClubs,
 }: EaClubLinkFormProps) {
   const { t } = useI18n();
+  const dialog = appearance === "dialog";
   const clubNameId = useId();
   const statusId = useId();
   const queryRef = useRef<HTMLInputElement>(null);
@@ -122,6 +124,7 @@ export function EaClubLinkForm({
     const trimmed = query.trim();
     if (!trimmed || search.status === "loading" || busy || retry.blocked) return;
     searchAbortRef.current?.abort();
+    if (dialog && selected) onClear();
     const controller = new AbortController();
     searchAbortRef.current = controller;
     const revision = ++searchRevision.current;
@@ -198,119 +201,165 @@ export function EaClubLinkForm({
       : search.status === "empty"
         ? t("onboarding.club.search.empty", { query: search.query })
         : search.status === "success"
-          ? t("onboarding.club.search.results", { count: search.clubs.length })
-          : search.status === "error"
+          ? t(dialog ? "shell.commandPalette.resultsCount" : "onboarding.club.search.results", {
+              count: search.clubs.length,
+            })
+          : search.status === "error" && !dialog
             ? t("onboarding.club.search.failedStatus")
             : null;
 
-  return (
-    <div {...applyStyles(styles.root)}>
-      <div {...applyStyles(styles.search)}>
-        <Field className={fieldGap.className} style={fieldGap.style}>
-          <FieldLabel htmlFor={clubNameId}>{t("onboarding.club.name.label")}</FieldLabel>
-          <Input
-            autoComplete="off"
-            id={clubNameId}
-            maxLength={CLUB_SEARCH_QUERY_MAX_LENGTH}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              if (search.status !== "idle") invalidateClubSearch();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void searchClubs();
-              }
-            }}
-            placeholder={t("onboarding.club.name.placeholder")}
-            ref={queryRef}
-            value={query}
+  const input = (
+    <Input
+      dense={dialog}
+      disabled={busy}
+      className={dialog ? styles.dialogInput : undefined}
+      aria-label={dialog ? t("onboarding.club.name.label") : undefined}
+      autoComplete="off"
+      id={clubNameId}
+      maxLength={CLUB_SEARCH_QUERY_MAX_LENGTH}
+      onChange={(event) => {
+        if (dialog && selected) onClear();
+        setQuery(event.target.value);
+        if (search.status !== "idle") invalidateClubSearch();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          void searchClubs();
+        }
+      }}
+      placeholder={
+        dialog ? t("shell.workspace.addClub.placeholder") : t("onboarding.club.name.placeholder")
+      }
+      ref={queryRef}
+      value={query}
+    />
+  );
+  const platformPicker = (
+    <Select
+      disabled={busy}
+      items={[...eaSearchPlatforms]}
+      onValueChange={(value) => {
+        if (!value) return;
+        const nextPlatform = asEaSearchPlatform(value);
+        if (!nextPlatform) return;
+        setPlatform(nextPlatform);
+        invalidateClubSearch();
+        onClear();
+      }}
+      value={platform}
+    >
+      <SelectTrigger
+        aria-label={t("onboarding.club.platform.aria")}
+        dense={dialog}
+        className={dialog ? styles.dialogPlatform : styles.platformTrigger}
+        data-hide-icon={dialog ? undefined : "true"}
+      >
+        <span {...applyStyles(styles.platformOption)}>
+          <PlatformLogo
+            className={logo.className}
+            platform={gamePlatformForEaSearchLogo(platform)}
+            style={logo.style}
           />
-        </Field>
-        <div {...applyStyles(styles.actions)}>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    aria-label={t("onboarding.club.reset")}
-                    disabled={!canResetSearch || search.status === "loading" || busy}
-                    onClick={resetClubSearch}
-                    size="icon"
-                    variant="outline"
-                  />
-                }
-              >
-                <ArrowCounterClockwiseIcon aria-hidden="true" />
-              </TooltipTrigger>
-              <TooltipContent>{t("onboarding.club.reset")}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <Select
-            items={[...eaSearchPlatforms]}
-            onValueChange={(value) => {
-              if (!value) return;
-              const nextPlatform = asEaSearchPlatform(value);
-              if (!nextPlatform) return;
-              setPlatform(nextPlatform);
-              invalidateClubSearch();
-              onClear();
-            }}
-            value={platform}
-          >
-            <SelectTrigger
-              aria-label={t("onboarding.club.platform.aria")}
-              className={platformTrigger.className}
-              data-hide-icon="true"
-              style={platformTrigger.style}
-            >
+          {dialog && eaPlatformLabel(platform)}
+        </span>
+      </SelectTrigger>
+      <SelectContent align="end" className={platformMenu.className} style={platformMenu.style}>
+        {eaSearchPlatforms.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            <span {...applyStyles(styles.platformOption)}>
               <PlatformLogo
                 className={logo.className}
-                platform={gamePlatformForEaSearchLogo(platform)}
+                platform={gamePlatformForEaSearchLogo(option.value)}
                 style={logo.style}
               />
-            </SelectTrigger>
-            <SelectContent
-              align="end"
-              className={platformMenu.className}
-              style={platformMenu.style}
-            >
-              {eaSearchPlatforms.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  <span {...applyStyles(styles.platformOption)}>
-                    <PlatformLogo
-                      className={logo.className}
-                      platform={gamePlatformForEaSearchLogo(option.value)}
-                      style={logo.style}
+              {option.label}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  return (
+    <div {...applyStyles(styles.root, dialog && styles.dialogRoot)}>
+      <div {...applyStyles(dialog ? styles.dialogSearch : styles.search)}>
+        {dialog ? (
+          <div {...applyStyles(styles.query)}>
+            <MagnifyingGlassIcon size={17} aria-hidden="true" {...applyStyles(styles.glass)} />
+            {input}
+            {canResetSearch && (
+              <Button
+                dense
+                size="icon"
+                variant="ghost"
+                aria-label={t("onboarding.club.reset")}
+                disabled={busy}
+                onClick={resetClubSearch}
+                className={styles.clear}
+              >
+                <XCircleIcon aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        ) : (
+          <Field className={fieldGap.className} style={fieldGap.style}>
+            <FieldLabel>{t("onboarding.club.name.label")}</FieldLabel>
+            {input}
+          </Field>
+        )}
+        <div {...applyStyles(styles.actions, dialog && styles.dialogActions)}>
+          {!dialog && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      aria-label={t("onboarding.club.reset")}
+                      disabled={!canResetSearch || search.status === "loading" || busy}
+                      onClick={resetClubSearch}
+                      size="icon"
+                      variant="outline"
                     />
-                    {option.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+                  }
+                >
+                  <ArrowCounterClockwiseIcon aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent icon={<ArrowCounterClockwiseIcon aria-hidden size={16} />}>
+                  {t("onboarding.club.reset")}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          {platformPicker}
           <Button
-            className={searchButton.className}
+            dense={dialog}
+            className={dialog ? styles.dialogSubmit : styles.searchButton}
             disabled={!query.trim() || search.status === "loading" || busy || retry.blocked}
             onClick={() => void searchClubs()}
-            style={searchButton.style}
             variant="outline"
           >
             {search.status === "loading"
               ? t("onboarding.club.search.loading")
               : retry.blocked
                 ? t("onboarding.club.search.retry", { seconds: retry.remainingSeconds })
-                : t("onboarding.club.search.action")}
+                : dialog
+                  ? t("shell.workspace.addClub.search")
+                  : t("onboarding.club.search.action")}
           </Button>
         </div>
       </div>
 
-      <div aria-live="polite" id={statusId} {...applyStyles(typography.caption, styles.status)}>
+      <div
+        aria-live="polite"
+        id={statusId}
+        {...applyStyles(typography.caption, styles.status, dialog && styles.dialogStatus)}
+      >
         {liveStatus}
       </div>
 
       {search.status === "error" ? (
         <SupportErrorAlert
+          className={dialog ? applyStyles(styles.errorGap).className : undefined}
           copy={{
             retryAfter: (seconds) => t("support.retryAfter", { seconds }),
             codeLabel: t("support.codeLabel"),
@@ -331,6 +380,7 @@ export function EaClubLinkForm({
       ) : null}
 
       <EaClubLinkResults
+        layout={dialog ? "cards" : "rows"}
         clubs={search.status === "success" ? search.clubs : null}
         disabled={busy}
         onSelectClub={selectClub}

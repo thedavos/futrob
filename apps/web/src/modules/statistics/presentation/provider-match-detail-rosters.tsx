@@ -112,7 +112,6 @@ function RosterTable({
       <header {...applyStyles(styles.clubHeader)}>
         <ClubCrestAvatar
           className={crest.className}
-          framed={false}
           imageUrl={section.team.imageUrl}
           name={section.team.name}
           style={crest.style}

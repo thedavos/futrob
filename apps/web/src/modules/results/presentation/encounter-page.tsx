@@ -2,18 +2,7 @@
 
 import { useReducer, useState } from "react";
 import type { EncounterViewDto } from "@futrob/api-contracts";
-import {
-  Alert,
-  AlertDescription,
-  applyStyles,
-  Button,
-  Card,
-  Tabs,
-  TabsContent,
-  Text,
-  vis,
-} from "@futrob/ui";
-import { ArrowsClockwiseIcon, CalendarBlankIcon } from "@phosphor-icons/react";
+import { applyStyles, Card, Tabs, TabsContent, Text } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
@@ -25,15 +14,18 @@ import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
 import { walkoverEntry, type AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeReviewSection, type DisputeReviewState } from "./dispute-review-section.tsx";
 import { approvedSourcesOf, loadedSelectionOf, officialStateOf } from "./encounter-approval.ts";
-import { EncounterHero, EncounterUnavailable, listLink } from "./encounter-hero.tsx";
+import { EncounterHero } from "./encounter-hero.tsx";
+import {
+  EncounterUnavailable,
+  EncounterTopBar,
+  ScheduleAlert,
+  listLink,
+} from "./encounter-navigation.tsx";
+import { EncounterReader } from "./encounter-reader.tsx";
 import type { EncounterListReturn } from "./encounter-list-return.ts";
 import { EncounterOverviewTab } from "./encounter-overview.tsx";
 import type { CandidatesState } from "./encounter-candidates.tsx";
-import {
-  EncounterBreadcrumb,
-  EncounterPageSkeleton,
-  type ListLink,
-} from "./encounter-page-skeleton.tsx";
+import { EncounterPageSkeleton, type ListLink } from "./encounter-page-skeleton.tsx";
 import {
   EncounterSelectionWorkspace,
   selectionWorkspaceKey,
@@ -201,6 +193,7 @@ function EncounterReady({
 
   const hasTeamPanel = effectiveTeamSelection?.kind === "visible";
 
+  const reader = !hasReviewTab && !hasTeamPanel && candidates.kind === "forbidden";
   const authorizedTeam = draft.submission.status === "refused" ? undefined : effectiveTeamSelection;
   const loadedSelection = loadedSelectionOf(disputeReview, authorizedTeam);
   const selectionView = loadedSelection?.view ?? null;
@@ -249,6 +242,8 @@ function EncounterReady({
     if (selectedTab === null) setSelectedTab(tab);
   };
 
+  const reviewRead =
+    hasReviewTab && disputeReview.read.kind === "ready" ? disputeReview.read : null;
   const refreshable = [
     viewRefresh ?? null,
     candidates.kind === "ready" ? candidates : null,
@@ -256,9 +251,7 @@ function EncounterReady({
     effectiveTeamSelection?.kind === "visible" && effectiveTeamSelection.read.kind === "ready"
       ? effectiveTeamSelection.read
       : null,
-    disputeReview?.kind === "visible" && disputeReview.read.kind === "ready"
-      ? disputeReview.read
-      : null,
+    reviewRead,
   ].filter((entry) => entry !== null);
   const anyRefreshing = refreshable.some((entry) => entry.refreshing);
   const refreshAll = () => {
@@ -269,21 +262,21 @@ function EncounterReady({
   const reviewAlert = selectionStatus === "disputed" || selectionStatus === "organizer_review";
 
   return (
-    <main {...applyStyles(styles.main)}>
-      <header {...applyStyles(styles.header)}>
-        <h1 {...applyStyles(vis.srOnly)}>{title}</h1>
-        <div {...applyStyles(styles.topBar)}>
-          <EncounterBreadcrumb current={title} link={encountersLink} t={t} />
-          {refreshable.length > 0 ? (
-            <Button disabled={anyRefreshing} onClick={refreshAll} variant="ghost">
-              <ArrowsClockwiseIcon aria-hidden="true" />
-              {t("encounter.refresh")}
-            </Button>
-          ) : null}
-        </div>
+    <main {...applyStyles(styles.main, hasReviewTab && styles.compact)}>
+      <header {...applyStyles(styles.header, hasReviewTab && styles.compact)}>
+        <EncounterTopBar
+          title={title}
+          link={encountersLink}
+          refresh={refreshable.length ? refreshAll : undefined}
+          refreshing={anyRefreshing}
+          t={t}
+        />
         <EncounterHero
+          operator={hasReviewTab}
+          reader={reader}
+          pendingChange={openScheduleRequests > 0}
           team={authorizedTeam}
-          canReview={disputeReview?.kind === "visible" && disputeReview.read.kind === "ready"}
+          canReview={reviewRead !== null && operatorDraft.submission.status !== "refused"}
           preview={preview}
           candidates={candidates}
           approvedPreview={approvedPreview}
@@ -298,135 +291,140 @@ function EncounterReady({
         ) : null}
       </header>
 
-      {openScheduleRequests > 0 && activeTab !== "schedule" && scheduleChanges ? (
-        <Alert variant="warning">
-          <AlertDescription>
-            <div {...applyStyles(styles.alertRow)}>
-              <span {...applyStyles(styles.status)}>
-                <CalendarBlankIcon aria-hidden="true" />
-                {t("encounter.overview.scheduleAlert", { count: openScheduleRequests })}
-              </span>
-              <Button onClick={() => setSelectedTab("schedule")} variant="outline">
-                {t("encounter.overview.openSchedule")}
-              </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      <Tabs
-        className={styles.tabsRoot}
-        onValueChange={(value) => {
-          if (
-            value === "overview" ||
-            value === "selection" ||
-            value === "schedule" ||
-            value === "review"
-          ) {
-            setSelectedTab(value);
-          }
-        }}
-        value={activeTab}
-        variant="pills"
-      >
-        <EncounterTabList
-          candidates={
-            candidates.kind === "ready" && candidates.data.status === "ready"
-              ? candidateList.length
-              : null
-          }
-          review={
-            hasReviewTab
-              ? reviewCount !== null
-                ? { count: reviewCount, alert: reviewAlert }
-                : undefined
-              : null
-          }
-          schedule={
-            scheduleChanges
-              ? scheduleChanges.kind === "ready"
-                ? { count: totalScheduleRequests, alert: openScheduleRequests > 0 }
-                : undefined
-              : null
-          }
-          t={t}
+      {reader ? (
+        <EncounterReader
+          view={view}
+          approved={isApproved}
+          preview={approvedPreview}
+          formats={formats}
+          schedule={scheduleChanges}
+          pending={openScheduleRequests}
         />
-
-        <TabsContent value="overview">
-          <div {...applyStyles(styles.tabPanel)}>
-            <EncounterOverviewTab
-              approvedPreview={approvedPreview}
-              approvedProposal={approvedProposal}
-              candidatesCount={candidateList.length}
-              formats={formats}
-              hasReviewTab={hasReviewTab}
-              onNavigateTab={(tab) => setSelectedTab(tab)}
-              requestsCount={totalScheduleRequests}
-              selectionView={selectionView}
+      ) : (
+        <>
+          {openScheduleRequests > 0 && activeTab !== "schedule" && scheduleChanges ? (
+            <ScheduleAlert
+              count={openScheduleRequests}
+              open={() => setSelectedTab("schedule")}
               t={t}
-              view={view}
             />
-          </div>
-        </TabsContent>
+          ) : null}
 
-        <TabsContent value="selection">
-          <div {...applyStyles(styles.tabPanel)}>
-            <EncounterSelectionWorkspace
-              approvedAssignments={approvedAssignments}
-              assignments={assignments}
-              candidateList={candidateList}
-              candidates={candidates}
-              dispatch={dispatch}
-              displayedPreview={displayedPreview}
-              draft={draft}
-              formats={formats}
-              isApproved={isApproved}
-              onInteract={() => pinTab("selection")}
-              preview={preview}
+          <Tabs
+            className={styles.tabsRoot}
+            onValueChange={(value) => {
+              if (
+                value === "overview" ||
+                value === "selection" ||
+                value === "schedule" ||
+                value === "review"
+              ) {
+                setSelectedTab(value);
+              }
+            }}
+            value={activeTab}
+            variant="pills"
+          >
+            <EncounterTabList
+              candidates={
+                candidates.kind === "ready" && candidates.data.status === "ready"
+                  ? candidateList.length
+                  : null
+              }
+              review={
+                hasReviewTab
+                  ? reviewCount !== null
+                    ? { count: reviewCount, alert: reviewAlert }
+                    : undefined
+                  : null
+              }
+              schedule={
+                scheduleChanges
+                  ? scheduleChanges.kind === "ready"
+                    ? { count: totalScheduleRequests, alert: openScheduleRequests > 0 }
+                    : undefined
+                  : null
+              }
               t={t}
-              teamSelection={effectiveTeamSelection}
-              view={view}
             />
-          </div>
-        </TabsContent>
 
-        {scheduleChanges ? (
-          <TabsContent value="schedule">
-            <div {...applyStyles(styles.tabPanel)}>
-              <Card className={styles.panelCard}>
-                <ScheduleChangesSection
-                  onRecordWalkover={
-                    hasReviewTab
-                      ? (walkover) => {
-                          setAdministrativeEntry(walkoverEntry(walkover));
-                          setSelectedTab("review");
-                        }
-                      : undefined
-                  }
-                  state={scheduleChanges}
+            <TabsContent value="overview">
+              <div {...applyStyles(styles.tabPanel)}>
+                <EncounterOverviewTab
+                  approvedPreview={approvedPreview}
+                  approvedProposal={approvedProposal}
+                  candidatesCount={candidateList.length}
+                  formats={formats}
+                  hasReviewTab={hasReviewTab}
+                  onNavigateTab={(tab) => setSelectedTab(tab)}
+                  requestsCount={totalScheduleRequests}
+                  selectionView={selectionView}
+                  t={t}
                   view={view}
                 />
-              </Card>
-            </div>
-          </TabsContent>
-        ) : null}
+              </div>
+            </TabsContent>
 
-        {hasReviewTab && disputeReview ? (
-          <TabsContent value="review">
-            <div {...applyStyles(styles.tabPanel)}>
-              <DisputeReviewSection
-                administrativeEntry={administrativeEntry}
-                candidates={candidateList}
-                dispatch={operatorDispatch}
-                draft={operatorDraft}
-                encounter={view}
-                onInteract={() => pinTab("review")}
-                state={disputeReview}
-              />
-            </div>
-          </TabsContent>
-        ) : null}
-      </Tabs>
+            <TabsContent value="selection">
+              <div {...applyStyles(styles.tabPanel)}>
+                <EncounterSelectionWorkspace
+                  approvedAssignments={approvedAssignments}
+                  assignments={assignments}
+                  candidateList={candidateList}
+                  candidates={candidates}
+                  dispatch={dispatch}
+                  displayedPreview={displayedPreview}
+                  draft={draft}
+                  formats={formats}
+                  isApproved={isApproved}
+                  onInteract={() => pinTab("selection")}
+                  preview={preview}
+                  t={t}
+                  teamSelection={effectiveTeamSelection}
+                  view={view}
+                />
+              </div>
+            </TabsContent>
+
+            {scheduleChanges ? (
+              <TabsContent value="schedule">
+                <div {...applyStyles(styles.tabPanel)}>
+                  <Card className={styles.panelCard}>
+                    <ScheduleChangesSection
+                      onRecordWalkover={
+                        hasReviewTab
+                          ? (walkover) => {
+                              setAdministrativeEntry(walkoverEntry(walkover));
+                              setSelectedTab("review");
+                            }
+                          : undefined
+                      }
+                      state={scheduleChanges}
+                      view={view}
+                    />
+                  </Card>
+                </div>
+              </TabsContent>
+            ) : null}
+
+            {hasReviewTab && disputeReview ? (
+              <TabsContent value="review">
+                <div {...applyStyles(styles.tabPanel)}>
+                  <DisputeReviewSection
+                    administrativeEntry={administrativeEntry}
+                    candidates={candidateList}
+                    dispatch={operatorDispatch}
+                    draft={operatorDraft}
+                    encounter={view}
+                    onInteract={() => pinTab("review")}
+                    state={disputeReview}
+                  />
+                </div>
+              </TabsContent>
+            ) : null}
+          </Tabs>
+        </>
+      )}
     </main>
   );
 }

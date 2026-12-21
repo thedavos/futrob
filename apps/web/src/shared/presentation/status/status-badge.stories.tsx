@@ -11,6 +11,7 @@ import {
   DISPUTE_STATUS_BADGE,
   ENCOUNTER_STATUS_BADGE,
   PLAN_STATUS_BADGE,
+  INVITATION_STATUS_BADGE,
   SANCTION_STATUS_BADGE,
   type CompetitionDisputeStatus,
   type PlanStatusKind,
@@ -50,10 +51,10 @@ const PLAN_STATUSES = Object.keys(PLAN_STATUS_BADGE) as readonly PlanStatusKind[
 
 type StoryArgs = {
   readonly locale: Locale;
-  readonly indicator: "icon" | "dot";
+  readonly appearance: "soft" | "inline";
 };
 
-function StatusCatalog({ locale, indicator }: StoryArgs) {
+function StatusCatalog({ locale, appearance }: StoryArgs) {
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <div {...applyStyles(styles.frame)}>
@@ -65,7 +66,7 @@ function StatusCatalog({ locale, indicator }: StoryArgs) {
             {COMPETITION_STATUSES.map((status) => (
               <StatusBadge
                 domain="competition"
-                indicator={indicator}
+                appearance={appearance}
                 key={status}
                 status={status}
               />
@@ -73,6 +74,23 @@ function StatusCatalog({ locale, indicator }: StoryArgs) {
           </div>
         </section>
 
+        <section {...applyStyles(styles.section)}>
+          <Heading as="h2" className={typography.title}>
+            {locale === "en" ? "Invitations" : "Invitaciones"}
+          </Heading>
+          <div {...applyStyles(styles.row)}>
+            {(Object.keys(INVITATION_STATUS_BADGE) as (keyof typeof INVITATION_STATUS_BADGE)[]).map(
+              (status) => (
+                <StatusBadge
+                  domain="invitation"
+                  appearance={appearance}
+                  key={status}
+                  status={status}
+                />
+              ),
+            )}
+          </div>
+        </section>
         <section {...applyStyles(styles.section)}>
           <Heading as="h2" className={typography.title}>
             {locale === "en" ? "Encounters" : "Enfrentamientos"}
@@ -84,7 +102,12 @@ function StatusCatalog({ locale, indicator }: StoryArgs) {
           </Caption>
           <div {...applyStyles(styles.row)}>
             {ENCOUNTER_STATUSES.map((status) => (
-              <StatusBadge domain="encounter" indicator={indicator} key={status} status={status} />
+              <StatusBadge
+                domain="encounter"
+                appearance={appearance}
+                key={status}
+                status={status}
+              />
             ))}
           </div>
         </section>
@@ -95,7 +118,7 @@ function StatusCatalog({ locale, indicator }: StoryArgs) {
           </Heading>
           <div {...applyStyles(styles.row)}>
             {DISPUTE_STATUSES.map((status) => (
-              <StatusBadge domain="dispute" indicator={indicator} key={status} status={status} />
+              <StatusBadge domain="dispute" appearance={appearance} key={status} status={status} />
             ))}
           </div>
         </section>
@@ -106,7 +129,7 @@ function StatusCatalog({ locale, indicator }: StoryArgs) {
           </Heading>
           <div {...applyStyles(styles.row)}>
             {SANCTION_STATUSES.map((status) => (
-              <StatusBadge domain="sanction" indicator={indicator} key={status} status={status} />
+              <StatusBadge domain="sanction" appearance={appearance} key={status} status={status} />
             ))}
           </div>
         </section>
@@ -117,7 +140,7 @@ function StatusCatalog({ locale, indicator }: StoryArgs) {
           </Heading>
           <div {...applyStyles(styles.row)}>
             {PLAN_STATUSES.map((status) => (
-              <StatusBadge domain="plan" indicator={indicator} key={status} status={status} />
+              <StatusBadge domain="plan" appearance={appearance} key={status} status={status} />
             ))}
           </div>
         </section>
@@ -131,16 +154,16 @@ const meta = {
   parameters: { layout: "padded" },
   args: {
     locale: "es",
-    indicator: "icon",
+    appearance: "soft",
   },
   argTypes: {
     locale: {
       control: "inline-radio",
       options: ["es", "en"],
     },
-    indicator: {
+    appearance: {
       control: "inline-radio",
-      options: ["icon", "dot"],
+      options: ["soft", "inline"],
     },
   },
   render: (args) => <StatusCatalog {...args} />,
@@ -173,7 +196,7 @@ export const EnglishCatalog: Story = {
   },
 };
 
-export const DotIndicators: Story = {
-  name: "Dot indicators",
-  args: { indicator: "dot" },
+export const Inline: Story = {
+  name: "Inline · dense rows and counters",
+  args: { appearance: "inline" },
 };

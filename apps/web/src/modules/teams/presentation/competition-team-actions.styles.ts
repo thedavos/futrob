@@ -3,7 +3,6 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 
 export const styles = stylex.create({
   fields: {
-    marginTop: "1.25rem",
     display: "grid",
     gap: "1rem",
   },
@@ -25,16 +24,14 @@ export const styles = stylex.create({
     marginTop: "0.75rem",
   },
   search: {
-    marginTop: "1.25rem",
     display: "flex",
     gap: "0.5rem",
   },
   results: {
     marginTop: "1rem",
     display: "grid",
-    maxHeight: "18rem",
+
     gap: "0.5rem",
-    overflowY: "auto",
   },
   result: {
     display: "flex",
@@ -67,6 +64,20 @@ export const styles = stylex.create({
   searchHint: {
     marginTop: "1rem",
     color: colors.mutedForeground,
+  },
+  compactRoleTrigger: {
+    marginLeft: { default: 0, "@container (max-width: 38rem)": "auto" },
+    width: "auto",
+    maxWidth: "100%",
+    minHeight: "2.75rem",
+    paddingInline: "0.375rem",
+    borderColor: "transparent",
+    backgroundColor: "transparent",
+    gap: "0.375rem",
+    fontSize: {
+      default: "var(--typo-body-size)",
+      "@container (max-width: 38rem)": "var(--typo-caption-size)",
+    },
   },
   roleTrigger: {
     width: "10rem",

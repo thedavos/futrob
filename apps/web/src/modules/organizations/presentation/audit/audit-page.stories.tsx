@@ -147,6 +147,7 @@ function AuditStory({
   const [filters, setFilters] = useState<AuditFilters>(
     scenario === "filteredEmpty" ? { actorId: "actor-missing" } : {},
   );
+  const [grouped, onGroupChange] = useState(false);
   const [previous, setPrevious] = useState(false);
   const [queryClient] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
@@ -170,9 +171,20 @@ function AuditStory({
       scenario === "empty" || (scenario === "filteredEmpty" && filters.actorId)
         ? []
         : previous
-          ? entries.slice(-1)
+          ? competition
+            ? entries.slice(2, 3)
+            : entries.slice(-1)
           : competition
-            ? entries.filter((entry) => entry.competitionId)
+            ? [
+                ...entries.filter((entry) => entry.competitionId),
+                {
+                  ...entries[0]!,
+                  id: "81:sanction:imposed",
+                  action: "sanctions.imposed",
+                  reason: "El equipo llegó fuera del plazo acordado.",
+                  occurredAt: "2026-11-09T17:30:00.000Z",
+                },
+              ]
             : entries,
     nextCursor:
       previous || scenario === "empty" || (scenario === "filteredEmpty" && filters.actorId)
@@ -195,6 +207,11 @@ function AuditStory({
         <LiveStatusRegion />
         <div {...applyStyles(styles.frame, narrow && styles.narrow)}>
           <AuditPageView
+            presentation={{
+              name: competition ? competitionOptions[0]?.label : "Liga del Pacífico",
+              grouped,
+              onGroupChange,
+            }}
             actorOptions={actorOptions}
             competitionOptions={competitionOptions}
             organizationId="org-1"
@@ -252,15 +269,37 @@ export const ReadOnly: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const table = canvas.getByRole("table", { name: "Historial de auditoría" });
-    await expect(within(table).getByText("Sanción revocada")).toBeVisible();
-    await expect(within(table).getByText("Disputa abierta")).toBeVisible();
-    await expect(within(table).getByText("Resultado aprobado")).toBeVisible();
-    await expect(within(table).getByText("Actor no registrado")).toBeVisible();
-    await expect(within(table).queryByRole("button", { name: /editar|eliminar/i })).toBeNull();
+    const history = canvas.getByRole("region", { name: "Historial de auditoría" });
+    await expect(
+      within(history).getByRole("button", { name: "Ver detalle de Sanción revocada" }),
+    ).toBeVisible();
+    await expect(
+      within(history).getByRole("button", { name: "Ver detalle de Disputa abierta" }),
+    ).toBeVisible();
+    await expect(
+      within(history).getByRole("button", { name: "Ver detalle de Resultado aprobado" }),
+    ).toBeVisible();
+    await expect(within(history).getByText(/Un actor no registrado/)).toBeVisible();
+    await expect(within(history).queryByRole("button", { name: /editar|eliminar/i })).toBeNull();
   },
 };
 
+export const OrganizationScopes: Story = {
+  name: "Organización por ámbito",
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Por ámbito" }));
+    const group = canvas.getByRole("button", { name: /^Torneo Verano 25/ });
+    await userEvent.click(group);
+    await expect(
+      canvas.queryByRole("button", { name: "Ver detalle de Sanción revocada" }),
+    ).toBeNull();
+    await userEvent.click(group);
+    await expect(
+      canvas.getByRole("button", { name: "Ver detalle de Sanción revocada" }),
+    ).toBeVisible();
+  },
+};
 export const Competition: Story = {
   name: "Auditoría de competición",
   args: { competition: true },
@@ -268,6 +307,30 @@ export const Competition: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole("navigation", { name: "Vistas de la competición" })).toBeNull();
     await expect(canvas.queryByRole("combobox", { name: "Competición" })).toBeNull();
+  },
+};
+
+export const CompetitionByResource: Story = {
+  name: "Competición · Por recurso",
+  args: { competition: true },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Por recurso" }));
+    await expect(canvas.getByRole("button", { name: /Halcones.*2 eventos/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(
+      canvas.getByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /Sporting Quipu/ }));
+    await expect(
+      canvas.getByRole("button", { name: "Ver detalle de Disputa abierta" }),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+    ).toBeNull();
   },
 };
 
@@ -482,7 +545,7 @@ export const FilteredEmpty: Story = {
     await expect(canvas.getByText("Sin resultados con estos filtros")).toBeVisible();
     const clearButtons = canvas.getAllByRole("button", { name: "Limpiar filtros" });
     await userEvent.click(clearButtons[0]!);
-    await expect(canvas.getByRole("table", { name: "Historial de auditoría" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Historial de auditoría" })).toBeVisible();
   },
 };
 export const Loading: Story = {
@@ -494,19 +557,12 @@ export const Loading: Story = {
     await expect(status.closest("[aria-busy='true']")).toBeNull();
     const busy = canvasElement.querySelector<HTMLElement>("[aria-busy='true']");
     await expect(busy).toHaveAttribute("aria-busy", "true");
-    await expect(canvas.queryByRole("table", { name: "Historial de auditoría" })).toBeNull();
+    await expect(canvas.queryByRole("region", { name: "Historial de auditoría" })).toBeNull();
     await expect(canvas.queryByRole("table")).toBeNull();
-    const skeleton = within(busy!);
-    await expect(skeleton.getByText("Fecha")).toBeVisible();
-    await expect(skeleton.getByText("Acción")).toBeVisible();
-    await expect(skeleton.getByText("Actor")).toBeVisible();
-    await expect(skeleton.getByText("Objeto afectado")).toBeVisible();
-    await expect(skeleton.getByText("Motivo")).toBeVisible();
+
     await expect(canvas.getByRole("form", { name: "Filtrar auditoría" })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Anterior" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Siguiente" })).toBeNull();
-    const table = canvasElement.querySelector("[data-slot='table-container']");
-    await expect(table).toHaveAttribute("tabindex", "-1");
   },
 };
 export const LoadingNarrow: Story = {

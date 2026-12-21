@@ -87,12 +87,12 @@ describe("calendar return navigation", () => {
   it("returns through the loading breadcrumb to the calendar and its open day", async () => {
     const user = userEvent.setup();
     const { router } = mount("view=month&month=2026-11&day=2026-11-16&team=team-atlas");
-    const dialog = await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
+    const detail = await screen.findByRole("region", { name: "lunes, 16 de noviembre" });
     const before = router.state.location.search;
-    await user.click(within(dialog).getByRole("link", { name: /Abrir Atlas FC vs Eclipse Club/ }));
+    await user.click(within(detail).getByRole("link", { name: /Abrir Atlas FC vs Eclipse Club/ }));
     const nav = await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
     await user.click(within(nav).getByRole("link", { name: "Calendario" }));
-    await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
+    await screen.findByRole("region", { name: "lunes, 16 de noviembre" });
     expect(router.state.location.search).toEqual(before);
   });
 
@@ -103,8 +103,8 @@ describe("calendar return navigation", () => {
     await user.click(await screen.findByRole("option", { name: "Atlas FC" }));
     await user.click(screen.getByRole("combobox", { name: "Ronda" }));
     await user.click(await screen.findByRole("option", { name: "Jornada 3" }));
-    await user.click(screen.getByRole("tab", { name: "Calendario" }));
-    await screen.findByRole("tab", { name: "Calendario", selected: true });
+    await user.click(screen.getByRole("tab", { name: "Mes" }));
+    await screen.findByRole("tab", { name: "Mes", selected: true });
     await user.click(screen.getByRole("button", { name: "Mes siguiente" }));
     await user.click(screen.getByRole("button", { name: "Mes anterior" }));
     expect(screen.getByRole("combobox", { name: "Equipo" }).textContent).toContain("Atlas FC");
@@ -119,31 +119,19 @@ describe("calendar return navigation", () => {
       month: "2026-11",
       day: "2026-11-16",
     });
-    const dialog = await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
+    const detail = await screen.findByRole("region", { name: "lunes, 16 de noviembre" });
     const before = router.state.location.search;
     fireEvent.click(
-      within(dialog).getByRole("link", {
+      within(detail).getByRole("link", {
         name: "Abrir Atlas FC vs Eclipse Club, lunes, 16 de noviembre, 20:30",
       }),
     );
     await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
     history.back();
     // Back reopens the day the reader left from.
-    const reopened = await screen.findByRole("dialog", { name: "lunes, 16 de noviembre" });
+    const reopened = await screen.findByRole("region", { name: "lunes, 16 de noviembre" });
     expect(router.state.location.search).toEqual(before);
     expect(within(reopened).getAllByRole("link", { name: /^Abrir / })).toHaveLength(1);
-    // Reopened from search, no button opened it: closing still returns focus to its day.
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "lunes, 16 de noviembre: 1 enfrentamiento" }),
-      ),
-    );
-    expect(router.state.location.search).not.toHaveProperty("day");
-    expect(router.state.location.search).toMatchObject({ view: "month", month: "2026-11" });
-    expect(screen.getByRole("combobox", { name: "Equipo" }).textContent).toContain("Atlas FC");
-    expect(screen.getByRole("combobox", { name: "Ronda" }).textContent).toContain("Jornada 3");
     expect(
       screen
         .getByRole("button", { name: "lunes, 16 de noviembre: 1 enfrentamiento" })
@@ -152,7 +140,7 @@ describe("calendar return navigation", () => {
   });
 
   it("writes a chosen view to search so it survives a remount", async () => {
-    const { history, router } = mount("team=team-atlas");
+    const { history, router } = mount("view=agenda&team=team-atlas");
     fireEvent.click(await screen.findByRole("tab", { name: "Jornadas" }));
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({ view: "rounds", team: "team-atlas" }),
@@ -163,13 +151,53 @@ describe("calendar return navigation", () => {
     await screen.findByRole("navigation", { name: "Ruta del enfrentamiento" });
     history.back();
     await screen.findByRole("tab", { name: "Jornadas", selected: true });
-    expect(screen.getAllByRole("link", { name: /^Abrir / })).toHaveLength(3);
+    expect(screen.getAllByRole("link", { name: /^Abrir / })).toHaveLength(1);
   });
 
-  it("keeps a bookmarked month selection while using the mobile Agenda fallback", async () => {
+  it("opens on the next matchday and keeps its split dates together when navigating", async () => {
+    const { router } = mount("");
+    const user = userEvent.setup();
+    await screen.findByRole("tab", { name: "Jornadas", selected: true });
+    expect(screen.getByRole("heading", { name: "Jornada 1 de 3" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Jornada siguiente" }));
+    await screen.findByRole("heading", { name: "Jornada 2 de 3" });
+    expect(screen.getAllByRole("link", { name: /^Abrir / })).toHaveLength(4);
+    expect(router.state.location.search).toMatchObject({
+      focusRound: "league-plan:stage:1:round:2",
+      day: "2026-11-12",
+    });
+    await user.click(screen.getByRole("tab", { name: "Mes" }));
+    expect(
+      (await screen.findByRole("button", { name: /^jueves, 12/ })).getAttribute("aria-pressed"),
+    ).toBe("true");
+    await user.click(screen.getByRole("button", { name: /^sábado, 14/ }));
+    await user.click(await screen.findByRole("button", { name: "Ver Jornada 2" }));
+    await screen.findByRole("heading", { name: "Jornada 2 de 3" });
+    await user.click(screen.getByRole("tab", { name: "Agenda" }));
+    expect(await screen.findByRole("heading", { name: "sábado, 14 de noviembre" })).toBeTruthy();
+  });
+  it("keeps the selected matchday when a team plays on a different date", async () => {
+    const user = userEvent.setup();
+    const { router } = mount("view=rounds&day=2026-11-12");
+    await user.click(await screen.findByRole("combobox", { name: "Equipo" }));
+    await user.click(await screen.findByRole("option", { name: "Rayo Esports" }));
+    await screen.findByRole("heading", { name: "sábado, 14 de noviembre" });
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({
+        day: "2026-11-14",
+        focusRound: "league-plan:stage:1:round:2",
+        team: "team-rayo",
+      }),
+    );
+    await user.click(screen.getByRole("tab", { name: "Mes" }));
+    expect(
+      (await screen.findByRole("button", { name: /^sábado, 14/ })).getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+  it("keeps a bookmarked month selection on mobile", async () => {
     const { router } = mount("view=month&team=team-atlas&month=2026-11&day=2026-11-16", false);
-    await screen.findByRole("tab", { name: "Agenda", selected: true });
-    expect(screen.queryByRole("tab", { name: "Calendario" })).toBeNull();
+    await screen.findByRole("tab", { name: "Mes", selected: true });
+    await screen.findByRole("region", { name: "lunes, 16 de noviembre" });
     expect(router.state.location.search).toMatchObject({
       view: "month",
       team: "team-atlas",

@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Skeleton } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { BRACKET_GEOMETRY } from "./bracket-model.ts";
@@ -67,17 +68,14 @@ function BracketCardSkeleton() {
   return (
     <div {...applyStyles(styles.card)}>
       <span {...applyStyles(styles.cardMeta)}>
-        <Skeleton {...applyStyles(styles.cardNumber)} />
-        <Skeleton {...applyStyles(styles.cardWhen)} />
+        <Skeleton {...applyStyles(bones.cardNumber)} />
+        <Skeleton {...applyStyles(bones.cardWhen)} />
       </span>
       <span {...applyStyles(styles.sideRow)}>
-        <Skeleton {...applyStyles(styles.cardSide)} />
+        <Skeleton {...applyStyles(bones.cardSide)} />
       </span>
       <span {...applyStyles(styles.sideRow)}>
-        <Skeleton {...applyStyles(styles.cardSide)} />
-      </span>
-      <span {...applyStyles(styles.cardFooter)}>
-        <Skeleton {...applyStyles(styles.cardStatus)} />
+        <Skeleton {...applyStyles(bones.cardSide)} />
       </span>
     </div>
   );
@@ -94,6 +92,7 @@ function BracketCanvasSkeleton() {
         styles.canvasSize(
           px(SKELETON_LAYOUT.width),
           px(SKELETON_LAYOUT.height + BRACKET_HEADINGS_HEIGHT),
+          px(SKELETON_LAYOUT.width * 1.6),
         ),
       )}
     >
@@ -101,7 +100,8 @@ function BracketCanvasSkeleton() {
         aria-hidden="true"
         height={SKELETON_LAYOUT.height}
         viewBox={`0 0 ${SKELETON_LAYOUT.width} ${SKELETON_LAYOUT.height}`}
-        width={SKELETON_LAYOUT.width}
+        width="100%"
+        preserveAspectRatio="none"
         {...applyStyles(styles.wires, styles.at("0px", px(BRACKET_HEADINGS_HEIGHT)))}
       >
         {SKELETON_LAYOUT.wires.map((wire) => (
@@ -111,16 +111,16 @@ function BracketCanvasSkeleton() {
       {SKELETON_LAYOUT.columns.map((column, columnIndex) => {
         const nodes = SKELETON_LAYOUT.nodes.filter((node) => node.columnIndex === columnIndex);
         return (
-          <div key={columnIndex}>
+          <div key={columnIndex} {...applyStyles(columnIndex !== 0 && styles.inactive)}>
             <div
               {...applyStyles(
                 styles.columnHeading,
-                styles.nodeWidth(px(nodeWidth)),
-                styles.at(px(column.x), "0px"),
+                styles.nodeWidth(`${(nodeWidth / SKELETON_LAYOUT.width) * 100}%`),
+                styles.at(`${(column.x / SKELETON_LAYOUT.width) * 100}%`, "0px"),
               )}
             >
-              <Skeleton {...applyStyles(styles.columnTitle)} />
-              <Skeleton {...applyStyles(styles.columnMeta)} />
+              <Skeleton {...applyStyles(bones.columnTitle)} />
+              <Skeleton {...applyStyles(bones.columnMeta)} />
             </div>
             <ol {...applyStyles(styles.column)}>
               {nodes.map((node) => (
@@ -128,8 +128,11 @@ function BracketCanvasSkeleton() {
                   key={node.id}
                   {...applyStyles(
                     styles.node,
-                    styles.nodeWidth(px(nodeWidth)),
-                    styles.at(px(node.x), px(node.y + BRACKET_HEADINGS_HEIGHT)),
+                    styles.nodeWidth(`${(nodeWidth / SKELETON_LAYOUT.width) * 100}%`),
+                    styles.at(
+                      `${(node.x / SKELETON_LAYOUT.width) * 100}%`,
+                      px(node.y + BRACKET_HEADINGS_HEIGHT),
+                    ),
                   )}
                 >
                   <BracketCardSkeleton />
@@ -148,15 +151,15 @@ function BracketListSkeleton() {
     <div data-slot="bracket-skeleton-list" {...applyStyles(styles.list)}>
       {COLUMN_COUNTS.map((count, roundIndex) => (
         <div key={roundIndex} {...applyStyles(styles.listRound)}>
-          <Skeleton {...applyStyles(styles.columnTitle)} />
+          <Skeleton {...applyStyles(bones.columnTitle)} />
           <ol {...applyStyles(styles.listItems)}>
             {Array.from({ length: count }, (_, index) => (
               <li key={index}>
                 <div {...applyStyles(styles.listRow)}>
-                  <Skeleton {...applyStyles(styles.cardSide)} />
+                  <Skeleton {...applyStyles(bones.cardSide)} />
                   <span {...applyStyles(styles.listRowMeta)}>
-                    <Skeleton {...applyStyles(styles.fact)} />
-                    <Skeleton {...applyStyles(styles.cardWhen)} />
+                    <Skeleton {...applyStyles(bones.fact)} />
+                    <Skeleton {...applyStyles(bones.cardWhen)} />
                   </span>
                 </div>
               </li>
@@ -178,32 +181,21 @@ export function BracketPageSkeleton({ view }: { readonly view: BracketViewMode }
   const label = t("bracket.loading");
   return (
     <div aria-busy="true" aria-label={label} inert {...applyStyles(styles.stack)}>
-      <div aria-hidden="true" {...applyStyles(styles.skeletonTabs)}>
+      <div aria-hidden="true" {...applyStyles(bones.skeletonTabs)}>
         <div {...applyStyles(styles.toolbar)}>
           <div {...applyStyles(styles.toolbarStart)}>
-            <Skeleton {...applyStyles(styles.tabsBone)} />
+            <Skeleton {...applyStyles(bones.tabsBone)} />
           </div>
           <div {...applyStyles(styles.filter)}>
-            <Skeleton {...applyStyles(styles.filterControl)} />
+            <Skeleton {...applyStyles(bones.filterControl)} />
           </div>
         </div>
-        <div {...applyStyles(styles.filterSummary)}>
-          <Skeleton {...applyStyles(styles.timezone)} />
-        </div>
-        <div {...applyStyles(styles.panel, styles.skeletonPanel)}>
+        <div {...applyStyles(styles.panel)}>
           <section {...applyStyles(styles.stage)}>
-            <div {...applyStyles(styles.stageHeader)}>
-              <Skeleton {...applyStyles(styles.stageTitle)} />
-              <div {...applyStyles(styles.facts)}>
-                <Skeleton {...applyStyles(styles.fact)} />
-                <Skeleton {...applyStyles(styles.fact)} />
-              </div>
-            </div>
             {view === "list" ? (
               <BracketListSkeleton />
             ) : (
               <>
-                <Skeleton {...applyStyles(styles.hint)} />
                 <div data-slot="bracket-skeleton-scroller" {...applyStyles(styles.scroller)}>
                   <BracketCanvasSkeleton />
                 </div>
@@ -215,3 +207,49 @@ export function BracketPageSkeleton({ view }: { readonly view: BracketViewMode }
     </div>
   );
 }
+
+const bones = stylex.create({
+  skeletonTabs: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "1.5rem",
+    minWidth: 0,
+  },
+  tabsBone: {
+    width: "9rem",
+    maxWidth: "100%",
+    height: "var(--control-height)",
+    borderRadius: "var(--corner-full)",
+  },
+  filterControl: {
+    width: "100%",
+    height: "var(--control-height)",
+  },
+  fact: {
+    width: "6.5rem",
+    height: "1.5rem",
+    borderRadius: "var(--corner-full)",
+  },
+  columnTitle: {
+    width: "8.5rem",
+    maxWidth: "100%",
+    height: "1.25rem",
+  },
+  columnMeta: {
+    width: "4.5rem",
+    height: "0.75rem",
+  },
+  cardNumber: {
+    width: "1.5rem",
+    height: "0.75rem",
+  },
+  cardWhen: {
+    width: "4rem",
+    height: "0.75rem",
+  },
+  cardSide: {
+    width: "80%",
+    gridColumn: "1 / -1",
+    height: "1rem",
+  },
+});

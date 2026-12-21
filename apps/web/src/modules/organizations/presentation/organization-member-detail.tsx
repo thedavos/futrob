@@ -1,26 +1,16 @@
+import { useState } from "react";
+import * as stylex from "@stylexjs/stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
 import {
-  applyStyles,
-  Avatar,
-  AvatarFallback,
-  Badge,
-  Caption,
-  Card,
-  CardContent,
-  CardHeader,
-  EmptyStateIcon,
-  Heading,
-  MetaItem,
-  MetaList,
-  MetaTerm,
-  MetaValue,
-  SectionTitle,
-  typography,
-} from "@futrob/ui";
-import memberAccessUrl from "@/assets/illustration-permissions.webp";
+  CalendarBlankIcon,
+  PencilSimpleIcon,
+  UsersThreeIcon,
+  TrophyIcon,
+} from "@phosphor-icons/react";
+import { applyStyles, Button, Caption, SectionTitle, typography } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { OrganizationMemberRoleEditor } from "./organization-member-access-controls.tsx";
 import { OrganizationMemberGrants } from "./organization-member-grants.tsx";
-import { MembersEmptyState } from "./organization-members-feedback.tsx";
 import {
   formatMemberDate,
   type MemberAccessManagement,
@@ -28,122 +18,142 @@ import {
 } from "./organization-members-model.ts";
 import { styles } from "./organization-members-sections.styles.ts";
 
+const layout = stylex.create({
+  detail: {
+    backgroundColor: colors.surface,
+    padding: "1rem",
+    borderRadius: "0.875rem",
+    gap: "0.75rem",
+    marginInlineStart: { default: 0, "@container (min-width: 34rem)": "0.75rem" },
+    marginBottom: "0.75rem",
+  },
+  row: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.5rem",
+  },
+  meta: { display: "flex", alignItems: "center", gap: "0.5rem", overflowWrap: "anywhere" },
+  columns: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: "1.25rem" },
+  split: {
+    gridTemplateColumns: {
+      default: "minmax(0,1fr)",
+      "@container (min-width: 40rem)": "repeat(2,minmax(0,1fr))",
+    },
+  },
+  column: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    borderTopStyle: "solid",
+    paddingTop: "0.75rem",
+    minWidth: 0,
+    gap: "0.75rem",
+  },
+  edit: { color: colors.primary },
+});
 export function OrganizationMemberDetail({
   member,
   id,
   manage,
 }: {
-  readonly member: OrganizationMemberView | null;
+  readonly member: OrganizationMemberView;
   readonly id: string;
   readonly manage?: MemberAccessManagement;
 }) {
   const { t, locale } = useI18n();
-  const headingId = `${id}-title`;
+  const [editing, setEditing] = useState(false);
   return (
-    <Card aria-labelledby={headingId} className={styles.panel} id={id}>
-      <CardHeader className={styles.header}>
-        <Heading className={typography.title} id={headingId}>
-          {t("organizations.members.detail.title")}
-        </Heading>
-        <Caption>{t("organizations.members.detail.description")}</Caption>
-      </CardHeader>
-      <CardContent className={styles.content}>
-        {member === null ? (
-          <MembersEmptyState
-            title={t("organizations.members.detail.emptyTitle")}
-            description={t("organizations.members.detail.empty")}
-            icon={
-              <EmptyStateIcon>
-                <img alt="" data-outline="none" height={1280} src={memberAccessUrl} width={1280} />
-              </EmptyStateIcon>
-            }
-          />
+    <section
+      id={id}
+      aria-label={t("organizations.members.detail.title")}
+      {...applyStyles(styles.detail, layout.detail)}
+    >
+      <div {...applyStyles(layout.row)}>
+        <span {...applyStyles(typography.caption, layout.meta)}>
+          <UsersThreeIcon aria-hidden size={16} />
+          {t(`shell.workspace.role.${member.role}`)}
+        </span>
+        {manage?.roles ? (
+          <Button
+            type="button"
+            dense
+            variant="ghost"
+            aria-expanded={editing}
+            onClick={() => setEditing(!editing)}
+            className={layout.edit}
+          >
+            {editing ? (
+              t("common.cancel")
+            ) : (
+              <>
+                <PencilSimpleIcon aria-hidden />
+                {t("organizations.members.roleEditor.label")}
+              </>
+            )}
+          </Button>
+        ) : null}
+      </div>
+      <Caption {...applyStyles(layout.meta)}>
+        <CalendarBlankIcon aria-hidden size={16} />
+        {t("organizations.members.joinedAt")}{" "}
+        {member.joinedAt ? (
+          <time dateTime={member.joinedAt}>{formatMemberDate(member.joinedAt, locale)}</time>
         ) : (
-          <div aria-live="polite" {...applyStyles(styles.detail)}>
-            <div {...applyStyles(styles.identity)}>
-              <Avatar aria-hidden="true">
-                <AvatarFallback>{member.name.slice(0, 1)}</AvatarFallback>
-              </Avatar>
-              <div {...applyStyles(styles.copy)}>
-                <Heading as="h3" className={typography.title}>
-                  {member.name}
-                </Heading>
-                <Caption {...applyStyles(styles.secondary)}>
-                  {member.email ?? t("organizations.members.emailUnavailable")}
-                </Caption>
-              </div>
-            </div>
-            <MetaList>
-              <MetaItem>
-                <MetaTerm>{t("organizations.members.role")}</MetaTerm>
-                <MetaValue>
-                  <Badge>{t(`shell.workspace.role.${member.role}`)}</Badge>
-                </MetaValue>
-              </MetaItem>
-              <MetaItem>
-                <MetaTerm>{t("organizations.members.joinedAt")}</MetaTerm>
-                <MetaValue>
-                  {member.joinedAt ? (
-                    <time dateTime={member.joinedAt}>
-                      {formatMemberDate(member.joinedAt, locale)}
-                    </time>
-                  ) : (
-                    t("organizations.members.dateUnavailable")
-                  )}
-                </MetaValue>
-              </MetaItem>
-            </MetaList>
-            {manage?.roles ? (
-              <OrganizationMemberRoleEditor
-                actorId={member.id}
-                key={member.id}
-                organizationId={manage.organizationId}
-                role={member.role}
-              />
-            ) : null}
-            {manage?.grants ? (
-              <OrganizationMemberGrants
-                actorId={member.id}
-                key={member.id}
-                organizationId={manage.organizationId}
-              />
-            ) : null}
-            <div {...applyStyles(styles.copy)}>
-              <SectionTitle as="h3">{t("organizations.members.competitionAccess")}</SectionTitle>
-              {member.access.kind === "inherited" ? (
-                <Caption>{t("organizations.members.allCompetitions")}</Caption>
-              ) : member.access.kind === "none" ? (
-                <Caption>{t("organizations.members.noCompetitions")}</Caption>
-              ) : (
-                <>
-                  {member.access.kind === "inherited-with-restriction" ? (
-                    <Caption>{t("organizations.members.restrictedAccess")}</Caption>
-                  ) : null}
-                  {member.access.competitions.length === 0 ? (
-                    <Caption>{t("organizations.members.noVisibleCompetitions")}</Caption>
-                  ) : null}
-                  <ul {...applyStyles(styles.accessList)}>
-                    {member.access.competitions.map((competition) => (
-                      <li key={competition.id} {...applyStyles(styles.copy)}>
-                        <span {...applyStyles(styles.name)}>{competition.name}</span>
-                        <Caption>
-                          {competition.read === "denied"
-                            ? t("organizations.members.accessDenied")
-                            : competition.role === null
-                              ? t("organizations.members.authorizedAccess")
-                              : competition.role === "vice_captain"
-                                ? t("roster.role.vice_captain")
-                                : t(`shell.workspace.role.${competition.role}`)}
-                        </Caption>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          </div>
+          t("organizations.members.dateUnavailable")
         )}
-      </CardContent>
-    </Card>
+      </Caption>
+      {manage?.roles && editing ? (
+        <OrganizationMemberRoleEditor
+          actorId={member.id}
+          organizationId={manage.organizationId}
+          role={member.role}
+        />
+      ) : null}
+      <div {...applyStyles(layout.columns, manage?.grants && layout.split)}>
+        <div {...applyStyles(styles.copy, layout.column)}>
+          <SectionTitle as="h3">{t("organizations.members.competitionAccess")}</SectionTitle>
+          {member.access.kind === "inherited" ? (
+            <Caption>{t("organizations.members.allCompetitions")}</Caption>
+          ) : member.access.kind === "none" ? (
+            <Caption>{t("organizations.members.noCompetitions")}</Caption>
+          ) : (
+            <>
+              {member.access.kind === "inherited-with-restriction" ? (
+                <Caption>{t("organizations.members.restrictedAccess")}</Caption>
+              ) : null}
+              {member.access.competitions.length === 0 ? (
+                <Caption>{t("organizations.members.noVisibleCompetitions")}</Caption>
+              ) : null}
+              <ul {...applyStyles(styles.accessList)}>
+                {member.access.competitions.map((competition) => (
+                  <li key={competition.id} {...applyStyles(layout.row)}>
+                    <span {...applyStyles(styles.name, layout.meta)}>
+                      <TrophyIcon aria-hidden size={16} />
+                      {competition.name}
+                    </span>
+                    <Caption>
+                      {competition.read === "denied"
+                        ? t("organizations.members.accessDenied")
+                        : competition.role === null
+                          ? t("organizations.members.authorizedAccess")
+                          : competition.role === "vice_captain"
+                            ? t("roster.role.vice_captain")
+                            : t(`shell.workspace.role.${competition.role}`)}
+                    </Caption>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+
+        {manage?.grants ? (
+          <div {...applyStyles(layout.column)}>
+            <OrganizationMemberGrants actorId={member.id} organizationId={manage.organizationId} />
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }

@@ -132,6 +132,7 @@ export function createBillingModule(
           })
         : null,
     playerDeps: {
+      payments: store,
       subscriptions,
       audit,
       clock: deps.clock,

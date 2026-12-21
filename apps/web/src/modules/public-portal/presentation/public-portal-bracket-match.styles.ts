@@ -68,11 +68,9 @@ export const matchStyles = stylex.create({
   crest: {
     width: { default: "2rem", [media.sm]: "2.375rem", [media.md]: "2.75rem" },
     height: { default: "2rem", [media.sm]: "2.375rem", [media.md]: "2.75rem" },
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
   },
   unknownCrest: {
+    borderWidth: 1,
     display: "grid",
     placeItems: "center",
     borderRadius: "var(--corner-full)",
@@ -80,10 +78,6 @@ export const matchStyles = stylex.create({
     borderColor: colors.textTertiary,
     color: colors.mutedForeground,
     fontSize: "var(--text-lg)",
-  },
-  initials: {
-    fontWeight: "var(--font-weight-semibold)",
-    fontSize: "var(--typo-caption-size)",
   },
   sideLabel: {
     minWidth: 0,

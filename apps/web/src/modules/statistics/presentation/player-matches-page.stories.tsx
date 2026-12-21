@@ -1,5 +1,9 @@
 import { getScrollRestorationKey } from "@/shared/presentation/scroll-restoration.ts";
-import { PlayerMatchesContext } from "./player-matches-context.ts";
+import {
+  PlayerMatchesContext,
+  PlayerMatchWindowContext,
+  useMatchWindow,
+} from "./player-matches-context.ts";
 import {
   normalizePlayerMatchesSearch,
   playerMatchesSearchSchema,
@@ -11,6 +15,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   defaultParseSearch,
+  useSearch,
   RouterProvider,
   createMemoryHistory,
   createRootRoute,
@@ -54,6 +59,7 @@ const styles = stylex.create({
 const STORY_CLUB_ID = "10754";
 
 const SCENARIO_IDS = [
+  "paginated",
   "ready",
   "loading",
   "needsClub",
@@ -73,6 +79,14 @@ type StoryArgs = {
 
 function scenarioState(id: ScenarioId): PlayerMatchesStoryState {
   switch (id) {
+    case "paginated":
+      return {
+        recent: recentMatchesReadyFixture(
+          Array.from({ length: 14 }, (_, i) =>
+            recentProviderMatchFixture({ id: "provider-" + i, externalMatchId: "match-" + i }),
+          ),
+        ),
+      };
     case "ready":
     case "allMatches":
       return { recent: recentMatchesReadyFixture() };
@@ -135,7 +149,17 @@ function PlayerMatchesStoryShell({
 
   const router = useMemo(() => {
     const rootRoute = createRootRoute({
-      component: Outlet,
+      component: function MatchesLayout() {
+        const { from, to, view, sort } = normalizePlayerMatchesSearch(
+          playerMatchesSearchSchema.parse(useSearch({ strict: false })),
+        );
+        const matchWindow = useMatchWindow(JSON.stringify([STORY_CLUB_ID, from, to, view, sort]));
+        return (
+          <PlayerMatchWindowContext value={matchWindow}>
+            <Outlet />
+          </PlayerMatchWindowContext>
+        );
+      },
     });
     const matchesRoute = createRoute({
       getParentRoute: () => rootRoute,
@@ -292,6 +316,10 @@ export const EmptyPeriod: Story = {
   },
 };
 
+export const Paginated: Story = {
+  name: "Cargar más partidos",
+  render: () => <PlayerMatchesStoryShell scenario="paginated" view="all" />,
+};
 export const Ready: Story = {
   name: "Ready",
   args: { scenario: "ready", view: "all" },
@@ -308,7 +336,7 @@ export const Ready: Story = {
     await expect(canvas.getByText("Hoy")).toBeVisible();
     await expect(canvas.getByText("Ayer")).toBeVisible();
     await expect(canvas.getAllByText("Fera Enjaulada")[0]).toBeVisible();
-    await expect(canvas.getByText("davos282 MVP")).toBeVisible();
+    await expect(canvas.getByTitle("davos282 MVP")).toBeVisible();
     await expect(canvas.getByText("Hat-trick")).toBeVisible();
     await expect(canvasElement.querySelector("[data-match-status='finalized']")).toHaveTextContent(
       "Finalizado",
@@ -404,8 +432,10 @@ export const Loading: Story = {
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Cargando tus partidos…")).toBeVisible();
-    await expect(canvas.queryByText("Cargando partidos oficiales…")).toBeNull();
+    await expect(
+      await canvas.findByRole("status", { name: "Cargando tus partidos…" }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("status", { name: "Cargando partidos oficiales…" })).toBeNull();
   },
 };
 
@@ -415,9 +445,7 @@ export const NeedsClub: Story = {
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText("Asocia un club para ver partidos recientes"),
-    ).toBeVisible();
+    await expect(await canvas.findByText("Asocia tu club de EA")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Añadir club" })).toBeVisible();
     await expect(canvas.queryByText("Aún no hay partidos oficiales")).toBeNull();
   },

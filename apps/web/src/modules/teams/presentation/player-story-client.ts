@@ -38,6 +38,7 @@ export type PlayerStoryState = {
   readonly updateGameAccountErrorCode?: string;
   readonly setActiveTeam: PlayerStoryMutationState;
   readonly acceptRosterInvitation: PlayerStoryMutationState;
+  readonly acceptRosterInvitationErrorCode?: string;
   readonly respondToRosterInvitation: PlayerStoryMutationState;
 };
 
@@ -242,16 +243,20 @@ export const teamsBrowserClient = {
   acceptRosterInvitation(
     input: AcceptRosterInvitationRequest,
   ): Promise<AcceptRosterInvitationResponse> {
-    return resolveMutation(state.acceptRosterInvitation, () => ({
-      id: `membership-${input.token}`,
-      organizationId: "org-liga-nocturna",
-      competitionId: "copa-invierno",
-      teamId: "team-fera",
-      playerProfileId: "profile-story",
-      gameAccountId: null,
-      role: "player" as const,
-      createdAt: "2026-08-14T22:00:00.000Z",
-    }));
+    return resolveMutation(
+      state.acceptRosterInvitation,
+      () => ({
+        id: `membership-${input.token}`,
+        organizationId: "org-liga-nocturna",
+        competitionId: "copa-invierno",
+        teamId: "team-fera",
+        playerProfileId: "profile-story",
+        gameAccountId: null,
+        role: "player" as const,
+        createdAt: "2026-08-14T22:00:00.000Z",
+      }),
+      state.acceptRosterInvitationErrorCode,
+    );
   },
 
   listMyRosterInvitations(): Promise<ListMyRosterInvitationsResponse> {

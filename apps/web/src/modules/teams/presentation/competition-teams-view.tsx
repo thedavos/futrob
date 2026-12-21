@@ -13,21 +13,19 @@ import {
   AlertDescription,
   AlertTitle,
   applyStyles,
-  Card,
-  PageHeader,
-  PageHeaderDescription,
+  Button,
+  Caption,
   PageHeaderTitle,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
-import { LockIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, LockIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   SupportErrorAlert,
   type SupportError,
 } from "@/shared/presentation/support-error-alert.tsx";
-import { CompetitionTeamsKpis } from "./competition-teams-kpis.tsx";
+
 import {
   summarizeCompetitionTeams,
   type CompetitionTeamsFilter,
@@ -37,6 +35,7 @@ import { TeamList } from "./competition-teams-view-list.tsx";
 
 const styles = stylex.create({
   main: {
+    containerType: "inline-size",
     display: "flex",
     width: "100%",
     minWidth: 0,
@@ -45,33 +44,23 @@ const styles = stylex.create({
     color: colors.foreground,
   },
   header: {
-    marginBottom: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+    flexWrap: "wrap",
   },
+  players: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.375rem",
+    color: colors.mutedForeground,
+  },
+  icon: { color: colors.primary },
+  back: { alignSelf: "flex-start", color: colors.primary },
   alerts: {
     display: "grid",
     gap: "0.75rem",
-  },
-  lock: {
-    display: "flex",
-    height: 24,
-    width: 16,
-    flexShrink: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    color: colors.warning,
-  },
-  lockIcon: {
-    width: "1rem",
-    height: "1rem",
-  },
-  alertTitle: {
-    fontSize: "1rem",
-    fontWeight: 400,
-    lineHeight: "1.5rem",
-  },
-  alertDescription: {
-    fontSize: "0.875rem",
-    fontWeight: 400,
   },
   content: {
     display: "flex",
@@ -80,55 +69,7 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: "1rem",
   },
-  split: {
-    display: "grid",
-    minWidth: 0,
-    gap: "1rem",
-    alignItems: "start",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.md]: "20rem minmax(0, 1fr)",
-      [media.lg]: "22rem minmax(0, 1fr)",
-    },
-  },
-  panelVisible: {
-    display: "flex",
-    flexDirection: "column",
-    minWidth: 0,
-    overflow: "hidden",
-  },
-  panelHiddenOnMobile: {
-    display: {
-      default: "none",
-      [media.md]: "flex",
-    },
-    flexDirection: "column",
-    minWidth: 0,
-    overflow: "hidden",
-  },
-  // Desktop: the detail stays in view while the list scrolls inside the shell's <main>
-  // (command bar 3.5rem + 1.5rem block padding on each side).
-  detailPanel: {
-    flexDirection: "column",
-    minWidth: 0,
-    position: { default: null, [media.md]: "sticky" },
-    top: { default: null, [media.md]: 0 },
-    alignSelf: { default: null, [media.md]: "start" },
-    maxHeight: { default: null, [media.md]: "calc(100svh - 6.5rem)" },
-    overflowX: "hidden",
-    overflowY: { default: "hidden", [media.md]: "auto" },
-  },
-  detailPanelVisible: {
-    display: "flex",
-  },
-  detailPanelHiddenOnMobile: {
-    display: { default: "none", [media.md]: "flex" },
-  },
 });
-
-const alertTitle = applyStyles(styles.alertTitle);
-const alertDescription = applyStyles(styles.alertDescription);
-const lockIcon = applyStyles(styles.lockIcon);
 
 export type TeamConsoleCapabilities = {
   readonly manageRoster: boolean;
@@ -146,6 +87,8 @@ export type CompetitionTeamsViewProps = {
   readonly loadingList?: boolean;
   readonly loadingDetail?: boolean;
   readonly hasMoreTeams?: boolean;
+  readonly hasLoadedMoreTeams?: boolean;
+  readonly loadMoreFailed?: boolean;
   readonly loadingMoreTeams?: boolean;
   readonly busy?: boolean;
   readonly error?: SupportError | null;
@@ -174,79 +117,85 @@ export function CompetitionTeamsView(props: CompetitionTeamsViewProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CompetitionTeamsFilter>("all");
   const summary = summarizeCompetitionTeams(props.items);
-  const showDetailMobile = props.selectedTeamId !== null && props.selectedTeamId !== "";
-  const showKpis = Boolean(props.loadingList) || props.items.length > 0;
-  const loadingDetail = Boolean(props.selectedTeamId) && Boolean(props.loadingDetail);
-  const loadingStatus = props.loadingList
-    ? t("competition.teams.list.loading")
-    : loadingDetail
+  const selected = Boolean(props.selectedTeamId);
+  const loadingStatus = selected
+    ? props.loadingDetail
       ? t("competition.teams.detail.loading")
+      : ""
+    : props.loadingList
+      ? t("competition.teams.list.loading")
       : "";
-
+  const showCounts = !props.loadingList && summary.loaded > 0;
+  const back = applyStyles(styles.back);
   return (
     <main {...applyStyles(styles.main)}>
+      <header {...applyStyles(styles.header)}>
+        <div>
+          <PageHeaderTitle>{t("competition.teams.title")}</PageHeaderTitle>
+          {showCounts ? (
+            <Caption as="p">
+              {summary.approved === 1
+                ? t("competition.teams.registeredOne")
+                : t("competition.teams.registered", { count: summary.approved })}
+            </Caption>
+          ) : null}
+        </div>
+        {showCounts ? (
+          <Caption className={styles.players}>
+            <UsersThreeIcon aria-hidden="true" size={16} {...applyStyles(styles.icon)} />
+            {summary.players === 1
+              ? t("competition.teams.playerOne")
+              : t("competition.teams.players", { count: summary.players })}
+          </Caption>
+        ) : null}
+      </header>
       <LoadingStatus message={loadingStatus} />
-      <PageHeader className={styles.header}>
-        <PageHeaderTitle>{t("competition.teams.title")}</PageHeaderTitle>
-        <PageHeaderDescription>{t("competition.teams.description")}</PageHeaderDescription>
-      </PageHeader>
+      {props.hasMoreTeams ? (
+        <Caption>{t("competition.teams.kpi.partialScope", { count: summary.loaded })}</Caption>
+      ) : null}
 
       {props.error || props.capabilities.unavailable ? (
         <div {...applyStyles(styles.alerts)}>
           {props.error ? <SupportErrorAlert error={props.error} /> : null}
           {props.capabilities.unavailable ? (
-            <Alert variant="warning">
-              <span aria-hidden="true" {...applyStyles(styles.lock)}>
-                <LockIcon className={lockIcon.className} style={lockIcon.style} />
-              </span>
-              <AlertTitle className={alertTitle.className} style={alertTitle.style}>
-                {t("competition.teams.permissions.title")}
-              </AlertTitle>
-              <AlertDescription
-                className={alertDescription.className}
-                style={alertDescription.style}
-              >
-                {t("competition.teams.permissions.description")}
-              </AlertDescription>
+            <Alert variant="warning" icon={LockIcon}>
+              <AlertTitle>{t("competition.teams.permissions.title")}</AlertTitle>
+              <AlertDescription>{t("competition.teams.permissions.description")}</AlertDescription>
             </Alert>
           ) : null}
         </div>
       ) : null}
 
-      <div aria-busy={props.loadingList || undefined} {...applyStyles(styles.content)}>
-        {showKpis ? (
-          <CompetitionTeamsKpis
-            loading={props.loadingList}
-            partial={props.hasMoreTeams}
+      <div {...applyStyles(styles.content)}>
+        {selected ? (
+          <>
+            <Button
+              className={back.className}
+              style={back.style}
+              dense
+              variant="ghost"
+              onClick={() => props.onSelectTeam(null)}
+            >
+              <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
+              {t("competition.teams.detail.back")}
+            </Button>
+            <TeamDetail key={props.selectedTeamId} {...props} />
+          </>
+        ) : props.error && !props.items.length && !props.loadingList ? null : (
+          <TeamList
+            {...props}
+            filter={filter}
+            onFilterChange={setFilter}
+            onQueryChange={setQuery}
+            query={query}
             summary={summary}
           />
-        ) : null}
-
-        <div data-selected={showDetailMobile ? "true" : undefined} {...applyStyles(styles.split)}>
-          <Card className={showDetailMobile ? styles.panelHiddenOnMobile : styles.panelVisible}>
-            <TeamList
-              {...props}
-              filter={filter}
-              onFilterChange={setFilter}
-              onQueryChange={setQuery}
-              query={query}
-              summary={summary}
-            />
-          </Card>
-          <Card
-            className={[
-              styles.detailPanel,
-              showDetailMobile ? styles.detailPanelVisible : styles.detailPanelHiddenOnMobile,
-            ]}
-          >
-            <TeamDetail {...props} />
-          </Card>
-        </div>
+        )}
       </div>
     </main>
   );
 }
 
-export { EntryBadge, entryStatusLabel } from "./competition-teams-view-entry.tsx";
+export { EntryBadge } from "./competition-teams-view-entry.tsx";
 export { TeamDetail } from "./competition-teams-view-detail.tsx";
 export { TeamList } from "./competition-teams-view-list.tsx";

@@ -1,3 +1,4 @@
+import { ClubAssociationFeedback } from "./club-association-feedback.tsx";
 import { useMemo, type ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -112,7 +113,9 @@ export function PlayerStoryShell({
       <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
         {liveRegion ? <LiveStatusRegion /> : null}
         <div {...applyProps(undefined, undefined, styles.frame)}>
-          <RouterProvider router={router} />
+          <ClubAssociationFeedback>
+            <RouterProvider router={router} />
+          </ClubAssociationFeedback>
         </div>
       </I18nProvider>
     </QueryClientProvider>

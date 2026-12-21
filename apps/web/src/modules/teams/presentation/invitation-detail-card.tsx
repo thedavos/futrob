@@ -1,291 +1,324 @@
 "use client";
 
+import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Alert,
-  AlertDescription,
+  AdaptiveDialog,
+  AdaptiveDialogBody,
+  AdaptiveDialogContent,
+  AdaptiveDialogDescription,
+  AdaptiveDialogFooter,
+  AdaptiveDialogHeader,
+  AdaptiveDialogTitle,
   applyStyles,
-  Badge,
   Button,
-  Card,
-  Eyebrow,
-  Separator,
   typography,
-  type Icon,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { media } from "@futrob/ui/styles/media.stylex";
-import {
-  CalendarBlankIcon,
-  ChatCircleTextIcon,
-  EnvelopeSimpleIcon,
-  IdentificationBadgeIcon,
-  InfoIcon,
-  UserIcon,
-} from "@phosphor-icons/react";
+import { CheckIcon, CaretRightIcon } from "@phosphor-icons/react";
+import stadium from "@/assets/landing-stadium.webp";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { statusBadgeFor, type InvitationInboxViewItem } from "./invitation-inbox-model.ts";
+import { InvitationExpiry } from "@/shared/presentation/invitation-section.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
+import type { InvitationInboxViewItem } from "./invitation-inbox-model.ts";
 
+const wide = "@container (min-width: 40rem)";
 const styles = stylex.create({
-  card: {
-    display: "flex",
-    flexDirection: "column",
-    minWidth: 0,
-  },
-  body: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1.5rem",
-    padding: "1.5rem",
-    flexGrow: 1,
-  },
-  banner: {
-    display: "flex",
-    alignItems: "center",
-    gap: "1rem",
-    borderRadius: "var(--corner-lg)",
-    backgroundColor: colors.muted,
-    padding: "1rem",
-  },
-  bannerCopy: {
-    display: "flex",
-    minWidth: 0,
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: "0.25rem",
-  },
-  bannerCrest: {
-    width: "3rem",
-    height: "3rem",
-  },
-  bannerClub: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    maxWidth: "100%",
-    fontWeight: 700,
-    fontSize: "1.125rem",
-    lineHeight: "1.75rem",
-  },
-  facts: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "1fr",
-      [media.sm]: "1fr auto 1fr",
-    },
-    columnGap: "1.5rem",
-    rowGap: "1rem",
-    alignItems: "stretch",
-  },
-  factsSeparator: {
-    display: {
-      default: "none",
-      [media.sm]: "block",
-    },
-  },
-  factColumn: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-    minWidth: 0,
-  },
-  fact: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    columnGap: "0.75rem",
-    alignItems: "flex-start",
-  },
-  factIcon: {
-    display: "flex",
-    marginTop: "0.125rem",
-    color: colors.mutedForeground,
-  },
-  factCopy: {
-    display: "grid",
-    gap: "0.25rem",
-    minWidth: 0,
-  },
-  factLabel: {
-    color: colors.mutedForeground,
-  },
-  factValue: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontWeight: 500,
-  },
-  messageBlock: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    columnGap: "0.75rem",
-    alignItems: "flex-start",
-    borderRadius: "var(--corner-lg)",
+  hero: {
+    position: "relative",
+    isolation: "isolate",
+    backgroundColor: colors.sidebar,
     borderWidth: 1,
     borderStyle: "solid",
-    borderColor: colors.borderSubtle,
-    padding: "1rem",
-  },
-  messageCopy: {
+    borderColor: colors.border,
+    borderRadius: "var(--corner-2xl)",
+    overflow: "hidden",
     display: "grid",
-    gap: "0.375rem",
-    minWidth: 0,
+    gap: "1rem",
+    padding: { default: "1rem", [wide]: "1.625rem" },
+    overflowWrap: "anywhere",
   },
-  messageQuote: {
-    margin: 0,
-    color: colors.mutedForeground,
+  photo: {
+    position: "absolute",
+    zIndex: -1,
+    inset: 0,
+    height: "100%",
+    width: "100%",
+    objectFit: "cover",
+    objectPosition: "center 46%",
+    maskImage: {
+      default: "linear-gradient(95deg,transparent,rgba(0,0,0,.36))",
+      [wide]: "linear-gradient(90deg,transparent 5%,rgba(0,0,0,.15) 38%,rgba(0,0,0,.8) 70%,black)",
+    },
   },
-  note: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    columnGap: "0.75rem",
-    alignItems: "flex-start",
-    color: colors.mutedForeground,
-  },
-  noteIcon: {
+  meta: {
     display: "flex",
-    marginTop: "0.125rem",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: "0.75rem",
+    color: colors.mutedForeground,
+  },
+  club: {
+    display: "flex",
+    alignItems: "center",
+    gap: { default: "0.75rem", [wide]: "1rem" },
+    maxWidth: { default: "100%", [wide]: "52%" },
+  },
+  crest: {
+    height: { default: "3.25rem", [wide]: "4rem" },
+    width: { default: "3.25rem", [wide]: "4rem" },
+  },
+  name: {
+    marginBottom: "0.25rem",
+    fontSize: { default: "var(--text-xl)", [wide]: "var(--text-2xl)" },
+  },
+  message: {
+    margin: 0,
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 3,
+    overflow: "hidden",
+    maxWidth: { default: "100%", [wide]: "min(52%, 56ch)" },
   },
   actions: {
     display: "flex",
+    alignItems: "center",
     flexWrap: "wrap",
-    gap: "0.75rem",
-    marginTop: "auto",
+    columnGap: "0.5rem",
+    rowGap: "0.25rem",
+    marginTop: "0.375rem",
   },
+  choice: {
+    paddingLeft: { default: "0.5rem", "@container (min-width: 19rem)": "1rem" },
+    paddingRight: { default: "0.5rem", "@container (min-width: 19rem)": "1rem" },
+  },
+  check: { display: { default: "none", "@container (min-width: 19rem)": "block" } },
+  details: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "0.375rem",
+    minHeight: "var(--control-height-touch)",
+    color: colors.foreground,
+    cursor: "pointer",
+    paddingInline: { default: 0, [wide]: "0.75rem" },
+    textDecorationLine: { default: "none", ":hover": "underline" },
+  },
+  facts: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,9rem),1fr))",
+    gap: "1rem",
+    margin: 0,
+    overflowWrap: "anywhere",
+  },
+  muted: { color: colors.mutedForeground },
+  value: { margin: 0, marginTop: "0.25rem" },
+  quote: { margin: 0, marginTop: "1rem", overflowWrap: "anywhere", whiteSpace: "pre-wrap" },
+  dialogTitle: { overflowWrap: "anywhere" },
+  status: { marginBottom: "1rem" },
 });
 
-export function InvitationDetailCard({
-  item,
-  showActions,
+type Action = "accept" | "decline";
+export type InvitationSelection = { readonly id: string; readonly view: "details" | Action };
+type InvitationResponse = {
+  readonly busy: boolean;
+  readonly respond: (id: string, action: Action) => void;
+};
+
+function ResponseActions({
   busy,
-  respondFailed,
-  onAccept,
-  onDecline,
-}: Readonly<{
-  item: InvitationInboxViewItem;
-  showActions: boolean;
-  busy: boolean;
-  respondFailed: boolean;
-  onAccept: (invitationId: string) => void;
-  onDecline: (invitationId: string) => void;
-}>) {
+  onChoose,
+  featured = false,
+}: {
+  readonly busy: boolean;
+  readonly featured?: boolean;
+  readonly onChoose: (action: Action) => void;
+}) {
   const { t } = useI18n();
-  const badge = statusBadgeFor(item.displayStatus, t);
-  const actionable = showActions && item.displayStatus === "pending";
   return (
-    <Card
-      {...applyStyles(styles.card)}
-      aria-label={t("player.invitations.detail.ariaLabel", { club: item.clubName })}
-    >
-      <div {...applyStyles(styles.body)}>
-        <div {...applyStyles(styles.banner)}>
-          <ClubCrestAvatar
-            className={bannerCrest.className}
-            imageUrl={item.crestUrl}
-            name={item.clubName}
-            style={bannerCrest.style}
-          />
-          <div {...applyStyles(styles.bannerCopy)}>
-            <Eyebrow>{t("player.invitations.detail.eyebrow")}</Eyebrow>
-            <span {...applyStyles(styles.bannerClub)}>{item.clubName}</span>
-            <Badge variant={badge.variant}>{badge.label}</Badge>
-          </div>
-        </div>
-
-        <div {...applyStyles(styles.facts)}>
-          <div {...applyStyles(styles.factColumn)}>
-            <InvitationFact
-              icon={UserIcon}
-              label={t("player.invitations.detail.invitedBy")}
-              value={item.invitedByName}
-            />
-            <InvitationFact
-              icon={EnvelopeSimpleIcon}
-              label={t("player.invitations.detail.recipient")}
-              value={item.recipientLabel}
-            />
-          </div>
-          <Separator orientation="vertical" {...applyStyles(styles.factsSeparator)} />
-          <div {...applyStyles(styles.factColumn)}>
-            <InvitationFact
-              icon={IdentificationBadgeIcon}
-              label={t("player.invitations.detail.offeredRole")}
-              value={item.offeredRoleLabel}
-            />
-            <InvitationFact
-              icon={CalendarBlankIcon}
-              label={t("player.invitations.detail.expiresAt")}
-              value={item.expiresLabel}
-            />
-          </div>
-        </div>
-
-        {item.message === null ? null : (
-          <div {...applyStyles(styles.messageBlock)}>
-            <span aria-hidden="true" {...applyStyles(styles.factIcon)}>
-              <ChatCircleTextIcon size={20} />
-            </span>
-            <div {...applyStyles(styles.messageCopy)}>
-              <span {...applyStyles(typography.label)}>
-                {t("player.invitations.detail.captainMessage")}
-              </span>
-              <blockquote {...applyStyles(typography.body, styles.messageQuote)}>
-                “{item.message}”
-              </blockquote>
-            </div>
-          </div>
-        )}
-
-        {actionable ? (
-          <p {...applyStyles(typography.caption, styles.note)}>
-            <span aria-hidden="true" {...applyStyles(styles.noteIcon)}>
-              <InfoIcon size={16} />
-            </span>
-            <span>{t("player.invitations.detail.acceptNote", { club: item.clubName })}</span>
-          </p>
-        ) : null}
-
-        {respondFailed ? (
-          <Alert variant="destructive">
-            <AlertDescription>{t("player.invitations.detail.respondError")}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        {actionable ? (
-          <div {...applyStyles(styles.actions)}>
-            <Button disabled={busy} onClick={() => onAccept(item.invitationId)}>
-              {t("player.invitations.detail.acceptAction")}
-            </Button>
-            <Button disabled={busy} onClick={() => onDecline(item.invitationId)} variant="outline">
-              {t("player.invitations.detail.declineAction")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-    </Card>
+    <>
+      <Button
+        dense={!featured}
+        aria-haspopup={featured ? "dialog" : undefined}
+        className={featured ? styles.choice : undefined}
+        disabled={busy}
+        onClick={() => onChoose("accept")}
+      >
+        <CheckIcon aria-hidden size={16} {...applyStyles(featured && styles.check)} />
+        {t("player.invitations.detail.acceptAction")}
+      </Button>
+      <Button
+        dense={!featured}
+        disabled={busy}
+        aria-haspopup={featured ? "dialog" : undefined}
+        className={featured ? styles.choice : undefined}
+        onClick={() => onChoose("decline")}
+        aria-label={t("player.invitations.detail.declineAction")}
+        variant="outline"
+      >
+        {t("player.invitations.decline")}
+      </Button>
+    </>
   );
 }
 
-const bannerCrest = applyStyles(styles.bannerCrest);
-
-function InvitationFact({
-  icon: FactIcon,
-  label,
-  value,
-}: Readonly<{
-  icon: Icon;
-  label: string;
-  value: string;
-}>) {
+export function FeaturedInvitation({
+  item,
+  now,
+  busy,
+  onOpen,
+}: {
+  readonly item: InvitationInboxViewItem;
+  readonly now: Date;
+  readonly busy: boolean;
+  readonly onOpen: (selection: InvitationSelection) => void;
+}) {
+  const { locale, t } = useI18n();
+  const open = (view: InvitationSelection["view"]) => onOpen({ id: item.invitationId, view });
   return (
-    <div {...applyStyles(styles.fact)}>
-      <span aria-hidden="true" {...applyStyles(styles.factIcon)}>
-        <FactIcon size={20} />
-      </span>
-      <span {...applyStyles(styles.factCopy)}>
-        <span {...applyStyles(typography.label, styles.factLabel)}>{label}</span>
-        <span {...applyStyles(typography.body, styles.factValue)}>{value}</span>
-      </span>
-    </div>
+    <section
+      aria-label={t("player.invitations.detail.ariaLabel", { club: item.clubName })}
+      {...applyStyles(styles.hero)}
+    >
+      <img alt="" data-outline="none" src={stadium} {...applyStyles(styles.photo)} />
+      <div {...applyStyles(typography.caption, styles.meta)}>
+        <InvitationExpiry expiresAt={item.expiresAt} now={now} />
+        {item.receivedLabel}
+      </div>
+      <div {...applyStyles(styles.club)}>
+        <ClubCrestAvatar className={styles.crest} imageUrl={item.crestUrl} name={item.clubName} />
+        <div>
+          <h2 {...applyStyles(typography.heading, styles.name)}>{item.clubName}</h2>
+          <p {...applyStyles(typography.body)}>
+            {t("player.invitations.offer", {
+              name: item.invitedByName,
+              role: item.offeredRoleLabel.toLocaleLowerCase(locale),
+            })}
+          </p>
+        </div>
+      </div>
+      {item.message ? (
+        <blockquote {...applyStyles(typography.body, styles.message)}>«{item.message}»</blockquote>
+      ) : null}
+      <div {...applyStyles(styles.actions)}>
+        <ResponseActions featured busy={busy} onChoose={open} />
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          {...applyStyles(typography.label, styles.details)}
+          onClick={() => open("details")}
+        >
+          {t("player.invitations.open")}
+          <CaretRightIcon aria-hidden size={16} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function InvitationDetailDialog({
+  item,
+  initialView,
+  onClose,
+  response,
+}: {
+  readonly item: InvitationInboxViewItem;
+  readonly initialView: InvitationSelection["view"];
+  readonly onClose: () => void;
+  readonly response: InvitationResponse;
+}) {
+  const { t } = useI18n();
+  const [view, setView] = useState(initialView);
+  const pending = item.displayStatus === "pending";
+  const club = item.clubName;
+  const details = view === "details" || !pending;
+  const facts = [
+    [
+      t("player.invitations.detail.invitedBy"),
+      [item.invitedByName, item.invitedByRoleLabel].filter(Boolean).join(" · "),
+    ],
+    [t("player.invitations.detail.recipient"), item.recipientLabel],
+    [t("player.invitations.detail.offeredRole"), item.offeredRoleLabel],
+    [t("player.invitations.detail.expiresAt"), item.expiresLabel],
+  ];
+  return (
+    <AdaptiveDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <AdaptiveDialogContent closeLabel={t("common.close")}>
+        <AdaptiveDialogHeader>
+          <AdaptiveDialogTitle className={styles.dialogTitle}>
+            {details
+              ? t("player.invitations.detail.ariaLabel", { club })
+              : view === "accept"
+                ? t("player.invitations.confirmAccept", { club })
+                : t("player.invitations.confirmDecline", { club })}
+          </AdaptiveDialogTitle>
+          <AdaptiveDialogDescription>
+            {details
+              ? item.receivedLabel
+              : view === "accept"
+                ? t("player.invitations.detail.acceptNote", { club })
+                : t("player.invitations.declineNote")}
+          </AdaptiveDialogDescription>
+        </AdaptiveDialogHeader>
+        {details ? (
+          <AdaptiveDialogBody>
+            <StatusBadge
+              className={styles.status}
+              domain="invitation"
+              status={item.displayStatus}
+            />
+            <dl {...applyStyles(styles.facts)}>
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt {...applyStyles(typography.caption, styles.muted)}>{label}</dt>
+                  <dd {...applyStyles(typography.body, styles.value)}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {item.message ? (
+              <div {...applyStyles(styles.quote)}>
+                <p {...applyStyles(typography.label)}>
+                  {t("player.invitations.detail.captainMessage")}
+                </p>
+                <blockquote {...applyStyles(typography.body, styles.value)}>
+                  {item.message}
+                </blockquote>
+              </div>
+            ) : null}
+          </AdaptiveDialogBody>
+        ) : null}
+        {pending ? (
+          <AdaptiveDialogFooter>
+            {view === "details" ? (
+              <ResponseActions busy={response.busy} onChoose={setView} />
+            ) : (
+              <>
+                <Button dense variant="outline" onClick={onClose}>
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  dense
+                  variant={view === "accept" ? "default" : "destructive"}
+                  disabled={response.busy}
+                  onClick={() => {
+                    response.respond(item.invitationId, view);
+                    onClose();
+                  }}
+                >
+                  {view === "accept"
+                    ? t("player.invitations.detail.acceptAction")
+                    : t("player.invitations.detail.declineAction")}
+                </Button>
+              </>
+            )}
+          </AdaptiveDialogFooter>
+        ) : null}
+      </AdaptiveDialogContent>
+    </AdaptiveDialog>
   );
 }

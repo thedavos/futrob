@@ -67,7 +67,9 @@ export function EvidencePanel({
           >
             <div {...applyStyles(styles.evidenceHead)}>
               <Caption as="span">{t(`teamPerformance.metric.${metric}`)}</Caption>
-              <Caption as="span">{t("teamPerformance.weight", { weight })}</Caption>
+              <Caption as="span" className={styles.evidenceWeight}>
+                {t("teamPerformance.weight", { weight })}
+              </Caption>
             </div>
             <Score as="span" className={styles.evidenceContribution} size="table">
               {contribution === null
@@ -81,6 +83,7 @@ export function EvidencePanel({
                     },
                   )}
             </Score>
+            {value !== null ? <Caption as="span">{decimal.format(value)} / 100</Caption> : null}
             <Caption as="span" className={styles.evidenceRaw}>
               {rawEvidenceCopy(metric, row, decimal, integer, signedDecimal, t)}
             </Caption>

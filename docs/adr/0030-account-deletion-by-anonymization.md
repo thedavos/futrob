@@ -2,6 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-11-10
+- Actualización: 2026-12-15
 - Relacionado: [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) · [ADR-0015](/docs/adr/0015-auth-worker.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
 
@@ -86,13 +87,17 @@ eliminada» y no se devuelve ni correo ni identificador de juego.
 
 ### Bloqueos
 
-Antes de programar, y de nuevo al ejecutar, se comprueban dos bloqueos y se devuelven como
+Antes de programar, y de nuevo al ejecutar, se comprueban tres bloqueos y se devuelven como
 `AccountDeletionBlocked` (`identity.account_deletion_blocked`, HTTP 409) con la lista en
 `details.blockers`:
 
 - Único organizador de una organización con competiciones activas: transferir el rol o
   archivar.
 - Capitán de un equipo en una competición activa: ceder la capitanía.
+- Pedido personal pendiente o suscripción renovable de Player Plus (`player-subscription`).
+  El titular resuelve el pago pendiente o cancela la renovación en Mis estadísticas.
+  Una suscripción activa con baja programada permite el borrado.
+  Billing conserva el historial financiero según la [política de conservación](../payments.md#consentimiento-correo-y-conservación).
 
 Si un bloqueo aparece durante el plazo, el job **pospone** esa cuenta: sigue programada y se
 reintenta en cada ejecución. No se resuelve de forma automática, porque transferir o archivar
@@ -102,8 +107,8 @@ afecta a otras personas.
 
 Al iniciar sesión con una eliminación programada, web y móvil muestran solo la fecha y
 «Cancelar eliminación». Para los demás la cuenta sigue visible sin cambios hasta el
-vencimiento. La restricción vive en los clientes; el API no bloquea otras operaciones del
-actor durante el plazo.
+vencimiento. La restricción general vive en los clientes. La API también rechaza nuevos
+pedidos de Player Plus mientras el borrado siga programado.
 
 ## Consecuencias
 

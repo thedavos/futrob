@@ -1,6 +1,10 @@
 import type { ComponentProps } from "react";
 import type {
+  ProviderHealthResponse,
+  RosterInvitationStatusDto,
   CompetitionDisputeDto,
+  DisputeRow,
+  CompetitionEntryStatusDto,
   CompetitionEncounterStatusDto,
   CompetitionStatusDto,
 } from "@futrob/api-contracts";
@@ -21,6 +25,7 @@ import {
   UserPlusIcon,
   WarningCircleIcon,
   WarningIcon,
+  XCircleIcon,
 } from "@phosphor-icons/react";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 
@@ -147,7 +152,60 @@ export const PLAN_STATUS_BADGE = {
   },
 } as const satisfies Record<PlanStatusKind, StatusBadgeSpec>;
 
+export const ENTRY_STATUS_BADGE = {
+  pending: { variant: "warning", icon: ClockIcon, labelKey: "org.teams.entry.pending" },
+  approved: { variant: "primary", icon: CheckCircleIcon, labelKey: "org.teams.entry.approved" },
+  rejected: { variant: "destructive", icon: XCircleIcon, labelKey: "org.teams.entry.rejected" },
+} as const satisfies Record<CompetitionEntryStatusDto, StatusBadgeSpec>;
+
+export const INVITATION_STATUS_BADGE = {
+  pending: { variant: "warning", icon: ClockIcon, labelKey: "player.invitations.status.pending" },
+  accepted: {
+    variant: "primary",
+    icon: CheckCircleIcon,
+    labelKey: "player.invitations.status.accepted",
+  },
+  declined: {
+    variant: "destructive",
+    icon: XCircleIcon,
+    labelKey: "player.invitations.status.declined",
+  },
+  expired: { variant: "neutral", icon: ClockIcon, labelKey: "player.invitations.status.expired" },
+  revoked: {
+    variant: "outline",
+    icon: ArrowCounterClockwiseIcon,
+    labelKey: "player.invitations.status.revoked",
+  },
+} as const satisfies Record<RosterInvitationStatusDto, StatusBadgeSpec>;
+
+const BILLING_DISPUTE_STATUS = {
+  open: { variant: "warning", icon: ClockIcon, labelKey: "billing.disputes.open" },
+  review: { variant: "info", icon: ScalesIcon, labelKey: "billing.disputes.review" },
+  won: { variant: "primary", icon: CheckCircleIcon, labelKey: "billing.disputes.won" },
+  lost: { variant: "destructive", icon: XCircleIcon, labelKey: "billing.disputes.lost" },
+  closed: { variant: "neutral", icon: ArchiveIcon, labelKey: "billing.disputes.closed" },
+} as const satisfies Record<DisputeRow["status"], StatusBadgeSpec>;
+
+const PROVIDER_HEALTH_STATUS = {
+  healthy: { variant: "primary", icon: CheckCircleIcon, labelKey: "providerHealth.status.healthy" },
+  degraded: {
+    variant: "warning",
+    icon: WarningCircleIcon,
+    labelKey: "providerHealth.status.degraded",
+  },
+  unavailable: {
+    variant: "destructive",
+    icon: XCircleIcon,
+    labelKey: "providerHealth.status.unavailable",
+  },
+  unknown: { variant: "neutral", icon: ClockIcon, labelKey: "providerHealth.status.unknown" },
+} as const satisfies Record<ProviderHealthResponse["status"], StatusBadgeSpec>;
+
 export type StatusBadgeTarget =
+  | { readonly domain: "invitation"; readonly status: RosterInvitationStatusDto }
+  | { readonly domain: "providerHealth"; readonly status: ProviderHealthResponse["status"] }
+  | { readonly domain: "billingDispute"; readonly status: DisputeRow["status"] }
+  | { readonly domain: "entry"; readonly status: CompetitionEntryStatusDto }
   | { readonly domain: "competition"; readonly status: CompetitionStatusDto }
   | { readonly domain: "encounter"; readonly status: CompetitionEncounterStatusDto }
   | { readonly domain: "dispute"; readonly status: CompetitionDisputeStatus }
@@ -158,6 +216,14 @@ export type StatusBadgeDomain = StatusBadgeTarget["domain"];
 
 export function statusBadgeSpec(target: StatusBadgeTarget): StatusBadgeSpec {
   switch (target.domain) {
+    case "providerHealth":
+      return PROVIDER_HEALTH_STATUS[target.status];
+    case "billingDispute":
+      return BILLING_DISPUTE_STATUS[target.status];
+    case "invitation":
+      return INVITATION_STATUS_BADGE[target.status];
+    case "entry":
+      return ENTRY_STATUS_BADGE[target.status];
     case "competition":
       return COMPETITION_STATUS_BADGE[target.status];
     case "encounter":

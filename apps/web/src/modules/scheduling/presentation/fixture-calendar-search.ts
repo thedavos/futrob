@@ -13,6 +13,8 @@ const day = z
 export const fixtureCalendarSearchFields = {
   view: z.enum(["agenda", "month", "rounds"]).optional().catch(undefined),
   team: z.string().min(1).optional().catch(undefined),
+  // The round being read is independent of the optional round filter.
+  focusRound: z.string().min(1).optional().catch(undefined),
   round: z.string().min(1).optional().catch(undefined),
   month: month.optional().catch(undefined),
   day: day.optional().catch(undefined),

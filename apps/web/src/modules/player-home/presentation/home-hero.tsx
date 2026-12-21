@@ -1,8 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Button, Heading, Subtitle, typography } from "@futrob/ui";
-import gamepadUrl from "@/assets/gamepad.svg";
-import clubFinderUrl from "@/assets/club-finder.svg";
 import calendarClockUrl from "@/assets/calendar-clock.svg";
 import trophyUrl from "@/assets/trophy.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -51,21 +49,8 @@ export function HomeHero({
         clubId={clubId}
       />
     );
+  if (slot.kind === "select-club" || slot.kind === "onboarding") return null;
   const options = {
-    onboarding: {
-      image: gamepadUrl,
-      title: t("player.home.hero.onboarding.title"),
-      copy: t("player.home.hero.onboarding.subtitle"),
-      label: t("player.home.cta.linkEa"),
-      link: <Link to="/player/game-accounts" />,
-    },
-    "select-club": {
-      image: clubFinderUrl,
-      title: t("player.home.hero.selectClub.title"),
-      copy: t("player.home.hero.selectClub.subtitle"),
-      label: t("player.home.cta.selectClub"),
-      link: <Link to="/player/ea-clubs" />,
-    },
     "no-competitions": {
       image: trophyUrl,
       title: t("player.home.hero.jump.title"),

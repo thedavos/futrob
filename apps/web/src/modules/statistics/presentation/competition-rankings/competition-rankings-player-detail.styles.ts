@@ -22,19 +22,11 @@ export const styles = stylex.create({
     gap: "0.25rem",
     minWidth: 0,
   },
-  prompt: {
+  asideTitle: {
     display: "flex",
-    flexDirection: "column",
+    justifyContent: "space-between",
     alignItems: "flex-start",
     gap: "0.5rem",
-    color: colors.mutedForeground,
-  },
-  promptIcon: {
-    width: "2rem",
-    height: "2rem",
-  },
-  promptTitle: {
-    color: colors.foreground,
   },
   name: {
     overflowWrap: "anywhere",
@@ -53,9 +45,7 @@ export const styles = stylex.create({
   dialog: {
     maxWidth: "28rem",
   },
-  dialogBody: {
-    marginTop: "1.25rem",
-  },
+
   facts: {
     display: "grid",
     gridTemplateColumns: "repeat(2, minmax(0, 1fr))",

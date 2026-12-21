@@ -27,6 +27,7 @@ export interface OrganizationSubscription extends SubscriptionBase {
 }
 
 export interface ActorSubscription extends SubscriptionBase {
+  readonly paidUntil?: Date | null;
   readonly subject: Extract<SubscriptionSubject, { type: "actor" }>;
   readonly planKey: ActorAddOnKey;
 }

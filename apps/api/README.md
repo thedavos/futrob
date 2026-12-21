@@ -38,6 +38,10 @@ Provider operations (service-authenticated):
 - `POST /internal/game-data/sync-jobs/:jobId/run` — lease and execute one recoverable attempt.
 - `GET /internal/game-data/providers/:providerKey/health` — sanitized snapshot for platform
   administrators. Raw payloads, upstream bodies, queries and external club IDs are never returned.
+  Postgres samples the latest 1,000 calls in the last 24 hours and counts cache outcomes
+  separately across the full period. Each instrumented lookup records one final outcome
+  (hit, miss or stale), even if a miss led to serving a stale response. The web hit rate
+  includes stale responses. Counts begin when the adapter starts recording these events.
 
 The web BFF exposes `POST /api/v1/game-data/sync-jobs` on the `apps/web` host; it is intentionally not
 part of this Railway API's OpenAPI document. It uses the Better Auth session and requires effective

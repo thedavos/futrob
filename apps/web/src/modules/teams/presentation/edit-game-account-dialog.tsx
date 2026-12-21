@@ -8,6 +8,7 @@ import {
   Button,
   ChoiceGroup,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -21,14 +22,18 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import type { GamePlatformDto, PlayerGameAccountDto } from "@futrob/api-contracts";
+import {
+  DEFAULT_GAME_EDITION,
+  type GamePlatformDto,
+  type PlayerGameAccountDto,
+} from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import { FutrobApiError } from "@futrob/sdk";
 import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { useUpdateMyGameAccountMutation } from "./player-queries.ts";
+import { useAddMyGameAccountMutation, useUpdateMyGameAccountMutation } from "./player-queries.ts";
 
 type InvalidField = "identifier" | "platform";
 
@@ -49,7 +54,6 @@ const styles = stylex.create({
     display: "flex",
     flexDirection: "column",
     gap: "1.25rem",
-    marginTop: "1.25rem",
   },
   fieldset: {
     margin: 0,
@@ -75,9 +79,7 @@ const styles = stylex.create({
     lineHeight: "1.25rem",
     color: colors.destructive,
   },
-  footer: {
-    marginTop: "1.5rem",
-  },
+
   spinner: {
     animationName: spin,
     animationDuration: "0.8s",
@@ -86,8 +88,6 @@ const styles = stylex.create({
   },
 });
 
-const content = applyStyles(styles.content);
-const footer = applyStyles(styles.footer);
 const platformGrid = applyStyles(styles.platformGrid);
 const fieldGap = applyStyles(styles.fieldGap);
 
@@ -96,11 +96,12 @@ export function EditGameAccountDialog({
   open,
   onOpenChange,
 }: {
-  readonly account: PlayerGameAccountDto;
+  readonly account: PlayerGameAccountDto | undefined;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useI18n();
+  const addAccount = useAddMyGameAccountMutation();
   const updateAccount = useUpdateMyGameAccountMutation();
   const identifierRef = useRef<HTMLInputElement>(null);
   const identifierId = useId();
@@ -112,8 +113,8 @@ export function EditGameAccountDialog({
     null,
   );
   const [formErrorKey, setFormErrorKey] = useState<ParameterlessMessageKey | null>(null);
-  const [resetKey, setResetKey] = useState(`${account.id}:${open}`);
-  const nextResetKey = `${account.id}:${open}`;
+  const [resetKey, setResetKey] = useState(`${account?.id}:${open}`);
+  const nextResetKey = `${account?.id}:${open}`;
   if (nextResetKey !== resetKey) {
     setResetKey(nextResetKey);
     setDraft(draftFromAccount(account));
@@ -121,7 +122,7 @@ export function EditGameAccountDialog({
     setValidationErrorKey(null);
     setFormErrorKey(null);
   }
-  const pending = updateAccount.isPending;
+  const pending = updateAccount.isPending || addAccount.isPending;
   const validationError = validationErrorKey ? t(validationErrorKey) : null;
 
   function patchDraft(patch: Partial<EditDraft>) {
@@ -147,12 +148,13 @@ export function EditGameAccountDialog({
     }
     setFormErrorKey(null);
     try {
-      await updateAccount.mutateAsync({
-        accountId: account.id,
+      const input = {
         identifier,
         platform: draft.platform,
-        gameEdition: account.gameEdition,
-      });
+        gameEdition: account?.gameEdition ?? DEFAULT_GAME_EDITION,
+      };
+      if (account) await updateAccount.mutateAsync({ ...input, accountId: account.id });
+      else await addAccount.mutateAsync(input);
       onOpenChange(false);
     } catch (caught) {
       if (caught instanceof FutrobApiError) {
@@ -177,70 +179,89 @@ export function EditGameAccountDialog({
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className={content.className} style={content.style}>
+      <DialogContent className={styles.content} closeLabel={t("common.close")}>
         <DialogHeader>
-          <DialogTitle>{t("player.gameData.identifier.editTitle")}</DialogTitle>
-          <DialogDescription>{t("player.gameData.identifier.editDescription")}</DialogDescription>
+          <DialogTitle>
+            {t(
+              account
+                ? "player.gameData.identifier.editTitle"
+                : "player.gameData.identifier.register",
+            )}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              account
+                ? "player.gameData.identifier.editDescription"
+                : "player.gameData.identifier.registerDescription",
+            )}
+          </DialogDescription>
         </DialogHeader>
-        <fieldset disabled={pending} {...applyStyles(styles.form)}>
-          <Field
-            className={fieldGap.className}
-            invalid={invalidField === "identifier"}
-            style={fieldGap.style}
-          >
-            <FieldLabel htmlFor={identifierId}>
-              {t("onboarding.account.identifier.label")}
-            </FieldLabel>
-            <Input
-              aria-describedby={invalidField === "identifier" ? validationErrorId : undefined}
-              aria-invalid={invalidField === "identifier"}
-              autoComplete="off"
-              id={identifierId}
-              maxLength={80}
-              onChange={(event) => patchDraft({ identifier: event.target.value })}
-              placeholder={t("onboarding.account.identifier.placeholder")}
-              ref={identifierRef}
-              value={draft.identifier}
-            />
-            {invalidField === "identifier" ? (
-              <FieldError id={validationErrorId} match>
-                {validationError}
-              </FieldError>
-            ) : null}
-          </Field>
-          <fieldset data-platform-group="" {...applyStyles(styles.fieldset)}>
-            <legend {...applyStyles(typography.label, styles.legend)} id={platformLabelId}>
-              {t("onboarding.account.platform.label")}
-            </legend>
-            <ChoiceGroup<GamePlatformDto | "">
-              aria-describedby={invalidField === "platform" ? validationErrorId : undefined}
-              aria-invalid={invalidField === "platform"}
-              aria-labelledby={platformLabelId}
-              className={platformGrid.className}
-              onValueChange={(value) => {
-                if (value) patchDraft({ platform: value });
-              }}
-              style={platformGrid.style}
-              value={draft.platform}
+        <DialogBody>
+          <fieldset disabled={pending} {...applyStyles(styles.form)}>
+            <Field
+              className={fieldGap.className}
+              invalid={invalidField === "identifier"}
+              style={fieldGap.style}
             >
-              <PlatformChoice label="PlayStation" value={GAME_PLATFORM.PLAYSTATION} />
-              <PlatformChoice label="Xbox" value={GAME_PLATFORM.XBOX} />
-              <PlatformChoice label="PC" value={GAME_PLATFORM.PC} />
-              <PlatformChoice label="Nintendo Switch 1" value={GAME_PLATFORM.NINTENDO_SWITCH_1} />
-              <PlatformChoice label="Nintendo Switch 2" value={GAME_PLATFORM.NINTENDO_SWITCH_2} />
-            </ChoiceGroup>
-            {invalidField === "platform" ? (
-              <FieldsetError id={validationErrorId}>{validationError}</FieldsetError>
-            ) : null}
+              <FieldLabel>{t("onboarding.account.identifier.label")}</FieldLabel>
+              <Input
+                aria-required="true"
+                aria-describedby={invalidField === "identifier" ? validationErrorId : undefined}
+                aria-invalid={invalidField === "identifier"}
+                autoComplete="off"
+                id={identifierId}
+                maxLength={80}
+                onChange={(event) => patchDraft({ identifier: event.target.value })}
+                placeholder={t("onboarding.account.identifier.placeholder")}
+                ref={identifierRef}
+                value={draft.identifier}
+              />
+              {invalidField === "identifier" ? (
+                <FieldError id={validationErrorId} match>
+                  {validationError}
+                </FieldError>
+              ) : null}
+            </Field>
+            <fieldset data-platform-group="" {...applyStyles(styles.fieldset)}>
+              <legend {...applyStyles(typography.label, styles.legend)} id={platformLabelId}>
+                {t("onboarding.account.platform.label")}
+              </legend>
+              <ChoiceGroup<GamePlatformDto | "">
+                aria-describedby={invalidField === "platform" ? validationErrorId : undefined}
+                aria-invalid={invalidField === "platform"}
+                aria-labelledby={platformLabelId}
+                className={platformGrid.className}
+                onValueChange={(value) => {
+                  if (value) patchDraft({ platform: value });
+                }}
+                style={platformGrid.style}
+                value={draft.platform}
+              >
+                <PlatformChoice label="PlayStation" value={GAME_PLATFORM.PLAYSTATION} />
+                <PlatformChoice label="Xbox" value={GAME_PLATFORM.XBOX} />
+                <PlatformChoice label="PC" value={GAME_PLATFORM.PC} />
+                <PlatformChoice label="Nintendo Switch 1" value={GAME_PLATFORM.NINTENDO_SWITCH_1} />
+                <PlatformChoice label="Nintendo Switch 2" value={GAME_PLATFORM.NINTENDO_SWITCH_2} />
+              </ChoiceGroup>
+              {invalidField === "platform" ? (
+                <FieldsetError id={validationErrorId}>{validationError}</FieldsetError>
+              ) : null}
+            </fieldset>
           </fieldset>
-        </fieldset>
-        {formErrorKey ? (
-          <p role="alert" {...applyStyles(styles.error)}>
-            {t(formErrorKey)}
-          </p>
-        ) : null}
-        <DialogFooter className={footer.className} style={footer.style}>
-          <Button aria-busy={pending} disabled={pending} onClick={() => void save()} type="button">
+          {formErrorKey ? (
+            <p role="alert" {...applyStyles(styles.error)}>
+              {t(formErrorKey)}
+            </p>
+          ) : null}
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            dense
+            aria-busy={pending}
+            disabled={pending}
+            onClick={() => void save()}
+            type="button"
+          >
             {pending ? (
               <CircleNotchIcon
                 aria-hidden
@@ -249,7 +270,7 @@ export function EditGameAccountDialog({
                 {...applyStyles(styles.spinner)}
               />
             ) : null}
-            {t("player.gameData.identifier.save")}
+            {t(account ? "player.gameData.identifier.save" : "player.gameData.identifier.register")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -257,7 +278,8 @@ export function EditGameAccountDialog({
   );
 }
 
-function draftFromAccount(account: PlayerGameAccountDto): EditDraft {
+function draftFromAccount(account: PlayerGameAccountDto | undefined): EditDraft {
+  if (!account) return { identifier: "", platform: "" };
   return {
     identifier: account.identifier,
     platform: account.platform,

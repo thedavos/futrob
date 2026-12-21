@@ -52,7 +52,6 @@ interface OnboardingFlowValue {
   readonly path: OnboardingPathDto | null;
   readonly currentStep: OnboardingStepDto;
   readonly draft: OnboardingDraft;
-  setPath(path: OnboardingPathDto): void;
   updateDraft(patch: Partial<OnboardingDraft>): void;
   inspectCompetitionInvitation(token: string): Promise<boolean>;
   clearGameAccount(): void;
@@ -136,11 +135,6 @@ export function OnboardingFlowProvider({
       path,
       currentStep,
       draft,
-      setPath(nextPath) {
-        if (nextPath !== path) setDraft(createEmptyDraft());
-        setPathState(nextPath);
-        setError(null);
-      },
       updateDraft(patch) {
         if (Object.hasOwn(patch, "invitationToken")) {
           invitationInspectionSequenceRef.current += 1;
@@ -217,6 +211,7 @@ export function OnboardingFlowProvider({
       async goTo(step, requestedPath = path) {
         if (leaving || saving || finishingRef.current) return;
         setError(null);
+        if (currentStep === "intention" && requestedPath !== path) setDraft(createEmptyDraft());
         setPathState(requestedPath);
         setCurrentStep(step);
         // The stored step only picks where a returning actor resumes and feeds the funnel;

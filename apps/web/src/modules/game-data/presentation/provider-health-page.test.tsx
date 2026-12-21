@@ -3,19 +3,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ProviderHealthResponse } from "@futrob/api-contracts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import { ProviderHealthPage } from "./provider-health-page.tsx";
-
-const access = vi.hoisted(() => ({
-  state: { allowed: true, loading: false, unavailable: false },
-}));
-
-vi.mock("@/shared/presentation/permissions/index.ts", () => ({
-  useIsSuperuser: () => access.state,
-}));
 
 const HEALTH_PATH = "/api/v1/game-data/providers/ea-clubs/health";
 
@@ -51,29 +44,17 @@ function serve(...responses: Array<() => Response | Promise<Response>>) {
 function renderPage(
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
 ) {
-  const view = render(
+  render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale="es">
-        <ProviderHealthPage />
+        <StubRouterProvider>
+          <ProviderHealthPage />
+        </StubRouterProvider>
       </I18nProvider>
     </QueryClientProvider>,
   );
-  return {
-    queryClient,
-    rerenderPage: () =>
-      view.rerender(
-        <QueryClientProvider client={queryClient}>
-          <I18nProvider initialLocale="es">
-            <ProviderHealthPage />
-          </I18nProvider>
-        </QueryClientProvider>,
-      ),
-  };
+  return { queryClient };
 }
-
-beforeEach(() => {
-  access.state = { allowed: true, loading: false, unavailable: false };
-});
 
 afterEach(() => {
   cleanup();
@@ -85,11 +66,39 @@ describe("Provider health page", () => {
     serve(() => Response.json(health));
     renderPage();
 
-    expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
-    expect(screen.getByText("Circuito: Semiabierto")).toBeTruthy();
+    expect(await screen.findByText("Degradado")).toBeTruthy();
+    expect(screen.getByText("EA Clubs responde de forma intermitente")).toBeTruthy();
     expect(screen.getByText("80 %")).toBeTruthy();
     expect(screen.getByText(/250/)).toBeTruthy();
-    expect(screen.getByText(/registró fallos/)).toBeTruthy();
+    await userEvent.click(screen.getByText("Últimos resultados"));
+    expect(screen.getByText(/La última llamada tuvo éxito/)).toBeVisible();
+    await userEvent.click(screen.getByText("Cómo se calcula la muestra"));
+    expect(screen.getByText(/1000 llamadas/)).toBeVisible();
+  });
+
+  it("keeps cache-only activity separate from the call sample and counts stale hits", async () => {
+    serve(() =>
+      Response.json({
+        ...health,
+        status: "unknown",
+        circuitState: "closed",
+        sampleSize: 0,
+        successCount: 0,
+        failureCount: 0,
+        averageLatencyMs: null,
+        lastSuccessfulAt: null,
+        lastFailureAt: null,
+        cache: { hits: 6, misses: 2, stale: 2 },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByText(/Solo hay actividad de caché/)).toBeVisible();
+    expect(screen.queryByText("Resultado de las llamadas")).toBeNull();
+    expect(screen.getByText("80 % de aciertos")).toBeVisible();
+    await userEvent.click(screen.getByText("Caché"));
+    expect(screen.getByText("Datos antiguos servidos")).toBeVisible();
+    await userEvent.click(screen.getByText("Caché"));
+    expect(screen.getByText("Datos antiguos servidos")).not.toBeVisible();
   });
 
   it("shows an empty state when the window has no activity", async () => {
@@ -119,33 +128,18 @@ describe("Provider health page", () => {
           release = resolve;
         }),
     );
-    access.state = { allowed: false, loading: true, unavailable: false };
-    const { rerenderPage } = renderPage();
+    renderPage();
 
     const status = screen.getByRole("status");
     const main = screen.getByRole("main");
-    expect(status).toHaveTextContent("Comprobando permisos…");
-    expect(status.closest("[aria-busy='true']")).toBeNull();
-    expect(main).not.toHaveAttribute("aria-busy");
-    expect(main.querySelector("[aria-busy='true']")).not.toBeNull();
-
-    access.state = { allowed: true, loading: false, unavailable: false };
-    rerenderPage();
-
-    expect(screen.getByRole("status")).toBe(status);
     expect(status).toHaveTextContent("Cargando la salud del proveedor…");
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(main).not.toHaveAttribute("aria-busy");
     expect(main.querySelector("[aria-busy='true']")).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "Llamadas al proveedor" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Caché" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Fallos recientes" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Ventana de observación" })).toBeTruthy();
-    expect(document.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(10);
-    expect(screen.queryByText("Estado: Degradado")).toBeNull();
+    expect(screen.queryByText("Degradado")).toBeNull();
 
     release?.(Response.json(health));
-    expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
+    expect(await screen.findByText("Degradado")).toBeTruthy();
     expect(screen.getByRole("status")).toBe(status);
     expect(status).toHaveTextContent("");
     expect(main.querySelector("[aria-busy='true']")).toBeNull();
@@ -158,14 +152,14 @@ describe("Provider health page", () => {
     );
     renderPage();
 
-    expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
+    expect(await screen.findByText("Degradado")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
     expect(
       await screen.findByText(
         "No pudimos actualizar los datos. Puede que lo que ves no esté al día.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Estado: Degradado")).toBeTruthy();
+    expect(screen.getByText("Degradado")).toBeTruthy();
   });
 
   it("shows a retryable error and recovers", async () => {
@@ -177,7 +171,7 @@ describe("Provider health page", () => {
 
     expect(await screen.findByText("No pudimos cargar la salud del proveedor.")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
+    expect(await screen.findByText("Degradado")).toBeTruthy();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -201,7 +195,7 @@ describe("Provider health page", () => {
       );
       const { queryClient: client } = renderPage();
       const key = queryKeys.gameData.providerHealth("ea-clubs");
-      expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
+      expect(await screen.findByText("Degradado")).toBeTruthy();
       await userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
       expect(await screen.findByText("No tienes acceso a este panel")).toBeTruthy();
       expect(client.getQueryData(key)).toBeNull();
@@ -211,72 +205,12 @@ describe("Provider health page", () => {
       await waitFor(() => expect(client.getQueryState(key)?.status).toBe("error"));
       expect(client.getQueryData(key)).toBeNull();
       expect(screen.getByText("No tienes acceso a este panel")).toBeTruthy();
-      expect(screen.queryByText("Estado: Degradado")).toBeNull();
+      expect(screen.queryByText("Degradado")).toBeNull();
       expect(screen.queryByText("80 %")).toBeNull();
 
       await userEvent.click(screen.getByRole("button", { name: "Actualizar" }));
-      expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
+      expect(await screen.findByText("Degradado")).toBeTruthy();
       expect(fetch).toHaveBeenCalledTimes(4);
     },
   );
-
-  it("never requests the endpoint for non-superusers", async () => {
-    access.state = { allowed: false, loading: false, unavailable: false };
-    const fetch = serve(() => Response.json(health));
-    renderPage();
-
-    expect(screen.getByText("No tienes acceso a este panel")).toBeTruthy();
-    await waitFor(() => expect(fetch).not.toHaveBeenCalled());
-  });
-
-  it("fails closed while access is loading or unavailable", async () => {
-    const fetch = serve(() => Response.json(health));
-    const preloadedClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    preloadedClient.setQueryData(queryKeys.gameData.providerHealth("ea-clubs"), health);
-
-    access.state = { allowed: false, loading: true, unavailable: false };
-    const { rerenderPage } = renderPage(preloadedClient);
-    const status = screen.getByRole("status");
-    const main = screen.getByRole("main");
-    expect(status).toHaveTextContent("Comprobando permisos…");
-    expect(status.closest("[aria-busy='true']")).toBeNull();
-    expect(main).not.toHaveAttribute("aria-busy");
-    expect(main.querySelector("[aria-busy='true']")).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "Llamadas al proveedor" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Caché" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Actualizar" })).toBeNull();
-    expect(screen.queryByText("Estado: Degradado")).toBeNull();
-    expect(screen.queryByText("80 %")).toBeNull();
-    expect(document.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(10);
-    expect(fetch).not.toHaveBeenCalled();
-
-    access.state = { allowed: true, loading: false, unavailable: false };
-    rerenderPage();
-    expect(await screen.findByText("Estado: Degradado")).toBeTruthy();
-    expect(screen.getByText("80 %")).toBeTruthy();
-    expect(screen.getByRole("status")).toBe(status);
-    expect(status).toHaveTextContent("");
-    expect(main.querySelector("[aria-busy='true']")).toBeNull();
-    cleanup();
-
-    const failingFetch = serve(() => failure(500, "api.internal_error"));
-    access.state = { allowed: true, loading: false, unavailable: false };
-    const { rerenderPage: rerenderErrored } = renderPage();
-    expect(await screen.findByText("No pudimos cargar la salud del proveedor.")).toBeTruthy();
-    expect(failingFetch).toHaveBeenCalledTimes(1);
-
-    access.state = { allowed: false, loading: true, unavailable: false };
-    rerenderErrored();
-    expect(screen.getByRole("status")).toHaveTextContent("Comprobando permisos…");
-    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
-    expect(document.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(10);
-    cleanup();
-
-    const unavailableFetch = serve(() => Response.json(health));
-    access.state = { allowed: false, loading: false, unavailable: true };
-    renderPage();
-    expect(screen.getByText("No pudimos comprobar tus permisos para ver este panel.")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Llamadas al proveedor" })).toBeNull();
-    expect(unavailableFetch).not.toHaveBeenCalled();
-  });
 });

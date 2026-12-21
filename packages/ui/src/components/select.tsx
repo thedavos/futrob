@@ -7,11 +7,13 @@ import { colors, z } from "#styles/tokens.stylex";
 import { elevation } from "#styles/elevation";
 import { media } from "#styles/media.stylex";
 import { typography } from "#styles/typography";
+import { focusRing } from "./focus-ring.styles";
 
 const styles = stylex.create({
   trigger: {
     display: "flex",
     width: "100%",
+    minWidth: 0,
     alignItems: "center",
     justifyContent: "space-between",
     gap: "0.5rem",
@@ -19,7 +21,10 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: {
-      default: colors.input,
+      default: "color-mix(in oklab, var(--input) 64%, var(--surface))",
+      ":hover": colors.input,
+      ":is([data-popup-open])": colors.ring,
+      ":focus": colors.ring,
       ":focus-visible": colors.ring,
       ':is([aria-invalid="true"])': colors.danger,
       ':is([aria-invalid="true"]):focus-visible': colors.danger,
@@ -44,16 +49,16 @@ const styles = stylex.create({
       ":disabled": colors.textTertiary,
     },
     transitionProperty: "background-color, border-color, box-shadow",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0ms" },
     transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
+    outlineOffset: 2,
+    outlineColor: colors.danger,
+    outlineWidth: 2,
+    outlineStyle: { default: "none", ':is([aria-invalid="true"]):focus-visible': "solid" },
     boxShadow: {
       default: null,
       ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
       ':is([aria-invalid="true"])': "0 0 0 2px color-mix(in oklab, var(--danger) 15%, transparent)",
-      ':is([aria-invalid="true"]):focus-visible':
-        "0 0 0 2px color-mix(in oklab, var(--danger) 25%, transparent)",
     },
     cursor: {
       default: null,
@@ -66,21 +71,18 @@ const styles = stylex.create({
   heightDense: {
     height: {
       default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
+      [media.denseTouch]: "var(--control-height-touch)",
     },
   },
-  triggerIcon: {
-    width: "1rem",
-    height: "1rem",
-    color: colors.mutedForeground,
-  },
+  triggerIcon: { flexShrink: 0, width: "1rem", height: "1rem", color: colors.mutedForeground },
   positioner: {
     zIndex: z.popover,
     outlineWidth: 0,
     outlineStyle: "none",
   },
   content: {
-    minWidth: "var(--anchor-width)",
+    minWidth: "min(var(--available-width), var(--anchor-width))",
+    maxWidth: "var(--available-width)",
     transformOrigin: "var(--transform-origin)",
     overflow: "hidden",
     borderRadius: "var(--corner-lg)",
@@ -88,12 +90,18 @@ const styles = stylex.create({
     padding: "0.25rem",
     color: colors.popoverForeground,
     transitionProperty: "opacity, scale",
-    transitionDuration: "var(--duration-normal)",
+    transitionTimingFunction: "var(--ease-emphasized)",
+    transitionDuration: { default: "var(--duration-normal)", [media.reduceMotion]: "0ms" },
     scale: {
       default: 1,
-      ":is([data-starting-style])": 0.95,
-      ":is([data-ending-style])": 0.95,
+      ":is([data-starting-style])": 0.98,
+      ":is([data-ending-style])": 0.98,
     },
+  },
+  list: {
+    maxHeight: "min(20rem, calc(var(--available-height) - 0.5rem))",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
   },
   label: {
     paddingInline: "0.5rem",
@@ -103,26 +111,30 @@ const styles = stylex.create({
   item: {
     position: "relative",
     display: "flex",
-    minHeight: "2.5rem",
-    cursor: "default",
+    minHeight: {
+      default: "var(--control-height-dense)",
+      [media.denseTouch]: "var(--control-height-touch)",
+    },
+    overflowWrap: "anywhere",
+    fontWeight: 500,
+    cursor: "pointer",
     alignItems: "center",
     gap: "0.5rem",
     borderRadius: "var(--corner-md)",
-    paddingBlock: "0.5rem",
+    paddingBlock: "0.25rem",
     paddingRight: "2rem",
     paddingLeft: "0.5rem",
     fontSize: "0.875rem",
     lineHeight: "1.25rem",
-    outlineWidth: 0,
-    outlineStyle: "none",
     userSelect: "none",
     backgroundColor: {
       default: null,
-      ":is([data-highlighted])": colors.accent,
+      ":is([data-highlighted])": colors.surface,
+      ":is([data-selected])": colors.accent,
     },
     color: {
       default: null,
-      ":is([data-highlighted])": colors.accentForeground,
+      ":is([data-selected])": colors.accentForeground,
       ":is([data-disabled])": colors.textDisabled,
     },
     pointerEvents: {
@@ -144,7 +156,7 @@ const styles = stylex.create({
     height: "1rem",
   },
   separator: {
-    marginInline: "-0.25rem",
+    marginInline: "0.375rem",
     marginBlock: "0.25rem",
     height: 1,
     backgroundColor: colors.borderSubtle,
@@ -222,7 +234,9 @@ function SelectContent({
           {...applyProps(className, style, styles.content, elevation.md)}
           {...props}
         >
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectPrimitive.List {...applyProps(undefined, undefined, styles.list)}>
+            {children}
+          </SelectPrimitive.List>
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>
@@ -245,6 +259,22 @@ function SelectLabel({
   );
 }
 
+function SelectGroupLabel({
+  className,
+  style,
+  ...props
+}: Omit<SelectPrimitive.GroupLabel.Props, "className"> & {
+  className?: HostClassName | SelectPrimitive.GroupLabel.Props["className"];
+}) {
+  return (
+    <SelectPrimitive.GroupLabel
+      data-slot="select-group-label"
+      {...applyProps(className, style, typography.label, styles.label)}
+      {...props}
+    />
+  );
+}
+
 function SelectItem({
   children,
   className,
@@ -256,12 +286,13 @@ function SelectItem({
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      {...applyProps(className, style, styles.item)}
+      {...applyProps(className, style, styles.item, focusRing.inset)}
       {...props}
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator {...applyProps(undefined, undefined, styles.itemIndicator)}>
         <CheckIcon
+          weight="bold"
           aria-hidden="true"
           {...applyProps(undefined, undefined, styles.itemIndicatorIcon)}
         />
@@ -290,6 +321,7 @@ export {
   Select,
   SelectContent,
   SelectGroup,
+  SelectGroupLabel,
   SelectItem,
   SelectLabel,
   SelectSeparator,
@@ -297,3 +329,6 @@ export {
   SelectValue,
 };
 export type { SelectTriggerProps };
+
+// Shared by the searchable variant.
+export { styles as selectStyles };

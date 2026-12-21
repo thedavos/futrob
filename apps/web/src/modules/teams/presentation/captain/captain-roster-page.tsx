@@ -24,12 +24,12 @@ export function CaptainRosterPage({
   page?: "captain.roster" | "competitionPlayer.team";
 }>) {
   const { t } = useI18n();
-  const { access, capabilities, retry } = useCaptainTeam({
+  const { access, capabilities, membershipId, retry } = useCaptainTeam({
     competitionId,
     organizationId,
     required: page === "competitionPlayer.team" ? "readRoster" : "manageRoster",
   });
-  const { scope, detail } = useCaptainTeamDetail(access);
+  const { scope, detail, competitionName } = useCaptainTeamDetail(access);
   const changeRole = useChangeRosterRoleMutation(scope);
   const setRosterOpen = useSetRosterOpenMutation(scope);
   const connectClub = useConnectExternalClubMutation(scope);
@@ -52,12 +52,14 @@ export function CaptainRosterPage({
   return (
     <CaptainRosterPageView
       page={page}
+      competitionName={competitionName}
+      membershipId={membershipId}
       access={access}
       busy={changeRole.isPending || setRosterOpen.isPending || connectClub.isPending}
       capabilities={capabilities}
       detail={detail.data ?? null}
       error={error ? teamConsoleError(error, t) : null}
-      footer={access.kind === "ready" ? <TeamSanctionsSection {...access.scope} /> : null}
+      footer={access.kind === "ready" ? <TeamSanctionsSection {...access.scope} compact /> : null}
       links={captainLinks(organizationId, competitionId)}
       onChangeRole={async (membershipId, role) => {
         clearActionErrors();

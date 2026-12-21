@@ -5,7 +5,7 @@ import { AdaptiveDialogContent, applyStyles, Logo, typography } from "@futrob/ui
 import { SharePanel, ShareMessage, ShareActions } from "./result-share-panel.tsx";
 import background from "@/assets/background-match.webp";
 import trophy from "@/assets/trophy-cup.webp";
-import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles } from "./result-share-dialog.styles.ts";
@@ -34,12 +34,9 @@ function TeamIdentity({ team }: { readonly team: Team }) {
     <div {...applyStyles(styles.team)}>
       <div {...applyStyles(styles.crest)}>
         {team.crest ?? (
-          <ClubCrestAvatar
-            name={team.name}
-            imageUrl={null}
-            className={styles.avatar}
-            fallbackClassName={styles.initials}
-          />
+          <span aria-hidden="true" {...applyStyles(styles.avatar, styles.initials)}>
+            {initialsFromName(team.name)}
+          </span>
         )}
       </div>
       <span

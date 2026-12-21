@@ -57,54 +57,32 @@ describe("PlayerProfileAttributes", () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByRole("heading", { name: "Disciplina · 88" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Pase · 68" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ataque 72 / 100" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Pase 68 / 100" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Pase 68" }));
-    expect(screen.getByRole("heading", { name: "Pase · 68" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Pase 68 / 100" })).toBeTruthy();
     expect(screen.getByText("Éxito de pase")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Disciplina · 88" })).toBeNull();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("button", { name: "Defensa 41", pressed: true })).toBe(
+      document.activeElement,
+    );
+    expect(screen.getByRole("heading", { name: "Defensa 41 / 100" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Ataque 72 / 100" })).toBeNull();
   });
 
-  it("stacks each category score under the radar axis label", () => {
-    Object.defineProperty(window, "ResizeObserver", {
-      writable: true,
-      configurable: true,
-      value: ResizeObserverStub,
-    });
-    const t = createTranslator("es");
-    const numberFormat = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
-    const percentFormat = new Intl.NumberFormat("es-ES", {
-      style: "percent",
-      maximumFractionDigits: 0,
-    });
-
-    const { container } = render(
-      <I18nProvider initialLocale="es">
-        <PlayerProfileAttributes
-          numberFormat={numberFormat}
-          percentFormat={percentFormat}
-          profile={gameProfileReadyFixture()}
-          t={t}
-        />
-      </I18nProvider>,
+  it("keeps the category controls even when the radar lacks enough axes", () => {
+    const profile = gameProfileReadyFixture();
+    render(
+      <PlayerProfileAttributes
+        profile={{ ...profile, attributes: profile.attributes.slice(1, 2) }}
+        t={createTranslator("es")}
+        numberFormat={new Intl.NumberFormat("es")}
+        percentFormat={new Intl.NumberFormat("es", { style: "percent" })}
+      />,
     );
-
-    expect(radarAxisTicks(container)).toEqual([
-      { label: "Ataque", score: "72" },
-      { label: "Pase", score: "68" },
-      { label: "Defensa", score: "41" },
-      { label: "Impacto", score: "77" },
-      { label: "Disciplina", score: "88" },
-    ]);
+    expect(screen.getByRole("button", { name: "Pase 68", pressed: true })).toBeTruthy();
+    expect(screen.getByText("Éxito de pase")).toBeTruthy();
+    expect(screen.queryByText("Punto fuerte")).toBeNull();
   });
 });
-
-function radarAxisTicks(container: HTMLElement): readonly { label: string; score: string }[] {
-  return [...container.querySelectorAll("[data-slot='player-radar-axis-tick']")].map((text) => {
-    const [label, score] = [...text.querySelectorAll("tspan")].map(
-      (node) => node.textContent ?? "",
-    );
-    return { label: label ?? "", score: score ?? "" };
-  });
-}

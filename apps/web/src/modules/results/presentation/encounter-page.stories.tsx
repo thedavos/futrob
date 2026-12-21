@@ -513,7 +513,12 @@ export const SyncAvailable: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("button", { name: "Sincronizar con EA" })).toBeEnabled();
     await expect(canvas.getByRole("button", { name: "Actualizar candidatos" })).toBeEnabled();
-    await expect(canvas.getByText(/Sincroniza con EA después de jugar/)).toBeVisible();
+    await expect(canvas.getByText(/Sincronizar usa el cupo/)).toBeVisible();
+    const disclosure = canvas.getByText("¿Qué actualiza cada acción?");
+    await userEvent.click(disclosure);
+    await expect(canvas.getByText(/sin gastar cupo/)).toBeVisible();
+    await userEvent.click(disclosure);
+    await expect(canvas.getByText(/sin gastar cupo/)).not.toBeVisible();
   },
 };
 
@@ -524,18 +529,28 @@ export const SyncInProgress: Story = {
     await expect(
       await canvas.findByRole("button", { name: "Sincronizando con EA" }),
     ).toBeDisabled();
+    await expect(canvas.getByRole("progressbar", { name: "Sincronizando con EA" })).toBeVisible();
   },
 };
 
 export const SyncRetryingAfterEaFailure: Story = {
   args: { scenario: "aggregate", sync: "retrying" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Reintento automático a las 22:02/)).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "En espera" })).toBeDisabled();
+    await expect(canvas.getByRole("list", { name: "Partidos EA candidatos" })).toBeVisible();
+  },
 };
 
 export const SyncCooldown: Story = {
   args: { scenario: "aggregate", sync: "cooldown" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("button", { name: "Sincronizar con EA" })).toBeDisabled();
+    await expect(
+      await canvas.findByRole("button", { name: "Sincronizar desde las 22:05" }),
+    ).toBeDisabled();
+    await expect(canvas.getByText("Sincronizado con EA a las 22:00")).toBeVisible();
   },
 };
 
@@ -543,7 +558,7 @@ export const SyncFailedKeepsCandidates: Story = {
   args: { scenario: "aggregate", sync: "failed" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/Los candidatos guardados se mantienen/)).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: "Reintentar con EA" })).toBeEnabled();
     await expect(canvas.getByRole("list", { name: "Partidos EA candidatos" })).toBeVisible();
   },
 };
@@ -564,7 +579,20 @@ export const SyncEnglish: Story = {
 
 export const ProviderMismatch: Story = { args: { scenario: "providerMismatch" } };
 
-export const CandidatesRestricted: Story = { args: { scenario: "candidatesRestricted" } };
+export const CandidatesRestricted: Story = {
+  args: { scenario: "candidatesRestricted", schedule: "open" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: "Estado del partido" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Reprogramación/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: /Partidos EA/ }));
+    await expect(await canvas.findByText(/Solo los equipos del enfrentamiento/)).toBeVisible();
+  },
+};
 
 export const CandidatesError: Story = { args: { scenario: "candidatesError" } };
 
@@ -859,7 +887,9 @@ export const ReviewApproved: Story = {
     await waitFor(() =>
       expect(panel.getByRole("group", { name: "Partidos aprobados" })).toBeVisible(),
     );
-    await userEvent.click(panel.getByRole("tab", { name: "Historial" }));
+    const event = panel.getByRole("button", { name: /Disputa resuelta con aprobación/ });
+    await userEvent.click(event);
+    await expect(event).toHaveAttribute("aria-expanded", "true");
     await waitFor(() => expect(panel.getByText("Disputa resuelta con aprobación")).toBeVisible());
   },
 };
@@ -880,13 +910,13 @@ export const OrganizerApprovedMatchCenter: Story = {
     ).toBeVisible();
     await expect(canvas.getByText("Marcador global")).toBeVisible();
     await expect(canvas.queryByRole("radiogroup", { name: "Actúas por" })).toBeNull();
-    await userEvent.click(canvas.getByRole("tab", { name: /^Selección y candidatos EA/ }));
+    await userEvent.click(canvas.getByRole("tab", { name: /^Partidos EA/ }));
     await waitFor(() => expect(canvas.getByText("Oficial · Partido 1")).toBeVisible());
     await expect(
       canvas.queryByText("No puedes ver ni operar la selección oficial de este enfrentamiento."),
     ).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Usar en partido 1" })).toBeNull();
-    await userEvent.click(canvas.getByRole("tab", { name: /^Reprogramación/ }));
+    await userEvent.click(canvas.getByRole("tab", { name: /^Horario/ }));
     await waitFor(() =>
       expect(
         canvas.getByText(

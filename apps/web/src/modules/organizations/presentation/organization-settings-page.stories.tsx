@@ -272,9 +272,9 @@ async function expectReadySpanishForm(canvasElement: HTMLElement) {
   await expect(
     await canvas.findByRole("heading", { name: "Ajustes de la organización" }),
   ).toBeVisible();
-  await expect(await canvas.findByLabelText("Slug")).toHaveValue("liga-story");
+  await expect(await canvas.findByLabelText("Dirección pública")).toHaveValue("liga-story");
   await expect(canvas.getByLabelText("Nombre de la organización")).toHaveValue("Liga Story");
-  await expect(canvas.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
+  await expect(canvas.getByRole("button", { name: "Revisar cambios" })).toBeDisabled();
   await expect(canvas.getByRole("status")).toHaveTextContent("");
   await expect(
     canvasElement.querySelector("[data-slot='organization-settings-profile']"),
@@ -304,7 +304,7 @@ export const English: Story = {
     await expect(
       await canvas.findByRole("heading", { name: "Organization settings" }),
     ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "Review changes" })).toBeDisabled();
     await expect(canvas.getByRole("status")).toHaveTextContent("");
   },
 };
@@ -323,9 +323,9 @@ async function expectLoadingSkeleton(canvasElement: HTMLElement, label: string) 
   await expect(canvasElement.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(0);
   await expect(canvas.queryByLabelText("Nombre de la organización")).toBeNull();
   await expect(canvas.queryByLabelText("Organization name")).toBeNull();
-  await expect(canvas.queryByLabelText("Slug")).toBeNull();
-  await expect(canvas.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
-  await expect(canvas.queryByRole("button", { name: "Save changes" })).toBeNull();
+  await expect(canvas.queryByLabelText("Dirección pública")).toBeNull();
+  await expect(canvas.queryByRole("button", { name: "Revisar cambios" })).toBeNull();
+  await expect(canvas.queryByRole("button", { name: "Review changes" })).toBeNull();
   await userEvent.tab();
   await expect(canvasElement.querySelector("[data-slot='skeleton']:focus")).toBeNull();
 }
@@ -388,14 +388,14 @@ export const ReadOnly: Story = {
     ).toBeVisible();
     await expect(canvas.queryByRole("textbox")).toBeNull();
     await expect(canvasElement.querySelector("[data-slot='meta-list']")).not.toBeNull();
-    await expect(await canvas.findByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+    await expect(await canvas.findByRole("link", { name: "Abrir portal" })).toHaveAttribute(
       "href",
       "/liga-story",
     );
     await expect(canvas.getByRole("link", { name: "Miembros y roles" })).toBeVisible();
     await expect(canvas.queryByRole("link", { name: "Plan y uso" })).toBeNull();
     await expect(canvas.queryByRole("link", { name: "Auditoría" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Revisar cambios" })).toBeNull();
   },
 };
 
@@ -407,17 +407,17 @@ export const ReadOnlyNarrow: Story = {
 };
 
 export const SlugLivePreviewVsSavedPortal: Story = {
-  name: "Preview slug editado vs portal guardado",
+  name: "Dirección editada y portal guardado",
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const slug = await canvas.findByLabelText("Slug");
+    const slug = await canvas.findByLabelText("Dirección pública");
     await userEvent.clear(slug);
     await userEvent.type(slug, "nueva-liga");
     await expect(
       canvasElement.querySelector("[data-slot='organization-slug-preview']"),
     ).toHaveTextContent("/nueva-liga");
-    await expect(await canvas.findByRole("link", { name: "Abrir portal público" })).toHaveAttribute(
+    await expect(await canvas.findByRole("link", { name: "Abrir portal" })).toHaveAttribute(
       "href",
       "/liga-story",
     );
@@ -434,7 +434,32 @@ export const UnpublishedPortalDraftOnly: Story = {
     await expect(
       canvas.getByText("El portal público se activa en cuanto publiques al menos una competición."),
     ).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: "Abrir portal público" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Abrir portal" })).toBeNull();
+  },
+};
+
+async function confirmChanges(canvasElement: HTMLElement) {
+  await userEvent.click(within(canvasElement).getByRole("button", { name: "Revisar cambios" }));
+  const dialog = await within(document.body).findByRole("dialog", { name: "Revisar cambios" });
+  await userEvent.click(within(dialog).getByRole("button", { name: "Guardar cambios" }));
+}
+
+export const ReviewNarrow: Story = {
+  name: "Revisar cambios · 390",
+  globals: { viewport: { value: "phone390", isRotated: false } },
+  parameters: { ...mobileViewport, a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const address = await canvas.findByLabelText("Dirección pública");
+    await userEvent.type(address, "-fc");
+    await userEvent.click(canvas.getByRole("button", { name: "Revisar cambios" }));
+    const dialog = within(
+      await within(document.body).findByRole("dialog", { name: "Revisar cambios" }),
+    );
+    await waitFor(() => expect(dialog.getByText("/liga-story")).toBeVisible());
+    await expect(dialog.getByText("/liga-story-fc")).toBeVisible();
+    await expect(dialog.queryByText("Zona horaria")).toBeNull();
+    await expect(dialog.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
   },
 };
 
@@ -444,10 +469,10 @@ export const SaveChanges: Story = {
     const name = await canvas.findByLabelText("Nombre de la organización");
     await userEvent.clear(name);
     await userEvent.type(name, "Liga del Norte");
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges(canvasElement);
     await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
     await waitFor(() =>
-      expect(canvas.getByRole("button", { name: "Guardar cambios" })).toBeDisabled(),
+      expect(canvas.getByRole("button", { name: "Revisar cambios" })).toBeDisabled(),
     );
   },
 };
@@ -456,13 +481,13 @@ export const SlugTaken: Story = {
   args: { slugCheck: "taken" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const slug = await canvas.findByLabelText("Slug");
+    const slug = await canvas.findByLabelText("Dirección pública");
     await userEvent.clear(slug);
     await userEvent.type(slug, "liga-sur");
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
-    await expect(await canvas.findByText("Ese slug ya está en uso.")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Revisar cambios" }));
+    await expect(await canvas.findByText("Esa dirección ya está en uso.")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Usar «liga-sur-2»" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges(canvasElement);
     await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
   },
 };
@@ -471,11 +496,11 @@ export const SlugConflictOnSave: Story = {
   args: { profileSave: "slugConflict" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const slug = await canvas.findByLabelText("Slug");
+    const slug = await canvas.findByLabelText("Dirección pública");
     await userEvent.clear(slug);
     await userEvent.type(slug, "liga-sur");
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
-    await expect(await canvas.findByText("Ese slug ya está en uso.")).toBeVisible();
+    await confirmChanges(canvasElement);
+    await expect(await canvas.findByText("Esa dirección ya está en uso.")).toBeVisible();
     await expect(toastRegion().queryByText("Cambios guardados.")).toBeNull();
   },
 };
@@ -486,9 +511,9 @@ export const SaveFailed: Story = {
     const canvas = within(canvasElement);
     const name = await canvas.findByLabelText("Nombre de la organización");
     await userEvent.type(name, " 2");
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges(canvasElement);
     await expect(
-      await canvas.findByText("No pudimos guardar los cambios. Inténtalo nuevamente."),
+      await canvas.findByText("No pudimos guardar los cambios. Inténtalo de nuevo."),
     ).toBeVisible();
   },
 };
@@ -496,9 +521,9 @@ export const SaveFailed: Story = {
 export const UploadLogo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByLabelText("Slug");
+    await canvas.findByLabelText("Dirección pública");
     await userEvent.upload(fileInput(canvasElement), CREST);
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges(canvasElement);
     await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
   },
 };
@@ -507,13 +532,11 @@ export const UploadLogoFailed: Story = {
   args: { logo: "uploadFailed" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByLabelText("Slug");
+    await canvas.findByLabelText("Dirección pública");
     await userEvent.upload(fileInput(canvasElement), CREST);
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges(canvasElement);
     await expect(
-      await canvas.findByText(
-        "Guardamos los cambios, pero no pudimos subir el escudo. Inténtalo nuevamente.",
-      ),
+      await canvas.findByText("No pudimos actualizar el escudo. Inténtalo de nuevo."),
     ).toBeVisible();
   },
 };
@@ -523,7 +546,7 @@ export const RemoveLogo: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Quitar escudo" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar cambios" }));
+    await confirmChanges(canvasElement);
     await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
     await waitFor(() => expect(canvas.queryByRole("button", { name: "Quitar escudo" })).toBeNull());
   },

@@ -2,17 +2,17 @@ import { z } from "zod";
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { calendarDaysBetween } from "@futrob/shared-kernel";
 
-export const activityFilters = ["pending", "all", "matches", "invitations"] as const;
+export const activityFilters = ["all", "pending", "matches", "invitations"] as const;
 export type ActivityFilter = (typeof activityFilters)[number];
 
-export const organizationActivityFilters = ["action", "all", "matches", "entries"] as const;
+export const organizationActivityFilters = ["all", "action", "matches", "entries"] as const;
 export type OrganizationActivityFilter = (typeof organizationActivityFilters)[number];
 
 export const playerActivitySearchSchema = z.object({
   filter: z.enum(activityFilters).optional().catch(undefined),
 });
 
-export const organizationActivitySearchSchema = z.object({
+const operatorActivityFilters = z.object({
   filter: z.enum(organizationActivityFilters).optional().catch(undefined),
 });
 
@@ -71,3 +71,14 @@ export function activityDayGroup(at: Date, now: Date) {
   if (days === 1) return "yesterday";
   return days <= (now.getDay() + 6) % 7 ? "week" : "earlier";
 }
+
+export const competitionActivitySearchSchema = operatorActivityFilters.extend({
+  order: z.literal("oldest").optional().catch(undefined),
+});
+export type CompetitionActivitySearch = z.infer<typeof competitionActivitySearchSchema>;
+
+export const organizationActivitySearchSchema = operatorActivityFilters.extend({
+  view: z.literal("competition").optional().catch(undefined),
+  competition: z.string().trim().min(1).optional().catch(undefined),
+});
+export type OrganizationActivitySearch = z.infer<typeof organizationActivitySearchSchema>;

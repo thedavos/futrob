@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type {
   CompetitionDto,
   CompetitionEntryDto,
@@ -9,6 +10,7 @@ import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 export type TeamParticipation = {
   readonly competitionId: string;
   readonly competitionName: string;
+  readonly cover?: CompetitionDto["cover"];
   readonly status: CompetitionEntryStatusDto;
 };
 
@@ -32,7 +34,17 @@ export type CompetitionsListState = "loading" | "error" | "forbidden" | "ready";
 
 export type ParticipationFilterReadiness = "ready" | "loading" | "error" | "forbidden";
 
-export type TeamStatusFilter = "all" | "pending" | "none";
+const groupOrder = ["pending", "approved", "rejected", "unavailable", "none"] as const;
+export type TeamGroup = (typeof groupOrder)[number];
+export const teamsSearchSchema = z.object({
+  q: z.string().optional(),
+  status: z.enum(["pending", "approved", "rejected", "none"]).optional().catch(undefined),
+  competition: z.string().optional(),
+  collapsed: z.array(z.enum(groupOrder)).max(groupOrder.length).optional().catch(undefined),
+  expanded: z.string().optional(),
+});
+export type TeamsSearch = z.infer<typeof teamsSearchSchema>;
+export type TeamStatusFilter = "all" | NonNullable<TeamsSearch["status"]>;
 
 export type OrganizationTeamsFilter = {
   readonly query: string;
@@ -46,12 +58,6 @@ export type TeamStatusSummary =
   | { readonly kind: "rejected"; readonly count: number }
   | { readonly kind: "none" }
   | { readonly kind: "unavailable" };
-
-export type OrganizationTeamsSummary = {
-  readonly totalTeams: number;
-  readonly activeTeams: number | null;
-  readonly pendingEntries: number | null;
-};
 
 const STATUS_ORDER = {
   pending: 0,
@@ -94,8 +100,8 @@ export function filterOrganizationTeams(
     if (filterByCompetition && scopedEntries.length === 0) {
       return false;
     }
-    if (filter.status === "pending") {
-      return scopedEntries.some((entry) => entry.status === "pending");
+    if (filter.status !== "all") {
+      return scopedEntries.some((entry) => entry.status === filter.status);
     }
     return true;
   });
@@ -160,6 +166,7 @@ export function buildTeamParticipationIndex(
       list.push({
         competitionId: competition.id,
         competitionName: competition.name,
+        cover: competition.cover,
         status: entry.status,
       });
       byTeam.set(entry.teamId, list);
@@ -175,32 +182,39 @@ export function buildTeamParticipationIndex(
   return { byTeam, complete };
 }
 
-export function summarizeOrganizationTeams(
+export type DirectoryTeam = {
+  readonly team: TeamDto;
+  readonly entries: readonly TeamParticipation[];
+  readonly summary: TeamStatusSummary;
+};
+
+/** Each team appears once. Missing reads can hide a pending entry, so only
+ * confirmed pending teams can be classified until the selected scope is complete. */
+export function groupOrganizationTeams(
   teams: readonly TeamDto[],
   index: TeamParticipationIndex,
-): OrganizationTeamsSummary {
-  if (!index.complete) {
-    return {
-      totalTeams: teams.length,
-      activeTeams: null,
-      pendingEntries: null,
-    };
-  }
-  let activeTeams = 0;
+  competitionId: string,
+  complete: boolean,
+) {
+  const buckets = new Map<TeamGroup, DirectoryTeam[]>();
   let pendingEntries = 0;
   for (const team of teams) {
-    const entries = index.byTeam.get(team.id) ?? [];
-    if (entries.some((entry) => entry.status === "approved" || entry.status === "pending")) {
-      activeTeams += 1;
-    }
-    for (const entry of entries) {
-      if (entry.status === "pending") pendingEntries += 1;
-    }
+    const all = index.byTeam.get(team.id) ?? [];
+    const entries =
+      competitionId === "all" ? all : all.filter((entry) => entry.competitionId === competitionId);
+    const summary = summarizeTeamStatus(entries, complete);
+    if (summary.kind === "pending") pendingEntries += summary.count;
+    const key = complete || summary.kind === "pending" ? summary.kind : "unavailable";
+    const rows = buckets.get(key) ?? [];
+    rows.push({ team, entries, summary });
+    buckets.set(key, rows);
   }
   return {
-    totalTeams: teams.length,
-    activeTeams,
-    pendingEntries,
+    groups: groupOrder.flatMap((group) => {
+      const items = buckets.get(group);
+      return items ? [{ group, items }] : [];
+    }),
+    pendingEntries: complete ? pendingEntries : null,
   };
 }
 
@@ -222,23 +236,6 @@ export function summarizeTeamStatus(
   if (pending > 0) return { kind: "pending", count: pending };
   if (approved > 0) return { kind: "approved", count: approved };
   return { kind: "rejected", count: rejected };
-}
-
-export function teamInitials(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .filter((part) => part.length > 0);
-  if (words.length === 0) return "?";
-  if (words.length === 1) {
-    return Array.from(words[0] ?? "")
-      .slice(0, 2)
-      .join("")
-      .toLocaleUpperCase();
-  }
-  const first = Array.from(words[0] ?? "")[0] ?? "";
-  const second = Array.from(words[1] ?? "")[0] ?? "";
-  return `${first}${second}`.toLocaleUpperCase();
 }
 
 export function formatTeamCreatedAt(value: string, locale: string): string {

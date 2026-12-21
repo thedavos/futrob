@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { OrganizationPlan } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PricingSection } from "@/shared/presentation/landing/pricing-section.tsx";
 import {
   freeEntitlementsFixture,
   leagueEntitlementsFixture,
@@ -12,9 +13,21 @@ import {
 } from "./organization-plan.fixtures.ts";
 import { PricingPage } from "./pricing-page.tsx";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
-    <a href={to} {...props}>
+const session = vi.hoisted(() => ({ data: null as { user: object } | null }));
+vi.mock("@/modules/identity/auth-client.ts", () => ({ authClient: { useSession: () => session } }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  Link: ({
+    to,
+    children,
+    search,
+    ...props
+  }: {
+    to: string;
+    children?: ReactNode;
+    search?: Record<string, string>;
+  }) => (
+    <a href={search ? to + "?" + new URLSearchParams(search) : to} {...props}>
       {children}
     </a>
   ),
@@ -38,9 +51,36 @@ function plan(name: string) {
   return within(screen.getByRole("region", { name }));
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  session.data = null;
+});
 
 describe("PricingPage", () => {
+  it("sends a signed-in player straight to the Player Plus handoff", () => {
+    session.data = { user: {} };
+    renderPage(PLANS);
+    expect(screen.getByRole("button", { name: "Obtener Player Plus" }).getAttribute("href")).toBe(
+      "/onboarding/review?intent=player-plus",
+    );
+  });
+  it.each([PricingSection, PricingPage])(
+    "offers personal access separately from organization signup on %s",
+    (Surface) => {
+      render(
+        <I18nProvider initialLocale="es">
+          <Surface plans={PLANS} />
+        </I18nProvider>,
+      );
+      const plus = screen.getByRole("region", { name: "Player Plus" });
+      expect(within(plus).getByText("USD 3/mes")).toBeTruthy();
+      expect(within(plus).queryByText(/prueba|gratis|14 días/i)).toBeNull();
+      expect(
+        within(plus).getByRole("button", { name: "Obtener Player Plus" }).getAttribute("href"),
+      ).toBe("/signup?redirectTo=%2Fonboarding%2Freview%3Fintent%3Dplayer-plus");
+    },
+  );
+
   it("shows each plan's monthly price and marks only Pro as recommended", () => {
     renderPage(PLANS);
     expect(plan("Gratis").getByText("$0")).toBeTruthy();
@@ -79,7 +119,7 @@ describe("PricingPage", () => {
         within(row("Sincronización automática con EA")!).queryByText("Próximamente"),
       ).toBeNull();
       expect(
-        within(row("Analíticas premium de equipo y jugador")!).getByText("Próximamente"),
+        within(row("Analíticas de competición por equipo y jugador")!).getByText("Próximamente"),
       ).toBeTruthy();
       expect(
         within(
@@ -118,5 +158,6 @@ describe("PricingPage", () => {
     expect(screen.getByText(/No pudimos cargar los planes/)).toBeTruthy();
     expect(screen.getByRole("list", { name: "Incluido en todos los planes" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Pro" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Obtener Player Plus" })).toBeTruthy();
   });
 });

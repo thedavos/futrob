@@ -168,10 +168,6 @@ describe("team performance page", () => {
     renderRoute();
 
     const table = await rankingTable();
-    const summary = screen.getByRole("region", { name: "Resumen del rendimiento" });
-    expect(within(summary).getByText("95")).toBeTruthy();
-    expect(within(summary).getByText("3 / 6")).toBeTruthy();
-
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(6);
     expect(within(rows[0]!).getByText("Cuervos FC")).toBeTruthy();
@@ -193,7 +189,10 @@ describe("team performance page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Ver evidencia de Pumas del Sur" }));
     expect(screen.getByText(/Sin registro de tiros/)).toBeTruthy();
 
-    await userEvent.click(screen.getByRole("button", { name: "Fórmula y versiones" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cómo se calcula" }));
+    const summary = await screen.findByRole("region", { name: "Resumen del rendimiento" });
+    expect(within(summary).getByText("95")).toBeTruthy();
+    expect(within(summary).getByText("3 / 6")).toBeTruthy();
     expect(
       screen.getByText(
         "Versiones: team-performance-v1 · team-performance-normalization-v1 · competition-all-form-5-min-3-v1",
@@ -202,6 +201,48 @@ describe("team performance page", () => {
     expect(
       screen.getByRole("link", { name: /Ver clasificación oficial/ }).getAttribute("href"),
     ).toBe("/orgs/org-1/competitions/competition-1/standings");
+  });
+
+  it("compares scored teams independently of the evidence and toggles weighted contributions", async () => {
+    const user = userEvent.setup();
+    renderWith({ ranking: [() => Response.json({ ranking: teamPerformanceRankingFixture() })] });
+    const table = within(await rankingTable());
+    const duel = within(screen.getByRole("region", { name: "Cara a cara" }));
+    await duel.findByText("Cuervos FC");
+    expect(duel.getByText("Halcones")).toBeTruthy();
+    expect(duel.getByText(/Cuervos FC saca 55 puntos/)).toBeTruthy();
+    expect(table.queryByRole("button", { name: /Comparar Pumas/ })).toBeNull();
+    await user.click(duel.getByRole("button", { name: "Ver aportes" }));
+    expect(duel.getByText("13,3")).toBeTruthy();
+    expect(duel.getByText("95")).toBeTruthy();
+    await user.click(duel.getByRole("button", { name: "Ver valores" }));
+    await user.click(table.getByRole("button", { name: "Comparar Maderas FC como equipo B" }));
+    expect(duel.getByText("Maderas FC")).toBeTruthy();
+    expect(duel.queryByText("Halcones")).toBeNull();
+    await user.click(table.getByRole("button", { name: "Ver evidencia de Halcones" }));
+    expect(duel.getByText("Maderas FC")).toBeTruthy();
+    await user.click(table.getByRole("button", { name: "Comparar Halcones como equipo A" }));
+    expect(duel.getByText("Halcones")).toBeTruthy();
+    expect(duel.queryByText("Cuervos FC")).toBeNull();
+    await user.click(duel.getByRole("button", { name: "Cambiar equipo A, Halcones" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Maderas FC/ }));
+    expect(duel.getByRole("button", { name: "Cambiar equipo A, Maderas FC" })).toBeTruthy();
+    expect(duel.getByRole("button", { name: "Cambiar equipo B, Halcones" })).toBeTruthy();
+  });
+
+  it("keeps a tied index neutral and drops a pair if an updated ranking loses a team", async () => {
+    const [first, second] = teamPerformanceRankingFixture().rows;
+    const tied = teamPerformanceRankingFixture({
+      rows: [first!, { ...first!, teamId: second!.teamId, position: 2 }],
+    });
+    const reduced = teamPerformanceRankingFixture({ rows: [first!] });
+    const client = renderWith({
+      ranking: [() => Response.json({ ranking: tied }), () => Response.json({ ranking: reduced })],
+    });
+    expect(await screen.findByText("Empate a 95 puntos.")).toBeTruthy();
+    await refetch(client, "team-performance");
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Cara a cara" })).toBeNull());
+    expect(within(await rankingTable()).getByText("Cuervos FC")).toBeTruthy();
   });
 
   it("marks rounded breakdown terms as approximate when unrounded sum rounds differently", async () => {
@@ -243,6 +284,7 @@ describe("team performance page", () => {
 
     const table = await screen.findByRole("table");
     expect(within(table).getByText("13")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Cara a cara" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Ver evidencia de Cuervos FC" }));
     expect(screen.getByText("≈ +4,4 pts")).toBeTruthy();
@@ -385,7 +427,7 @@ describe("team performance page", () => {
       ranking: [() => Response.json({ ranking: teamPerformanceRankingFixture() })],
       teams: () => (teams.length > 1 ? teams.shift()! : teams[0]!)(),
     });
-    expect(await screen.findByText("Cuervos FC")).toBeTruthy();
+    expect(await within(await rankingTable()).findByText("Cuervos FC")).toBeTruthy();
 
     await refetch(queryClient, "teams");
     await screen.findByText(

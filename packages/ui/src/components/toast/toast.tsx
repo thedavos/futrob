@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import {
   CheckCircleIcon,
@@ -11,12 +11,19 @@ import {
 } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 
-import { applyProps } from "#styles/apply";
+import { applyProps, applyStyles } from "#styles/apply";
+import { motion } from "#styles/motion";
 import { elevation } from "#styles/elevation";
 import { media } from "#styles/media.stylex";
 import { colors, z } from "#styles/tokens.stylex";
 import type { Icon } from "#lib/icon";
 import { Button } from "../button.tsx";
+import { focusRing } from "../focus-ring.styles.ts";
+
+const countdown = stylex.keyframes({
+  from: { transform: "scaleX(1)" },
+  to: { transform: "scaleX(0)" },
+});
 
 const styles = stylex.create({
   viewport: {
@@ -24,7 +31,8 @@ const styles = stylex.create({
     zIndex: z.toast,
     insetInlineStart: { default: "1rem", [media.sm]: "auto" },
     insetInlineEnd: "1rem",
-    bottom: "calc(1rem + env(safe-area-inset-bottom))",
+    bottom: "calc(1rem + max(env(safe-area-inset-bottom, 0px), var(--toast-bottom-inset, 0px)))",
+    alignItems: { default: "center", [media.sm]: "flex-end" },
     display: "flex",
     flexDirection: "column-reverse",
     gap: "0.5rem",
@@ -39,10 +47,13 @@ const styles = stylex.create({
     position: "relative",
     display: "grid",
     gridTemplateColumns: "auto minmax(0, 1fr) auto",
-    alignItems: "start",
-    columnGap: "0.75rem",
-    paddingBlock: "0.75rem",
-    paddingInlineStart: "1rem",
+    alignItems: "center",
+    width: "fit-content",
+    maxWidth: "100%",
+    overflow: "hidden",
+    columnGap: "0.625rem",
+    paddingBlock: "0.375rem",
+    paddingInlineStart: "0.75rem",
     paddingInlineEnd: "0.25rem",
     borderRadius: "var(--corner-xl)",
     backgroundColor: colors.popover,
@@ -51,31 +62,35 @@ const styles = stylex.create({
     transitionProperty: "opacity, translate",
     transitionDuration: "var(--duration-normal)",
     transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
   },
-  icon: {
-    width: "1.25rem",
-    height: "1.25rem",
-    // Centers the icon on the title's first line inside the 44 px row of the close button.
-    marginTop: "0.6875rem",
-    flexShrink: 0,
+  badge: {
+    display: "grid",
+    placeItems: "center",
+    width: "2rem",
+    height: "2rem",
+    borderRadius: "var(--corner-lg)",
+    backgroundColor: "color-mix(in srgb, currentColor 12%, transparent)",
   },
-  default: { color: colors.mutedForeground },
+  icon: { width: "1.25rem", height: "1.25rem" },
+  default: { color: colors.info },
   success: { color: colors.success },
   warning: { color: colors.warning },
   destructive: { color: colors.danger },
+  content: {
+    minWidth: 0,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem",
+    paddingBlock: "0.25rem",
+  },
+  withAction: { paddingBlock: 0 },
   copy: {
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-start",
-    gap: "0.25rem",
+    gap: "0.125rem",
     minWidth: 0,
-    paddingBlock: "0.625rem",
   },
   title: {
     margin: 0,
@@ -92,8 +107,48 @@ const styles = stylex.create({
     color: colors.mutedForeground,
     overflowWrap: "anywhere",
   },
+  // The button keeps its dense hit target. Only the visible outline shrinks.
   action: {
-    marginTop: "0.5rem",
+    minWidth: "var(--control-height-touch)",
+    maxWidth: "100%",
+    paddingLeft: 0,
+    paddingRight: 0,
+    backgroundColor: { default: "transparent", ":hover": "transparent", ":active": "transparent" },
+    borderRadius: "var(--corner-md)",
+    fontSize: "var(--text-xs)",
+    lineHeight: 1.5,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+  },
+  actionLabel: {
+    paddingBlock: "0.25rem",
+    paddingInline: "0.625rem",
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.borderStrong,
+    borderRadius: "var(--corner-md)",
+    backgroundColor: {
+      default: colors.surface,
+      [stylex.when.ancestor(":hover")]: colors.muted,
+      [stylex.when.ancestor(":active")]: colors.mutedActive,
+    },
+  },
+  timer: {
+    position: "absolute",
+    pointerEvents: "none",
+    insetInline: 0,
+    bottom: 0,
+    height: 2,
+    backgroundColor: "currentColor",
+    transformOrigin: "left",
+    animationName: countdown,
+    animationTimingFunction: "linear",
+    animationFillMode: "forwards",
+    display: { default: "block", [media.reduceMotion]: "none" },
+  },
+  duration: (ms: number) => ({ animationDuration: `${ms}ms` }),
+  paused: {
+    animationPlayState: "paused",
   },
   close: {
     display: "inline-flex",
@@ -114,14 +169,8 @@ const styles = stylex.create({
       ":hover": colors.muted,
     },
     transitionProperty: "color, background-color",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: "var(--duration-fast)",
     transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
   },
   closeIcon: {
     width: "1rem",
@@ -210,32 +259,72 @@ function ToastList({ closeLabel }: { readonly closeLabel: string }) {
         key={toast.id}
         swipeDirection={["down", "right"]}
         toast={toast}
-        {...applyProps(undefined, undefined, styles.root, elevation.md)}
+        {...applyProps(undefined, undefined, styles.root, elevation.md, focusRing.outset)}
       >
-        <VariantIcon
-          aria-hidden="true"
-          {...applyProps(undefined, undefined, styles.icon, styles[variant])}
-        />
-        <div {...applyProps(undefined, undefined, styles.copy)}>
-          <ToastPrimitive.Title {...applyProps(undefined, undefined, styles.title)} />
-          {toast.description ? (
-            <ToastPrimitive.Description {...applyProps(undefined, undefined, styles.description)} />
-          ) : null}
+        <span aria-hidden="true" {...applyStyles(styles.badge, styles[variant])}>
+          <VariantIcon {...applyStyles(styles.icon, variant === "success" && motion.confirm)} />
+        </span>
+        <div {...applyStyles(styles.content, toast.actionProps && styles.withAction)}>
+          <div {...applyStyles(styles.copy)}>
+            <ToastPrimitive.Title {...applyProps(undefined, undefined, styles.title)} />
+            {toast.description ? (
+              <ToastPrimitive.Description
+                {...applyProps(undefined, undefined, styles.description)}
+              />
+            ) : null}
+          </div>
           {toast.actionProps ? (
             <ToastPrimitive.Action
-              render={<Button className={styles.action} dense variant="outline" />}
+              render={(props) => (
+                <Button {...props} className={styles.action} dense variant="ghost">
+                  <span {...applyStyles(styles.actionLabel)}>{props.children}</span>
+                </Button>
+              )}
             />
           ) : null}
         </div>
         <ToastPrimitive.Close
           aria-label={closeLabel}
-          {...applyProps(undefined, undefined, styles.close)}
+          {...applyProps(undefined, undefined, styles.close, focusRing.inset)}
         >
           <XIcon aria-hidden="true" {...applyProps(undefined, undefined, styles.closeIcon)} />
         </ToastPrimitive.Close>
+        {toast.actionProps && toast.timeout && toast.timeout > 0 ? (
+          <ActionTimer key={toast.updateKey} duration={toast.timeout} variant={variant} />
+        ) : null}
       </ToastPrimitive.Root>
     );
   });
+}
+
+function subscribeToFocus(notify: () => void) {
+  window.addEventListener("focus", notify);
+  window.addEventListener("blur", notify);
+  return () => {
+    window.removeEventListener("focus", notify);
+    window.removeEventListener("blur", notify);
+  };
+}
+
+function ActionTimer({ duration, variant }: { duration: number; variant: ToastVariant }) {
+  // Base UI owns dismissal. It pauses on window blur as well as stack expansion.
+  const focused = useSyncExternalStore(
+    subscribeToFocus,
+    () => document.hasFocus(),
+    () => true,
+  );
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="toast-timer"
+      {...applyStyles(
+        styles.timer,
+        styles.duration(duration),
+        styles[variant],
+        !focused && styles.paused,
+      )}
+    />
+  );
 }
 
 /**

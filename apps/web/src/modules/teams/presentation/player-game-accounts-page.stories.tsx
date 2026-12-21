@@ -10,7 +10,15 @@ import {
 import { PlayerGameAccountsPage } from "./player-game-accounts-page.tsx";
 import { PlayerStoryShell, PlayerStoryStub, type PlayerStoryRoute } from "./player-story-shell.tsx";
 
-const SCENARIO_IDS = ["empty", "ready", "loading", "error"] as const;
+const SCENARIO_IDS = [
+  "empty",
+  "ready",
+  "single",
+  "clubsOnly",
+  "noClub",
+  "loading",
+  "error",
+] as const;
 
 type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -31,6 +39,32 @@ function scenarioState(id: ScenarioId): PlayerStoryState {
       return { ...rest, profile: playerProfileFixture(), addGameAccount: "success" };
     case "ready":
       return { ...rest, profile: readyPlayerProfileFixture(), addGameAccount: "success" };
+    case "single": {
+      const profile = readyPlayerProfileFixture();
+      return {
+        ...rest,
+        profile: { ...profile, externalClubs: profile.externalClubs.slice(0, 1) },
+        addGameAccount: "success",
+      };
+    }
+    case "clubsOnly": {
+      const profile = readyPlayerProfileFixture();
+      return {
+        ...rest,
+        profile: {
+          ...profile,
+          gameAccounts: [],
+          externalClubs: profile.externalClubs.filter((club) => club.externalClubId !== "33021"),
+        },
+        addGameAccount: "success",
+      };
+    }
+    case "noClub":
+      return {
+        ...rest,
+        profile: { ...readyPlayerProfileFixture(), externalClubs: [] },
+        addGameAccount: "success",
+      };
     case "loading":
       return { ...rest, profile: "pending", addGameAccount: "success" };
     case "error":
@@ -44,6 +78,7 @@ function scenarioState(id: ScenarioId): PlayerStoryState {
 
 const GAME_DATA_ROUTES: readonly PlayerStoryRoute[] = [
   { path: "/player/game-accounts", component: PlayerGameAccountsPage },
+  { path: "/invitations", component: () => <PlayerStoryStub label="Invitaciones" /> },
   {
     path: "/player",
     component: () => <PlayerStoryStub label="Espacio personal (stub de Storybook)" />,
@@ -93,32 +128,25 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Datos de juego" })).toBeVisible();
-    await expect(
-      canvas.getByText("Registra tu identificador para consultar tu actividad de EA Clubs."),
-    ).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Actualizar datos" })).toBeNull();
     await expect(
-      canvas.getByRole("heading", { name: "Registra tus datos de juego" }),
+      canvas.getByRole("heading", { name: "Registra tu identificador de EA" }),
     ).toBeVisible();
     await expect(
       canvas.getByText(
-        "Selecciona tu plataforma, busca tu club de EA Clubs y registra tu identificador.",
+        "Elige tu plataforma y busca tu club para consultar tus partidos y estadísticas en Futrob.",
       ),
     ).toBeVisible();
-    const register = canvas.getByRole("button", { name: "Registra tu identificador" });
+    const register = canvas.getByRole("button", { name: "Empezar registro" });
     await expect(register).toBeEnabled();
-    await expect(canvas.getByRole("navigation", { name: "Pasos del registro" })).toBeVisible();
-    await expect(canvas.getByText("Plataforma")).toBeVisible();
-    await expect(canvas.getByText("Club")).toBeVisible();
-    await expect(canvas.getByText("Identificador")).toBeVisible();
+    const steps = canvas.getByRole("navigation", { name: "Pasos del registro" });
+    await expect(steps).toBeVisible();
+    await expect(within(steps).getByText("Plataforma")).toBeVisible();
+    await expect(within(steps).getByText("Club")).toBeVisible();
+    await expect(within(steps).getByText("Identificador")).toBeVisible();
     await expect(canvas.queryByRole("listitem", { current: "step" })).toBeNull();
-    await expect(
-      canvas.getByText(
-        "Los partidos y las estadísticas aparecen cuando registres tu identificador.",
-      ),
-    ).toBeVisible();
     await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Clubes añadidos" })).toBeNull();
+    await expect(canvas.queryByRole("heading", { name: "Mis clubes" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Mis partidos" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Mis estadísticas" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Añadir cuenta" })).toBeNull();
@@ -132,16 +160,16 @@ export const HappyPath: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole("heading", { name: "Registra tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "Registra tu identificador de EA" }),
     ).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Registra tu identificador" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Empezar registro" }));
     await expect(
       canvas.queryByText(
-        "Selecciona tu plataforma, busca tu club de EA Clubs y registra tu identificador.",
+        "Elige tu plataforma y busca tu club para consultar tus partidos y estadísticas en Futrob.",
       ),
     ).toBeNull();
     await expect(
-      canvas.getByRole("heading", { name: "Registra tus datos de juego" }),
+      canvas.getByRole("heading", { name: "Registra tu identificador de EA" }),
     ).toBeVisible();
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Plataforma");
     await userEvent.click(canvas.getByRole("radio", { name: "PlayStation" }));
@@ -164,27 +192,25 @@ export const HappyPath: Story = {
     ).toBeVisible();
     await expect(canvas.getByText("davos282")).toBeVisible();
     await expect(canvas.getByText("PlayStation")).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Clubes añadidos" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Mis clubes" })).toBeVisible();
     await expect(canvas.getByText("Fera Enjaulada")).toBeVisible();
     await expect(canvas.getByText("Club EA · ID 22110")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Añadir otro club" })).toBeEnabled();
-    await expect(canvas.getByRole("heading", { name: "Mis partidos" })).toBeVisible();
-    await expect(
-      canvas.getByText("Tus partidos recientes y el historial del club seleccionado."),
-    ).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Ver mis partidos" })).toHaveAttribute(
+    await expect(canvas.getByRole("button", { name: /Añadir otro club/ })).toBeEnabled();
+    await expect(canvas.getByRole("region", { name: "Fera Enjaulada" })).toHaveTextContent(
+      "Club activo",
+    );
+    await expect(canvas.getByRole("link", { name: "Mis partidos" })).toHaveAttribute(
       "href",
       "/player/matches",
     );
-    await expect(canvas.getByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
-    await expect(
-      canvas.getByText("Tu rating, atributos y rendimiento en partidos recientes de EA Clubs."),
-    ).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Ver mis estadísticas" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "Mis estadísticas" })).toHaveAttribute(
       "href",
       "/player/statistics",
     );
-    await expect(canvas.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
+    await expect(canvas.queryByRole("heading", { name: "Otros clubes" })).toBeNull();
+    await expect(
+      canvas.queryByRole("heading", { name: "Registra tu identificador de EA" }),
+    ).toBeNull();
     await expect(canvas.getByRole("button", { name: "Actualizar datos" })).toBeEnabled();
   },
 };
@@ -201,33 +227,31 @@ export const LinkedAccounts: Story = {
     await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
     await expect(canvas.getByRole("region", { name: "Identificador del jugador" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Editar identificador" })).toBeEnabled();
-    await expect(canvas.getByRole("heading", { name: "Mis partidos" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Ver mis partidos" })).toHaveAttribute(
+    const cover = canvas.getByRole("region", { name: "Night Owls" });
+    await expect(cover).toHaveTextContent("Club activo");
+    await expect(cover).toHaveTextContent("Club EA · ID 10754");
+    await expect(canvas.getByRole("heading", { name: "Otros clubes" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Invitaciones/ })).toHaveAttribute(
+      "href",
+      "/invitations",
+    );
+    const rows = () => within(canvas.getByRole("list")).getAllByRole("button");
+    await expect(rows()).toHaveLength(6);
+    await userEvent.click(canvas.getByText("Cuervos FC1"));
+    await expect(canvas.getByRole("region", { name: "Cuervos FC1" })).toHaveFocus();
+    await expect(rows()[0]).toHaveTextContent("Fera Enjaulada");
+    await expect(rows()[1]).toHaveTextContent("Night Owls");
+    const next = canvas.getByRole("button", { name: /Fera Enjaulada.*Usar este club/ });
+    next.focus();
+    await userEvent.keyboard("{Enter}");
+    const current = canvas.getByRole("region", { name: "Fera Enjaulada" });
+    await expect(current).toHaveTextContent("Club activo");
+    await expect(within(current).getByRole("link", { name: "Mis partidos" })).toHaveAttribute(
       "href",
       "/player/matches",
     );
-    await expect(canvas.getByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Ver mis estadísticas" })).toHaveAttribute(
-      "href",
-      "/player/statistics",
-    );
-    await expect(canvas.getByText("Night Owls")).toBeVisible();
-    await expect(canvas.getByText("Club EA · ID 10754")).toBeVisible();
-    await expect(canvasElement.querySelector("[data-slot='scroll-area']")).not.toBeNull();
-    await expect(canvas.getByText("Cuervos FC1")).toBeInTheDocument();
-    await expect(canvas.getByText("MADERAS FC")).toBeInTheDocument();
-    await expect(canvas.getByText("Fera Barranco")).toBeInTheDocument();
-    await expect(canvas.getByText("Sirius FC")).toBeInTheDocument();
-    await expect(canvas.getByText("Atlas Nocturno")).toBeInTheDocument();
-    await expect(canvas.getByText("Seleccionado")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Añadir otro club" })).toBeEnabled();
-    await userEvent.click(canvas.getByRole("button", { name: "Cambiar club Fera Enjaulada" }));
-    await expect(canvas.getByRole("button", { name: "Cambiar club Night Owls" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Cambiar club Fera Enjaulada" })).toBeNull();
-    const firstClub = within(canvas.getByRole("list")).getAllByRole("listitem")[0];
-    await expect(firstClub).toHaveTextContent("Fera Enjaulada");
-    await expect(within(firstClub!).getByText("Seleccionado")).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Añadir otro club" }));
+    await expect(rows()[0]).toHaveTextContent("Cuervos FC1");
+    await userEvent.click(canvas.getByRole("button", { name: "Añadir club" }));
     const body = within(canvasElement.ownerDocument.body);
     await waitFor(() => expect(body.getByRole("dialog", { name: "Añadir club" })).toBeVisible());
     await expect(body.getByRole("textbox", { name: "Nombre del club" })).toBeVisible();
@@ -242,8 +266,111 @@ export const LinkedAccounts: Story = {
     await userEvent.click(body.getByRole("button", { name: "Guardar cambios" }));
     await expect(await canvas.findByText("davos283")).toBeVisible();
     await waitFor(() => expect(body.queryByRole("dialog")).toBeNull(), { timeout: 5_000 });
-    await expect(canvas.getByText("Night Owls")).toBeVisible();
-    await expect(canvas.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
+    await expect(canvas.getByRole("region", { name: "Fera Enjaulada" })).toBeVisible();
+    await expect(
+      canvas.queryByRole("heading", { name: "Registra tu identificador de EA" }),
+    ).toBeNull();
+  },
+};
+
+export const AddAnotherClub: Story = {
+  name: "Add a club without switching",
+  args: { scenario: "single" },
+  render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("button", { name: /Añadir otro club/ }));
+    const dialog = within(await body.findByRole("dialog", { name: "Añadir club" }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Nombre del club" }), "Fera{Enter}");
+    await userEvent.click(await dialog.findByRole("button", { name: /Fera Barranco/ }));
+    await userEvent.click(dialog.getByRole("button", { name: "Añadir club" }));
+    await waitFor(() => expect(body.getByText("Club añadido")).toBeVisible());
+    await expect(await canvas.findByRole("button", { name: /Fera Barranco/ })).toHaveTextContent(
+      "Recién añadido",
+    );
+    await expect(canvas.getByRole("region", { name: "Night Owls" })).toHaveTextContent(
+      "Club activo",
+    );
+  },
+};
+
+export const UpdateLinkedClub: Story = {
+  name: "Refresh an existing club without switching",
+  args: { scenario: "ready" },
+  render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole("button", { name: "Añadir club" }));
+    const dialog = within(await body.findByRole("dialog", { name: "Añadir club" }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Nombre del club" }), "Fera{Enter}");
+    await userEvent.click(await dialog.findByRole("button", { name: /Fera Night Owls/ }));
+    await userEvent.click(dialog.getByRole("button", { name: "Añadir club" }));
+    await waitFor(() => expect(body.getByText("Club actualizado")).toBeVisible());
+    const current = canvas.getByRole("region", { name: "Fera Night Owls" });
+    await expect(current).toHaveTextContent("Club activo");
+    await expect(current).toHaveTextContent("ID 10754");
+    await expect(canvas.queryByText("Recién añadido")).toBeNull();
+    await expect(within(canvas.getByRole("list")).getAllByRole("button")).toHaveLength(6);
+  },
+};
+
+export const ClubsWithoutIdentifier: Story = {
+  name: "Linked clubs without an EA ID",
+  args: { scenario: "clubsOnly" },
+  render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByRole("region", { name: "Night Owls" })).toHaveTextContent(
+      "Asociado el",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: /Fera Enjaulada.*Usar este club/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Registrar identificador" }));
+    const dialog = within(await body.findByRole("dialog"));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Identificador de EA" }), "davos282");
+    await userEvent.click(dialog.getByRole("radio", { name: "PlayStation" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Registrar identificador" }));
+    await expect(await canvas.findByText("davos282")).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Fera Enjaulada" })).toHaveTextContent(
+      "Club activo",
+    );
+    await expect(within(canvas.getByRole("list")).getAllByRole("button")).toHaveLength(5);
+  },
+};
+
+export const NoClub: Story = {
+  name: "Registered identifier without a club",
+  args: { scenario: "noClub" },
+  render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Buscar mi club" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Editar identificador" })).toBeEnabled();
+    await expect(canvas.getByRole("link", { name: /Invitaciones/ })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Actualizar datos" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "Mis partidos" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Buscar mi club" }));
+    const body = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(body.getByRole("dialog", { name: "Añadir club" })).toBeVisible());
+    const dialog = within(body.getByRole("dialog", { name: "Añadir club" }));
+    const query = dialog.getByRole("textbox", { name: "Nombre del club" });
+    const confirm = () => dialog.queryByRole("button", { name: "Añadir club" });
+    await userEvent.type(query, "Fera{Enter}");
+    const results = within(await dialog.findByRole("list"));
+    await expect(results.getAllByRole("button")).toHaveLength(3);
+    await expect(confirm()).toBeNull();
+    await userEvent.click(results.getByRole("button", { name: /Fera Enjaulada/ }));
+    await expect(confirm()).toBeEnabled();
+    await userEvent.click(results.getByRole("button", { name: /Fera Barranco/ }));
+    await expect(results.getByRole("button", { pressed: true })).toHaveTextContent("33021");
+    await expect(dialog.getByRole("heading")).toHaveTextContent("Fera Barranco");
+    await userEvent.type(query, "s");
+    await expect(confirm()).toBeNull();
+    await expect(dialog.queryByRole("list")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
   },
 };
 
@@ -256,7 +383,9 @@ export const Loading: Story = {
     await expect(canvas.queryByRole("button", { name: "Actualizar datos" })).toBeNull();
     await expect(canvas.getByRole("status", { name: "Cargando datos de juego…" })).toBeVisible();
     await expect(canvasElement.querySelector("[data-slot='skeleton']")).not.toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
+    await expect(
+      canvas.queryByRole("heading", { name: "Registra tu identificador de EA" }),
+    ).toBeNull();
     await expect(canvas.queryByRole("navigation", { name: "Pasos del registro" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
     await expect(canvas.queryByText("Todavía no registraste un identificador de EA.")).toBeNull();
@@ -274,7 +403,9 @@ export const ErrorState: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
     await expect(canvas.queryByRole("button", { name: "Actualizar datos" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Registra tus datos de juego" })).toBeNull();
+    await expect(
+      canvas.queryByRole("heading", { name: "Registra tu identificador de EA" }),
+    ).toBeNull();
     await expect(canvas.queryByRole("navigation", { name: "Pasos del registro" })).toBeNull();
     await expect(canvas.queryByText("Todavía no registraste un identificador de EA.")).toBeNull();
   },

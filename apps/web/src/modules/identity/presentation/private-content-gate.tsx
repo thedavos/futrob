@@ -32,6 +32,9 @@ const styles = stylex.create({
 /** A background check asks `get-session` at most this often, whatever the last one answered. */
 export const SESSION_REVALIDATE_INTERVAL_MS = 60_000;
 
+// Bound the browser request too: a suspended tab may never receive the proxy's response.
+const SESSION_CHECK_TIMEOUT_MS = 10_000;
+
 const systemClock: ClockPort = { now: () => new Date() };
 
 /** Whose answers the cache holds, or `null` once the session is gone. */
@@ -91,6 +94,10 @@ export function PrivateContentGate({
   // When this tab last asked `get-session`, answered or not.
   const lastCheckAt = useRef<number | null>(null);
   const revalidating = useRef(false);
+  const inFlight = useRef<{
+    epoch: string | null;
+    request: ReturnType<typeof readSessionUserId>;
+  } | null>(null);
   // A check found an identity change running; the gate stays closed until it ends.
   const waitingForChange = useRef(false);
   const abandonedChangeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -127,7 +134,14 @@ export function PrivateContentGate({
     for (let reads = 1; ; reads++) {
       lastCheckAt.current = clock.now().getTime();
       const before = ensureIdentityEpoch(clock);
-      const userId = await readSessionUserId();
+      // A quick return can overtake the check started on hide. Share its network read
+      // only while storage confirms the same settled identity on both sides.
+      const epoch = before && !before.pending ? before.epoch : null;
+      const current = inFlight.current;
+      const request = epoch && current?.epoch === epoch ? current.request : readSessionUserId();
+      inFlight.current = { epoch, request };
+      const userId = await request;
+      if (inFlight.current?.request === request) inFlight.current = null;
       if (userId === undefined) return { kind: "failed" };
       const after = readIdentityEpoch();
       const moved = before !== undefined && after !== undefined && before.epoch !== after.epoch;
@@ -225,7 +239,8 @@ export function PrivateContentGate({
       attempt.current++;
       awaitingVisible.current = true;
       const active = document.activeElement;
-      focusBeforeHide.current = active instanceof HTMLElement ? active : null;
+      if (active instanceof HTMLElement && active !== document.body)
+        focusBeforeHide.current = active;
       // Commit now: the frame shown when the tab comes back must already hide the content.
       flushSync(() => setStatus("hidden"));
       // Learn the current epoch while leaving, so coming back needn't wait for the network.
@@ -256,7 +271,8 @@ export function PrivateContentGate({
     if (!open) return;
     const previous = focusBeforeHide.current;
     focusBeforeHide.current = null;
-    if (previous?.isConnected && document.activeElement === document.body) previous.focus();
+    if (previous?.isConnected && document.activeElement === document.body)
+      previous.focus({ preventScroll: true });
   }, [open]);
 
   return (
@@ -283,11 +299,17 @@ export function PrivateContentGate({
 
 /** The confirmed user, `null` when signed out, `undefined` when the check itself failed. */
 async function readSessionUserId(): Promise<string | null | undefined> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SESSION_CHECK_TIMEOUT_MS);
   try {
-    const { data, error } = await authClient.getSession();
+    const { data, error } = await authClient.getSession({
+      fetchOptions: { signal: controller.signal },
+    });
     if (error) return error.status === 401 ? null : undefined;
     return data?.user.id ?? null;
   } catch {
     return undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }

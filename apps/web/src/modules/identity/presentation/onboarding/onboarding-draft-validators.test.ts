@@ -18,6 +18,7 @@ function draft(patch: Partial<OnboardingDraft> = {}): OnboardingDraft {
     platform: null,
     selectedExternalClub: null,
     joiningCompetitionId: null,
+    playerPlus: false,
     ...patch,
   };
 }

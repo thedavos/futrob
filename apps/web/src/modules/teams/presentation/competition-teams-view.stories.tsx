@@ -80,7 +80,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+export const Default: Story = { args: { selectedTeamId: null, detail: null } };
+
+export const PendingEntry: Story = {};
 
 export const EmptyRoster: Story = {
   args: {
@@ -180,6 +182,7 @@ export const RejectedEntryWithRoster: Story = {
 };
 
 export const Mobile: Story = {
+  args: Default.args,
   globals: { viewport: { value: "mobile1" } },
 };
 
@@ -208,31 +211,7 @@ export const LoadingList: Story = {
     const status = await canvas.findByText("Cargando equipos");
     await expect(status).toHaveAttribute("role", "status");
     await expect(status.closest('[aria-busy="true"]')).toBeNull();
-    await expect(canvas.getByRole("columnheader", { name: "Jugador" })).toBeVisible();
-    await expect(canvas.getByRole("columnheader", { name: "Cuenta EA" })).toBeVisible();
-    await expect(canvas.getByRole("columnheader", { name: "Rol" })).toBeVisible();
-    const teamsTable = canvasElement.querySelector("[data-slot='table-container']");
-    await expect(teamsTable).toHaveAttribute("tabindex", "-1");
-    await expect(teamsTable?.closest('[aria-busy="true"]')).not.toBeNull();
-    const skeletonItem = canvasElement.querySelector<HTMLElement>(
-      "[data-slot='team-list-skeleton-item']",
-    );
-    await expect(skeletonItem).not.toBeNull();
-    const skeletonRow = skeletonItem?.firstElementChild as HTMLElement | null;
-    const skeletonBadge = skeletonRow?.lastElementChild as HTMLElement | null;
-    await expect(skeletonRow).not.toBeNull();
-    await expect(skeletonBadge).not.toBeNull();
-    if (skeletonItem && skeletonRow && skeletonBadge) {
-      const itemRect = skeletonItem.getBoundingClientRect();
-      const paddingRight = Number.parseFloat(getComputedStyle(skeletonItem).paddingRight);
-      const expectedRight = itemRect.right - paddingRight;
-      const rowRect = skeletonRow.getBoundingClientRect();
-      const badgeRect = skeletonBadge.getBoundingClientRect();
-      await expect(Math.abs(rowRect.right - expectedRight)).toBeLessThanOrEqual(1);
-      await expect(Math.abs(badgeRect.right - expectedRight)).toBeLessThanOrEqual(1);
-    }
-    await userEvent.tab();
-    await expect(teamsTable).not.toHaveFocus();
+    await expect(canvas.queryByRole("table")).toBeNull();
     await expect(canvas.queryByText("Selecciona un equipo")).toBeNull();
     await expect(canvas.queryByText("Sin equipos todavía")).toBeNull();
     await expect(canvas.queryByRole("searchbox")).toBeNull();
@@ -259,7 +238,7 @@ export const RecoverableError: Story = {
   name: "Recoverable error",
   args: {
     error: {
-      message: "No pudimos completar la operación. Inténtalo nuevamente.",
+      message: "No pudimos completar la operación. Inténtalo de nuevo.",
       requestId: "2170e2f6-a47e-4338-83c3-27c054630800",
     },
   },
@@ -297,14 +276,13 @@ const longListTeams = Array.from({ length: 25 }, (_, index) => {
     entry: { ...detail.entry, id: `entry-long-${index + 1}`, teamId: id },
   };
 });
-const lowSelection = longListTeams[19]!;
-
-/** Desktop: selecting a low row keeps the sticky detail and its decision in view. */
-export const LongListLowSelection: Story = {
-  name: "Long list, low row selected",
+export const LongList: Story = {
+  name: "Long mosaic",
   args: {
+    hasMoreTeams: true,
+    onLoadMoreTeams: noOp,
     items: longListTeams.map((team) => teamSummaryFixture(team)),
-    detail: lowSelection,
-    selectedTeamId: lowSelection.team.id,
+    detail: null,
+    selectedTeamId: null,
   },
 };

@@ -1,3 +1,4 @@
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId } from "react";
 import {
   ClockIcon,
@@ -8,14 +9,10 @@ import {
 } from "@phosphor-icons/react";
 import {
   applyStyles,
-  Badge,
+  PageHeaderTitle,
   Button,
   Caption,
   Heading,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
   Tabs,
   TabsContent,
   TabsList,
@@ -27,6 +24,7 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { fixtureStageLabel } from "../competition-fixture-labels.ts";
 import type { FixtureTieCommands } from "../fixture-tie-commands.ts";
+import { BracketTieBanner } from "./bracket-tie-banner.tsx";
 import { FixtureTiePanel } from "../fixture-tie-panel.tsx";
 import type { FixtureTie } from "../fixture-ties.ts";
 import { BracketCanvas } from "./bracket-canvas.tsx";
@@ -120,15 +118,55 @@ export function BracketContent({
     teamId: activeTeam?.teamId ?? null,
   };
 
+  const counts = results ? bracketStatusCounts(bracket, results) : null;
+  const total = counts ? counts.official + counts.awaiting_result + counts.upcoming : 0;
+  const single = bracket.stages.length === 1 ? bracket.stages[0] : null;
   return (
-    <div {...applyStyles(styles.stack)}>
+    <main {...applyStyles(styles.stack)}>
+      <header {...applyStyles(styles.toolbar)}>
+        <div>
+          <PageHeaderTitle>{t("pages.competition.bracket.title")}</PageHeaderTitle>
+          {single && <StageFacts stage={single} t={t} />}
+        </div>
+        {counts && total > 0 && (
+          <div {...applyStyles(styles.progress)}>
+            <Caption as="p">{t("bracket.progress", { count: counts.official, total })}</Caption>
+            <div aria-hidden {...applyStyles(styles.track, total > 30 && styles.continuous)}>
+              {Array.from({ length: total }, (_, index) => (
+                <span
+                  key={index}
+                  {...applyStyles(
+                    styles.segment,
+                    index < counts.official
+                      ? styles.complete
+                      : index < counts.official + counts.awaiting_result && styles.awaiting,
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </header>
       {refreshFailed ? (
         <RetryAlert message={t("bracket.refreshError")} retry={retry} t={t} />
       ) : null}
       {resultsFailed ? (
         <RetryAlert message={t("bracket.resultsError")} retry={retryResults} t={t} />
       ) : null}
-      <FixtureTiePanel commands={tieCommands} fixturePlanId={fixturePlanId} ties={ties} />
+      <FixtureTiePanel
+        renderPending={(tie, action) => (
+          <BracketTieBanner
+            tie={tie}
+            encounter={nodes.find((node) => node.encounter.id === tie.encounterId)?.encounter}
+            t={t}
+          >
+            {action}
+          </BracketTieBanner>
+        )}
+        commands={tieCommands}
+        fixturePlanId={fixturePlanId}
+        ties={ties}
+      />
       <Tabs
         className={styles.tabs}
         onValueChange={(value) => {
@@ -149,75 +187,91 @@ export function BracketContent({
                 {t("bracket.views.list")}
               </TabsTrigger>
             </TabsList>
-            {results ? <StatusSummary bracket={bracket} results={results} t={t} /> : null}
           </div>
           {options.length > 1 ? (
             <TeamSelect active={activeTeam} onTeamChange={onTeamChange} options={options} t={t} />
           ) : null}
         </div>
-        <div {...applyStyles(styles.filterSummary)}>
-          <Caption as="p">{t("fixture.timeZone", { zone: bracket.timeZone })}</Caption>
-          {activeTeam ? (
-            <>
-              <Text aria-live="polite" as="p" look="caption" tone="muted">
-                {t("bracket.filter.summary", { shown: highlighted, total: nodes.length })}
-              </Text>
-              <Button onClick={() => onTeamChange(null)} variant="ghost">
-                {t("bracket.filter.clear")}
-              </Button>
-            </>
-          ) : null}
-        </div>
+        {activeTeam && (
+          <div {...applyStyles(styles.filterSummary)}>
+            <Text aria-live="polite" as="p" look="caption" tone="muted">
+              {t("bracket.filter.summary", { shown: highlighted, total: nodes.length })}
+            </Text>
+            <Button dense onClick={() => onTeamChange(null)} variant="ghost">
+              {t("bracket.filter.clear")}
+            </Button>
+          </div>
+        )}
         <TabsContent value="canvas" {...applyStyles(styles.panel)}>
           {bracket.stages.map((stage) => (
-            <BracketStage key={stage.id} mode="canvas" stage={stage} {...stageProps} />
+            <BracketStage
+              showFacts={!single}
+              key={stage.id}
+              mode="canvas"
+              stage={stage}
+              {...stageProps}
+            />
           ))}
         </TabsContent>
         <TabsContent value="list" {...applyStyles(styles.panel)}>
           {bracket.stages.map((stage) => (
-            <BracketStage key={stage.id} mode="list" stage={stage} {...stageProps} />
+            <BracketStage
+              showFacts={!single}
+              key={stage.id}
+              mode="list"
+              stage={stage}
+              {...stageProps}
+            />
           ))}
         </TabsContent>
       </Tabs>
-    </div>
+      <footer {...applyStyles(styles.footer)}>
+        {counts && (
+          <ul aria-label={t("bracket.summary.label")} {...applyStyles(styles.summary)}>
+            <li {...applyStyles(styles.status)}>
+              <SealCheckIcon size={14} aria-hidden />
+              {t("bracket.summary.official", { count: counts.official })}
+            </li>
+            {counts.awaiting_result > 0 && (
+              <li {...applyStyles(styles.status)}>
+                <ClockIcon size={14} aria-hidden />
+                {t("bracket.summary.awaiting", { count: counts.awaiting_result })}
+              </li>
+            )}
+            {counts.upcoming > 0 && (
+              <li {...applyStyles(styles.status)}>
+                <CalendarBlankIcon size={14} aria-hidden />
+                {t("bracket.summary.upcoming", { count: counts.upcoming })}
+              </li>
+            )}
+          </ul>
+        )}
+        <Caption as="p">{t("fixture.timeZone", { zone: bracket.timeZone })}</Caption>
+      </footer>
+    </main>
   );
 }
 
-function StatusSummary({
-  bracket,
-  results,
-  t,
-}: {
-  readonly bracket: BracketView;
-  readonly results: BracketResults;
-  readonly t: Translator;
-}) {
-  const counts = bracketStatusCounts(bracket, results);
+function StageFacts({ stage, t }: Pick<StageProps, "stage" | "t">) {
+  const rounds = stage.columns.length;
+  const facts = [
+    fixtureStageLabel(stage.kind, t),
+    rounds === 1 ? t("bracket.rounds.one") : t("bracket.rounds.other", { count: rounds }),
+    stage.byeCount > 0 &&
+      (stage.byeCount === 1
+        ? t("bracket.byes.one")
+        : t("bracket.byes.other", { count: stage.byeCount })),
+    stage.twoLegCount > 0 && t("bracket.twoLegs"),
+  ].filter(Boolean);
   return (
-    <ul aria-label={t("bracket.summary.label")} {...applyStyles(styles.summary)}>
-      <li>
-        <Badge variant="approved">
-          <SealCheckIcon aria-hidden="true" />
-          {t("bracket.summary.official", { count: counts.official })}
-        </Badge>
-      </li>
-      {counts.awaiting_result > 0 ? (
-        <li>
-          <Badge variant="warning">
-            <ClockIcon aria-hidden="true" />
-            {t("bracket.summary.awaiting", { count: counts.awaiting_result })}
-          </Badge>
-        </li>
-      ) : null}
-      {counts.upcoming > 0 ? (
-        <li>
-          <Badge variant="neutral">
-            <CalendarBlankIcon aria-hidden="true" />
-            {t("bracket.summary.upcoming", { count: counts.upcoming })}
-          </Badge>
-        </li>
-      ) : null}
-    </ul>
+    <Caption as="p">
+      {facts.map((fact, n) => (
+        <span key={String(fact)}>
+          {n > 0 ? " · " : ""}
+          <span>{fact}</span>
+        </span>
+      ))}
+    </Caption>
   );
 }
 
@@ -239,34 +293,38 @@ function TeamSelect({
       <label htmlFor={id} {...applyStyles(vis.srOnly)}>
         {t("bracket.filter.team")}
       </label>
-      <Select
+      <OptionSelect
         items={[
           { label: allLabel, value: ALL_TEAMS },
           ...options.map((option) => ({ label: option.name, value: option.teamId })),
         ]}
         onValueChange={(value) => onTeamChange(!value || value === ALL_TEAMS ? null : value)}
         value={active?.teamId ?? ALL_TEAMS}
+        dense
+        className={styles.filterTrigger}
+        id={id}
+        teamOptions
+        allTeamsValue={ALL_TEAMS}
       >
-        <SelectTrigger className={styles.filterTrigger} id={id}>
-          {active?.name ?? allLabel}
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_TEAMS}>{allLabel}</SelectItem>
-          {options.map((option) => (
-            <SelectItem key={option.teamId} value={option.teamId}>
-              {option.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        <span {...applyStyles(styles.selectLabel)}>
+          {active?.name ?? (
+            <>
+              <span {...applyStyles(styles.allTeams)}>{allLabel}</span>
+              <span {...applyStyles(styles.shortTeams)}>{t("bracket.filter.short")}</span>
+            </>
+          )}
+        </span>
+      </OptionSelect>
     </div>
   );
 }
 
 function BracketStage({
   mode,
+  showFacts,
   ...props
 }: Omit<StageProps, "stage"> & {
+  readonly showFacts: boolean;
   readonly mode: "canvas" | "list";
   readonly stage: BracketStageLayout;
 }) {
@@ -274,49 +332,17 @@ function BracketStage({
   const headingId = useId();
   const hintId = useId();
   const stageLabel = fixtureStageLabel(stage.kind, t);
-  const rounds = stage.columns.length;
   return (
     <section aria-labelledby={headingId} {...applyStyles(styles.stage)}>
-      <div {...applyStyles(styles.stageHeader)}>
-        <Heading as="h2" id={headingId}>
-          {stageLabel}
-        </Heading>
-        <ul aria-label={t("bracket.facts")} {...applyStyles(styles.facts)}>
-          <li>
-            <Badge>
-              {rounds === 1
-                ? t("bracket.rounds.one")
-                : t("bracket.rounds.other", { count: rounds })}
-            </Badge>
-          </li>
-          <li>
-            <Badge>
-              {stage.encounterCount === 1
-                ? t("bracket.encounters.one")
-                : t("bracket.encounters.other", { count: stage.encounterCount })}
-            </Badge>
-          </li>
-          {stage.byeCount > 0 ? (
-            <li>
-              <Badge>
-                {stage.byeCount === 1
-                  ? t("bracket.byes.one")
-                  : t("bracket.byes.other", { count: stage.byeCount })}
-              </Badge>
-            </li>
-          ) : null}
-          {stage.twoLegCount > 0 ? (
-            <li>
-              <Badge>{t("bracket.twoLegs")}</Badge>
-            </li>
-          ) : null}
-        </ul>
-      </div>
+      <Heading as="h2" id={headingId} className={vis.srOnly}>
+        {stageLabel}
+      </Heading>
+      {showFacts && <StageFacts stage={stage} t={t} />}
       {mode === "list" ? (
         <BracketList championName={bracketChampionName(stage, props.results)} {...props} />
       ) : (
         <>
-          <Caption as="p" id={hintId}>
+          <Caption as="p" className={vis.srOnly} id={hintId}>
             {t("bracket.hint")}
           </Caption>
           {stage.unlinkedWinnerCount > 0 ? (
@@ -334,7 +360,11 @@ function BracketStage({
             tabIndex={0}
             {...applyStyles(styles.scroller)}
           >
-            <BracketCanvas championName={bracketChampionName(stage, props.results)} {...props} />
+            <BracketCanvas
+              key={props.teamId}
+              championName={bracketChampionName(stage, props.results)}
+              {...props}
+            />
           </div>
         </>
       )}

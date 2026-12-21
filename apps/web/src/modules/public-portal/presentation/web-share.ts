@@ -42,3 +42,24 @@ export async function shareData(data: ShareData): Promise<"cancelled" | "shareFa
       : "shareFailed";
   }
 }
+
+export function preparePng(
+  blob: Blob | null,
+  name: string,
+  title: string,
+  text: string,
+  url: string,
+) {
+  if (!blob || !navigator.share) return null;
+  try {
+    const file = new File([blob], name, { type: blob.type });
+    return prepareImageShare({ files: [file], title, text, url });
+  } catch {
+    return null;
+  }
+}
+
+export function canCopyPng() {
+  if (!navigator.clipboard?.write || !globalThis.ClipboardItem) return false;
+  return ClipboardItem.supports?.("image/png") ?? true;
+}

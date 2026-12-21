@@ -11,12 +11,12 @@ import { Subtitle } from "../subtitle/index.ts";
 
 const styles = stylex.create({
   root: {
-    marginBottom: "2rem",
+    marginBottom: "1rem",
     display: "grid",
-    gridTemplateColumns: "1fr",
+    gridTemplateColumns: "minmax(0,1fr)",
     alignItems: "start",
     columnGap: "1rem",
-    rowGap: "0.5rem",
+    rowGap: "0.25rem",
   },
   eyebrow: {
     gridColumnStart: 1,
@@ -25,6 +25,7 @@ const styles = stylex.create({
   title: {
     gridColumnStart: 1,
     textWrap: "balance",
+    overflowWrap: "anywhere",
     fontSize: "var(--text-2xl)",
   },
   titleLg: {

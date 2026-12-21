@@ -1,43 +1,31 @@
 "use client";
 
-import { useContext, useMemo, useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import {
+  ArrowRightIcon,
   ArrowsClockwiseIcon,
+  CaretRightIcon,
+  CheckCircleIcon,
   CircleNotchIcon,
-  InfoIcon,
+  MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
-import {
-  Alert,
-  AlertDescription,
-  applyStyles,
-  Badge,
-  Button,
-  Caption,
-  Card,
-  CardContent,
-  CardHeader,
-  Heading,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderTitle,
-  ScrollArea,
-  ScrollAreaContent,
-  Separator,
-  Subtitle,
-  Text,
-  typography,
-} from "@futrob/ui";
+import { applyStyles, Button, Heading, PageHeader, PageHeaderTitle, typography } from "@futrob/ui";
 import {
   asEaSearchPlatform,
   gamePlatformForEaSearchLogo,
-  type PlayerExternalClubAssociationDto,
+  type PlayerExternalClubAssociationDto as Club,
   type PlayerGameAccountDto,
 } from "@futrob/api-contracts";
-import gamepadUrl from "@/assets/gamepad.svg";
+import { FutrobApiError } from "@futrob/sdk";
+import controller from "@/assets/game-controller.svg";
+import pitch from "@/assets/background-match.webp";
+import stadium from "@/assets/landing-stadium.webp";
+import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import { EaLogo } from "@/shared/presentation/ea-logo.tsx";
 import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -49,299 +37,357 @@ import {
 } from "@/shared/presentation/shell/workspace-selection.ts";
 import { styles } from "./player-game-accounts-page.styles.ts";
 import { GameDataSetupSection } from "./player-game-data-setup-section.tsx";
-import { GameDataDestinations } from "./player-game-data-destinations.tsx";
+import { ClubDestinations, PlayerInvitationsLink } from "./player-game-data-destinations.tsx";
 import { AddClubDialog } from "./add-club-dialog.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import { useClubFeedback } from "./club-association-feedback.tsx";
 import { EditGameAccountDialog } from "./edit-game-account-dialog.tsx";
 import { GameDataPageSkeleton } from "./player-game-accounts-skeleton.tsx";
 import { useMyPlayerProfileQuery } from "./player-queries.ts";
 import { platformLabel } from "./platform-label.ts";
 
-const alert = applyStyles(styles.alert);
-const setupHint = applyStyles(styles.setupHint);
-const platformLogo = applyStyles(styles.platformLogo);
-const clubMetaLogo = applyStyles(styles.clubMetaLogo);
-
 export function PlayerGameAccountsPage() {
   const { t } = useI18n();
-  const profileQuery = useMyPlayerProfileQuery();
+  const profile = useMyPlayerProfileQuery();
+  const [addOpen, setAddOpen] = useState(false);
+  const addClub = () => setAddOpen(true);
   const [setupOpen, setSetupOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const accounts = profileQuery.data?.gameAccounts ?? [];
-  const clubs = profileQuery.data?.externalClubs ?? [];
-  const loading = profileQuery.isPending;
-  const refreshing = profileQuery.isFetching && !profileQuery.isPending;
-  const account = accounts[0] ?? null;
-  const isEmpty = !loading && !profileQuery.isError && account === null;
-  const showSetup = isEmpty || setupOpen;
-  const canRefresh = account !== null && clubs.length > 0;
+  const account = profile.data?.gameAccounts[0];
+  const clubs = profile.data?.externalClubs ?? [];
+  const denied =
+    profile.error instanceof FutrobApiError && [401, 403].includes(profile.error.status);
+  const canRefresh = !denied && !setupOpen && clubs.length > 0;
+  const refresh = () => void profile.refetch();
 
   return (
     <main {...applyStyles(styles.main)}>
-      <PageHeader>
+      <PageHeader className={styles.header}>
         <PageHeaderTitle>{t("player.nav.gameData")}</PageHeaderTitle>
-        <PageHeaderDescription>
-          {t(
-            isEmpty || setupOpen
-              ? "player.gameData.subtitle.empty"
-              : "player.gameData.subtitle.ready",
-          )}
-        </PageHeaderDescription>
+        {profile.isSuccess && !account && !clubs.length && !setupOpen ? (
+          <Button type="button" dense variant="outline" onClick={addClub}>
+            <PlusIcon aria-hidden size={16} />
+            {t("shell.workspace.addClub")}
+          </Button>
+        ) : null}
         {canRefresh ? (
-          <PageHeaderActions>
-            <Button
-              disabled={refreshing}
-              onClick={() => {
-                void profileQuery.refetch();
-              }}
-              type="button"
-            >
-              {refreshing ? (
-                <CircleNotchIcon
-                  aria-hidden
-                  data-icon="inline-start"
-                  size={16}
-                  {...applyStyles(styles.spinner)}
-                />
-              ) : (
-                <ArrowsClockwiseIcon aria-hidden data-icon="inline-start" size={16} />
-              )}
-              {refreshing ? t("player.gameData.refreshing") : t("player.gameData.refresh")}
-            </Button>
-          </PageHeaderActions>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={profile.isFetching}
+            onClick={refresh}
+            className={styles.refresh}
+          >
+            {profile.isFetching ? (
+              <CircleNotchIcon aria-hidden size={16} {...applyStyles(styles.spinner)} />
+            ) : (
+              <ArrowsClockwiseIcon aria-hidden size={16} />
+            )}
+            <span {...applyStyles(styles.compactLabel)}>
+              {t(profile.isFetching ? "player.gameData.refreshing" : "player.gameData.refresh")}
+            </span>
+          </Button>
         ) : null}
       </PageHeader>
-
-      {profileQuery.isError ? (
-        <div {...alert}>
-          <RetryAlert
-            message={t("player.gameData.error")}
-            retry={() => {
-              void profileQuery.refetch();
-            }}
-            t={t}
-          />
-        </div>
-      ) : null}
-
-      {loading ? <GameDataPageSkeleton /> : null}
-
-      {showSetup ? (
-        <div {...applyStyles(styles.stack)}>
-          <GameDataSetupSection onActiveChange={setSetupOpen} />
-          <Alert variant="info">
-            <InfoIcon aria-hidden />
-            <AlertDescription className={setupHint.className} style={setupHint.style}>
-              {t("player.gameData.setup.hint")}
-            </AlertDescription>
-          </Alert>
-        </div>
-      ) : null}
-
-      {account && !loading && !profileQuery.isError && !setupOpen ? (
-        <div {...applyStyles(styles.board)}>
-          <PlayerIdentifierSection account={account} onEdit={() => setEditOpen(true)} />
-          <div {...applyStyles(styles.clubsRow)}>
-            <AssociatedClubsSection clubs={clubs} />
-            <GameDataDestinations />
-          </div>
-          <EditGameAccountDialog account={account} onOpenChange={setEditOpen} open={editOpen} />
-        </div>
-      ) : null}
+      {denied ? (
+        <AccessDeniedState
+          exit={{ label: t("notFound.visitor.action"), link: <Link to="/player" /> }}
+        />
+      ) : (
+        <>
+          {profile.isError ? (
+            <RetryAlert message={t("player.gameData.error")} retry={refresh} t={t} />
+          ) : null}
+          {profile.isPending ? (
+            <GameDataPageSkeleton />
+          ) : setupOpen || (profile.isSuccess && !account && !clubs.length) ? (
+            <GameDataSetupSection onActiveChange={setSetupOpen} />
+          ) : profile.data ? (
+            <GameDataBoard account={account} clubs={clubs} addClub={addClub} />
+          ) : null}
+          <AddClubDialog open={addOpen} onOpenChange={setAddOpen} />
+        </>
+      )}
     </main>
   );
 }
 
-function PlayerIdentifierSection({
+function GameDataBoard({
+  addClub,
   account,
-  onEdit,
-}: {
-  readonly account: PlayerGameAccountDto;
-  readonly onEdit: () => void;
-}) {
-  const { t } = useI18n();
-  const platform = platformLabel(account.platform);
-
-  return (
-    <Card aria-label={t("player.gameData.identifier.title")} className={styles.identifierCard}>
-      <CardContent className={styles.identifierContent}>
-        <div {...applyStyles(styles.identifierBar)}>
-          <div {...applyStyles(styles.identifierCluster)}>
-            <img alt="" data-outline="none" {...applyStyles(styles.gamepad)} src={gamepadUrl} />
-            <Text as="p" look="subtitle" truncate weight="semibold">
-              {account.identifier}
-            </Text>
-          </div>
-          <div {...applyStyles(styles.metaColumn)}>
-            <Separator orientation="vertical" {...applyStyles(styles.identifierDivider)} />
-            <div {...applyStyles(styles.metaCluster)}>
-              <PlatformLogo
-                className={platformLogo.className}
-                height={24}
-                platform={account.platform}
-                style={platformLogo.style}
-                width={24}
-              />
-              <Text look="body" truncate weight="medium">
-                {platform}
-              </Text>
-            </div>
-          </div>
-          <Button className={styles.editLink} onClick={onEdit} type="button" variant="link">
-            <PencilSimpleIcon aria-hidden data-icon="inline-start" size={16} />
-            {t("player.gameData.identifier.edit")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function AssociatedClubsSection({
   clubs,
 }: {
-  readonly clubs: readonly PlayerExternalClubAssociationDto[];
+  readonly account: PlayerGameAccountDto | undefined;
+  readonly addClub: () => void;
+  readonly clubs: readonly Club[];
 }) {
   const { t } = useI18n();
   const workspace = useContext(WorkspaceSelectionContext);
-  const [addClubOpen, setAddClubOpen] = useState(false);
-  const [localClubId, setLocalClubId] = useState<string | undefined>(undefined);
+  const [localId, setLocalId] = useState<string>();
+  const [editOpen, setEditOpen] = useState(false);
+  const cover = useRef<HTMLElement>(null);
   const preferredId =
     workspace?.selection.kind === WORKSPACE_SELECTION_KIND.personal
       ? workspace.selection.externalClubId
-      : localClubId;
-  const selectedId = selectedClubId(clubs, preferredId);
-  const orderedClubs = useMemo(
-    () => clubsWithSelectedFirst(clubs, selectedId),
-    [clubs, selectedId],
+      : localId;
+  const active = clubs.find((club) => club.externalClubId === preferredId) ?? clubs[0];
+  // Only exchange the clicked row with the cover. Keep the rest of the list in place.
+  const [slots, setSlots] = useState<readonly string[]>([]);
+  const remaining = new Map(
+    clubs.filter((club) => club !== active).map((club) => [club.externalClubId, club]),
   );
-  const listRef = useRef<HTMLUListElement>(null);
+  const others: Club[] = [];
+  for (const id of slots) {
+    const club = remaining.get(id);
+    if (club) {
+      others.push(club);
+      remaining.delete(id);
+    }
+  }
+  others.push(...remaining.values());
 
-  function changeClub(externalClubId: string) {
-    if (workspace) {
-      workspace.select(personalWorkspaceSelection(externalClubId));
-    } else {
-      setLocalClubId(externalClubId);
-    }
-    const viewport = listRef.current?.closest("[data-slot='scroll-area-viewport']");
-    if (viewport instanceof HTMLElement) {
-      viewport.scrollTo({ top: 0 });
-    }
+  function selectClub(next: Club) {
+    if (!active) return;
+    setSlots(others.map((club) => (club === next ? active.externalClubId : club.externalClubId)));
+    if (workspace) workspace.select(personalWorkspaceSelection(next.externalClubId));
+    else setLocalId(next.externalClubId);
+    cover.current?.focus({ preventScroll: true });
+    cover.current?.scrollIntoView({ block: "nearest" });
   }
 
   return (
-    <Card className={styles.large}>
-      <CardHeader className={styles.header}>
-        <div {...applyStyles(styles.headerCopy)}>
-          <Heading className={typography.title}>{t("player.gameData.clubs.title")}</Heading>
-          <Subtitle>{t("player.gameData.clubs.subtitle")}</Subtitle>
-        </div>
-        <Button
-          className={styles.headerAction}
-          onClick={() => setAddClubOpen(true)}
-          type="button"
-          variant="ghost"
-        >
-          <PlusIcon aria-hidden data-icon="inline-start" size={16} />
-          {t("player.gameData.clubs.associate")}
-        </Button>
-      </CardHeader>
-      <CardContent className={styles.content}>
-        {clubs.length === 0 ? (
-          <Caption>{t("player.gameData.clubs.empty")}</Caption>
+    <div {...applyStyles(styles.board)}>
+      <section
+        ref={cover}
+        tabIndex={-1}
+        aria-label={active?.externalClubName ?? t("player.home.hero.selectClub.title")}
+        {...applyStyles(styles.panel, styles.cover, !active && styles.noClub)}
+      >
+        <img
+          alt=""
+          data-outline="none"
+          src={stadium}
+          {...applyStyles(styles.photo, !active && styles.dim)}
+        />
+        {active ? (
+          <>
+            <span {...applyStyles(typography.body, styles.active)}>
+              <CheckCircleIcon aria-hidden size={18} />
+              {t("player.gameData.clubs.active")}
+            </span>
+            <div aria-live="polite" aria-atomic="true" {...applyStyles(styles.team)}>
+              <ClubIdentity club={active} featured />
+            </div>
+            <ClubDestinations />
+          </>
         ) : (
-          <ScrollArea className={styles.clubScroll}>
-            <ScrollAreaContent>
-              <ul ref={listRef} role="list" {...applyStyles(styles.list)}>
-                {orderedClubs.map((club) => {
-                  const selectedClub = club.externalClubId === selectedId;
-                  return (
-                    <li
-                      key={club.externalClubId}
-                      {...applyStyles(styles.row, selectedClub && styles.rowSelected)}
-                    >
-                      <ClubCrestAvatar
-                        className={styles.crest}
-                        framed={!club.imageUrl}
-                        imageUrl={club.imageUrl}
-                        name={club.externalClubName}
-                      />
-                      <div {...applyStyles(styles.clubIdentity)}>
-                        <Text className={styles.clubName} look="body" truncate weight="semibold">
-                          {club.externalClubName}
-                        </Text>
-                        <div {...applyStyles(styles.clubMeta)}>
-                          <Caption className={styles.clubMetaText} truncate>
-                            {t("player.gameData.clubs.meta", { id: club.externalClubId })}
-                          </Caption>
-                          {clubPlatformMark(club.platform)}
-                        </div>
-                      </div>
-                      <div {...applyStyles(styles.rowAction)}>
-                        {selectedClub ? (
-                          <Badge variant="primary">{t("player.gameData.clubs.selected")}</Badge>
-                        ) : (
-                          <Button
-                            aria-label={`${t("player.gameData.clubs.change")} ${club.externalClubName}`}
-                            className={styles.changeClub}
-                            onClick={() => {
-                              changeClub(club.externalClubId);
-                            }}
-                            type="button"
-                            variant="link"
-                          >
-                            {t("player.gameData.clubs.change")}
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </ScrollAreaContent>
-          </ScrollArea>
+          <>
+            <Heading as="h2">{t("player.home.hero.selectClub.title")}</Heading>
+            <p {...applyStyles(typography.body, styles.intro)}>
+              {t("player.home.hero.selectClub.subtitle")}
+            </p>
+            <Button type="button" onClick={addClub}>
+              <MagnifyingGlassIcon aria-hidden size={16} />
+              {t("player.home.cta.selectClub")}
+            </Button>
+          </>
         )}
-      </CardContent>
-      <AddClubDialog onOpenChange={setAddClubOpen} open={addClubOpen} />
-    </Card>
+      </section>
+      <PlayerIdentifier account={account} onEdit={() => setEditOpen(true)} />
+      {active ? <OtherClubs clubs={others} onSelect={selectClub} onAdd={addClub} /> : null}
+      <PlayerInvitationsLink standalone={!active} />
+      <EditGameAccountDialog account={account} open={editOpen} onOpenChange={setEditOpen} />
+    </div>
   );
 }
 
-function selectedClubId(
-  clubs: readonly PlayerExternalClubAssociationDto[],
-  preferredId: string | undefined,
-): string | undefined {
-  if (clubs.length === 0) return undefined;
-  if (preferredId !== undefined && clubs.some((club) => club.externalClubId === preferredId)) {
-    return preferredId;
-  }
-  return clubs[0]?.externalClubId;
+function PlayerIdentifier({
+  account,
+  onEdit,
+}: {
+  readonly account: PlayerGameAccountDto | undefined;
+  readonly onEdit: () => void;
+}) {
+  const { t } = useI18n();
+  const label = t(
+    account ? "player.gameData.identifier.edit" : "player.gameData.identifier.register",
+  );
+  return (
+    <section
+      aria-label={t("player.gameData.identifier.title")}
+      {...applyStyles(styles.panel, styles.identity)}
+    >
+      <img alt="" data-outline="none" src={pitch} {...applyStyles(styles.texture)} />
+      <img alt="" data-outline="none" src={controller} {...applyStyles(styles.controller)} />
+      <div {...applyStyles(typography.body, styles.label)}>
+        <EaLogo width={22} height={22} />
+        {t("onboarding.account.identifier.label")}
+      </div>
+      <div {...applyStyles(styles.copy)}>
+        {account ? (
+          <>
+            <strong {...applyStyles(typography.heading, styles.identifier)}>
+              {account.identifier}
+            </strong>
+            <span {...applyStyles(typography.body, styles.platform)}>
+              <PlatformLogo width={21} height={21} platform={account.platform} />
+              {platformLabel(account.platform)}
+            </span>
+          </>
+        ) : (
+          <span {...applyStyles(typography.body, styles.platform)}>
+            {t("player.gameData.identifier.empty")}
+          </span>
+        )}
+      </div>
+      <Button
+        type="button"
+        className={[styles.edit, !account && styles.register]}
+        onClick={onEdit}
+        variant="outline"
+        aria-label={label}
+      >
+        {account ? <PencilSimpleIcon aria-hidden size={16} /> : <PlusIcon aria-hidden size={16} />}
+        {account ? (
+          <>
+            <span {...applyStyles(styles.longLabel)}>{label}</span>
+            <span {...applyStyles(styles.shortLabel)}>{t("common.edit")}</span>
+          </>
+        ) : (
+          label
+        )}
+      </Button>
+    </section>
+  );
 }
 
-function clubsWithSelectedFirst(
-  clubs: readonly PlayerExternalClubAssociationDto[],
-  selectedId: string | undefined,
-): readonly PlayerExternalClubAssociationDto[] {
-  if (selectedId === undefined || clubs.length < 2) return clubs;
-  const selected = clubs.find((club) => club.externalClubId === selectedId);
-  if (selected === undefined) return clubs;
-  return [selected, ...clubs.filter((club) => club.externalClubId !== selectedId)];
-}
-
-function clubPlatformMark(platform: string) {
-  const eaPlatform = asEaSearchPlatform(platform);
-  if (eaPlatform === null) return null;
+function ClubIdentity({
+  club,
+  featured = false,
+}: {
+  readonly club: Club;
+  readonly featured?: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const recent = useClubFeedback()?.recentId === club.externalClubId;
+  const date = club.associatedAt ? new Date(club.associatedAt) : null;
+  const platform = asEaSearchPlatform(club.platform);
   return (
     <>
-      <span aria-hidden {...applyStyles(styles.clubMetaDot)}>
-        ·
-      </span>
-      <span aria-label={eaPlatformLabel(platform)}>
-        <PlatformLogo
-          className={clubMetaLogo.className}
-          platform={gamePlatformForEaSearchLogo(eaPlatform)}
-          style={clubMetaLogo.style}
-        />
+      <ClubCrestAvatar
+        className={[styles.crest, featured && styles.featuredCrest]}
+        name={club.externalClubName}
+        imageUrl={club.imageUrl}
+      />
+      <span {...applyStyles(styles.copy)}>
+        <strong {...applyStyles(featured ? typography.heading : typography.body, styles.name)}>
+          {club.externalClubName}
+        </strong>
+        <span {...applyStyles(typography.caption, styles.meta, featured && styles.bright)}>
+          {t("player.gameData.clubs.meta", { id: club.externalClubId })}
+          {platform ? (
+            <span
+              role="img"
+              aria-label={eaPlatformLabel(platform)}
+              title={eaPlatformLabel(platform)}
+              {...applyStyles(styles.mark)}
+            >
+              <PlatformLogo
+                width={15}
+                height={15}
+                platform={gamePlatformForEaSearchLogo(platform)}
+              />
+            </span>
+          ) : (
+            <span>{eaPlatformLabel(club.platform)}</span>
+          )}
+          {date && !Number.isNaN(date.getTime()) ? (
+            <span>
+              {t("player.gameData.clubs.associatedOn", {
+                date: getDateTimeFormat(locale, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                }).format(date),
+              })}
+            </span>
+          ) : null}
+          {recent ? (
+            <strong {...applyStyles(styles.active)}>{t("player.gameData.clubs.new")}</strong>
+          ) : null}
+        </span>
       </span>
     </>
+  );
+}
+
+// Reveal a new row inside a long list without moving the page or changing focus.
+function revealClub(row: HTMLLIElement | null) {
+  const list = row?.parentElement;
+  if (!row || !list) return;
+  const bounds = list.getBoundingClientRect();
+  const item = row.getBoundingClientRect();
+  if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  else if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+}
+
+function OtherClubs({
+  clubs,
+  onSelect,
+  onAdd,
+}: {
+  readonly clubs: readonly Club[];
+  readonly onSelect: (club: Club) => void;
+  readonly onAdd: () => void;
+}) {
+  const { t } = useI18n();
+  const recentId = useClubFeedback()?.recentId;
+  return (
+    <section>
+      <div {...applyStyles(styles.sectionHeader)}>
+        <Heading as="h2" className={typography.title}>
+          {t(clubs.length ? "player.gameData.clubs.other" : "player.gameData.clubs.title")}
+        </Heading>
+        {clubs.length ? (
+          <Button type="button" variant="link" className={styles.add} onClick={onAdd}>
+            <PlusIcon aria-hidden size={16} />
+            {t("shell.workspace.addClub")}
+          </Button>
+        ) : null}
+      </div>
+      {clubs.length ? (
+        <ul {...applyStyles(styles.panel, styles.list)}>
+          {clubs.map((club, index) => (
+            <li
+              ref={club.externalClubId === recentId ? revealClub : undefined}
+              key={club.externalClubId}
+              {...applyStyles(index > 0 && styles.divider)}
+            >
+              <button type="button" {...applyStyles(styles.row)} onClick={() => onSelect(club)}>
+                <ClubIdentity club={club} />
+                <span {...applyStyles(typography.caption, styles.choose)}>
+                  <span {...applyStyles(styles.compactLabel)}>
+                    {t("player.gameData.clubs.use")}
+                  </span>
+                  <ArrowRightIcon aria-hidden size={15} />
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <button type="button" {...applyStyles(styles.panel, styles.row)} onClick={onAdd}>
+          <span {...applyStyles(styles.circle)}>
+            <PlusIcon aria-hidden size={20} />
+          </span>
+          <span {...applyStyles(styles.copy)}>
+            <strong>{t("player.gameData.clubs.associate")}</strong>
+            <span {...applyStyles(typography.caption, styles.meta)}>
+              {t("player.gameData.clubs.search")}
+            </span>
+          </span>
+          <CaretRightIcon aria-hidden size={16} />
+        </button>
+      )}
+    </section>
   );
 }

@@ -1,8 +1,10 @@
 "use client";
 
+import { TreeStructureIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import {
   applyStyles,
+  LoadingIndicator,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
@@ -10,9 +12,7 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
   TextLink,
-  vis,
 } from "@futrob/ui";
-import pendingBracketUrl from "@/assets/illustration-pending-bracket.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -103,12 +103,32 @@ export function CompetitionBracketPageView({
   }) {
   const { locale, t } = useI18n();
   const scope = { competitionId, organizationId };
+  if (state.kind === "ready") {
+    return (
+      <BracketContent
+        bracket={state.bracket}
+        fixturePlanId={state.fixturePlanId}
+        tieCommands={tieCommands}
+        ties={state.ties}
+        locale={locale}
+        onTeamChange={onTeamChange}
+        onViewChange={onViewChange}
+        refreshFailed={state.refreshFailed}
+        results={results.results}
+        resultsFailed={results.failed}
+        retry={state.retry}
+        retryResults={results.retry}
+        scope={scope}
+        t={t}
+        teamId={teamId}
+        view={view}
+      />
+    );
+  }
   const loadingLabel = state.kind === "loading" ? t("bracket.loading") : "";
   return (
     <PageScaffold page="competition.bracket" width="wide">
-      <span aria-atomic="true" role="status" {...applyStyles(vis.srOnly)}>
-        {loadingLabel}
-      </span>
+      <LoadingIndicator label={loadingLabel} />
       {(() => {
         switch (state.kind) {
           case "loading":
@@ -134,16 +154,7 @@ export function CompetitionBracketPageView({
                 {state.refreshFailed ? (
                   <RetryAlert message={t("bracket.refreshError")} retry={state.retry} t={t} />
                 ) : null}
-                <EmptyState>
-                  <EmptyStateIcon>
-                    <img
-                      alt=""
-                      data-outline="none"
-                      decoding="async"
-                      loading="lazy"
-                      src={pendingBracketUrl}
-                    />
-                  </EmptyStateIcon>
+                <EmptyState visual={TreeStructureIcon}>
                   <EmptyStateCopy>
                     <EmptyStateTitle>
                       {state.kind === "empty"
@@ -172,27 +183,6 @@ export function CompetitionBracketPageView({
                   ) : null}
                 </EmptyState>
               </div>
-            );
-          case "ready":
-            return (
-              <BracketContent
-                bracket={state.bracket}
-                fixturePlanId={state.fixturePlanId}
-                tieCommands={tieCommands}
-                ties={state.ties}
-                locale={locale}
-                onTeamChange={onTeamChange}
-                onViewChange={onViewChange}
-                refreshFailed={state.refreshFailed}
-                results={results.results}
-                resultsFailed={results.failed}
-                retry={state.retry}
-                retryResults={results.retry}
-                scope={scope}
-                t={t}
-                teamId={teamId}
-                view={view}
-              />
             );
           default: {
             const exhaustive: never = state;

@@ -71,7 +71,13 @@ export function DeleteAccountScreen() {
             <Text role="label">{copy.deleteBlockedTitle}</Text>
             {availability.blockers.map((blocker) => (
               <Text
-                key={blocker.kind === "sole-organizer" ? blocker.organizationId : blocker.teamId}
+                key={
+                  blocker.kind === "player-subscription"
+                    ? blocker.kind
+                    : blocker.kind === "sole-organizer"
+                      ? blocker.organizationId
+                      : blocker.teamId
+                }
               >
                 • {copy.deleteBlocker(blocker)}
               </Text>

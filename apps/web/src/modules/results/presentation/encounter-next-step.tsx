@@ -1,6 +1,7 @@
 import type { EncounterViewDto, OfficialSelectionViewDto } from "@futrob/api-contracts";
 import { currentProposalOf, teamCommandsFor, type EncounterPreview } from "@futrob/sdk";
-import { applyStyles, Caption, Text } from "@futrob/ui";
+import { InfoIcon, ProhibitIcon, ScalesIcon, SealCheckIcon } from "@phosphor-icons/react";
+import { applyStyles, Caption, motion, Text } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { TeamSelectionState } from "./team-selection-section.tsx";
 import type { CandidatesState } from "./encounter-candidates.tsx";
@@ -98,8 +99,39 @@ function nextStep({
   return { title: consequence, detail: null };
 }
 
-export function EncounterNextStep(props: NextStepProps) {
+export function EncounterNextStep(props: NextStepProps & { readonly operator: boolean }) {
   const { title, detail } = nextStep(props);
+  if (props.operator) {
+    const voided = props.status === "voided";
+    const approved = props.status === "approved";
+    const dispute = props.status === "disputed" || props.status === "organizer_review";
+    const Icon = voided ? ProhibitIcon : approved ? SealCheckIcon : dispute ? ScalesIcon : InfoIcon;
+    const reason =
+      voided && props.canReview && props.selection?.selection?.status === "voided"
+        ? [...props.selection.actions].reverse().find((action) => action.type === "voided")?.reason
+        : null;
+    return (
+      <div {...applyStyles(styles.operatorNotice)} role="status">
+        <Icon
+          aria-hidden
+          size={18}
+          {...applyStyles(
+            styles.noticeIcon,
+            voided && styles.noticeDanger,
+            approved && styles.noticeSuccess,
+            approved && motion.confirm,
+            dispute && styles.noticePending,
+          )}
+        />
+        <div>
+          <Text as="p" weight="semibold">
+            {title}
+          </Text>
+          {(reason || detail) && <Caption as="p">{reason || detail}</Caption>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div {...applyStyles(styles.nextStep)} role="status">
       <Text weight="semibold">{title}</Text>

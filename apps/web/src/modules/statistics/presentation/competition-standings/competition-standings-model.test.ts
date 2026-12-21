@@ -4,6 +4,7 @@ import type {
   CompetitionStandingTableDto,
 } from "@futrob/api-contracts";
 import {
+  leaderComparison,
   standingsSummary,
   standingsTableRows,
   swissStandingsProgress,
@@ -50,6 +51,51 @@ const table: CompetitionStandingTableDto = {
   qualifyingSpots: null,
   rows: snapshot.rows,
 };
+
+describe("leaderComparison", () => {
+  it("describes the first distinct figure for the official top two", () => {
+    const first = row(1, "b", { goalDifference: 3, goalsFor: 5 });
+    const second = row(2, "a", { goalDifference: 2, goalsFor: 4 });
+    expect(leaderComparison({ ...snapshot, rows: [first, second] })).toEqual({
+      field: "goalDifference",
+      first: 3,
+      second: 2,
+    });
+    expect(
+      leaderComparison({ ...snapshot, rows: [first, { ...second, goalDifference: 3 }] }),
+    ).toEqual({ field: "goalsFor", first: 5, second: 4 });
+    expect(leaderComparison({ ...snapshot, rows: [{ ...first, points: 4 }, second] })).toBeNull();
+    expect(leaderComparison(snapshot)).toBeNull();
+  });
+  it("uses Buchholz before goals and does not guess a missing Swiss score", () => {
+    const swiss = { buchholz: 6, byes: 0, withdrawn: false };
+    const first = row(1, "b", { swiss });
+    const stage = { ...snapshot, formulaVersion: "swiss-points-buchholz-gd-gf-v1" as const };
+    expect(
+      leaderComparison({
+        ...stage,
+        rows: [first, row(2, "a", { swiss: { ...swiss, buchholz: 5 }, goalDifference: 5 })],
+      }),
+    ).toEqual({ field: "buchholz", first: 6, second: 5 });
+    expect(
+      leaderComparison({ ...stage, rows: [first, row(2, "a", { goalDifference: 0 })] }),
+    ).toBeNull();
+  });
+  it("does not compare group winners or use legacy rows in place of the current table", () => {
+    const group = {
+      ...table,
+      stageKind: "groups" as const,
+      rows: [row(1, "b", { goalDifference: 3 }), row(2, "a")],
+    };
+    expect(leaderComparison({ ...snapshot, tables: [group] })).toBeNull();
+    expect(leaderComparison({ ...snapshot, tables: [group, group] })).toBeNull();
+    expect(leaderComparison({ ...snapshot, tables: [{ ...group, stageKind: "league" }] })).toEqual({
+      field: "goalDifference",
+      first: 3,
+      second: 1,
+    });
+  });
+});
 
 describe("swissStandingsProgress", () => {
   const swiss = { roundsTotal: 5, roundsCompleted: 2, currentRound: 3, isFinal: false };

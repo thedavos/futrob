@@ -1,5 +1,6 @@
 "use client";
 
+import { TreeStructureIcon } from "@phosphor-icons/react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,17 +33,17 @@ export function FormatChangeConfirmDialog({
       open={open}
     >
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader icon={<TreeStructureIcon size={21} />} tone="danger">
           <AlertDialogTitle>{t("competitions.setup.confirmFormatChangeTitle")}</AlertDialogTitle>
           <AlertDialogDescription>
             {t("competitions.setup.confirmFormatChange")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="ghost" />}>
+          <AlertDialogCancel render={<Button dense variant="ghost" />}>
             {t("common.cancel")}
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} render={<Button variant="destructive" />}>
+          <AlertDialogAction onClick={onConfirm} render={<Button dense variant="destructive" />}>
             {t("competitions.setup.confirmFormatChangeAction")}
           </AlertDialogAction>
         </AlertDialogFooter>

@@ -1,153 +1,37 @@
+import { MatchScore, MatchMarker } from "@/shared/presentation/match-score.tsx";
 import type { ComponentProps } from "react";
-import { Link } from "@tanstack/react-router";
 import type { EncounterViewDto, OfficialSelectionViewDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Badge,
-  Button,
   Caption,
+  motion,
   Card,
-  elevation,
-  PageHeader,
-  PageHeaderActions,
-  PageHeaderDescription,
-  PageHeaderTitle,
-  Score,
   Text,
+  typography,
   vis,
   type Icon,
 } from "@futrob/ui";
 import {
+  CalendarBlankIcon,
+  GlobeHemisphereWestIcon,
+  SoccerBallIcon,
   ClockIcon,
   ProhibitIcon,
   ScalesIcon,
   SealCheckIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
-import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import trophy from "@/assets/trophy.webp";
+import { WorkspaceClubCrest, ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import type { SelectionStatus } from "./encounter-approval.ts";
-import type { EncounterListReturn } from "./encounter-list-return.ts";
-import { EncounterBreadcrumb, type ListLink } from "./encounter-page-skeleton.tsx";
 import { EncounterNextStep, type NextStepProps } from "./encounter-next-step.tsx";
-import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
-
-export function EncounterUnavailable({
-  kind,
-  link,
-  retry,
-  t,
-}: {
-  readonly kind: "forbidden" | "not_found" | "error";
-  readonly link: ListLink;
-  readonly retry?: () => void;
-  readonly t: Translator;
-}) {
-  if (kind === "error" && retry) {
-    return (
-      <main {...applyStyles(styles.main)}>
-        <h1 {...applyStyles(vis.srOnly)}>{t("encounter.error")}</h1>
-        <EncounterBreadcrumb link={link} t={t} />
-        <RetryAlert message={t("encounter.error")} retry={retry} t={t} />
-      </main>
-    );
-  }
-  return (
-    <main {...applyStyles(styles.main)}>
-      <PageHeader>
-        <PageHeaderTitle>
-          {kind === "forbidden" ? t("encounter.forbidden.title") : t("encounter.notFound.title")}
-        </PageHeaderTitle>
-        <PageHeaderDescription>
-          {kind === "forbidden"
-            ? t("encounter.forbidden.description")
-            : t("encounter.notFound.description")}
-        </PageHeaderDescription>
-        <PageHeaderActions>
-          <Button render={link.element} role="link" variant="secondary">
-            {link.back}
-          </Button>
-        </PageHeaderActions>
-      </PageHeader>
-    </main>
-  );
-}
+import { TeamShield, TeamWatermark } from "@/shared/presentation/competition-team-shield.tsx";
+import { heroStyles as styles } from "./encounter-hero.styles.ts";
 import type { EncounterPreview, ScoreOutcome, TeamScore } from "@futrob/sdk";
-import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
-
-export function listLink({
-  competitionId,
-  listReturn,
-  organizationId,
-  t,
-}: {
-  readonly competitionId: string;
-  readonly listReturn: EncounterListReturn | null;
-  readonly organizationId: string;
-  readonly t: Translator;
-}): ListLink {
-  const matches = {
-    label: t("pages.competitionPlayer.matches.title"),
-    back: t("encounter.backToMatches"),
-  };
-  if (listReturn?.from === "fixture") {
-    return {
-      label: t("pages.competition.fixture.title"),
-      back: t("encounter.backToFixture"),
-      element: (
-        <Link
-          params={{ orgId: organizationId, competitionId }}
-          search={listReturn.search}
-          to="/orgs/$orgId/competitions/$competitionId/fixture"
-        />
-      ),
-    };
-  }
-  const search = listReturn?.search ?? {};
-  const from = listReturn?.from ?? "encounters";
-  switch (from) {
-    case "matches":
-      return {
-        ...matches,
-        element: (
-          <Link
-            params={{ orgId: organizationId, competitionId }}
-            search={search}
-            to="/orgs/$orgId/competitions/$competitionId/matches"
-          />
-        ),
-      };
-    case "player-matches":
-      return {
-        ...matches,
-        element: (
-          <Link
-            params={{ competitionId }}
-            search={search}
-            to="/player/competitions/$competitionId/matches"
-          />
-        ),
-      };
-    case "encounters":
-      return {
-        label: t("pages.competition.encounters.title"),
-        back: t("encounter.backToEncounters"),
-        element: (
-          <Link
-            params={{ orgId: organizationId, competitionId }}
-            search={search}
-            to="/orgs/$orgId/competitions/$competitionId/encounters"
-          />
-        ),
-      };
-    default: {
-      const exhaustive: never = from;
-      return exhaustive;
-    }
-  }
-}
 
 type HeroStatus = {
   readonly variant: ComponentProps<typeof Badge>["variant"];
@@ -218,6 +102,9 @@ function outcomeLabelOf(outcome: ScoreOutcome, view: EncounterViewDto, t: Transl
 }
 
 export function EncounterHero({
+  reader,
+  operator,
+  pendingChange,
   team,
   canReview,
   preview,
@@ -229,6 +116,9 @@ export function EncounterHero({
   t,
   view,
 }: {
+  readonly operator: boolean;
+  readonly reader: boolean;
+  readonly pendingChange: boolean;
   readonly team: NextStepProps["team"];
   readonly canReview: boolean;
   readonly candidates: NextStepProps["candidates"];
@@ -241,21 +131,29 @@ export function EncounterHero({
   readonly t: Translator;
   readonly view: EncounterViewDto;
 }) {
-  const crest = (side: EncounterViewDto["home"]) => ({
-    imageUrl: side.externalClub?.imageUrl ?? null,
-    name: side.name,
-  });
+  const start = new Date(view.scheduledStartAt);
+  const round =
+    view.round &&
+    (view.round.total
+      ? t("encounter.roundOf", { number: view.round.number, total: view.round.total })
+      : t("encounter.round", { number: view.round.number }));
+  const homeLabel = t("encounter.side.home");
+  const official = encounterStatus === "approved";
+  const pending = encounterStatus === null && pendingChange;
   const status = heroStatusOf(encounterStatus, t);
   const StatusIcon = status.icon;
 
+  const scores = approvedPreview?.slots.filter((slot) => slot.kind === "scored") ?? [];
   const approvedSeries = approvedPreview?.series ?? null;
   const heroScore: { readonly score: TeamScore; readonly caption: string } | null =
     approvedSeries?.kind === "single"
       ? {
           score: approvedSeries.score,
-          caption: t("encounter.hero.officialMeta", {
-            outcome: outcomeLabelOf(approvedSeries.outcome, view, t),
-          }),
+          caption: reader
+            ? outcomeLabelOf(approvedSeries.outcome, view, t)
+            : t("encounter.hero.officialMeta", {
+                outcome: outcomeLabelOf(approvedSeries.outcome, view, t),
+              }),
         }
       : approvedSeries?.kind === "aggregate"
         ? {
@@ -266,116 +164,224 @@ export function EncounterHero({
           }
         : null;
 
+  const nextStep = !reader && (
+    <EncounterNextStep
+      operator={operator}
+      view={view}
+      selection={selectionView}
+      status={encounterStatus}
+      team={team}
+      canReview={canReview}
+      candidates={candidates}
+      preview={preview}
+      t={t}
+      formats={formats}
+    />
+  );
   return (
-    <Card className={styles.hero}>
-      <MatchPitchSurface away={crest(view.away)} home={crest(view.home)}>
-        <div aria-hidden="true" {...applyStyles(styles.heroWash)} />
-        <div {...applyStyles(styles.heroBody)}>
-          <div {...applyStyles(styles.heroTop)}>
-            <Badge className={styles.roundBadge} variant="primary">
-              {view.round
-                ? `${view.competition.name} · ${
-                    view.round.total
-                      ? t("encounter.roundOf", {
-                          number: view.round.number,
-                          total: view.round.total,
-                        })
-                      : t("encounter.round", { number: view.round.number })
-                  }`
-                : view.competition.name}
-            </Badge>
-            <Badge variant={status.variant}>
-              <StatusIcon aria-hidden="true" />
-              {status.label}
-            </Badge>
-          </div>
-
-          <div {...applyStyles(styles.matchup)}>
-            <TeamIdentity label={t("encounter.side.home")} side={view.home} />
-            <div {...applyStyles(styles.centerScore)}>
-              {heroScore ? (
-                <>
-                  <span {...applyStyles(styles.heroScorePill, elevation.md)}>
-                    <Score as="span">
-                      <span {...applyStyles(vis.srOnly)}>
-                        {`${heroScore.score.home}–${heroScore.score.away}`}
-                      </span>
-                      <span aria-hidden="true">
-                        <span
-                          {...applyStyles(
-                            heroScore.score.home > heroScore.score.away && styles.scoreLead,
-                          )}
-                        >
-                          {heroScore.score.home}
-                        </span>
-                        <span {...applyStyles(styles.scoreDash)}>–</span>
-                        <span
-                          {...applyStyles(
-                            heroScore.score.away > heroScore.score.home && styles.scoreLead,
-                          )}
-                        >
-                          {heroScore.score.away}
-                        </span>
-                      </span>
-                    </Score>
+    <>
+      <Card className={[styles.hero, operator && styles.compactHero]}>
+        <MatchPitchSurface
+          watermarks={
+            <>
+              <TeamWatermark
+                side="home"
+                name={view.home.name}
+                imageUrl={view.home.externalClub?.imageUrl}
+              />
+              <TeamWatermark
+                side="away"
+                name={view.away.name}
+                imageUrl={view.away.externalClub?.imageUrl}
+              />
+            </>
+          }
+        >
+          <div {...applyStyles(styles.heroBody, operator && styles.compactBody)}>
+            <div {...applyStyles(styles.heroTop)}>
+              <div
+                {...applyStyles(
+                  typography.label,
+                  styles.competition,
+                  operator && styles.compactCompetition,
+                )}
+              >
+                <img src={trophy} alt="" data-outline="none" {...applyStyles(styles.trophy)} />
+                <span>
+                  <span {...applyStyles(!!round && !operator && styles.name)}>
+                    {view.competition.name}
+                    {round && " · "}
                   </span>
-                  <Caption as="span" className={[styles.heroSubPill, styles.heroSubApproved]}>
-                    {heroScore.caption}
-                  </Caption>
-                </>
-              ) : (
-                <span aria-hidden="true" {...applyStyles(styles.vs)}>
-                  {t("encounter.vs")}
+                  {round}
                 </span>
+              </div>
+              {reader ? (
+                <span
+                  {...applyStyles(
+                    typography.label,
+                    styles.status,
+                    official && styles.approved,
+                    pending && styles.pending,
+                  )}
+                >
+                  <StatusIcon aria-hidden="true" size={15} />
+                  {official
+                    ? t("encounters.list.status.official")
+                    : pending
+                      ? t("encounter.detail.pending")
+                      : status.label}
+                </span>
+              ) : (
+                <Badge variant={status.variant}>
+                  <StatusIcon aria-hidden="true" />
+                  {operator && encounterStatus === "voided"
+                    ? t("encounter.selection.history.action.voided")
+                    : status.label}
+                </Badge>
               )}
             </div>
-            <TeamIdentity label={t("encounter.side.away")} side={view.away} />
-          </div>
 
-          <div {...applyStyles(styles.heroMeta)}>
-            <Text tone="default" weight="medium">
-              <time dateTime={view.scheduledStartAt}>
-                {formats.kickoff.format(new Date(view.scheduledStartAt))}
-              </time>
-            </Text>
-            <Caption as="span">
-              {t("encounter.timeZone", { zone: view.competition.timeZone })}
-            </Caption>
-            <Caption as="span">·</Caption>
-            <Caption as="span">{seriesLabelOf(view, t)}</Caption>
+            <div {...applyStyles(styles.matchup)}>
+              <TeamIdentity home compact={operator} label={homeLabel} side={view.home} />
+              <div {...applyStyles(styles.centerScore, motion.score)}>
+                {heroScore ? (
+                  <>
+                    <span {...applyStyles(vis.srOnly)}>
+                      {`${heroScore.score.home}–${heroScore.score.away}`}
+                    </span>
+                    <span aria-hidden="true">
+                      <MatchScore
+                        size="detail"
+                        home={heroScore.score.home}
+                        away={heroScore.score.away}
+                      />
+                    </span>
+                    <Caption as="span" className={styles.sub}>
+                      {heroScore.caption}
+                    </Caption>
+                  </>
+                ) : (
+                  <>
+                    {scores.length ? (
+                      scores.map((slot) => (
+                        <span key={slot.slot}>
+                          <span {...applyStyles(vis.srOnly)}>
+                            {t("encounter.slot.label", { slot: slot.slot })}
+                          </span>
+                          <MatchScore
+                            home={slot.score.home}
+                            away={slot.score.away}
+                            size="compact"
+                          />
+                        </span>
+                      ))
+                    ) : (
+                      <MatchMarker size="detail">
+                        <time dateTime={view.scheduledStartAt}>{formats.clock.format(start)}</time>
+                      </MatchMarker>
+                    )}
+                    <Caption as="span" className={styles.sub}>
+                      {scores.length ? t("encounter.slots.title") : t("encounter.detail.kickoff")}
+                    </Caption>
+                  </>
+                )}
+              </div>
+              <TeamIdentity compact={operator} label={t("encounter.side.away")} side={view.away} />
+            </div>
           </div>
-        </div>
-      </MatchPitchSurface>
-      <EncounterNextStep
-        view={view}
-        selection={selectionView}
-        status={encounterStatus}
-        team={team}
-        canReview={canReview}
-        candidates={candidates}
-        preview={preview}
-        t={t}
-        formats={formats}
-      />
-    </Card>
+        </MatchPitchSurface>
+        {operator ? (
+          <div {...applyStyles(typography.caption, styles.ribbon)}>
+            <span {...applyStyles(styles.factLabel)}>
+              <CalendarBlankIcon aria-hidden size={15} />
+              <time dateTime={view.scheduledStartAt} {...applyStyles(styles.dateText)}>
+                {formats.day.format(start)}
+                {scores.length > 0 && " · " + formats.clock.format(start)}
+              </time>
+            </span>
+            <span {...applyStyles(styles.factLabel)}>
+              <ClockIcon aria-hidden size={15} />
+              {view.competition.timeZone}
+            </span>
+            <span {...applyStyles(styles.factLabel)}>
+              <SoccerBallIcon aria-hidden size={15} />
+              {seriesLabelOf(view, t)}
+            </span>
+          </div>
+        ) : (
+          <div {...applyStyles(styles.heroMeta)}>
+            <dl {...applyStyles(styles.fact, styles.date)}>
+              <dt {...applyStyles(typography.caption, styles.factLabel)}>
+                <CalendarBlankIcon aria-hidden="true" size={15} />
+                {t("encounter.detail.date")}
+              </dt>
+              <dd {...applyStyles(styles.factValue)}>
+                <time dateTime={view.scheduledStartAt} {...applyStyles(styles.dateText)}>
+                  {formats.day.format(start)}
+                  {scores.length > 0 && " · " + formats.clock.format(start)}
+                </time>
+              </dd>
+            </dl>
+            <dl {...applyStyles(styles.fact, styles.divided)}>
+              <dt {...applyStyles(typography.caption, styles.factLabel)}>
+                <GlobeHemisphereWestIcon aria-hidden="true" size={15} />
+                {t("player.competitions.detail.meta.timeZone")}
+              </dt>
+              <dd {...applyStyles(styles.factValue)}>{view.competition.timeZone}</dd>
+            </dl>
+            <dl {...applyStyles(styles.fact, styles.divided, styles.format)}>
+              <dt {...applyStyles(typography.caption, styles.factLabel)}>
+                <SoccerBallIcon aria-hidden="true" size={15} />
+                {t("player.competitions.detail.meta.format")}
+              </dt>
+              <dd {...applyStyles(styles.factValue)}>{seriesLabelOf(view, t)}</dd>
+            </dl>
+          </div>
+        )}
+        {!operator && nextStep}
+      </Card>
+      {operator && nextStep}
+    </>
   );
 }
 
 function TeamIdentity({
+  home = false,
+  compact,
   label,
   side,
 }: {
+  readonly compact: boolean;
   readonly label: string;
   readonly side: EncounterViewDto["home"];
+  readonly home?: boolean;
 }) {
   return (
-    <div {...applyStyles(styles.team)}>
-      <ClubCrestAvatar
-        className={styles.crest}
-        imageUrl={side.externalClub?.imageUrl ?? null}
-        name={side.name}
-      />
-      <Text tone="default" weight="semibold" className={styles.teamName}>
+    <div {...applyStyles(styles.team, home ? motion.home : motion.away)}>
+      {compact ? (
+        <WorkspaceClubCrest
+          className={styles.compactCrest}
+          name={side.name}
+          imageUrl={side.externalClub?.imageUrl ?? null}
+        />
+      ) : (
+        <span {...applyStyles(styles.crest)}>
+          {side.externalClub?.imageUrl ? (
+            <ClubCrestAvatar
+              className={styles.image}
+              imageUrl={side.externalClub.imageUrl}
+              name={side.name}
+            />
+          ) : (
+            <TeamShield name={side.name} />
+          )}
+        </span>
+      )}
+      <Text
+        tone="default"
+        weight="semibold"
+        className={[styles.teamName, compact && styles.compactName]}
+      >
         {side.name}
       </Text>
       <Caption as="span">{label}</Caption>

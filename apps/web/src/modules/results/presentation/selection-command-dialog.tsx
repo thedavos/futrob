@@ -21,6 +21,7 @@ import {
   Button,
   Dialog,
   DialogClose,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -106,23 +107,25 @@ export function CommandDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form aria-busy={pending} noValidate onSubmit={submit} {...applyStyles(styles.form)}>
-          {children}
-          {open && !pending ? (
-            <SubmissionNotice
-              available={available}
-              readVersion={readVersion}
-              submission={submission}
-              t={t}
-              unknown={unknown}
-            />
-          ) : null}
+          <DialogBody className={styles.formFields}>
+            {children}
+            {open && !pending ? (
+              <SubmissionNotice
+                available={available}
+                readVersion={readVersion}
+                submission={submission}
+                t={t}
+                unknown={unknown}
+              />
+            ) : null}
+          </DialogBody>
           <DialogFooter>
-            <DialogClose disabled={pending} render={<Button variant="outline" />}>
+            <DialogClose disabled={pending} render={<Button dense variant="outline" />}>
               {t("encounter.selection.dialog.cancel")}
             </DialogClose>
             {/* Stays focusable while disabled: the focused submit must not drop focus to the
                 page while the request is pending or after a conflict disables it. */}
-            <Button type="submit" disabled={pending || !available} focusableWhenDisabled>
+            <Button dense type="submit" disabled={pending || !available} focusableWhenDisabled>
               {pending
                 ? t("encounter.selection.dialog.submitting")
                 : unknown
@@ -156,7 +159,7 @@ export function ReasonField({
   const id = useId();
   return (
     <Field disabled={disabled} invalid={invalid}>
-      <FieldLabel htmlFor={`${id}-reason`}>{t("encounter.selection.reason.label")}</FieldLabel>
+      <FieldLabel>{t("encounter.selection.reason.label")}</FieldLabel>
       <Textarea
         ref={inputRef}
         id={`${id}-reason`}

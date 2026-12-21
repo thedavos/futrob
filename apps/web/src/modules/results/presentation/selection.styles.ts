@@ -83,7 +83,8 @@ export const styles = stylex.create({
   history: { display: "flex", flexDirection: "column", gap: "1rem", paddingBlock: "1rem" },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem" },
   dialog: { maxWidth: "40rem" },
-  form: { display: "flex", flexDirection: "column", gap: "1.25rem", marginTop: "1.25rem" },
+  form: { display: "flex", flexDirection: "column", minHeight: 0 },
+  formFields: { display: "grid", gap: "1rem" },
   skeleton: { minHeight: "6rem", width: "100%" },
   fieldset: {
     borderWidth: 0,

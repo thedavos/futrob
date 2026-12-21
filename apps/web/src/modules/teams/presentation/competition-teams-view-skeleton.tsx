@@ -16,29 +16,10 @@ import { styles as detailStyles } from "./competition-teams-view-detail.styles.t
 import { styles as listStyles } from "./competition-teams-view-list.styles.ts";
 
 const bones = stylex.create({
-  search: {
-    width: "100%",
-    height: "2.25rem",
-  },
-  pill: {
-    height: "2.25rem",
-    borderRadius: "var(--corner-full)",
-    flexShrink: 0,
-  },
-  pillAll: { width: "5.5rem" },
-  pillPending: { width: "7.25rem" },
-  pillNoClub: { width: "6.5rem" },
-  item: {
-    display: "flex",
-    width: "100%",
-    minHeight: "4.25rem",
-    paddingBlock: "0.75rem",
-    paddingLeft: "1rem",
-    paddingRight: "0.875rem",
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: "color-mix(in oklab, var(--border-subtle) 65%, transparent)",
-  },
+  search: { width: "100%", height: "var(--control-height-dense)" },
+  filters: { width: "17rem", maxWidth: "100%", height: "1rem" },
+  item: { cursor: "default" },
+  capacity: { height: "0.375rem", width: "100%" },
   name: {
     width: "9rem",
     maxWidth: "100%",
@@ -63,31 +44,29 @@ const STAT_SKELETON_CELLS = [0, 1, 2] as const;
 const skeletonTableCell = applyStyles(detailStyles.skeletonTableCell);
 
 export function TeamListSkeleton() {
-  const lastIndex = LIST_SKELETON_ROWS.length - 1;
   return (
-    <div aria-busy="true">
+    <div aria-busy="true" {...applyStyles(listStyles.nav)}>
       <div aria-hidden="true" {...applyStyles(listStyles.toolbar)}>
-        <Skeleton {...applyStyles(bones.search)} />
-        <div {...applyStyles(listStyles.pills)}>
-          <Skeleton {...applyStyles(bones.pill, bones.pillAll)} />
-          <Skeleton {...applyStyles(bones.pill, bones.pillPending)} />
-          <Skeleton {...applyStyles(bones.pill, bones.pillNoClub)} />
+        <div {...applyStyles(listStyles.search)}>
+          <Skeleton {...applyStyles(bones.search)} />
         </div>
+        <Skeleton {...applyStyles(bones.filters)} />
       </div>
-      <div aria-hidden="true" {...applyStyles(listStyles.nav)}>
+      <div aria-hidden="true" {...applyStyles(listStyles.grid)}>
         {LIST_SKELETON_ROWS.map((index) => (
-          <div
-            data-slot="team-list-skeleton-item"
-            key={index}
-            {...applyStyles(bones.item, index === lastIndex && listStyles.itemLast)}
-          >
-            <span {...applyStyles(listStyles.row)}>
-              <span {...applyStyles(listStyles.copy)}>
+          <div key={index} {...applyStyles(listStyles.item, bones.item)}>
+            <Skeleton {...applyStyles(bones.badge)} />
+            <div {...applyStyles(listStyles.identity)}>
+              <Skeleton {...applyStyles(listStyles.crest)} />
+              <div {...applyStyles(listStyles.copy)}>
                 <Skeleton {...applyStyles(bones.name)} />
                 <Skeleton {...applyStyles(bones.meta)} />
-              </span>
-              <Skeleton {...applyStyles(bones.badge)} />
-            </span>
+              </div>
+            </div>
+            <div {...applyStyles(listStyles.capacity)}>
+              <Skeleton {...applyStyles(bones.meta)} />
+              <Skeleton {...applyStyles(bones.capacity)} />
+            </div>
           </div>
         ))}
       </div>
@@ -102,7 +81,6 @@ export function TeamDetailSkeleton({ busy = true }: { readonly busy?: boolean } 
       <div {...applyStyles(detailStyles.body)}>
         <div {...applyStyles(detailStyles.header)}>
           <div {...applyStyles(detailStyles.identity)}>
-            <Skeleton {...applyStyles(detailStyles.skeletonBack)} />
             <div {...applyStyles(detailStyles.titleBlock)}>
               <div {...applyStyles(detailStyles.titleRow)}>
                 <Skeleton {...applyStyles(detailStyles.skeletonTitle)} />

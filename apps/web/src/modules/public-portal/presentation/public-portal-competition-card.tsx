@@ -1,14 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarBlankIcon } from "@phosphor-icons/react";
 import type { PublicOrganizationCompetitionDto } from "@futrob/api-contracts";
-import { applyStyles, Badge, Caption, Card, Heading, TextLink } from "@futrob/ui";
+import { applyStyles, Caption, Card, Heading, TextLink } from "@futrob/ui";
 import { competitionScheduleLabel } from "@/modules/competitions/presentation/competition-labels.ts";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import {
-  CompetitionArtwork,
-  PORTAL_STATUS_BADGES,
-  PORTAL_STATUS_LABELS,
-} from "./public-portal-layout.tsx";
+import { CompetitionArtwork, PORTAL_STATUS_LABELS } from "./public-portal-layout.tsx";
 import { organizationStyles as styles } from "./public-portal-organization.styles.ts";
 
 type DirectorySource = {
@@ -79,9 +76,11 @@ export function CompetitionCard({
           </Heading>
           <div {...applyStyles(styles.facts)}>
             {!directory.status ? (
-              <Badge variant={PORTAL_STATUS_BADGES[competition.status]}>
-                {t(PORTAL_STATUS_LABELS[competition.status])}
-              </Badge>
+              <StatusBadge
+                domain="competition"
+                status={competition.status}
+                label={t(PORTAL_STATUS_LABELS[competition.status])}
+              />
             ) : null}
             <Caption as="span">{t(`competitionRules.format.${competition.format}`)}</Caption>
           </div>

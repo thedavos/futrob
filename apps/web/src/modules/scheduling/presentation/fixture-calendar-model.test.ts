@@ -4,7 +4,7 @@ import { groupsKnockoutFixture } from "./competition-fixture.fixtures.ts";
 import { leagueFixture } from "./fixture-calendar.fixtures.ts";
 import {
   adjacentFixtureMonth,
-  currentFixtureRoundId,
+  fixtureFocus,
   defaultFixtureDay,
   filterFixtureEntries,
   fixtureAgendaIndex,
@@ -152,8 +152,14 @@ describe("fixtureRoundBoards", () => {
   });
 
   it("marks the round of the next date as current", () => {
-    expect(currentFixtureRoundId(leagueEntries, "2026-11-11")).toBe(ROUND_2);
-    expect(currentFixtureRoundId(leagueEntries, "2027-01-01")).toBeNull();
+    expect(fixtureFocus(leagueEntries, new Date("2026-11-10T21:00Z"))?.roundId).toBe(ROUND_2);
+    expect(fixtureFocus(leagueEntries, new Date("2027-01-01"))?.date).toBe("2026-12-01");
+    expect(fixtureFocus(leagueEntries, new Date("2027-01-01"), "2026-11-09")?.date).toBe(
+      "2026-11-09",
+    );
+    expect(fixtureFocus(leagueEntries, new Date("2027-01-01"), undefined, ROUND_2)?.roundId).toBe(
+      ROUND_2,
+    );
   });
 });
 

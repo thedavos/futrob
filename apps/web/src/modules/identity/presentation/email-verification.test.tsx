@@ -63,7 +63,7 @@ describe("EmailVerificationNotice", () => {
     renderNotice();
 
     expect(screen.getByRole("status")).toHaveTextContent("ana@example.test");
-    fireEvent.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     expect(await screen.findByText(/Te enviamos otro enlace/)).toBeTruthy();
     expect(auth.sendVerificationEmail).toHaveBeenCalledWith({
@@ -77,7 +77,7 @@ describe("EmailVerificationNotice", () => {
     answer({ status: 429 });
     renderNotice();
 
-    fireEvent.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     expect(await screen.findByText(/Demasiados intentos/)).toBeTruthy();
   });
@@ -87,7 +87,7 @@ describe("EmailVerificationNotice", () => {
     answer({ status: 400, code: "EMAIL_ALREADY_VERIFIED" });
     renderNotice();
 
-    fireEvent.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     await vi.waitFor(() => expect(refetch).toHaveBeenCalled());
   });

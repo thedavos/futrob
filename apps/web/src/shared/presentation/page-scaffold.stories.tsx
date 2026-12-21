@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
-import { expect, waitFor, within } from "storybook/test";
-import { applyStyles, Body, Button, Card, CardContent } from "@futrob/ui";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { applyStyles, Body, Button, Card, CardContent, DropdownMenuItem } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -29,25 +29,39 @@ type StoryArgs = {
   readonly width: PageScaffoldWidth;
   readonly breadcrumb: boolean;
   readonly actions: boolean;
+  readonly overflow?: boolean;
   readonly loading: boolean;
   readonly locale: Locale;
 };
 
-function ScaffoldStory({ width, breadcrumb, actions, loading, locale }: StoryArgs) {
+function ScaffoldStory({ width, breadcrumb, actions, overflow, loading, locale }: StoryArgs) {
   return (
     <I18nProvider initialLocale={locale} persistLocale={async () => undefined}>
       <LiveStatusRegion />
       <div {...applyStyles(styles.frame)}>
         <PageScaffold
-          actions={actions ? <Button>Solicitar Pro</Button> : null}
+          actions={
+            actions ? (
+              <Button dense>{locale === "es" ? "Solicitar Pro" : "Request Pro"}</Button>
+            ) : null
+          }
+          moreActions={
+            overflow ? (
+              <DropdownMenuItem
+                render={<Link params={{ orgId: "org-1" }} to="/orgs/$orgId/settings" />}
+              >
+                {locale === "es" ? "Ajustes de la organización" : "Organization settings"}
+              </DropdownMenuItem>
+            ) : null
+          }
           breadcrumb={
             breadcrumb
               ? [
                   {
-                    label: "Ajustes de la organización",
+                    label: locale === "es" ? "Ajustes de la organización" : "Organization settings",
                     link: <Link params={{ orgId: "org-1" }} to="/orgs/$orgId/settings" />,
                   },
-                  { label: "Plan y uso" },
+                  { label: locale === "es" ? "Plan y uso" : "Plan and usage" },
                 ]
               : undefined
           }
@@ -143,7 +157,19 @@ export const Phone360: Story = {
   name: "Breadcrumb y acciones · 360",
   args: { breadcrumb: true, actions: true, width: "narrow" },
   globals: { viewport: { value: "phone360" } },
-  play: async () => {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole("button", { name: "Ir a…" });
+    await userEvent.click(trigger);
+    const popup = await within(canvasElement.ownerDocument.body).findByRole("dialog", {
+      name: "Migas de pan",
+    });
+    await expect(
+      within(popup).getByRole("link", { name: "Ajustes de la organización" }),
+    ).toHaveAttribute("href", "/orgs/org-1/settings");
+    await expect(within(popup).getByText("Plan y uso")).toHaveAttribute("aria-current", "page");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
@@ -155,5 +181,21 @@ export const English: Story = {
     await expect(
       within(canvasElement).getByRole("heading", { level: 1, name: "Plan and usage" }),
     ).toBeVisible();
+  },
+};
+
+export const MoreActions: Story = {
+  name: "Acciones adicionales",
+  args: { actions: true, overflow: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByRole("button", { name: "Más" });
+    await userEvent.click(button);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole("menu");
+    await expect(
+      within(menu).getByRole("menuitem", { name: "Ajustes de la organización" }),
+    ).toHaveAttribute("href", "/orgs/org-1/settings");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(button).toHaveFocus());
   },
 };

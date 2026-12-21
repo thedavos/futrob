@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useRouter, useRouterState } from "@tanstack/react-router";
 import { AcceptRosterInvitationDeepLink } from "@/modules/teams/presentation/accept-roster-invitation-deep-link.tsx";
 import {
   forgetRosterInvitationAccept,
@@ -25,6 +25,7 @@ function AcceptRosterInvitationTokenPage() {
   const { token } = Route.useParams();
   const result = Route.useLoaderData();
   const router = useRouter();
+  const retrying = useRouterState({ select: (state) => state.isLoading });
 
   if (result.kind !== "error") {
     return <AcceptRosterInvitationPending />;
@@ -37,7 +38,7 @@ function AcceptRosterInvitationTokenPage() {
         forgetRosterInvitationAccept(token);
         void router.invalidate();
       }}
-      retrying={router.state.isLoading}
+      retrying={retrying}
     />
   );
 }

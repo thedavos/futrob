@@ -1,11 +1,11 @@
 import type { PaymentNotice, PurchaseConsent } from "../policies/checkout-consent.ts";
-import type { OrganizationId } from "@futrob/shared-kernel";
+import type { SubscriptionSubject } from "../entities/subscription.ts";
 
 export type Processor = "stripe" | "paddle" | "culqi";
-export type PaidPlan = "pro" | "league";
+export type PaidPlan = "pro" | "league" | "player_premium";
 export interface PaymentOrder {
   id: string;
-  organizationId: OrganizationId;
+  subject: SubscriptionSubject;
   country: string;
   provider: Processor;
   plan: PaidPlan;
@@ -49,7 +49,7 @@ export interface PaymentSnapshot {
 }
 export interface PaymentProviderPort {
   readonly key: Processor;
-  readonly prices: Record<PaidPlan, string>;
+  readonly prices: Record<"pro" | "league", string> & { player_premium?: string };
   readonly publicKey?: string;
   createCheckoutSession(
     order: PaymentOrder,
@@ -73,10 +73,10 @@ export interface PaymentProviderPort {
 
 export interface PaymentStore {
   verifiedEmail(actor: PurchaseConsent["actorId"]): Promise<string | undefined>;
-  current(id: OrganizationId): Promise<PaymentOrder | null>;
+  current(subject: SubscriptionSubject): Promise<PaymentOrder | null>;
   reserve(order: PaymentOrder, consent: PurchaseConsent): Promise<void>;
   save(order: PaymentOrder, receipt?: Receipt): Promise<void>;
-  receipts(id: OrganizationId): Promise<Receipt[]>;
+  receipts(subject: SubscriptionSubject): Promise<Receipt[]>;
   notify(provider: Processor, event: string, order: string, notice?: PaymentNotice): Promise<void>;
-  due(): Promise<OrganizationId[]>;
+  due(): Promise<SubscriptionSubject[]>;
 }

@@ -43,7 +43,7 @@ export const Playground: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByRole("alert")).toBeTruthy();
-    await expect(view.getByText("Algo no ha ido bien")).toBeTruthy();
+    await expect(view.getByRole("heading", { name: "No pudimos cargar la página" })).toBeTruthy();
     const retry = view.getByRole("button", { name: "Reintentar" });
     await expect(retry).toBeEnabled();
     await userEvent.click(retry);

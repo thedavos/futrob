@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { captainLinks } from "./captain-links.tsx";
 import {
@@ -38,6 +38,8 @@ const meta = {
       manageExternalClub: true,
     },
     detail,
+    competitionName: "Liga Nocturna",
+    membershipId: "member-1",
     error: null,
     links: captainLinks("org-1", "competition-1"),
     onRetry: fn(),
@@ -58,12 +60,64 @@ export const Playground: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { level: 1, name: "Plantilla" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: "Invitar jugador" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Asociar club" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Cambiar club EA" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Cerrar plantilla" })).toBeVisible();
     await expect(canvas.getByLabelText("Rol de Vale Nueve")).toBeVisible();
     // The platform column comes from the declared account, not from a verified link.
-    await expect(canvas.getByText("PlayStation")).toBeVisible();
-    await expect(canvas.getByText("Sin identificador")).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: "PlayStation" })).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: "Sin identificador" })).toBeVisible();
+  },
+};
+
+export const FilterAndSort: Story = {
+  args: {
+    detail: {
+      ...detail,
+      members: detail.members.map((member, i) =>
+        i === 0
+          ? member
+          : {
+              ...member,
+              membership: { ...member.membership, createdAt: "2026-08-12T12:00:00.000Z" },
+            },
+      ),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = within(await canvas.findByRole("table"));
+    const firstPlayer = () => canvas.getAllByRole("row")[1]!;
+    await expect(firstPlayer()).toHaveTextContent("Dani Capitán");
+    await userEvent.click(table.getByRole("button", { name: "Alta" }));
+    await waitFor(() => expect(firstPlayer()).toHaveTextContent("Vale Nueve"));
+    await userEvent.click(canvas.getByRole("button", { name: "Capitanes" }));
+    await expect(table.queryByText("Vale Nueve")).toBeNull();
+    await userEvent.type(canvas.getByRole("searchbox"), "Vale");
+    await userEvent.click(canvas.getByRole("button", { name: "Limpiar filtros" }));
+    await expect(canvas.getByRole("searchbox")).toHaveFocus();
+    await waitFor(() => expect(firstPlayer()).toHaveTextContent("Vale Nueve"));
+  },
+};
+
+export const TransferCaptaincy: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByLabelText("Rol de Vale Nueve"));
+    await userEvent.click(await body.findByRole("option", { name: "Capitán" }));
+    const dialog = within(await body.findByRole("alertdialog"));
+    await waitFor(() => expect(dialog.getByText(/Pasarás de capitán a jugador/)).toBeVisible());
+    await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await expect(args.onChangeRole).not.toHaveBeenCalled();
+  },
+};
+
+export const FullRoster: Story = {
+  args: { detail: captainDetailFixture({ maxSize: detail.roster.memberCount }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("link", { name: "Invitaciones" })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Invitar jugador" })).toBeNull();
   },
 };
 
@@ -212,6 +266,8 @@ export const MyTeamPlayer: Story = {
   args: {
     page: "competitionPlayer.team",
     links: captainLinks(null, "competition-1"),
+    competitionName: "Liga Nocturna",
+    membershipId: "member-2",
     capabilities: {
       manageRoster: false,
       manageRoles: false,
@@ -222,17 +278,59 @@ export const MyTeamPlayer: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { level: 1, name: "Mi equipo" })).toBeVisible();
-    await expect(
-      canvas.getByText("Consulta la plantilla y el club de tu equipo en esta competición."),
-    ).toBeVisible();
+    await expect(canvas.getByText("Liga Nocturna")).toBeVisible();
+    await expect(canvas.getByText("Tú", { exact: false })).toBeVisible();
     await expect(canvas.queryByRole("link", { name: "Invitar jugador" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Cerrar plantilla" })).toBeNull();
     await expect(canvas.queryByLabelText("Rol de Vale Nueve")).toBeNull();
-    await expect(canvas.getByText("PlayStation")).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: "PlayStation" })).toBeVisible();
     await expect(canvas.getByText("Cuervos EA")).toBeVisible();
   },
 };
 
+export const MyTeamCaptains: Story = {
+  args: {
+    ...MyTeamPlayer.args,
+    detail: {
+      ...detail,
+      members: [
+        ...detail.members,
+        {
+          ...detail.members[1]!,
+          membership: { ...detail.members[1]!.membership, id: "member-3", role: "vice_captain" },
+          presentation: { ...detail.members[1]!.presentation, displayName: "Sofía Vega" },
+        },
+      ],
+      roster: { ...detail.roster, memberCount: 3 },
+    },
+  },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Capitanes" }));
+    await expect(canvas.getByText("Sofía Vega")).toBeVisible();
+    await expect(canvas.getByText("Dani Capitán")).toBeVisible();
+    await expect(canvas.queryByText("Vale Nueve")).toBeNull();
+    await userEvent.type(canvas.getByRole("searchbox"), "sofia");
+    await expect(canvas.queryByText("Dani Capitán")).toBeNull();
+    await expect(canvas.getByText("Sofía Vega")).toBeVisible();
+    await expect(canvas.getByText("3 de 11 plazas")).toBeVisible();
+  },
+};
+export const MyTeamClosed: Story = {
+  args: {
+    page: "competitionPlayer.team",
+    membershipId: "member-1",
+    detail: captainDetailFixture({ state: "closed" }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Plantilla cerrada")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Invitaciones" })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Invitar jugador" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: "Abrir plantilla" })).toBeVisible();
+  },
+};
 export const MyTeamOrganization: Story = {
   args: { page: "competitionPlayer.team" },
   play: async ({ canvasElement }) => {

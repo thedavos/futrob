@@ -16,35 +16,28 @@ import {
   applyStyles,
   Button,
   Caption,
-  Card,
+  Heading,
+  vis,
   SectionTitle,
   Skeleton,
-  Tabs,
-  TabsContent,
-  TabsIndicator,
-  TabsList,
-  TabsTrigger,
   Text,
   useExternalSync,
 } from "@futrob/ui";
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeCommandDialog } from "./dispute-command-dialog.tsx";
 import { DISPUTE_REVIEW_ANCHOR } from "./dispute-review-anchor.ts";
 
 import { currentSelectionCommand, readVersionOf, type SelectionRead } from "./selection-draft.ts";
-import {
-  SelectionHistory,
-  SelectionOutcome,
-  SelectionProposalList,
-  SelectionStatusSummary,
-} from "./selection-record.tsx";
+import { SelectionHistory, SelectionOutcome, SelectionStatusSummary } from "./selection-record.tsx";
 import {
   OfficialResultControls,
   officialResultActionsOf,
   type VoidOfficialResult,
 } from "./official-result-controls.tsx";
+import { ReviewProposals } from "./encounter-review-proposals.tsx";
+import { review } from "./encounter-review.styles.ts";
 import { styles } from "./selection.styles.ts";
 import { useCommandAttempt } from "./use-command-attempt.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -105,24 +98,20 @@ export function DisputeReviewSection({
   });
 
   return (
-    <Card aria-labelledby={DISPUTE_REVIEW_ANCHOR} className={styles.card}>
-      <div {...applyStyles(styles.header)}>
-        <div {...applyStyles(styles.copy)}>
-          <SectionTitle id={DISPUTE_REVIEW_ANCHOR} ref={heading} tabIndex={-1}>
-            {t("encounter.review.title")}
-          </SectionTitle>
-          <Caption>{t("encounter.review.description")}</Caption>
-          <Text aria-live="polite" as="p" role="status" tone="default" weight="medium">
-            {accepted ? t(`encounter.review.command.${accepted}.success`) : ""}
-          </Text>
-        </div>
-        {read.kind === "ready" ? (
-          <Button variant="ghost" disabled={read.refreshing} onClick={read.refresh}>
-            <ArrowsClockwiseIcon aria-hidden="true" />
-            {t("encounter.review.refresh")}
-          </Button>
-        ) : null}
-      </div>
+    <section aria-labelledby={DISPUTE_REVIEW_ANCHOR} {...applyStyles(review.root)}>
+      <SectionTitle className={vis.srOnly} id={DISPUTE_REVIEW_ANCHOR} ref={heading} tabIndex={-1}>
+        {t("encounter.review.title")}
+      </SectionTitle>
+      <Text
+        aria-live="polite"
+        as="p"
+        role="status"
+        tone="default"
+        weight="medium"
+        className={review.emptyStatus}
+      >
+        {accepted ? t(`encounter.review.command.${accepted}.success`) : ""}
+      </Text>
       {read.kind === "loading" ? (
         <div aria-busy="true">
           <Caption>{t("encounter.review.loading")}</Caption>
@@ -147,7 +136,7 @@ export function DisputeReviewSection({
           voidResult={state.voidResult}
         />
       ) : null}
-    </Card>
+    </section>
   );
 }
 
@@ -192,71 +181,91 @@ function ReviewReady({
   return (
     <>
       {read.refreshFailed ? <Text role="status">{t("encounter.review.refreshFailed")}</Text> : null}
-      <Tabs className={styles.tabs} defaultValue="case">
-        <TabsList aria-label={t("encounter.review.tabs.label")}>
-          <TabsTrigger value="case">{t("encounter.review.tabs.case")}</TabsTrigger>
-          <TabsTrigger value="history">{t("encounter.review.tabs.history")}</TabsTrigger>
-          <TabsIndicator />
-        </TabsList>
-        <TabsContent value="case">
-          <div {...applyStyles(styles.section)}>
-            <SelectionStatusSummary encounter={encounter} format={format} t={t} view={view} />
-            <SelectionOutcome
-              candidates={candidates}
-              encounter={encounter}
-              format={format}
-              t={t}
-              view={view}
-            />
-            {view.proposals.length > 0 ? (
-              <SelectionProposalList
-                candidates={candidates}
-                encounter={encounter}
-                format={format}
-                t={t}
-                view={view}
-              />
-            ) : (
-              <Caption>{t("encounter.review.empty")}</Caption>
-            )}
-            {allowed.length > 0 ? (
-              <div {...applyStyles(styles.actions)}>
-                {allowed.map((command) => (
-                  <Button
-                    key={command}
-                    ref={(node) => {
-                      triggers.current[command] = node;
-                    }}
-                    variant={command === "return_to_selection" ? "outline" : "default"}
-                    onClick={() => {
-                      onInteract?.();
-                      dispatch({ type: "open", command });
-                    }}
-                  >
-                    {t(`encounter.review.command.${command}.trigger`)}
-                  </Button>
-                ))}
-              </div>
-            ) : resultActions.record || resultActions.void ? null : (
-              <Caption>{t("encounter.review.noCommands")}</Caption>
-            )}
-            <OfficialResultControls
-              // A new entry starts a new draft, already open; reset with a key, not an effect.
-              key={entry ? JSON.stringify(entry) : "manual"}
-              candidates={candidates}
-              encounter={encounter}
-              entry={entry}
-              heading={heading}
-              onInteract={onInteract}
-              read={read}
-              t={t}
-              voidResult={voidResult}
-            />
+      <div {...applyStyles(review.layout)}>
+        <div {...applyStyles(review.column)}>
+          <SelectionStatusSummary
+            operator
+            encounter={encounter}
+            format={format}
+            t={t}
+            view={view}
+          />
+          <SelectionOutcome encounter={encounter} format={format} t={t} view={view} />
+          <ReviewProposals
+            candidates={candidates}
+            encounter={encounter}
+            format={format}
+            t={t}
+            view={view}
+          />
+          {allowed.length > 0 ? (
+            <div {...applyStyles(styles.actions)}>
+              {allowed.map((command) => (
+                <Button
+                  dense
+                  className={review.command}
+                  key={command}
+                  ref={(node) => {
+                    triggers.current[command] = node;
+                  }}
+                  variant={command === "return_to_selection" ? "outline" : "default"}
+                  onClick={() => {
+                    onInteract?.();
+                    dispatch({ type: "open", command });
+                  }}
+                >
+                  {t(`encounter.review.command.${command}.trigger`)}
+                </Button>
+              ))}
+            </div>
+          ) : resultActions.record || resultActions.void ? null : (
+            <Caption>{t("encounter.review.noCommands")}</Caption>
+          )}
+          <OfficialResultControls
+            // A new entry starts a new draft, already open; reset with a key, not an effect.
+            key={entry ? JSON.stringify(entry) : "manual"}
+            candidates={candidates}
+            encounter={encounter}
+            entry={entry}
+            heading={heading}
+            onInteract={onInteract}
+            read={read}
+            t={t}
+            voidResult={voidResult}
+          />
+          <Caption as="p" className={review.meta}>
+            <ShieldCheckIcon aria-hidden size={16} />
+            {t("encounter.review.private")}
+            {view.selection &&
+              " · " + t("encounter.selection.version", { version: view.selection.version })}
+          </Caption>
+        </div>
+        <div {...applyStyles(review.aside)}>
+          <div {...applyStyles(review.heading)}>
+            <Heading as="h3" className={review.title}>
+              {t("encounter.review.tabs.history")}
+            </Heading>
+            <span {...applyStyles(review.count)}>
+              <Caption as="span">
+                {t("encounter.review.actionCount", { count: view.actions.length })}
+              </Caption>
+              <Button
+                dense
+                size="icon"
+                variant="ghost"
+                className={review.refresh}
+                aria-label={t("encounter.review.refresh")}
+                title={t("encounter.review.refresh")}
+                disabled={read.refreshing}
+                onClick={read.refresh}
+              >
+                <ArrowsClockwiseIcon aria-hidden />
+              </Button>
+            </span>
           </div>
-        </TabsContent>
-        <TabsContent value="history">
           {view.actions.length > 0 ? (
             <SelectionHistory
+              timelineCandidates={candidates}
               actions={view.actions}
               encounter={encounter}
               format={format}
@@ -266,8 +275,8 @@ function ReviewReady({
           ) : (
             <Caption>{t("encounter.review.historyEmpty")}</Caption>
           )}
-        </TabsContent>
-      </Tabs>
+        </div>
+      </div>
       {OPERATOR_COMMANDS.map((command) => (
         <DisputeCommandDialog
           available={allowed.includes(command)}

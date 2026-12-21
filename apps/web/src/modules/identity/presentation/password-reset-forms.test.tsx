@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { AuthRouterDecorator } from "./auth-story-router.tsx";
+import { renderToString } from "react-dom/server";
+import { RouterProvider } from "@tanstack/react-router";
+import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { AuthRouterDecorator, createAuthStoryRouter } from "./auth-story-router.tsx";
 
 const auth = vi.hoisted(() => ({
   requestPasswordReset: vi.fn(),
@@ -126,5 +129,29 @@ describe("ResetPasswordForm", () => {
       "href",
       "/forgot-password",
     );
+  });
+});
+
+describe("accessible names before hydration", () => {
+  it.each([
+    ["/login", ["Correo electrónico", "Contraseña"]],
+    ["/signup", ["Nombre completo", "Correo electrónico", "Contraseña", "Repetir contraseña"]],
+    ["/forgot-password", ["Correo electrónico"]],
+    ["/reset-password?token=fixture", ["Contraseña nueva", "Repetir contraseña"]],
+  ] as const)("associates labels on %s", async (path, labels) => {
+    const router = createAuthStoryRouter(path);
+    await router.load();
+    const html = renderToString(
+      <I18nProvider initialLocale="es">
+        <RouterProvider router={router} />
+      </I18nProvider>,
+    );
+    const body = document.createElement("div");
+    body.innerHTML = html;
+    for (const label of labels) {
+      const field = within(body).getByLabelText(label);
+      expect(field).toHaveAccessibleName(label);
+      expect(field).toBeRequired();
+    }
   });
 });

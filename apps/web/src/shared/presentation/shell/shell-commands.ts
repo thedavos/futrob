@@ -2,7 +2,7 @@ import type { Permission } from "@futrob/shared-kernel";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
 
-export type ShellCommandId = "accept-invite" | "associate-club";
+export type ShellCommandId = "accept-invite";
 
 export type ShellCommand = {
   readonly id: ShellCommandId;
@@ -36,8 +36,6 @@ export function commandsFor(
         variant: "link",
       },
     ];
-  } else if (pathname.startsWith("/player/ea-clubs")) {
-    commands = [{ id: "associate-club", labelKey: "shell.workspace.addClub", disabled: false }];
   } else {
     commands = [];
   }

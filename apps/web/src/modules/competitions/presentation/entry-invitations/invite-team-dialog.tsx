@@ -1,6 +1,7 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
+import { media } from "@futrob/ui/styles/media.stylex";
 import type { EntryInviteeCandidateDto, GamePlatformDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -12,7 +13,6 @@ import {
   DialogTitle,
   Tabs,
   TabsContent,
-  TabsIndicator,
   TabsList,
   TabsTrigger,
 } from "@futrob/ui";
@@ -47,26 +47,18 @@ const styles = stylex.create({
     justifyItems: "start",
     gap: "0.5rem",
   },
-  tabs: {
-    marginTop: "1.25rem",
-    gap: "1.25rem",
-  },
-  // The popover surface shares `muted` with the default pills track, so sink the track and
-  // raise the active pill to the dialog surface.
+  tabs: { minHeight: 0, gap: 0 },
   list: {
-    width: "100%",
+    marginInline: { default: "1rem", [media.md]: "1.5rem" },
+    marginTop: "0.75rem",
+    flexShrink: 0,
     backgroundColor: colors.background,
   },
-  trigger: {
-    flexGrow: 1,
-    backgroundColor: {
-      default: "transparent",
-      ":is([data-active])": colors.surfaceRaised,
-    },
-  },
-  // `tabs.gap` already separates the list; the dialog padding closes the panel.
   panel: {
     paddingBlock: 0,
+    minHeight: 0,
+    display: { default: "flex", ":is([hidden])": "none" },
+    flexDirection: "column",
   },
 });
 
@@ -126,6 +118,7 @@ export function InviteTeamDialog({
             </div>
           </div>
         </DialogHeader>
+
         <Tabs
           className={styles.tabs}
           onValueChange={(value) => {
@@ -140,13 +133,12 @@ export function InviteTeamDialog({
             aria-label={t("competitions.entryInvitation.dialog.tabs")}
             className={styles.list}
           >
-            <TabsTrigger className={styles.trigger} value={INVITE_TEAM_TAB.futrob}>
+            <TabsTrigger value={INVITE_TEAM_TAB.futrob}>
               {t("competitions.entryInvitation.dialog.tab.futrob")}
             </TabsTrigger>
-            <TabsTrigger className={styles.trigger} value={INVITE_TEAM_TAB.link}>
+            <TabsTrigger value={INVITE_TEAM_TAB.link}>
               {t("competitions.entryInvitation.dialog.tab.link")}
             </TabsTrigger>
-            <TabsIndicator />
           </TabsList>
           <TabsContent className={styles.panel} value={INVITE_TEAM_TAB.futrob}>
             <InviteTeamFutrobTab

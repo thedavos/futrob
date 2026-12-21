@@ -1,23 +1,39 @@
 "use client";
 
-import type { RefObject } from "react";
-import { ClockIcon } from "@phosphor-icons/react";
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
+import { useState, type RefObject } from "react";
+import {
+  CalendarBlankIcon,
+  ClockCountdownIcon,
+  FunnelSimpleIcon,
+  SealCheckIcon,
+  ShieldIcon,
+  StackIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import {
   applyStyles,
   Button,
   Caption,
   ChoiceGroup,
   ChoiceGroupItem,
+  PageHeaderTitle,
+  Progress,
+  ProgressTrack,
+  ProgressLabel,
+  ProgressValue,
+  ProgressIndicator,
+  Stat,
+  StatLabel,
+  StatValue,
+  typography,
   Field,
   FieldLabel,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  vis,
 } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 
+import { ShellPitch } from "@/shared/presentation/shell/shell-pitch.tsx";
 import { encounterRoundLabel } from "./competition-encounters-labels.ts";
 import {
   hasEncounterFilters,
@@ -30,7 +46,21 @@ import {
 } from "./competition-encounters-model.ts";
 import { styles } from "./competition-encounters-page.styles.ts";
 
+import { calendarStyles as calendar } from "./player-match-calendar.styles.ts";
+
 const ALL = "all";
+const icons = {
+  all: StackIcon,
+  scheduled: CalendarBlankIcon,
+  official: SealCheckIcon,
+  awaiting_result: ClockCountdownIcon,
+};
+const tones = {
+  all: undefined,
+  scheduled: undefined,
+  official: styles.done,
+  awaiting_result: styles.attention,
+};
 
 export function EncounterFiltersToolbar({
   counts,
@@ -38,13 +68,16 @@ export function EncounterFiltersToolbar({
   filters,
   onFiltersChange,
   onReset,
+  player,
   roundCount,
   rounds,
   statusGroupRef,
   t,
   teams,
-  timeZone,
+  competitionName,
+  total,
 }: {
+  readonly player: boolean;
   readonly counts: EncounterStatusCounts;
   readonly filteredCount: number;
   readonly filters: CompetitionEncountersFilters;
@@ -55,8 +88,10 @@ export function EncounterFiltersToolbar({
   readonly statusGroupRef: RefObject<HTMLDivElement | null>;
   readonly t: Translator;
   readonly teams: readonly EncounterTeamOption[];
-  readonly timeZone: string;
+  readonly competitionName: string;
+  readonly total: number;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const statusOptions: readonly {
     readonly value: EncounterStatusFilter;
     readonly label: string;
@@ -82,7 +117,10 @@ export function EncounterFiltersToolbar({
 
   const showRoundSelect = rounds.length > 1;
   const showTeamSelect = teams.length > 2;
-  const showFilterRow = showRoundSelect || showTeamSelect || hasEncounterFilters(filters);
+  const hasSelectors = showRoundSelect || showTeamSelect;
+  const showFilterRow = player ? hasSelectors || hasEncounterFilters(filters) : expanded;
+  const showTags = !player && !expanded && (filters.teamId !== null || filters.roundKey !== null);
+  const percent = counts.all ? Math.round((counts.official * 100) / counts.all) : 0;
 
   const roundItems = [
     { value: ALL, label: t("encounters.list.filters.allRounds") },
@@ -97,13 +135,72 @@ export function EncounterFiltersToolbar({
     ...teams.map((team) => ({ value: team.teamId, label: team.name })),
   ];
 
+  const activeRound = roundItems.find((item) => item.value === filters.roundKey)?.label;
+  const activeTeam = teamItems.find((item) => item.value === filters.teamId)?.label;
   return (
-    <div {...applyStyles(styles.controls)}>
-      <div {...applyStyles(styles.toolbar)}>
-        <div ref={statusGroupRef}>
+    <div {...applyStyles(styles.controls, player && calendar.controls)}>
+      {!player && (
+        <>
+          <header {...applyStyles(styles.header)}>
+            <ShellPitch {...applyStyles(styles.pitch)} />
+            <div {...applyStyles(styles.headings)}>
+              <PageHeaderTitle className={styles.title}>
+                {t("pages.competition.encounters.title")}
+              </PageHeaderTitle>
+              <Caption as="p">
+                {competitionName} ·{" "}
+                {t("encounters.manage.summary", { count: total, rounds: rounds.length })}
+              </Caption>
+            </div>
+            {hasSelectors && (
+              <Button
+                dense
+                variant="outline"
+                aria-label={t("encounters.manage.filters")}
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                <FunnelSimpleIcon aria-hidden />
+                <span {...applyStyles(styles.desktop)}>{t("encounters.manage.filters")}</span>
+              </Button>
+            )}
+          </header>
+          {showTags && (
+            <div {...applyStyles(styles.tags)}>
+              {activeRound && (
+                <Button
+                  dense
+                  variant="secondary"
+                  className={styles.tag}
+                  aria-label={t("filters.remove", { filter: activeRound })}
+                  onClick={() => onFiltersChange({ ...filters, roundKey: null })}
+                >
+                  {activeRound} <XIcon aria-hidden />
+                </Button>
+              )}
+              {activeTeam && (
+                <Button
+                  dense
+                  variant="secondary"
+                  className={styles.tag}
+                  aria-label={t("filters.remove", { filter: activeTeam })}
+                  onClick={() => onFiltersChange({ ...filters, teamId: null })}
+                >
+                  {activeTeam} <XIcon aria-hidden />
+                </Button>
+              )}
+              <Button dense variant="ghost" onClick={onReset}>
+                {t("encounters.list.filters.reset")}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      <div {...applyStyles(player && styles.toolbar, player && calendar.toolbar)}>
+        <div ref={statusGroupRef} {...applyStyles(player && calendar.scroller)}>
           <ChoiceGroup<EncounterStatusFilter>
             aria-label={t("encounters.list.filters.status.label")}
-            className={styles.statusGroup}
+            className={player ? [styles.statusGroup, calendar.tabs] : styles.metrics}
             onValueChange={(value) => {
               if (
                 value === "all" ||
@@ -118,43 +215,78 @@ export function EncounterFiltersToolbar({
           >
             {statusOptions.map((option) => {
               const active = filters.status === option.value;
+              const Icon = icons[option.value];
               return (
                 <ChoiceGroupItem
-                  appearance="pill"
-                  className={styles.statusPill}
+                  appearance={player ? "pill" : "tile"}
+                  className={player ? [styles.statusPill, calendar.pill] : styles.metric}
                   dense
                   key={option.value}
                   value={option.value}
                 >
-                  <span>{option.label}</span>
-                  <span {...applyStyles(styles.statusCount, active && styles.statusCountActive)}>
-                    {option.count}
-                  </span>
+                  {player ? (
+                    <>
+                      <span>{option.label}</span>
+                      <span
+                        {...applyStyles(styles.statusCount, active && styles.statusCountActive)}
+                      >
+                        {option.count}
+                      </span>
+                    </>
+                  ) : (
+                    <Stat className={styles.stat}>
+                      <StatLabel className={[styles.metricLabel, active && styles.selected]}>
+                        {option.label}
+                        <Icon
+                          aria-hidden
+                          size={16}
+                          {...applyStyles(styles.metricIcon, !active && tones[option.value])}
+                        />
+                      </StatLabel>
+                      <StatValue size="compact" className={styles.value}>
+                        {option.count}
+                      </StatValue>
+                    </Stat>
+                  )}
                 </ChoiceGroupItem>
               );
             })}
           </ChoiceGroup>
         </div>
-
-        <Caption as="p" className={styles.zone}>
-          <ClockIcon aria-hidden="true" {...applyStyles(styles.zoneIcon)} />
-          {t("encounters.list.timeZone", { zone: timeZone })}
-        </Caption>
       </div>
+      {!player && (
+        <>
+          <Progress max={100} value={percent} className={styles.progress}>
+            <ProgressLabel className={typography.caption}>
+              {t("encounters.manage.progress", { count: counts.official, total: counts.all })}
+            </ProgressLabel>
+            <ProgressValue className={typography.label}>{() => `${percent} %`}</ProgressValue>
+            <ProgressTrack className={styles.track}>
+              <ProgressIndicator />
+            </ProgressTrack>
+          </Progress>
+          <span role="status" {...applyStyles(vis.srOnly)}>
+            {t("encounters.list.summary", { count: filteredCount, rounds: roundCount })}
+          </span>
+        </>
+      )}
 
       {showFilterRow ? (
         <div
           aria-label={t("encounters.list.filters.label")}
           role="group"
-          {...applyStyles(styles.filters)}
+          {...applyStyles(styles.filters, player && calendar.fields)}
         >
           {showRoundSelect ? (
-            <div {...applyStyles(styles.filterField)}>
+            <div {...applyStyles(styles.filterField, player && calendar.field)}>
               <Field>
-                <FieldLabel htmlFor="encounters-round-filter">
+                <FieldLabel
+                  className={player ? vis.srOnly : undefined}
+                  htmlFor="encounters-round-filter"
+                >
                   {t("encounters.list.filters.round")}
                 </FieldLabel>
-                <Select
+                <OptionSelect
                   items={roundItems}
                   onValueChange={(value) =>
                     onFiltersChange({
@@ -163,29 +295,34 @@ export function EncounterFiltersToolbar({
                     })
                   }
                   value={filters.roundKey ?? ALL}
-                >
-                  <SelectTrigger className={styles.filterTrigger} id="encounters-round-filter">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roundItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+
+                  dense={!player}
+                  className={[styles.filterTrigger, player && calendar.trigger]}
+                  id="encounters-round-filter"
+                  icon={
+                    player && (
+                      <CalendarBlankIcon
+                        aria-hidden
+                        size={16}
+                        {...applyStyles(calendar.filterIcon)}
+                      />
+                    )
+                  }
+                />
               </Field>
             </div>
           ) : null}
 
           {showTeamSelect ? (
-            <div {...applyStyles(styles.filterField)}>
+            <div {...applyStyles(styles.filterField, player && calendar.field)}>
               <Field>
-                <FieldLabel htmlFor="encounters-team-filter">
+                <FieldLabel
+                  className={player ? vis.srOnly : undefined}
+                  htmlFor="encounters-team-filter"
+                >
                   {t("encounters.list.filters.team")}
                 </FieldLabel>
-                <Select
+                <OptionSelect
                   items={teamItems}
                   onValueChange={(value) =>
                     onFiltersChange({
@@ -194,31 +331,33 @@ export function EncounterFiltersToolbar({
                     })
                   }
                   value={filters.teamId ?? ALL}
-                >
-                  <SelectTrigger className={styles.filterTrigger} id="encounters-team-filter">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {teamItems.map((item) => (
-                      <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+
+                  dense={!player}
+                  className={[styles.filterTrigger, player && calendar.trigger]}
+                  id="encounters-team-filter"
+                  teamOptions
+                  allTeamsValue={ALL}
+                  icon={
+                    player && (
+                      <ShieldIcon aria-hidden size={16} {...applyStyles(calendar.filterIcon)} />
+                    )
+                  }
+                />
               </Field>
             </div>
           ) : null}
 
           {hasEncounterFilters(filters) ? (
-            <Button onClick={onReset} variant="ghost">
+            <Button dense={!player} onClick={onReset} variant="ghost">
               {t("encounters.list.filters.reset")}
             </Button>
           ) : null}
 
-          <Caption as="p" className={styles.filterStatus} role="status">
-            {t("encounters.list.summary", { count: filteredCount, rounds: roundCount })}
-          </Caption>
+          {player && (
+            <Caption as="p" className={vis.srOnly} role="status">
+              {t("encounters.list.summary", { count: filteredCount, rounds: roundCount })}
+            </Caption>
+          )}
         </div>
       ) : null}
     </div>

@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -94,15 +95,19 @@ describe("WorkspaceSelector", () => {
     const trigger = screen.getByRole("button");
     trigger.click();
 
-    expect(await screen.findByRole("menuitem", { name: "Crear competición" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Añadir club" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Crear organización" })).toBeTruthy();
+    const add = await screen.findByRole("button", { name: "Añadir o crear" });
     expect(screen.getByLabelText("Liga Norte, Organizador")).toBeTruthy();
     expect(screen.getByLabelText("Acme, Organizador")).toBeTruthy();
     expect(screen.getByLabelText("Beta, Staff")).toBeTruthy();
+    fireEvent.click(add);
+    for (const name of ["Crear competición", "Añadir club", "Crear organización"]) {
+      expect(screen.getByRole("button", { name })).toBeVisible();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.getByRole("button", { name: "Acme, Organizador" })).toBeVisible();
   });
 
-  it("paints an uploaded organization logo without the avatar disc", async () => {
+  it("uses the organization logo in both places and recovers the monogram on error", async () => {
     renderSelector(
       buildWorkspaceSelectorModel({
         memberships: [
@@ -128,14 +133,15 @@ describe("WorkspaceSelector", () => {
     const trigger = screen.getByRole("button");
     const triggerLogo = trigger.querySelector("img");
     expect(triggerLogo?.getAttribute("src")).toBe("/media/organization-logos/org-1/crest.png");
-    expect(triggerLogo?.getAttribute("data-outline")).toBe("none");
-    expect(trigger.querySelector("[data-slot='avatar']")).toBeNull();
+    fireEvent.error(triggerLogo!);
+    expect(within(trigger).getByText("CO")).toBeVisible();
 
     trigger.click();
     const menuItem = await screen.findByLabelText("Cuervos Org, Organizador");
     const menuLogo = menuItem.querySelector("img");
-    expect(menuLogo?.getAttribute("data-outline")).toBe("none");
-    expect(menuItem.querySelector("[data-slot='avatar']")).toBeNull();
+    expect(menuLogo?.getAttribute("src")).toBe("/media/organization-logos/org-1/crest.png");
+    fireEvent.error(menuLogo!);
+    expect(within(menuItem).getByText("CO")).toBeVisible();
   });
 
   it("shows each organization's monogram next to its name", async () => {
@@ -181,7 +187,8 @@ describe("WorkspaceSelector", () => {
     screen.getByRole("button").click();
     expect(await screen.findByLabelText("Fera, Jugador")).toBeTruthy();
     expect(screen.getByLabelText("Night Owls, Jugador")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Añadir club" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Fera, Jugador" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Añadir o crear" })).toBeVisible();
   });
 
   it.each([
@@ -247,7 +254,7 @@ describe("WorkspaceSelector", () => {
     expect(navigation?.search?.(previous)).toEqual({ ...previous, club: "club-2" });
   });
 
-  it("shows empty copy in each section when lists are empty", async () => {
+  it("offers direct actions instead of empty sections without a workspace", async () => {
     const model = buildWorkspaceSelectorModel({
       memberships: [],
       competitions: [],
@@ -257,9 +264,72 @@ describe("WorkspaceSelector", () => {
     renderSelector(model);
 
     screen.getByRole("button").click();
-    expect(await screen.findByText("Sin competiciones todavía")).toBeTruthy();
-    expect(screen.getByText("Sin clubes todavía")).toBeTruthy();
-    expect(screen.getByText("Sin organizaciones todavía")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: "Cambiar de espacio" });
+    for (const name of ["Añadir club", "Crear competición", "Crear organización"]) {
+      expect(within(dialog).getByRole("button", { name })).toBeVisible();
+    }
+    expect(within(dialog).queryByRole("searchbox")).toBeNull();
+  });
+
+  function portfolio(size: number) {
+    return buildWorkspaceSelectorModel({
+      memberships: [{ organizationId: "org-1", name: "Acme", role: "organizer" }],
+      competitions: [
+        {
+          competitionId: "cmp-1",
+          organizationId: "org-1",
+          name: "Copa del Pacífico",
+          accessRole: "player",
+        },
+      ],
+      associatedClubs: Array.from({ length: size - 2 }, (_, i) => ({
+        externalClubId: String(i),
+        name: "Club " + i,
+        imageUrl: null,
+      })),
+    });
+  }
+
+  it("keeps the selector compact below six spaces, regardless of creation actions", async () => {
+    renderSelector(portfolio(5));
+    screen.getByRole("button").click();
+    expect(await screen.findByText("Espacio actual")).toBeVisible();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByLabelText("Club 0, Jugador")).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Club 1, Jugador" })).toBeVisible();
+  });
+
+  it("counts the current space at six, filters by name and opens a match by keyboard", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderSelector(portfolio(6), { onSelect });
+    await user.click(screen.getByRole("button"));
+    const search = await screen.findByRole("searchbox", { name: "Buscar un espacio" });
+    await user.type(search, "nada{Enter}");
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Ver todos los espacios" }));
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("");
+    await user.type(search, "pacifico");
+    expect(screen.queryByText("Clubes EA")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copa del Pacífico, Organizador" })).toBeVisible();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ competitionId: "cmp-1" }));
+  });
+
+  it("keeps the query on return from actions and resets it after closing", async () => {
+    const user = userEvent.setup();
+    renderSelector(portfolio(6));
+    const trigger = screen.getByRole("button");
+    await user.click(trigger);
+    await user.type(await screen.findByRole("searchbox"), "acme");
+    await user.click(screen.getByRole("button", { name: "Añadir o crear" }));
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("acme");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await user.click(trigger);
+    expect(await screen.findByRole("searchbox")).toHaveValue("");
   });
 
   describe("with unsaved edits on screen", () => {

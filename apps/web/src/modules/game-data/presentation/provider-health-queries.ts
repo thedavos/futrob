@@ -6,12 +6,10 @@ import {
   providerHealthBrowserClient,
 } from "./provider-health-browser-client.ts";
 
-export function useProviderHealthQuery(
-  providerKey: GameDataProviderKeyQuery,
-  options: { readonly enabled: boolean },
-) {
+export function useProviderHealthQuery(providerKey: GameDataProviderKeyQuery) {
   return useQuery({
     queryKey: queryKeys.gameData.providerHealth(providerKey),
+    meta: { requiresFreshAccess: true },
     queryFn: async ({ signal }) => {
       const result = await providerHealthBrowserClient.get(providerKey, { signal });
       if (!result.isOk()) {
@@ -24,7 +22,6 @@ export function useProviderHealthQuery(
       }
       return result.value;
     },
-    enabled: options.enabled,
     refetchInterval: 30_000,
     staleTime: 10_000,
   });

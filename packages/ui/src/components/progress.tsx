@@ -35,7 +35,7 @@ const styles = stylex.create({
     borderRadius: "var(--corner-full)",
     backgroundColor: colors.primary,
     transitionProperty: "width",
-    transitionDuration: "var(--duration-slow)",
+    transitionDuration: "var(--duration-normal)",
     transitionTimingFunction: "var(--ease-emphasized)",
     width: {
       default: null,

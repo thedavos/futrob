@@ -1,8 +1,10 @@
 "use client";
 
+import { useClubFeedback } from "./club-association-feedback.tsx";
+
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useId, useRef, useState } from "react";
-import { CircleNotchIcon, GameControllerIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CircleNotchIcon, GameControllerIcon } from "@phosphor-icons/react";
 import {
   Alert,
   AlertDescription,
@@ -22,7 +24,8 @@ import {
 } from "@futrob/ui";
 import type { GamePlatformDto } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
-import gamepadUrl from "@/assets/gamepad.svg";
+import gamepadUrl from "@/assets/game-controller.svg";
+import pitch from "@/assets/background-match.webp";
 import {
   EaClubLinkForm,
   type EaClubLinkSelection,
@@ -32,7 +35,7 @@ import { FieldsetError } from "@/shared/presentation/forms/fieldset-error.tsx";
 import { PlatformChoice } from "@/shared/presentation/forms/platform-choice.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { styles } from "./player-game-accounts-page.styles.ts";
+import { styles } from "./player-game-data-setup.styles.ts";
 import {
   useAddMyGameAccountMutation,
   useAssociateMyExternalClubMutation,
@@ -64,6 +67,7 @@ export function GameDataSetupSection({
   readonly onActiveChange?: (active: boolean) => void;
 }) {
   const { t } = useI18n();
+  const feedback = useClubFeedback();
   const addAccount = useAddMyGameAccountMutation();
   const associateClub = useAssociateMyExternalClubMutation();
   const platformLabelId = useId();
@@ -145,7 +149,7 @@ export function GameDataSetupSection({
         });
         setAccountSaved(true);
       }
-      await associateClub.mutateAsync({
+      const { externalClub } = await associateClub.mutateAsync({
         providerKey: club.providerKey,
         externalClubId: club.externalClubId,
         platform: club.platform,
@@ -153,6 +157,7 @@ export function GameDataSetupSection({
         name: club.name,
         imageUrl: club.imageUrl,
       });
+      feedback?.linked(externalClub);
       closeFlow();
     } catch {
       setSaveFailed(true);
@@ -185,9 +190,7 @@ export function GameDataSetupSection({
       className={setupStepper.className}
       currentStepId={active ? step : undefined}
       mobileSummary={(current, total, label) =>
-        active
-          ? t("player.gameData.setup.steps.summary", { current, label, total })
-          : steps.map((item) => item.label).join(" · ")
+        t("player.gameData.setup.steps.summary", { current, label, total })
       }
       steps={steps}
       style={setupStepper.style}
@@ -197,18 +200,26 @@ export function GameDataSetupSection({
   if (!active) {
     return (
       <section {...applyStyles(styles.setupIdle)}>
+        <img alt="" data-outline="none" src={pitch} {...applyStyles(styles.backdrop)} />
         <img alt="" data-outline="none" src={gamepadUrl} {...applyStyles(styles.setupGamepad)} />
         <div {...applyStyles(styles.setupCopy)}>
-          <Heading className={typography.title}>{t("player.gameData.setup.title")}</Heading>
+          <Heading as="h2">{t("player.gameData.setup.title")}</Heading>
           <Subtitle className={styles.setupSubtitle}>
             {t("player.gameData.setup.subtitle")}
           </Subtitle>
         </div>
+        <div {...applyStyles(styles.setupStepper)}>
+          {stepper}
+          <div aria-hidden="true" {...applyStyles(typography.caption, styles.mobileLabels)}>
+            {steps.map((item) => (
+              <span key={item.id}>{item.label}</span>
+            ))}
+          </div>
+        </div>
         <Button onClick={openFlow} type="button">
-          <GameControllerIcon aria-hidden data-icon="inline-start" size={16} />
-          {t("player.gameData.setup.cta")}
+          {t("player.gameData.setup.start")}
+          <ArrowRightIcon aria-hidden data-icon="inline-end" size={16} />
         </Button>
-        {stepper}
       </section>
     );
   }
@@ -275,10 +286,9 @@ export function GameDataSetupSection({
               invalid={Boolean(validationError && !draft.identifier.trim())}
               style={setupFieldGap.style}
             >
-              <FieldLabel htmlFor="game-data-identifier">
-                {t("onboarding.account.identifier.label")}
-              </FieldLabel>
+              <FieldLabel>{t("onboarding.account.identifier.label")}</FieldLabel>
               <Input
+                aria-required="true"
                 aria-describedby={invalidField === "identifier" ? validationErrorId : undefined}
                 aria-invalid={Boolean(validationError && !draft.identifier.trim())}
                 autoComplete="off"

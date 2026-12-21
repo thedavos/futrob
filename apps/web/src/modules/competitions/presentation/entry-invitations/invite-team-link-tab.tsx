@@ -8,6 +8,8 @@ import {
   applyStyles,
   Button,
   DialogClose,
+  DialogBody,
+  DialogFooter,
   EmptyState,
   EmptyStateCopy,
   EmptyStateDescription,
@@ -18,8 +20,7 @@ import {
   FieldLabel,
   InputWithIcon,
   typography,
-  useCopyToClipboard,
-  vis,
+  useToast,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
@@ -28,11 +29,11 @@ import {
   CheckIcon,
   CircleNotchIcon,
   CopyIcon,
-  InfoIcon,
   WhatsappLogoIcon,
 } from "@phosphor-icons/react";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
   entryInvitationErrorMessage,
@@ -53,7 +54,7 @@ const spin = stylex.keyframes({
 const styles = stylex.create({
   body: {
     display: "grid",
-    gap: "1.25rem",
+    gap: { default: "0.75rem", [media.sm]: "1.25rem" },
   },
   intro: {
     display: "grid",
@@ -82,17 +83,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: "0.5rem",
   },
-  footer: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.borderSubtle,
-    paddingTop: "1rem",
-  },
+  footer: { justifyContent: "space-between", gap: "0.5rem" },
   linkState: {
     display: "flex",
     flexWrap: "wrap",
@@ -142,11 +133,11 @@ export function InviteTeamLinkTab({
 }) {
   const { t } = useI18n();
   const ids = { url: useId(), urlHint: useId() };
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const { copyToClipboard, isCopied } = useCopyFeedback();
   const [confirming, setConfirming] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<EntryInvitationErrorCopy | null>(null);
-  const [regenerated, setRegenerated] = useState(false);
+  const toast = useToast();
   const url = link.kind === "ready" ? link.url : "";
 
   async function regenerate() {
@@ -155,7 +146,11 @@ export function InviteTeamLinkTab({
     try {
       await onRegenerate();
       setConfirming(false);
-      setRegenerated(true);
+      toast.show({
+        id: "competition-link-regenerated",
+        variant: "success",
+        title: t("competitions.entryInvitation.link.regenerated"),
+      });
     } catch (caught) {
       setRegenerateError({
         kind: "request",
@@ -168,112 +163,114 @@ export function InviteTeamLinkTab({
   }
 
   return (
-    <div {...applyStyles(styles.body)}>
-      {link.kind === "loading" ? (
-        <EmptyState
-          aria-busy="true"
-          aria-label={t("competitions.entryInvitation.link.loading")}
-          role="status"
-        >
-          <EmptyStateIcon>
-            <CircleNotchIcon aria-hidden="true" {...applyStyles(styles.spinner)} />
-          </EmptyStateIcon>
-          <EmptyStateCopy>
-            <EmptyStateTitle>{t("competitions.entryInvitation.link.preparing")}</EmptyStateTitle>
-            <EmptyStateDescription>
-              {t("competitions.entryInvitation.link.preparingDescription")}
-            </EmptyStateDescription>
-          </EmptyStateCopy>
-        </EmptyState>
-      ) : (
-        <>
-          <div {...applyStyles(styles.intro)}>
-            <h3 {...applyStyles(typography.host, typography.title)}>
-              {t("competitions.entryInvitation.link.title")}
-            </h3>
-            <p {...applyStyles(typography.caption, styles.muted)}>
-              {t("competitions.entryInvitation.link.description")}
-            </p>
-          </div>
-          {link.kind === "error" ? (
-            <RetryAlert
-              message={entryInvitationErrorMessage(
-                t,
-                link.error,
-                t("competitions.entryInvitation.link.loadFailed"),
-              )}
-              retry={onRetry}
-              t={t}
-            />
+    <>
+      <DialogBody>
+        <div {...applyStyles(styles.body)}>
+          {link.kind === "loading" ? (
+            <EmptyState
+              aria-busy="true"
+              aria-label={t("competitions.entryInvitation.link.loading")}
+              role="status"
+            >
+              <EmptyStateIcon>
+                <CircleNotchIcon aria-hidden="true" {...applyStyles(styles.spinner)} />
+              </EmptyStateIcon>
+              <EmptyStateCopy>
+                <EmptyStateTitle>
+                  {t("competitions.entryInvitation.link.preparing")}
+                </EmptyStateTitle>
+                <EmptyStateDescription>
+                  {t("competitions.entryInvitation.link.preparingDescription")}
+                </EmptyStateDescription>
+              </EmptyStateCopy>
+            </EmptyState>
           ) : (
             <>
-              <Field>
-                <FieldLabel htmlFor={ids.url}>
-                  {t("competitions.entryInvitation.link.label")}
-                </FieldLabel>
-                <InputWithIcon
-                  aria-describedby={ids.urlHint}
-                  endAction={
-                    <Button
-                      aria-label={t("competitions.entryInvitation.link.copyLabel")}
-                      onClick={() => void copyToClipboard(url)}
-                      size="icon"
-                      type="button"
-                      variant="ghost"
-                    >
-                      {isCopied ? (
-                        <CheckIcon aria-hidden="true" />
-                      ) : (
-                        <CopyIcon aria-hidden="true" />
-                      )}
-                    </Button>
-                  }
-                  id={ids.url}
-                  onFocus={(event) => event.currentTarget.select()}
-                  readOnly
-                  value={url}
-                />
-                <FieldDescription id={ids.urlHint}>
-                  {t("competitions.entryInvitation.link.hint")}
-                </FieldDescription>
-              </Field>
-              <div {...applyStyles(styles.share)}>
-                <div {...applyStyles(styles.shareActions)}>
-                  <Button onClick={() => void copyToClipboard(url)} type="button">
-                    {isCopied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-                    {t(
-                      isCopied
-                        ? "competitions.entryInvitation.link.copied"
-                        : "competitions.entryInvitation.link.copy",
-                    )}
-                  </Button>
-                  <Button
-                    nativeButton={false}
-                    render={<a href={link.whatsAppUrl} rel="noopener noreferrer" target="_blank" />}
-                    // An external share target navigates; Base UI would announce it as a button.
-                    role="link"
-                    variant="outline"
-                  >
-                    <WhatsappLogoIcon aria-hidden="true" />
-                    {t("competitions.entryInvitation.link.whatsApp")}
-                  </Button>
-                </div>
-                <span aria-live="polite" {...applyStyles(vis.srOnly)}>
-                  {isCopied ? t("competitions.entryInvitation.link.copiedStatus") : ""}
-                </span>
+              <div {...applyStyles(styles.intro)}>
+                <h3 {...applyStyles(typography.host, typography.title)}>
+                  {t("competitions.entryInvitation.link.title")}
+                </h3>
                 <p {...applyStyles(typography.caption, styles.muted)}>
-                  {t("competitions.entryInvitation.link.discord")}
+                  {t("competitions.entryInvitation.link.description")}
                 </p>
               </div>
+              {link.kind === "error" ? (
+                <RetryAlert
+                  message={entryInvitationErrorMessage(
+                    t,
+                    link.error,
+                    t("competitions.entryInvitation.link.loadFailed"),
+                  )}
+                  retry={onRetry}
+                  t={t}
+                />
+              ) : (
+                <>
+                  <Field>
+                    <FieldLabel>{t("competitions.entryInvitation.link.label")}</FieldLabel>
+                    <InputWithIcon
+                      aria-describedby={ids.urlHint}
+                      endAction={
+                        <Button
+                          aria-label={t("competitions.entryInvitation.link.copyLabel")}
+                          onClick={() => void copyToClipboard(url)}
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                        >
+                          {isCopied ? (
+                            <CheckIcon aria-hidden="true" />
+                          ) : (
+                            <CopyIcon aria-hidden="true" />
+                          )}
+                        </Button>
+                      }
+                      id={ids.url}
+                      onFocus={(event) => event.currentTarget.select()}
+                      readOnly
+                      value={url}
+                    />
+                    <FieldDescription id={ids.urlHint}>
+                      {t("competitions.entryInvitation.link.hint")}
+                    </FieldDescription>
+                  </Field>
+                  <div {...applyStyles(styles.share)}>
+                    <div {...applyStyles(styles.shareActions)}>
+                      <Button onClick={() => void copyToClipboard(url)} type="button">
+                        {isCopied ? (
+                          <CheckIcon aria-hidden="true" />
+                        ) : (
+                          <CopyIcon aria-hidden="true" />
+                        )}
+                        {t("competitions.entryInvitation.link.copy")}
+                      </Button>
+                      <Button
+                        nativeButton={false}
+                        render={
+                          <a href={link.whatsAppUrl} rel="noopener noreferrer" target="_blank" />
+                        }
+                        // An external share target navigates; Base UI would announce it as a button.
+                        role="link"
+                        variant="outline"
+                      >
+                        <WhatsappLogoIcon aria-hidden="true" />
+                        {t("competitions.entryInvitation.link.whatsApp")}
+                      </Button>
+                    </div>
+                    <p {...applyStyles(typography.caption, styles.muted)}>
+                      {t("competitions.entryInvitation.link.discord")}
+                    </p>
+                  </div>
+                </>
+              )}
+              <Alert>
+                <AlertDescription>{t("competitions.entryInvitation.link.notice")}</AlertDescription>
+              </Alert>
             </>
           )}
-          <Alert>
-            <InfoIcon aria-hidden="true" />
-            <AlertDescription>{t("competitions.entryInvitation.link.notice")}</AlertDescription>
-          </Alert>
-        </>
-      )}
-      <div {...applyStyles(styles.footer)}>
+        </div>
+      </DialogBody>
+      <DialogFooter className={styles.footer}>
         {confirming ? (
           <div {...applyStyles(styles.confirm)}>
             <p {...applyStyles(typography.caption, styles.muted)}>
@@ -310,7 +307,6 @@ export function InviteTeamLinkTab({
                 aria-label={t("competitions.entryInvitation.link.regenerateLabel")}
                 onClick={() => {
                   setConfirming(true);
-                  setRegenerated(false);
                 }}
                 type="button"
                 variant="ghost"
@@ -332,10 +328,7 @@ export function InviteTeamLinkTab({
             {entryInvitationErrorText(t, regenerateError)}
           </p>
         ) : null}
-        <span aria-live="polite" {...applyStyles(vis.srOnly)}>
-          {regenerated ? t("competitions.entryInvitation.link.regenerated") : ""}
-        </span>
-      </div>
-    </div>
+      </DialogFooter>
+    </>
   );
 }

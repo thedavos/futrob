@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CompetitionsClientError } from "../competitions-browser-client.ts";
 import {
   CompetitionLifecycleCard,
+  LifecycleConfirmDialog,
+  type ConfirmedAction,
   type CompetitionLifecycleControl,
 } from "./competition-lifecycle-card.tsx";
 
@@ -23,17 +26,26 @@ async function confirmButton(name: string): Promise<HTMLElement> {
 
 function renderCard(overrides: Partial<CompetitionLifecycleControl> = {}) {
   const run = vi.fn<CompetitionLifecycleControl["run"]>(async () => undefined);
+  const control: CompetitionLifecycleControl = {
+    name: "Liga Nocturna",
+    status: "published",
+    unofficialEncounters: 0,
+    pending: false,
+    run,
+    ...overrides,
+  };
+  function Harness() {
+    const [action, setAction] = useState<ConfirmedAction | null>(null);
+    return (
+      <>
+        <CompetitionLifecycleCard control={control} onConfirm={setAction} />
+        <LifecycleConfirmDialog action={action} control={control} onClose={() => setAction(null)} />
+      </>
+    );
+  }
   render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
-      <CompetitionLifecycleCard
-        control={{
-          status: "published",
-          unofficialEncounters: 0,
-          pending: false,
-          run,
-          ...overrides,
-        }}
-      />
+      <Harness />
     </I18nProvider>,
   );
   return { run };
@@ -60,7 +72,9 @@ describe("CompetitionLifecycleCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Finalizar" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(dialog.textContent).toContain("Quedan 2 enfrentamientos sin resultado oficial");
-    expect(dialog.textContent).toContain("Liberará su cupo de competiciones activas");
+    expect(dialog.textContent).toContain("Liga Nocturna");
+    expect(dialog.textContent).toContain("Se liberará un cupo en tu plan");
+    expect(dialog.textContent).toContain("No podrás reanudar");
     fireEvent.change(screen.getByLabelText("Motivo (opcional)"), {
       target: { value: "  Temporada cancelada " },
     });
@@ -116,7 +130,7 @@ describe("CompetitionLifecycleCard", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Pausar" }));
     expect((await screen.findByRole("alertdialog")).textContent).toContain(
-      "conservará su cupo de competiciones activas",
+      "Seguirá ocupando un cupo en tu plan",
     );
     fireEvent.click(await confirmButton("Pausar"));
 

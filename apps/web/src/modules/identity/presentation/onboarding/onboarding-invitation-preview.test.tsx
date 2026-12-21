@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { InspectCompetitionInvitationResponse } from "@futrob/api-contracts";
 
 import { futrobApiError } from "@futrob/sdk/testing";
 import { OnboardingStoryRouter, createFakeOnboardingGateway } from "./onboarding-story-router.tsx";
+
+import { renderWithFeedback as render } from "@/shared/presentation/presentation-test-provider.tsx";
 
 beforeEach(() => {
   vi.stubGlobal("PointerEvent", MouseEvent);
@@ -33,18 +35,18 @@ describe("onboarding invitation preview", () => {
     });
     render(<OnboardingStoryRouter gateway={gateway} initialPath="/onboarding/intention" />);
 
-    fireEvent.click(await screen.findByRole("radio", { name: /Unirme/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    await screen.findByRole("heading", { name: "Únete a una competición" });
+    fireEvent.click(await screen.findByRole("button", { name: /Usar una invitación/ }));
+    await screen.findByRole("heading", { name: "¿Tienes una invitación?" });
     fireEvent.change(screen.getByLabelText("Código de invitación"), {
       target: { value: " preview-token " },
     });
     fireEvent.click(screen.getByRole("button", { name: "Revisar invitación" }));
 
     await waitFor(() => expect(inspect).toHaveBeenCalledWith({ token: "preview-token" }));
-    await screen.findByRole("heading", { name: "Configura tus datos de juego" });
+    await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" });
     fireEvent.click(screen.getByRole("button", { name: "Omitir por ahora" }));
     await screen.findByRole("heading", { name: "Confirma tu configuración" });
+    expect(screen.getByText(/volver a ingresar el código/)).toBeVisible();
     expect(screen.getByText("Liga Preview")).toBeTruthy();
     expect(screen.getByText("Copa Preview")).toBeTruthy();
     expect(screen.getByText("Jugador")).toBeTruthy();
@@ -64,7 +66,7 @@ describe("onboarding invitation preview", () => {
       target: { value: "invite-token" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Review invitation" }));
-    await screen.findByRole("heading", { name: "Set up your game details" });
+    await screen.findByRole("heading", { name: "Which account do you play with?" });
     fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
 
     await screen.findByRole("heading", { name: "Confirm your setup" });
@@ -76,7 +78,7 @@ describe("onboarding invitation preview", () => {
   it.each([
     [
       "organizations.invitation_not_found",
-      "No encontramos esa invitación. Revisa el código e inténtalo nuevamente.",
+      "No encontramos esa invitación. Revisa el código e inténtalo de nuevo.",
     ],
     [
       "organizations.invitation_expired",
@@ -106,8 +108,9 @@ describe("onboarding invitation preview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Revisar invitación" }));
 
     expect(await screen.findByText(message)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Código de soporte", expanded: false }));
     expect(screen.getByText(requestId)).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Únete a una competición" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "¿Tienes una invitación?" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(input));
   });
 
@@ -147,7 +150,7 @@ describe("onboarding invitation preview", () => {
 
     expect(input).toHaveValue("new-token");
     expect(screen.queryByText(/invitación ha caducado/i)).toBeNull();
-    expect(screen.getByRole("heading", { name: "Únete a una competición" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "¿Tienes una invitación?" })).toBeTruthy();
   });
 
   it("coalesces double clicks while an invitation preview is pending", async () => {

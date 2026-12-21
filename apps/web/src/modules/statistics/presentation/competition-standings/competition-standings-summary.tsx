@@ -1,150 +1,144 @@
 import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";
-import { CheckCircleIcon, ShieldIcon, SoccerBallIcon, TrophyIcon } from "@phosphor-icons/react";
-import { StatHint } from "@futrob/ui";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { ProfileKpiGroup, ProfileKpiStat } from "@/shared/presentation/stats/profile-kpi.tsx";
+import { ShieldIcon, SoccerBallIcon } from "@phosphor-icons/react";
 import {
-  standingsSummary,
+  applyStyles,
+  Caption,
+  Score,
+  Stat,
+  StatGroup,
+  StatLabel,
+  StatHint,
+  typography,
+} from "@futrob/ui";
+import stadium from "@/assets/landing-stadium-small.webp";
+import trophy from "@/assets/trophy-league.webp";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
+import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
+import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import {
+  leaderComparison,
+  standingsTables,
   standingsTeamName,
-  type StandingsGoalsLeader,
+  type StandingsSummary,
   type TeamNames,
 } from "./competition-standings-model.ts";
-import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
+import { summaryStyles as styles } from "./competition-standings-summary.styles.ts";
 
-/**
- * Official standings summary strip using the canonical profile stat composition
- * (`design.md` §Composición Stat perfil: muted icon without island + value + context hint).
- */
-export function CompetitionStandingsSummary({
-  names,
-  snapshot,
-  t,
-}: {
+type Props = {
   readonly names: TeamNames;
-  readonly snapshot: CompetitionStandingSnapshotDto;
+  readonly summary: StandingsSummary;
   readonly t: Translator;
-}) {
-  const summary = standingsSummary(snapshot);
-  const integer = getNumberFormat(t.locale);
-  const rate = getNumberFormat(t.locale, {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
+};
+
+export function StandingsLeader({
+  snapshot,
+  names,
+  summary,
+  t,
+}: Props & { readonly snapshot: CompetitionStandingSnapshotDto }) {
+  const { leader } = summary;
+  const table = standingsTables(snapshot)[0];
+  if (!leader || !table || table.stageKind === "groups" || table.rows[0]?.swiss?.withdrawn)
+    return null;
+  const first = standingsTeamName(leader.teamId, names);
+  if (first.kind !== "name") return null;
+  const second = table.rows[1] && standingsTeamName(table.rows[1].teamId, names);
+  const comparison = leaderComparison(snapshot);
+  const metric = getNumberFormat(t.locale, {
+    signDisplay: comparison?.field === "goalDifference" ? "exceptZero" : "auto",
   });
-  const updated = getDateTimeFormat(t.locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(snapshot.updatedAt));
-  const unavailable = t("standings.summary.unavailable");
-
-  const leaderHint = (() => {
-    if (!summary.leader) return null;
-    const teamLabel = resolveTeamLabel(summary.leader.teamId, names, t);
-    if (summary.leader.leadOverSecond === null) {
-      return teamLabel ? <StatHint>{teamLabel}</StatHint> : null;
-    }
-    const gap =
-      summary.leader.leadOverSecond === 0
-        ? t("standings.summary.leader.tied")
-        : t("standings.summary.leader.ahead", {
-            points: integer.format(summary.leader.leadOverSecond),
-          });
-    return (
-      <StatHint>
-        {teamLabel ? t("standings.summary.join", { first: teamLabel, second: gap }) : gap}
-      </StatHint>
-    );
-  })();
-
+  const gap = leader.leadOverSecond;
   return (
-    <section aria-label={t("standings.summary.label")}>
-      <ProfileKpiGroup>
-        {summary.tableCount > 1 ? null : (
-          <ProfileKpiStat
-            emptyLabel={unavailable}
-            hint={leaderHint}
-            icon={TrophyIcon}
-            label={t("standings.summary.leader")}
-            value={
-              summary.leader
-                ? t("standings.summary.points", { points: integer.format(summary.leader.points) })
-                : null
-            }
-          />
+    <section {...applyStyles(styles.hero)} aria-label={t("standings.legend.leader")}>
+      <img src={stadium} alt="" {...applyStyles(styles.stadium)} />
+      <div {...applyStyles(styles.shade)} />
+      <img src={trophy} alt="" {...applyStyles(styles.trophy)} />
+      <div {...applyStyles(styles.content)}>
+        <span {...applyStyles(typography.caption, styles.label)}>
+          {t("standings.summary.leader")}
+        </span>
+        <div {...applyStyles(styles.line)}>
+          <h2 {...applyStyles(typography.heading, styles.title)}>{first.value}</h2>
+          <Score as="span" size="table" className={styles.score}>
+            {t("standings.summary.points", {
+              points: getNumberFormat(t.locale).format(leader.points),
+            })}
+          </Score>
+        </div>
+        {gap !== null && (
+          <p {...applyStyles(styles.reason)}>
+            {gap > 0
+              ? t("standings.summary.gap", { points: gap })
+              : comparison
+                ? t(`standings.summary.tie.${comparison.field}`)
+                : t("standings.summary.leader.tied")}
+          </p>
         )}
-        <ProfileKpiStat
-          emptyLabel={unavailable}
-          hint={goalsLeaderHint(summary.bestAttack, names, rate, t)}
-          icon={SoccerBallIcon}
-          label={t("standings.summary.bestAttack")}
-          value={summary.bestAttack ? integer.format(summary.bestAttack.value) : null}
-        />
-        <ProfileKpiStat
-          emptyLabel={unavailable}
-          hint={goalsLeaderHint(summary.bestDefense, names, rate, t)}
-          icon={ShieldIcon}
-          label={t("standings.summary.bestDefense")}
-          value={summary.bestDefense ? integer.format(summary.bestDefense.value) : null}
-        />
-        <ProfileKpiStat
-          emptyLabel={unavailable}
-          hint={
-            <StatHint>
-              {t("standings.summary.results.hint", {
-                teams: integer.format(summary.teamCount),
-                time: updated,
-              })}
-            </StatHint>
-          }
-          icon={CheckCircleIcon}
-          label={t("standings.summary.results")}
-          value={integer.format(summary.computedResults)}
-        />
-      </ProfileKpiGroup>
+        {comparison && second?.kind === "name" && (
+          <div {...applyStyles(styles.line, styles.pair)}>
+            {[first.value, second.value].map((name, index) => (
+              <span key={index} {...applyStyles(typography.caption, styles.club)}>
+                <WorkspaceClubCrest className={styles.crest} imageUrl={null} name={name} />
+                {name}{" "}
+                <strong {...applyStyles(index === 0 && styles.lime)}>
+                  {metric.format(index === 0 ? comparison.first : comparison.second)}
+                </strong>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
 
-function resolveTeamLabel(teamId: string, names: TeamNames, t: Translator): string | null {
-  const resolved = standingsTeamName(teamId, names);
-  switch (resolved.kind) {
-    case "name":
-      return resolved.value;
-    case "loading":
-      return null;
-    case "unresolved":
-      return t("standings.team.unresolved");
-    default: {
-      const exhaustive: never = resolved;
-      return exhaustive;
-    }
-  }
-}
-
-function goalsLeaderHint(
-  leader: StandingsGoalsLeader | null,
-  names: TeamNames,
-  rate: Intl.NumberFormat,
-  t: Translator,
-) {
-  if (!leader) return null;
-  const [firstId, ...rest] = leader.teamIds;
-  const firstLabel = firstId ? resolveTeamLabel(firstId, names, t) : null;
-  const teamsText = !firstLabel
-    ? null
-    : rest.length === 0
-      ? firstLabel
-      : t("standings.summary.tiedTeams", { team: firstLabel, count: rest.length });
-  const perMatchText =
-    rest.length === 0 && leader.perMatch !== null
-      ? t("standings.summary.perMatch", { rate: rate.format(leader.perMatch) })
-      : null;
-
-  if (teamsText && perMatchText) {
-    return (
-      <StatHint>{t("standings.summary.join", { first: teamsText, second: perMatchText })}</StatHint>
-    );
-  }
-  if (teamsText) return <StatHint>{teamsText}</StatHint>;
-  if (perMatchText) return <StatHint>{perMatchText}</StatHint>;
-  return null;
+export function CompetitionStandingsSummary({ names, summary, t }: Props) {
+  const integer = getNumberFormat(t.locale);
+  const rate = getNumberFormat(t.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return (
+    <section aria-label={t("standings.summary.label")}>
+      <StatGroup className={styles.stats}>
+        {(["bestAttack", "bestDefense"] as const).map((key) => {
+          const metric = summary[key];
+          const attack = key === "bestAttack";
+          const Icon = attack ? SoccerBallIcon : ShieldIcon;
+          const id = metric?.teamIds[0];
+          const team = id && standingsTeamName(id, names);
+          const label = team && team.kind === "name" ? team.value : null;
+          const otherTeams = (metric?.teamIds.length ?? 1) - 1;
+          return (
+            <Stat key={key} className={[styles.stat, !attack && styles.divided]}>
+              <StatLabel className={styles.statLabel}>
+                <Icon size={16} aria-hidden {...applyStyles(styles.lime)} />
+                {t(`standings.summary.${key}`)}
+              </StatLabel>
+              <div {...applyStyles(styles.line)}>
+                <MetricStatValue
+                  emptyLabel={t("standings.summary.unavailable")}
+                  value={
+                    metric
+                      ? `${integer.format(metric.value)} ${t(attack ? "standings.col.goalsFor" : "standings.col.goalsAgainst")}`
+                      : null
+                  }
+                />
+                {label && (
+                  <Caption as="span">
+                    {otherTeams
+                      ? t("standings.summary.tiedTeams", { team: label, count: otherTeams })
+                      : label}
+                  </Caption>
+                )}
+                {metric && !otherTeams && metric.perMatch !== null && (
+                  <StatHint>
+                    {t("standings.summary.perMatch", { rate: rate.format(metric.perMatch) })}
+                  </StatHint>
+                )}
+              </div>
+            </Stat>
+          );
+        })}
+      </StatGroup>
+    </section>
+  );
 }

@@ -139,6 +139,9 @@ describe("Player competition matches", () => {
     renderRoute();
 
     const row = await screen.findByRole("link", { name: "Abrir Pijadores FC vs Sobrenaturales" });
+    expect(screen.getByRole("link", { name: "Estadísticas" }).getAttribute("href")).toBe(
+      "/player/competitions/competition-1/stats",
+    );
     expect(row.getAttribute("href")).toBe(
       "/orgs/org-1/competitions/competition-1/encounters/competition-1%3Aencounter%3A1",
     );

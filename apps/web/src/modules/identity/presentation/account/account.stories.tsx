@@ -32,6 +32,7 @@ const READY_DELETION: AccountDeletionStatusDto = {
 const BLOCKED_DELETION: AccountDeletionStatusDto = {
   deletion: { status: "active" },
   blockers: [
+    { kind: "player-subscription" },
     {
       kind: "sole-organizer",
       organizationId: "org-norte",
@@ -330,8 +331,8 @@ export const ProfilePage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expectProfileChrome(canvas);
-    await expect(canvas.findByLabelText("Nombre visible")).resolves.toHaveValue("Alex García");
-    await expect(canvas.getByLabelText("Correo de la cuenta")).toHaveValue("alex@example.test");
+    await expect(canvas.findByRole("heading", { name: "Alex García" })).resolves.toBeVisible();
+    await expect(canvas.getByText("alex@example.test")).toBeVisible();
     await expect(canvas.getByText("davos282")).toBeVisible();
     await expect(canvas.getByText("davos.pc")).toBeVisible();
     await expect(canvas.queryByRole("status", { name: "Cargando tu perfil…" })).toBeNull();
@@ -347,7 +348,7 @@ export const ProfilePageMobile: Story = {
     const canvas = within(canvasElement);
     expectViewportWidth(canvasElement, 390);
     await expectProfileChrome(canvas);
-    await expect(canvas.findByLabelText("Nombre visible")).resolves.toBeVisible();
+    await expect(canvas.findByRole("button", { name: "Editar nombre" })).resolves.toBeVisible();
     await expect(canvas.getByText("davos282")).toBeVisible();
     expectNoHorizontalOverflow(canvasElement);
   },
@@ -365,7 +366,7 @@ export const Loading: Story = {
     await expectLoadingAnnouncement(canvas, canvasElement, 2);
     expectSkeletonBones(canvasElement);
     await expect(canvas.queryByLabelText("Nombre visible")).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Guardar perfil" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Guardar" })).toBeNull();
     await expect(canvas.queryByText("davos282")).toBeNull();
     await userEvent.tab();
     await expect(canvasElement.ownerDocument.activeElement).not.toHaveAttribute(
@@ -433,7 +434,7 @@ export const AccountsLoading: Story = {
     await expectProfileChrome(canvas);
     await expectLoadingAnnouncement(canvas, canvasElement, 1);
     expectSkeletonBones(canvasElement);
-    await expect(canvas.findByLabelText("Nombre visible")).resolves.toHaveValue("Alex García");
+    await expect(canvas.findByRole("heading", { name: "Alex García" })).resolves.toBeVisible();
     await expect(canvas.queryByText("davos282")).toBeNull();
   },
 };
@@ -556,7 +557,7 @@ export const SettingsProfile: Story = {
   render: () => <SettingsExample initialSection="profile" />,
   play: async ({ canvasElement }) => {
     const { scope } = await expectAccountChrome(canvasElement, "Perfil");
-    await expect(scope.getByLabelText("Nombre visible")).toHaveValue("Alex García");
+    await expect(scope.getByRole("heading", { name: "Alex García" })).toBeVisible();
     await expect(scope.getByRole("heading", { name: "Cuentas EA vinculadas" })).toBeVisible();
     await expect(scope.getByText("davos282")).toBeVisible();
     for (const name of ["Gestionar datos de juego", "Ver mis estadísticas"]) {
@@ -626,6 +627,10 @@ export const SettingsProfileEmpty: Story = {
   ),
   play: async ({ canvasElement }) => {
     const { scope } = await expectAccountChrome(canvasElement, "Perfil");
+    await expect(scope.getByRole("link", { name: "Añadir cuenta" })).toHaveAttribute(
+      "href",
+      "/player/game-accounts",
+    );
     await expect(scope.getByText("Todavía no has añadido una cuenta de juego.")).toBeVisible();
   },
 };
@@ -682,10 +687,15 @@ export const SettingsSecurity: Story = {
   render: () => <SettingsExample initialSection="security" />,
   play: async ({ canvasElement }) => {
     const { scope } = await expectAccountChrome(canvasElement, "Seguridad");
-    await expect(scope.getByRole("heading", { name: "Credenciales" })).toBeVisible();
+    await expect(scope.getByRole("heading", { name: "Acceso a tu cuenta" })).toBeVisible();
+    await expect(scope.getByRole("radio", { name: "Contraseña" })).toBeChecked();
+    await expect(scope.getByRole("button", { name: "Cambiar contraseña" })).toBeDisabled();
+    await userEvent.type(scope.getByLabelText("Nueva contraseña"), "example-pass");
+    await userEvent.type(scope.getByLabelText("Repetir nueva contraseña"), "example-pass");
+    await expect(scope.getByText("Las contraseñas coinciden")).toBeVisible();
+    await userEvent.click(scope.getByRole("radio", { name: "Correo de acceso" }));
     await expect(await scope.findByText("Entras con alex@example.test.")).toBeVisible();
     await expect(scope.getByLabelText("Correo nuevo")).toBeVisible();
-    await expect(scope.getByRole("button", { name: "Cambiar contraseña" })).toBeVisible();
   },
 };
 
@@ -700,6 +710,12 @@ export const SettingsSessions: Story = {
       await scope.findByRole("button", { name: "Cerrar la sesión de App de Futrob" }),
     ).toBeVisible();
     await expect(scope.getByText("Esta sesión")).toBeVisible();
+    await userEvent.click(scope.getByRole("button", { name: "Cerrar la sesión de App de Futrob" }));
+    await expect(scope.getByText("¿Cerrar la sesión de App de Futrob?")).toBeVisible();
+    await userEvent.click(scope.getByRole("button", { name: "Cancelar" }));
+    await expect(
+      scope.getByRole("button", { name: "Cerrar la sesión de App de Futrob" }),
+    ).toHaveFocus();
   },
 };
 
@@ -709,8 +725,10 @@ export const SettingsDeletion: Story = {
   render: () => <SettingsExample initialSection="delete" />,
   play: async ({ canvasElement }) => {
     const { scope } = await expectAccountChrome(canvasElement, "Eliminar cuenta");
-    await expect(scope.getByRole("heading", { name: "Zona de peligro" })).toBeVisible();
-    await expect(scope.getByRole("button", { name: "Eliminar cuenta" })).toBeVisible();
+    await expect(
+      scope.getByRole("heading", { name: "Tienes 30 días para cancelar" }),
+    ).toBeVisible();
+    await expect(scope.getByRole("button", { name: "Revisar eliminación" })).toBeVisible();
   },
 };
 
@@ -722,7 +740,8 @@ export const SettingsDeletionBlocked: Story = {
     const { scope } = await expectAccountChrome(canvasElement, "Eliminar cuenta");
     await expect(scope.getByText(/Liga Norte/)).toBeVisible();
     await expect(scope.getByText(/Halcones FC/)).toBeVisible();
-    await expect(scope.queryByRole("button", { name: "Eliminar cuenta" })).toBeNull();
+    await expect(scope.getByText(/renovación de Player Plus/)).toBeVisible();
+    await expect(scope.queryByRole("button", { name: "Revisar eliminación" })).toBeNull();
   },
 };
 
@@ -806,7 +825,13 @@ export const SettingsProfileNarrow: Story = {
     const { dialog, scope } = await expectAccountChrome(canvasElement, "Perfil");
     expectBottomSheet(dialog, 360);
     expectTouchTabs(scope);
-    await expect(scope.getByLabelText("Nombre visible")).toBeVisible();
+    await userEvent.click(scope.getByRole("button", { name: "Editar nombre" }));
+    const field = scope.getByLabelText("Nombre visible");
+    await expect(field).toHaveValue("Alex García");
+    await userEvent.type(field, " FC");
+    await expect(scope.getByRole("button", { name: "Guardar" })).toBeEnabled();
+    await userEvent.click(scope.getByRole("button", { name: "Cancelar" }));
+    await expect(scope.getByRole("heading", { name: "Alex García" })).toBeVisible();
     expectNoHorizontalOverflow(canvasElement);
   },
 };

@@ -24,6 +24,8 @@ export interface OnboardingDraft {
   readonly selectedExternalClub: SelectedExternalClubDraft | null;
   /** A competition the landing asked to join; finishing the player path opens its application. */
   readonly joiningCompetitionId: string | null;
+  /** Open Player Plus billing after onboarding. Never grants access. */
+  readonly playerPlus: boolean;
 }
 
 export function createEmptyDraft(): OnboardingDraft {
@@ -37,6 +39,7 @@ export function createEmptyDraft(): OnboardingDraft {
     platform: null,
     selectedExternalClub: null,
     joiningCompetitionId: null,
+    playerPlus: false,
   };
 }
 

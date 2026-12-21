@@ -25,14 +25,16 @@ const styles = stylex.create({
   root: {
     display: "flex",
     width: "100%",
+    minWidth: 0,
+    overflowWrap: "anywhere",
     flexDirection: "column",
-    gap: "0.5rem",
+    gap: "0.375rem",
   },
   label: {
     display: "flex",
     cursor: "pointer",
     alignItems: "center",
-    gap: "0.5rem",
+    gap: "0.375rem",
     color: colors.foreground,
     userSelect: "none",
   },
@@ -51,8 +53,8 @@ const styles = stylex.create({
   },
   errorIcon: {
     marginTop: "0.125rem",
-    width: "0.75rem",
-    height: "0.75rem",
+    width: "0.875rem",
+    height: "0.875rem",
     flexShrink: 0,
   },
 });

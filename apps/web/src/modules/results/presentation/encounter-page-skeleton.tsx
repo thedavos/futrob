@@ -1,26 +1,13 @@
 "use client";
 
+import { PageTrail } from "@/shared/presentation/page-trail.tsx";
 import type { EncounterHeader } from "./match-center-query.ts";
 import type { ReactElement } from "react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  applyStyles,
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-  Caption,
-  Card,
-  Heading,
-  SectionTitle,
-  Skeleton,
-  Text,
-  vis,
-} from "@futrob/ui";
+import { applyStyles, Caption, Card, Heading, SectionTitle, Skeleton, Text, vis } from "@futrob/ui";
 import { MatchPitchSurface } from "@/shared/presentation/match-pitch-surface.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { heroStyles } from "./encounter-hero.styles.ts";
 import { styles } from "./encounter-page.styles.ts";
 
 const skeleton = stylex.create({
@@ -30,11 +17,11 @@ const skeleton = stylex.create({
   sideLabel: { width: "3.25rem", height: "0.75rem" },
   vs: { width: "1.75rem", height: "1rem", alignSelf: "center" },
   badge: { width: "11rem", maxWidth: "100%", height: "1.5rem", borderRadius: "var(--corner-full)" },
-  kickoff: { width: "8.5rem", height: "1rem" },
-  zone: { width: "10.5rem", maxWidth: "100%", height: "0.75rem" },
+  kickoff: { width: "80%", height: "2.5rem" },
+  zone: { width: "80%", height: "2.5rem" },
   slotTitle: { width: "5.5rem", height: "1.125rem" },
   slotTime: { width: "7rem", height: "0.75rem" },
-  slotStatus: { width: "10.5rem", maxWidth: "100%", height: "0.75rem" },
+  slotStatus: { width: "80%", height: "2.5rem" },
   previewCopy: { display: "flex", flexDirection: "column", gap: "0.75rem" },
   previewSummary: { width: "16rem", maxWidth: "100%", height: "0.875rem" },
   previewNote: { width: "19rem", maxWidth: "100%", height: "0.875rem" },
@@ -73,25 +60,16 @@ export function EncounterBreadcrumb({
   readonly t: Translator;
 }) {
   return (
-    <Breadcrumb aria-label={t("encounter.breadcrumb")}>
-      <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink render={link.element}>{link.label}</BreadcrumbLink>
-        </BreadcrumbItem>
-        {current || pending ? (
-          <>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              {current ? (
-                <BreadcrumbPage>{current}</BreadcrumbPage>
-              ) : (
-                <Skeleton aria-hidden="true" {...applyStyles(skeleton.crumb)} />
-              )}
-            </BreadcrumbItem>
-          </>
-        ) : null}
-      </BreadcrumbList>
-    </Breadcrumb>
+    <PageTrail
+      label={t("encounter.breadcrumb")}
+      showCurrent
+      items={[{ label: link.label, link: link.element }, ...(current ? [{ label: current }] : [])]}
+      pending={
+        pending && !current ? (
+          <Skeleton aria-hidden="true" {...applyStyles(skeleton.crumb)} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -165,35 +143,35 @@ export function EncounterCandidateRowsSkeleton() {
 
 function EncounterHeroSkeleton({ header }: { header?: EncounterHeader }) {
   return (
-    <Card className={styles.hero}>
+    <Card className={heroStyles.hero}>
       <MatchPitchSurface away={EMPTY_CREST} home={EMPTY_CREST}>
-        <div aria-hidden="true" {...applyStyles(styles.heroWash)} />
-        <div aria-hidden="true" {...applyStyles(styles.heroBody)}>
-          <div {...applyStyles(styles.heroTop)}>
+        <div aria-hidden="true" {...applyStyles(heroStyles.heroBody)}>
+          <div {...applyStyles(heroStyles.heroTop)}>
             <Skeleton {...applyStyles(skeleton.badge)} />
             <Skeleton {...applyStyles(skeleton.badge)} />
           </div>
-          <div {...applyStyles(styles.matchup)}>
+          <div {...applyStyles(heroStyles.matchup)}>
             <TeamIdentitySkeleton name={header?.home} />
             <Skeleton {...applyStyles(skeleton.vs)} />
             <TeamIdentitySkeleton name={header?.away} />
           </div>
-          <div {...applyStyles(styles.heroMeta)}>
-            <Skeleton {...applyStyles(skeleton.kickoff)} />
-            <Skeleton {...applyStyles(skeleton.zone)} />
-          </div>
         </div>
       </MatchPitchSurface>
+      <div aria-hidden="true" {...applyStyles(heroStyles.heroMeta)}>
+        <Skeleton {...applyStyles(skeleton.kickoff)} />
+        <Skeleton {...applyStyles(skeleton.zone)} />
+        <Skeleton {...applyStyles(skeleton.kickoff, heroStyles.format)} />
+      </div>
     </Card>
   );
 }
 
 function TeamIdentitySkeleton({ name }: { name?: string }) {
   return (
-    <div {...applyStyles(styles.team)}>
-      <Skeleton {...applyStyles(styles.crest, skeleton.crest)} />
+    <div {...applyStyles(heroStyles.team)}>
+      <Skeleton {...applyStyles(heroStyles.crest, skeleton.crest)} />
       {name ? (
-        <Text weight="semibold" className={styles.teamName}>
+        <Text weight="semibold" className={heroStyles.teamName}>
           {name}
         </Text>
       ) : (

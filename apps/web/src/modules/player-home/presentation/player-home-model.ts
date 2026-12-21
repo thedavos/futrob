@@ -160,6 +160,8 @@ const MATCHDAY_WINDOW_MS = 120 * 60_000;
 
 export function homeLead(layout: PlayerHomeLayout, now: Date) {
   if (layout.kind !== "dashboard") return "setup";
+  if (layout.lastMatch.kind === "empty-matches" && layout.hero.kind !== "next-encounter")
+    return "player";
   if (layout.lastMatch.kind !== "last-match" || layout.lastMatch.last.kind !== "played")
     return "matchday";
   if (layout.hero.kind === "next-encounter") {

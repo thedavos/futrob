@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="halo">
+      <stop stop-color="#f5f7f8" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#adb5bd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x2="0" y2="1">
+      <stop stop-color="#f5f7f8" stop-opacity=".15"/>
+      <stop offset="1" stop-color="#adb5bd" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="grass" x2="0" y2="1">
+      <stop stop-color="#293514"/>
+      <stop offset="1" stop-color="#101214"/>
+    </linearGradient>
+    <linearGradient id="shade" x2="0" y2="1">
+      <stop offset=".49" stop-color="#101214" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#101214" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#101214"/>
+    </linearGradient>
+    <radialGradient id="aura">
+      <stop stop-color="#caff35" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#caff35" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#101214"/>
+      <stop offset="1" stop-color="#101214" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="fans" width="77" height="23" patternUnits="userSpaceOnUse">
+      <path stroke="#adb5bd" opacity=".25" stroke-width="1.5" stroke-dasharray="2 5 1 2 1 7 3 4 2 3 1 4 1 6" d="M0 1h77M77 5H0M-8 9h85M84 12H0M-23 16H77M-5 20H77"/>
+      <path stroke="#f5f7f8" opacity=".57" stroke-width="1.6" d="M6 5h2M36 16h1M70 9h2"/>
+    </pattern>
+    <pattern id="lamps" width="7" height="6" patternUnits="userSpaceOnUse">
+      <rect width="4.8" height="4" rx="1.2" fill="#f5f7f8" opacity=".88"/>
+    </pattern>
+    <g id="lights">
+      <ellipse rx="112" ry="40" fill="url(#halo)"/>
+      <rect x="-49" y="-6" width="97" height="17" fill="url(#lamps)"/>
+    </g>
+    <g id="side">
+      <path fill="#caff35" opacity=".027" d="M400 219h27l103 231H400ZM454 219h27l309 231H660ZM508 219h27l515 231H920ZM562 219h27l721 231H1180ZM616 219h27l927 231H1440ZM670 219h27l1133 231H1700ZM724 219h27l1339 231H1960ZM778 219h27l1545 231H2220Z"/>
+      <path fill="url(#beam)" d="M101 54L206 74L550 275L49 262ZM134 63L169 67L431 277L242 272Z"/>
+      <use href="#lights" transform="translate(158 64) rotate(11)"/>
+      <use href="#lights" transform="translate(22 30) rotate(15)"/>
+    </g>
+  </defs>
+  <path fill="#1c2023" d="M0 112Q400 221 800 112V221H0Z"/>
+  <path stroke="#343b40" fill="none" d="M0 109Q400 213 800 109M0 113Q400 218 800 113M0 137Q400 210 800 137M0 166Q400 221 800 166M0 193Q400 229 800 193"/>
+  <path fill="url(#fans)" d="M0 129Q400 206 800 129V177Q400 249 0 177Z"/>
+  <path d="M0 208Q400 228 800 208" fill="none" stroke="#caff35" stroke-dasharray="26 9 3 3 3 3 3 8 100 8" stroke-width="3" opacity=".56"/>
+  <path d="M0 219H800V450H0Z" fill="url(#grass)"/>
+  <use href="#side"/>
+  <use href="#side" transform="translate(800 0) scale(-1 1)"/>
+  <g stroke="#adb5bd" fill="none" opacity=".52" stroke-width="2">
+    <path d="M0 233H800M400 233V450M0 244H60L-18 310M800 244H740L818 310"/>
+    <ellipse cx="400" cy="264" rx="136" ry="24"/>
+  </g>
+  <ellipse cx="400" cy="258" rx="193" ry="38" fill="url(#aura)"/>
+  <ellipse cx="400" cy="264" rx="11" ry="2.4" fill="#caff35"/>
+  <path d="M0 0H800V450H0Z" fill="url(#shade)"/>
+  <ellipse cx="400" cy="168" rx="210" ry="143" fill="url(#shadow)"/>
+</svg>

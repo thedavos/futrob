@@ -1,66 +1,60 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import { ChartBarIcon, EnvelopeSimpleIcon, SoccerBallIcon } from "@phosphor-icons/react";
-import * as stylex from "@stylexjs/stylex";
-import { applyStyles, LeadCard, TextLink } from "@futrob/ui";
+import {
+  CaretRightIcon,
+  ChartBarIcon,
+  EnvelopeSimpleIcon,
+  SoccerBallIcon,
+} from "@phosphor-icons/react";
+import { applyStyles, Button, Heading, typography } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { styles } from "./player-game-accounts-page.styles.ts";
 
-const ICON_SIZE = 32;
-
-const styles = stylex.create({
-  stack: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-    minWidth: 0,
-    minHeight: "min-content",
-    alignSelf: "stretch",
-  },
-  icon: {
-    display: "block",
-    width: "2rem",
-    height: "2rem",
-  },
-});
-
-const icon = applyStyles(styles.icon);
-
-export function GameDataDestinations() {
+export function ClubDestinations() {
   const { t } = useI18n();
-
   return (
-    <div {...applyStyles(styles.stack)}>
-      <LeadCard
-        action={
-          <TextLink render={<Link to="/player/matches" />} text="caption">
-            {t("player.gameData.matches.cta")}
-          </TextLink>
-        }
-        icon={<SoccerBallIcon aria-hidden size={ICON_SIZE} {...icon} />}
-        subtitle={t("player.gameData.matches.subtitle")}
-        title={t("player.nav.matches")}
-      />
-      <LeadCard
-        action={
-          <TextLink render={<Link to="/player/statistics" />} text="caption">
-            {t("player.gameData.statistics.cta")}
-          </TextLink>
-        }
-        icon={<ChartBarIcon aria-hidden size={ICON_SIZE} {...icon} />}
-        subtitle={t("player.gameData.statistics.subtitle")}
-        title={t("player.nav.statistics")}
-      />
-      <LeadCard
-        action={
-          <TextLink render={<Link to="/invitations" />} text="caption">
-            {t("player.gameData.invitations.cta")}
-          </TextLink>
-        }
-        icon={<EnvelopeSimpleIcon aria-hidden size={ICON_SIZE} {...icon} />}
-        subtitle={t("player.gameData.invitations.subtitle")}
-        title={t("player.gameData.invitations.title")}
-      />
+    <div {...applyStyles(styles.actions)}>
+      <Button role="link" render={<Link to="/player/matches" />} className={styles.destination}>
+        <SoccerBallIcon aria-hidden size={16} />
+        {t("player.nav.matches")}
+      </Button>
+      <Button
+        role="link"
+        variant="outline"
+        render={<Link to="/player/statistics" />}
+        className={[styles.destination, styles.stats]}
+      >
+        <ChartBarIcon aria-hidden size={16} />
+        {t("player.nav.statistics")}
+      </Button>
     </div>
+  );
+}
+
+export function PlayerInvitationsLink({ standalone }: { readonly standalone: boolean }) {
+  const { t } = useI18n();
+  return (
+    <section {...applyStyles(standalone && styles.standalone)}>
+      {!standalone ? (
+        <div {...applyStyles(styles.sectionHeader, styles.longLabel)}>
+          <Heading as="h2" className={typography.title}>
+            {t("player.gameData.invitations.title")}
+          </Heading>
+        </div>
+      ) : null}
+      <Link to="/invitations" {...applyStyles(styles.panel, styles.row, styles.inbox)}>
+        <span {...applyStyles(styles.circle)}>
+          <EnvelopeSimpleIcon aria-hidden size={20} />
+        </span>
+        <span {...applyStyles(styles.copy)}>
+          <strong>{t("player.invitations.title")}</strong>
+          <span {...applyStyles(typography.caption, styles.meta)}>
+            {t("player.gameData.invitations.subtitle")}
+          </span>
+        </span>
+        <CaretRightIcon aria-hidden size={16} />
+      </Link>
+    </section>
   );
 }

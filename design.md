@@ -89,6 +89,17 @@ Las tarjetas permanecen en grafito y los números en blanco. Los estados pueden 
 su texto, icono o indicador, con una etiqueta explícita; no teñir todos los valores de una stat.
 `approved` conserva semántica propia aunque comparta verde con éxito: una victoria EA
 no demuestra aprobación oficial. `emphasis` expresa reconocimiento, nunca aprobación.
+
+En la web, las fotos de personas son circulares. Las organizaciones usan un cuadrado
+de esquinas redondeadas con el logo completo y margen interior. Si falta la imagen o
+falla la carga, mostrar hasta dos iniciales. Las competiciones conservan su portada o
+trofeo. En listas densas, usar 24–32 px para la imagen sin reducir el área de interacción.
+El espacio activo mantiene la marca de verificación lima.
+
+Los clubes muestran el escudo completo y sin recortar. Si falta o falla, usar una
+silueta de escudo grafito con iniciales. Reservar el tamaño durante la carga. Si el
+dibujo es mayormente oscuro, añadir un círculo claro detrás del escudo, sin contar
+el margen transparente. Si el navegador impide analizarlo, conservar la imagen original.
 Los escudos de clubes mantienen sus colores originales, sin filtros ni recoloración,
 salvo las marcas de agua de la [superficie de partido](#superficie-de-partido)
 (gris, opacidad 0.11). En las imágenes compartibles, incluida la tarjeta horizontal,
@@ -115,6 +126,11 @@ Objetivo WCAG 2.2 AA: 4.5:1 para texto normal y 3:1 para información no textual
 usan `input` / `border-strong` (`#ADB5BD`) cuando necesitan un límite reconocible; el foco
 usa lima. Mantener la paleta propuesta: resolver contraste mediante el rol correcto y la
 composición. Medir el par renderizado, incluidas mezclas y opacidad, antes de declarar AA.
+
+En web, usar un contorno sólido de 2 px para el foco de teclado cuando el borde del control
+no lo distinga. Las primitivas comparten `focusRing.outset` con separación de 2 px y
+`focusRing.inset` para filas y paneles que puedan recortar el contorno. En campos inválidos
+usar `danger` para el contorno de foco y conservar el mensaje de error.
 
 ### Fuente de tokens y generación
 
@@ -173,6 +189,8 @@ Ver «Implementación web con StyleX» en este documento.
 - `dense` es la única reducción permitida: `--control-height-dense` = **36 px** en interfaces
   operativas de desktop.
 - En pantallas touch, `dense` vuelve a **44 px**.
+- Comprobar el área pulsable de los controles independientes en toda su extensión, también
+  cuando el icono o el interruptor sea más pequeño. Evitar que se superponga con otra acción.
 - No existen tamaños `xs`, `sm` o `lg` para controles. `size` solo expresa forma:
   `default` o `icon`.
 - Esquinas, espacios, duraciones y capas provienen de tokens. No crear rampas paralelas.
@@ -212,9 +230,39 @@ No inventar tamaños fuera de la rampa (`text-xs`…`text-7xl`) ni un `Text` con
 - `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`
 - `ChoiceGroup` para selección única con apariencias cerradas `tile` y `pill`
 - `Alert`
-  - `variant`: semántica (`default` | `info` | `success` | `warning` | `destructive`).
+  - `variant` indica el estado (`default`, `info`, `success`, `warning`, `destructive`) o una
+    acción pendiente (`primary`, en lima). Sobre grafito, aplicar un matiz suave del estado
+    y una insignia de 32 px con icono Phosphor de 20 px. La variante aporta el icono por
+    defecto. Pasar `icon` para sustituirlo por el del contexto (correo, invitación, permisos).
+  - Usar 8 px de espacio vertical y 14 px lateral. Título de 14 px en semibold y descripción
+    de 14 px en texto secundario. En avisos de una línea basta con el mensaje.
+  - `ActionNotice` y `RetryAlert` mantienen la acción visible. El botón usa el color del aviso,
+    texto de 12 px y superficie de 32 px con área pulsable de 36 px en escritorio y 44 px en
+    móvil y pantallas táctiles. Si falta espacio, pasa debajo del texto.
+  - `ConnectionNotice` usa una franja compacta con 6 px de espacio vertical, 10 px lateral y
+    descripción de 12 px. El icono de reintento conserva el nombre «Reintentar» y un área táctil
+    de al menos 44 × 44 px. Mostrar también el texto cuando caben 17 rem junto al icono de estado.
+  - `SupportErrorAlert` mantiene visibles el error y el plazo de reintento. Solo si hay un
+    identificador de solicitud se ofrece «Código de soporte», cerrado por defecto. Al abrirlo
+    se puede leer y copiar el código, con la confirmación en un único toast.
   - `elevation="flat"` (default) con borde; `elevation="elevated"` usa `elevation.md`
     sin border (paneles de aviso aislados, no alerts inline en forms densos).
+
+En creación breve, mostrar los campos directamente. Para editar ajustes independientes, usar
+filas con etiqueta, valor y lápiz. Abrir una fila a la vez, conservar el borrador al cerrarla
+y abrir la fila que contiene el primer error. Si se edita una identidad, actualizar su ficha
+de vista previa con el borrador sin simular disponibilidad ni persistencia.
+
+Para listas de datos, usar `OptionSelect` de web con `SearchableSelect` de UI. Hasta ocho
+opciones, abrir la lista directamente. A partir de nueve, incluir búsqueda dentro del
+desplegable, conservar los grupos, mostrar el estado sin coincidencias y aceptar solo
+opciones de la lista. Escape mantiene el valor anterior. En listas de equipos usar el
+escudo disponible o las iniciales. Conservar el disparador de 44 px en formularios y
+reservar `dense` para barras operativas. Las filas miden como mínimo 36 px o 44 px en táctil.
+
+En elecciones de formato, indicar la selección con marca y lima. Actualizar la estimación
+al cambiar el formato o las vueltas. Usar `Checkbox` para una opción del formulario y
+`Switch` para una preferencia de aplicación inmediata. Describir el efecto junto al control.
 
 Cada campo debe tener nombre accesible, descripción/error asociado y estado inválido visible.
 Los formularios muestran validación junto al campo y un resumen solo cuando aporta contexto.
@@ -243,10 +291,19 @@ siguen inline junto a su control o en el `Alert` del formulario.
 
 ### Navegación
 
-- `Tabs` con variantes cerradas `line` (indicador lineal, default) y `pills` (segmento relleno).
-  24 px entre la lista y el contenido; el panel no añade padding inferior (el padre es dueño del gap)
+- Usar `Tabs` con `variant="pills"` para alternar vistas de una misma pantalla. La franja
+  grafito destaca la selección con fondo suave y texto lima. `TabsList` incorpora el indicador
+  deslizante de las píldoras. Usar `line` (predeterminada)
+  para vistas densas como Rankings, con un indicador inferior de 2 px.
+- Usar `typography.label`, controles de 36 px en escritorio y 44 px en táctil. Los iconos
+  opcionales de 16 px ceden espacio al texto en móvil. Usar `TabsCount` para las cantidades.
+  Dejar 24 px hasta el contenido. El padre controla el espacio después del panel.
+- En listas que puedan desbordarse, pasar `moreLabel` traducido a `TabsList`. «Más» aparece
+  solo cuando falta espacio y permite elegir cualquier pestaña. Mostrar siempre completa la
+  pestaña elegida al cambiar de vista y la enfocada al navegar con el teclado. Conservar
+  el desplazamiento horizontal y la navegación por flechas. Usar enlaces para cambiar de ruta.
 - `Breadcrumb`
-- `Sheet` para navegación móvil
+- `Sheet` para navegación pública móvil y `AdaptiveDialog` para «Más» en el área privada
 - `Stepper` para progreso secuencial no interactivo
 - `Collapsible` para secciones expandibles de detalle (Encounter, filtros, historial)
 
@@ -259,10 +316,18 @@ La navegación de producto usa `typography.label`. El estado activo no depende �
   `stickyHeader` fija la fila de encabezado sobre el fondo opaco de su superficie anfitriona: el contenedor pasa a ser el scroll vertical y
   necesita un alto máximo vía `containerClassName`.
 - `Badge` con variantes `approved` (solo resultados oficiales) y `emphasis` (acento categórico; no es un estado).
-  `neutral` y `outline` usan peso 500 para no competir con el nombre de la fila; las variantes
-  de estado mantienen 600 porque el estado es el mensaje.
-  - **Mapas canónicos de `StatusBadge` (`apps/web/src/shared/presentation/status/`)**: toda vista de estado de producto consume `StatusBadge` y sus mapas exhaustivos por dominio (`competition`, `encounter`, `dispute`, `sanction`, `plan`), partiendo de `COMPETITION_STATUS_BADGE` (`competitionListBadgeVariant` delega en él). Cada estado combina variante semántica, etiqueta localizada ES/EN y un indicador no cromático (icono Phosphor `regular` por defecto o forma circular). Solo `encounter.official` usa `approved`.
-- `ResponsiveDataView` (`apps/web/src/shared/presentation/data-view/responsive-data-view.tsx`): contenedor compartido para vistas de datos que alternan tabla (`>= md`) y lista editorial apilada (`< md`) solo por CSS, con `min-width: 0` y divisores horizontales (`surface="plain"` sobre página como Auditoría; `surface="card"` embebido en `Card` como Inicio de organización). Las columnas, celdas y acciones viven en cada vista; en móvil (`360 px`) exige 0 scroll horizontal y objetivos táctiles `≥ 44 px`. No forzar vistas con otra necesidad (como Clasificación, que oculta columnas secundarias).
+  - `appearance="soft"` por defecto. Etiqueta de 12 px con interlineado de 16 px, alto mínimo de 22 px, radio `corner-sm` y fondo del tono semántico al 11 %. `outline` mantiene el fondo transparente y borde tenue. Peso 500 para `neutral` y `outline`, 600 para los demás tonos. Los textos largos pueden ocupar varias líneas.
+  - `appearance="inline"` para contadores y tablas densas. Alto mínimo de 20 px, peso 500, cifras tabulares, sin relleno ni borde. En los estados, el icono lleva el tono semántico y el texto se mantiene neutro.
+  - **Mapas canónicos de `StatusBadge` (`apps/web/src/shared/presentation/status/`)**. Las vistas de estado usan el icono Phosphor `regular` de 14 px y la etiqueta localizada ES/EN de cada dominio (`competition`, `entry`, `invitation`, `encounter`, `dispute`, `sanction`, `plan`, `providerHealth`, `billingDispute`). Solo `encounter.official` usa `approved`. Mantener nombres y estados legibles sin depender del color.
+- `ResponsiveDataView` (`apps/web/src/shared/presentation/data-view/responsive-data-view.tsx`): contenedor compartido para vistas de datos que alternan tabla (`>= md`) y lista editorial apilada (`< md`) solo por CSS, con `min-width: 0` y divisores horizontales (`surface="plain"` sobre página; `surface="card"` embebido en `Card` como Inicio de organización). Las columnas, celdas y acciones viven en cada vista; en móvil (`360 px`) exige 0 scroll horizontal y objetivos táctiles `≥ 44 px`. No forzar vistas con otra necesidad (como Clasificación, que oculta columnas secundarias).
+- En la web, usar `SectionHeading` para las cabeceras de sección de Inicio y Estadísticas.
+  El título es un h2 de 18 px y peso 600. En las tarjetas de resumen, un icono contextual
+  de 18 px sobre fondo lima tenue de 30 px identifica el contenido. Las listas y tablas
+  llevan el título directamente sobre la página, sin añadir otra tarjeta.
+  - Alinear `SectionLink` a la derecha. Usar texto lima de 12 px, flecha de 16 px y
+    un área interactiva de 36 px en escritorio y 44 px en móvil y pantallas táctiles.
+  - Para detalles extensos, usar `SectionDetail` con un botón de apertura en el h3.
+    Al cerrar, mostrar un dato representativo en el mismo renglón.
 - `Card` para entidades o resúmenes autónomos. `CardTitle` usa `typography.title`;
   `CardDescription` usa `typography.subtitle` (14 px muted), con 4 px entre ambos
   - `variant="flat"` (default): `surface` + borde estructural, sin elevación.
@@ -272,7 +337,27 @@ La navegación de producto usa `typography.label`. El estado activo no depende �
   elevación. Ilustración opcional, heading, subtitle, CTA y pie opcional.
   `fill` ocupa el espacio restante del host. El vacío embebido de Inicio (isla de
   icono dentro de Card) no usa este primitivo.
-- `Skeleton`
+  - En el panel, usar `visual={TrophyIcon}` u otro icono Phosphor del contexto para
+    la pizarra táctica. Reservarla para el primer uso, la ausencia de datos y los
+    requisitos pendientes. El título explica qué falta y la descripción indica
+    qué aparecerá. Ofrecer una acción principal solo si el usuario puede realizarla.
+  - Si no hay coincidencias, usar `visual="filtered"` con lupa compacta. Mantener
+    los filtros y una forma de quitarlos, sin duplicar el botón de la barra.
+  - Ambas variantes usan título de 18 px, descripción de 14 px, 6 px entre textos
+    y 14 px entre bloques. Las acciones usan `dense` (36 px en escritorio y 44 px
+    en móvil o pantalla táctil). En secciones pequeñas como Actividad reciente,
+    usar un icono de 22 px en una isla de 40 px junto al texto de 14 y 12 px.
+  - Conservar los tratamientos específicos de carga, fallos, recursos inaccesibles
+    y permisos. Las ilustraciones personalizadas siguen usando `EmptyStateIcon`.
+- `Skeleton` y `LoadingIndicator` (web)
+  - Conservar títulos, filtros y etiquetas conocidos. Reservar el espacio de los datos con
+    siluetas neutras que pulsan al mismo ritmo (2 s). Evitar cifras y gráficos ficticios.
+  - Un pase corto en lima acompaña al estado de carga de la región. Usar `LoadingStatus`
+    cuando se necesite montar primero el aviso accesible. El pase y las siluetas son decorativos.
+  - Mostrar cada bloque cuando esté listo. Conservar los datos válidos durante una actualización
+    del mismo ámbito y ocultarlos al perder acceso. Esperar la respuesta antes de mostrar un vacío.
+  - La entrada de contenido usa `motion.reveal` (180 ms). Con movimiento reducido, el pase,
+    las siluetas y el contenido permanecen estáticos. Mantener «Saque inicial» para la sesión.
 - `Stat` (KPI): `StatLabel` + `StatValue` + `StatHint` opcional; `StatGroup` para strips.
   El primitivo no impone layout de tesela: la presentación envuelve icono, padding y
   grid. Dos composiciones de producto vigentes: [Inicio](#composicion-stat-inicio) y
@@ -301,13 +386,43 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
 
 ### Overlays
 
+- `DropdownMenuContent` admite `contextLabel` para identificar el partido, competición
+  o cuenta de la acción. Omitirlo en listas sencillas. Agrupar filtros y acciones con
+  separadores. Iconos de 16 px, filas de 36 px en escritorio y 44 px en táctil, ampliables
+  si el texto ocupa más de una línea. Separar las acciones de salida y peligro, conservar
+  las confirmaciones y devolver el foco al disparador cuando se cancela.
+
 - `Dialog` / `AlertDialog`: `elevation.lg` (sin border en el popup).
-- `Popover` / `SelectContent`: `elevation.md`.
+- Para una decisión breve, usar la confirmación compacta con icono, título y explicación.
+  Para varias consecuencias, usar `AlertDialogContent layout="impact"` con `ImpactConfirmation`.
+  Mostrar qué cambia, qué se conserva y si se puede deshacer. En móvil, el panel se abre
+  desde abajo con cabecera y acciones fijas. Solo se desplazan las consecuencias y los campos.
+  Al abrir la confirmación desde «Gestionar», cerrar el menú y devolver el foco al botón
+  «Gestionar» al cancelar o pulsar Escape. Usar botones densos de 36 px en escritorio y
+  al menos 44 px en móvil o con pantalla táctil.
+- `Popover` y `SelectContent` usan `elevation.md`. Para acciones o formularios, usar
+  `Popover mobileSheet` con título contextual, icono y botón de cierre. En escritorio,
+  señalar el disparador con una flecha y usar controles densos. Por debajo de 48 rem,
+  abrir una hoja modal inferior con `elevation.lg`, altura máxima de 85 dvh y cuerpo
+  desplazable. Conservar el borrador y el foco al girar el dispositivo. Al cancelar
+  o pulsar Escape, devolver el foco al disparador.
+- `DateField` y `DateRangePicker` comparten el calendario mensual de lunes a domingo.
+  Mantener la escritura directa, indicar el día actual con un punto y distinguir los extremos
+  del rango en lima. En partidos, mostrar la zona de la competición, atajos de hora y ajuste
+  independiente de horas y minutos. Las sugerencias no indican disponibilidad. En estadísticas,
+  contar ambos días en la zona local. Auditoría usa UTC y admite un solo extremo.
+  Los atajos actualizan el borrador. Aplicar confirma la selección y Cancelar o Escape la
+  descartan. En la hoja móvil, mantener visibles las acciones al desplazar el contenido.
 - `Sheet`: `elevation.lg` (sin border perimetral; divisores internos sí). `side="adaptive"` es un
   sheet inferior por debajo de `md` (ancho completo, `max-height: 85dvh`, esquinas superiores
   `corner-xl`, `padding-bottom: env(safe-area-inset-bottom)`) y un panel derecho desde `md`
   (28rem). Como `AdaptiveDialog`, el cambio es solo CSS: girar o redimensionar no desmonta el
   contenido. Úsalo para el detalle de una fila de lista (Auditoría).
+- `Dialog` y `AdaptiveDialog` comparten la misma superficie y comportamiento. Usar
+  `DialogHeader`, `DialogBody` y `DialogFooter` o sus equivalentes adaptables. El título
+  usa 20 px y peso 700. Si el nombre del recurso o la jornada evitan confundir dos
+  operaciones, mostrarlos en la cabecera. Mantener los formularios sencillos en un paso.
+  Usar acciones densas en escritorio, con 44 px en táctil. Solo el cuerpo debe desplazarse.
 - `AdaptiveDialog`: un único popup de Base UI que se presenta como diálogo centrado desde `md`
   (48rem, ancho máximo 32rem que el consumidor puede ampliar) y como sheet inferior por debajo:
   ancho completo, `max-height: 85dvh`, esquinas superiores `corner-xl`, tirador decorativo
@@ -318,18 +433,34 @@ de tabla van en 500. Toda tabla debe tener encabezados y una representación mó
   escrito y el foco sobreviven al cruce de `md`. No alternar `<Dialog>` y `<Sheet>` con JS para el
   mismo contenido. Cerrar y filas de acción miden al menos 44 px.
   - **Command Palette del Shell (`apps/web/src/shared/presentation/shell/command-palette.tsx`)**: montado sobre `AdaptiveDialog` (`elevation.lg` sin borde, ancho máximo `36rem` en desktop) con botón visible en la barra de comandos desktop y el rail móvil, más atajo global `Cmd/Ctrl + K` (sincronizado vía `useExternalSync`). Reutiliza las opciones y acciones de `WorkspaceSelector` (`useWorkspaceActions`) y el registro de navegación (`nav-registry.ts`), validando cada destino contra el `EffectiveAccess` de su ámbito (fail-closed cuando falta permiso o falla la consulta). Soporta búsqueda ES/EN insensible a tildes, teclado completo (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Enter`/`Escape`), estados de carga/vacío/sin coincidencias y retorno de foco al control previo al cerrar.
-- `Tooltip`: sombra suave sin ring (no lleva borde).
+    - Agrupar las páginas por espacio. Primero el espacio activo y luego las coincidencias en otras competiciones u organizaciones, con el nombre del espacio, el destino y el rol. Separar los cambios de espacio de las acciones. Marcar el destino actual con un check y «Actual», y resaltar la opción de teclado con fondo suave e icono lima, sin línea lateral.
+    - Mostrar «Todo», «Páginas», «Espacios» y «Acciones» solo cuando haya varias categorías con resultados accesibles. Conservar el filtro activo y «Todo» para poder volver. Si hay coincidencias en otra categoría, «Ver todos los resultados» conserva la consulta. Al reabrir, empezar en «Todo».
+- `Tooltip` usa fondo elevado, flecha, sombra suave sin borde y texto de 12 px con
+  interlineado de 16 px. El icono lima es opcional. Para una insignia o botón dedicado
+  a explicar un dato, usar `InfoTooltip` con foco, cursor y toque. Los botones de acción
+  conservan su acción al primer toque. Los enlaces y formularios van en un `Popover`.
 - `Toast` / `ToastProvider` / `useToast` (Base UI Toast): avisos breves y transitorios. Un único
   `ToastProvider` por app (en web, `AppToastProvider` dentro de `AppProviders`); Storybook lo
-  añade como decorador global. El viewport es fijo abajo (`z.toast`, gutter de 16 px en móvil,
-  24rem desde `sm`, respeta `safe-area-inset-bottom`) y apila como máximo 3; los más antiguos
-  quedan limitados, no se pierden. Cada aviso usa `elevation.md` sin borde, `surface` de
-  popover, `corner-xl`, icono Phosphor `regular` por variante (`default` | `success` |
-  `warning` | `destructive`), título, descripción opcional, una acción opcional
-  (`Button outline dense`) y cerrar de 44 px. Duración 5 s (8 s con acción). Un `id` estable
-  reemplaza el aviso anterior en lugar de apilar duplicados. Entra y sale con `opacity` +
-  `translate` y duraciones de token (0 ms con `prefers-reduced-motion`); se puede descartar
-  deslizando hacia abajo o a la derecha.
+  añade como decorador global. Los avisos se ajustan al contenido hasta 24 rem desde `sm`.
+  Van centrados abajo en móvil y a la derecha desde `sm`, con un margen mínimo de 16 px.
+  El viewport fijo (`z.toast`) respeta el área segura y deja 16 px sobre la barra inferior
+  del shell cuando está visible. Apilar como máximo tres avisos y mantener los anteriores en cola.
+  - Usar `elevation.md` sin borde, fondo de popover, `corner-xl` e insignia de 32 px con
+    icono Phosphor regular y fondo suave según el estado (`default`, `success`, `warning`,
+    `destructive`). Mostrar el título y la descripción opcional. La acción opcional
+    va junto al mensaje o debajo cuando falta espacio. El contorno se ajusta al texto
+    de 12 px y conserva un área pulsable de 36 px de alto en escritorio y 44 px en móvil.
+    Cerrar mide 44 px.
+  - Confirmar guardados, envíos y copias puntuales con un solo aviso. Para copiar, usar
+    `useCopyFeedback` y mantener el nombre del botón. El icono puede cambiar a un check.
+    No repetir la confirmación en otra región viva ni incluir el contenido del portapapeles.
+    Los enlaces generados, las opciones de copia manual, los errores de campo y el estado de
+    autoguardado permanecen junto al control.
+  - Duración de 5 s o de 8 s con acción. Solo los avisos con acción y plazo muestran una
+    barra de tiempo. Se pausa junto con el aviso al pasar el cursor, enfocar la pila o perder
+    el foco de la ventana. Repetir el mismo `id` actualiza el aviso y reinicia el plazo.
+    La entrada y salida usan `opacity` y `translate` con duraciones de token. Con movimiento
+    reducido, omitir la barra y las transiciones. Deslizar hacia abajo o a la derecha descarta el aviso.
   - Accesibilidad: el viewport es la región viva (`role=region`, `aria-live=polite`, nombre
     «Notificaciones»); `destructive` sube a prioridad alta (`role=alert`). No repetir el mismo
     texto en `LiveStatusRegion` ni en otra región viva: cada aviso se anuncia una vez.
@@ -342,11 +473,20 @@ descripción. No mezclar borde + sombra en el mismo elemento.
 
 Variantes cerradas: `default`, `secondary`, `outline`, `ghost`, `destructive`, `link`.
 
-- `default`: acción primaria de marca.
-- `secondary`/`outline`: acciones de apoyo.
-- `ghost`: acciones de baja prominencia.
-- `destructive`: solo con semántica destructiva; normalmente dentro de confirmación.
-- `link`: solo acciones botón inline de baja prominencia («Reintentar», «Editar»); para navegación (`<a>`) usar `TextLink`.
+- Usar `dense` en acciones operativas (36 px en escritorio, 44 px en móvil o táctil).
+  Conservar los 44 px universales en acceso, onboarding y llamadas de marketing.
+- `default` identifica la acción principal en lima. Durante una operación, usar
+  `aria-busy` y `disabled` con el texto de progreso. Conservar el foco visible al navegar con teclado.
+- `secondary` usa un fondo gris diferenciado del panel para acciones como «Guardar borrador».
+  `outline` identifica herramientas de apoyo como «Exportar». `ghost` resta peso a «Cancelar».
+- `destructive` con `destructiveTrigger` usa rojo tenue al abrir una confirmación.
+  Reservar el relleno rojo sólido para la decisión final.
+- `link` identifica acciones en línea como «Reintentar». Para navegar, usar `TextLink`
+  subrayado dentro del texto y `TextLink standalone` con flecha para accesos independientes.
+  Mantener el chevron de «Ver todos» en cabeceras de sección.
+- En filas con varias acciones, mantener visible la principal y agrupar las secundarias
+  en `DropdownMenu` con `DropdownMenuActionsTrigger`. Nombrar el botón según la fila y
+  restaurar el foco al cerrarlo. En acciones con texto, añadir iconos solo si facilitan reconocerlas.
 - `ButtonIcon`: isla circular distintiva exclusiva para CTA de marketing. No usarla en tablas,
   toolbars ni formularios operativos.
 
@@ -382,12 +522,36 @@ Variantes cerradas: `default`, `secondary`, `outline`, `ghost`, `destructive`, `
 ## Movimiento y accesibilidad
 
 - Animar solo `opacity`, `translate`, `scale` y, cuando es imprescindible, tamaño del indicador.
-- Excepción para controles interactivos: sus cambios de estado pueden animar `background-color`, `border-color`, `color` y `box-shadow` (solo el halo de foco), con `--duration-normal` y `--ease-emphasized`; con `prefers-reduced-motion` la duración pasa a `0ms`.
+- Los controles pueden animar `background-color`, `border-color`, `color` y `box-shadow` (solo el halo
+  de foco). Reutilizar los tokens de duración, `--ease-emphasized` para desplazamientos y
+  `--ease-standard` para fundidos. Los patrones compartidos viven en `@futrob/ui`.
+- **Respuesta rápida** (`--duration-fast`, 120 ms) para botones, enlaces, campos de búsqueda,
+  selección, filtros y estados al pasar el puntero. El valor y el foco cambian de inmediato.
+- **Navegación fluida** (`--duration-normal`, 180 ms) para el indicador de pestaña, la entrada
+  del panel en la dirección de la selección, los gráficos, menús y diálogos de escritorio.
+  Al cambiar la ruta autenticada, animar solo el contenido después del render. Conservar
+  la barra superior, la lateral y el desplazamiento del navegador. Cambiar parámetros,
+  recuperar el foco o refrescar datos en la misma ruta no reinicia la entrada de página.
+  Una nueva navegación interrumpe la anterior.
+- **Entradas destacadas** (`--duration-slow`, 280 ms) para paneles laterales e inferiores
+  y para el detalle de partido. Los equipos entran desde lados opuestos y el marcador
+  aparece un instante después, dentro de esos mismos 280 ms. Reservar el pulso breve
+  para el logro individual del detalle, el sello de aprobación y el icono de éxito de los
+  avisos. Mantener quietas las filas del historial. No demorar la lectura ni las acciones.
 - Excepción para el bracket del ejemplo de portal de la landing: el trazo de sus rutas anima `stroke-dashoffset`
   y el trofeo pasa a oro mediante `color`. No extenderla a producto.
 - Respetar `prefers-reduced-motion`; los tokens de duración pasan a `0ms`. Una secuencia de entrada
   expresa duraciones y retardos como múltiplos de esos tokens, de modo que con movimiento reducido
   se pinta directamente el estado final.
+- **Saque inicial** acompaña la verificación de acceso y el onboarding web a pantalla completa.
+  Tras 400 ms, el escudo flota sobre el centro del campo, con ondas y tres marcas de actividad.
+  La misma escena permanece visible mientras se verifican la sesión y la cuenta. Solo cambia
+  el mensaje según la operación en curso. El retardo de entrada se aplica una sola vez.
+  Al terminar, el estadio visible se funde con la pantalla de destino en 280 ms, sin bloquear
+  los controles. Si la verificación termina antes de que aparezca el estadio, se omite el fundido.
+  Con movimiento reducido, la escena es estática y la transición es inmediata.
+  El error mantiene el estadio atenuado y ofrece
+  «Reintentar». Dentro del panel se conserva el estado compacto sin estadio ni escudo.
 - Focus visible en todos los controles.
 - Objetivos táctiles de al menos 44 px.
 - Estados live/sync no roban foco ni reordenan silenciosamente.
@@ -440,17 +604,38 @@ sesión (`scrollRestoration` del router, `UX-NAV-005`). Un valor inválido o cad
 fechas invertido, equipo que ya no está) se ignora en lugar de mostrar un vacío falso. Cambiar un
 filtro reinicia la paginación.
 
-`FilterBar` (`apps/web/src/shared/presentation/filters/`) compone:
+`FilterBar` (`apps/web/src/shared/presentation/filters/`) agrupa los controles en un formulario
+con nombre accesible. Usar 36 px en escritorio y 44 px en pantallas pequeñas o táctiles.
 
-- Un `form` con nombre accesible («Filtrar auditoría») y los controles envueltos en
-  `FilterBarField`: ancho completo en móvil, 12–16rem desde `sm`.
-- Un chip `secondary dense` por filtro aplicado, «Nombre: valor» con `X`, nombre accesible
-  «Quitar filtro Nombre: valor» y truncado por elipsis; la lista se llama «Filtros activos».
-  Al quitar uno, el foco pasa al chip que ocupa su lugar o vuelve a los controles.
-- «Limpiar filtros» (`ghost dense`) solo cuando hay chips.
+- `FilterTabs` y `FilterChoices` presentan los estados frecuentes en una fila desplazable. Usar
+  pestañas para vistas y opciones de selección única para filtrar una lista. Resaltar la selección
+  en lima. Mostrar solo recuentos conocidos y correspondientes a los filtros actuales.
+- `FilterSearch` conserva la lupa y permite borrar el texto con la X sin perder el foco ni
+  modificar otros filtros. Mantener el orden y los selectores simples a la vista.
+- `FilterPanel` agrupa criterios secundarios en un popover o una hoja inferior en móvil.
+  Indicar cuántos están activos. «Aplicar filtros» confirma el conjunto y cerrar descarta
+  el borrador. Dentro del panel, limpiar solo restablece el borrador.
+- Un chip `secondary dense` por criterio adicional, con el nombre accesible «Quitar filtro
+  Nombre: valor». Omitir la búsqueda y el estado ya visibles. Al quitar un chip, el foco
+  pasa al siguiente control disponible.
+- «Limpiar filtros» aparece al filtrar o buscar. Restablece los criterios y conserva el orden.
+  Durante una actualización del mismo listado se pueden mantener los resultados anteriores
+  con un indicador de carga. No mostrar recuentos anteriores en el nuevo estado.
 
 Un filtro poco frecuente (el ID exacto de un actor en Auditoría) va detrás de un `Popover`
 «Búsqueda avanzada» en lugar de añadir una opción técnica al selector principal.
+
+**Paginación y carga incremental.** Usar los pies compartidos de
+`apps/web/src/shared/presentation/pagination/`, con acciones de 36 px en escritorio y 44 px en
+pantallas pequeñas o táctiles. Una línea fina separa los resultados de los controles.
+
+- `PageNavigation` muestra el rango y permite saltar entre páginas en Rankings. En espacios
+  estrechos conserva los extremos, la página actual y las flechas. Con cursores, usar solo
+  «Anterior» y «Siguiente» e indicar la página mientras se conozca.
+- `LoadMore` añade resultados al final y conserva los anteriores durante la carga. Con total
+  conocido, mostrar el avance en lima. Con cursores sin total, indicar cuántos registros se
+  cargaron. En Actividad usar la variante discreta. Un fallo recuperable permite reintentar.
+  Ante una denegación de acceso, ocultar los datos restringidos.
 
 **Detalle de una fila (Auditoría).** Una sola `Sheet side="adaptive"` por página, abierta por ID de
 la fila visible; si la fila deja la página, se cierra. Cabecera: badge de acción, fecha relativa y
@@ -463,12 +648,12 @@ como «Propuesta original de». El foco inicial va al titular, no al primer cont
 texto del panel miden al menos 44 px de alto en teléfono y con cualquier puntero táctil
 (`any-pointer: coarse`, también tabletas). Las secciones opcionales (motivo) se omiten
 en lugar de mostrar «Sin motivo». Si falta el nombre de la competición (sin acceso al catálogo), la
-sección muestra «Nombre no disponible» sin enlace, y el ID queda en los detalles técnicos. Las acciones rápidas reutilizan el mismo cambio de filtros que la
-barra y no ofrecen el filtro que la ruta fija. Los IDs van en un `Collapsible` «Detalles técnicos»
-cerrado, con copia individual y «Copiar referencia». El pie ofrece «Anterior»/«Siguiente» sobre las
-filas visibles (sin atajos globales de flechas) y «Abrir recurso» como `<Link>`; cerrar devuelve
-el foco al «Ver detalle» de la fila mostrada. En la tabla, la fecha es relativa con la hora exacta
-en `Tooltip` al pasar o enfocar, y el pie de paginación dice «Mostrando N eventos · Página X».
+sección muestra «Nombre no disponible» sin enlace, y el ID queda en los detalles técnicos. Las acciones «Filtrar» se sitúan junto al actor o la competición y
+respetan el ámbito de la ruta. «Abrir recurso» enlaza desde el objeto afectado. Los IDs van en
+«Detalles técnicos», plegado por defecto, con copia individual y «Copiar referencia».
+«Eventos de esta página» permite saltar entre filas en el orden visible, incluso al agrupar.
+El pie fijo incluye posición, «Anterior» y «Siguiente». Cerrar devuelve
+el foco al «Ver detalle» de la fila mostrada. El historial muestra la hora local y el detalle conserva la fecha exacta. El pie muestra el número de eventos y el orden. «Página X» va entre las flechas mientras se conoce la posición.
 
 Vacío filtrado: `EmptyState` propio («Sin disputas con estos filtros») con «Limpiar filtros»,
 distinto del vacío de primera visita, que no muestra la barra.
@@ -491,34 +676,32 @@ formateo local en la presentación; cuatro teselas pares usan la misma escala de
 
 #### Composición Stat Inicio {#composicion-stat-inicio}
 
-Referencia: `shared/presentation/stats/home-kpi.tsx` (`HomeKpiGroup`, `HomeKpiStat`,
-`HomeKpiSkeletonGroup`), consumido en `organization-home-kpis.tsx` y `competition-overview-kpis.tsx`. Es la tesela de
-dashboard: cifra grande, sin hint, icono lima como ancla. Reutilizarla en otras homes o
-resúmenes de una sola cifra (organización, portal autenticado, bloques equivalentes).
+La composición compartida vive en `shared/presentation/stats/home-kpi.tsx`.
+`HomeKpiGroup` agrupa las tarjetas `HomeKpiStat`. Cada una presenta una cifra sin
+texto de apoyo. Una línea de campo tenue en la esquina inferior derecha y un
+icono lima de 18 px identifican el conjunto.
 
-- `StatGroup` sustituido por grid de producto: 2 columnas por defecto, 4 desde `lg`;
-  gap 16 px (`1rem`) en ambos ejes. En Inicio de organización la fila ocupa todo el ancho bajo el héroe.
-- Panel: `surface` (`#1C2023`), borde `border` 1 px (`#343B40`), `corner-lg`, padding 16 px,
-  sin sombra. `Stat` aporta solo el gap interno de 4 px; el layout visible es un grid de
-  dos columnas (`auto` + `minmax(0, 1fr)`), `align-items: center`, gap 12 px. Si el
-  espacio interior de la tesela es de 9 rem o menos, apilar icono y texto centrados
-  para que se lean el decimal del rating y «Sin datos».
-- Isla de icono a la izquierda: círculo `corner-full`, padding 12 px, glifo Phosphor
-  regular 32 px. Fondo `color-mix(in oklab, var(--primary) 20%, transparent)` (`#CAFF35`
-  al 20 %); icono `primary`. No usar `accent` sólido (`#293514`) aquí: la isla es lima
-  diluida, no un chip de selección.
-- Columna textual: `StatLabel` (12 px, 500, `muted-foreground`) + `StatValue` `default`
-  (30→36 px, 600, tabular, `foreground`). Gap 4 px. Sin `StatHint`. Ausencia textual
-  (`Sin datos`) usa `size="empty"`: misma fila y tipo que `score` (peso 600, tracking,
-  caja 30→36 px), cuerpo 20 px y `tone` `muted`, para que el copy quepa sin romper el
-  ritmo de las teselas.
-- Un cero real sigue en `default`. Reservar `empty` para datos ausentes.
+- En Inicio del jugador, usar dos columnas en móvil y cuatro desde `lg`.
+  Separar las tarjetas 8 px en móvil y 10 px desde `lg`. Mantener la fila de
+  resultados recientes fuera de las tarjetas.
+- En Inicio de organización, mantener tres columnas. Hasta 35 rem disponibles,
+  centrar el icono sin fondo sobre la etiqueta y abreviar «Competiciones activas»
+  a «Activas». Conservar el acceso directo a los filtros y al directorio de
+  equipos cuando haya competiciones y el dato esté disponible.
+- Usar `surface`, borde de 1 px, `corner-lg` y 10 px de relleno vertical.
+  Dejar 4 px entre la etiqueta de 12 px y la cifra tabular de 30 px, peso 600.
+  Situar el icono a la derecha de la cifra sobre un cuadrado redondeado de
+  28 px con lima al 9 %. En la variante estrecha de organización, usar
+  8 px de relleno vertical y cifras de 24 px.
+- Mantener los ceros reales. Mostrar «Sin datos» en tono secundario cuando
+  falte una métrica. Durante la carga usar `HomeKpiSkeletonGroup` o, si ya
+  se conocen las etiquetas, sustituir únicamente el valor por una silueta.
 
 #### Composición Stat perfil {#composicion-stat-perfil}
 
-Referencia: `shared/presentation/stats/profile-kpi.tsx` (`ProfileKpiGroup`, `ProfileKpiStat`,
-`ProfileKpiSkeletonGroup`), consumido en `player-profile-kpis.tsx` (Mis estadísticas) y
-`player-match-record.tsx` (Mis partidos). Es el panel de lectura con contexto: misma tesela
+`ProfileKpiGroup` y `ProfileKpiStat` se definen en `shared/presentation/stats/profile-kpi.tsx`.
+Los usan `player-profile-kpis.tsx` (Mis estadísticas) y `player-match-record.tsx`
+(Mis partidos). Es el panel de lectura con contexto: misma tesela
 de superficie, icono secundario y hint bajo la cifra. Usarla cuando el valor necesita
 unidad, periodo o desglose (promedio, %, muestra filtrada o tendencia).
 
@@ -529,44 +712,72 @@ unidad, periodo o desglose (promedio, %, muestra filtrada o tendencia).
 - Stack: `StatLabel` + `StatValue` `default` + `StatHint` (`caption` 12 px, 400). Gap 4 px
   entre líneas; 12 px entre icono y texto. Ausencia textual usa `size="empty"` (caja y
   peso de `score`) y `muted`.
+- En Mis estadísticas, la variante integrada reúne las cuatro cifras en una franja con
+  la identidad, separadores verticales e iconos secundarios de 16 px. El valor llega a
+  24 px. Usar 12 px de relleno vertical y 2 px entre etiqueta, cifra y contexto.
+  Por debajo de 57 rem de ancho disponible, colocar la identidad encima de
+  los indicadores y ocultar la marca de agua del escudo. Por debajo de 44 rem,
+  distribuir las cifras en dos filas de dos, separadas por 12 px.
+- En Mis partidos, la variante compacta distribuye las cuatro teselas en dos columnas
+  y pasa a cuatro desde 44 rem de ancho disponible. El icono lima se sitúa sobre un
+  círculo oliva o en la esquina superior si falta espacio. En anchos mínimos se oculta.
+  El balance cabe en una línea, incluso con cifras de dos dígitos.
 - Cuatro resúmenes en Mis estadísticas y Mis partidos: balance V–E–D con % de victorias (y muestra
   filtrada en Mis partidos), rating promedio (con tendencia o apariciones), goles totales con
   promedio (y cuota del club en Mis partidos) y asistencias totales con promedio (y G+A en Mis
-  partidos). El esqueleto (`ProfileKpiSkeletonGroup`) replica la misma geometría de 4 teselas.
+  partidos). `RecordLoading`, en `player-match-record.tsx`, conserva las cuatro etiquetas y sus iconos.
 - Las stats compactas del detalle de partido conservan su densidad contextual y no son teselas
   de `StatGroup`. Ya no queda ningún patrón legado (`SummaryCard`) en producto.
 
 ### Inicio del jugador
 
-Referencia: `player-home-page.tsx`, `home-card.tsx`, `home-hero.tsx`,
+Referencia: `player-home-page.tsx`, `player-stadium.tsx`, `home-notices.tsx`, `home-card.tsx`, `home-hero.tsx`,
 `home-last-match-card.tsx`, `home-competitions-card.tsx` y stories `Product/Player/Home`.
 Destino `/player` tras onboarding. La matriz de 12 combinaciones (EA, partidos,
 competiciones, invitaciones) decide cada bloque; ver [espacio personal](#espacio-personal-del-jugador).
 
 #### Orden y contenido
 
-El encabezado conserva el club activo y «Actividad» (`/player/activity`). Antes del
-resumen aparece como máximo una confirmación o reprogramación abierta, sin vencer,
-que el equipo deba responder. Tomar la primera aplicable de la consulta personal de
-pendientes. «Ver pendientes» abre `/player/activity?filter=pending`.
+El encabezado muestra «Inicio» y el enlace «Actividad» (`/player/activity`). La barra
+superior identifica el club activo en escritorio y móvil. Antes del resumen aparece
+como máximo una confirmación o reprogramación abierta, sin vencer,
+que el equipo deba responder. Priorizar la que vence antes y mostrar la fecha y hora
+locales cuando existan. «Ver pendientes» abre `/player/activity?filter=pending`.
+
+Mostrar hasta dos avisos. Dar prioridad al partido, después a un fallo de asociación
+al salir del onboarding y al correo sin confirmar. Sin club, destacar la invitación
+de plantilla vigente si hay espacio. Si no cabe, mostrar el recuento en Invitaciones.
+Con club, conservar la invitación en los accesos rápidos del resumen. Mostrar la sección
+de actividad reciente solo cuando tenga filas, esté cargando o necesite un reintento.
+La página de Actividad conserva su explicación cuando está vacía.
+
+El aviso «Confirma tu correo» comparte componente y acción «Reenviar enlace» con
+las demás páginas autenticadas. En espacio reducido, alinear el título, el correo
+y la acción en una columna junto al icono. Permitir que las direcciones largas
+ocupen varias líneas. Mantener el área táctil de 44 px.
 
 Mantener el orden de lectura y objetivos táctiles de al menos 44 px.
 
 **Escritorio** (viewport desde 64 rem). Con club activo y cuenta EA vinculada,
-mostrar dos columnas (1.06fr y 1fr) separadas por 20 px. El encabezado lleva el
-escudo junto al club. Las tarjetas conservan su posición durante la cuenta atrás.
+separar las dos columnas principales por 16 px. Desde 56 rem de contenido, la primera ocupa 1.45fr y la segunda 1fr.
+Con menos espacio, repartir el ancho por igual.
 
-- A la izquierda, «Última actuación · EA» muestra fecha, identificador, MVP si lo
-  confirma EA y las cifras de rating, goles y asistencias disponibles, sin camiseta.
-  En el pie, marcador con ambos escudos y «Ver mi partido». Sin participación,
-  destacar el marcador del club y mostrar «No jugaste» con «Ver partido».
-- A la derecha, «Próximo partido» muestra los dos equipos, hora, fecha, zona y
-  «Calendario». En el pie, competición, jornada si existe y «Ver enfrentamiento».
-  Este botón toma el énfasis lima de «Ver mi partido» en las dos horas previas al
-  inicio, o cuando falta la actuación. Atenuar el fondo detrás de la hora.
-- Debajo, los cuatro indicadores y la forma reciente ocupan el ancho completo.
-  La fila siguiente sitúa la actividad a la izquierda y los accesos rápidos a la derecha.
-  Si la barra lateral deja poco espacio, permitir que los botones bajen de línea.
+- **Tu rendimiento** destaca «Última actuación · EA» con el estadio de fondo.
+  Mostrar fecha, identificador, MVP si lo confirma EA y las cifras disponibles de
+  rating, goles y asistencias. En el pie, «Ver mi partido» y marcador con escudos.
+  A la derecha, mostrar el próximo partido con acceso al calendario desde la
+  jornada. Debajo, resumir hasta cinco resultados de EA y enlazar a «Mis partidos».
+- **La previa** ocupa la primera columna desde 120 minutos antes del inicio
+  programado hasta la hora de inicio inclusive. Mostrar ambos equipos, hora,
+  fecha, zona, calendario, competición, jornada si existe y «Ver enfrentamiento».
+  La última actuación pasa a la derecha. Si el jugador se perdió el último
+  partido, conservar el resultado del club con «No jugaste» y «Ver partido».
+- Sin historial de EA ni cita próxima, destacar «Actualizar partidos» y ofrecer
+  «Revisar identificador». No mostrar estadísticas hasta tener partidos.
+- Los cuatro indicadores ocupan el ancho completo. Debajo, situar la actividad
+  a la izquierda y «Mis competiciones» sobre los accesos rápidos a la derecha.
+  Sin actividad, la columna derecha ocupa todo el ancho. Sin competiciones,
+  mostrar solo los accesos rápidos en esa columna.
 
 **Móvil y tableta** (viewport menor de 64 rem). Apilar los bloques con 12 px de
 separación. Desde 48 rem de contenedor, usar dos columnas (1.35fr y 1fr) separadas
@@ -577,7 +788,7 @@ por 24 px. La primera destaca el partido principal y la segunda reúne el resto.
   Mostrar identificador, rating, goles y asistencias disponibles, fecha y marcador.
   Conservar ceros reales, indicar si falta el rating y reservar MVP para la marca
   explícita del proveedor. El nombre y la insignia MVP van sobre la fila de cifras,
-  sin camiseta. Los escudos acompañan al marcador. «Ver mi partido» abre el detalle
+  con el estadio atenuado de fondo. Los escudos acompañan al marcador. «Ver mi partido» abre el detalle
   del proveedor. A continuación, la fila
   compacta de «Próximo partido» muestra fecha, hora en la zona de la competición y
   rival. Mostrar ambos equipos si el club activo no identifica un único lado.
@@ -597,12 +808,14 @@ por 24 px. La primera destaca el partido principal y la segunda reúne el resto.
   jugados, victorias, rating medio y goles más asistencias. Conservar los ceros
   reales y mostrar «Sin datos» si falta la métrica. Usar dos columnas en móvil
   y cuatro en escritorio. «Ver estadísticas» abre `/player/statistics`.
-- Debajo de las teselas, mostrar hasta cinco resultados recientes con su propia
-  muestra. Mantener las observaciones de EA separadas de los resultados aprobados
-  de competición.
-- Dejar «Mis partidos» accesible junto al último resultado o en los accesos rápidos.
-  Mostrar las competiciones accesibles, las invitaciones y la cuenta EA en filas
-  compactas. Si falta vincular EA, acercar esa acción al bloque principal.
+- Cuando los últimos resultados no tengan tarjeta propia, mostrar hasta cinco en
+  la cabecera de «Forma reciente · EA» e indicar cuántos son. Mantener las
+  observaciones de EA separadas de los resultados aprobados de competición.
+- Dejar «Mis partidos» accesible junto a los resultados o en los accesos rápidos.
+  En el panel del jugador, mostrar hasta dos competiciones accesibles con su formato,
+  estado, enlace a partidos y «Ver todas». Sin competiciones, conservar el acceso
+  en la lista junto a las invitaciones y la cuenta EA. Si falta vincular EA,
+  acercar esa acción al bloque principal.
 
 #### Superficie de partido {#superficie-de-partido}
 
@@ -615,54 +828,100 @@ el próximo enfrentamiento destacado y cada fila de Mis partidos.
 - Marcas de agua: `ClubCrestAvatar` sin marco, 256 px (`16rem`), opacidad **0.11**,
   `filter: grayscale(1)`. Local: `left: -5rem`, `bottom: 0`. Visitante: `right: -5rem`,
   `top: 0`. El contenedor recorta el overflow. El contenido de lectura va a `z-index` 1.
-- Escudos de identidad (los chicos del marcador) conservan color y tamaño de lectura:
-  56→88 px en el próximo enfrentamiento y 64→96 px en filas de Mis partidos
-  según contenedor. No aplicar grayscale al crest de lectura.
+- Los escudos del marcador conservan el color. Miden 56–88 px en el próximo
+  enfrentamiento y 44–56 px en el detalle. En el historial compacto miden 38 px en
+  la fila horizontal y 50 px en la tarjeta estrecha.
 
 #### Marcador y actuación
 
-En las filas de Mis partidos, conservar `ProviderMatchScore` y `MatchAppearanceStrip`.
+En la web, `MatchMarker` centra la hora, el «VS» o el marcador entre los escudos.
+`MatchScore` usa cifras tabulares sobre grafito. La cifra del equipo que va por
+delante usa lima y negrita. En un empate ambas cifras usan `foreground`. En el
+cuadro de eliminatorias, alinear cada cifra con su equipo y conservar los parciales.
+Destacar al clasificado solo cuando esté confirmado.
 
-1. **Meta:** `caption` 12 px. Badge de tipo (Liga / Copa / …) + «·» + desenlace
-   (Victoria / Empate / Derrota, peso 600, icono 14 px) + «·» + `<time>` tabular
-   `muted-foreground`, peso 500.
-2. **Marcador:** fila centrada, gap 16 px,
-   64 px desde contenedor 32 rem. Club: columna
-   centrada, gap 4 px; nombre `caption` 12 px, peso 600, `muted-foreground`, ellipsis.
-   Centro: chip «Finalizado» (`caption` 12 px, peso 600, `foreground` sobre `muted`,
-   pill, padding 8×2 px) + pill del score (`muted`, `corner-lg`, padding 14×10 px,
-   `elevation.md`). Cifras `typography.score`; dígito líder `primary` (`#CAFF35`);
-   resto y «–» `foreground`. No pintar el 6–0 todo lima ni todo blanco.
-3. **Actuación:** `MatchAppearanceStrip` a ancho completo (`container-type: inline-size`
-   solo en este wrapper, no en el stack). Desde 32 rem: pill `surface`, `corner-full`,
-   padding 16×10 px, `elevation.sm`. Gap interno 10–12 px. MVP: `Badge` `warning` /
-   `emphasis` (estrella + nombre, peso 500). Goles y asistencias: `caption` muted +
-   cifra `foreground` tabular. Rating: badge lima/estado con estrella y cifra peso 500.
-   Sin aparición: caption «No jugaste», sin franja.
+1. **Resultado y hora.** Usar `caption` para la modalidad y la hora tabular.
+   Victoria, empate y derrota llevan texto e icono. La cápsula usa
+   verde, ámbar o rojo según el resultado del club seleccionado.
+2. **Marcador.** El historial y el detalle de EA comparten `ProviderMatchScore`.
+   Usar 16 px en filas compactas de competición y 20 px en las tarjetas del historial.
+   Anunciar «Finalizado» a lectores de pantalla. En el detalle, mostrar el estado a la
+   derecha y los nombres bajo los escudos. Las cifras usan `Score` con `elevation.md`
+   y se ajustan de 20 a 30 px según el espacio. Mantener visibles las expulsiones.
+3. **Actuación.** `MatchAppearanceStrip` reúne goles, asistencias, amarillas y rating.
+   Cuando falte espacio, conservar las etiquetas de las cifras para lectores de pantalla.
+   Destacar el MVP en ámbar e incluir el nombre si es otro jugador. Conservar las
+   distinciones por goles. Si el jugador no participó, mostrar «No jugaste» en su lugar.
 
 #### Estados de Inicio {#vacio-centrado-de-inicio}
 
-Sin cuenta ni club, orientar al jugador para empezar. Con cuenta y sin club, ofrecer
-la selección de club. Sin partidos de EA, ofrecer actualizar o revisar la vinculación.
+**Sin club**. «Salida al estadio» saluda al jugador sobre la foto del estadio.
+Usar el título de panel de 20 px, títulos de tarjeta de 18 px y texto de apoyo
+de 14 px en todos los anchos. El ajuste de la imagen conserva la legibilidad.
+«Buscar mi club» abre el diálogo para añadir un club de EA. Si falta el identificador,
+ofrecer «Registrar identificador» en Datos de juego. Omitir el club es una elección
+válida. Reservar el aviso de error y «Buscar de nuevo» para una asociación fallida.
+Los accesos ilustrados llevan a Explorar o Mis competiciones y a Invitaciones. Si ya
+hay una invitación destacada y cuenta vinculada, usar el segundo acceso para Datos de
+juego. Apilarlos por debajo de 48 rem de contenedor.
+
+**Con club**. Sin partidos de EA, ofrecer actualizar o revisar la vinculación.
 Sin próximo partido, enlazar a los partidos de la única competición accesible o al
 listado si hay varias. Sin competiciones, ofrecer explorar y conservar el acceso
 a «Mis competiciones» sin contador. Usar esqueletos por bloque y reintento local.
 Conservar los datos disponibles durante una actualización recuperable.
 
+### Mis competiciones del jugador
+
+En `/player/competitions` cada tarjeta representa una competición en la que el jugador
+pertenece a una plantilla. La tarjeta completa abre Partidos. Muestra equipo y rol, además
+de la portada, estado y formato cuando estén disponibles. Si falla la imagen, usar el trofeo
+genérico. Si falla una consulta complementaria, conservar las tarjetas y ofrecer reintento.
+
+- Con varias competiciones, colocar el próximo partido encima de la vitrina solo si pertenece
+  a una de las competiciones visibles. La hora incluye la zona de la competición.
+- Usar una columna en móvil, dos desde 44 rem de contenido y tres desde 84 rem.
+  Filtrar por estado y, si hay varios equipos, por equipo. Desde cuatro competiciones,
+  ofrecer búsqueda por nombre de torneo o equipo sin distinguir tildes ni mayúsculas.
+  Mantener `q`, `team` y `tab` en la URL. Un resultado vacío conserva los controles.
+- Con una competición, destacar la ficha sin filtros y colocar el partido debajo.
+  Sin competiciones, priorizar Explorar y ofrecer Invitaciones. Cambiar club solo aparece
+  si el jugador tiene más de un club asociado.
+
+### Explorar competiciones
+
+En `/player/competitions/explore` la vitrina conserva las columnas de Mis competiciones.
+Mantener el buscador y el orden visibles, con pestañas desplazables por estado. Agrupar
+formato, plataforma y región en «Filtros». Al aplicar, conservar el resto de la búsqueda y
+mostrar los filtros activos. Cerrar sin aplicar descarta los cambios. Limpiar la búsqueda
+y los filtros conserva el orden.
+
+- Separar el estado del nombre y permitir que el nombre ocupe varias líneas. Mostrar
+  la portada o el trofeo genérico, la organización, el formato, la plataforma y la región.
+  Incluir las fechas disponibles y los equipos aprobados. La barra de ocupación solo
+  aparece cuando hay un máximo.
+- «Ver competición» abre el detalle para jugadores. Compartir copia ese enlace sin filtros.
+  Distinguir «Tu equipo participa» del enlace de gestión y conservar el control de acceso
+  del destino. La tarjeta tiene varias acciones independientes.
+
 ### Detalle de competición del jugador
 
 En `/player/competitions/$competitionId`, las migas vuelven a Competiciones o Explorar.
-Desde 56 rem de contenedor, la columna principal ocupa dos tercios y el panel de acciones
-permanece visible al desplazarse. En móvil, colocar ese panel justo después de la portada.
+La portada de estadio ocupa todo el ancho. La franja de fechas, zona horaria y equipos
+inscritos cierra la portada. Debajo, colocar las acciones del jugador, el reglamento
+disponible y la copia del enlace para jugadores. Desde 56 rem de contenedor, alinear la
+acción principal a la derecha de su explicación. En móvil, apilarlas en ese orden.
 
-- La portada combina la imagen existente, el estado, el nombre, la organización y las
-  etiquetas de formato, plataforma y región. Si falla la imagen, mantener la
-  superficie grafito. Usar el logo de la organización asociada o su monograma.
+- La fotografía del estadio se oscurece detrás del trofeo o la portada del torneo,
+  el estado, el nombre, la organización y las etiquetas de formato, plataforma y región.
+  Si falla la fotografía, mantener la superficie grafito. Usar el logo de la organización asociada o su monograma.
   El detalle de Explorar aporta el logo y el slug incluso sin membresía. Si una respuesta
   antigua los omite, solo usar la membresía de esa misma organización. La identidad
   visual y el acceso al portal no conceden permisos de gestión ni participación.
 - Mostrar los equipos aprobados. La barra solo aparece si existe un cupo máximo.
-  Mostrar las fechas disponibles y la zona horaria. Resumir las reglas públicas por fase
+  Hasta 32 equipos, cada segmento representa una plaza. Para cupos mayores usar una
+  barra continua. Diferenciar inicio, fin, intervalo y fechas por confirmar.
+  Resumir las reglas públicas por fase
   y enlazar el reglamento cuando el portal tenga datos.
 - «Gestionar» requiere `competitions.update` en esa organización y competición.
   Una participación confirmada o solicitud aprobada lleva a los partidos de esa competición.
@@ -673,14 +932,197 @@ permanece visible al desplazarse. En móvil, colocar ese panel justo después de
   Una competición no listada conserva la navegación al portal, sin acción de copia pública.
   Ningún enlace copiado incluye precarga, invitación, parámetros ni fragmentos.
 
+### Enfrentamientos de la organización
+
+- Abrir la primera jornada y priorizar las jornadas y los cruces con resultado pendiente.
+  Permitir el orden cronológico en ambos sentidos y desplegar varias jornadas a la vez.
+- Los indicadores Todos, Pendientes, Oficiales y Programados filtran por estado. Calcular
+  sus cifras y la proporción de resultados oficiales con los filtros de jornada y equipo,
+  antes de aplicar el estado. En móvil, distribuir los indicadores en dos columnas.
+- Incluir fase cuando se repitan jornadas y mostrar la fecha en cada fila si la jornada
+  abarca varios días. Indicar la zona horaria y el formato común al pie. Si el formato
+  varía, mostrarlo en cada cruce. Presentar solo marcadores oficiales disponibles.
+- La fila abre el detalle. Su menú independiente permite consultar la ficha, ver la
+  jornada completa o filtrar por cualquiera de los dos equipos. Conservar el orden, los
+  filtros y las jornadas desplegadas al volver.
+
+### Detalle del enfrentamiento de la organización
+
+- Centrar la hora de inicio o el marcador oficial entre los escudos sobre la cancha.
+  Agrupar fecha, zona horaria y formato al pie. Bajo la cabecera, explicar el siguiente
+  paso o el efecto del resultado en la clasificación.
+- Reunir el caso actual y el historial en Expediente. Situar las propuestas y acciones
+  a la izquierda y la cronología a la derecha. En móvil, colocar el historial debajo.
+  Mantener Partidos EA, Horario y Resumen en la misma navegación, según los permisos.
+- Desplegar la evidencia de cada partido y de cada decisión en su propia fila. Mostrar
+  el global solo en series acumuladas y distinguir el propuesto del oficial. Conservar
+  los controles de decisión en el caso actual y el historial como consulta.
+
+### Clasificación de la organización
+
+- La cabecera reúne el estado oficial, los equipos y los resultados computados. Mostrar
+  el primero de la tabla con sus puntos y su ventaja. En caso de empate, comparar solo
+  el primer criterio que separe a los dos primeros según la fórmula publicada. Omitir
+  el líder general en grupos. Respetar el orden y las posiciones que devuelve la API.
+- Usar filas compactas con escudo, forma reciente y puntos. Desplegar los datos del
+  equipo en la misma tabla. En móvil, priorizar nombre, PJ, DG, puntos y Buchholz
+  cuando corresponda. Ofrecer la matriz completa mediante «Ver todas las columnas».
+- Mantener visibles las deducciones, los descansos, las retiradas y el corte de cada
+  grupo o fase. Al pie, incluir los criterios de desempate, la fecha de actualización
+  y una franja de dos estadísticas con el mejor ataque y la mejor defensa.
+
+### Estadísticas de equipos de la competición
+
+- En el menú del organizador, colocar «Estadísticas de equipos» entre «Rankings» y
+  «Rendimiento de equipos». Mantener los tres destinos separados. Mostrar el acceso
+  a las estadísticas de equipos solo con `statistics.read`.
+
+- Indicar el origen oficial, el número de equipos y la fecha de actualización junto al
+  título. La unidad elegida rige la franja de líderes, la tabla y el cara a cara.
+  PJ y minutos conservan sus totales y el rating siempre es un promedio.
+- Agrupar la tabla compacta por ataque, pases, defensa, disciplina y premios. Mostrar
+  una barra proporcional en la columna ordenada y desplegar la ficha completa desde el
+  nombre del equipo. En móvil, llevar PJ y minutos debajo del nombre.
+- Con dos o más equipos, ofrecer «Cara a cara» con selectores intercambiables, barras
+  sobre la misma escala por métrica y opción de ver todas las cifras. Conservar unidad,
+  categoría y orden al volver. Distinguir el cero, el dato parcial (*) y la ausencia (—).
+
+### Estadísticas del jugador en una competición
+
+- En el espacio personal, abrir «Estadísticas» desde la cabecera de «Partidos».
+  Las migas permiten regresar al calendario del torneo o a «Competiciones».
+  «Mis estadísticas» del menú personal conserva el perfil de EA.
+- Indicar la muestra de resultados oficiales y los minutos si están completos.
+  Reunir rating, goles, asistencias y premios MVP en una franja. Alternar entre
+  totales, por partido y por 90 minutos. El rating conserva el promedio por partido.
+- Abrir «Ataque» de inicio. Permitir abrir y cerrar Ataque, Pases, Defensa y
+  Disciplina por separado para comparar categorías. Al cambiar de unidad,
+  conservar las secciones abiertas y actualizar también los resúmenes plegados.
+- Calcular la conversión de tiros, la precisión de pase y las entradas ganadas
+  con los totales de la misma muestra. Acompañar cada porcentaje con los aciertos
+  y los intentos. Con cero intentos, datos ausentes o parciales, explicar el motivo
+  y omitir el porcentaje. Reservar 0 % para intentos sin aciertos.
+
+### Partidos de la competición
+
+Las rutas de jugador `/player/competitions/$competitionId/matches` y
+`/orgs/$orgId/competitions/$competitionId/matches` comparten calendario. Mantener
+«Enfrentamientos» de administración agrupado por jornadas. En Partidos, las migas
+vuelven a Competiciones y al detalle. Mostrar la zona horaria del torneo.
+
+- Aplicar estado, jornada y equipo a los cruces autorizados antes de destacar el
+  programado con el inicio futuro más cercano. Recalcular al llegar la hora. Si no hay
+  ninguno, mostrar directamente el calendario. Conservar el estado que informa la API.
+- Cada cruce aparece una sola vez. Los filtros cuentan el conjunto completo y el
+  calendario cuenta las filas restantes. Omitir la sección si solo queda el destacado.
+- Usar la [superficie de partido](#superficie-de-partido) con escudos de iniciales
+  cuando solo se conocen los nombres. Mostrar jornada, fase si corresponde, fecha,
+  equipos y hora o resultado oficial. Diferenciar resultados pendientes, administrativos,
+  globales y partidos independientes. La fila completa abre el enfrentamiento.
+- Conservar el origen y los filtros al regresar. El enlace «Ver partido» del destacado
+  comparte el mismo destino y nombre accesible que una fila.
+
+### Mi equipo
+
+Las rutas `/player/competitions/$competitionId/team` y
+`/orgs/$orgId/competitions/$competitionId/team` comparten la vista. La pantalla de
+gestión «Plantilla» conserva su propia cabecera.
+
+- La portada muestra el escudo de iniciales, equipo, competición y estado de la
+  plantilla sobre la foto de estadio. Debajo se agrupan plazas, rol propio y club EA.
+  Segmentar la barra por plaza hasta 32 plazas y usar una barra continua para más.
+- Combinar el buscador por nombre con Todos, Capitanes o Jugadores. Capitanes incluye
+  a los subcapitanes. Conservar los totales del equipo y la sección de sanciones al
+  filtrar. «Limpiar filtros» restablece ambas opciones y devuelve el foco al buscador.
+- Identificar la fila propia con «Tú». En móvil, colocar la plataforma bajo el nombre.
+  Mostrar las acciones según los permisos efectivos. Si la plantilla está cerrada
+  o llena, ofrecer «Invitaciones» a quien pueda gestionarlas.
+
+### Plantilla
+
+En las rutas de gestión `/player/competitions/$competitionId/team/roster` y
+`/orgs/$orgId/competitions/$competitionId/team/roster`, usar el resumen compacto de
+Invitaciones del equipo. Incluir el club EA y permitir editarlo según los permisos.
+
+- Alinear «Cerrar plantilla» con «Invitar jugador» en la cabecera. Usar borde para
+  cerrar o abrir y reservar la lima para invitar. En móvil, mantener el grupo bajo
+  el título. Confirmar el cambio de estado y mostrar «Invitaciones» si la plantilla
+  está completa o cerrada.
+- Compartir los filtros de Mi equipo y añadir las cantidades por rol. Ordenar por
+  fecha de alta, con los primeros integrantes arriba. En escritorio, «Alta» invierte
+  el orden. En móvil, priorizar nombre, plataforma y rol.
+- Al transferir la capitanía, indicar quién pasa a jugador antes de confirmar.
+  Conservar las sanciones del equipo debajo de la tabla.
+
+### Invitaciones del equipo
+
+En `/player/competitions/$competitionId/team/invitations` y
+`/orgs/$orgId/competitions/$competitionId/team/invitations`, el resumen compacto
+identifica al equipo y la competición. Comparte el indicador de plazas de Mi equipo.
+El estado de la plantilla y el cupo se muestran por separado.
+
+- Mostrar tres opciones de selección única en una fila, apiladas en móvil. «Por ID de
+  juego» exige el identificador registrado del destinatario. «Enlace individual» es
+  la selección inicial y admite un solo uso. «Enlace de grupo» admite varios usos
+  y siempre asigna el rol de jugador.
+- Solo quien puede gestionar roles elige otro rol en las dos modalidades de un uso.
+  Al cambiar de modalidad, volver al rol de jugador y mantener los mensajes separados.
+- Mostrar la vigencia y una sola acción principal. Al crear la invitación, ofrecer
+  «Copiar enlace» y «Nueva invitación». El enlace solo está disponible en esta vista
+  hasta salir, recargar o iniciar otra invitación.
+- Con la plantilla cerrada o llena, explicar el impedimento en lugar del formulario.
+  Enlazar a Plantilla si la persona puede gestionarla. Respetar las restricciones de
+  la inscripción y las de acceso al equipo.
+
 ### Mis estadísticas
 
 Referencia: `player-profile/player-statistics-page.tsx` y sus stories.
-Orden de lectura: PageHeader → identidad del jugador/club y filtro de periodo → muestra EA y enlace a partidos → cuatro stats
-([composición perfil](#composicion-stat-perfil), no la isla lima de Inicio)
-→ aviso de datos parciales cuando aplique → evolución y forma → atributos.
-Evolución tiene más ancho que forma (1.9:1 en escritorio); en estrecho se apilan. Atributos
-forman otra sección, no un grid de KPIs duplicados. La consulta conserva el periodo elegido.
+La cabecera reúne el título, la ventana de EA, el filtro de periodo y «Ver estos partidos».
+Por debajo de 24 rem disponibles, el título conserva sus 24 px y ocupa una fila completa.
+El periodo y el enlace quedan debajo del texto de apoyo. Durante la carga, el indicador
+compacto mantiene la etiqueta accesible y deja espacio al filtro.
+Debajo va la franja de identidad y cuatro indicadores de la
+[composición perfil](#composicion-stat-perfil), seguida del aviso de datos parciales cuando corresponda.
+
+- **Rating por partido** comparte fila con **Últimos 5 partidos** en proporción 1.9:1
+  desde 50 rem disponibles. En espacios más estrechos se oculta la lista si hay gráfico.
+  Las barras van en orden cronológico con escala de 0 a 10, valor, fecha y letra del
+  resultado. Una línea discontinua marca la media del periodo cuando el resumen ofrece
+  un rating completo. Un guion identifica un rating ausente y el cero conserva su valor.
+  El gráfico abre por el extremo más reciente y admite desplazamiento horizontal.
+  La lista va del partido más reciente al más antiguo. La selección en lima sincroniza
+  la barra, la fila y el detalle con fecha, hora, resultado y rating. Se puede elegir un
+  partido con los botones anterior y siguiente, al tocar una barra o fila y con las
+  flechas, Inicio y Fin sobre el gráfico.
+- **Atributos** reúne radar, barras de 0 a 100 y desglose en una sección. Empieza en
+  Ataque si está disponible. Tocar un vértice, una etiqueta o una barra actualiza la
+  selección y el detalle. Las barras admiten teclado con flechas, Inicio y Fin.
+  El punto fuerte se destaca por separado. Con menos de tres categorías se mantienen
+  los valores y el detalle sin trazar el radar.
+- **Comparación de equipos** en el resumen del partido personal enfrenta al club
+  seleccionado en lima y al rival en azul. El marcador, los escudos y las cifras
+  identifican los lados. Las cantidades comparten una escala por fila y los porcentajes
+  usan la escala de 0 a 100. «Ataque», «Pase» y «Defensa» filtran las filas en la
+  propia tarjeta. «Todo» muestra las ocho métricas y es la opción inicial.
+
+- **Player Plus** ocupa una sola sección al final de Mis estadísticas. El acceso desde
+  precios o Plan y uso (`?plus=manage`) la coloca al principio y conserva esa ubicación
+  al cambiar de periodo. Sin acceso, la portada de estadio presenta la comparativa,
+  el precio de USD 3 al mes sin prueba o la activación voluntaria del beneficio incluido.
+  La contratación requiere confirmación explícita. Gestión, pagos y comprobantes se
+  abren en un diálogo, presentado como panel inferior en móvil.
+- La suscripción muestra el precio mensual junto al título. En Player Plus y en Plan y uso,
+  «País de facturación» usa un selector con búsqueda por nombre en el idioma de la interfaz.
+  Escribir solo filtra. Elegir otro país actualiza la pasarela y borra la aceptación anterior.
+  Si el país no admite pagos en línea, mantener el selector disponible.
+- Con acceso, comparar los 5 partidos anteriores con los últimos 5 mediante barras
+  emparejadas para rating, goles, asistencias y precisión de pase. Elegir una fila
+  muestra su detalle y volver a elegirla lo cierra. Las diferencias de precisión se
+  muestran en puntos porcentuales. Un valor desconocido se representa con una raya.
+  El campo sitúa la valoración media por posición y la lista incluye el número de
+  partidos. Las posiciones desconocidas aparecen solo en la lista. Con menos de 10
+  apariciones, ofrecer el filtro de fechas y el progreso si EA confirma la muestra.
+  Si EA devuelve datos parciales, mostrar el aviso sin inferir el progreso.
 
 La implementación actual consume `PlayerGameProfileDto` mediante `useMyGameProfileQuery`:
 es rendimiento personal de partidos EA. No etiquetar esas observaciones como estadísticas
@@ -700,31 +1142,31 @@ también puede llevar a partidos del club. La ventana disponible contiene hasta 
 
 Estados: cargando perfil, error con reintento, falta de club, falta de cuenta de juego,
 muestra vacía, datos parciales y perfil listo. El filtro sigue accesible durante estos estados.
-Los gráficos tienen contexto temporal, muestra y alternativa textual/tabular; tooltips accesibles
-por foco además de puntero. Desconocido no equivale a cero ni a una posición en el radar.
+Los gráficos tienen contexto temporal, muestra y alternativa textual. El detalle se consulta
+con teclado, puntero o toque. Un rating desconocido se identifica con un guion y «Sin datos».
 
 ### Mis partidos
 
 Referencia: `player-matches-page.tsx`, `player-matches-list.tsx` y `player-match-row.tsx`.
-PageHeader → contexto/filtros → resumen existente (legado) → listado agrupado y ordenado.
-La fila, no una tesela `Stat`, es la unidad de navegación. Cada fila es una card `flat`
-(`corner-xl`, borde 1 px, `surface`) con [superficie de partido](#superficie-de-partido)
-(foto + watermarks) y cuerpo min-height 208 px, padding 16 px (24 px desde contenedor
-32 rem). Mostrar ambos escudos de **identidad** (color) y nombres, marcador centrado,
-fecha, tipo, resultado desde el club seleccionado y participación personal.
+La cabecera enlaza a Mis estadísticas e indica la ventana de hasta 50 partidos de EA.
+Mostrar diez partidos por tanda. Calcular el resumen con toda la selección y conservar las
+tandas visibles al volver del detalle. Cambiar el club, periodo, vista u orden reinicia la lista.
+Debajo van el periodo, los filtros, el recuento de partidos, el orden y el
+[resumen de perfil compacto](#composicion-stat-perfil). Agrupar el historial por día.
 
-El score vive en pill `muted` + `elevation.md`; el dígito líder es lima, el resto
-`foreground`. «Finalizado» es chip `muted`, no texto suelto blanco. W/D/L se reconocen
-por texto/forma e icono (verde/ámbar/rojo), no tiñendo la fila ni el fondo. Un
-reconocimiento (MVP) usa `warning` / `emphasis`; el acento lima identifica interacción
-y el dígito líder, no la fila entera.
+Cada partido tiene un enlace que cubre toda la [superficie de partido](#superficie-de-partido),
+con foco visible y nombre accesible que incluye ambos equipos y el marcador.
+Desde 44 rem, alinear modalidad y hora a la izquierda, equipos y marcador al centro
+y resultado y distinciones a la derecha. En anchos menores, colocar el duelo debajo
+de la cabecera, con los nombres en hasta dos líneas bajo los escudos. Una línea fina
+separa la actuación personal del resultado del club. «Ver partido» cierra la franja
+a la derecha y se reduce a una flecha cuando el contenedor mide menos de 24 rem.
 
 Aplicar primero el periodo válido y después la modalidad (Todos, Liga, Playoff o Amistosos).
 El resumen, la agrupación y el orden usan esa selección. Mostrar el total del club y cuántos
 jugó la persona. «Quitar fechas» conserva club, modalidad y orden. «Mis estadísticas» recupera
 el mismo periodo. Ignorar fechas incompletas, imposibles o invertidas y clubes sin asociación.
-«No jugaste»
-conserva la fila del club y oculta la franja de actuación. La versión estrecha conserva
+«No jugaste» conserva la fila del club y oculta la franja de actuación. La versión estrecha conserva
 ambos equipos, score y acción sin scroll de página. Al volver del detalle, preservar
 vista, orden, filtros y posición. No llamar aprobado a un partido solo porque proviene
 de EA. El resumen de [Inicio del jugador](#inicio-del-jugador) conserva la misma
@@ -733,13 +1175,23 @@ distinción entre el marcador del club y la actuación personal.
 ### Detalle del partido personal
 
 Referencia: `provider-match-detail-page.tsx` y componentes `provider-match-detail-*`.
-Breadcrumb Mis partidos → clubes; h1 accesible; fila de marcador compartida sin enlace
-redundante ni franja personal; Tabs pills: Resumen, Jugadores y Datos del partido.
+La ruta de navegación permite volver a Mis partidos con los filtros y la posición de la lista.
+El marcador compacto reúne el resultado, la modalidad, la fecha y la hora con los dos escudos
+y el estado del partido. Debajo, las pestañas Resumen, Jugadores y Datos del partido usan
+el mismo control segmentado que el historial, con la selección en lima.
 
-- **Resumen:** rendimiento personal (si existe aparición) y comparación de equipos, en dos
-  columnas cuando el contenedor lo permite, apilados en estrecho; destacados debajo.
-  Cada panel usa SectionTitle y separa métricas, unidades y ayudas. Sin aparición, no inventar
-  una fila ni un panel de rendimiento; el marcador comunica «No jugaste».
+- **Resumen.** Si jugaste, una franja muestra tu identidad, posición, minutos y MVP cuando
+  corresponda, junto con el rating, los goles, las asistencias y los tiros. En móvil, las
+  cuatro cifras van debajo de la identidad. En anchos mínimos se distribuyen en dos filas.
+- **Comparación.** Mostrar el club seleccionado primero. Los recuentos comparten la escala
+  del mayor valor de cada par. La precisión de pase usa una escala del 0 al 100 %.
+  A partir de 48 rem, colocar a la derecha el desglose personal de pases, entradas y
+  tarjetas seguido de los destacados. En pantallas estrechas, apilar en ese orden.
+- **Destacados.** Cada fila identifica la distinción, al jugador y su cifra principal.
+  Los datos secundarios se pueden desplegar con el teclado o al pulsar la fila.
+- **Sin participación.** Mostrar «No jugaste» en el marcador y conservar la comparación
+  y los destacados. Omitir la franja y el desglose personal. Los datos desconocidos
+  se distinguen de un cero y las precisiones sin intentos se muestran sin barra.
 - **Jugadores:** una plantilla por club; club seleccionado primero, rival después; rating
   descendente con valores desconocidos al final. Identidad, rol, rating y métricas legibles.
 - **Datos del partido:** metadata como pares término/valor, sin convertirla en KPIs.
@@ -752,6 +1204,17 @@ redundante ni franja personal; Tabs pills: Resumen, Jugadores y Datos del partid
 Texto a la izquierda; cifras y su encabezado alineados a la derecha, o score centrado cuando
 la comparación deportiva lo exige. Todas las filas equivalentes comparten columnas, baselines,
 unidades y precisión. Los nombres pueden envolver; no cortar datos decisivos para encajar.
+
+En las tablas de competición, usar cabeceras transparentes en mayúsculas, cifras tabulares y
+divisores finos. En escritorio, una fila sencilla mide 36–40 px y una segunda línea puede
+aumentar su altura. Los controles táctiles conservan al menos 44 px. En Clasificación agrupar
+visualmente G · E · P y GF : GC, manteniendo un encabezado semántico por cifra. Resaltar la
+posición del líder en lima y conservar las marcas de clasificación y desempate.
+
+Al desplegar una fila, el resumen y sus datos comparten superficie. El control indica
+`aria-expanded` y señala el detalle visible mediante `aria-controls`. En Sanciones, la flecha
+despliega el motivo y el efecto o la revocación. El resto de la fila abre el panel completo.
+Las acciones de gestión conservan los permisos y confirmaciones de cada pantalla.
 
 La tabla ocupa el ancho necesario: mover una explicación arriba antes que comprimir columnas.
 En touch priorizar identidad y cifras esenciales; scroll local solo cuando se necesita la matriz
@@ -877,7 +1340,7 @@ Debe demostrar en pocos scrolls: Futrob opera competiciones EA SPORTS FC Clubs, 
    al registro con el destino de onboarding correspondiente. Mostrar carga, error, límite temporal,
    vacío y recuperación de filtros según corresponda. Mantener la alternativa para organizadores.
 6. Precios (`#precios`). Usar `PricingPlanGrid` con el mismo catálogo público que `/pricing`
-   o el aviso de planes no disponibles.
+   o el aviso de planes no disponibles. Debajo va el bloque personal de Player Plus.
 7. Preguntas frecuentes (`#preguntas`). Usar `details` nativos y respuestas verificables.
 8. Cierre con «Tu competición, / oficial.», «Crear competición», «Ver precios» y el trofeo de la
    campaña, de carga diferida. Pie con anclas, precios, documentos legales y aviso de independencia de EA.
@@ -904,6 +1367,12 @@ debajo; luego una banda con lo que ningún plan limita.
 - Todas las cards listan las mismas filas en el mismo orden, con cada formato en su propia fila. Lo no
   incluido sigue visible, con icono muted y nombre accesible «No incluido»; nunca solo color.
 - Una sola card destacada: borde `primary`, `surface-raised`, badge y el único CTA `default`. Las demás, `outline`.
+- En `#precios` y `/pricing`, `PricingPlayerPlus` ocupa todo el ancho debajo de los planes de
+  organización, incluso si falla el catálogo. «Para jugadores» identifica el plan
+  personal. Mostrar USD 3/mes y el
+  beneficio del creador que sigue organizando en Pro o Liga. «Obtener Player Plus»
+  (`outline`) pasa por el registro y la revisión del perfil si hacen falta y abre
+  `/player/statistics?plus=manage`. En móvil se apilan título, descripción y acción.
 
 ### Shell autenticado
 
@@ -920,30 +1389,58 @@ Configuración y la preferencia se guarda en la cuenta. Scroll independiente del
 
 **Navegación (predeterminado).** No muestra pendientes:
 
-1. **Header sticky:** selector de contexto sin borde + colapsar a su derecha.
-2. **Content (scroll):** navegación General (Inicio, Competiciones, …).
-3. **Footer sticky:** menú de cuenta (avatar + nombre abreviado), que abre hacia arriba.
+1. **Header sticky:** selector de contexto sin borde, con el tipo de espacio sobre el nombre y un detalle de cancha al fondo. El control para contraer queda a la derecha.
+   - El selector abierto ocupa la esquina superior del sidebar en escritorio y se presenta como panel inferior sobre la navegación atenuada en móvil. La cabecera identifica el espacio activo y el rol. No repetirlo en la lista. Agrupar los demás destinos en Clubes EA, Competiciones y Organizaciones con el rol visible y omitir los grupos vacíos.
+   - A partir de seis espacios disponibles, incluido el activo, mostrar búsqueda local por nombre sin distinguir mayúsculas ni tildes. Excluir las acciones del recuento. Al volver de «Añadir o crear», conservar la consulta. Al cerrar, limpiarla. Si la cuenta aún no tiene espacios, ofrecer directamente añadir un club o crear una competición u organización.
+   - «Añadir club» usa un diálogo centrado en escritorio y un panel inferior en móvil. Mostrar la plataforma junto al buscador y hasta tres tarjetas con escudo, nombre e ID. Si falla la imagen, usar las iniciales. Al elegir, mostrar el club en la cabecera de cancha y habilitar la confirmación en el pie. Permitir cambiar de tarjeta sin repetir la búsqueda. Editar el nombre o cambiar de plataforma limpia la selección.
+2. **Content (scroll):** enlaces agrupados después de aplicar permisos. El espacio personal distingue General, Mi juego y Comunidad. En la organización se separan General y Administración. En la competición aparecen Competición, Equipo o Administración según el acceso. Se omiten los grupos vacíos.
+3. **Footer sticky:** menú de cuenta con avatar, nombre abreviado y «Mi cuenta». Abre hacia arriba.
 
 **Con pendientes:**
 
 1. **Header sticky:** fila de cuenta (avatar + nombre abreviado + colapsar) y selector de contexto.
-2. **Content (scroll):** pendientes del espacio activo: filas abiertas que requieren acción de la proyección de actividad (`QueueTaskItem`). Un operador de la organización ve las de la organización (disputas); el resto ve las suyas y las de los equipos que capitanea (confirmaciones, invitaciones dirigidas). Vacío «Nada por ahora».
-3. **Footer sticky:** navegación General (Inicio, Competiciones, …).
+2. **Content (scroll):** pendientes del espacio activo: filas abiertas que requieren acción de la proyección de actividad (`QueueTaskItem`). Un operador de la organización ve las de la organización (disputas); el resto ve las suyas y las de los equipos que capitanea (confirmaciones, invitaciones dirigidas). El encabezado muestra el número de pendientes cuando hay tareas y añade «+» si hay otra página. En vacío muestra «Nada por ahora».
+3. **Footer sticky:** los mismos enlaces en una lista sin títulos de grupo, con desplazamiento propio si falta altura.
 
-Desktop admite colapso a **icon rail** (focus mode); el control de colapso vive en el header de la sidebar. La web responsive usa Sheet con las mismas regiones del diseño elegido, sobre la misma superficie
-que la sidebar de escritorio. El selector de contexto encabeza el Sheet junto a cerrar; su título
-solo existe para lectores de pantalla. Seguir un enlace de navegación cierra el Sheet.
+En escritorio la barra se contrae a 56 px con iconos centrados, nombres accesibles y control para volver a expandir. Se ocultan los títulos y el dibujo de la cancha.
 
-Las listas de navegación del sidebar separan sus ítems con un gap de 8 px.
+**Navegación web móvil.** Por debajo de `md`, la barra inferior muestra hasta cuatro enlaces del espacio y «Más». Usar iconos de 22 px, etiquetas de 12 px, áreas táctiles de al menos 44 × 44 px y fondo grafito con área segura. El destino actual usa texto e icono lima con fondo lima tenue detrás del icono. Si está en «Más», resaltar ese botón y el destino dentro del panel.
+
+- Jugador tiene Inicio, Partidos, Estadísticas y Torneos. Organización tiene Inicio, Torneos, Equipos y Actividad.
+- En competición, el organizador tiene Resumen, Calendario, Tabla y Cruces. El jugador tiene Resumen, Partidos, Estadísticas y Mi equipo. Usar solo enlaces permitidos del registro activo.
+- «Más» abre un panel inferior con los accesos restantes en tres columnas, cambiar de espacio, buscar y el menú de cuenta al pie. Un punto lima indica tareas pendientes del espacio. Mostrar la primera tarea con «Ver más» o la lista completa si se eligió «Con pendientes». Seguir un enlace o una tarea cierra el panel.
+
+Las listas separan sus ítems con un gap de 8 px. Las filas miden al menos 36 px en escritorio y 44 px en pantallas táctiles o en el panel móvil. El destino actual lleva `aria-current="page"`, icono y texto lima sobre un fondo lima tenue. En la barra contraída se conserva el icono lima sobre fondo grafito. El foco de teclado se distingue de la selección.
 
 La app nativa usa Expo Router con tabs para los destinos frecuentes y Stack/overlays nativos para detalle y operaciones. **Más** agrupa destinos secundarios. El selector de contexto permanece siempre accesible desde el header; cambiar de tab no cambia por sí solo el espacio, club, organización o competición activos.
 
-El command bar muestra la identidad del jugador (identificador de juego y club seleccionado) y acciones contextuales (solo controles operativos; una función pendiente se omite o se explica deshabilitada).
+La barra superior mide 56 px y comparte el fondo grafito del sidebar. La ficha de juego muestra el identificador de EA en 14 px y el club seleccionado en 12 px. Si solo hay un dato, ocupa la primera línea. Con el sidebar expandido aparece la marca de EA sobre un fondo lima tenue. Con la barra lateral contraída o en móvil, el escudo del club sustituye a la marca de EA. Si falta la imagen se usan las iniciales y, si no hay club, se conserva la marca de EA. En una organización o competición se muestran el icono del espacio, su nombre y el rol disponible.
+
+El buscador de escritorio muestra «Buscar o ir a…» y el atajo de teclado. Cuando queda poco espacio usa «Buscar…». En móvil la ficha abre el selector de espacios. La lupa y la cuenta quedan a la derecha con áreas de 44 × 44 px. Se conservan las acciones contextuales según la ruta y los permisos.
+
+#### Conexión en la web autenticada
+
+`ConnectionScope` muestra un único aviso al inicio del contenido. `InlineConnection` permite
+colocarlo debajo de la cabecera, junto a los datos afectados. `PageScaffold` ya incluye ese espacio.
+Mantener el formulario, los filtros y los datos que la persona aún tiene permiso para consultar.
+
+- **Sin conexión.** Usar ámbar cuando el navegador detecta la desconexión. En Clasificación y
+  Actividad indicar la fecha y hora de la última consulta correcta si están disponibles. Esta hora
+  es distinta de la fecha de cálculo de la tabla. En la primera lectura en pausa evitar una
+  animación de carga indefinida y no afirmar que faltan resultados.
+- **Reconectando.** Al volver la red o pulsar «Reintentar», comprobar el acceso a la web con
+  `meta.ping`. Mostrar el indicador azul sin giro si se prefiere movimiento reducido.
+- **Conexión restablecida.** Mostrar la confirmación en lima durante un máximo de tres segundos,
+  solo tras una respuesta válida. Cada consulta confirma su propia actualización. Si vuelve a
+  fallar una lectura, conservar el aviso específico y el reintento de esa consulta.
+- **Fallos por separado.** Distinguir la web inaccesible de un fallo del servicio, una denegación
+  de acceso y los problemas de sincronización con EA. La comprobación de red no reenvía formularios
+  ni modifica las políticas de reintento de las operaciones.
 
 #### Action bar inferior (única)
 
 El shell tiene **una sola** barra inferior (`ShellActionBarHost` → `ActionBar`), bajo el área de
-scroll, con `padding-bottom: calc(0.75rem + env(safe-area-inset-bottom))`. Las páginas registran sus
+scroll. Para acciones se usa `padding-bottom: calc(0.75rem + env(safe-area-inset-bottom))`. Las páginas registran sus
 acciones con `ShellActionBarPortal`; el shell aporta sus comandos contextuales. Ninguna ruta crea
 una segunda barra.
 
@@ -952,15 +1449,12 @@ una segunda barra.
   barra inferior consumen la misma lista: no se duplican controles por ruta.
 - **Desde `md`** los comandos del shell viven en el command bar superior; la barra inferior solo
   aparece cuando la página registra acciones.
-- **Por debajo de `md`** el command bar se oculta y sus comandos pasan a la barra inferior. Sin
-  acciones de página, el primer comando queda visible (botón de 44 px, no `dense`) y el resto va a
-  `⋯`. Con acciones de página (p. ej. Guardar borrador / Continuar en Setup), estas tienen
-  prioridad y **todos** los comandos del shell pasan a `⋯`.
+- **Por debajo de `md`** la barra muestra los destinos del espacio cuando no hay acciones. Si hay comandos del shell, el botón de menú a la izquierda abre todos los destinos. El primer comando queda visible con un área táctil de 44 px y el resto va a `⋯`. Cuando la página registra acciones como Guardar y Continuar, el menú pasa a la cabecera y todos los comandos del shell pasan a `⋯`.
 - **`⋯` solo con secundarias reales.** Es un botón icono de 44 × 44 px con nombre accesible «Más
   acciones» que abre un `AdaptiveDialog` (hoja inferior en móvil, diálogo desde `md`). Elegir una
   fila cierra la hoja, ejecuta el mismo handler que escritorio y devuelve el foco a `⋯`; Escape
   también lo devuelve.
-- Storybook: `Product/Shell/Action bar` cubre 360 y 390 px, teclado, retorno de foco, coexistencia
+- Storybook incluye `Product/Shell/Mobile navigation` con los tres espacios y el panel de pendientes. `Product/Shell/Action bar` cubre 360 y 390 px, teclado, retorno de foco, coexistencia
   con Setup y escritorio.
 
 #### Selector de contexto (único)
@@ -995,14 +1489,27 @@ consulta estado previo ni membresías. Después del login, la plataforma consult
 `actor_onboarding`; si está incompleto vuelve al onboarding y, solo si está completo, consulta
 membresías para resolver el destino. En onboarding puede:
 
-- crear una organización y abrir su inicio, sin exigir una competición; la cuenta de juego se ofrece como desvío opcional desde «Crea tu cuenta» junto a «Continuar»;
+- crear una organización y abrir su inicio, sin exigir una competición; la cuenta de juego se ofrece como desvío opcional desde «Añadir cuenta de juego» junto a «Continuar»;
 - aceptar una invitación a una competición y navegar directamente a ella;
 - continuar como jugador hacia `/player` sin organización.
+
+En la web, «Vestuario» abre el onboarding con «¿Cómo quieres empezar?» sobre el estadio de
+«Saque inicial». Las tres tarjetas ilustradas son botones de avance directo. «Organizar torneos»
+abre Organización, «Usar una invitación» abre Invitación y «Empezar como jugador» abre Cuenta.
+En móvil se apilan con la ilustración a la izquierda. El indicador de progreso aparece al entrar
+en el camino elegido. «Volver» permite cambiar la elección. Repetir el mismo camino conserva
+su borrador y elegir otro lo reinicia.
+
+En la web, los pasos siguientes usan «En el centro del campo». El estadio se mantiene de fondo.
+La cabecera reúne la marca, el progreso, «Volver» y el selector de idioma. En pantallas estrechas
+el progreso pasa a una segunda fila. Cuenta, Club, Invitación y Organización muestran su
+ilustración sobre el título y una columna de controles centrada. Confirmar recupera la ilustración
+del camino elegido y permite editar los datos. En móvil, la acción principal va primero.
 
 Los tres caminos aseguran un perfil personal de jugador. El identificador de EA es opcional y se
 configura en el paso **Cuenta** o posteriormente desde Datos de juego. Los recorridos son:
 
-- Organizador: Intención → Organización → Competición → Cuenta → Confirmar.
+- Organizador: Intención → Organización → Cuenta (opcional) → Confirmar.
 - Invitación: Intención → Invitación → Cuenta → Confirmar.
 - Jugador: Intención → Cuenta → Club → Confirmar.
 
@@ -1011,7 +1518,7 @@ añaden después desde el selector de contexto. Un enlace puede abrir el onboard
 elegido (`OnboardingHandoff`): `/onboarding/invitation?invitation=<código>` abre Invitación con el
 código, y `/onboarding/club?club=<id>&platform=<p>` (desde la búsqueda de la landing)
 consulta el club para la sesión y abre Confirmar en el camino Jugador con él seleccionado. Si la
-consulta falla, abre Club sin selección. Un actor que ya terminó el onboarding va a Clubes EA. Es opcional y no crea un
+consulta falla, abre Club sin selección. Un actor que ya terminó el onboarding va a Datos de juego. Es opcional y no crea un
 Team de competición, una inscripción ni una membresía de plantilla. `/onboarding/club` es la ruta
 canónica. `/onboarding/team` solo redirige para recuperar sesiones o marcadores anteriores.
 
@@ -1029,22 +1536,95 @@ membresías usa `/player` como destino posterior al acceso.
 Es el destino posterior al onboarding cuando el usuario elige continuar como jugador. No requiere
 crear una organización ni aceptar una invitación.
 
-**General (personal):** Inicio · Competiciones · Clubes EA · Invitaciones.
+**General (personal):** Inicio · Competiciones · Datos de juego · Mis partidos · Mis estadísticas · Invitaciones · Actividad.
 
 - **Inicio del jugador:** pendientes urgentes, actuación personal o próximo partido según la hora y la participación, forma reciente de EA, accesos rápidos y actividad. Ver [Inicio del jugador](#inicio-del-jugador).
-- **Actividad personal** (`/player/activity`). «Todas» es la vista inicial. «Pendientes» pide al servidor acciones abiertas antes de paginar. «Partidos» e «Invitaciones» filtran las páginas cargadas y mantienen «Cargar más» mientras haya cursor. El filtro se conserva en la URL. Agrupar por día local en Hoy, Ayer, Esta semana (desde el lunes) y Anteriores. Las filas enlazan al recurso que permite responder. Al fallar una página, conservar las filas y reintentar. Al perder acceso, ocultarlas y ofrecer volver a Inicio.
+- **Actividad personal** (`/player/activity`). «Todas» es la vista inicial. «Pendientes» pide al servidor acciones abiertas antes de paginar. «Partidos» e «Invitaciones» filtran las páginas cargadas y mantienen «Cargar más» mientras haya cursor. El filtro se conserva en la URL. Agrupar por día local en Hoy, Ayer, Esta semana (desde el lunes) y Anteriores. En la cronología «Minuto a minuto», mostrar la hora local junto al icono y el plazo solo para acciones vigentes. En móvil, poner la hora bajo el icono y el plazo bajo el asunto. Al desplegar una fila, cerrar la anterior y mostrar el contexto y el enlace al recurso si está disponible. Al fallar una página, conservar las filas y reintentar. Al perder acceso, ocultarlas y ofrecer volver a Inicio.
 - **Mis partidos:** una lista de `ProviderMatch` del `ExternalClub` seleccionado en el selector de contexto (requiere `PlayerExternalClubAssociation`; si hay varios, el primero hasta que el jugador elija otro). La vista inicial es Todos. Los enlaces antiguos con `view=recent` abren Todos. Las filas muestran el tipo de partido (liga, playoff, amistoso) y las tarjetas de la aparición cuando el jugador alineó con ese club. Si no alineó con ese club (identificador en el rival o ausente del partido), la fila permanece con el badge «No jugaste» y sin estadísticas personales; el marcador y el W/D/L siguen el club seleccionado. Un badge de hat-trick, póker o repóker aparece cuando la aparición del club seleccionado tiene 3, 4 o 5+ goles. El historial competitivo oficial se consulta mediante `GET /players/me/matches`; no confundirlo con el perfil EA de Mis estadísticas.
-- **Detalle de partido personal:** `/player/matches/:providerKey/:externalMatchId` abre desde el último partido de Inicio o una fila de Mis partidos y conserva `club`, `from`, `to`, `view`, `sort` y la posición de la lista al volver. Busca solo en la misma ventana final de 50 `ProviderMatch`: no es un registro persistido ni un acceso directo del proveedor. Un breadcrumb (Mis partidos → clubes) sustituye el enlace de volver; debajo reutiliza la misma fila de marcador de Mis partidos, sin el enlace de abrir el partido ni la franja de aparición. La fila puede aparecer desde la caché de la lista, pero el detalle consulta su recurso para obtener las plantillas completas. Debajo, pestañas tipo pills cubren Resumen (comparación de equipos, rendimiento personal y destacados), Jugadores (plantillas) y Datos del partido. Presenta primero el club seleccionado y después el rival; dentro de cada plantilla ordena por rating descendente, deja ratings desconocidos al final y muestra todas las estadísticas persistidas sin convertir `null` en cero. Si el jugador participó, el resumen muestra su rendimiento; si no participó, la fila indica «No jugaste» y no se muestra un panel personal ficticio. Una identidad inválida o ausente usa un estado `not_found`; una ventana parcial incompleta conserva el error recuperable del proveedor.
+- **Detalle de partido personal:** `/player/matches/:providerKey/:externalMatchId` abre desde el último partido de Inicio o una fila de Mis partidos y conserva `club`, `from`, `to`, `view`, `sort` y la posición de la lista al volver. Busca solo en la misma ventana final de 50 `ProviderMatch`: no es un registro persistido ni un acceso directo del proveedor. Un breadcrumb (Mis partidos → clubes) sustituye el enlace de volver; debajo reutiliza el marcador de Mis partidos en formato ampliado, sin el enlace de abrir el partido ni la franja de aparición. La fila puede aparecer desde la caché de la lista, pero el detalle consulta su recurso para obtener las plantillas completas. Debajo, pestañas tipo pills cubren Resumen (comparación de equipos, rendimiento personal y destacados), Jugadores (plantillas) y Datos del partido. Presenta primero el club seleccionado y después el rival; dentro de cada plantilla ordena por rating descendente, deja ratings desconocidos al final y muestra todas las estadísticas persistidas sin convertir `null` en cero. Si el jugador participó, el resumen muestra su rendimiento; si no participó, la fila indica «No jugaste» y no se muestra un panel personal ficticio. Una identidad inválida o ausente usa un estado `not_found`; una ventana parcial incompleta conserva el error recuperable del proveedor.
 - **Mis estadísticas:** perfil de rendimiento personal EA, según el patrón de pantalla de este documento; las proyecciones oficiales son una fuente separada.
-- **Competiciones / Clubes EA:** listados; al abrir una entidad se activa el grupo Contexto.
-- **Datos de juego:** vincular o actualizar identificador de jugador (subdestino desde Clubes EA o perfil).
-- **Invitaciones:** aceptar una invitación o crear una organización como acciones secundarias.
+- **Competiciones** usa la vitrina de Mis competiciones. Al abrir una entidad se activa el grupo Contexto.
+- **Datos de juego** (`/player/game-accounts`). La portada muestra el club activo con accesos a
+  Mis partidos y Mis estadísticas. Al elegir otra fila, el club anterior ocupa su lugar y se
+  conserva la selección del espacio personal. El identificador de EA se edita en su propia
+  tarjeta. Invitaciones abre la bandeja personal. Con un solo club se ofrece añadir otro.
+  Cada club muestra su ID, plataforma y fecha de asociación. Añadir uno confirma la acción y
+  destaca brevemente el club nuevo sin cambiar el que ya estaba activo. Los enlaces antiguos
+  a `/player/ea-clubs` redirigen aquí.
+  Con clubes y sin identificador, «Registrar identificador» solo pide plataforma e ID de EA.
+  Con identificador y sin club se ofrece buscarlo. Si faltan ambos, se puede añadir solo el
+  club o completar el registro en tres pasos.
+- **Invitaciones** (`/invitations`). Pendientes cuenta las invitaciones vigentes de equipo y de
+  competición. La invitación de equipo más próxima a vencer entre los resultados de búsqueda
+  ocupa la portada con la foto del estadio, escudo o iniciales, rol, remitente, fechas y mensaje.
+  Permitir ver el detalle y confirmar la aceptación o el rechazo. Debajo, mostrar las demás
+  invitaciones de equipo por vencimiento y las de competición con enlace a su propia inscripción.
+  Historial solo muestra invitaciones de equipo y permite consultar el detalle sin responder.
+  El buscador filtra por club, persona o competición. Ofrecer el canje de código una sola vez,
+  en la cabecera o en el vacío si ambas consultas terminaron sin pendientes.
+- **Aceptar invitación** (`/invitations/accept`). Mostrar una entrada de estadio con
+  la foto a la izquierda y el formulario a la derecha. En móvil colocar la foto
+  arriba. Volver a Competiciones, Invitaciones o Tus organizaciones según el origen.
+  El campo admite un código de competición o un enlace de acceso del mismo sitio.
+  «Pegar» lee el portapapeles bajo demanda. Reconocer el formato del enlace no
+  confirma su vigencia. Enviar solo el código al pulsar «Aceptar invitación».
+  Conservar el valor ante un fallo, explicar el reintento y permitir borrarlo.
+- **Unirse a una plantilla** (`/roster-invitations/accept`). En «Canjear código»,
+  desplegar «¿Dónde encuentro mi invitación?» para acceder al formulario de plantilla.
+  Mostrar la camiseta del vestuario a la izquierda, arriba en móvil, y la cuenta
+  de Futrob con la que se realizará el canje. Volver a Invitaciones desde la cabecera.
+  Si el enlace corresponde al otro formulario, ofrecer el cambio sin transferir
+  el código. El canje manual requiere confirmar «Unirme a la plantilla».
+  Abrir directamente el enlace con código conserva el canje automático y la vuelta
+  a Inicio. Ante un fallo, mostrar su motivo y permitir reintentar al vencer la espera.
+- **Invitación para inscribir un equipo** (`/entry-invitations/$invitationId` y
+  `/entry-invitations/link/$code`). En Tribuna, la copa y la competición van a la
+  izquierda del formulario, arriba en móvil. Mostrar organización, edición, plataforma
+  y, cuando corresponda, vencimiento y mensaje. Los clubes de EA sugieren nombres.
+  Con varios, permitir elegir sin selección inicial o escribir otro. Con uno, dejar
+  editar la sugerencia. Sin clubes, pedir el nombre. Previsualizar el escudo con
+  iniciales, el nombre y el rol de capitán mientras se edita. «Aceptar e inscribir
+  equipo» abre Mi equipo. Solo las invitaciones directas se pueden rechazar, previa
+  confirmación. Cancelar conserva el nombre. Sin sesión, el enlace compartido permite
+  crear cuenta o iniciar sesión y volver a la invitación.
 
 La vista personal no muestra disputas, payloads EA crudos, tokens ni datos administrativos de organizaciones en las que el actor no sea miembro.
 
 #### Actividad de la organización
 
-El inicio de organización incluye la sección **Actividad reciente**: las últimas 10 actividades de todo tipo (disputas, selecciones por confirmar, invitaciones dirigidas, competiciones publicadas), abiertas o cerradas, de la más reciente a la más antigua. Cada fila lleva icono con tono de estado, título que nombra lo que hay que hacer o lo que pasó, nombres del enfrentamiento o equipo y tiempo relativo. La cabecera ofrece «Ver toda la actividad» (`TextLink` caption + chevron) hacia `/orgs/:orgId/activity`, que pagina 25 filas con «Cargar más». Sin filas, la sección muestra su vacío y no el enlace. Solo quien opera la organización lee esta actividad; a los demás la sección no se muestra y la pantalla completa explica el acceso.
+En Inicio, **Actividad reciente** muestra cuatro eventos agrupados por fecha local y permite desplegar hasta diez. «Ver toda la actividad» abre `/orgs/:orgId/activity`. Si no hay eventos, Inicio muestra el estado vacío sin enlace. Solo se ven los eventos que la persona puede consultar en la organización. Ante una denegación se ocultan los datos y se ofrece volver a Inicio.
+
+En **Todas**, la franja «Requieren tu atención» muestra un pendiente y permite elegir entre otros dos sin salir de la pantalla. Cada tarea identifica su competición, el equipo o enfrentamiento y el plazo cuando existe. «Ver pendientes» lleva a la lista completa de acciones abiertas y vigentes. El historial omite esas tareas. Si no hay pendientes, empieza directamente con la actividad. «Partidos» e «Inscripciones» filtran los eventos cargados, incluidos los que requieren acción.
+
+El selector de competición filtra tanto el historial como los pendientes antes de paginar, sin salir de la organización. La URL guarda el filtro, la competición y la vista. «Cronología» agrupa por día local e identifica la competición en cada fila. «Por competición» agrupa los eventos cargados por identificador de competición, en orden de última actividad, y permite desplegar un grupo a la vez. Los eventos sin competición conservan su propio grupo. Al abrir una fila se puede consultar la fecha y acceder al recurso cuando esté disponible. «Cargar más» incorpora hasta 25 eventos por página.
+
+#### Auditoría de la competición
+
+En `/orgs/:orgId/competitions/:competitionId/audit`, **Cronología** presenta cada cambio con hora local, icono, relato de la acción, recurso y una línea de motivo si existe. Agrupa las filas compactas por fecha local. Las decisiones automáticas conservan su relato sin atribuirlas a la persona que inició la operación. El enlace del recurso lleva a su pantalla y el resto de la fila abre el detalle adaptable. En móvil, «Filtros» despliega los controles.
+
+**Por recurso** (`?view=resource`) agrupa solo los eventos de la página actual. Ordena los grupos por su último cambio, muestra el número de eventos y despliega uno a la vez. Las inscripciones que comparten el identificador de la competición se distinguen por la etiqueta del equipo. Sin etiqueta se muestran por separado. El detalle recorre la página en el orden de la vista elegida y abre el grupo de destino para devolver el foco al evento al cerrar. Cambiar de vista conserva filtros y página.
+
+#### Sanciones de la competición
+
+La vista del organizador agrupa por ID de equipo las sanciones al club y a sus jugadores. El grupo con la sanción más reciente aparece primero y solo se despliega un equipo a la vez. La cabecera incluye escudo con iniciales, fecha del último registro y recuentos de vigentes y revocadas. Cada fila compacta abre el detalle adaptable con motivo, efecto, datos de auditoría y revocación cuando corresponda. En móvil se conserva el destinatario, el tipo, la cantidad, la fecha y el estado.
+
+Las pestañas Todas, Vigentes y Revocadas cuentan las coincidencias de la búsqueda y los filtros de tipo y destinatario. La URL guarda los filtros. Al registrar una sanción se vuelve al listado completo para mostrarla. Revocar y oficializar una derrota se ofrecen en el detalle según los permisos de gestión y aprobación respectivos. Mi equipo y Plantilla mantienen su tabla de solo lectura.
+
+#### Reglamento de la competición
+
+La cabecera muestra el estado y el nombre de la competición. «Editar reglas» abre el paso de reglas de Configuración cuando la competición está en borrador y la persona puede editarla. En los demás casos se indica «Solo lectura». La franja con la cancha resume formato, equipos y límite de plantilla.
+
+Con una sola etapa se muestran directamente los enfrentamientos, los puntos por resultado y la reprogramación. Con dos etapas se usan pestañas y «Comparar etapas». La tabla agrupa las reglas, resalta las diferencias y permite filtrar con «Solo diferencias». El guion indica que la regla no aplica en esa etapa. Al volver se conserva la pestaña elegida.
+
+«Reglas de Futrob» reúne el orden de clasificación, el gol de visitante y la validación de resultados. El panel va a la derecha en escritorio, debajo en móvil y se puede desplegar debajo de la comparación.
+
+#### Actividad de la competición
+
+Desde una competición, **Actividad** conserva su navegación en `/orgs/:orgId/competitions/:competitionId/activity`. El historial y los pendientes se consultan por separado con el mismo identificador de competición en cada página. Solo se muestran a quien puede aprobar resultados en esa competición.
+
+La primera franja destaca un pendiente y permite elegir otros dos. «Ver pendientes» abre la lista completa cuando hay más. En móvil, las demás opciones se colocan debajo. Sin pendientes, la cronología ocupa el primer lugar. Agrupa los eventos por fecha local, permite desplegar una fila a la vez y evita repetir los pendientes. Una disputa abierta lleva al caso seleccionado y una resuelta lleva a su enfrentamiento.
+
+Las pestañas son **Todas**, **Pendientes**, **Partidos** e **Inscripciones**. La URL conserva el filtro y el orden. «Cargar más» añade hasta 25 eventos. El orden y los filtros por tipo se aplican a los eventos cargados.
 
 #### Navegación de organización (General)
 
@@ -1061,25 +1641,33 @@ directorio que respete el acceso de cada plantilla. Las invitaciones de la organ
 en Miembros y roles; `/orgs/:orgId/invitations` lleva a esa sección a quien las gestiona y
 muestra acceso denegado al resto.
 
+#### Auditoría de la organización
+
+En `/orgs/:orgId/settings/audit`, **Cronología** agrupa por día local los eventos de la organización y sus competiciones. Cada fila compacta muestra la hora, quién hizo qué, el recurso, el motivo si existe y el ámbito. Las sincronizaciones sin nombre se distinguen por la hora con segundos y conservan la referencia en el detalle. En móvil el ámbito aparece debajo del recurso y «Filtros» despliega los controles.
+
+**Por ámbito** (`?view=scope`) muestra primero los eventos de la organización y luego las competiciones según su cambio más reciente. Cada grupo se pliega de forma independiente y cuenta solo los eventos de la página actual. Las competiciones se separan por ID aunque coincidan los nombres o falte acceso al catálogo. El historial mantiene los filtros y la página al cambiar de vista. «Anterior» y «Siguiente» en el detalle siguen el orden de la vista, abren el grupo de destino y permiten volver al evento al cerrar.
+
 #### Miembros y roles
 
 La página conserva la cabecera y el CTA «Invitar miembro», condicionado por permisos. Con
 `organizations.audit.read`, la cabecera añade «Ver auditoría» (botón `outline` con enlace) hacia
 el visor de Auditoría, que es donde se consultan los cambios de roles y permisos.
-Debajo compone hasta tres secciones: listado a la izquierda, detalle del miembro seleccionado
-a la derecha e «Invitaciones» a todo el ancho. En anchuras estrechas se apilan
-en ese orden, según el espacio disponible en el contenido.
-El gap entre secciones y la distancia de la cabecera de página al contenido son
-16 px (`1rem`), como en Inicio.
+La cabecera muestra la organización. En móvil «Ver auditoría» conserva el icono y el nombre
+accesible, e «Invitar miembro» se abrevia a «Invitar». Las acciones usan la densidad compacta
+de escritorio y mantienen un área táctil mínima de 44 px. La separación entre secciones es de 16 px.
 
-- El listado con datos ofrece búsqueda por nombre/correo, filtro de rol y tabla con
-  Miembro, Rol, Accesos a competiciones y Acciones. La selección por fila, teclado
-  o «Ver detalle» actualiza el panel de detalle sin cambiar de ruta.
-- Sin selección, el detalle explica «Selecciona un miembro». Al seleccionar muestra
-  identidad, rol de organización, incorporación y alcance de los accesos competitivos.
+- «Miembros» agrupa las filas por rol en el orden Organizadores, Staff y Miembros. Cada grupo
+  se puede plegar y cuenta las coincidencias de la búsqueda por nombre o correo y del filtro de rol.
+  Al cambiar los filtros se abren los grupos con coincidencias.
+- La fila resume el acceso a competiciones debajo de la identidad en móvil y a su derecha
+  en escritorio. Un clic, Intro o Espacio abre o cierra el detalle en la propia fila.
+  Solo se muestra un detalle a la vez. Incluye rol, incorporación, accesos y restricciones.
+  «Cambiar rol» y «Otorgar permiso» despliegan los formularios según los permisos del usuario.
+- La pestaña «Miembros» muestra el total. La de invitaciones cuenta solo las pendientes
+  y añade «+» si quedan páginas por cargar. Volver a «Miembros» conserva los filtros.
 - «Invitaciones» (ancla `#invitations`) solo aparece con `organizations.invitations.manage` y
   pide sus datos por separado del listado. Un `ChoiceGroup` `pill` filtra por estado
-  (Pendientes por defecto, Aceptadas, Caducadas, Revocadas). La tabla muestra Destinatario
+  (Pendientes por defecto, Aceptadas, Caducadas, Revocadas). En móvil las filas apilan los datos. La tabla muestra Destinatario
   (correo, o «Enlace» con sus usos si admite varios), Rol, Creada y Caduca. Solo las
   pendientes ofrecen «Revocar», que confirma en un `AlertDialog` con acción `destructive`.
   Si otra persona aceptó la invitación antes, el diálogo lo explica y el listado se actualiza.
@@ -1100,15 +1688,71 @@ El gap entre secciones y la distancia de la cabecera de página al contenido son
   La fila seleccionada conserva su fondo habitual y se identifica con una barra lateral
   `primary` de 3 px y el nombre en peso 600. Conserva el estado accesible y el foco de teclado.
 
+#### Tus organizaciones
+
+En `/orgs`, con el onboarding completo y sin otro destino tras el inicio de sesión,
+quien pertenece a varias organizaciones elige una. Una sola membresía abre su inicio
+directamente. Sin membresías, el inicio de sesión lleva al espacio personal.
+
+La cabecera ofrece «Unirme a otra» y «Crear organización». De dos a cinco membresías
+se muestran fichas con detalles de cancha, escudo o iniciales, nombre y rol. En móvil
+se apilan y cada ficha se lee en una fila. A partir de seis, la lista compacta permite
+buscar por nombre sin distinguir mayúsculas ni tildes. El umbral depende del total,
+incluso al filtrar. Limpiar la búsqueda restaura la lista y el foco en el campo.
+Toda la ficha o fila abre la organización. Un error de acceso oculta la lista y un
+fallo temporal permite reintentar.
+
+#### Crear organización
+
+En `/orgs/new`, el nombre genera la dirección pública hasta que el usuario la edita. La
+zona horaria parte de la del navegador. Ambas filas muestran su valor y permiten editarlo
+sin salir del formulario. Solo se abre una a la vez. Si la dirección falla al enviar,
+se abre la fila, se enfoca el campo y se ofrece la sugerencia del servidor cuando exista.
+
+La ficha muestra el escudo opcional o las iniciales, el nombre y la dirección. A partir de
+39 rem de contenido va a la derecha e incluye la zona horaria. Por debajo aparece arriba
+como franja. El portal se activa al publicar la primera competición. «Crear organización»
+abre Competiciones. Si falla la subida del escudo después de crear, se puede reintentar
+solo la subida o continuar sin escudo. El alta durante el onboarding y el diálogo de creación
+de competición mantienen sus propios flujos.
+
+#### Ajustes de la organización
+
+Ruta `/orgs/:orgId/settings`. La franja reúne el escudo o las iniciales, el nombre, la
+dirección pública y el estado del portal. La vista previa refleja el borrador. «Abrir portal»
+apunta a la dirección guardada y solo aparece si hay alguna competición pública.
+
+Con `organizations.update`, el botón de cámara permite elegir un escudo local. Nombre y
+dirección comparten fila desde 40 rem de contenido. La zona horaria se aplica a las competiciones
+nuevas. «Revisar cambios» valida la dirección editada y abre un `AdaptiveDialog` con los valores
+anteriores y nuevos de cada cambio. «Volver» conserva el borrador, «Descartar» lo restaura y
+«Guardar cambios» confirma la escritura. Si falla el escudo después de guardar el perfil,
+queda pendiente solo el escudo.
+
+En modo de lectura se conservan la franja y los datos del perfil. Administración ofrece
+Miembros y roles, Plan y uso y Auditoría según cada permiso. Los accesos se apilan por debajo de
+40 rem. Si se deniega la lectura del perfil, se ofrece una salida al espacio personal.
+
 #### Plan y uso
 
-Ruta `/orgs/:orgId/settings/plan`, visible con `billing.read` (organizer y staff). Compone
-«Uso» (competiciones activas, staff y sincronizaciones con EA del mes, cada una con valor
-«N de M» y barra; «sin límite» no dibuja barra), «Plan actual» (nombre, estado como `Badge`
-y enlace «Ver planes»), «Incluido en tu plan» (icono check lima o círculo muted con texto,
-nunca solo color) y «Cambios de plan» a todo el ancho. Al alcanzar un límite, la fila muestra
-un `Alert` warning que explica qué se frena y que lo ya en marcha sigue. Sin permiso: vacío
-de permiso, no un plan vacío. La compra no existe en la Fase 0: no hay botón de pago.
+Ruta `/orgs/:orgId/settings/plan`. Cabecera con el nombre de la organización. La franja reúne
+el plan actual, su estado, la comparación y tres indicadores seleccionables de uso. Desde
+40 rem de contenido se muestran en columnas y por debajo se apilan. Cada indicador muestra
+consumo, límite y saldo. Al 80 % avisa de la proximidad del límite y al agotarlo explica qué
+acción se bloquea. Un cupo sin límite se identifica con texto y se omite la barra. La fecha
+de reinicio y el uso justo corresponden solo a las sincronizaciones con EA.
+
+Al elegir un indicador, se abre debajo de la franja la explicación y la comparación por plan.
+Volver a seleccionarlo cierra el detalle. El plan vigente usa los cupos efectivos de la
+organización y los demás, el catálogo público. La comparación completa se abre en un diálogo
+adaptable. Las funciones disponibles aparecen primero, con el detalle de formatos bajo demanda.
+Las funciones de planes superiores y las próximas se despliegan por separado. El historial
+ocupa todo el ancho. En Pro y Liga, el enlace personal a Player Plus va después del historial.
+
+`billing.read` permite consultar y comparar. Sin ese permiso se muestra el estado de acceso
+denegado con salida a la organización. La gestión exige `billing.plans.request` y respeta
+la disponibilidad de pagos y solicitudes manuales que determine el servidor. Una solicitud
+pendiente se puede retirar. Consultar los cupos no cambia el plan.
 
 **Upsell (402).** Una acción que el plan no incluye responde 402. La UI muestra un `Alert`
 warning con el motivo y el enlace «Ver plan y uso»; nunca lo disfraza de error de permiso.
@@ -1129,9 +1773,28 @@ El nombre de la organización es el título; la descripción es «Vista general 
   real sigue en cero. Si equipos no carga, el valor es «Sin datos».
 - Sin competiciones: `EmptyState` con `illustration-create-competition.webp`, «Tu organización
   empieza aquí» y el CTA de crear. No es un error ni una carga.
-- Con competiciones: tabla «Competiciones» (nombre, estado, equipos aprobados, inicio y
-  menú de acciones) y la sección «Actividad reciente» del feed (`OrganizationRecentActivity`).
-  Sin fecha de inicio: «Sin fecha». Si el conteo de equipos no carga: «Sin datos», no un cero.
+- Con competiciones, las teselas de activas y borradores eligen la pestaña correspondiente. Equipos abre el directorio de la organización.
+- «Recientes» muestra las cinco últimas competiciones actualizadas. «Activas» y «Borradores» filtran la lista completa. «Ver todas» amplía la lista en Inicio y «Ver recientes» recupera la selección inicial. La URL conserva el filtro con `homeTab`.
+- La tabla compacta muestra el nombre, el formato, el estado, los equipos aprobados y el cupo cuando existe, la fecha de inicio y el menú de acciones. En móvil se apilan los datos y se omite el formato. Sin fecha se muestra «Sin fecha». Si el conteo falla se muestra «Sin datos».
+- «Actividad reciente» agrupa por día local los cuatro eventos más recientes. Se pueden desplegar hasta diez y volver a contraerlos. «Ver toda la actividad» abre el historial de la organización.
+
+#### Competiciones de la organización
+
+Referencia: `organization-competitions-page.tsx` en `/orgs/:orgId/competitions`.
+
+- «Activas», «Borradores» y «Finalizadas y archivadas» muestran el número de coincidencias y se pueden plegar. El historial empieza cerrado si hay otros grupos. Buscar por nombre o filtrar por estado despliega las coincidencias.
+- Cada grupo se ordena por última actualización, nombre o número de equipos aprobados. La URL conserva búsqueda, estado, orden y grupos plegados al volver de una competición.
+- Las filas compactas siguen el patrón de Inicio. En escritorio, el acceso rápido abre Equipos durante las inscripciones, Enfrentamientos en las publicadas, Configurar en los borradores y Resumen en las demás. En móvil las acciones están en el menú de tres puntos.
+- «Crear competición» requiere `competitions.update`. Si la organización aún no tiene competiciones, «Nueva competición» aparece en el estado vacío. Sin coincidencias se ofrece «Limpiar filtros».
+
+#### Equipos de la organización
+
+Referencia: `organization-teams-page.tsx` en `/orgs/:orgId/teams`.
+
+- El encabezado identifica la organización e indica cuántos equipos hay. El buscador por nombre y los filtros por inscripción y competición preceden a la lista compacta.
+- Cada equipo aparece una vez. «Con pendientes» separa el número de equipos del número de solicitudes. Le siguen «Sin pendientes», «Solo rechazadas» y «Sin competiciones». Este último grupo empieza plegado si hay otros grupos y se abre al filtrar. Si faltan datos, «Inscripciones sin verificar» evita dar por hecho que no hay solicitudes pendientes.
+- La fila muestra las iniciales en un escudo, el nombre, la primera competición y el estado prioritario. Al desplegarla aparecen las inscripciones de la competición elegida o de todas. La fecha de creación pasa al detalle en móvil. Cada enlace a una plantilla requiere permiso para leer participantes y esa plantilla.
+- La URL conserva los filtros, los grupos plegados y el equipo abierto al volver de una plantilla.
 
 #### Navegación dentro de competición (Contexto activo)
 
@@ -1150,6 +1813,45 @@ El nombre de la organización es el título; la descripción es «Vista general 
 
 Web responsive: Sheet con la misma sidebar. App nativa: tabs + Más/Stack con la misma arquitectura de destinos. Nada crítico queda solo en una sidebar oculta y el selector de contexto es accesible en ambas superficies.
 
+#### Resumen de competición del organizador
+
+En `/orgs/$orgId/competitions/$competitionId`, con `competitions.update`, la portada muestra
+estado, nombre, datos de la competición y trofeo. En borrador permite continuar la configuración,
+durante las inscripciones lleva a Equipos y con portal disponible ofrece «Ver portal público».
+
+- Debajo de la portada, la franja mantiene «Mostrar en Explorar» a la vista salvo en competiciones
+  archivadas. Ocultar la competición conserva el acceso por enlace. «Gestionar» reúne la zona
+  horaria y el reglamento. Con `competitions.publish` incluye el estado, su efecto en el cupo
+  del plan y las acciones disponibles. Al finalizar, avisar de los cruces sin resultado oficial.
+- Cuatro indicadores compactos con `Stat`, `MetricStatValue` y `StatLabel` en dos columnas
+  en móvil y cuatro desde `md`. Antes de jugar, mostrar los límites de equipos. Con calendario,
+  mostrar cruces oficiales y próximos. La barra mide cupos cubiertos durante inscripciones o
+  resultados oficiales sobre los enfrentamientos definidos.
+- Distribuir los próximos cruces o los últimos oficiales junto a pendientes y equipos.
+  En borrador e inscripciones dar prioridad a los equipos. Apilar las secciones en móvil.
+  Las filas de equipo conservan el club EA, el tamaño de la plantilla y el estado de inscripción.
+  Usar las iniciales del equipo en el escudo cuando la respuesta carece de imagen.
+
+#### Calendario de competición del organizador
+
+En `/orgs/$orgId/competitions/$competitionId/fixture`, abrir «Jornadas» en la jornada del
+próximo cruce programado o en la del último si ya pasaron todos. Conservar las fechas de
+una misma jornada bajo una sola portada. El formato suizo mantiene la vista operativa
+con descansos, retiradas y cierre de ronda.
+
+- «Agenda» permite recorrer las fechas en orden. «Mes» muestra los cruces del día junto
+  al selector mensual en escritorio y debajo en móvil. Conservar la vista, los filtros
+  y la selección al volver del detalle. En móvil reunir los filtros en un botón.
+- En Agenda y Jornadas, centrar la hora entre ambos escudos en escritorio. En móvil
+  y en la lista compacta de Mes, apilar los equipos junto a la hora.
+- Cada fila abre el enfrentamiento. Si se permite editar, el botón de tres puntos
+  identifica a ambos equipos y ofrece «Ver enfrentamiento» y «Editar enfrentamiento».
+  Al cancelar, devolver el foco al botón. Usar las iniciales cuando falte el escudo.
+- Al editar, mostrar el cruce sobre el campo. Los nombres permiten elegir equipo solo en
+  cruces editables. Separar fecha y hora, conservar la zona de la competición y exigir el
+  motivo. «Revisar cambios» compara los valores modificados antes de enviar. «Editar»
+  conserva el borrador y «Guardar cambios» confirma el envío.
+
 #### Menú de cuenta
 
 En el footer de la sidebar (diseño Navegación) o en su cabecera (diseño Con pendientes): Perfil · Configuración · Cerrar sesión.
@@ -1164,29 +1866,63 @@ control, sin extenderse al espacio libre de la fila.
   `regular`, sección activa con barra de 2 px `primary` y chip de usuario (avatar, nombre y
   contexto activo) al pie. La cabecera es un breadcrumb `Cuenta / <Sección>` alineado con la
   `×`; no hay botón «Cerrar» en el pie. Por debajo de `md` es una sheet inferior con tabs
-  horizontales desplazables de 44 px. Cruzar `md` no remonta el contenido: conserva lo escrito y
+  horizontales desplazables de 44 px. Mantener visible la pestaña activa. Cruzar `md` no remonta el contenido: conserva lo escrito y
   el foco. Elegir una sección mueve el foco a su panel; Escape y cerrar devuelven el foco al
   disparador del menú, aunque se haya movido al cambiar la barra lateral.
-- Cada sección se compone con `SettingsGroup` (título, descripción y filas sobre `surface`) y
-  `SettingRow` (etiqueta y ayuda a la izquierda, control a la derecha desde `md`; apiladas por
-  debajo). Los controles guardan al cambiar, sin CTA de grupo: `Select` de Idioma, `ChoiceGroup`
-  `pill` de Barra lateral y `Switch` de Avisos informativos por email, cuya ayuda aclara que los
-  avisos críticos y las acciones pendientes siempre llegan. Idioma y avisos comparten el bloqueo
-  `EMAIL_PREFERENCES_WRITE_KEY`; mientras un guardado propio está en curso el control queda
-  `readOnly` para conservar el foco.
-- **Perfil** permite guardar el nombre visible con Better Auth y muestra avatar o iniciales y el
-  correo en solo lectura. Lista las cuentas EA vinculadas como filas con logo de plataforma,
-  identificador y nombre de la plataforma; estados cargando (skeleton), error con
-  «Reintentar» y vacío. Debajo, accesos directos (≥ 44 px) a Datos de juego y Mis estadísticas;
-  seguir uno cierra el overlay y la navegación móvil. Con el nombre editado sin guardar, cerrar
-  el diálogo o seguir un acceso directo pregunta antes («Seguir editando» / «Descartar
-  cambios»); un acceso que cambia de página pregunta una sola vez por todos los formularios sin
-  guardar, también los de la página de debajo. No ofrece subida de avatar.
+- Las secciones de configuración usan `SettingsGroup` y `SettingRow` para agrupar controles.
+- **Preferencias** comparte el fondo grafito de Perfil. Barra lateral presenta dos miniaturas
+  seleccionables en un `ChoiceGroup` de tarjetas, también en móvil. Marcar la elección con
+  borde lima e icono de confirmación. Debajo, mostrar en orden los bloques del diseño elegido.
+  Actualizar la vista previa al elegir con clic, toque o teclado y restaurarla si falla el guardado.
+  Idioma (`Select`) y avisos informativos por email (`Switch`) usan filas compactas con icono,
+  ayuda y control a la derecha. Aclarar que los avisos críticos y las acciones pendientes
+  siempre llegan. Los cambios se guardan al elegir. Mostrar «Guardado» solo al terminar
+  todas las escrituras sin errores. Idioma y avisos comparten el bloqueo
+  `EMAIL_PREFERENCES_WRITE_KEY`. El selector de barra y el interruptor usan `readOnly`
+  durante su propio guardado para conservar el foco.
+- **Perfil** comparte su contenido entre Cuenta y la página directa. La portada de estadio
+  muestra el avatar o las iniciales, el nombre visible y el correo de solo lectura. Si falla
+  la foto, conservar el fondo grafito. El lápiz abre la edición del nombre bajo la portada
+  y lleva el foco al campo. Actualizar las iniciales al escribir. Mostrar «Guardar» y
+  «Cancelar» solo si el nombre cambia tras recortar los espacios. Guardar con Better Auth,
+  conservar el borrador si falla y devolver el foco al lápiz al guardar o cancelar.
+  Mostrar las cuentas EA en filas con logo, identificador y plataforma. «Gestionar»
+  abre Datos de juego. Sin cuentas, ofrecer «Añadir cuenta» en su lugar. Mantener el
+  esqueleto, el reintento y el acceso ilustrado a Mis estadísticas. Los accesos tienen
+  al menos 44 px de alto y cierran el diálogo y la navegación móvil al seguirlos.
+  Si hay cambios sin guardar, pedir confirmación antes de cerrar el diálogo o seguir
+  un acceso directo («Seguir editando» / «Descartar cambios»). Al cambiar de página,
+  preguntar una sola vez por todos los formularios pendientes, incluidos los de la
+  página de debajo. El perfil no permite subir un avatar.
   `/player/profile` sigue siendo la entrada directa con el mismo `ProfileContent` y es el retorno
-  de la confirmación de cambio de correo.
-- **Seguridad** cambia correo y contraseña con Better Auth; el cambio de contraseña revoca las
-  otras sesiones. **Sesiones** lista dispositivos con «Esta sesión» y revocación. **Eliminar
-  cuenta** enumera qué se borra y qué se conserva y confirma antes de programar el borrado.
+  de la confirmación de cambio de correo. En esa ruta, ninguna opción del menú lateral
+  queda seleccionada. «Inicio» solo se activa en `/player`. Abrir Perfil como diálogo
+  conserva la selección de la página de origen.
+- **Seguridad** comparte con Preferencias las tarjetas seleccionables sobre grafito.
+  «Contraseña» se abre primero. Alternar entre tarjetas o secciones conserva los borradores
+  mientras el diálogo sigue abierto y vuelve a ocultar las contraseñas. Cada campo tiene un
+  control de visibilidad independiente. Mostrar en vivo la longitud admitida por el SDK y la
+  coincidencia de las dos contraseñas nuevas. Habilitar el envío cuando el formulario sea válido.
+  Avisar antes de guardar que se cerrarán las demás sesiones. «Correo de acceso» muestra el
+  correo actual y permite enviar un enlace al nuevo. El actual sigue vigente hasta confirmar.
+  Ambos cambios requieren envío explícito y usan Better Auth. Al completarse, limpiar el
+  formulario correspondiente y mostrar una confirmación que se pueda cerrar.
+- **Sesiones** usa el fondo grafito y una lista por actividad. Primero aparece «Esta sesión»
+  en lima, sin acción de cierre. Las demás se ordenan por última actividad, con la más
+  reciente desplegada al entrar. Abrir una fila pliega la anterior y muestra cuándo inició.
+  Confirmar el cierre de una sesión dentro de su fila. Ofrecer «Cerrar las demás» con
+  confirmación y cantidad solo cuando hay dos o más sesiones adicionales. Al cancelar o
+  pulsar Escape en la confirmación, devolver el foco al disparador. Si no se identifica
+  la sesión actual, ofrecer reintentar antes de habilitar cierres.
+- **Eliminar cuenta** presenta el plazo de 30 días en una cabecera de grafito con una
+  ilustración de cancha. Debajo, dos filas explican qué se borra y qué se conserva.
+  Si hay requisitos pendientes, un aviso ámbar los enumera en lugar de la cabecera.
+  Mostrar «Revisar eliminación» solo si la cuenta está habilitada para solicitarla.
+  Abre una confirmación sobre el panel con la fecha prevista, el cierre de todas las
+  sesiones y la contraseña actual. Reservar el botón rojo para «Programar eliminación».
+  Al cancelar, borrar la contraseña y devolver el foco al disparador. Usar botones de
+  36 px en escritorio y de al menos 44 px en pantallas táctiles. Durante el plazo,
+  volver a iniciar sesión permite cancelar la eliminación antes de la fecha indicada.
 - Contáctanos y Enviar feedback se retiran del menú hasta que exista un canal operativo. Configuración no crea una ruta de página.
 
 La navegación y los diálogos usan destinos tipados. Abrirlos conserva el espacio activo,
@@ -1194,14 +1930,91 @@ la URL y los filtros. Los overlays mantienen el contrato de foco de Base UI.
 
 La navegación General vive en el contenido de la sidebar (diseño Navegación) o en su footer sticky (diseño Con pendientes).
 
+### Administración de Futrob
+
+Las pantallas bajo `/admin` comparten un layout que comprueba si la cuenta es de superusuario
+antes de mostrar cualquiera de ellas. Mientras comprueba, el área de contenido muestra
+«Comprobando permisos…». Si la comprobación falla, aparecen el título «Administración» y un
+`RetryAlert`. Sin permiso, `AccessDeniedState` ofrece «Volver al espacio personal». Las pantallas
+no repiten estos estados. Solo muestran el acceso denegado cuando su propia lectura responde 403.
+
+### Salud del proveedor EA
+
+En `/admin/provider-health`, mostrar el estado de EA Clubs y el circuito en un marcador
+con la cancha decorativa. La franja de tres `StatValue` compactos resume llamadas, éxito
+y latencia media. Acompañar la barra proporcional de resultados con ambos conteos y la
+fecha y hora del último éxito y fallo. En móvil, apilar las fechas y conservar el botón
+«Actualizar» con icono y nombre accesible.
+
+«Caché» desglosa los aciertos, los datos antiguos servidos y las consultas sin acierto.
+Si solo hay caché, omitir la barra y mostrar «Sin datos» para éxito y latencia. En
+«Diagnóstico», desplegar el circuito, los últimos resultados y el cálculo de la muestra
+sin perder la selección al actualizar. Cerrar con el periodo observado y la hora de lectura.
+
+### Planes y solicitudes de Futrob
+
+El superusuario abre `/admin/billing` desde el menú de cuenta. La cabecera enlaza a
+«Disputas y reembolsos». La pestaña «Organizaciones» indica el total de solicitudes
+pendientes y permite buscar por nombre o ID, filtrar por plan y asignar por ID.
+En escritorio, cada fila muestra organización, plan pedido, fecha y acción. En móvil,
+la fecha pasa debajo del nombre. Solo se abre un editor a la vez.
+
+Antes de confirmar, mostrar el destino con su ID, el plan elegido y el motivo. «Editar»
+recupera el borrador. Si el plan difiere del solicitado, avisar que la solicitud seguirá
+pendiente. La pestaña «Player Plus» permite consultar el acceso personal y revisar la
+activación o cancelación antes de confirmarla. La URL conserva la pestaña y los filtros
+de organizaciones. El ID de la cuenta personal y el motivo se mantienen fuera de la URL.
+
+#### Disputas y reembolsos
+
+En `/admin/billing/disputes`, presentar una lista compacta con un expediente desplegable
+a la vez. Indicar que la búsqueda por ID, recibo o motivo y los filtros de proveedor y
+estado se aplican a la página actual. En móvil, el estado y el plazo pasan a una segunda
+línea. Mostrar primero las disputas abiertas sin respuesta que vencen en las próximas
+72 horas, ordenadas por vencimiento. Separar las vencidas, las que ya tienen pruebas
+enviadas y los casos finalizados. Conservar el estado que comunica el proveedor.
+
+«Registrar caso» separa las disputas de las devoluciones que el proveedor ya confirmó.
+Aceptar importes con coma o punto decimal y revisar importe, moneda y recibo antes de
+guardar. Registrar una devolución no mueve dinero. El expediente permite descargar el
+PDF y guardar notas. Si el servidor permite responder a Stripe, mostrar el texto que
+se enviará y pedir autorización explícita para ese expediente. Volver a la edición o
+cambiar el contenido invalida la autorización.
+
 ### Match Center (recurso central)
 
 Ruta conceptual web: `/orgs/:orgId/competitions/:competitionId/encounters/:encounterId`. Mobile conserva los mismos identificadores en una ruta Expo equivalente y en sus deep links; no inventa un recurso `Match` alternativo.
 
 #### Cabecera
 
-- Ambos Teams, jornada/ronda, horario (zona de competición), estado del Encounter.
+- Mostrar ambos equipos sobre la superficie de partido del calendario. Usar el escudo
+  del club o las iniciales, el rol local o visitante, la jornada y el estado.
+- Centrar la hora de inicio hasta tener un marcador aprobado. Distinguir el global de
+  los resultados independientes. Debajo, reunir fecha, zona horaria y formato.
+- En la web, para quien solo puede consultar el encuentro y tiene los candidatos EA
+  restringidos, abrir con «Estado del partido». Mostrar horario, revisión y resultado
+  oficial junto a los detalles desplegables. En móvil, apilarlos. Abrir las solicitudes
+  pendientes con el horario vigente y la propuesta diferenciados.
+- Mantener las pestañas de trabajo para los equipos y la organización.
 - Acciones según permiso: reprogramar, proponer selección, confirmar, escalar, anular.
+
+#### Sincronización con EA
+
+En «Partidos EA candidatos», mostrar el recuento y «Actualizar candidatos» junto al
+título. Esta acción consulta la lista guardada en Futrob sin consumir cupo. Conservar
+el nombre accesible cuando solo quepa el icono. Si el usuario puede sincronizar y el
+cruce sigue abierto, reunir el logotipo de EA, el estado y la acción en una franja
+compacta. En contenedores de hasta 28 rem, colocar la acción debajo del estado.
+
+- Usar azul y progreso indeterminado durante la consulta, verde al completarse y ámbar
+  para la espera, el fallo o el límite del plan. Indicar cada estado con texto e icono.
+- Durante la espera, mostrar la hora de reintento automático o la próxima hora de uso
+  manual según corresponda. El proveedor determina cuándo se habilita la acción.
+- Mantener visibles los candidatos guardados. Si se agota el cupo cuando ya hay
+  trabajos en curso, conservar el progreso junto al enlace a «Plan y uso».
+- Debajo, distinguir la hora de lectura de la lista de la última sincronización con EA.
+  «¿Qué actualiza cada acción?» explica el consumo de cupo y la aprobación de resultados.
+  Actualizar el estado sin mover el foco ni cerrar la explicación.
 
 #### Tabs / secciones
 
@@ -1322,8 +2135,8 @@ a la sección de origen o a Equipos si se abre desde fuera. Mantener la sección
 visible al entrar desde un enlace. En móvil con JavaScript, mostrar hasta cuatro
 pestañas completas según el espacio disponible. Al deslizar, alinear la barra con
 una pestaña y evitar recortes de nombres o del contador de Equipos. Al recorrer
-los enlaces con teclado, revelar el enlace enfocado. Junto a las pestañas,
-«Ver todas las secciones» abre una `Sheet` con los mismos destinos públicos y el
+los enlaces con teclado, revelar el enlace enfocado. Cuando no caben todas las pestañas,
+«Más» (nombre accesible «Más secciones») abre una `Sheet` con los mismos destinos públicos y el
 foco en la sección actual. En una ficha se marca Equipos. Cerrar con Escape devuelve
 el foco al botón. Antes de que cargue JavaScript o si está desactivado, mostrar en móvil
 la sección actual con su icono y «Secciones» en una sola barra. Desplegar los enlaces
@@ -1914,7 +2727,42 @@ marcador tiene su propia etiqueta. El pie muestra etapa, jornada y origen oficia
 enlaza directamente al resultado, sin QR ni una tercera pestaña de descarga. El texto
 alternativo conserva los nombres completos y los dos marcadores cuando corresponda.
 
+### Documentos legales
+
+- Términos, Privacidad y Reembolsos conservan la cabecera y el pie de la landing. El
+  selector de documento usa enlaces a las tres rutas públicas. Identificar el actual con
+  subrayado, color y `aria-current`.
+- Mostrar ilustración, título, descripción y fecha de la versión aceptada en el checkout.
+  Mantener el aviso de borrador mientras los documentos sigan en revisión.
+- Los accesos rápidos a eliminación de cuenta, datos de EA y cancelaciones abren el apartado
+  y llevan el foco a su título. Son enlaces informativos y no ejecutan operaciones.
+- Usar apartados numerados con despliegue nativo, el primero abierto y una acción para
+  expandirlos o contraerlos todos. Incluir el contenido completo en el HTML del servidor.
+
+### Baja de avisos por correo
+
+- En `/email/unsubscribe`, usar `StadiumPage` con la marca en la esquina superior y el
+  sobre en el centro del campo. El título explica el estado sin depender de la ilustración.
+- «¿Qué correos incluye?» distingue los avisos informativos de los que seguirán llegando.
+  Abrir la página o el detalle deja las preferencias intactas. «Desactivar avisos» pide
+  la baja y «Salir sin cambios» vuelve al inicio.
+- Durante el guardado, bloquear ambas acciones. Tras la baja, indicar cómo reactivar
+  los avisos desde Cuenta → Preferencias. Si el enlace falta o es inválido, orientar al
+  usuario hacia un correo reciente o sus preferencias. Reservar «Reintentar» para fallos
+  temporales.
+
 ### Estados vacíos y permisos
+
+- En la 404 global y el error inesperado, usar `RouteScoreboard` con el estadio de
+  «Saque inicial», la marca en la esquina superior y un mensaje legible sin el gráfico.
+  El marcador indica 404 o pausa, respectivamente. Ofrecer «Volver al inicio» al visitante,
+  «Ir a tu espacio» al jugador y «Reintentar» cuando falla la carga. Conservar los estados
+  específicos de sesión, onboarding y recursos del portal.
+- Dentro del panel, «Acceso restringido» muestra un candado, el título y la explicación
+  de la sección junto a la ilustración de permisos. Por debajo de 35 rem de contenedor,
+  centrar el texto y poner la ilustración encima. Usar un botón primario compacto para
+  volver y un secundario si hay otra salida. Si falta la competición en Sanciones,
+  mostrar la ilustración del estadio y omitir la etiqueta de permisos.
 
 - Ruta no aplicable al formato: omitir.
 - Ruta aplicable sin datos: empty state con siguiente acción.
@@ -1928,7 +2776,8 @@ alternativo conserva los nombres completos y los dos marcadores cuando correspon
   (organización, competición…), nunca `<a href>`. Auditoría, Plan y Sanciones ya lo usan.
 - Fallo de lectura recuperable: `RetryAlert` (mensaje + «Reintentar» que relanza la lectura real).
   `variant="warning"` cuando los datos anteriores siguen en pantalla. No componer
-  `Alert variant="destructive"` + botón a mano.
+  `Alert variant="destructive"` + botón a mano. Las páginas con `InlineConnection` pueden entregar
+  el fallo y el reintento de la lectura principal en `connectionRead` para usar el mismo espacio.
 
 ### Estructura de página (`PageScaffold`)
 
@@ -1943,7 +2792,14 @@ del shell: `h1` y subtítulo desde `pages.<id>.title` / `pages.<id>.subtitle`, s
 | `wide`    | toda la columna | Tablas densas, calendario, bracket, auditoría       |
 
 - `breadcrumb`: lista de `{ label, link? }`; los ancestros llevan su `<Link>` tipado y el último
-  ítem es la página actual (`aria-current="page"`).
+  ítem es la página actual (`aria-current="page"`). `PageTrail` muestra los ancestros a 12 px y
+  evita repetir el título visible. En detalles sin título visible, usar `showCurrent`. En móvil,
+  la flecha vuelve al nivel anterior y el botón «Ir a…» muestra la ruta completa con la página actual.
+- `PageHeading` reúne la ruta, el título de 24 px, el estado y las acciones. Usar una identidad
+  de 40 px cuando añada contexto y evitar repetir el escudo del espacio activo. Las acciones
+  principales usan `dense` (36 px en escritorio y 44 px en pantallas pequeñas o táctiles).
+  Pasar las adicionales ya autorizadas a `moreActions` como `DropdownMenuItem`. Omitir el menú
+  cuando no haya más acciones.
 - `loading`: texto de carga anunciado **una sola vez** por el `LiveStatusRegion` que monta el layout
   (`useLiveStatus`). La página no monta su propio `role="status"`; el `aria-busy` va solo en la
   región que se está cargando.
@@ -1992,14 +2848,23 @@ Se conservan los IDs `UX-*` para trazabilidad. Son criterios de aceptación, no 
 
 ### Wizard / creación de competición
 
+Antes del asistente, «Crear competición» reúne los datos iniciales y una vista previa de la portada que se actualiza al editar. En escritorio van en dos columnas. En móvil, la vista previa compacta aparece antes de los campos y el selector de portada queda al final. «Formato inicial» y «Comparar formatos» comparten la selección. El comparador muestra los cinco formatos con un diagrama y una descripción por opción. Las fechas opcionales se despliegan al editarlas o si hay un error. «Crear borrador» abre el primer paso sin publicar la competición.
+
+Desde el selector de espacios o el buscador, «Crear competición» permite crear una organización si no hay ninguna disponible, entra directamente si hay una y pide elegir si hay varias.
+
 - **UX-WIZ-001** Configuración reanudable en cinco pasos: información (identidad/plataforma/modalidad), formato, reglas (1–2 partidos, independiente/agregado), participantes y revisión; publicación valida participantes y estructura.
 - **UX-WIZ-002** Borrador guardable/reanudable.
 - **UX-WIZ-003** Cambiar formato o partidos-por-enfrentamiento pide confirmación antes de borrar datos incompatibles.
 - **UX-WIZ-004** Errores junto al campo + resumen enlazable.
 - **UX-WIZ-005** La revisión muestra el resumen guardado (información, formato, reglas y participantes, cada bloque con Editar) junto a la vista previa y la lista para publicar. Las fechas son opcionales. Publicar exige reglas válidas y al menos `teams.min` equipos aprobados.
-- **UX-WIZ-006** El onboarding del organizador crea solo la organización (zona horaria detectada del dispositivo, respaldo `UTC`) y asegura el perfil personal. El camino principal es intención → organización → confirmación. La cuenta de juego es un desvío opcional desde «Crea tu cuenta»; el stepper incorpora Cuenta solo si se elige. La primera competición se crea después desde el inicio de organización.
-- **UX-WIZ-007** El Stepper de cinco pasos no produce scroll horizontal y en móvil anuncia número, total y nombre del paso actual.
+- **UX-WIZ-006** El onboarding del organizador crea solo la organización (zona horaria detectada del dispositivo, respaldo `UTC`) y asegura el perfil personal. El camino principal es intención → organización → confirmación. La cuenta de juego es un desvío opcional desde «Añadir cuenta de juego»; el stepper incorpora Cuenta solo si se elige. La primera competición se crea después desde el inicio de organización.
+- **UX-WIZ-007** La navegación de los cinco pasos es horizontal y compacta en todas las anchuras. En móvil muestra el nombre del paso activo y los indicadores de los demás sin desplazamiento horizontal. Cada botón anuncia el nombre y la posición del paso. Se puede ir directamente a una sección sin perder los cambios locales.
+- En Participantes y Revisión, por debajo de 48 rem, agrupar «Guardar borrador» y la acción de inscripciones en «Más acciones» cuando ambas estén disponibles. Mantener «Continuar» o «Publicar» fuera del menú.
 - **UX-WIZ-008** Continuar no aparece en revisión. Abrir o cerrar inscripciones está en participantes y en revisión; publicar solo en revisión.
+
+En «Configurar competición» se conserva la cabecera de competición y el estado. La pizarra de Formato usa los cinco diagramas de creación y separa cruces y partidos. La estimación aplica la cantidad de partidos por cruce de cada fase. Los equipos previstos y las vueltas se mantienen al navegar durante la edición y solo se usan para estimar. El cuadro de eliminación muestra la estructura de 2, 4, 8 o 16 equipos. Para otros tamaños se usa el símbolo del formato.
+
+En Reglas, los ajustes de reprogramación se despliegan al solicitarlos o si hay un error de plazo. Participantes muestra el avance hasta el mínimo de equipos aprobados. Revisión utiliza los datos guardados. Si hay cambios pendientes, se deben guardar antes de abrir inscripciones o publicar.
 
 ### Match Center
 
@@ -2024,7 +2889,10 @@ Se conservan los IDs `UX-*` para trazabilidad. Son criterios de aceptación, no 
 - **UX-STD-001** Tabla oficial legible en móvil con columnas prioritarias.
 - **UX-BRK-001** Bracket tiene vista visual y lista accesible equivalente.
 - **UX-BRK-002** Byes no muestran marcadores ficticios.
-- **UX-RNK-001** Rankings muestran criterio y elegibilidad.
+- **UX-RNK-001** Rankings muestran criterio y elegibilidad. Las pestañas mantienen un área
+  interactiva de 44 px de alto cuando el panel mide 38 rem o menos. Al cargar plantillas,
+  cada equipo conserva sus nombres resueltos. La tabla, la comparación y el detalle distinguen
+  un nombre pendiente de uno que no está disponible.
 - **UX-RNK-002** Ranking de rendimiento de equipos está separado visualmente de la tabla oficial.
 
 ### Portal público
@@ -2218,10 +3086,20 @@ const logo = stylex.create({ mark: { height: "2rem", width: "auto" } });
 <InputWithIcon
   startIcon={MagnifyingGlassIcon}
   endIcon={CheckCircleIcon}
+  aria-label="Buscar equipo, jornada o rival"
   placeholder="Equipo, jornada o rival"
 />
 <Button>Continuar</Button>
 ```
+
+Dentro de `Field`, deja que Base UI asocie `FieldLabel` con `Input`, `InputWithIcon`,
+`Textarea` y `Checkbox`. Omite `htmlFor` aunque el control tenga un `id` propio, ya que
+el HTML inicial usa el identificador de `Field`. Los selectores con un `id` explícito en
+el disparador sí necesitan el mismo `htmlFor` en `FieldLabel` antes de la hidratación.
+Si la validación es personalizada, indica los campos obligatorios con `aria-required` cuando
+añadir `required` alteraría el envío del formulario.
+Usa `FieldDescription` para la ayuda y `FieldError` para los errores. Para controles nativos
+fuera de `Field`, vincula `Label` al `id` del control mediante `htmlFor`.
 
 `Form` consolida validación, errores de servidor y foco del primer control inválido. Cada
 `FieldError` debe vivir dentro de su `Field`; las validaciones personalizadas retornan `null`
@@ -2360,10 +3238,7 @@ certificación de funcionalidad: listado/detalle de competiciones; auditoría de
 tabla densa y diálogos; bracket responsive con lista equivalente; regresión visual representativa.
 Verificar cobertura real en el código antes de declarar cualquiera de esos flujos completo.
 
-Pendientes de diseño explícitos: reemplazar los KPI de Mis partidos por la
-[composición Stat Inicio](#composicion-stat-inicio) o la
-[de perfil](#composicion-stat-perfil), y diseñar un tema claro futuro. Ninguno forma
-parte de la migración de composición actual. Las capturas del MVP anterior están
+Queda pendiente diseñar un tema claro. Las capturas del MVP anterior están
 obsoletas; regenerar referencias desde stories o pantallas actuales, incluyendo
 escritorio y 360 px. Una captura histórica no manda sobre este contrato.
 

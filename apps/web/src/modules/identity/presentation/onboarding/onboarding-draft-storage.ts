@@ -36,6 +36,7 @@ const storedDraftSchema = z.object({
     selectedExternalClub: playerExternalClubSelectionInputSchema
       .extend({ name: z.string(), imageUrl: z.string().nullable() })
       .nullable(),
+    playerPlus: z.boolean().default(false),
     joiningCompetitionId: z.string().min(1).nullable().default(null),
   }),
 });

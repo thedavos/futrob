@@ -5,7 +5,8 @@ import * as stylex from "@stylexjs/stylex";
 import { Alert, AlertDescription, AlertTitle, applyStyles, Button } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { Link } from "@tanstack/react-router";
-import { CheckCircleIcon, EnvelopeSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
+import { ActionNotice } from "@/shared/presentation/action-notice.tsx";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
@@ -14,15 +15,7 @@ export const EMAIL_VERIFICATION_PATH = "/verify-email";
 
 const styles = stylex.create({
   stack: { display: "flex", flexDirection: "column", gap: "1.5rem" },
-  icon: { width: "1.25rem", height: "1.25rem" },
   noticeFrame: { paddingInline: "1.5rem", paddingTop: "1rem" },
-  noticeBody: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: "1rem",
-    rowGap: "0.5rem",
-  },
   link: {
     fontWeight: 500,
     color: colors.foreground,
@@ -73,41 +66,51 @@ const RESEND_FEEDBACK = {
  * Persistent notice in the signed-in shell while the account's email is not verified (AUTH-02).
  * It never blocks: onboarding and the product stay open.
  */
-export function EmailVerificationNotice() {
+export function useEmailVerificationNotice() {
   const { t } = useI18n();
   const session = authClient.useSession();
   const user = session.data?.user;
   const { state, resend } = useResendVerification(user?.email, async () => {
     await session.refetch();
   });
-  if (user == null || user.emailVerified) return null;
+
   const feedback = state === "idle" || state === "sending" ? null : t(RESEND_FEEDBACK[state]);
+  return {
+    name: user?.name,
+    verification:
+      user && !user.emailVerified
+        ? { email: user.email, feedback, sending: state === "sending", resend }
+        : undefined,
+  };
+}
+
+export function EmailVerificationNotice() {
+  const { verification } = useEmailVerificationNotice();
+  if (!verification) return null;
   return (
     <div {...applyStyles(styles.noticeFrame)}>
-      <Alert role="status" variant="warning">
-        <EnvelopeSimpleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
-        <AlertTitle>{t("emailVerification.notice.title")}</AlertTitle>
-        <AlertDescription>
-          <div {...applyStyles(styles.noticeBody)}>
-            <span>{t("emailVerification.notice.body", { email: user.email })}</span>
-            <Button
-              aria-busy={state === "sending"}
-              disabled={state === "sending"}
-              onClick={() => void resend()}
-              type="button"
-              variant="outline"
-            >
-              {t(
-                state === "sending"
-                  ? "emailVerification.resend.sending"
-                  : "emailVerification.resend.action",
-              )}
-            </Button>
-            {feedback === null ? null : <span>{feedback}</span>}
-          </div>
-        </AlertDescription>
-      </Alert>
+      <VerificationBanner verification={verification} />
     </div>
+  );
+}
+
+export type Verification = NonNullable<
+  ReturnType<typeof useEmailVerificationNotice>["verification"]
+>;
+
+export function VerificationBanner({ verification }: { readonly verification: Verification }) {
+  const { t } = useI18n();
+  const { email, feedback, sending, resend } = verification;
+  return (
+    <ActionNotice
+      tone="warning"
+      icon={EnvelopeSimpleIcon}
+      title={t("emailVerification.notice.title")}
+      description={feedback ?? t("emailVerification.notice.body", { email })}
+      compactDescription={feedback === null ? email : undefined}
+      action={t(sending ? "emailVerification.resend.sending" : "emailVerification.notice.resend")}
+      button={{ "aria-busy": sending, disabled: sending, onClick: () => void resend() }}
+    />
   );
 }
 
@@ -136,7 +139,6 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
     return (
       <div {...applyStyles(styles.stack)}>
         <Alert variant="success">
-          <CheckCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
           <AlertTitle>{t("emailVerification.landing.verifiedTitle")}</AlertTitle>
           <AlertDescription>{t("emailVerification.landing.verifiedBody")}</AlertDescription>
         </Alert>
@@ -153,7 +155,6 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
     return (
       <div {...applyStyles(styles.stack)}>
         <Alert variant="success">
-          <CheckCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
           <AlertTitle>{t("emailVerification.landing.alreadyTitle")}</AlertTitle>
           <AlertDescription>{t("emailVerification.landing.alreadyBody")}</AlertDescription>
         </Alert>
@@ -167,7 +168,6 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
   return (
     <div {...applyStyles(styles.stack)}>
       <Alert variant="destructive">
-        <WarningCircleIcon aria-hidden="true" {...applyStyles(styles.icon)} />
         <AlertTitle>{t("emailVerification.landing.deadTitle")}</AlertTitle>
         <AlertDescription>{t("emailVerification.landing.deadBody")}</AlertDescription>
       </Alert>

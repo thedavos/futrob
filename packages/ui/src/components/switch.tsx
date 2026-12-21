@@ -1,15 +1,19 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import { media } from "#styles/media.stylex";
 import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
 
 const styles = stylex.create({
   root: {
     position: "relative",
     display: "inline-flex",
-    height: "1.5rem",
-    width: "2.75rem",
+    height: "1.375rem",
+    width: "2.5rem",
+    // Reserve the two extra pixels on each side of the 40px track for the hit area.
+    marginInline: "0.125rem",
     flexShrink: 0,
     alignItems: "center",
     borderRadius: "var(--corner-full)",
@@ -25,9 +29,9 @@ const styles = stylex.create({
       ":is([data-checked][data-disabled])": colors.border,
     },
     backgroundColor: {
-      default: colors.input,
+      default: "color-mix(in oklab, var(--input) 62%, var(--surface))",
       ":is([data-checked])": colors.primary,
-      ":is([data-unchecked])": colors.input,
+      ":is([data-unchecked])": "color-mix(in oklab, var(--input) 62%, var(--surface))",
       ":disabled": colors.muted,
       ":is([data-disabled])": colors.muted,
       ":is([data-checked][data-disabled])": colors.muted,
@@ -35,16 +39,11 @@ const styles = stylex.create({
     },
     padding: "0.125rem",
     transitionProperty: "background-color, border-color, box-shadow",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0ms" },
     transitionTimingFunction: "var(--ease-emphasized)",
-    outlineWidth: 0,
-    outlineStyle: "none",
     boxShadow: {
       default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
       ':is([aria-invalid="true"])': "0 0 0 2px color-mix(in oklab, var(--danger) 15%, transparent)",
-      ':is([aria-invalid="true"]):focus-visible':
-        "0 0 0 2px color-mix(in oklab, var(--danger) 25%, transparent)",
     },
     cursor: {
       default: null,
@@ -54,30 +53,29 @@ const styles = stylex.create({
     "::after": {
       content: '""',
       position: "absolute",
-      top: "-0.625rem",
-      bottom: "-0.625rem",
-      left: "-0.375rem",
-      right: "-0.375rem",
+      // The absolute containing block excludes the 1px border on each side.
+      insetBlock: "-0.75rem",
+      insetInline: "-0.1875rem",
     },
   },
   thumb: {
     pointerEvents: "none",
     display: "block",
-    width: "1.25rem",
-    height: "1.25rem",
+    width: "1rem",
+    height: "1rem",
     borderRadius: "var(--corner-full)",
     backgroundColor: {
-      default: colors.surface,
+      default: colors.background,
       ":is([data-checked])": colors.primaryForeground,
       ":is([data-disabled])": colors.textDisabled,
       ":is([data-checked][data-disabled])": colors.textDisabled,
     },
     transitionProperty: "translate",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: { default: "var(--duration-fast)", [media.reduceMotion]: "0ms" },
     transitionTimingFunction: "var(--ease-emphasized)",
     translate: {
       default: "0 0",
-      ":is([data-checked])": "1.25rem 0",
+      ":is([data-checked])": "1.125rem 0",
       ":is([data-unchecked])": "0 0",
     },
   },
@@ -91,7 +89,7 @@ function Switch({ className, style, ...props }: SwitchProps) {
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
-      {...applyProps(className, style, styles.root)}
+      {...applyProps(className, style, styles.root, focusRing.outset)}
       {...props}
     >
       <SwitchPrimitive.Thumb

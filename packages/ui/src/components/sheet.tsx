@@ -5,6 +5,8 @@ import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors, z } from "#styles/tokens.stylex";
+import { focusRing } from "./focus-ring.styles";
+import { overlay } from "./overlay.styles";
 import { elevation } from "#styles/elevation";
 import { media } from "#styles/media.stylex";
 
@@ -13,7 +15,8 @@ const styles = stylex.create({
     position: "fixed",
     inset: 0,
     zIndex: z.overlay,
-    backgroundColor: "color-mix(in oklab, var(--neutral-950) 45%, transparent)",
+    backgroundColor: "color-mix(in oklab, var(--neutral-950) 55%, transparent)",
+    backdropFilter: { default: null, [media.md]: "blur(2px)" },
     transitionProperty: "opacity",
     transitionDuration: "var(--duration-normal)",
   },
@@ -21,7 +24,7 @@ const styles = stylex.create({
     position: "fixed",
     zIndex: z.dialog,
     display: "flex",
-    backgroundColor: colors.popover,
+    backgroundColor: colors.surface,
     color: colors.popoverForeground,
     transitionProperty: "opacity, translate",
     transitionDuration: "var(--duration-slow)",
@@ -46,6 +49,9 @@ const styles = stylex.create({
     "--sheet-exit-translate": "100% 0",
   },
   sideBottom: {
+    paddingBottom: "env(safe-area-inset-bottom)",
+    borderTopLeftRadius: "var(--corner-xl)",
+    borderTopRightRadius: "var(--corner-xl)",
     right: 0,
     bottom: 0,
     left: 0,
@@ -79,82 +85,6 @@ const styles = stylex.create({
     flexDirection: "column",
     "--sheet-exit-translate": "-100% 0",
   },
-  close: {
-    position: "absolute",
-    top: "1rem",
-    right: "1rem",
-    display: "inline-flex",
-    width: "var(--control-height)",
-    height: "var(--control-height)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: "var(--corner-lg)",
-    color: {
-      default: colors.mutedForeground,
-      ":hover": colors.foreground,
-    },
-    backgroundColor: {
-      default: "transparent",
-      ":hover": colors.muted,
-    },
-    transitionProperty: "color, background-color",
-    transitionDuration: "var(--duration-normal)",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
-  },
-  closeIcon: {
-    width: "1rem",
-    height: "1rem",
-  },
-  header: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.5rem",
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: colors.border,
-    padding: "1.25rem",
-    paddingRight: "4rem",
-  },
-  body: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "0%",
-    overflowY: "auto",
-    padding: "1.25rem",
-  },
-  footer: {
-    display: "flex",
-    flexDirection: {
-      default: "column-reverse",
-      [media.sm]: "row",
-    },
-    justifyContent: {
-      default: null,
-      [media.sm]: "flex-end",
-    },
-    gap: "0.5rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-    padding: "1.25rem",
-  },
-  title: {
-    fontSize: "1.125rem",
-    lineHeight: "var(--leading-tight)",
-    fontWeight: 600,
-    letterSpacing: "var(--tracking-tight)",
-    color: colors.foreground,
-  },
-  description: {
-    fontSize: "0.875rem",
-    lineHeight: 1.625,
-    color: colors.mutedForeground,
-  },
 });
 
 const sideStyles = {
@@ -185,18 +115,24 @@ function SheetContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Backdrop {...applyProps(undefined, undefined, styles.backdrop)} />
+      <DialogPrimitive.Backdrop
+        data-slot="sheet-backdrop"
+        {...applyProps(undefined, undefined, styles.backdrop)}
+      />
       <DialogPrimitive.Popup
         data-slot="sheet-content"
         {...applyProps(className, style, styles.content, elevation.lg, sideStyles[side])}
         {...props}
       >
+        {side === "adaptive" || side === "bottom" ? (
+          <span aria-hidden="true" {...applyProps(undefined, undefined, overlay.handle)} />
+        ) : null}
         {children}
         <DialogPrimitive.Close
           aria-label={closeLabel}
-          {...applyProps(undefined, undefined, styles.close)}
+          {...applyProps(undefined, undefined, overlay.close, focusRing.outset)}
         >
-          <XIcon aria-hidden="true" {...applyProps(undefined, undefined, styles.closeIcon)} />
+          <XIcon aria-hidden="true" {...applyProps(undefined, undefined, overlay.closeIcon)} />
         </DialogPrimitive.Close>
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>
@@ -209,7 +145,7 @@ function SheetHeader({
   ...props
 }: Omit<ComponentProps<"div">, "className"> & { readonly className?: HostClassName }) {
   return (
-    <div data-slot="sheet-header" {...applyProps(className, style, styles.header)} {...props} />
+    <div data-slot="sheet-header" {...applyProps(className, style, overlay.header)} {...props} />
   );
 }
 
@@ -218,7 +154,7 @@ function SheetBody({
   style,
   ...props
 }: Omit<ComponentProps<"div">, "className"> & { readonly className?: HostClassName }) {
-  return <div data-slot="sheet-body" {...applyProps(className, style, styles.body)} {...props} />;
+  return <div data-slot="sheet-body" {...applyProps(className, style, overlay.body)} {...props} />;
 }
 
 function SheetFooter({
@@ -227,7 +163,7 @@ function SheetFooter({
   ...props
 }: Omit<ComponentProps<"div">, "className"> & { readonly className?: HostClassName }) {
   return (
-    <div data-slot="sheet-footer" {...applyProps(className, style, styles.footer)} {...props} />
+    <div data-slot="sheet-footer" {...applyProps(className, style, overlay.footer)} {...props} />
   );
 }
 
@@ -239,7 +175,7 @@ function SheetTitle({
   return (
     <DialogPrimitive.Title
       data-slot="sheet-title"
-      {...applyProps(className, style, styles.title)}
+      {...applyProps(className, style, overlay.title)}
       {...props}
     />
   );
@@ -255,7 +191,7 @@ function SheetDescription({
   return (
     <DialogPrimitive.Description
       data-slot="sheet-description"
-      {...applyProps(className, style, styles.description)}
+      {...applyProps(className, style, overlay.description)}
       {...props}
     />
   );

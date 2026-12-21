@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { ChartLineUpIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import type { TeamPerformanceRankingSnapshotDto } from "@futrob/api-contracts";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import {
@@ -18,6 +18,9 @@ import {
   EmptyStateDescription,
   EmptyStateIcon,
   EmptyStateTitle,
+  PageHeaderTitle,
+  TextLink,
+  Caption,
 } from "@futrob/ui";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import emptyStandingsUrl from "@/assets/illustration-empty-standings.webp";
@@ -25,13 +28,11 @@ import { useOrganizationTeamsQuery } from "@/modules/competitions/presentation/c
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { useCan } from "@/shared/presentation/permissions/index.ts";
 import { invalidateEffectiveAccessQueries } from "@/shared/presentation/query/invalidate-effective-access.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { Criteria } from "./team-performance-criteria.tsx";
 import {
-  teamPerformanceHighlights,
   teamPerformanceRows,
   teamPerformanceSummary,
   type TeamPerformanceNames,
@@ -110,26 +111,38 @@ export function TeamPerformancePageView({
   state,
 }: Scope & { readonly state: TeamPerformanceState; readonly names: TeamPerformanceNames }) {
   const { t } = useI18n();
+  const ranking = state.kind === "ready" ? state.ranking : null;
   const headerActions =
     state.kind === "ready" && state.ranking !== null ? (
-      <Button
-        nativeButton={false}
+      <TextLink
+        aria-label={t("teamPerformance.standingsLink")}
+        className={styles.standings}
+        text="label"
         render={
           <Link
             params={{ orgId: organizationId, competitionId }}
             to="/orgs/$orgId/competitions/$competitionId/standings"
           />
         }
-        role="link"
-        variant="outline"
       >
-        {t("teamPerformance.standingsLink")}
-        <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-      </Button>
+        <span {...applyStyles(styles.linkText)}>{t("teamPerformance.standingsLink")}</span>
+        <ArrowUpRightIcon aria-hidden size={18} />
+      </TextLink>
     ) : undefined;
 
   return (
-    <PageScaffold actions={headerActions} page="competition.teamPerformance">
+    <main {...applyStyles(styles.page)}>
+      <header {...applyStyles(styles.header)}>
+        <div>
+          <PageHeaderTitle>{t("pages.competition.teamPerformance.title")}</PageHeaderTitle>
+          {ranking ? (
+            <Caption as="p">
+              {t("teamPerformance.table.summary", teamPerformanceSummary(ranking))}
+            </Caption>
+          ) : null}
+        </div>
+        {headerActions}
+      </header>
       <LoadingStatus message={state.kind === "loading" ? t("teamPerformance.loading") : ""} />
       {(() => {
         switch (state.kind) {
@@ -233,16 +246,7 @@ export function TeamPerformancePageView({
                       t={t}
                     />
                   ) : null}
-                  <EmptyState>
-                    <EmptyStateIcon>
-                      <img
-                        alt=""
-                        data-outline="none"
-                        decoding="async"
-                        loading="lazy"
-                        src={emptyStandingsUrl}
-                      />
-                    </EmptyStateIcon>
+                  <EmptyState visual={ChartLineUpIcon}>
                     <EmptyStateCopy>
                       <EmptyStateTitle>{t("teamPerformance.notBuilt.title")}</EmptyStateTitle>
                       <EmptyStateDescription>
@@ -251,6 +255,7 @@ export function TeamPerformancePageView({
                     </EmptyStateCopy>
                     <EmptyStateActions>
                       <Button
+                        dense
                         nativeButton={false}
                         // Navigates; Base UI would otherwise announce the anchor as a button.
                         role="link"
@@ -271,6 +276,7 @@ export function TeamPerformancePageView({
             }
             return (
               <RankingContent
+                key={competitionId}
                 names={names}
                 ranking={state.ranking}
                 refreshRetry={state.refreshRetry}
@@ -283,7 +289,7 @@ export function TeamPerformancePageView({
           }
         }
       })()}
-    </PageScaffold>
+    </main>
   );
 }
 
@@ -303,9 +309,6 @@ function RankingContent({
     [names],
   );
   const rows = teamPerformanceRows(ranking, nameMap);
-  const summary = teamPerformanceSummary(ranking);
-  const highlights = teamPerformanceHighlights(ranking);
-
   return (
     <div {...applyStyles(styles.content)}>
       {refreshRetry ? (
@@ -332,35 +335,20 @@ function RankingContent({
         </Alert>
       ) : null}
       {rows.length === 0 ? (
-        <EmptyState>
-          <EmptyStateIcon>
-            <img
-              alt=""
-              data-outline="none"
-              decoding="async"
-              loading="lazy"
-              src={emptyStandingsUrl}
-            />
-          </EmptyStateIcon>
+        <EmptyState visual={ChartLineUpIcon}>
           <EmptyStateCopy>
             <EmptyStateTitle>{t("teamPerformance.empty.title")}</EmptyStateTitle>
             <EmptyStateDescription>{t("teamPerformance.empty.description")}</EmptyStateDescription>
           </EmptyStateCopy>
         </EmptyState>
       ) : (
-        <>
-          <TeamPerformanceSummary nameMap={nameMap} names={names} ranking={ranking} t={t} />
-          <RankingTable
-            bestByMetric={highlights.bestByMetric}
-            minimum={ranking.window.minimumEncounters}
-            names={names}
-            rows={rows}
-            summary={t("teamPerformance.table.summary", summary)}
-            t={t}
-          />
-        </>
+        <RankingTable minimum={ranking.window.minimumEncounters} names={names} rows={rows} t={t} />
       )}
-      <Criteria ranking={ranking} t={t} />
+      <Criteria ranking={ranking} t={t}>
+        {rows.length > 0 ? (
+          <TeamPerformanceSummary nameMap={nameMap} names={names} ranking={ranking} t={t} />
+        ) : null}
+      </Criteria>
     </div>
   );
 }

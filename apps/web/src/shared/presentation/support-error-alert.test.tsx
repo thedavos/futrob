@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { SupportErrorAlert } from "./support-error-alert.tsx";
 
 afterEach(() => {
@@ -22,27 +22,38 @@ describe("SupportErrorAlert", () => {
     });
 
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <SupportErrorAlert
           error={{ message: "No pudimos finalizar tu configuración.", requestId }}
         />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
+    const trigger = screen.getByRole("button", { name: "Código de soporte", expanded: false });
+    expect(screen.queryByRole("button", { name: "Copiar código de soporte" })).toBeNull();
+    await user.click(trigger);
     await user.click(screen.getByRole("button", { name: "Copiar código de soporte" }));
 
     expect(writeText).toHaveBeenCalledWith(requestId);
     expect(writeText).not.toHaveBeenCalledWith(expect.stringContaining("No pudimos"));
-    expect(screen.getByText("Copiar código")).toBeTruthy();
+
     expect(screen.getByText("Copiado")).toBeTruthy();
-    expect(screen.getByText("Código copiado")).toBeTruthy();
+    const notices = within(screen.getByRole("region", { name: "Notificaciones" }));
+    expect(await notices.findByText("Código copiado")).toBeTruthy();
+    expect(notices.queryByText(requestId)).toBeNull();
+
+    writeText.mockRejectedValueOnce(new Error("Clipboard denied"));
+    await user.click(screen.getByRole("button", { name: "Copiar código de soporte" }));
+    expect(await notices.findByText("No se pudo copiar el código")).toBeTruthy();
+    expect(notices.queryByText("Código copiado")).toBeNull();
+    expect(screen.getByText(requestId)).toBeTruthy();
   });
 
   it("omits the support code for legacy errors", () => {
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <SupportErrorAlert error={{ message: "No pudimos buscar clubs." }} />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByText("No pudimos buscar clubs.")).toBeTruthy();
@@ -52,11 +63,11 @@ describe("SupportErrorAlert", () => {
 
   it("announces when a rate-limited action can be retried", () => {
     render(
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <SupportErrorAlert
           error={{ message: "Alcanzaste el límite temporal.", retryAfterSeconds: 37 }}
         />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByText("Podrás reintentar en 37 s.")).toBeTruthy();
@@ -72,16 +83,20 @@ describe("SupportErrorAlert", () => {
     });
 
     render(
-      <I18nProvider initialLocale="en">
+      <PresentationTestProvider initialLocale="en">
         <SupportErrorAlert
           error={{ message: "Something went wrong.", requestId, retryAfterSeconds: 12 }}
         />
-      </I18nProvider>,
+      </PresentationTestProvider>,
     );
 
     expect(screen.getByText("You can try again in 12s.")).toBeTruthy();
-    expect(screen.getByText(/Support code:/)).toBeTruthy();
+    const trigger = screen.getByRole("button", { name: "Support code", expanded: false });
+    await user.click(trigger);
     await user.click(screen.getByRole("button", { name: "Copy support code" }));
     expect(screen.getByText("Code copied")).toBeTruthy();
+    await user.click(trigger);
+    expect(screen.getByRole("button", { name: "Support code", expanded: false })).toBeTruthy();
+    expect(screen.getByText("You can try again in 12s.")).toBeTruthy();
   });
 });

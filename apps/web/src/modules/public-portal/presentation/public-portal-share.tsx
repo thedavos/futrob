@@ -7,6 +7,7 @@ import {
   Button,
   Caption,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -14,10 +15,9 @@ import {
   Input,
   Textarea,
   typography,
-  useCopyToClipboard,
-  vis,
 } from "@futrob/ui";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { portalAction } from "./public-portal-action.styles.ts";
 
@@ -41,7 +41,7 @@ export function SharePortalButton({
   const [keepDisclosure, setKeepDisclosure] = useState(false);
   const restoreFocus = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const { copyToClipboard, isCopied } = useCopyFeedback({ failure: "inline" });
   const [manualUrl, setManualUrl] = useState<string | null>(null);
 
   async function share() {
@@ -67,7 +67,7 @@ export function SharePortalButton({
   const label = (
     <span {...applyStyles(typography.label, portalAction.label, !!iconLabel && styles.iconLabel)}>
       <Icon aria-hidden="true" size={16} />
-      {iconLabel ? null : t(isCopied ? "portal.header.copied" : "portal.header.share")}
+      {iconLabel ? null : t("portal.header.share")}
     </span>
   );
 
@@ -141,9 +141,6 @@ export function SharePortalButton({
       >
         {label}
       </Button>
-      <span aria-live="polite" {...applyStyles(vis.srOnly)}>
-        {isCopied ? t("portal.header.copied") : ""}
-      </span>
       <Dialog
         open={manualUrl !== null}
         onOpenChange={(open) => {
@@ -155,12 +152,14 @@ export function SharePortalButton({
             <DialogTitle>{linkLabel}</DialogTitle>
             <DialogDescription>{t("portal.share.manual")}</DialogDescription>
           </DialogHeader>
-          <Input
-            aria-label={linkLabel}
-            onFocus={(event) => event.currentTarget.select()}
-            readOnly
-            value={manualUrl ?? ""}
-          />
+          <DialogBody>
+            <Input
+              aria-label={linkLabel}
+              onFocus={(event) => event.currentTarget.select()}
+              readOnly
+              value={manualUrl ?? ""}
+            />
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </>

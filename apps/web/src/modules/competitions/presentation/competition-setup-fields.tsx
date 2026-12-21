@@ -1,5 +1,6 @@
 "use client";
 
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
@@ -12,15 +13,10 @@ import {
   FieldError,
   FieldLabel,
   Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   typography,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { WarningCircleIcon } from "@phosphor-icons/react";
+
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 
 const styles = stylex.create({
@@ -32,7 +28,7 @@ const styles = stylex.create({
   },
   heading: {
     display: "grid",
-    gap: "0.5rem",
+    gap: "0.25rem",
   },
   titleRow: {
     display: "flex",
@@ -40,8 +36,8 @@ const styles = stylex.create({
     gap: "0.5rem",
   },
   title: {
-    fontSize: "1.25rem",
-    lineHeight: "1.75rem",
+    fontSize: "1.125rem",
+    lineHeight: "1.5rem",
     fontWeight: 600,
   },
   copy: {
@@ -73,24 +69,17 @@ export function SelectField({
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select
+      <OptionSelect
         items={items}
         onValueChange={(next) => {
           if (next) onChange(next);
         }}
         value={value}
-      >
-        <SelectTrigger disabled={disabled} id={id}>
-          <SelectValue placeholder={t("competitions.form.select")} />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        dense
+        disabled={disabled}
+        id={id}
+        placeholder={t("competitions.form.select")}
+      />
     </Field>
   );
 }
@@ -118,8 +107,9 @@ export function NumberField({
   const fieldId = id ?? `rule-${label.toLowerCase().replaceAll(" ", "-")}`;
   return (
     <Field invalid={Boolean(error)}>
-      <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <Input
+        dense
         disabled={disabled}
         id={fieldId}
         min={min}
@@ -182,7 +172,6 @@ export function StepHeading({
 export function PageAlert({ children }: { children: ReactNode }) {
   return (
     <Alert className={alert.className} style={alert.style} variant="destructive">
-      <WarningCircleIcon aria-hidden="true" />
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   );

@@ -1,3 +1,4 @@
+import { crestCanvasUrl } from "@/shared/presentation/crest-contrast.ts";
 import { isEaClubCrestUrl } from "@futrob/ea-clubs";
 
 // Like ClubCrestAvatar, display only the already published static asset. Anonymous
@@ -21,11 +22,7 @@ function loadCrest(url: string, signal: AbortSignal) {
     image.onload = () => finish(image.naturalWidth && image.naturalHeight ? image : null);
     image.onerror = cancel;
     signal.addEventListener("abort", cancel, { once: true });
-    // The CDN echoes Origin without Vary. Keep an anonymous canvas request from
-    // reusing another site's CORS headers, even when the same crest is cached.
-    const asset = new URL(url);
-    asset.searchParams.set("origin", window.location.origin);
-    image.src = asset.href;
+    image.src = crestCanvasUrl(url, window.location.origin);
   });
 }
 

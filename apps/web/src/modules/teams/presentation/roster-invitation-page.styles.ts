@@ -1,0 +1,95 @@
+import * as stylex from "@stylexjs/stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
+
+const narrow = "@container (width < 37.5rem)";
+export const styles = stylex.create({
+  standalone: {
+    maxWidth: "55.25rem",
+    marginInline: "auto",
+    paddingInline: "clamp(1rem,4vw,1.5rem)",
+    paddingBlock: "clamp(1.25rem,6vh,4rem)",
+  },
+  top: { display: "flex", alignItems: "center", justifyContent: "space-between" },
+  brand: { display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: 700 },
+  panel: {
+    display: "grid",
+    gridTemplateColumns: { default: "38% minmax(0,1fr)", [narrow]: "minmax(0,1fr)" },
+    width: "100%",
+    maxWidth: "52.25rem",
+    marginInline: "auto",
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderStyle: "solid",
+    borderWidth: 1,
+    borderRadius: "var(--corner-xl)",
+    overflow: "hidden",
+  },
+  locker: {
+    position: "relative",
+    display: "grid",
+    justifyItems: "center",
+    overflow: "hidden",
+    minHeight: { default: "21.75rem", [narrow]: 0 },
+    height: { default: "auto", [narrow]: "clamp(9rem,46cqi,11.625rem)" },
+    backgroundImage: {
+      default:
+        "linear-gradient(90deg, #101516 1%, #252b2c 4%, #080c10 4.5%, transparent 6% 94%, #080c10 95.5%, #272e2e 96%, #101516 99%), linear-gradient(90deg,transparent 12%,#373f40 12.5%,#111618 13%,transparent 13.2% 86.8%,#111618 87%,#373f40 87.5%,transparent 88%),repeating-linear-gradient(90deg,#f2ffd905,transparent 3px,transparent 12px),radial-gradient(ellipse at 50% 5%,#677164 1%,#2d3734 27%,#131b1d 63%,#070c0e 99%)",
+      [narrow]:
+        "linear-gradient(90deg,#050a0b88,transparent 18%,#444b49 19%,#12181b 20%,transparent 21% 79%,#12181b 80%,#444b49 81%,transparent 82%,#050a0b88),radial-gradient(ellipse at 50% 0%,#5a6552,#28332e 36%,#131a1d 70%,#0c1214)",
+    },
+  },
+  lamp: {
+    position: "absolute",
+    width: { default: "67%", [narrow]: "48%" },
+    height: { default: 3, [narrow]: 2 },
+    top: "5%",
+    borderRadius: 4,
+    backgroundColor: "#f1ffcc",
+    boxShadow: "0 0 6px 1px #d7fc90,0 0 24px 6px #caff354d",
+  },
+  shirt: {
+    position: "absolute",
+    height: { default: "min(82%,30cqi)", [narrow]: "103%" },
+    top: { default: "11%", [narrow]: "12.5%" },
+    width: "100%",
+    objectFit: "cover",
+    filter: "drop-shadow(2px 8px 8px #000b)",
+  },
+  mark: {
+    position: "absolute",
+    bottom: "6%",
+    width: "92%",
+    height: "1.25rem",
+    paddingBottom: 6,
+    borderBottomWidth: 3,
+    borderBottomColor: colors.border,
+    borderBottomStyle: "solid",
+    display: { default: "block", [narrow]: "none" },
+  },
+  body: {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    minWidth: 0,
+    gap: "1rem",
+    paddingInline: {
+      default: "clamp(1.375rem,4cqi,2.375rem)",
+      [narrow]: "1.125rem",
+      "@container (width < 21rem)": "0.875rem",
+    },
+    paddingTop: { default: "1.75rem", [narrow]: "1.125rem" },
+    paddingBottom: "0.875rem",
+  },
+  account: {
+    display: "flex",
+    gap: "0.625rem",
+    alignItems: "center",
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: colors.border,
+    paddingTop: "0.875rem",
+  },
+  avatar: { width: "2.25rem", height: "2.25rem" },
+  identity: { minWidth: 0, flex: 1, overflowWrap: "anywhere" },
+  name: { fontWeight: 600 },
+});

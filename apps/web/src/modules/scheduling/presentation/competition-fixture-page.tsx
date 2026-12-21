@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarBlankIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ENCOUNTER_PERMISSION } from "@futrob/scheduling";
 import {
@@ -16,7 +17,6 @@ import {
   Heading,
   Text,
 } from "@futrob/ui";
-import emptyFixturesUrl from "@/assets/illustration-pending-fixtures.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import {
   useCompetitionDraftQuery,
@@ -46,7 +46,7 @@ import { FixtureCalendar, type FixtureCalendarViewKind } from "./fixture-calenda
 import { FixtureCalendarSkeleton } from "./fixture-calendar-skeleton.tsx";
 import { FixtureEditorProvider } from "./fixture-encounter-edit.tsx";
 import { FixtureGenerateForm, type FixtureNotice } from "./fixture-generate-form.tsx";
-import type { FixtureGenerateContext } from "./fixture-generate-model.ts";
+
 import { SwissRoundActions } from "./swiss-fixture-actions.tsx";
 import type { FixtureCommands, SwissFixtureCommands } from "./swiss-fixture-commands.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -93,6 +93,7 @@ export function CompetitionFixtureRoute({ competitionId, organizationId }: Scope
   return (
     <CompetitionFixturePageView
       commands={commands}
+      competitionName={competition?.name}
       competitionId={competitionId}
       organizationId={organizationId}
       state={state}
@@ -104,11 +105,13 @@ export function CompetitionFixturePageView({
   commands,
   competitionId,
   initialView,
+  competitionName,
   now,
   organizationId,
   state,
 }: Scope & {
   readonly commands?: FixtureCommands;
+  readonly competitionName?: string;
   readonly initialView?: FixtureCalendarViewKind;
   readonly now?: Date;
   readonly state: CompetitionFixturePageState;
@@ -120,10 +123,27 @@ export function CompetitionFixturePageView({
   const [regenerating, setRegenerating] = useState(false);
   const editor =
     state.kind === "ready" && state.canEdit && commands
-      ? { view: state.view, commands, onNotice: setNotice }
+      ? { view: state.view, competitionName, commands, onNotice: setNotice }
       : null;
   return (
-    <PageScaffold page="competition.fixture" width="wide">
+    <PageScaffold
+      page="competition.fixture"
+      width="wide"
+      actions={
+        state.kind === "ready" && state.regenerate && commands && !regenerating ? (
+          <Button
+            dense
+            variant="outline"
+            className={styles.regenerate}
+            aria-label={t("fixture.regenerate.trigger")}
+            onClick={() => setRegenerating(true)}
+          >
+            <ArrowsClockwiseIcon aria-hidden="true" />
+            <span {...applyStyles(styles.regenerateLabel)}>{t("fixture.regenerate.trigger")}</span>
+          </Button>
+        ) : null
+      }
+    >
       {notice ? (
         <div role="status" {...applyStyles(styles.notice)}>
           <Alert variant={notice.tone}>
@@ -163,16 +183,7 @@ export function CompetitionFixturePageView({
                     organizationId={organizationId}
                   />
                 ) : (
-                  <EmptyState>
-                    <EmptyStateIcon>
-                      <img
-                        alt=""
-                        data-outline="none"
-                        decoding="async"
-                        loading="lazy"
-                        src={emptyFixturesUrl}
-                      />
-                    </EmptyStateIcon>
+                  <EmptyState visual={CalendarBlankIcon}>
                     <EmptyStateCopy>
                       <EmptyStateTitle>{t("fixture.empty.title")}</EmptyStateTitle>
                       <EmptyStateDescription>
@@ -186,14 +197,16 @@ export function CompetitionFixturePageView({
           case "ready":
             return (
               <div {...applyStyles(styles.stack)}>
-                {state.regenerate && commands ? (
-                  <FixtureRegenerate
+                {state.regenerate && commands && regenerating ? (
+                  <FixtureGenerateForm
                     commands={commands}
                     context={state.regenerate}
-                    onNotice={setNotice}
-                    open={regenerating}
+                    onCancel={() => setRegenerating(false)}
+                    onNotice={(message) => {
+                      setNotice(message);
+                      setRegenerating(false);
+                    }}
                     organizationId={organizationId}
-                    setOpen={setRegenerating}
                   />
                 ) : null}
                 <FixtureEditorProvider editor={editor}>
@@ -214,6 +227,7 @@ export function CompetitionFixturePageView({
                       competitionId={competitionId}
                       organizationId={organizationId}
                       initialView={initialView}
+                      competitionName={competitionName}
                       now={now ?? openedAt}
                       refreshFailed={state.refreshFailed}
                       retry={state.retry}
@@ -246,46 +260,6 @@ function emptyDescription(generate: FixtureGenerateAvailability | null, t: Trans
     case undefined:
       return t("fixture.empty.description");
   }
-}
-
-/** Replacing a calendar starts behind a button; the form asks again before it overwrites. */
-function FixtureRegenerate({
-  commands,
-  context,
-  onNotice,
-  open,
-  organizationId,
-  setOpen,
-}: {
-  readonly commands: FixtureCommands;
-  readonly context: FixtureGenerateContext;
-  readonly onNotice: (notice: FixtureNotice) => void;
-  readonly open: boolean;
-  readonly organizationId: string;
-  readonly setOpen: (open: boolean) => void;
-}) {
-  const { t } = useI18n();
-  if (!open) {
-    return (
-      <div {...applyStyles(styles.generateActions)}>
-        <Button onClick={() => setOpen(true)} type="button" variant="outline">
-          {t("fixture.regenerate.trigger")}
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <FixtureGenerateForm
-      commands={commands}
-      context={context}
-      onCancel={() => setOpen(false)}
-      onNotice={(notice) => {
-        onNotice(notice);
-        setOpen(false);
-      }}
-      organizationId={organizationId}
-    />
-  );
 }
 
 function FixtureList({

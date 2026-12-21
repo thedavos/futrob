@@ -1,62 +1,88 @@
-import { useId } from "react";
+import { dataRows } from "@/shared/presentation/data-view/data-rows.styles.ts";
+import { FilterSearch } from "@/shared/presentation/filters/filter-search.tsx";
+import { useState } from "react";
 import { orgMembershipRoleSchema } from "@futrob/api-contracts";
-import { DotsThreeIcon, MagnifyingGlassIcon, UsersIcon } from "@phosphor-icons/react";
+import {
+  BriefcaseIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  CrownSimpleIcon,
+  ProhibitIcon,
+  TrophyIcon,
+  UsersThreeIcon,
+  WarningCircleIcon,
+  UsersIcon,
+} from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import {
   applyStyles,
   Avatar,
   AvatarFallback,
-  Badge,
   Button,
-  Caption,
-  Card,
-  CardContent,
-  CardHeader,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Field,
-  Heading,
-  InputWithIcon,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   typography,
 } from "@futrob/ui";
+import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { OrganizationMemberDetail } from "./organization-member-detail.tsx";
 import {
   MembersEmptyState,
   MembersRefreshNotice,
   MembersSectionFeedback,
 } from "./organization-members-feedback.tsx";
 import {
+  type MemberAccessManagement,
   type MemberRoleFilter,
   type MembersSectionState,
   type OrganizationMemberView,
 } from "./organization-members-model.ts";
 import { styles } from "./organization-members-sections.styles.ts";
 
+const groups = { organizer: CrownSimpleIcon, staff: BriefcaseIcon, member: UsersThreeIcon };
+
 const listStyles = stylex.create({
   filters: {
     display: "grid",
-    gap: "1rem",
+    alignItems: "center",
+    gap: "0.5rem",
+    justifyContent: "space-between",
     gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      "@container (min-width: 40rem)": "minmax(0, 1fr) minmax(8rem, 10rem)",
+      default: "minmax(0,1fr)",
+      "@container (min-width: 28rem)": "minmax(0,22rem) 10.25rem",
     },
   },
-  actions: { width: "3rem", textAlign: "center" },
-  identityCell: { position: "relative" },
+  group: { gap: "0.5rem", minHeight: "2.75rem", paddingInlineEnd: "0.625rem" },
+  caret: { marginInlineStart: "auto", color: colors.mutedForeground },
+  accent: { color: colors.primary },
+  groupHeading: { marginTop: { default: "1rem", ":first-child": 0 } },
+  person: {
+    position: "relative",
+    display: "grid",
+    gridTemplateColumns: {
+      default: "2.125rem minmax(0,1fr) 1rem",
+      "@container (min-width: 34rem)": "2.125rem minmax(0,1fr) minmax(12rem,36%) 1rem",
+    },
+    columnGap: "0.625rem",
+    rowGap: "0.125rem",
+    padding: "0.5rem 0.625rem",
+    fontVariantNumeric: "tabular-nums",
+  },
+  avatar: { width: "2.125rem", height: "2.125rem" },
+  access: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.375rem",
+    gridColumnStart: { default: 2, "@container (min-width: 34rem)": 3 },
+    color: colors.mutedForeground,
+  },
+  warning: { color: colors.warning },
+  expand: { gridColumnStart: { default: 3, "@container (min-width: 34rem)": 4 }, gridRowStart: 1 },
   selectedName: { fontWeight: 600 },
   selectionBar: {
     position: "absolute",
@@ -72,6 +98,7 @@ const listStyles = stylex.create({
 
 export function OrganizationMembersList({
   state,
+  manage,
   selectedId,
   detailId,
   onSelect,
@@ -80,17 +107,22 @@ export function OrganizationMembersList({
   visibleMembers: members,
   onFiltersChange,
 }: {
+  readonly manage?: MemberAccessManagement;
   readonly state: MembersSectionState<OrganizationMemberView>;
   readonly selectedId: string | null;
   readonly detailId: string;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (id: string | null) => void;
   readonly query: string;
   readonly role: MemberRoleFilter;
   readonly visibleMembers: readonly OrganizationMemberView[];
   readonly onFiltersChange: (query: string, role: MemberRoleFilter) => void;
 }) {
   const { t } = useI18n();
-  const headingId = useId();
+  const [collapsed, setCollapsed] = useState<readonly MemberRoleFilter[]>([]);
+  function filter(search: string, next: MemberRoleFilter) {
+    setCollapsed([]);
+    onFiltersChange(search, next);
+  }
   const roleItems = ["all", ...orgMembershipRoleSchema.options].map((value) => ({
     value,
     label:
@@ -98,223 +130,202 @@ export function OrganizationMembersList({
         ? t("organizations.members.allRoles")
         : t(`shell.workspace.role.${orgMembershipRoleSchema.parse(value)}`),
   }));
-  const actionsCell = applyStyles(listStyles.actions);
+
   const medium = applyStyles(styles.mediumText);
 
   function clearFilters() {
-    onFiltersChange("", "all");
+    filter("", "all");
   }
 
   return (
-    <Card aria-labelledby={headingId} className={styles.panel}>
-      <CardHeader className={styles.header}>
-        <Heading className={typography.title} id={headingId}>
-          {t("organizations.members.list.title")}
-        </Heading>
-        <Caption>{t("organizations.members.list.description")}</Caption>
-      </CardHeader>
-      <CardContent className={styles.content}>
-        {state.kind !== "data" ? (
-          <MembersSectionFeedback area="list" state={state} />
-        ) : (
-          <>
-            <MembersRefreshNotice state={state} />
-            {state.items.length === 0 ? (
-              <MembersEmptyState
-                title={t("organizations.members.list.emptyTitle")}
-                description={t("organizations.members.list.empty")}
-                icon={<UsersIcon aria-hidden="true" {...applyStyles(styles.icon)} />}
-              />
-            ) : (
-              <>
-                <div {...applyStyles(listStyles.filters)}>
-                  <Field name="members-search">
-                    <InputWithIcon
-                      aria-label={t("organizations.members.search")}
-                      dense
-                      onChange={(event) => onFiltersChange(event.target.value, role)}
-                      placeholder={t("organizations.members.search")}
-                      startIcon={MagnifyingGlassIcon}
-                      value={query}
-                    />
-                  </Field>
-                  <Field name="members-role-filter">
-                    <Select
-                      items={roleItems}
-                      onValueChange={(value) => {
-                        if (value === "all") onFiltersChange(query, value);
-                        else {
-                          const parsed = orgMembershipRoleSchema.safeParse(value);
-                          if (parsed.success) onFiltersChange(query, parsed.data);
-                        }
-                      }}
-                      value={role}
-                    >
-                      <SelectTrigger aria-label={t("organizations.members.roleFilter")} dense>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className={medium.className} style={medium.style}>
-                        {roleItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                </div>
-                {members.length === 0 ? (
-                  <MembersEmptyState
-                    title={t("organizations.members.list.noMatches")}
-                    description={
-                      query.trim()
-                        ? t("organizations.members.list.noMatchesFor", { query: query.trim() })
-                        : t("organizations.members.list.noMatchesHint")
-                    }
-                    action={
-                      <Button onClick={clearFilters} type="button" variant="outline">
-                        {t("organizations.members.clearFilters")}
-                      </Button>
-                    }
+    <section aria-label={t("organizations.members.list.title")} {...applyStyles(styles.content)}>
+      {state.kind !== "data" ? (
+        <MembersSectionFeedback area="list" state={state} />
+      ) : (
+        <>
+          <MembersRefreshNotice state={state} />
+          {state.items.length === 0 ? (
+            <MembersEmptyState
+              title={t("organizations.members.list.emptyTitle")}
+              description={t("organizations.members.list.empty")}
+              visual={UsersIcon}
+            />
+          ) : (
+            <>
+              <div {...applyStyles(listStyles.filters)}>
+                <Field name="members-search">
+                  <FilterSearch
+                    label={t("organizations.members.search")}
+                    placeholder={t("organizations.members.searchHint")}
+                    value={query}
+                    onValueChange={(value) => filter(value, role)}
                   />
-                ) : (
-                  <Table
-                    aria-labelledby={headingId}
-                    containerClassName={styles.tableContainer}
-                    containerLabelledBy={headingId}
-                    dense
-                    {...applyStyles(styles.table)}
+                </Field>
+                <Field name="members-role-filter">
+                  <Select
+                    items={roleItems}
+                    onValueChange={(value) => {
+                      if (value === "all") filter(query, value);
+                      else {
+                        const parsed = orgMembershipRoleSchema.safeParse(value);
+                        if (parsed.success) filter(query, parsed.data);
+                      }
+                    }}
+                    value={role}
                   >
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead scope="col">{t("organizations.members.member")}</TableHead>
-                        <TableHead scope="col">{t("organizations.members.roleFilter")}</TableHead>
-                        <TableHead scope="col">
-                          {t("organizations.members.competitionAccess")}
-                        </TableHead>
-                        <TableHead
-                          className={actionsCell.className}
-                          scope="col"
-                          style={actionsCell.style}
-                        >
-                          {t("organizations.members.actions")}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {members.map((member) => (
-                        <TableRow
-                          key={member.id}
-                          aria-controls={detailId}
-                          aria-selected={selectedId === member.id}
-                          data-state={selectedId === member.id ? "selected" : undefined}
-                          onClick={() => onSelect(member.id)}
-                          onKeyDown={(event) => {
-                            if (
-                              event.target === event.currentTarget &&
-                              (event.key === "Enter" || event.key === " ")
-                            ) {
-                              event.preventDefault();
-                              onSelect(member.id);
-                            }
-                          }}
-                          tabIndex={0}
-                          className={styles.selectableRow}
-                        >
-                          <TableCell className={applyStyles(listStyles.identityCell).className}>
-                            {selectedId === member.id ? (
-                              <span aria-hidden="true" {...applyStyles(listStyles.selectionBar)} />
-                            ) : null}
-                            <div {...applyStyles(styles.identity)}>
-                              <Avatar aria-hidden="true">
-                                <AvatarFallback>{member.name.slice(0, 1)}</AvatarFallback>
-                              </Avatar>
-                              <div {...applyStyles(styles.copy)}>
-                                <span
-                                  {...applyStyles(
-                                    styles.name,
-                                    selectedId === member.id && listStyles.selectedName,
-                                  )}
-                                >
-                                  {member.name}
-                                </span>
-                                {member.email ? (
-                                  <Caption {...applyStyles(styles.secondary)}>
-                                    {member.email}
-                                  </Caption>
-                                ) : null}
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge>{t(`shell.workspace.role.${member.role}`)}</Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Caption>
-                              {member.access.kind === "inherited"
-                                ? t("organizations.members.allCompetitions")
-                                : member.access.kind === "none"
-                                  ? t("organizations.members.noCompetitions")
-                                  : [
-                                      member.access.kind === "inherited-with-restriction"
-                                        ? t("organizations.members.restrictedAccess")
-                                        : null,
-                                      member.access.competitions
-                                        .map((competition) =>
-                                          competition.read === "denied"
-                                            ? `${competition.name} (${t("organizations.members.accessDenied")})`
-                                            : competition.name,
-                                        )
-                                        .join(", "),
-                                    ]
-                                      .filter(Boolean)
-                                      .join(": ")}
-                            </Caption>
-                          </TableCell>
-                          <TableCell className={actionsCell.className} style={actionsCell.style}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                onClick={(event) => event.stopPropagation()}
-                                render={
-                                  <Button
-                                    aria-label={t("organizations.members.actionsFor", {
-                                      name: member.name,
-                                    })}
-                                    dense
-                                    size="icon"
-                                    type="button"
-                                    variant="ghost"
-                                  />
-                                }
-                              >
-                                <DotsThreeIcon aria-hidden="true" size={20} />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent
-                                align="end"
-                                className={medium.className}
-                                style={medium.style}
-                              >
-                                <DropdownMenuItem
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    onSelect(member.id);
-                                  }}
-                                >
-                                  {t("organizations.members.viewDetails")}
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
+                    <SelectTrigger aria-label={t("organizations.members.roleFilter")} dense>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className={medium.className} style={medium.style}>
+                      {roleItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
                       ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              {members.length === 0 ? (
+                <MembersEmptyState
+                  visual="filtered"
+                  title={t("organizations.members.list.noMatches")}
+                  description={
+                    query.trim()
+                      ? t("organizations.members.list.noMatchesFor", { query: query.trim() })
+                      : t("organizations.members.list.noMatchesHint")
+                  }
+                  action={
+                    <Button dense onClick={clearFilters} type="button" variant="outline">
+                      {t("organizations.members.clearFilters")}
+                    </Button>
+                  }
+                />
+              ) : (
+                <div>
+                  {orgMembershipRoleSchema.options.flatMap((group) => {
+                    const people = members.filter((member) => member.role === group);
+                    if (!people.length) return [];
+                    const Icon = groups[group];
+                    const hasSelection = people.some((person) => person.id === selectedId);
+                    const open = hasSelection || !collapsed.includes(group);
+                    const Arrow = open ? CaretUpIcon : CaretDownIcon;
+                    // Stable siblings preserve the editor and its confirmation when a person changes groups.
+                    return [
+                      <h2
+                        key={"group-" + group}
+                        {...applyStyles(typography.title, styles.divider, listStyles.groupHeading)}
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          {...applyStyles(styles.selectableRow, listStyles.group)}
+                          onClick={() => {
+                            if (open && hasSelection) onSelect(null);
+                            setCollapsed(
+                              open
+                                ? [...new Set([...collapsed, group])]
+                                : collapsed.filter((item) => item !== group),
+                            );
+                          }}
+                        >
+                          <Icon
+                            size={18}
+                            aria-hidden
+                            {...applyStyles(
+                              group === "organizer" ? listStyles.accent : styles.secondary,
+                            )}
+                          />
+                          <span>{t(`organizations.members.group.${group}`)}</span>
+                          <span {...applyStyles(styles.count)}>{people.length}</span>
+                          <Arrow size={14} aria-hidden {...applyStyles(listStyles.caret)} />
+                        </button>
+                      </h2>,
+                      ...(open ? people : []).map((member) => (
+                        <MemberRow
+                          key={"person-" + member.id}
+                          member={member}
+                          expanded={member.id === selectedId}
+                          onSelect={onSelect}
+                          manage={manage}
+                          detailId={detailId}
+                        />
+                      )),
+                    ];
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function MemberRow({
+  member,
+  expanded,
+  onSelect,
+  manage,
+  detailId,
+}: {
+  readonly member: OrganizationMemberView;
+  readonly expanded: boolean;
+  readonly onSelect: (id: string | null) => void;
+  readonly manage?: MemberAccessManagement;
+  readonly detailId: string;
+}) {
+  const { t } = useI18n();
+  const Toggle = expanded ? CaretUpIcon : CaretDownIcon;
+  return (
+    <div {...applyStyles(styles.divider)}>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={expanded ? detailId : undefined}
+        onClick={() => onSelect(expanded ? null : member.id)}
+        {...applyStyles(styles.selectableRow, listStyles.person, dataRows.compact)}
+      >
+        {expanded ? <span aria-hidden {...applyStyles(listStyles.selectionBar)} /> : null}
+        <Avatar aria-hidden className={listStyles.avatar}>
+          <AvatarFallback>{initialsFromName(member.name)}</AvatarFallback>
+        </Avatar>
+        <span {...applyStyles(styles.copy)}>
+          <span {...applyStyles(typography.body, styles.name, expanded && listStyles.selectedName)}>
+            {member.name}
+          </span>
+          <span {...applyStyles(typography.caption, styles.secondary)}>
+            {member.email ?? t("organizations.members.emailUnavailable")}
+          </span>
+        </span>
+        <AccessSummary access={member.access} />
+        <Toggle
+          size={14}
+          aria-hidden
+          {...applyStyles(listStyles.expand, expanded ? listStyles.accent : styles.secondary)}
+        />
+      </button>
+      {expanded ? <OrganizationMemberDetail id={detailId} manage={manage} member={member} /> : null}
+    </div>
+  );
+}
+function AccessSummary({ access }: { readonly access: OrganizationMemberView["access"] }) {
+  const { t } = useI18n();
+  const restricted =
+    access.kind === "inherited-with-restriction" ||
+    (access.kind === "assigned" && access.competitions.some((item) => item.read === "denied"));
+  const Icon = restricted ? WarningCircleIcon : access.kind === "none" ? ProhibitIcon : TrophyIcon;
+  return (
+    <span {...applyStyles(typography.caption, listStyles.access, restricted && listStyles.warning)}>
+      <Icon size={15} aria-hidden />
+      {restricted
+        ? t("organizations.members.restrictions")
+        : access.kind === "inherited"
+          ? t("organizations.members.allCompetitions")
+          : access.kind === "none"
+            ? t("organizations.members.noCompetitions")
+            : t("organizations.members.accessCount", { count: access.competitions.length })}
+    </span>
   );
 }

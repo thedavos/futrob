@@ -33,14 +33,15 @@ export const EnglishPlayerPath: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Start as a player/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Start as a player/ }));
     await expect(
-      await canvas.findByRole("heading", { name: "Set up your game details" }),
+      await canvas.findByRole("heading", { name: "Which account do you play with?" }),
     ).toBeVisible();
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Account");
     await userEvent.click(canvas.getByRole("button", { name: "Skip for now" }));
-    await expect(await canvas.findByRole("heading", { name: "Link your EA club" })).toBeVisible();
+    await expect(
+      await canvas.findByRole("heading", { name: "Which club do you play for?" }),
+    ).toBeVisible();
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Club");
   },
 };
@@ -54,10 +55,9 @@ export const OrganizationPath: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Organizar/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Organizar torneos/ }));
     await expect(
-      await canvas.findByRole("heading", { name: "Crea tu organización" }),
+      await canvas.findByRole("heading", { name: "Dale nombre a tu organización" }),
     ).toBeVisible();
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent(
       "Organización",
@@ -73,7 +73,7 @@ export const OrganizationPath: Story = {
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Confirmar");
     await userEvent.click(canvas.getByRole("button", { name: "Volver" }));
     await expect(
-      await canvas.findByRole("heading", { name: "Crea tu organización" }),
+      await canvas.findByRole("heading", { name: "Dale nombre a tu organización" }),
     ).toBeVisible();
   },
 };
@@ -109,17 +109,16 @@ export const InvitationPath: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Unirme/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Usar una invitación/ }));
     await expect(
-      await canvas.findByRole("heading", { name: "Únete a una competición" }),
+      await canvas.findByRole("heading", { name: "¿Tienes una invitación?" }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Continuar como jugador" }));
     await expect(
-      await canvas.findByRole("heading", { name: "Configura tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Omitir por ahora" }));
-    await expect(await canvas.findByRole("heading", { name: "Asocia tu club EA" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "¿Cuál es tu club?" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Omitir por ahora" }));
     await expect(
       await canvas.findByRole("heading", { name: "Confirma tu configuración" }),
@@ -137,13 +136,12 @@ export const PlayerPath: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Empezar como jugador/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Empezar como jugador/ }));
     await expect(
-      await canvas.findByRole("heading", { name: "Configura tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Omitir por ahora" }));
-    await expect(await canvas.findByRole("heading", { name: "Asocia tu club EA" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "¿Cuál es tu club?" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Omitir por ahora" }));
     await expect(
       await canvas.findByRole("heading", { name: "Confirma tu configuración" }),
@@ -176,7 +174,7 @@ export const ResumeGameAccount: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole("heading", { name: "Configura tus datos de juego" }),
+      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
     ).toBeVisible();
     await expect(canvas.getByRole("textbox", { name: "Identificador de EA" })).toHaveValue("");
   },
@@ -207,7 +205,7 @@ export const InvalidProgressFallsBack: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
-      await canvas.findByRole("heading", { name: "¿Qué quieres hacer primero?" }),
+      await canvas.findByRole("heading", { name: "¿Cómo quieres empezar?" }),
     ).toBeVisible();
   },
 };
@@ -221,22 +219,15 @@ export const SaveFailureKeepsMoving: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Organizar/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Organizar torneos/ }));
     await expect(
-      await canvas.findByRole("heading", { name: "Crea tu organización" }),
+      await canvas.findByRole("heading", { name: "Dale nombre a tu organización" }),
     ).toBeVisible();
     await expect(canvas.queryByRole("alert")).toBeNull();
   },
 };
 
 export const SavingProgress: Story = {
-  // SKIP (browser runner): con saveProgress colgado, `navigate()` dentro de
-  // goTo queda suspendido y el contenido del paso se desmonta antes de que
-  // `saving` llegue a true, por lo que el botón busy nunca llega a montarse.
-  // En jsdom el flujo pasa (verificado); requiere investigar la interacción
-  // router/mutación de TanStack Start en browser antes de habilitar.
-  tags: ["vitest-skip"],
   render: () => (
     <OnboardingStoryRouter
       gateway={createFakeOnboardingGateway({ pendingSave: true })}
@@ -245,21 +236,11 @@ export const SavingProgress: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("radio", { name: /Organizar/ }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Continuar" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /Organizar torneos/ }));
 
-    // saveProgress never resolves: while it hangs, the primary action must be
-    // busy and disabled. Poll because the router transition can swap the DOM
-    // node right after the click.
-    let action: HTMLButtonElement | null = null;
-    const deadline = Date.now() + 3000;
-    while (Date.now() < deadline) {
-      action = canvas.queryByRole("button", { name: "Continuar" });
-      if (action?.getAttribute("aria-busy") === "true") break;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    expect(action?.getAttribute("aria-busy")).toBe("true");
-    expect(action).toBeDisabled();
+    await expect(
+      await canvas.findByRole("textbox", { name: "Nombre de la organización" }),
+    ).toBeEnabled();
   },
 };
 
@@ -303,6 +284,6 @@ export const ClubAssociationFailed: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Revisar club" }));
     await userEvent.click(await canvas.findByRole("button", { name: "Entrar a mi espacio" }));
     await expect(await canvas.findByText("Tu club quedó sin asociar")).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Ir a Clubes EA" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Ir a Datos de juego" })).toBeVisible();
   },
 };

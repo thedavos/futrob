@@ -1,0 +1,88 @@
+import * as stylex from "@stylexjs/stylex";
+import { colors } from "@futrob/ui/styles/tokens.stylex";
+
+const narrow = "@container (width < 37.5rem)";
+const small = "@container (width < 21rem)";
+export const styles = stylex.create({
+  ticket: {
+    display: "grid",
+    gridTemplateColumns: { default: "32% minmax(0,1fr)", [narrow]: "minmax(0,1fr)" },
+    width: "100%",
+    maxWidth: "51.25rem",
+    marginInline: "auto",
+    minHeight: "19.625rem",
+    backgroundColor: colors.surface,
+    borderRadius: "var(--corner-xl)",
+    overflow: "hidden",
+    boxShadow: "inset 0 0 0 1px var(--border)",
+  },
+  art: {
+    position: "relative",
+    isolation: "isolate",
+    overflow: "hidden",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    flexDirection: { default: "column", [narrow]: "row" },
+    height: { default: "auto", [narrow]: "clamp(7.5rem,36cqi,10rem)" },
+    padding: "1.125rem",
+    backgroundImage: "linear-gradient(180deg,transparent 40%,var(--background))",
+  },
+  player: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    objectPosition: { default: "57% 45%", [narrow]: "50% 43%" },
+    zIndex: -1,
+    maskImage: "linear-gradient(to bottom,rgba(0,0,0,.6),black 32%,black 58%,rgba(0,0,0,.16))",
+  },
+  bars: {
+    alignSelf: { default: "start", [narrow]: "end" },
+    width: { default: "5.625rem", [narrow]: "3.625rem" },
+    height: { default: "1.3125rem", [narrow]: "0.875rem" },
+    opacity: 0.8,
+    backgroundImage:
+      "repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 4px,currentColor 4px 6px,transparent 6px 8px,currentColor 8px 12px,transparent 12px 14px,currentColor 14px 15px,transparent 15px 17px)",
+  },
+  body: {
+    position: "relative",
+    minWidth: 0,
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    gap: "1.125rem",
+    paddingInline: {
+      default: "clamp(1.5rem,4cqi,2.5rem)",
+      [narrow]: "1.125rem",
+      [small]: "0.875rem",
+    },
+    paddingTop: "1.625rem",
+    paddingBottom: "1rem",
+  },
+  seam: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    pointerEvents: "none",
+    width: { default: 0, [narrow]: "100%" },
+    height: { default: "100%", [narrow]: 0 },
+    borderLeftWidth: { default: 2, [narrow]: 0 },
+    borderTopWidth: { default: 0, [narrow]: 2 },
+    borderStyle: "dashed",
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderColor: "color-mix(in oklab, var(--border-strong) 42%, transparent)",
+  },
+  notch: {
+    position: "absolute",
+    width: "1.5rem",
+    height: "1.5rem",
+    borderRadius: "50%",
+    backgroundColor: colors.background,
+    transform: "translate(-50%,-50%)",
+  },
+  start: { left: 0, top: 0 },
+  end: { left: { default: 0, [narrow]: "100%" }, top: { default: "100%", [narrow]: 0 } },
+});

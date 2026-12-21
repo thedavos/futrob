@@ -66,6 +66,21 @@ describe("CheckOrganizationFeatureUseCase", () => {
 });
 
 describe("ResolveActorEntitlementsUseCase", () => {
+  it("does not grant Player Plus from an old personal trial, even before its expiry", async () => {
+    const harness = createBillingHarness();
+    const player = asActorId("previous-trial");
+    await harness.subscriptions.save({
+      id: "sub-legacy",
+      subject: { type: "actor", actorId: player },
+      planKey: "player_premium",
+      state: { status: "trialing", trialEndsAt: new Date("2099-01-01T00:00:00Z") },
+      createdAt: harness.clock.now(),
+      updatedAt: harness.clock.now(),
+    });
+    expect(await new ResolveActorEntitlementsUseCase(harness).execute(player)).toEqual({
+      playerPremiumInsights: false,
+    });
+  });
   it("grants player premium only to the subscribed actor", async () => {
     const harness = createBillingHarness();
     const resolveActor = new ResolveActorEntitlementsUseCase(harness);

@@ -1,7 +1,13 @@
 "use client";
 
+import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
+import { SoccerBallIcon, SortDescendingIcon, SortAscendingIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { usePlayerMatchContext } from "./player-matches-context.ts";
+import {
+  usePlayerMatchContext,
+  MATCH_BATCH_SIZE,
+  useMatchWindow,
+} from "./player-matches-context.ts";
 import { matchesInPeriod } from "./player-matches-search.ts";
 import { parseCalendarDate } from "./player-profile/player-statistics-period.ts";
 import type { ReactNode } from "react";
@@ -9,26 +15,25 @@ import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import {
   Button,
   Caption,
-  TextLink,
   ChoiceGroup,
   ChoiceGroupItem,
   EmptyState,
+  type EmptyStateProps,
   EmptyStateActions,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Separator,
   Skeleton,
+  LoadingIndicator,
+  motion,
   applyStyles,
 } from "@futrob/ui";
 import { listTypography, styles } from "./player-matches-list.styles.ts";
-import emptyMatchesUrl from "@/assets/illustration-empty-matches.webp";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   dayHeading,
@@ -93,7 +98,11 @@ export function ReadyMatches({
   const end = to && parseCalendarDate(to);
   const range = start && end ? dayDateFormat.formatRange(start, end) : null;
   const record = summarizeMatchRecord(visibleMatches);
-  const groups = groupMatchesByDay(visibleMatches);
+  const { limit, showMore } = useMatchWindow(
+    JSON.stringify([club, from, to, activeView, sortOrder]),
+  );
+  const shown = Math.min(limit, visibleMatches.length);
+  const groups = groupMatchesByDay(visibleMatches.slice(0, shown));
 
   return (
     <div {...applyStyles(styles.stack)}>
@@ -104,15 +113,9 @@ export function ReadyMatches({
             <Caption>
               {t("player.matches.period.sample", {
                 total: visibleMatches.length,
-                played: visibleMatches.filter((item) => item.kind === "played").length,
+                played: record.contributions.playedAppearances,
               })}
             </Caption>
-            <TextLink
-              className={styles.returnLink}
-              render={<Link to="/player/statistics" search={context} />}
-            >
-              {t("player.statistics.title")}
-            </TextLink>
           </div>
           <Button
             variant="outline"
@@ -125,37 +128,44 @@ export function ReadyMatches({
           </Button>
         </div>
       ) : null}
+      <MatchesToolbar
+        activeView={activeView}
+        onSortChange={onSortChange}
+        onViewChange={onViewChange}
+        resultCount={visibleMatches.length}
+        playedCount={range ? undefined : record.contributions.playedAppearances}
+        sortOrder={sortOrder}
+        t={t}
+      />
       {visibleMatches.length > 0 ? (
         <ViewRecord matches={visibleMatches} numberFormat={numberFormat} record={record} />
       ) : null}
-      <div {...applyStyles(styles.body)}>
-        <MatchesToolbar
-          activeView={activeView}
-          onSortChange={onSortChange}
-          onViewChange={onViewChange}
-          resultCount={visibleMatches.length}
-          sortOrder={sortOrder}
-          t={t}
+      <MatchDayLists
+        filtered={!!range || activeView !== "all"}
+        dateTimeFormat={dateTimeFormat}
+        dayDateFormat={dayDateFormat}
+        emptyDescription={
+          range ? t("player.matches.period.empty") : t(EMPTY_DESCRIPTION_KEYS[activeView])
+        }
+        emptyTitle={range ? t("player.matches.period.emptyTitle") : t(EMPTY_TITLE_KEYS[activeView])}
+        groups={groups}
+        historyLabel={t(HISTORY_LABEL_KEYS[activeView])}
+        now={now}
+        numberFormat={numberFormat}
+        sortOrder={sortOrder}
+        showMatchType={showsMatchTypeBadge(activeView)}
+        t={t}
+        view={activeView}
+      />
+      {visibleMatches.length > MATCH_BATCH_SIZE ? (
+        <LoadMore
+          label={t("player.matches.loadMore")}
+          summary={t("pagination.matches", { count: shown, total: visibleMatches.length })}
+          progress={{ value: shown, total: visibleMatches.length }}
+          finished={shown === visibleMatches.length}
+          onLoad={showMore}
         />
-        <MatchDayLists
-          dateTimeFormat={dateTimeFormat}
-          dayDateFormat={dayDateFormat}
-          emptyDescription={
-            range ? t("player.matches.period.empty") : t(EMPTY_DESCRIPTION_KEYS[activeView])
-          }
-          emptyTitle={
-            range ? t("player.matches.period.emptyTitle") : t(EMPTY_TITLE_KEYS[activeView])
-          }
-          groups={groups}
-          historyLabel={t(HISTORY_LABEL_KEYS[activeView])}
-          now={now}
-          numberFormat={numberFormat}
-          sortOrder={sortOrder}
-          showMatchType={showsMatchTypeBadge(activeView)}
-          t={t}
-          view={activeView}
-        />
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -164,6 +174,7 @@ export function MatchDayLists({
   dateTimeFormat,
   dayDateFormat,
   emptyDescription,
+  filtered,
   emptyTitle,
   groups,
   historyLabel,
@@ -177,6 +188,7 @@ export function MatchDayLists({
   readonly dateTimeFormat: Intl.DateTimeFormat;
   readonly dayDateFormat: Intl.DateTimeFormat;
   readonly emptyDescription: string;
+  readonly filtered: boolean;
   readonly emptyTitle: string;
   readonly groups: readonly MatchDayGroup[];
   readonly historyLabel: string;
@@ -188,11 +200,17 @@ export function MatchDayLists({
   readonly view: PlayerMatchesView;
 }) {
   if (groups.length === 0) {
-    return <MatchesEmpty description={emptyDescription} title={emptyTitle} />;
+    return (
+      <MatchesEmpty
+        visual={filtered ? "filtered" : SoccerBallIcon}
+        description={emptyDescription}
+        title={emptyTitle}
+      />
+    );
   }
 
   return (
-    <div aria-label={historyLabel} role="region" {...applyStyles(styles.stack)}>
+    <div aria-label={historyLabel} role="region" {...applyStyles(styles.stack, motion.reveal)}>
       {groups.map((group) => {
         const kind = calendarDayKind(group.occurredAt, now);
         const heading = dayHeading(kind, group.occurredAt, dayDateFormat, t);
@@ -227,6 +245,7 @@ export function MatchesToolbar({
   onSortChange,
   onViewChange,
   resultCount,
+  playedCount,
   sortOrder,
   t,
 }: {
@@ -234,39 +253,37 @@ export function MatchesToolbar({
   readonly onSortChange: (order: MatchSortOrder) => void;
   readonly onViewChange: (view: PlayerMatchesView) => void;
   readonly resultCount?: number;
+  readonly playedCount?: number;
   readonly sortOrder: MatchSortOrder;
   readonly t: Translator;
 }) {
-  const views = applyStyles(styles.views);
-  const viewPill = applyStyles(styles.viewPill);
-  const separator = applyStyles(styles.separator);
-  const sortTrigger = applyStyles(styles.sortTrigger);
+  const SortIcon = sortOrder === "newest" ? SortDescendingIcon : SortAscendingIcon;
   return (
     <div {...applyStyles(styles.toolbar)}>
       <div {...applyStyles(styles.toolbarContent)}>
         <ChoiceGroup<PlayerMatchesView>
           aria-label={t("player.matches.view.label")}
-          className={views.className}
+          className={styles.views}
           onValueChange={(value) => {
             if (isPlayerMatchesView(value)) onViewChange(value);
           }}
-          style={views.style}
           value={activeView}
         >
           {PLAYER_MATCHES_VIEWS.map((view) => (
-            <ChoiceGroupItem
-              appearance="pill"
-              className={viewPill.className}
-              key={view}
-              style={viewPill.style}
-              value={view}
-            >
+            <ChoiceGroupItem appearance="pill" className={styles.viewPill} key={view} value={view}>
               {t(VIEW_FILTER_KEYS[view])}
             </ChoiceGroupItem>
           ))}
         </ChoiceGroup>
-        <Separator className={separator.className} orientation="vertical" style={separator.style} />
         <div {...applyStyles(styles.toolbarEnd)}>
+          {resultCount === undefined ? null : (
+            <p role="status" {...applyStyles(listTypography.caption, styles.count)}>
+              <span>{t("player.matches.results.count", { count: resultCount })}</span>
+              {playedCount !== undefined && resultCount > 0 ? (
+                <> · {t("player.matches.playedCount", { count: playedCount })}</>
+              ) : null}
+            </p>
+          )}
           <Select
             itemToStringLabel={(value) =>
               isMatchSortOrder(value) ? t(MATCH_SORT_KEYS[value]) : ""
@@ -282,9 +299,9 @@ export function MatchesToolbar({
           >
             <SelectTrigger
               aria-label={t("player.matches.sort.label")}
-              className={sortTrigger.className}
-              style={sortTrigger.style}
+              className={[listTypography.caption, styles.sortTrigger]}
             >
+              <SortIcon size={16} aria-hidden {...applyStyles(styles.sortIcon)} />
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">
@@ -295,11 +312,6 @@ export function MatchesToolbar({
               ))}
             </SelectContent>
           </Select>
-          {resultCount === undefined ? null : (
-            <p role="status" {...applyStyles(listTypography.caption, styles.count)}>
-              {t("player.matches.results.count", { count: resultCount })}
-            </p>
-          )}
         </div>
       </div>
     </div>
@@ -310,22 +322,17 @@ export function MatchesEmpty({
   actions,
   description,
   fill = false,
-  illustration,
+  visual,
   title,
 }: {
   readonly actions?: ReactNode;
   readonly description: string;
   readonly fill?: boolean;
-  readonly illustration?: ReactNode;
+  readonly visual: NonNullable<EmptyStateProps["visual"]>;
   readonly title: string;
 }) {
   return (
-    <EmptyState fill={fill}>
-      <EmptyStateIcon>
-        {illustration ?? (
-          <img alt="" data-outline="none" decoding="async" loading="lazy" src={emptyMatchesUrl} />
-        )}
-      </EmptyStateIcon>
+    <EmptyState visual={visual} fill={fill}>
       <EmptyStateCopy>
         <EmptyStateTitle>{title}</EmptyStateTitle>
         <EmptyStateDescription>{description}</EmptyStateDescription>
@@ -337,17 +344,25 @@ export function MatchesEmpty({
 
 export function MatchesLoading({ label }: { readonly label: string }) {
   return (
-    <div
-      aria-busy="true"
-      aria-live="polite"
-      aria-label={label}
-      role="status"
-      {...applyStyles(styles.loading)}
-    >
-      <p {...applyStyles(listTypography.caption, styles.muted)}>{label}</p>
-      <div {...applyStyles(styles.skeletonStack)}>
-        <Skeleton {...applyStyles(styles.skeleton)} />
-        <Skeleton {...applyStyles(styles.skeleton)} />
+    <div {...applyStyles(styles.day)}>
+      <LoadingIndicator label={label} />
+      <div aria-hidden="true" {...applyStyles(styles.stack)}>
+        {[0, 1].map((row) => (
+          <div key={row} {...applyStyles(styles.fixture)}>
+            <Skeleton className={styles.outcome} />
+            <Skeleton className={styles.time} />
+            <div {...applyStyles(styles.team)}>
+              <Skeleton className={styles.club} />
+              <Skeleton className={styles.crest} />
+            </div>
+            <Skeleton className={styles.score} />
+            <div {...applyStyles(styles.team, styles.away)}>
+              <Skeleton className={styles.club} />
+              <Skeleton className={styles.crest} />
+            </div>
+            <Skeleton className={styles.rating} />
+          </div>
+        ))}
       </div>
     </div>
   );

@@ -1,7 +1,8 @@
 "use client";
 
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 import type { ListCompetitionSanctionsResponse } from "@futrob/api-contracts";
-import { applyStyles, Caption, SectionTitle, vis } from "@futrob/ui";
+import { applyStyles, Caption, Heading, typography, SectionTitle, vis } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { sanctionRefusal, useTeamSanctionsQuery } from "./sanction-queries.ts";
@@ -18,6 +19,7 @@ type TeamScope = {
   readonly organizationId: string;
   readonly competitionId: string;
   readonly teamId: string;
+  readonly compact?: boolean;
 };
 
 /** The affected Team reads its own sanctions, revoked ones included (ADR-0028). */
@@ -31,11 +33,28 @@ export function TeamSanctionsSection(scope: TeamScope) {
     }
     return { kind: "loading" };
   })();
-  return <TeamSanctionsSectionView state={state} />;
+  return <TeamSanctionsSectionView compact={scope.compact} state={state} />;
 }
 
-export function TeamSanctionsSectionView({ state }: { readonly state: TeamSanctionsState }) {
+export function TeamSanctionsSectionView({
+  state,
+  compact,
+}: {
+  readonly state: TeamSanctionsState;
+  readonly compact?: boolean;
+}) {
   const { t } = useI18n();
+  if (compact && state.kind === "ready" && state.data.sanctions.length === 0) {
+    return (
+      <section aria-label={t("sanctions.team.label")} {...applyStyles(styles.emptyTeam)}>
+        <ShieldCheckIcon size={20} aria-hidden="true" />
+        <Heading as="h2" className={typography.label}>
+          {t("sanctions.team.title")}
+        </Heading>
+        <Caption className={styles.emptyMessage}>{t("sanctions.team.empty")}</Caption>
+      </section>
+    );
+  }
   const isLoading = state.kind === "loading";
   const loadingLabel = t("sanctions.team.loading");
   return (

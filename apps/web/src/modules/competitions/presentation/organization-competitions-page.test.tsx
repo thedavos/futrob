@@ -147,8 +147,8 @@ describe("OrganizationCompetitionsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
 
-    const table = await screen.findByRole("table", { name: "Lista de competiciones" });
-    expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
+    await screen.findByRole("list", { name: "Activas" });
+    expect(screen.getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
   });
 
   it("renders AccessDeniedState when the API rejects with 403", async () => {
@@ -167,7 +167,7 @@ describe("OrganizationCompetitionsPage", () => {
     expect(screen.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
   });
 
-  it("shows Crear competición in PageHeaderActions when tournaments exist and hides it without permission", async () => {
+  it("shows Crear competición in the header when tournaments exist and hides it without permission", async () => {
     listOrganizationCompetitions.mockResolvedValue({
       competitions: [competition("league", "Liga Metropolitana", "published")],
     });
@@ -181,7 +181,7 @@ describe("OrganizationCompetitionsPage", () => {
     useCanMock.mockReturnValue({ allowed: false, loading: false });
     renderPage();
 
-    await screen.findByRole("table", { name: "Lista de competiciones" });
+    await screen.findByRole("list", { name: "Activas" });
     expect(screen.queryByRole("button", { name: "Crear competición" })).toBeNull();
   });
 
@@ -205,25 +205,63 @@ describe("OrganizationCompetitionsPage", () => {
 
     renderPage();
 
-    const table = await screen.findByRole("table", { name: "Lista de competiciones" });
-    expect(within(table).getByText("10 / 16")).toBeTruthy();
-    expect(within(table).getByText("6")).toBeTruthy();
-    expect(within(table).getByText("Sin datos")).toBeTruthy();
-    expect(
-      within(table).getByText("Publicada").closest("[data-variant]")?.getAttribute("data-variant"),
-    ).toBe("primary");
-    expect(
-      within(table)
-        .getByText("Inscripciones abiertas")
-        .closest("[data-variant]")
-        ?.getAttribute("data-variant"),
-    ).toBe("info");
-    expect(
-      within(table).getByText("Borrador").closest("[data-variant]")?.getAttribute("data-variant"),
-    ).toBe("outline");
+    await screen.findByRole("list", { name: "Activas" });
+    expect(screen.getByText("10 / 16")).toBeTruthy();
+    expect(screen.getByText("6")).toBeTruthy();
+    expect(screen.getByText("Sin datos")).toBeTruthy();
+    expect(screen.getByText("Publicada")).toBeTruthy();
+    expect(screen.getByText("Inscripciones abiertas")).toBeTruthy();
+    expect(screen.getByText("Borrador")).toBeTruthy();
   });
 
-  it("filters by status tabs and search query, keeping Crear competición visible on filtered-empty", async () => {
+  it("opens matching history for a search and restores the default groups when cleared", async () => {
+    listOrganizationCompetitions.mockResolvedValue({
+      competitions: [
+        competition("league", "Liga Metropolitana", "published"),
+        competition("old", "Torneo 2025", "finished"),
+        competition("first", "Copa 2024", "archived"),
+      ],
+    });
+    const user = userEvent.setup();
+    renderFilteredPage();
+    const toggle = await screen.findByRole("button", { name: /Finalizadas y archivadas/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    expect(screen.getByRole("link", { name: "Copa 2024" })).toBeTruthy();
+    await user.click(toggle);
+    const input = screen.getByRole("searchbox", { name: "Buscar competición" });
+    await user.type(input, "torneo");
+    expect(screen.getByRole("link", { name: "Torneo 2025" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Copa 2024" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
+    expect(document.activeElement).toBe(input);
+    expect(
+      screen
+        .getByRole("button", { name: /Finalizadas y archivadas/ })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
+  it("orders each group by approved teams, putting zero before missing data", async () => {
+    listOrganizationCompetitions.mockResolvedValue({
+      competitions: [
+        competition("unknown", "Liga Norte", "paused", { approvedTeamsCount: undefined }),
+        competition("empty", "Copa Sur", "registration", { approvedTeamsCount: 0 }),
+        competition("full", "Apertura", "published"),
+      ],
+    });
+    renderFilteredPage({ sort: "teams" });
+    const group = within(await screen.findByRole("list", { name: "Activas" }));
+    expect(
+      group
+        .getAllByRole("link", { name: /^(Liga Norte|Copa Sur|Apertura)$/ })
+        .map((a) => a.textContent),
+    ).toEqual(["Apertura", "Copa Sur", "Liga Norte"]);
+    expect(group.getByText("0 / 16")).toBeTruthy();
+    expect(group.getByText("Sin datos")).toBeTruthy();
+  });
+
+  it("combines a legacy drafts link with search and keeps Crear competición visible on filtered-empty", async () => {
     listOrganizationCompetitions.mockResolvedValue({
       competitions: [
         competition("league", "Liga Metropolitana", "published"),
@@ -232,39 +270,23 @@ describe("OrganizationCompetitionsPage", () => {
       ],
     });
     const user = userEvent.setup();
-
-    renderFilteredPage();
-
-    const table = await screen.findByRole("table", { name: "Lista de competiciones" });
-    expect(within(table).getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
-    expect(within(table).getByRole("link", { name: "Copa Invierno" })).toBeTruthy();
-
-    await user.click(screen.getByRole("tab", { name: "Borradores" }));
-    expect(
-      within(screen.getByRole("table", { name: "Lista de competiciones" })).queryByRole("link", {
-        name: "Liga Metropolitana",
-      }),
-    ).toBeNull();
-    expect(
-      within(screen.getByRole("table", { name: "Lista de competiciones" })).getByRole("link", {
-        name: "Copa Invierno",
-      }),
-    ).toBeTruthy();
+    renderFilteredPage({ tab: "drafts" });
+    await screen.findByRole("link", { name: "Copa Invierno" });
+    expect(screen.queryByRole("link", { name: "Liga Metropolitana" })).toBeNull();
 
     const searchInput = screen.getByRole("searchbox", { name: "Buscar competición" });
     await user.type(searchInput, "NoExiste");
 
     expect(
-      await screen.findByRole("heading", { name: "Sin competiciones que coincidan" }),
+      await screen.findByRole("heading", { name: "Ninguna competición coincide" }),
     ).toBeTruthy();
     // Header CTA stays visible even when filter leaves 0 results.
     expect(screen.getByRole("button", { name: "Crear competición" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Sin competiciones todavía" })).toBeNull();
 
-    const clearButtons = screen.getAllByRole("button", { name: "Limpiar filtros" });
-    await user.click(clearButtons.at(-1)!);
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
 
-    const restored = await screen.findByRole("table", { name: "Lista de competiciones" });
+    const restored = await screen.findByRole("list", { name: "Activas" });
     expect(within(restored).getByRole("link", { name: "Liga Metropolitana" })).toBeTruthy();
   });
 

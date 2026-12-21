@@ -1,5 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Navigate, Outlet, createFileRoute, useLocation, useRouter } from "@tanstack/react-router";
+import {
+  Navigate,
+  Outlet,
+  createFileRoute,
+  useLocation,
+  useMatch,
+  useRouter,
+} from "@tanstack/react-router";
 import { NOINDEX_META } from "@/shared/infrastructure/seo/crawl-policy.ts";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { AccountDeletionGate } from "@/modules/identity/presentation/account-deletion-gate.tsx";
@@ -17,7 +24,11 @@ import {
 } from "@/shared/presentation/shell/workspace-selection.ts";
 import { PersistedQueries } from "@/shared/presentation/query/persistence/persisted-queries.tsx";
 import { SessionActorContext, sessionActorId } from "@/shared/presentation/query/session-actor.ts";
-import { PendingScreen } from "@/shared/presentation/status-screen.tsx";
+import {
+  AccessPendingHost,
+  FailedScreen,
+  PendingScreen,
+} from "@/shared/presentation/status-screen.tsx";
 
 export const Route = createFileRoute("/_app")({
   // Signed-in area: never in search results, whatever a crawler manages to reach.
@@ -39,13 +50,31 @@ function LoginRedirect() {
 function AppLayout() {
   const { t } = useI18n();
   const session = authClient.useSession();
+  // While refetching, Better Auth can clear the error before replacing a cached identity.
+  const [retrying, setRetrying] = useState(false);
+  const checking = session.isPending || retrying;
+  async function retrySession() {
+    setRetrying(true);
+    try {
+      await session.refetch();
+    } finally {
+      setRetrying(false);
+    }
+  }
 
   return (
-    <>
+    <AccessPendingHost initialMessage={checking ? t("auth.session.checking") : null}>
       <LiveStatusRegion />
-      {session.isPending ? (
+      {checking ? (
         <PendingScreen message={t("auth.session.checking")} />
-      ) : session.data?.user == null ? (
+      ) : session.error && session.error.status !== 401 ? (
+        <FailedScreen
+          title={t("auth.session.checkFailed")}
+          description={t("auth.session.checkFailedDescription")}
+          retryLabel={t("common.retry")}
+          onRetry={() => void retrySession()}
+        />
+      ) : session.error || session.data?.user == null ? (
         <LoginRedirect />
       ) : (
         <PrivateContentGate>
@@ -58,7 +87,7 @@ function AppLayout() {
           </SessionActorContext>
         </PrivateContentGate>
       )}
-    </>
+    </AccessPendingHost>
   );
 }
 
@@ -71,6 +100,11 @@ function AppLayout() {
 function SignedInAppGates({ children }: { readonly children: ReactNode }) {
   const { t } = useI18n();
   const isBare = useIsBareAuthenticatedRoute();
+  const onboarding = useMatch({
+    from: "/_app/onboarding",
+    shouldThrow: false,
+    select: (match) => match.loaderData?.account,
+  });
   const location = useLocation();
   const [initialScope] = useState(() => {
     const fromPath = workspaceSelectionFromPathname(location.pathname);
@@ -88,11 +122,11 @@ function SignedInAppGates({ children }: { readonly children: ReactNode }) {
   const bootstrap = useMeBootstrapQuery(!isBare, initialScope);
 
   if (!isBare && bootstrap.isPending) {
-    return <PendingScreen message={t("auth.session.checking")} />;
+    return <PendingScreen message={t("auth.session.preparingSpace")} />;
   }
 
   return (
-    <AccountDeletionGate>
+    <AccountDeletionGate account={onboarding}>
       <AuthenticatedContent>{children}</AuthenticatedContent>
     </AccountDeletionGate>
   );

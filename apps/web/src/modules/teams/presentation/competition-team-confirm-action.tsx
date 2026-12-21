@@ -1,5 +1,6 @@
 "use client";
 
+import { UsersThreeIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -47,16 +48,19 @@ export function ConfirmAction({
         {triggerLabel}
       </AlertDialogTrigger>
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader
+          icon={<UsersThreeIcon size={21} />}
+          tone={actionVariant === "destructive" ? "danger" : "primary"}
+        >
           <AlertDialogTitle>{confirmLabel}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="ghost" />}>
+          <AlertDialogCancel render={<Button dense variant="ghost" />}>
             {t("common.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
-            render={<Button variant={actionVariant} />}
+            render={<Button dense variant={actionVariant} />}
             onClick={() => runAction(onConfirm)}
           >
             {confirmLabel}

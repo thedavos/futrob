@@ -503,7 +503,6 @@ export const ErrorState: Story = {
     <div {...applyProps(undefined, undefined, styles.panel)}>
       <p {...applyProps(undefined, undefined, typography.label, styles.heading)}>Pendientes</p>
       <Alert variant="destructive" {...applyProps(undefined, undefined, styles.alert)}>
-        <WarningCircleIcon aria-hidden="true" />
         <AlertTitle {...applyProps(undefined, undefined, styles.alertTitle)}>
           No se pudieron cargar los pendientes
         </AlertTitle>

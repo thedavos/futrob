@@ -1,3 +1,4 @@
+import { useMyAccessibleCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import { useCompetitionTeamManagementDetailQuery } from "../competition-team-queries.ts";
 import type { CaptainTeamAccess, CaptainTeamScope } from "./captain-team-access.ts";
 
@@ -16,5 +17,10 @@ export function useCaptainTeamDetail(access: CaptainTeamAccess) {
     scope.competitionId,
     scope.teamId || null,
   );
-  return { scope, detail };
+  const competitions = useMyAccessibleCompetitionsQuery(access.kind === "ready");
+  const competitionName = competitions.data?.competitions.find(
+    ({ competition }) =>
+      competition.id === scope.competitionId && competition.organizationId === scope.organizationId,
+  )?.competition.name;
+  return { scope, detail, competitionName };
 }

@@ -1,12 +1,13 @@
 "use client";
 
+import { ChartBarIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
+  LoadingIndicator,
   Button,
-  Caption,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
@@ -15,8 +16,6 @@ import {
   EmptyStateTitle,
   Skeleton,
 } from "@futrob/ui";
-import { media } from "@futrob/ui/styles/media.stylex";
-import emptyStatsUrl from "@/assets/illustration-my-stats.webp";
 import accessUrl from "@/assets/illustration-permissions.webp";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -28,7 +27,7 @@ import {
 } from "./competition-team-stats-queries.ts";
 import type { CompetitionTeamStatsState, TeamNamesState } from "./competition-team-stats-state.ts";
 import { StatsReady, type TableControls } from "./competition-team-stats-ready.tsx";
-import type { TeamStatsFormats } from "./competition-team-stats-table.tsx";
+import type { TeamStatsFormats } from "./competition-team-stats-metric.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { getDateTimeFormat, getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -47,11 +46,7 @@ const styles = stylex.create({
   loadingGrid: {
     display: "grid",
     gap: "1rem",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "repeat(4, minmax(0, 1fr))",
-    },
+    gridTemplateColumns: "repeat(3,minmax(0,1fr))",
   },
   skeletonStat: {
     height: "6.5rem",
@@ -144,6 +139,20 @@ export function CompetitionTeamStatsPageView({
   });
   const collator = new Intl.Collator(intlLocale, { sensitivity: "base", numeric: true });
 
+  if (state.kind === "ready" && state.teams.length > 0)
+    return (
+      <StatsReady
+        key={competitionId}
+        compareText={(a, b) => collator.compare(a, b)}
+        controls={controls}
+        dateFormat={dateFormat}
+        formats={formats}
+        names={names}
+        state={state}
+        t={t}
+      />
+    );
+
   return (
     <PageScaffold page="competition.stats" width="wide">
       {(() => {
@@ -172,7 +181,7 @@ export function CompetitionTeamStatsPageView({
               />
             );
           case "ready":
-            return state.teams.length === 0 ? (
+            return (
               <div {...applyStyles(styles.ready)}>
                 {state.refreshFailed ? (
                   <RetryAlert
@@ -182,16 +191,7 @@ export function CompetitionTeamStatsPageView({
                     variant="warning"
                   />
                 ) : null}
-                <EmptyState>
-                  <EmptyStateIcon>
-                    <img
-                      alt=""
-                      data-outline="none"
-                      decoding="async"
-                      loading="lazy"
-                      src={emptyStatsUrl}
-                    />
-                  </EmptyStateIcon>
+                <EmptyState visual={ChartBarIcon}>
                   <EmptyStateCopy>
                     <EmptyStateTitle>{t("competition.teamStats.empty.title")}</EmptyStateTitle>
                     <EmptyStateDescription>
@@ -200,6 +200,7 @@ export function CompetitionTeamStatsPageView({
                   </EmptyStateCopy>
                   <EmptyStateActions>
                     <Button
+                      dense
                       render={
                         <Link
                           params={{ orgId: organizationId, competitionId }}
@@ -213,16 +214,6 @@ export function CompetitionTeamStatsPageView({
                   </EmptyStateActions>
                 </EmptyState>
               </div>
-            ) : (
-              <StatsReady
-                compareText={(a, b) => collator.compare(a, b)}
-                controls={controls}
-                dateFormat={dateFormat}
-                formats={formats}
-                names={names}
-                state={state}
-                t={t}
-              />
             );
           default: {
             const exhaustive: never = state;
@@ -274,9 +265,8 @@ function StatsLoading({ t }: { readonly t: Translator }) {
       aria-label={t("competition.teamStats.loading")}
       {...applyStyles(styles.loading)}
     >
-      <Caption as="p">{t("competition.teamStats.loading")}</Caption>
+      <LoadingIndicator label={t("competition.teamStats.loading")} />
       <div {...applyStyles(styles.loadingGrid)}>
-        <Skeleton {...applyStyles(styles.skeletonStat)} />
         <Skeleton {...applyStyles(styles.skeletonStat)} />
         <Skeleton {...applyStyles(styles.skeletonStat)} />
         <Skeleton {...applyStyles(styles.skeletonStat)} />

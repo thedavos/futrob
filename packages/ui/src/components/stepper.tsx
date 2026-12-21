@@ -13,6 +13,7 @@ export interface StepperStep {
 }
 
 interface StepperProps {
+  readonly inline?: boolean;
   readonly steps: readonly StepperStep[];
   readonly currentStepId?: string;
   readonly className?: HostClassName;
@@ -40,6 +41,27 @@ const styles = stylex.create({
     alignItems: "center",
     gap: "0.5rem",
     textAlign: "center",
+  },
+  inlineItem: {
+    flexDirection: "row",
+    flexBasis: "auto",
+    flexGrow: { default: 1, ":last-child": 0 },
+    gap: "0.375rem",
+    whiteSpace: "nowrap",
+    ":not(:last-child)::after": {
+      content: '""',
+      flexGrow: 1,
+      height: 1,
+      minWidth: "1rem",
+      marginRight: "0.375rem",
+      backgroundColor: colors.border,
+    },
+  },
+  inlineMarker: {
+    width: "1.375rem",
+    height: "1.375rem",
+    flexShrink: 0,
+    borderColor: colors.border,
   },
   connector: {
     position: "absolute",
@@ -149,6 +171,7 @@ const styles = stylex.create({
 });
 
 function Stepper({
+  inline = false,
   steps,
   currentStepId,
   className,
@@ -169,9 +192,9 @@ function Stepper({
               aria-current={current ? "step" : undefined}
               data-status={completed ? "completed" : current ? "current" : "upcoming"}
               key={step.id}
-              {...applyProps(undefined, undefined, styles.item)}
+              {...applyProps(undefined, undefined, styles.item, inline && styles.inlineItem)}
             >
-              {index < steps.length - 1 ? (
+              {!inline && index < steps.length - 1 ? (
                 <span
                   aria-hidden="true"
                   {...applyProps(
@@ -188,8 +211,9 @@ function Stepper({
                   undefined,
                   undefined,
                   styles.marker,
-                  completed && styles.markerCompleted,
-                  current && styles.markerCurrent,
+                  inline && styles.inlineMarker,
+                  completed && (inline ? styles.markerCurrent : styles.markerCompleted),
+                  current && (inline ? styles.markerCompleted : styles.markerCurrent),
                 )}
               >
                 {completed ? (

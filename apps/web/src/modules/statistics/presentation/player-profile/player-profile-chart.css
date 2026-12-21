@@ -16,8 +16,3 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-
-/* Tooltip lives inside the chart SVG wrapper; keep it above the donut center copy. */
-[data-slot="player-chart"] .recharts-tooltip-wrapper {
-  z-index: 2;
-}

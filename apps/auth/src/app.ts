@@ -3,6 +3,7 @@ import type { HttpBindings } from "@hono/node-server";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { z } from "zod";
+import { authPoolTimeout } from "./adapters/auth/database.ts";
 import type { InternalActorOperations } from "./adapters/auth/internal-actor-operations.ts";
 import type { SessionRevocationReader } from "./adapters/auth/session-revocations.ts";
 import {
@@ -51,6 +52,10 @@ const verifyPasswordBodySchema = z.object({
 const resolveSessionBodySchema = z.object({
   token: z.string().min(1).max(4096),
 });
+
+function isSessionCheck(request: { readonly method: string; readonly path: string }) {
+  return request.method === "GET" && request.path === "/api/auth/get-session";
+}
 
 function digest(value: string): Buffer {
   return createHash("sha256").update(value).digest();
@@ -213,7 +218,16 @@ export function createAuthApp(deps: AuthAppDeps) {
   app.notFound(() => new Response(null, { status: 404 }));
 
   app.onError((cause, c) => {
-    console.error(JSON.stringify({ event: "auth.request.failed" }));
+    const reason = isSessionCheck(c.req) ? authPoolTimeout(cause) : null;
+    if (reason) {
+      console.error(JSON.stringify({ event: "auth.session.unavailable", reason }));
+      deps.reportDefect(cause);
+      c.header("Cache-Control", "no-store");
+      return c.json({ code: "auth.unavailable", messageKey: "errors.auth.unavailable" }, 503);
+    }
+    console.error(
+      JSON.stringify({ event: "auth.request.failed", sessionCheck: isSessionCheck(c.req) }),
+    );
     deps.reportDefect(cause);
     return c.json({ code: "auth.unhandled", messageKey: "errors.auth.unhandled" }, 500);
   });

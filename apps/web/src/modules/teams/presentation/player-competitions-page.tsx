@@ -1,209 +1,301 @@
 "use client";
 
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Button, Skeleton, typography } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
+import { ArrowRightIcon, CalendarBlankIcon, CompassIcon, ShieldIcon } from "@phosphor-icons/react";
+import {
+  applyStyles,
+  LoadingIndicator,
+  Button,
+  EmptyState,
+  EmptyStateCopy,
+  EmptyStateDescription,
+  EmptyStateTitle,
+  Heading,
+  PageHeader,
+  PageHeaderTitle,
+  Skeleton,
+  typography,
+} from "@futrob/ui";
+import type { NextEncounterDto } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
+import pitch from "@/assets/background-match.webp";
+import trophy from "@/assets/trophy-cup.webp";
+import { useMyAccessibleCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
+import { competitionCoverSrc } from "@/modules/competitions/presentation/competition-cover-assets.ts";
+import { encounterLink } from "@/modules/results/presentation/encounter-list-return.ts";
+import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
+import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
+import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import { useLiveStatus } from "@/shared/presentation/live-status-region.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PlayerCompetitionsEmptySection } from "./player-competitions-empty-section.tsx";
-import { useMyTeamsQuery } from "./player-queries.ts";
+import { PlayerCompetitionFilters } from "./player-competitions-filters.tsx";
+import {
+  filterPlayerCompetitions,
+  playerCompetitions,
+  type PlayerCompetition,
+  type PlayerCompetitionsSearch,
+} from "./player-competitions-model.ts";
+import { styles } from "./player-competitions-page.styles.ts";
+import { useMyTeamsQuery, useMyNextEncounterQuery } from "./player-queries.ts";
 
-const LIST_SKELETON_ROWS = [0, 1, 2];
-
-const styles = stylex.create({
-  body: {
-    marginTop: "1rem",
-    display: "flex",
-    minHeight: 0,
-    flexGrow: 1,
-    flexDirection: "column",
-    gap: "2rem",
-  },
-  list: {
-    overflow: "hidden",
-    borderRadius: "var(--corner-xl)",
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-  },
-  item: {
-    display: "flex",
-    minHeight: "var(--control-height)",
-    alignItems: "center",
-    gap: "1rem",
-    paddingInline: "1rem",
-    paddingBlock: "0.75rem",
-  },
-  itemLink: {
-    color: "inherit",
-    textDecoration: "none",
-    backgroundColor: { default: null, ":hover": colors.muted },
-    outlineColor: colors.ring,
-    outlineStyle: { default: "none", ":focus-visible": "solid" },
-    outlineWidth: 2,
-    outlineOffset: -2,
-  },
-  row: {
-    borderTopWidth: {
-      default: 1,
-      ":first-child": 0,
-    },
-    borderTopStyle: "solid",
-    borderTopColor: colors.borderSubtle,
-  },
-  copy: {
-    display: "grid",
-    minWidth: 0,
-    flexGrow: 1,
-    gap: "0.25rem",
-  },
-  name: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    fontWeight: 600,
-  },
-  meta: {
-    color: colors.mutedForeground,
-  },
-  line: {
-    display: "flex",
-    minWidth: 0,
-    alignItems: "center",
-    minHeight: "1lh",
-  },
-  nameBone: {
-    width: "12rem",
-    maxWidth: "70%",
-    height: "0.625rem",
-  },
-  metaBone: {
-    width: "8rem",
-    maxWidth: "50%",
-    height: "0.5rem",
-  },
-});
-
-type PlayerCompetitionRow = {
-  readonly competitionId: string;
-  readonly competitionName: string | null;
-  readonly teamName: string;
-  readonly organizationId: string;
+type Props = {
+  readonly search: PlayerCompetitionsSearch;
+  readonly onSearchChange: (search: PlayerCompetitionsSearch) => void;
 };
 
-export function PlayerCompetitionsPage() {
+function denied(error: Error | null) {
+  return error instanceof FutrobApiError && (error.status === 401 || error.status === 403);
+}
+
+export function PlayerCompetitionsPage({ search, onSearchChange }: Props) {
   const { t } = useI18n();
-  const teamsQuery = useMyTeamsQuery();
-  const competitions = competitionsFromTeams(teamsQuery.data?.teams ?? []);
-  const loading = teamsQuery.isPending;
-  const showEmpty = !loading && !teamsQuery.isError && competitions.length === 0;
-
-  return (
-    <PageScaffold
-      actions={
-        showEmpty ? null : (
-          <Button render={<Link to="/player/competitions/explore" />}>
-            {t("player.home.cta.exploreCompetitions")}
-          </Button>
-        )
-      }
-      fill
-      loading={loading ? t("player.competitions.loading") : null}
-      page="player.competitions"
-    >
-      <div aria-busy={loading || undefined} {...applyStyles(styles.body)}>
-        {teamsQuery.isError ? (
-          <RetryAlert
-            message={t("player.competitions.error")}
-            retry={() => {
-              void teamsQuery.refetch();
-            }}
-            t={t}
-          />
-        ) : null}
-
-        {loading ? (
-          <PlayerCompetitionsListSkeleton />
-        ) : showEmpty ? (
-          <PlayerCompetitionsEmptySection />
-        ) : competitions.length > 0 ? (
-          <ul {...applyStyles(styles.list)}>
-            {competitions.map((competition) => (
-              <li key={competition.competitionId} {...applyStyles(styles.row)}>
-                <Link
-                  params={{
-                    orgId: competition.organizationId,
-                    competitionId: competition.competitionId,
-                  }}
-                  to="/orgs/$orgId/competitions/$competitionId/matches"
-                  {...applyStyles(styles.item, styles.itemLink)}
-                >
-                  <span {...applyStyles(styles.copy)}>
-                    <span {...applyStyles(typography.body, styles.name)}>
-                      {competition.competitionName ?? t("player.competitions.unnamed")}
-                    </span>
-                    <span {...applyStyles(typography.caption, styles.meta)}>
-                      {t("player.competitions.teamLabel", { name: competition.teamName })}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </PageScaffold>
+  const teams = useMyTeamsQuery();
+  const forbidden = denied(teams.error);
+  const memberships = forbidden ? [] : (teams.data?.teams ?? []);
+  const hasTeams = memberships.length > 0;
+  const catalog = useMyAccessibleCompetitionsQuery(hasTeams);
+  const next = useMyNextEncounterQuery(hasTeams);
+  const rows = playerCompetitions(
+    memberships,
+    denied(catalog.error) ? [] : (catalog.data?.competitions ?? []),
+    t("player.competitions.unnamed"),
   );
-}
-
-function PlayerCompetitionsListSkeleton() {
+  const empty = teams.isSuccess && !hasTeams;
+  const loading = teams.isPending || (hasTeams && catalog.isPending);
+  useLiveStatus(loading ? t("player.competitions.loading") : "");
+  const model = filterPlayerCompetitions(rows, search);
+  const single = rows.length === 1;
+  const encounter = denied(next.error) ? null : next.data?.encounter;
+  const showEncounter =
+    encounter &&
+    model.visible.some(
+      (row) =>
+        row.id === encounter.competition.id &&
+        row.team.organizationId === encounter.competition.organizationId,
+    );
   return (
-    <ul aria-hidden="true" {...applyStyles(styles.list)}>
-      {LIST_SKELETON_ROWS.map((index) => (
-        <li key={index} {...applyStyles(styles.row)}>
-          <div {...applyStyles(styles.item)}>
-            <span {...applyStyles(styles.copy)}>
-              <span {...applyStyles(typography.body, styles.line)}>
-                <Skeleton {...applyStyles(styles.nameBone)} />
-              </span>
-              <span {...applyStyles(typography.caption, styles.line)}>
-                <Skeleton {...applyStyles(styles.metaBone)} />
-              </span>
+    <main {...applyStyles(styles.page)}>
+      <PageHeader className={styles.header}>
+        <PageHeaderTitle>{t("pages.player.competitions.title")}</PageHeaderTitle>
+        {!empty && !forbidden ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={styles.explore}
+            aria-label={t("player.home.cta.exploreCompetitions")}
+            render={<Link to="/player/competitions/explore" />}
+          >
+            <CompassIcon aria-hidden size={16} {...applyStyles(styles.compass)} />
+            <span {...applyStyles(styles.desktop)}>{t("player.home.cta.exploreCompetitions")}</span>
+            <span {...applyStyles(styles.mobile)}>
+              {t("player.competitions.explore.breadcrumb.explore")}
             </span>
-          </div>
-        </li>
-      ))}
-    </ul>
+          </Button>
+        ) : null}
+      </PageHeader>
+      {loading && !forbidden ? (
+        <LoadingIndicator decorative label={t("player.competitions.loading")} />
+      ) : null}
+      {forbidden ? (
+        <AccessDeniedState
+          exit={{ label: t("notFound.visitor.action"), link: <Link to="/player" /> }}
+        />
+      ) : (
+        <>
+          {teams.isError ? (
+            <RetryAlert
+              t={t}
+              message={t("player.competitions.error")}
+              retry={() => void teams.refetch()}
+            />
+          ) : null}
+          {loading ? (
+            <PlayerCompetitionsSkeleton />
+          ) : empty ? (
+            <PlayerCompetitionsEmptySection />
+          ) : hasTeams ? (
+            <>
+              {catalog.isError || next.isError ? (
+                <RetryAlert
+                  t={t}
+                  variant="warning"
+                  message={t("player.competitions.partial")}
+                  retry={() => {
+                    if (catalog.isError) void catalog.refetch();
+                    if (next.isError) void next.refetch();
+                  }}
+                />
+              ) : null}
+              {!single ? (
+                <PlayerCompetitionFilters model={model} onChange={onSearchChange} />
+              ) : null}
+              {showEncounter && !single ? <NextFixture encounter={encounter} /> : null}
+              {model.visible.length ? (
+                <ul {...applyStyles(styles.grid, single && styles.singleGrid)}>
+                  {model.visible.map((row) => (
+                    <li key={row.id} {...applyStyles(styles.cell)}>
+                      <CompetitionCard row={row} single={single} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState visual="filtered">
+                  <EmptyStateCopy>
+                    <EmptyStateTitle>
+                      {t("org.competitions.filteredEmpty.searchTitle")}
+                    </EmptyStateTitle>
+                    <EmptyStateDescription>
+                      {t("org.competitions.filteredEmpty.searchDescription")}
+                    </EmptyStateDescription>
+                  </EmptyStateCopy>
+                </EmptyState>
+              )}
+              {showEncounter && single ? <NextFixture encounter={encounter} /> : null}
+            </>
+          ) : null}
+        </>
+      )}
+    </main>
   );
 }
 
-function competitionsFromTeams(
-  teams: readonly {
-    readonly team: { readonly name: string; readonly organizationId: string };
-    readonly membership: { readonly competitionId: string };
-    readonly competitionName?: string | null;
-  }[],
-): readonly PlayerCompetitionRow[] {
-  const byId = new Map<string, PlayerCompetitionRow>();
-  for (const item of teams) {
-    const competitionId = item.membership.competitionId;
-    const competitionName = item.competitionName?.trim() || null;
-    const existing = byId.get(competitionId);
-    if (existing) {
-      if (existing.competitionName === null && competitionName !== null) {
-        byId.set(competitionId, { ...existing, competitionName });
-      }
-      continue;
-    }
-    byId.set(competitionId, {
-      competitionId,
-      competitionName,
-      teamName: item.team.name,
-      organizationId: item.team.organizationId,
-    });
-  }
-  return [...byId.values()];
+function CompetitionCard({
+  row,
+  single,
+}: {
+  readonly row: PlayerCompetition;
+  readonly single: boolean;
+}) {
+  const { t } = useI18n();
+  const { competition, team, role, id, name } = row;
+  const cover = competition ? competitionCoverSrc(competition.cover) : trophy;
+  const [failed, setFailed] = useState<string>();
+  const format = competition ? t(`competitionRules.format.${competition.format}`) : null;
+  const destination = competition
+    ? { to: "/player/competitions/$competitionId/matches" as const, params: { competitionId: id } }
+    : {
+        to: "/orgs/$orgId/competitions/$competitionId/matches" as const,
+        params: { competitionId: id, orgId: team.organizationId },
+      };
+  return (
+    <Link
+      {...destination}
+      {...applyStyles(styles.panel, styles.interactive, styles.card, single && styles.single)}
+    >
+      <img data-outline="none" alt="" src={pitch} {...applyStyles(styles.texture)} />
+      <img
+        data-outline="none"
+        alt=""
+        src={failed === cover ? trophy : cover}
+        onError={() => setFailed(cover)}
+        {...applyStyles(styles.prize, single && styles.singlePrize)}
+      />
+      {competition ? (
+        <StatusBadge
+          domain="competition"
+          status={competition.status}
+          label={t(`player.home.competitions.status.${competition.status}`)}
+          className={styles.badge}
+        />
+      ) : null}
+      <div {...applyStyles(styles.copy)}>
+        <Heading as="h2" className={single ? typography.heading : typography.title}>
+          {name}
+        </Heading>
+        <span {...applyStyles(typography.body, styles.meta)}>
+          <ShieldIcon aria-hidden size={16} {...applyStyles(styles.desktop)} />
+          <span aria-label={t("player.competitions.teamLabel", { name: team.name })}>
+            {team.name}
+          </span>
+          <span>· {t(`roster.role.${role}`)}</span>
+          {single && format ? <span>· {format}</span> : null}
+        </span>
+      </div>
+      <div {...applyStyles(styles.footer, single && styles.singleFooter)}>
+        {!single ? (
+          <span {...applyStyles(typography.caption, styles.secondary)}>{format}</span>
+        ) : null}
+        <span {...applyStyles(typography.caption, styles.action, single && styles.primary)}>
+          <span {...applyStyles(!single && styles.actionLabel)}>
+            {t("player.competitions.matches")}
+          </span>
+          <ArrowRightIcon aria-hidden size={16} />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+function NextFixture({ encounter }: { readonly encounter: NextEncounterDto }) {
+  const { locale, t } = useI18n();
+  const { competition, home, away, scheduledStartAt, encounterId } = encounter;
+  const date = getDateTimeFormat(locale, {
+    timeZone: competition.timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "short",
+  }).format(new Date(scheduledStartAt));
+  const destination = encounterLink(
+    { orgId: competition.organizationId, competitionId: competition.id, encounterId },
+    { from: "player-matches" },
+  );
+  return (
+    <Link {...destination} {...applyStyles(styles.panel, styles.interactive, styles.next)}>
+      <CalendarBlankIcon aria-hidden size={23} {...applyStyles(styles.calendar)} />
+      <div {...applyStyles(styles.date)}>
+        <span {...applyStyles(typography.caption, styles.secondary)}>
+          {t("player.competitions.next")} · {competition.name}
+        </span>
+        <time dateTime={scheduledStartAt} {...applyStyles(typography.body, styles.kickoff)}>
+          {date}
+        </time>
+      </div>
+      <div {...applyStyles(typography.body, styles.duel)}>
+        <span>{home.name}</span>
+        <ClubCrestAvatar
+          className={styles.crest}
+          name={home.name}
+          imageUrl={home.externalClub?.imageUrl ?? null}
+        />
+        <span {...applyStyles(typography.caption, styles.secondary)}>
+          {t("player.home.hero.next.vs")}
+        </span>
+        <ClubCrestAvatar
+          className={styles.crest}
+          name={away.name}
+          imageUrl={away.externalClub?.imageUrl ?? null}
+        />
+        <span>{away.name}</span>
+      </div>
+      <span {...applyStyles(typography.caption, styles.action, styles.openFixture)}>
+        <span {...applyStyles(styles.actionLabel)}>{t("player.competitions.match")}</span>
+        <ArrowRightIcon aria-hidden size={16} />
+      </span>
+    </Link>
+  );
+}
+
+function PlayerCompetitionsSkeleton() {
+  return (
+    <div aria-busy="true">
+      <ul aria-hidden="true" {...applyStyles(styles.grid)}>
+        {[0, 1, 2].map((i) => (
+          <li key={i}>
+            <div {...applyStyles(styles.panel, styles.card)}>
+              <Skeleton {...applyStyles(styles.nameBone)} />
+              <Skeleton {...applyStyles(styles.metaBone)} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

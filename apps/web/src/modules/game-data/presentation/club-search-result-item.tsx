@@ -100,10 +100,6 @@ const styles = stylex.create({
     width: "2rem",
     height: "2rem",
   },
-  fallback: {
-    fontSize: "0.75rem",
-    lineHeight: "1rem",
-  },
   nameBlock: {
     minWidth: 0,
   },
@@ -131,7 +127,6 @@ const styles = stylex.create({
 });
 
 const crest = applyStyles(styles.avatar);
-const fallback = applyStyles(styles.fallback);
 
 function ClubSearchResultBody({ name, imageUrl, platform, externalClubId }: ClubSearchResult) {
   return (
@@ -139,8 +134,6 @@ function ClubSearchResultBody({ name, imageUrl, platform, externalClubId }: Club
       <div {...applyStyles(styles.identity)}>
         <ClubCrestAvatar
           className={crest.className}
-          fallbackClassName={fallback.className}
-          framed={!imageUrl}
           imageUrl={imageUrl}
           name={name}
           style={crest.style}

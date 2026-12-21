@@ -75,10 +75,10 @@ Use the session browser (navigate, snapshot, click, fill, screenshot). Stable ha
 | Signup password | textbox `Contraseña` (placeholder `Crea una contraseña`; hint requires letters and numbers) |
 | Signup confirm password | textbox `Repetir contraseña` (placeholder `Repite tu contraseña`) |
 | Signup submit | button `Crear cuenta` |
-| Onboarding intention | radiogroup `Intención del onboarding` |
-| Player path | radio `Empezar como jugador` |
-| Organizer path | radio `Organizar` |
-| Intention continue | button `Continuar` |
+| Onboarding intention | heading `¿Cómo quieres empezar?` |
+| Player path | button `Empezar como jugador` |
+| Organizer path | button `Organizar torneos` |
+| Invitation path | button `Usar una invitación` |
 | Skip optional onboarding | button `Omitir por ahora` |
 | Player finish | button `Entrar a mi espacio` |
 | Player home title | `Inicio` |
@@ -172,9 +172,9 @@ These are real product destinations. Do not claim them verified through a differ
 
 - Native iOS/Android (`AC-MOB-*` — Expo web is not that proof)
 - Superuser / provider-health admin
-- Player club / game-account / invitations (`/player/ea-clubs`, `/player/game-accounts`, invitation accept routes). The player competitions **index** (`/player/competitions`, Mis competiciones) is not this seed; `/player/competitions/explore` is mapped.
+- Player club / invitations (`/player/game-accounts`, invitation accept routes).
 - Organizer and invitation onboarding (do not claim them via the player path)
-- Official competition reads (standings, rankings, team performance, rules), org Equipos / Miembros y roles, Encounter reschedule, public invitation link `/entry-invitations/link/$code`. See `features/README.md`.
+- Official competition reads (standings, rules), org Equipos / Miembros y roles, Encounter reschedule, public invitation link `/entry-invitations/link/$code`. See `features/README.md`.
 
 ## Maintenance
 

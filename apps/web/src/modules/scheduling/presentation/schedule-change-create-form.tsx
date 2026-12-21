@@ -227,7 +227,7 @@ export function ScheduleChangeCreateForm({
         inputRef={dateInput}
       />
       <Field disabled={pending} invalid={invalid === "reason"}>
-        <FieldLabel htmlFor={`${id}-reason`}>{t("reschedule.create.reason")}</FieldLabel>
+        <FieldLabel>{t("reschedule.create.reason")}</FieldLabel>
         <Textarea
           ref={reasonInput}
           id={`${id}-reason`}

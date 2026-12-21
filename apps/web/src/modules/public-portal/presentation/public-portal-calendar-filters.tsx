@@ -1,18 +1,8 @@
+import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId, useRef, useState } from "react";
 import { FunnelSimpleIcon, XIcon } from "@phosphor-icons/react";
 import type { PublicEncounterStatusDto } from "@futrob/api-contracts";
-import {
-  applyStyles,
-  Button,
-  Caption,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  Text,
-  typography,
-  vis,
-} from "@futrob/ui";
+import { applyStyles, Button, Caption, Text, typography, vis } from "@futrob/ui";
 import { timeZoneCity } from "@/shared/presentation/time-zone-options.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -31,12 +21,14 @@ const STATUS_OPTIONS: readonly PublicEncounterStatusDto[] = [
 ];
 
 function CalendarSelect({
+  teamOptions,
   items,
   value,
   placeholder,
   label,
   onChange,
 }: {
+  readonly teamOptions?: boolean;
   readonly items: { label: string; value: string }[];
   readonly value: string;
   readonly placeholder: string;
@@ -45,24 +37,21 @@ function CalendarSelect({
 }) {
   const selected = value === items[0]?.value ? null : items.find((item) => item.value === value);
   return (
-    <Select items={items} value={value} onValueChange={(next) => onChange(next ?? "")}>
-      <SelectTrigger
-        aria-label={label}
-        title={selected?.label ?? label}
-        className={[calendarStyles.filterTrigger, !!selected && calendarStyles.selected]}
-      >
-        <Text truncate className={calendarStyles.filterText}>
-          {selected?.label ?? placeholder}
-        </Text>
-      </SelectTrigger>
-      <SelectContent align="end" className={calendarStyles.menu}>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value} className={calendarStyles.option}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <OptionSelect
+      items={items}
+      value={value}
+      onValueChange={(next) => onChange(next ?? "")}
+      aria-label={label}
+      title={selected?.label ?? label}
+      className={[calendarStyles.filterTrigger, !!selected && calendarStyles.selected]}
+      align="end"
+      teamOptions={teamOptions}
+      allTeamsValue=""
+    >
+      <Text truncate className={calendarStyles.filterText}>
+        {selected?.label ?? placeholder}
+      </Text>
+    </OptionSelect>
   );
 }
 
@@ -127,6 +116,7 @@ export function CalendarFilters({
       {teams.length > 1 ? (
         <div {...applyStyles(calendarStyles.teamSlot)}>
           <CalendarSelect
+            teamOptions
             label={t("portal.calendar.filter.team")}
             placeholder={t("fixture.filters.team")}
             items={teamItems}

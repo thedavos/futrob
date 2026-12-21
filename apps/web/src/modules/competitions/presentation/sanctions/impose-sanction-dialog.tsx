@@ -22,7 +22,7 @@ import {
   Input,
   Textarea,
 } from "@futrob/ui";
-import { PlusIcon } from "@phosphor-icons/react";
+import { GavelIcon, PlusIcon } from "@phosphor-icons/react";
 import { useCompetitionEncountersQuery } from "@/modules/results/presentation/encounter-queries.ts";
 import {
   competitionManagementAllQueryOptions,
@@ -78,7 +78,7 @@ export function ImposeSanctionDialog({
   const [open, setOpen] = useState(false);
   return (
     <AlertDialog onOpenChange={setOpen} open={open}>
-      <AlertDialogTrigger render={<Button />}>
+      <AlertDialogTrigger render={<Button dense />}>
         <PlusIcon aria-hidden="true" /> {t("sanctions.impose.trigger")}
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -206,7 +206,7 @@ function ImposeSanctionForm({
         void submit();
       }}
     >
-      <AlertDialogHeader>
+      <AlertDialogHeader icon={<GavelIcon size={21} />} tone="warning">
         <AlertDialogTitle>{t("sanctions.impose.title")}</AlertDialogTitle>
         <AlertDialogDescription>{t("sanctions.impose.description")}</AlertDialogDescription>
       </AlertDialogHeader>
@@ -311,12 +311,13 @@ function ImposeSanctionForm({
             disabled={pending}
             invalid={invalid.includes("points") || invalid.includes("matches")}
           >
-            <FieldLabel htmlFor={`${id}-amount`}>
+            <FieldLabel>
               {type === "points_deduction"
                 ? t("sanctions.impose.points")
                 : t("sanctions.impose.matches")}
             </FieldLabel>
             <Input
+              aria-required="true"
               aria-invalid={invalid.includes("points") || invalid.includes("matches")}
               id={`${id}-amount`}
               inputMode="numeric"
@@ -360,7 +361,7 @@ function ImposeSanctionForm({
           />
         ) : null}
         <Field disabled={pending} invalid={invalid.includes("reason")}>
-          <FieldLabel htmlFor={`${id}-reason`}>{t("sanctions.reason")}</FieldLabel>
+          <FieldLabel>{t("sanctions.reason")}</FieldLabel>
           <Textarea
             aria-invalid={invalid.includes("reason")}
             id={`${id}-reason`}
@@ -379,10 +380,10 @@ function ImposeSanctionForm({
         </Field>
       </div>
       <AlertDialogFooter>
-        <AlertDialogCancel disabled={pending} render={<Button variant="ghost" />}>
+        <AlertDialogCancel disabled={pending} render={<Button dense variant="ghost" />}>
           {t("common.cancel")}
         </AlertDialogCancel>
-        <Button disabled={pending} type="submit">
+        <Button dense disabled={pending} type="submit">
           {t("sanctions.impose.confirm")}
         </Button>
       </AlertDialogFooter>

@@ -96,6 +96,7 @@ export function RoundArchive(
             <AdaptiveDialogFooter className={styles.actions}>
               {(["feed", "story"] as const).map((option) => (
                 <Button
+                  dense
                   key={option}
                   variant="outline"
                   className={styles.action}
@@ -301,6 +302,7 @@ function PrepareZip(props: Source & { readonly format: Format }) {
           <>
             {payload && (
               <Button
+                dense
                 className={styles.action}
                 disabled={busy}
                 focusableWhenDisabled
@@ -311,6 +313,7 @@ function PrepareZip(props: Source & { readonly format: Format }) {
               </Button>
             )}
             <Button
+              dense
               variant={payload ? "outline" : "default"}
               className={styles.action}
               nativeButton={false}
@@ -322,11 +325,11 @@ function PrepareZip(props: Source & { readonly format: Format }) {
           </>
         ) : (
           <>
-            <AdaptiveDialogClose render={<Button variant="outline" />}>
+            <AdaptiveDialogClose render={<Button dense variant="outline" />}>
               {t("common.cancel")}
             </AdaptiveDialogClose>
             {query.isError && (
-              <Button onClick={() => void query.refetch()}>
+              <Button dense onClick={() => void query.refetch()}>
                 {t("portal.standingsShare.resumeZip")}
               </Button>
             )}

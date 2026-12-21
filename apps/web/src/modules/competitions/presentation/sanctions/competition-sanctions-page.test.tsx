@@ -23,6 +23,7 @@ import {
   CompetitionSanctionsPageView,
   CompetitionSanctionsRoute,
 } from "./competition-sanctions-page.tsx";
+import { sanctionSearchSchema } from "./sanction-search.ts";
 import { TeamSanctionsSection, TeamSanctionsSectionView } from "./team-sanctions-section.tsx";
 
 const COMPETITION = "/api/v1/organizations/org-1/competitions/competition-1";
@@ -205,6 +206,88 @@ afterEach(() => {
 });
 
 describe("Competition sanctions page", () => {
+  it("groups by team ID, filters by target, status and reason, and restores the list", async () => {
+    const user = userEvent.setup();
+    const suspension: CompetitionSanctionDto = {
+      ...active,
+      id: "s2",
+      targetType: "player",
+      playerName: "Diego Ramírez",
+      playerProfileId: "p1",
+      type: "match_suspension",
+      pointsDeducted: null,
+      suspensionMatches: 2,
+      revocation: {
+        reason: "Revisión del vídeo",
+        actorId: "org",
+        requestId: "rev",
+        revokedAt: "2026-10-17T11:00:00Z",
+      },
+    };
+    const other = { ...active, id: "s3", teamId: "team-2", reason: "Partido suspendido" };
+    render(
+      <I18nProvider initialLocale="es">
+        <CompetitionSanctionsPageView
+          commands={null}
+          competitionId="competition-1"
+          organizationId="org-1"
+          state={{ kind: "ready", data: { sanctions: [active, suspension, other] } }}
+        />
+      </I18nProvider>,
+    );
+    const first = screen.getByRole("button", { name: /Cuervos FC.*2 sanciones/ });
+    const second = screen.getByRole("button", { name: /Cuervos FC.*1 sanción/ });
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Diego Ramírez")).toBeTruthy();
+    const quick = screen.getByRole("button", { name: /Resumen de sanción · Diego Ramírez/ });
+    await user.click(quick);
+    expect(quick).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Revisión del vídeo")).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(quick);
+    expect(screen.queryByText("Revisión del vídeo")).toBeNull();
+    await user.click(second);
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText(other.reason)).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: /Revocadas/ }));
+    const input = screen.getByRole("searchbox");
+    await user.type(input, "ramirez");
+    expect(screen.getByText("Diego Ramírez")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Borrar búsqueda" }));
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByRole("tab", { name: /Revocadas/, selected: true })).toBeTruthy();
+    await user.type(input, "revision");
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    await user.click(screen.getByRole("combobox", { name: "Tipo" }));
+    await user.click(await screen.findByRole("option", { name: "Advertencia" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(screen.getByRole("combobox", { name: "Tipo" }).textContent).not.toContain("Advertencia");
+    await user.click(screen.getByRole("combobox", { name: "Sancionado" }));
+    await user.click(await screen.findByRole("option", { name: "Jugador" }));
+    expect(screen.getByText("Diego Ramírez")).toBeTruthy();
+    await user.click(screen.getByRole("combobox", { name: "Tipo" }));
+    await user.click(await screen.findByRole("option", { name: "Advertencia" }));
+    expect(screen.queryByText("Ninguna sanción coincide con los filtros")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(screen.getByText("Ninguna sanción coincide con los filtros")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+    expect(screen.getAllByRole("button", { name: /^Cuervos FC.*sanci(ón|ones)/ })).toHaveLength(2);
+    expect(screen.getByRole("searchbox").getAttribute("value")).toBe("");
+  });
+
+  it("ignores stale URL filters without losing valid ones", () => {
+    expect(
+      sanctionSearchSchema.parse({
+        status: "expired",
+        type: "warning",
+        q: "a".repeat(121),
+        target: "player",
+      }),
+    ).toEqual({ type: "warning", target: "player" });
+  });
+
   it("rechecks the list before showing cached active sanctions on return from Match Center", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     client.setQueryData(queryKeys.competitions.sanctions("org-1", "competition-1"), {
@@ -225,7 +308,7 @@ describe("Competition sanctions page", () => {
     expect(await screen.findByText(active.reason)).toBeTruthy();
   });
 
-  it("reserves the sanctions table while the list loads and skips the empty state", () => {
+  it("reserves the team groups while the list loads and skips the empty state", () => {
     const commands = {
       impose: async () => undefined,
       revoke: async () => undefined,
@@ -246,15 +329,7 @@ describe("Competition sanctions page", () => {
     expect(status.textContent).toBe("Cargando sanciones");
     expect(status.closest("[aria-busy='true']")).toBeNull();
     expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
-    expect(screen.getByRole("columnheader", { name: "Sanción" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Sancionado" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Motivo" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Impuesta" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Estado" })).toBeTruthy();
-    expect(screen.getByRole("columnheader", { name: "Acciones" })).toBeTruthy();
-    expect(document.querySelector("[data-slot='table-container']")?.getAttribute("tabindex")).toBe(
-      "-1",
-    );
+    expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByText("Sin sanciones")).toBeNull();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
 
@@ -310,16 +385,20 @@ describe("Competition sanctions page", () => {
     const sent = serve({ canManage: true, list: () => Response.json({}) });
     renderRoute();
 
-    const table = await screen.findByRole("table", { name: "Sanciones de la competición" });
-    expect(within(table).getByText("−3 puntos")).toBeTruthy();
+    const groups = await screen.findByRole("region", { name: "Sanciones de la competición" });
+    expect(within(groups).getByText("−3 puntos")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Sancionar" })).toBeTruthy();
 
-    await user.click(within(table).getByRole("button", { name: "Revocar" }));
+    await user.click(within(groups).getByRole("button", { name: /Descuento de puntos/ }));
+    await user.click(screen.getByRole("button", { name: "Revocar" }));
     await user.type(screen.getByLabelText("Motivo"), "Error de registro");
     await user.click(screen.getByRole("button", { name: "Revocar sanción" }));
 
-    expect(await within(table).findByText("Revocada")).toBeTruthy();
-    expect(within(table).queryByRole("button", { name: "Revocar" })).toBeNull();
+    const detail = await screen.findByRole("dialog", { name: "Detalle de la sanción" });
+    expect(await within(detail).findByText("Error de registro")).toBeTruthy();
+    expect(within(detail).queryByRole("button", { name: "Revocar" })).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(await within(groups).findByText("Revocada")).toBeTruthy();
     expect(sent).toContainEqual({
       method: "POST",
       path: `${COMPETITION}/sanctions/sanction-1/revoke`,
@@ -331,10 +410,14 @@ describe("Competition sanctions page", () => {
     serve({ canManage: false, list: () => Response.json({}) });
     renderRoute();
 
-    const table = await screen.findByRole("table", { name: "Sanciones de la competición" });
-    expect(within(table).getByText("Cuervos FC")).toBeTruthy();
+    const groups = await screen.findByRole("region", { name: "Sanciones de la competición" });
+    expect(within(groups).getByText("Cuervos FC")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sancionar" })).toBeNull();
-    expect(within(table).queryByRole("button", { name: "Revocar" })).toBeNull();
+    await userEvent
+      .setup()
+      .click(within(groups).getByRole("button", { name: /Descuento de puntos/ }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Revocar" })).toBeNull();
   });
 
   it("links an active administrative defeat to its official result only for a result approver (#356)", async () => {
@@ -378,7 +461,16 @@ describe("Competition sanctions page", () => {
       );
     };
 
+    const user = userEvent.setup();
     renderView(true);
+    await user.click(
+      await screen.findByRole("button", { name: /Derrota administrativa.*Revocada/ }),
+    );
+    expect(screen.queryByRole("link", { name: "Oficializar derrota" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(
+      await screen.findByRole("button", { name: /Derrota administrativa.*Vigente/ }),
+    );
     const links = await screen.findAllByRole("link", { name: "Oficializar derrota" });
     expect(links).toHaveLength(1);
     const href = links[0]?.getAttribute("href") ?? "";
@@ -395,7 +487,10 @@ describe("Competition sanctions page", () => {
     cleanup();
 
     renderView(false);
-    await screen.findByRole("table", { name: "Sanciones de la competición" });
+    await user.click(
+      await screen.findByRole("button", { name: /Derrota administrativa.*Vigente/ }),
+    );
+    await screen.findByRole("dialog");
     expect(screen.queryByRole("link", { name: "Oficializar derrota" })).toBeNull();
   });
 
@@ -404,6 +499,7 @@ describe("Competition sanctions page", () => {
     renderRoute();
 
     expect(await screen.findByText("Sanciones no disponibles")).toBeTruthy();
+    expect(screen.getByText("Acceso restringido")).toBeVisible();
     expect(screen.getByRole("link", { name: "Volver a la competición" }).getAttribute("href")).toBe(
       "/orgs/org-1/competitions/competition-1",
     );
@@ -422,6 +518,7 @@ describe("Competition sanctions page", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("Competición no encontrada")).toBeTruthy();
+    expect(screen.queryByText("Acceso restringido")).toBeNull();
     expect(pending).toHaveLength(1);
     const personal = screen.getByRole("link", { name: "Volver al espacio personal" });
     expect(personal.getAttribute("href")).toBe("/player");
@@ -479,7 +576,9 @@ describe("Competition sanctions page", () => {
       });
       const queryClient = renderRoute(view);
       const label = view === "competition" ? "Sanciones de la competición" : "Sanciones del equipo";
-      expect(await screen.findByRole("table", { name: label })).toBeTruthy();
+      expect(
+        await screen.findByRole(view === "team" ? "table" : "region", { name: label }),
+      ).toBeTruthy();
 
       denied = true;
       await act(async () => {
@@ -495,7 +594,7 @@ describe("Competition sanctions page", () => {
             : "No puedes ver las sanciones de este equipo.",
         ),
       ).toBeTruthy();
-      expect(screen.queryByRole("table", { name: label })).toBeNull();
+      expect(screen.queryByRole(view === "team" ? "table" : "region", { name: label })).toBeNull();
       expect(screen.queryByText("Alineación indebida")).toBeNull();
     },
   );

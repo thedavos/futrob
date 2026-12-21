@@ -142,7 +142,7 @@ export const SearchError: Story = {
     const canvas = within(canvasElement);
     await searchClubs(canvas);
     await expect(
-      await canvas.findByText("No pudimos buscar clubs. Inténtalo nuevamente."),
+      await canvas.findByText("No pudimos buscar clubs. Inténtalo de nuevo."),
     ).toBeVisible();
   },
 };

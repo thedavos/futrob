@@ -48,6 +48,7 @@ const styles = stylex.create({
     gap: space.s8,
   },
   brand: {
+    minWidth: "var(--control-height-touch)",
     display: "flex",
     minHeight: "2.75rem",
     alignItems: "center",

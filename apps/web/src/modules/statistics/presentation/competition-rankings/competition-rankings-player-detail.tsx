@@ -5,11 +5,13 @@ import type {
   RankingRowDto,
 } from "@futrob/api-contracts";
 import { rankingPer90, rankingPlayerStandings, type RankingPlayerStanding } from "@futrob/sdk";
-import { UserFocusIcon } from "@phosphor-icons/react";
+import { XIcon } from "@phosphor-icons/react";
 import {
   applyStyles,
+  Button,
   Caption,
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -29,6 +31,7 @@ import {
   RANKING_KIND_COPY,
   rankingNamesOf,
   rankingPlayerName,
+  rankingRowNamePending,
   type RankingFormatters,
   type RankingNamesState,
 } from "./competition-rankings-view.ts";
@@ -47,7 +50,7 @@ type DetailProps = {
 /**
  * Cross-ranking detail of the selected player: beside the table on wide desktops, in a
  * dialog on tablets and in a bottom sheet on phones. Closing an overlay clears the
- * selection; the aside keeps it until another row is chosen.
+ * selection; the aside also has a close button.
  */
 export function RankingPlayerDetail({
   host,
@@ -60,7 +63,7 @@ export function RankingPlayerDetail({
   const player = selectedPlayer(props);
   switch (host) {
     case "aside":
-      return <DetailAside {...props} player={player} />;
+      return player ? <DetailAside {...props} player={player} onClose={onClose} /> : null;
     case "dialog":
       return (
         <Dialog onOpenChange={(open) => (open ? undefined : onClose())} open={player !== null}>
@@ -73,9 +76,9 @@ export function RankingPlayerDetail({
                 <DialogTitle>{player.name}</DialogTitle>
                 <DialogDescription>{player.team}</DialogDescription>
               </DialogHeader>
-              <div {...applyStyles(styles.dialogBody)}>
+              <DialogBody>
                 <DetailBody {...props} player={player} />
-              </div>
+              </DialogBody>
             </DialogContent>
           ) : null}
         </Dialog>
@@ -125,7 +128,9 @@ function selectedPlayer({ data, kind, names, selectedId, t }: DetailProps): Sele
   const resolved = rankingNamesOf(names);
   return {
     id: selectedId,
-    name: rankingPlayerName(resolved, row) ?? t("competition.rankings.player.unnamed"),
+    name: rankingRowNamePending(names, row)
+      ? t("competition.rankings.names.loading")
+      : (rankingPlayerName(resolved, row) ?? t("competition.rankings.player.unnamed")),
     team:
       row.teamId === null
         ? t("competition.rankings.team.none")
@@ -135,38 +140,35 @@ function selectedPlayer({ data, kind, names, selectedId, t }: DetailProps): Sele
   };
 }
 
-function DetailAside(props: DetailProps & { readonly player: SelectedPlayer | null }) {
-  const { player, t } = props;
+function DetailAside(
+  props: DetailProps & { readonly player: SelectedPlayer; readonly onClose: () => void },
+) {
+  const { player, t, onClose } = props;
   const headingId = useId();
   return (
-    <aside
-      aria-label={player ? undefined : t("competition.rankings.detail.label")}
-      aria-labelledby={player ? headingId : undefined}
-      {...applyStyles(styles.aside)}
-    >
-      {player ? (
-        <>
-          <div {...applyStyles(styles.asideHeader)}>
-            <Heading as="h2" className={styles.name} id={headingId}>
-              {player.name}
-            </Heading>
-            <Caption as="p">{player.team}</Caption>
-          </div>
-          <DetailBody {...props} player={player} />
-        </>
-      ) : (
-        <div {...applyStyles(styles.prompt)}>
-          <UserFocusIcon aria-hidden {...applyStyles(styles.promptIcon)} />
-          <p {...applyStyles(typography.title, styles.promptTitle)}>
-            {t("competition.rankings.detail.emptyTitle")}
-          </p>
-          <Caption as="p">{t("competition.rankings.detail.emptyDescription")}</Caption>
+    <aside aria-labelledby={headingId} {...applyStyles(styles.aside)}>
+      <div {...applyStyles(styles.asideTitle)}>
+        <div {...applyStyles(styles.asideHeader)}>
+          <Heading as="h2" className={styles.name} id={headingId}>
+            {player.name}
+          </Heading>
+          <Caption as="p">{player.team}</Caption>
         </div>
-      )}
+        <Button
+          type="button"
+          dense
+          size="icon"
+          variant="ghost"
+          aria-label={t("competition.rankings.detail.close")}
+          onClick={onClose}
+        >
+          <XIcon aria-hidden />
+        </Button>
+      </div>
+      <DetailBody {...props} player={player} />
     </aside>
   );
 }
-
 function DetailBody({
   formatters,
   kind,

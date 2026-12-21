@@ -135,31 +135,32 @@ const calendarFormat = (locale: "es" | "en") =>
 
 const calendarInstant = (date: string) => new Date(`${date}T00:00:00Z`);
 
-/**
- * `YYYY-MM-DD` dates → «12 oct – 20 dic 2026», «Inicio: 12 oct 2026» or «Fin: 20 dic 2026».
- * Formats in UTC so a calendar day never shifts across time zones.
- */
+/** Format calendar days in UTC so the displayed day never shifts across time zones. */
+export function competitionScheduleDates(
+  { startsOn, endsOn }: CompetitionScheduleDto,
+  locale: "es" | "en",
+): string | null {
+  const date = startsOn || endsOn;
+  if (!date) return null;
+  const format = calendarFormat(locale);
+  return startsOn && endsOn
+    ? format.formatRange(calendarInstant(startsOn), calendarInstant(endsOn))
+    : format.format(calendarInstant(date));
+}
+
 export function competitionScheduleLabel(
   schedule: CompetitionScheduleDto,
   locale: "es" | "en",
   t: Translator,
 ): string | null {
-  const format = calendarFormat(locale);
-  const { startsOn, endsOn } = schedule;
-  if (startsOn && endsOn) {
-    return format.formatRange(calendarInstant(startsOn), calendarInstant(endsOn));
-  }
-  if (startsOn) {
-    return t("player.competitions.explore.card.startsOn", {
-      date: format.format(calendarInstant(startsOn)),
-    });
-  }
-  if (endsOn) {
-    return t("player.competitions.explore.card.endsOn", {
-      date: format.format(calendarInstant(endsOn)),
-    });
-  }
-  return null;
+  const date = competitionScheduleDates(schedule, locale);
+  if (!date || (schedule.startsOn && schedule.endsOn)) return date;
+  return t(
+    schedule.startsOn
+      ? "player.competitions.explore.card.startsOn"
+      : "player.competitions.explore.card.endsOn",
+    { date },
+  );
 }
 
 /** «8 equipos», «8 de 12 equipos» or, at capacity, «Cupo completo (12 equipos)». */

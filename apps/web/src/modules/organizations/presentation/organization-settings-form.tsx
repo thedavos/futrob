@@ -1,18 +1,12 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
-import type {
-  OrganizationProfileDto,
-  UpdateOrganizationProfileRequest,
-} from "@futrob/api-contracts";
+import { ArrowRightIcon, ClockIcon, LinkSimpleIcon } from "@phosphor-icons/react";
+import type { OrganizationProfileDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
   Caption,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
   Field,
   FieldDescription,
   FieldError,
@@ -23,17 +17,20 @@ import {
   useToast,
 } from "@futrob/ui";
 import { FutrobApiError } from "@futrob/sdk";
-import { portalOrganizationPath } from "@/modules/public-portal/presentation/public-portal-model.ts";
 import { DirtyFormGuard } from "@/shared/presentation/forms/dirty-form-guard.tsx";
 import { useFocusWhenIdle } from "@/shared/presentation/forms/use-focus-when-idle.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   SupportErrorAlert,
   type SupportError,
 } from "@/shared/presentation/support-error-alert.tsx";
 import { TimeZoneSelect } from "@/shared/presentation/time-zone-select.tsx";
-import { OrganizationLogoPicker } from "./organization-logo-picker.tsx";
+import { logoFileProblem } from "./organization-logo.ts";
+import {
+  OrganizationIdentity,
+  type PublicPortalAvailability,
+} from "./organization-settings-identity.tsx";
+import { OrganizationSettingsReview } from "./organization-settings-review.tsx";
 import {
   ORGANIZATION_NAME_MAX_LENGTH,
   ORGANIZATION_SLUG_MAX_LENGTH,
@@ -47,46 +44,36 @@ import {
 } from "./organization-queries.ts";
 import { styles } from "./organization-settings-form.styles.ts";
 import { OrganizationSettingsReadOnly } from "./organization-settings-readonly.tsx";
+import {
+  changedFields,
+  fieldError,
+  initialValue,
+  logoNeedsSaving,
+  supportError,
+  type SettingsReview,
+} from "./organization-settings-model.ts";
 
 const suggestionStyle = applyStyles(styles.suggestion);
 
-function initialValue(profile: OrganizationProfileDto): OrganizationProfileValue {
-  return {
-    name: profile.name,
-    slug: profile.slug,
-    timeZone: profile.timeZone,
-    logo: { kind: "keep" },
-  };
-}
-
-export interface OrganizationSettingsDraftSnapshot {
-  readonly name: string;
-  readonly slug: string;
-}
-
-/**
- * Edits an existing organization across two flat cards (Identity + Public portal & time zone),
- * or displays a readable `MetaList` when the actor lacks `organizations.update`.
- */
 export function OrganizationSettingsForm({
   profile,
   canEdit,
-  onDraftChange,
-  onSaved,
+  portalAvailability = "unknown",
 }: Readonly<{
   profile: OrganizationProfileDto;
   canEdit: boolean;
-  onDraftChange?: (draft: OrganizationSettingsDraftSnapshot | null) => void;
-  onSaved?: (saved: OrganizationProfileDto) => void;
+  portalAvailability?: PublicPortalAvailability;
 }>) {
   const { t } = useI18n();
   const toast = useToast();
   const identityHeadingId = useId();
-  const portalHeadingId = useId();
-
-  // The last saved profile; edits are compared against it, whatever the parent re-renders with.
-  const [stored, setStored] = useState(profile);
-  const [value, setValue] = useState(() => initialValue(profile));
+  const [draft, setDraft] = useState<Partial<OrganizationProfileValue>>({});
+  const [review, setReview] = useState<SettingsReview | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const focusAfterReview = useRef<HTMLElement | null>(null);
+  // Only local edits override the profile refreshed by the query cache.
+  const value = { ...initialValue(profile), ...draft };
   const [errors, setErrors] = useState<OrganizationProfileErrors>({});
   const [slugSuggestion, setSlugSuggestion] = useState<string | null>(null);
   const [alert, setAlert] = useState<SupportError | null>(null);
@@ -100,21 +87,46 @@ export function OrganizationSettingsForm({
   const focusWhenIdle = useFocusWhenIdle(busy, fieldRefs);
 
   if (!canEdit) {
-    return <OrganizationSettingsReadOnly profile={stored} />;
+    return (
+      <div {...applyStyles(styles.form)}>
+        <OrganizationIdentity
+          profile={profile}
+          value={initialValue(profile)}
+          portalAvailability={portalAvailability}
+          preview={false}
+        />
+        <OrganizationSettingsReadOnly profile={profile} />
+      </div>
+    );
   }
 
   const name = value.name.trim();
-  const patch = changedFields(stored, { ...value, name });
-  const logoChanged = logoNeedsSaving(stored, value);
-  const profileChanged = Object.values(patch).some((field) => field !== undefined);
-  const dirty = profileChanged || logoChanged;
-  const previewSlug = value.slug.trim() || stored.slug;
-  const previewPath = portalOrganizationPath(previewSlug);
+  const patch = changedFields(profile, { ...value, name });
+  const logoChanged = logoNeedsSaving(profile, value);
+  const preview = patch.name !== undefined || patch.slug !== undefined || logoChanged;
+  const dirty = preview || patch.timeZone !== undefined;
+
+  function pickLogo(file: File | null) {
+    const problem = file ? logoFileProblem(file) : null;
+    if (problem) {
+      setLogoError(
+        problem === "invalidType"
+          ? t("organizations.profile.logo.invalidType")
+          : t("organizations.profile.logo.tooLarge"),
+      );
+      return;
+    }
+    setLogoError(null);
+    change({
+      logo: file
+        ? { kind: "file", file }
+        : { kind: profile.logo.kind === "upload" ? "monogram" : "keep" },
+    });
+  }
 
   function change(next: Partial<OrganizationProfileValue>) {
-    const updated = { ...value, ...next };
-    setValue(updated);
-    onDraftChange?.({ name: updated.name, slug: updated.slug });
+    setDraft((current) => ({ ...current, ...next }));
+    setAlert(null);
     setErrors((current) => ({
       name: next.name === undefined ? current.name : null,
       slug: next.slug === undefined ? current.slug : null,
@@ -129,7 +141,7 @@ export function OrganizationSettingsForm({
       slug:
         result.reason === "invalid"
           ? t("organizations.profile.slug.invalid")
-          : t("organizations.profile.slug.taken"),
+          : t("organizations.settings.taken"),
     });
     setSlugSuggestion(result.suggestion ?? null);
     return false;
@@ -137,7 +149,7 @@ export function OrganizationSettingsForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !dirty) return;
+    if (busy || review || !dirty) return;
     setAlert(null);
     setErrors({});
     setSlugSuggestion(null);
@@ -154,6 +166,11 @@ export function OrganizationSettingsForm({
     }
 
     if (patch.slug !== undefined) {
+      if (!patch.slug) {
+        setErrors({ slug: t("organizations.profile.slug.invalid") });
+        slugRef.current?.focus();
+        return;
+      }
       try {
         if (!(await verifySlug(patch.slug))) {
           focusWhenIdle("slug");
@@ -161,44 +178,57 @@ export function OrganizationSettingsForm({
         }
       } catch (caught) {
         const clientError = caught instanceof FutrobApiError ? caught : null;
-        setAlert(supportError(clientError, t("organizations.profile.slug.checkFailed")));
+        setAlert(supportError(clientError, t("organizations.settings.checkFailed")));
         return;
       }
     }
 
-    let current = stored;
+    focusAfterReview.current = reviewButton.current;
+    setReview({ profile, patch, logo: logoChanged ? value.logo : { kind: "keep" } });
+  }
+
+  async function save() {
+    if (busy || !review) return;
+    const profileChanged = Object.values(review.patch).some((field) => field !== undefined);
     if (profileChanged) {
       try {
-        current = await updateProfile.mutateAsync(patch);
+        await updateProfile.mutateAsync(review.patch);
       } catch (caught) {
         const clientError = caught instanceof FutrobApiError ? caught : null;
         const field = fieldError(clientError, t);
         if (field) {
           setErrors(field.errors);
-          focusWhenIdle(field.focus);
-          return;
+          focusAfterReview.current = fieldRefs[field.focus].current;
+        } else {
+          setAlert(supportError(clientError, t("organizations.settings.saveFailed")));
         }
-        setAlert(supportError(clientError, t("organizations.settings.saveFailed")));
+        setReview(null);
         return;
       }
     }
 
-    if (logoChanged) {
+    if (review.logo.kind !== "keep") {
       try {
-        current = await changeLogo.mutateAsync(value.logo.kind === "file" ? value.logo.file : null);
+        await changeLogo.mutateAsync(review.logo.kind === "file" ? review.logo.file : null);
       } catch (caught) {
         const clientError = caught instanceof FutrobApiError ? caught : null;
-        setStored(current);
-        setValue({ ...initialValue(current), logo: value.logo });
-        onSaved?.(current);
-        setAlert(supportError(clientError, t("organizations.settings.logoFailed")));
+        setDraft({ logo: review.logo });
+        setReview(null);
+        setAlert(
+          supportError(
+            clientError,
+            profileChanged
+              ? t("organizations.settings.logoFailed")
+              : t("organizations.settings.logoOnlyFailed"),
+          ),
+        );
         return;
       }
     }
 
-    setStored(current);
-    setValue(initialValue(current));
-    onSaved?.(current);
+    focusAfterReview.current = nameRef.current;
+    setReview(null);
+    discard();
     toast.show({
       id: "organization-settings-saved",
       title: t("organizations.settings.saved"),
@@ -207,8 +237,8 @@ export function OrganizationSettingsForm({
   }
 
   function discard() {
-    setValue(initialValue(stored));
-    onDraftChange?.(null);
+    setDraft({});
+    setLogoError(null);
     setErrors({});
     setSlugSuggestion(null);
     setAlert(null);
@@ -228,19 +258,29 @@ export function OrganizationSettingsForm({
       <DirtyFormGuard dirty={dirty} onDiscard={discard} />
       {alert ? <SupportErrorAlert error={alert} /> : null}
 
-      <Card aria-labelledby={identityHeadingId} className={styles.card}>
-        <CardHeader className={styles.cardHeader}>
-          <Heading className={typography.title} id={identityHeadingId}>
-            {t("organizations.settings.section.identity.title")}
-          </Heading>
-          <CardDescription>
-            {t("organizations.settings.section.identity.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className={styles.cardContent}>
+      <OrganizationIdentity
+        profile={profile}
+        value={value}
+        portalAvailability={portalAvailability}
+        preview={preview}
+        disabled={busy}
+        onLogoChange={pickLogo}
+      />
+      {logoError ? (
+        <Caption role="alert" className={styles.logoError}>
+          {logoError}
+        </Caption>
+      ) : null}
+      <section aria-labelledby={identityHeadingId} {...applyStyles(styles.section)}>
+        <Heading className={typography.title} id={identityHeadingId}>
+          {t("organizations.settings.section.identity.title")}
+        </Heading>
+        <div {...applyStyles(styles.columns)}>
           <Field invalid={Boolean(errors.name)}>
-            <FieldLabel htmlFor={nameId}>{t("organizations.create.name.label")}</FieldLabel>
+            <FieldLabel>{t("organizations.create.name.label")}</FieldLabel>
             <Input
+              aria-required="true"
+              dense
               aria-describedby={errors.name ? `${nameId}-error` : undefined}
               aria-invalid={Boolean(errors.name)}
               autoComplete="organization"
@@ -252,7 +292,7 @@ export function OrganizationSettingsForm({
               ref={nameRef}
               value={value.name}
             />
-            <FieldDescription>{t("organizations.create.name.description")}</FieldDescription>
+            <FieldDescription>{t("organizations.settings.nameHint")}</FieldDescription>
             {errors.name ? (
               <FieldError id={`${nameId}-error`} match>
                 {errors.name}
@@ -260,45 +300,29 @@ export function OrganizationSettingsForm({
             ) : null}
           </Field>
 
-          <Field>
-            <OrganizationLogoPicker
-              choice={value.logo}
-              currentLogo={stored.logo}
-              disabled={busy}
-              idPrefix="organization-settings"
-              onChange={(logo) => change({ logo })}
-              organizationName={value.name}
-            />
-          </Field>
-        </CardContent>
-      </Card>
-
-      <Card aria-labelledby={portalHeadingId} className={styles.card}>
-        <CardHeader className={styles.cardHeader}>
-          <Heading className={typography.title} id={portalHeadingId}>
-            {t("organizations.settings.section.portal.title")}
-          </Heading>
-          <CardDescription>
-            {t("organizations.settings.section.portal.description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className={styles.cardContent}>
           <Field invalid={Boolean(errors.slug)}>
-            <FieldLabel htmlFor={slugId}>{t("organizations.profile.slug.label")}</FieldLabel>
-            <Input
-              aria-describedby={errors.slug ? `${slugId}-error` : undefined}
-              aria-invalid={Boolean(errors.slug)}
-              autoCapitalize="none"
-              autoComplete="off"
-              disabled={busy}
-              id={slugId}
-              maxLength={ORGANIZATION_SLUG_MAX_LENGTH}
-              onChange={(event) => change({ slug: event.target.value.toLowerCase() })}
-              ref={slugRef}
-              spellCheck={false}
-              value={value.slug}
-            />
-            <FieldDescription>{t("organizations.profile.slug.description")}</FieldDescription>
+            <FieldLabel>{t("organizations.settings.address")}</FieldLabel>
+            <div {...applyStyles(styles.address)}>
+              <span aria-hidden {...applyStyles(typography.body, styles.prefix)}>
+                <LinkSimpleIcon size={16} />/
+              </span>
+              <Input
+                dense
+                className={styles.input}
+                aria-describedby={errors.slug ? `${slugId}-error` : undefined}
+                aria-invalid={Boolean(errors.slug)}
+                autoCapitalize="none"
+                autoComplete="off"
+                disabled={busy}
+                id={slugId}
+                maxLength={ORGANIZATION_SLUG_MAX_LENGTH}
+                onChange={(event) => change({ slug: event.target.value.toLowerCase() })}
+                ref={slugRef}
+                spellCheck={false}
+                value={value.slug}
+              />
+            </div>
+            <FieldDescription>{t("organizations.settings.addressHint")}</FieldDescription>
             {errors.slug ? (
               <FieldError id={`${slugId}-error`} match>
                 {errors.slug}
@@ -317,92 +341,56 @@ export function OrganizationSettingsForm({
               </Button>
             ) : null}
           </Field>
-
-          <div data-slot="organization-slug-preview" {...applyStyles(styles.slugPreview)}>
-            <Caption>{t("organizations.settings.slugPreview.label")}</Caption>
-            <span {...applyStyles(styles.slugPreviewUrl)}>{previewPath}</span>
-          </div>
-
-          <Field>
+        </div>
+        <Field {...applyStyles(styles.columns, styles.zone)}>
+          <div {...applyStyles(styles.label)}>
             <FieldLabel htmlFor={timeZoneId}>
               {t("organizations.profile.timeZone.label")}
             </FieldLabel>
-            <TimeZoneSelect
-              disabled={busy}
-              id={timeZoneId}
-              onChange={(timeZone) => change({ timeZone })}
-              placeholder={t("organizations.profile.timeZone.placeholder")}
-              value={value.timeZone}
-            />
-            <FieldDescription>{t("organizations.profile.timeZone.description")}</FieldDescription>
-          </Field>
-        </CardContent>
-      </Card>
-
+            <FieldDescription>{t("organizations.settings.zoneHint")}</FieldDescription>
+          </div>
+          <TimeZoneSelect
+            dense
+            disabled={busy}
+            id={timeZoneId}
+            onChange={(timeZone) => change({ timeZone })}
+            placeholder={t("organizations.profile.timeZone.placeholder")}
+            value={value.timeZone}
+          />
+        </Field>
+      </section>
       <div {...applyStyles(styles.actions)}>
-        <Button disabled={busy || !dirty} type="submit">
-          {busy ? t("organizations.settings.saving") : t("organizations.settings.save")}
+        {dirty ? (
+          <>
+            <Caption className={styles.unsaved}>
+              <ClockIcon aria-hidden size={14} />
+              {t("dirtyForm.unsaved")}
+            </Caption>
+            <Button type="button" dense variant="ghost" disabled={busy} onClick={discard}>
+              {t("organizations.settings.discard")}
+            </Button>
+          </>
+        ) : null}
+        <Button
+          dense
+          ref={reviewButton}
+          className={dirty ? styles.dirtyReview : styles.review}
+          disabled={busy || !dirty}
+          type="submit"
+        >
+          {checkSlug.isPending
+            ? t("organizations.settings.checking")
+            : t("organizations.settings.review")}
+          {dirty ? <ArrowRightIcon aria-hidden /> : null}
         </Button>
-        {dirty ? <Caption>{t("dirtyForm.unsaved")}</Caption> : null}
       </div>
+      <OrganizationSettingsReview
+        review={review}
+        busy={busy}
+        onClose={() => setReview(null)}
+        onConfirm={() => void save()}
+        finalFocus={() => focusAfterReview.current}
+      />
     </form>
   );
-}
-
-/** Only the fields that differ from the stored profile; the rest stay `undefined`. */
-function changedFields(
-  profile: OrganizationProfileDto,
-  value: OrganizationProfileValue,
-): UpdateOrganizationProfileRequest {
-  return {
-    name: value.name !== profile.name ? value.name : undefined,
-    slug: value.slug.trim() !== profile.slug ? value.slug.trim() : undefined,
-    timeZone: value.timeZone !== profile.timeZone ? value.timeZone : undefined,
-  };
-}
-
-/** A picked file always saves; removing is only a change when a logo is stored. */
-function logoNeedsSaving(
-  profile: OrganizationProfileDto,
-  value: OrganizationProfileValue,
-): boolean {
-  switch (value.logo.kind) {
-    case "file":
-      return true;
-    case "monogram":
-      return profile.logo.kind === "upload";
-    case "keep":
-      return false;
-    default: {
-      const _exhaustive: never = value.logo;
-      return _exhaustive;
-    }
-  }
-}
-
-function fieldError(
-  error: FutrobApiError | null,
-  t: Translator,
-): { errors: OrganizationProfileErrors; focus: "name" | "slug" } | null {
-  if (!error) return null;
-  switch (error.code) {
-    case "organizations.name_conflict":
-      return { errors: { name: t("organizations.create.name.conflict") }, focus: "name" };
-    case "organizations.invalid_name":
-      return { errors: { name: t("organizations.create.name.invalid") }, focus: "name" };
-    case "organizations.slug_conflict":
-      return { errors: { slug: t("organizations.profile.slug.taken") }, focus: "slug" };
-    case "organizations.invalid_slug":
-      return { errors: { slug: t("organizations.profile.slug.invalid") }, focus: "slug" };
-    default:
-      return null;
-  }
-}
-
-function supportError(error: FutrobApiError | null, message: string): SupportError {
-  return {
-    message,
-    requestId: error?.requestId,
-    retryAfterSeconds: error?.retryAfterSeconds,
-  };
 }

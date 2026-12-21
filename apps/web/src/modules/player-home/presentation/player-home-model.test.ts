@@ -7,6 +7,7 @@ import type {
 import {
   resolvePlayerHome,
   homeLead,
+  nextLeadChange,
   fixtureLabel,
   type PlayerHomeFacts,
   type PlayerHomeLayout,
@@ -398,6 +399,24 @@ describe("adaptive player Home", () => {
     expect(homeLead(layout, new Date("2026-09-08T00:00:00Z"))).toBe("matchday");
     expect(homeLead(layout, new Date("2026-09-08T02:00:01Z"))).toBe("player");
     expect(homeLead(resolvePlayerHome(facts({ nextEncounter: null })), afterMatch)).toBe("player");
+  });
+  it("shows the first-match prompt first when there is no fixture or EA history", () => {
+    const layout = resolvePlayerHome(
+      facts({ matches: { kind: "none" }, competitions: [], nextEncounter: null }),
+    );
+    expect(homeLead(layout, afterMatch)).toBe("player");
+    expect(nextLeadChange(layout, afterMatch)).toBeNull();
+  });
+  it("switches at the reminder boundary and immediately after kickoff", () => {
+    const layout = resolvePlayerHome(facts());
+    const before = new Date("2026-09-07T23:59:59.999Z");
+    const kickoff = new Date("2026-09-08T02:00:00.000Z");
+    const started = new Date("2026-09-08T02:00:00.001Z");
+    expect(nextLeadChange(layout, before)).toBe(1);
+    expect(homeLead(layout, kickoff)).toBe("matchday");
+    expect(nextLeadChange(layout, kickoff)).toBe(1);
+    expect(homeLead(layout, started)).toBe("player");
+    expect(nextLeadChange(layout, started)).toBeNull();
   });
   it("keeps a club-only result secondary and never substitutes a personal appearance", () => {
     const missed = {

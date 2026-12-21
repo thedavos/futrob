@@ -65,15 +65,15 @@ export function useCancelPlanRequestMutation(organizationId: string) {
 }
 
 /** Superuser queue; a 403 is data, not an error, so a revoked superuser sees the denial. */
-export function usePlanRequestsQuery(enabled: boolean) {
+export function usePlanRequestsQuery() {
   return useQuery({
     queryKey: queryKeys.billing.planRequests(),
+    meta: { requiresFreshAccess: true },
     queryFn: ({ signal }) =>
       readKeepingRefusal(
         () => browserSdkClient().billing.listPlanRequests({ signal }),
         (error) => (error instanceof FutrobApiError ? error.status : undefined),
       ),
-    enabled,
   });
 }
 

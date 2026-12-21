@@ -44,7 +44,7 @@ const styles = stylex.create({
     outlineWidth: 0,
     outlineStyle: "none",
     transitionProperty: "background-color, border-color, color",
-    transitionDuration: "var(--duration-normal)",
+    transitionDuration: "var(--duration-fast)",
     transitionTimingFunction: "var(--ease-emphasized)",
     boxShadow: {
       default: null,

@@ -58,7 +58,7 @@ type Story = StoryObj<typeof meta>;
 export const Playground: Story = {
   render: (args) => (
     <div {...applyProps(undefined, undefined, styles.field)}>
-      <Input {...args} />
+      <Input aria-label="Nombre de la competición" {...args} />
     </div>
   ),
 };
@@ -79,13 +79,13 @@ export const Density: Story = {
         <p {...applyProps(undefined, undefined, typography.label, styles.muted)}>
           Universal · 44 px
         </p>
-        <Input placeholder="Buscar encuentro" />
+        <Input aria-label="Buscar encuentro" placeholder="Buscar encuentro" />
       </div>
       <div {...applyProps(undefined, undefined, styles.group)}>
         <p {...applyProps(undefined, undefined, typography.label, styles.muted)}>
           Dense · 36 px en desktop
         </p>
-        <Input dense placeholder="Filtrar filas" />
+        <Input dense aria-label="Filtrar filas" placeholder="Filtrar filas" />
       </div>
     </div>
   ),

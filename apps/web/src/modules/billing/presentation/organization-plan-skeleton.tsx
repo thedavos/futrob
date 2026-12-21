@@ -1,11 +1,7 @@
-import { useId, type ReactNode } from "react";
 import {
   applyStyles,
   Body,
-  Caption,
   Card,
-  CardContent,
-  CardHeader,
   Heading,
   Skeleton,
   Table,
@@ -15,6 +11,7 @@ import {
   TableHeader,
   TableRow,
   typography,
+  vis,
 } from "@futrob/ui";
 import type { ParameterlessMessageKey as MessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -29,83 +26,39 @@ const USAGE_LABELS = [
 const FEATURE_ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 const CHANGE_ROWS = [0, 1, 2];
 
-function SkeletonCard({
-  children,
-  description,
-  headingId,
-  title,
-  wide = false,
-}: {
-  readonly children: ReactNode;
-  readonly description?: string;
-  readonly headingId: string;
-  readonly title: string;
-  readonly wide?: boolean;
-}) {
-  return (
-    <Card aria-labelledby={headingId} {...applyStyles(styles.panel, wide && styles.wide)}>
-      <CardHeader className={styles.header}>
-        <Heading className={typography.title} id={headingId}>
-          {title}
-        </Heading>
-        {description ? <Caption>{description}</Caption> : null}
-      </CardHeader>
-      <CardContent className={styles.content}>{children}</CardContent>
-    </Card>
-  );
-}
-
-/**
- * Polite loading announcement kept outside the busy skeleton so assistive
- * technology can hear it, then cleared when the plan state settles.
- */
-/**
- * Layout-matched bones for Plan y uso. Card titles stay real so the grid does not
- * jump when the plan read resolves.
- */
 export function OrganizationPlanSkeleton() {
   const { t } = useI18n();
-  const usageHeadingId = useId();
-  const summaryHeadingId = useId();
-  const featuresHeadingId = useId();
-  const changesHeadingId = useId();
-
   return (
-    <div aria-busy="true" {...applyStyles(styles.grid)}>
-      <SkeletonCard
-        description={t("billing.usage.description")}
-        headingId={usageHeadingId}
-        title={t("billing.usage.title")}
-      >
-        <ul {...applyStyles(styles.usageList)}>
-          {USAGE_LABELS.map((key) => (
-            <li key={key} {...applyStyles(styles.usageItem)}>
-              <div {...applyStyles(styles.usageLine)}>
-                <Body as="span">{t(key)}</Body>
-                <Skeleton {...applyStyles(styles.boneValue)} />
-              </div>
-              <Skeleton {...applyStyles(styles.boneTrack)} />
-              {key === "billing.usage.providerSyncJobs" ? (
+    <div aria-busy="true" {...applyStyles(styles.grid, styles.skeleton)}>
+      <Card {...applyStyles(styles.band)}>
+        <div {...applyStyles(styles.header)}>
+          <div {...applyStyles(styles.identity)}>
+            <Heading className={typography.caption}>{t("billing.plan.current")}</Heading>
+            <Skeleton {...applyStyles(styles.bonePlanName)} />
+          </div>
+          <Skeleton {...applyStyles(styles.boneAction, styles.compare)} />
+        </div>
+        <div {...applyStyles(styles.usage)}>
+          <Heading className={vis.srOnly}>{t("billing.usage.title")}</Heading>
+          <ul {...applyStyles(styles.strip)}>
+            {USAGE_LABELS.map((key) => (
+              <li key={key} {...applyStyles(styles.tile)}>
+                <div {...applyStyles(styles.meterTitle)}>
+                  <Body as="span">{t(key)}</Body>
+                  <Skeleton {...applyStyles(styles.boneValue)} />
+                </div>
+                <Skeleton {...applyStyles(styles.boneTrack)} />
                 <Skeleton {...applyStyles(styles.boneCaption)} />
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </SkeletonCard>
-
-      <SkeletonCard headingId={summaryHeadingId} title={t("billing.plan.current")}>
-        <div {...applyStyles(styles.planLine)}>
-          <Skeleton {...applyStyles(styles.bonePlanName)} />
-          <Skeleton {...applyStyles(styles.boneBadge)} />
+              </li>
+            ))}
+          </ul>
+          <div {...applyStyles(styles.reset)}>
+            <Skeleton {...applyStyles(styles.boneHint)} />
+          </div>
         </div>
-        <div {...applyStyles(styles.actions)}>
-          <Skeleton {...applyStyles(styles.boneAction)} />
-          <Skeleton {...applyStyles(styles.boneAction)} />
-        </div>
-        <Skeleton {...applyStyles(styles.boneHint)} />
-      </SkeletonCard>
-
-      <SkeletonCard headingId={featuresHeadingId} title={t("billing.features.title")}>
+      </Card>
+      <section {...applyStyles(styles.panel)}>
+        <Heading className={typography.title}>{t("billing.features.title")}</Heading>
         <ul aria-hidden="true" {...applyStyles(styles.featureList)}>
           {FEATURE_ROWS.map((index) => (
             <li key={index} {...applyStyles(styles.feature)}>
@@ -114,9 +67,10 @@ export function OrganizationPlanSkeleton() {
             </li>
           ))}
         </ul>
-      </SkeletonCard>
+      </section>
 
-      <SkeletonCard headingId={changesHeadingId} title={t("billing.changes.title")} wide>
+      <section {...applyStyles(styles.panel)}>
+        <Heading className={typography.title}>{t("billing.changes.title")}</Heading>
         <div aria-hidden="true" {...applyStyles(styles.skeletonTable)}>
           <Table containerTabIndex={-1} dense>
             <TableHeader>
@@ -143,7 +97,7 @@ export function OrganizationPlanSkeleton() {
             </TableBody>
           </Table>
         </div>
-      </SkeletonCard>
+      </section>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import type {
   GetMyGameProfileQueryInput,
   GetMyGameProfileResponse,
   PlayerGameProfileDto,
+  PlayerPaymentStatus,
 } from "@futrob/api-contracts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import {
@@ -52,6 +53,14 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
+const disabledPayments: PlayerPaymentStatus = {
+  enabled: false,
+  provider: null,
+  order: null,
+  receipts: [],
+  publicKey: null,
+};
+const playerPayment = vi.fn(async (_command: unknown) => disabledPayments);
 const playerPlan = vi.fn(async () => ({
   eligible: false,
   active: false,
@@ -65,7 +74,9 @@ const optIn = vi.fn(async (enabled: boolean) => ({
   optedIn: enabled,
 }));
 vi.mock("@/shared/infrastructure/http/browser-sdk-client.ts", () => ({
-  browserSdkClient: () => ({ billing: { getPlayerPlan: playerPlan, setPlayerOptIn: optIn } }),
+  browserSdkClient: () => ({
+    billing: { playerPayment, getPlayerPlan: playerPlan, setPlayerOptIn: optIn },
+  }),
 }));
 
 class ResizeObserverStub {
@@ -214,13 +225,203 @@ describe("PlayerStatisticsPage", () => {
       </QueryTestProvider>,
     );
 
-    expect(await screen.findByText("Delantero · Night Owls · 28 partidos jugados")).toBeTruthy();
+    expect(await screen.findByText("Delantero · Night Owls")).toBeTruthy();
     expect(getMyGameProfile).toHaveBeenLastCalledWith(
       gameProfileQueryFromRange({
         externalClubId: "44001",
         range: PLAYER_STATISTICS_RANGE,
       }),
     );
+  });
+
+  it("shows unavailable billing without offering free access", async () => {
+    getMyGameProfile.mockResolvedValue({ status: "needs_club" });
+    renderPage();
+    expect(
+      await screen.findByText(/El pago en línea de Player Plus no está disponible/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /prueba|Contratar Player Plus/i })).toBeNull();
+  });
+  it("only changes the billing country on selection and renews consent for the new route", async () => {
+    getMyGameProfile.mockResolvedValue({ status: "needs_club" });
+    const enabled = { ...disabledPayments, enabled: true, contactVerified: true };
+    playerPayment
+      .mockResolvedValueOnce({ ...enabled, provider: "stripe" })
+      .mockResolvedValueOnce(enabled)
+      .mockResolvedValueOnce({ ...enabled, provider: "paddle" });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Obtener Player Plus" }));
+    const country = await screen.findByRole("combobox", { name: /País de facturación/ });
+    expect(country).toHaveTextContent("Perú");
+    await user.click(screen.getByRole("checkbox", { name: /Acepto los términos/ }));
+    await user.click(country);
+    const search = await screen.findByPlaceholderText("Buscar país");
+    await user.type(search, "zzzz");
+    expect(await screen.findByText("No se encontraron países.")).toBeVisible();
+    expect(playerPayment).toHaveBeenCalledTimes(1);
+    await user.clear(search);
+    await user.type(search, "brasil");
+    await user.click(screen.getByRole("option", { name: "Brasil" }));
+    expect(
+      await screen.findByText(/El pago en línea no está disponible en este país/),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Contratar Player Plus/ })).toBeNull();
+    await user.click(country);
+    await user.type(await screen.findByPlaceholderText("Buscar país"), "mexico{Enter}");
+    expect(await screen.findByText("Pago mensual con Paddle")).toBeVisible();
+    expect(country).toHaveTextContent("México");
+    const buy = screen.getByRole("button", { name: /Contratar Player Plus/ });
+    expect(buy).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /Acepto los términos/ }));
+    await user.click(buy);
+    await waitFor(() =>
+      expect(playerPayment).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "checkout", country: "MX", accepted: true }),
+      ),
+    );
+  });
+  it("requires explicit consent before a standalone USD 3 monthly checkout", async () => {
+    getMyGameProfile.mockResolvedValue({ status: "needs_club" });
+    playerPayment.mockResolvedValueOnce({
+      ...disabledPayments,
+      enabled: true,
+      provider: "stripe",
+      contactVerified: true,
+    });
+    const user = userEvent.setup();
+    renderPage();
+    const offer = await screen.findByRole("button", { name: "Obtener Player Plus" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(offer);
+    await screen.findByRole("dialog", { name: "Player Plus" });
+    const buy = await screen.findByRole("button", { name: "Contratar Player Plus · USD 3/mes" });
+    expect(screen.queryByRole("button", { name: /prueba/i })).toBeNull();
+    expect(buy.hasAttribute("disabled")).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: /Acepto los términos/ }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(offer);
+    const reopened = await screen.findByRole("button", {
+      name: "Contratar Player Plus · USD 3/mes",
+    });
+    expect(reopened).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /Acepto los términos/ }));
+    await user.click(reopened);
+    await waitFor(() =>
+      expect(playerPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "checkout",
+          plan: "player_premium",
+          country: "PE",
+          accepted: true,
+        }),
+      ),
+    );
+    expect(playerPayment).not.toHaveBeenCalledWith({ action: "startTrial" });
+  });
+  it("shows progress and lets the player expand a short period", async () => {
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    getMyGameProfile.mockResolvedValue({
+      status: "ready",
+      profile: gameProfileReadyFixture(),
+      insights: { status: "insufficient", count: 7 },
+    });
+    renderPage();
+    expect(await screen.findByText("7/10")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Ampliar periodo" }));
+    expect(await screen.findByLabelText("Desde")).toBeVisible();
+  });
+  it("distinguishes missing values from zero and shows the selected change in percentage points", async () => {
+    playerPlan.mockResolvedValueOnce({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    getMyGameProfile.mockResolvedValue({
+      status: "ready",
+      profile: gameProfileReadyFixture(),
+      insights: {
+        status: "ready",
+        previous: { rating: 8, goals: null, assists: 0, accuracy: 0.87 },
+        current: { rating: 7, goals: 0, assists: 0, accuracy: 0.81 },
+        roles: [{ role: "unknown", count: 10, rating: null }],
+      },
+    });
+    renderPage();
+    const passes = await screen.findByRole("button", { name: /Precisión de pase.*87.*81/ });
+    expect(passes).toHaveTextContent("-6 pp");
+    await userEvent.click(passes);
+    expect(passes).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Goles.*—.*0/ }));
+    expect(passes).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Faltan datos para comparar esta métrica.")).toBeVisible();
+  });
+  it("keeps a pending personal order manageable without offering another checkout", async () => {
+    getMyGameProfile.mockResolvedValue({ status: "needs_club" });
+    playerPayment.mockResolvedValueOnce({
+      ...disabledPayments,
+      enabled: true,
+      provider: "stripe",
+      order: {
+        id: "order-1",
+        plan: "player_premium",
+        phase: "pending",
+        ending: false,
+        paidUntil: null,
+        canManage: false,
+        canCancel: true,
+        url: "https://example.com/payment",
+      },
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Gestionar Player Plus" }));
+    expect(await screen.findByRole("button", { name: "Continuar pago" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Contratar Player Plus/ })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(playerPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("resets cancellation confirmation when closing management without cancelling", async () => {
+    const active = { active: true, personal: true, eligible: false, optedIn: false };
+    playerPlan.mockResolvedValueOnce(active).mockResolvedValueOnce(active);
+    getMyGameProfile.mockResolvedValue({ status: "needs_club" });
+    playerPayment.mockResolvedValueOnce({
+      ...disabledPayments,
+      enabled: true,
+      provider: "stripe",
+      order: {
+        id: "order-1",
+        plan: "player_premium",
+        phase: "active",
+        ending: false,
+        paidUntil: "2027-01-18T12:00:00.000Z",
+        canManage: true,
+        canCancel: true,
+        url: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    const manage = await screen.findByRole("button", { name: "Gestionar Player Plus" });
+    await user.click(manage);
+    await user.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(
+      await screen.findByRole("button", { name: "Confirmar cancelación inmediata" }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(manage);
+    expect(await screen.findByRole("button", { name: "Cancelar" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Confirmar cancelación/ })).toBeNull();
+    expect(playerPayment).toHaveBeenCalledTimes(1);
   });
 
   it("activates an included benefit voluntarily and refreshes the comparison", async () => {
@@ -247,7 +448,10 @@ describe("PlayerStatisticsPage", () => {
     await user.click(await screen.findByRole("button", { name: "Activar Player Plus incluido" }));
     expect(optIn).toHaveBeenCalledWith(true);
     expect(await screen.findByText(/Tu valoración media subió/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Desactivar beneficio incluido" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Gestionar Player Plus" }));
+    expect(
+      await screen.findByRole("button", { name: "Desactivar beneficio incluido" }),
+    ).toBeTruthy();
   });
 
   it("keeps a confirmed opt-out when an earlier focus read finishes late", async () => {
@@ -261,6 +465,7 @@ describe("PlayerStatisticsPage", () => {
     const user = userEvent.setup();
     const client = createTestQueryClient();
     renderPage({ client });
+    await user.click(await screen.findByRole("button", { name: "Gestionar Player Plus" }));
     const off = await screen.findByRole("button", { name: "Desactivar beneficio incluido" });
     focusManager.setFocused(false);
     focusManager.setFocused(true);
@@ -468,6 +673,26 @@ describe("PlayerStatisticsPage", () => {
     await waitFor(() => expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull());
   });
 
+  it("keeps presets in the draft and selects an inclusive range across months by keyboard", async () => {
+    getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
+    const onPeriodChange = vi.fn();
+    const user = userEvent.setup();
+    renderPage({ onPeriodChange });
+    const trigger = await screen.findByRole("button", { name: "Rango de fechas" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "Últimos 30 días" }));
+    expect(screen.getByText("30 días seleccionados")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(onPeriodChange).not.toHaveBeenCalled();
+    await user.click(trigger);
+    await user.click(await screen.findByRole("button", { name: /31 de agosto de 2026/ }));
+    expect(screen.getByRole("button", { name: "Aplicar" }).hasAttribute("disabled")).toBe(true);
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(screen.getByText("2 días seleccionados")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(onPeriodChange).toHaveBeenCalledWith({ from: "2026-08-31", to: "2026-09-01" });
+  });
+
   it("applies a new date range from the filter", async () => {
     getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
     const onPeriodChange = vi.fn();
@@ -486,6 +711,7 @@ describe("PlayerStatisticsPage", () => {
     await user.type(screen.getByLabelText("Desde"), "2026-08-01");
     await user.clear(screen.getByLabelText("Hasta"));
     await user.type(screen.getByLabelText("Hasta"), "2026-08-07");
+    expect(screen.getByText("7 días seleccionados")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Aplicar" }));
 
     expect(onPeriodChange).toHaveBeenCalledWith({ from: "2026-08-01", to: "2026-08-07" });
@@ -500,7 +726,8 @@ describe("PlayerStatisticsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "davos282" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Mis estadísticas" })).toBeTruthy();
-    expect(screen.getByText("Delantero · Cuervos FC1 · 28 partidos jugados")).toBeTruthy();
+    expect(screen.getByText("Delantero · Cuervos FC1")).toBeTruthy();
+    expect(screen.getByText("28 partidos jugados")).toBeTruthy();
     expect(
       [
         ...screen
@@ -519,7 +746,7 @@ describe("PlayerStatisticsPage", () => {
     expect(screen.getByText("1 sin resultado")).toBeTruthy();
     expect(screen.getAllByText("Sin resultado").length).toBeGreaterThan(0);
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Récord" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Últimos 5 partidos" })).toBeTruthy();
     expect(screen.getByText("16 victorias")).toBeTruthy();
     expect(screen.getByText("4 empates")).toBeTruthy();
     expect(screen.getByText("8 derrotas")).toBeTruthy();
@@ -528,7 +755,7 @@ describe("PlayerStatisticsPage", () => {
     expect(screen.getByRole("heading", { name: "Atributos" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Desglose" })).toBeNull();
     expect(screen.getByText("Punto fuerte")).toBeTruthy();
-    expect(screen.getByText("A mejorar")).toBeTruthy();
+
     expect(screen.queryByRole("tab", { name: "Generales" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
   });
@@ -538,22 +765,22 @@ describe("PlayerStatisticsPage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "davos282" })).toBeTruthy();
-    expect(screen.getByText("Delantero · Night Owls · 28 partidos jugados")).toBeTruthy();
-    expect(await screen.findByText("Ataque")).toBeTruthy();
+    expect(screen.getByText("Delantero · Night Owls")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Ataque 4" })).toBeTruthy();
     expect(screen.getByText("Goles por partido")).toBeTruthy();
-    expect(screen.getByText(/0,14 · 4 puntos/)).toBeTruthy();
+    expect(screen.getByText("0,14").textContent).toContain("4 puntos");
   });
 
-  it("keeps the form chart when every sample is unknown", async () => {
+  it("keeps recent appearances when every result is unknown", async () => {
     getMyGameProfile.mockResolvedValue({
       status: "ready",
       profile: gameProfileUnknownOnlyFormFixture(),
     });
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Récord" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Partidos recientes" })).toBeTruthy();
     expect(screen.getByText("2 sin resultado")).toBeTruthy();
-    expect(screen.queryByText("Aún no hay partidos para armar tu récord.")).toBeNull();
+    expect(screen.getByRole("list", { name: "Partidos recientes" })).toBeTruthy();
   });
 
   it("shows no-data for goals when the average is unavailable", async () => {

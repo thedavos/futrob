@@ -3,91 +3,39 @@
 import { useId } from "react";
 import {
   applyStyles,
+  applyProps,
   Avatar,
   AvatarFallback,
   Badge,
   Card,
-  CardContent,
-  CardHeader,
   Stat,
   StatLabel,
   typography,
+  vis,
 } from "@futrob/ui";
-import { StarIcon } from "@phosphor-icons/react";
+import { HandshakeIcon, SoccerBallIcon, StarIcon, TargetIcon } from "@phosphor-icons/react";
 import { initialsFromName } from "@/shared/presentation/initials-from-name.ts";
 import { MetricStatValue } from "@/shared/presentation/stats/metric-stat-value.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { providerPositionLabelKey, type PlayedAppearance } from "./provider-match-detail-model.ts";
-import { ratingTone, ratioLabel, type RatingTone } from "./provider-match-detail-roster-view.ts";
+import { ratingTone, ratioLabel } from "./provider-match-detail-roster-view.ts";
 import { styles } from "./provider-match-detail-summary-performance.styles.ts";
 
-export function YourPerformanceSection({
-  appearance,
-  numberFormat,
-  percentFormat,
-  t,
-}: {
+interface PerformanceProps {
   readonly appearance: PlayedAppearance;
   readonly numberFormat: Intl.NumberFormat;
-  readonly percentFormat: Intl.NumberFormat;
   readonly t: Translator;
-}) {
-  const headingId = useId();
-  return (
-    <section data-personal-summary="" {...applyStyles(styles.section)}>
-      <h2 id={headingId} {...applyStyles(typography.label)}>
-        {t("player.matchDetail.performance")}
-      </h2>
-      <PlayedPerformance
-        appearance={appearance}
-        headingId={headingId}
-        numberFormat={numberFormat}
-        percentFormat={percentFormat}
-        t={t}
-      />
-    </section>
-  );
 }
 
-function PlayedPerformance({
-  appearance,
-  headingId,
-  numberFormat,
-  percentFormat,
-  t,
-}: {
-  readonly appearance: PlayedAppearance;
-  readonly headingId: string;
-  readonly numberFormat: Intl.NumberFormat;
-  readonly percentFormat: Intl.NumberFormat;
-  readonly t: Translator;
-}) {
-  const metrics = performanceMetrics(appearance, numberFormat, percentFormat, t);
-  return (
-    <Card aria-labelledby={headingId} className={styles.card}>
-      <CardHeader className={styles.header}>
-        <PerformanceIdentityItem appearance={appearance} numberFormat={numberFormat} t={t} />
-      </CardHeader>
-      <CardContent className={styles.content}>
-        <ul {...applyStyles(styles.list)}>
-          {metrics.map((item) => (
-            <PerformanceStatItem item={item} key={item.metric} t={t} />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
-  );
-}
+const stats = [
+  { metric: "rating", icon: StarIcon, label: "player.metric.rating" },
+  { metric: "goals", icon: SoccerBallIcon, label: "player.metric.goals" },
+  { metric: "assists", icon: HandshakeIcon, label: "player.metric.assists" },
+  { metric: "shots", icon: TargetIcon, label: "player.metric.shots" },
+] as const;
 
-function PerformanceIdentityItem({
-  appearance,
-  numberFormat,
-  t,
-}: {
-  readonly appearance: PlayedAppearance;
-  readonly numberFormat: Intl.NumberFormat;
-  readonly t: Translator;
-}) {
+export function YourPerformanceSection({ appearance, numberFormat, t }: PerformanceProps) {
+  const id = useId();
   const positionKey = appearance.position ? providerPositionLabelKey(appearance.position) : null;
   const positionLabel = appearance.position
     ? positionKey
@@ -101,170 +49,154 @@ function PerformanceIdentityItem({
   const identityMeta = [positionLabel, minutesLabel].filter(
     (part): part is string => part !== null,
   );
-  const ratingLabel = t("player.metric.rating");
-  const tone = ratingTone(appearance.rating);
+
   return (
-    <div
-      data-performance-item="rating"
-      data-rating-tone={tone}
-      {...applyStyles(styles.identityItem)}
-    >
-      <div {...applyStyles(styles.identityHeader)}>
-        <div {...applyStyles(styles.itemCopy)}>
-          <div {...applyStyles(styles.identity)}>
-            <PlayerAvatar name={appearance.displayName} />
-            <div {...applyStyles(styles.identityCopy)}>
-              <div {...applyStyles(styles.nameRow)}>
-                <p {...applyStyles(typography.body, styles.name)}>{appearance.displayName}</p>
-                {appearance.isMvp === true ? (
-                  <Badge variant="outline">
-                    <StarIcon aria-hidden="true" weight="fill" />
-                    {t("player.matches.mvp")}
-                  </Badge>
-                ) : null}
-              </div>
-              {identityMeta.length > 0 ? (
-                <p {...applyStyles(typography.caption, styles.secondary)}>
-                  {identityMeta.join(" · ")}
-                </p>
-              ) : null}
-            </div>
+    <Card aria-labelledby={id} data-personal-summary="" className={styles.strip}>
+      <h2 id={id} {...applyStyles(vis.srOnly)}>
+        {t("player.matchDetail.performance")}
+      </h2>
+      <div {...applyStyles(styles.identity)}>
+        <Avatar className={styles.avatar}>
+          <AvatarFallback className={styles.lime}>
+            {initialsFromName(appearance.displayName)}
+          </AvatarFallback>
+        </Avatar>
+        <div {...applyStyles(styles.identityCopy)}>
+          <div {...applyStyles(styles.nameRow)}>
+            <p {...applyStyles(typography.subtitle, styles.name)}>{appearance.displayName}</p>
+            {appearance.isMvp === true ? (
+              <Badge variant="warning">
+                <StarIcon aria-hidden />
+                {t("player.matches.mvp")}
+              </Badge>
+            ) : null}
           </div>
+          <p {...applyStyles(typography.caption, styles.secondary)}>{identityMeta.join(" · ")}</p>
         </div>
-        <Stat align="end" className={styles.stat}>
-          <MetricStatValue
-            className={ratingValueStyle(tone)}
-            emptyLabel={t("player.noData")}
-            metric="rating"
-            value={appearance.rating === null ? null : numberFormat.format(appearance.rating)}
-          />
-          <StatLabel className={styles.pretty}>{ratingLabel}</StatLabel>
-        </Stat>
       </div>
-    </div>
+      <ul {...applyStyles(styles.list)}>
+        {stats.map(({ metric, icon: Icon, label }) => {
+          const value = appearance[metric];
+          const tone = metric === "rating" ? ratingTone(value) : undefined;
+          return (
+            <li
+              key={metric}
+              data-performance-item={metric}
+              data-rating-tone={tone}
+              {...applyStyles(styles.item)}
+            >
+              <span {...applyStyles(styles.icon, styles.lime)}>
+                <Icon size={22} aria-hidden />
+              </span>
+              <Stat className={styles.stat}>
+                <StatLabel className={styles.label}>{t(label)}</StatLabel>
+                <MetricStatValue
+                  className={
+                    value === null
+                      ? styles.empty
+                      : [styles.value, !!tone && tone !== "normal" && styles.rating]
+                  }
+                  emptyLabel={t("player.noData")}
+                  metric={metric}
+                  value={value === null ? null : numberFormat.format(value)}
+                />
+              </Stat>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 
-function ratingValueStyle(tone: RatingTone) {
-  switch (tone) {
-    case "normal":
-      return undefined;
-    case "good":
-      return styles.ratingGood;
-    case "excellent":
-      return styles.ratingExcellent;
-    default: {
-      const _exhaustive: never = tone;
-      return _exhaustive;
-    }
-  }
-}
+const precision = [
+  {
+    metric: "passesMade",
+    attempts: "passAttempts",
+    label: "player.metric.passesMade",
+    accuracy: "passAccuracy",
+    description: "player.matchDetail.performance.passAccuracy",
+  },
+  {
+    metric: "tacklesMade",
+    attempts: "tackleAttempts",
+    label: "player.metric.tacklesMade",
+    accuracy: "tackleAccuracy",
+    description: "player.matchDetail.performance.tackleAccuracy",
+  },
+] as const;
 
-interface PerformanceMetricItem {
-  readonly label: string;
-  readonly metric: string;
-  readonly value: string | null;
-}
-
-function performanceMetrics(
-  appearance: PlayedAppearance,
-  numberFormat: Intl.NumberFormat,
-  percentFormat: Intl.NumberFormat,
-  t: Translator,
-): readonly PerformanceMetricItem[] {
-  return [
-    {
-      metric: "goals",
-      label: t("player.metric.goals"),
-      value: appearance.goals === null ? null : numberFormat.format(appearance.goals),
-    },
-    {
-      metric: "assists",
-      label: t("player.metric.assists"),
-      value: appearance.assists === null ? null : numberFormat.format(appearance.assists),
-    },
-    {
-      metric: "shots",
-      label: t("player.metric.shots"),
-      value: appearance.shots === null ? null : numberFormat.format(appearance.shots),
-    },
-    {
-      metric: "passAccuracy",
-      label: t("player.matchDetail.performance.passAccuracy"),
-      value: accuracyPercent(appearance.passesMade, appearance.passAttempts, percentFormat),
-    },
-    {
-      metric: "tackleAccuracy",
-      label: t("player.matchDetail.performance.tackleAccuracy"),
-      value: accuracyPercent(appearance.tacklesMade, appearance.tackleAttempts, percentFormat),
-    },
-    {
-      metric: "redCards",
-      label: t("player.metric.redCards"),
-      value: appearance.redCards === null ? null : numberFormat.format(appearance.redCards),
-    },
-    {
-      metric: "yellowCards",
-      label: t("player.metric.yellowCards"),
-      value: appearance.yellowCards === null ? null : numberFormat.format(appearance.yellowCards),
-    },
-    {
-      metric: "passesMade",
-      label: t("player.metric.passesMade"),
-      value: madeAttemptsRatio(appearance.passesMade, appearance.passAttempts, numberFormat),
-    },
-    {
-      metric: "tacklesMade",
-      label: t("player.metric.tacklesMade"),
-      value: madeAttemptsRatio(appearance.tacklesMade, appearance.tackleAttempts, numberFormat),
-    },
-  ];
-}
-
-function PerformanceStatItem({
-  item,
+export function PerformanceBreakdown({
+  appearance,
+  numberFormat,
+  percentFormat,
   t,
-}: {
-  readonly item: PerformanceMetricItem;
-  readonly t: Translator;
-}) {
+}: PerformanceProps & { readonly percentFormat: Intl.NumberFormat }) {
+  const id = useId();
   return (
-    <li data-performance-item={item.metric} {...applyStyles(styles.item)}>
-      <Stat align="center">
-        <StatLabel className={styles.metricLabel}>{item.label}</StatLabel>
-        <MetricStatValue
-          className={item.value === null ? undefined : styles.metricValue}
-          emptyLabel={t("player.noData")}
-          metric={item.metric}
-          value={item.value}
-        />
-      </Stat>
-    </li>
+    <Card className={styles.breakdown} aria-labelledby={id}>
+      <h2 id={id} {...applyStyles(typography.title)}>
+        {t("player.matchDetail.performance.breakdown")}
+      </h2>
+      {precision.map(({ metric, attempts, label, accuracy, description }) => {
+        const made = appearance[metric];
+        const total = appearance[attempts];
+        const fraction = made !== null && total !== null && total > 0 ? made / total : null;
+        return (
+          <div key={metric} {...applyStyles(styles.skill)}>
+            <span {...applyStyles(typography.caption, styles.label)}>{t(label)}</span>
+            {made !== null && total !== null ? (
+              <span data-metric={metric} {...applyStyles(typography.caption, styles.secondary)}>
+                {ratioLabel(made, total, numberFormat)}
+              </span>
+            ) : null}
+            <span
+              {...applyStyles(
+                typography.subtitle,
+                styles.accuracy,
+                (made === null || total === null) && styles.missingRatio,
+              )}
+            >
+              <span {...applyStyles(vis.srOnly)}>{t(description)} </span>
+              <span data-metric={accuracy}>
+                {fraction === null ? t("player.noData") : percentFormat.format(fraction)}
+              </span>
+            </span>
+            {fraction === null ? null : (
+              <div aria-hidden {...applyStyles(styles.track)}>
+                <div {...applyProps(undefined, { width: `${fraction * 100}%` }, styles.fill)} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div {...applyStyles(styles.skill)}>
+        <span {...applyStyles(typography.caption, styles.label)}>
+          {t("player.matchDetail.performance.cards")}
+        </span>
+        {(["yellowCards", "redCards"] as const).map((metric) => {
+          const label = t(
+            metric === "yellowCards" ? "player.metric.yellowCards" : "player.metric.redCards",
+          );
+          const value = appearance[metric];
+          return (
+            <span
+              key={metric}
+              title={label}
+              {...applyStyles(typography.subtitle, styles.cardCount)}
+            >
+              <span {...applyStyles(vis.srOnly)}>{label} </span>
+              <span
+                aria-hidden
+                {...applyStyles(styles.card, metric === "redCards" && styles.red)}
+              />
+              <span data-metric={metric}>
+                {value === null ? t("player.noData") : numberFormat.format(value)}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    </Card>
   );
-}
-
-function PlayerAvatar({ name }: { readonly name: string }) {
-  return (
-    <Avatar {...applyStyles(styles.avatar)}>
-      <AvatarFallback>{initialsFromName(name)}</AvatarFallback>
-    </Avatar>
-  );
-}
-
-function accuracyPercent(
-  made: number | null,
-  attempts: number | null,
-  percentFormat: Intl.NumberFormat,
-): string | null {
-  if (made === null || attempts === null || attempts === 0) return null;
-  return percentFormat.format(made / attempts);
-}
-
-function madeAttemptsRatio(
-  made: number | null,
-  attempts: number | null,
-  numberFormat: Intl.NumberFormat,
-): string | null {
-  if (made === null || attempts === null) return null;
-  return ratioLabel(made, attempts, numberFormat);
 }

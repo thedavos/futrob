@@ -120,6 +120,24 @@ const goals = (dialog: HTMLElement, team: string) =>
     .map((input) => input.value);
 
 describe("Official result controls (#356)", () => {
+  it("focuses only the missing score in the return match", async () => {
+    const user = userEvent.setup();
+    renderControls({ submit: vi.fn<Submit>() });
+    await user.click(screen.getByRole("button", { name: "Registrar resultado administrativo" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Oficializar sin acuerdo de los equipos" }),
+    );
+    await user.click(dialog.getByRole("radio", { name: /^Resultado manual/ }));
+    const scores = dialog.getAllByRole("spinbutton");
+    for (const score of scores.slice(0, 3)) await user.type(score, "1");
+    await user.click(dialog.getByRole("button", { name: "Oficializar resultado" }));
+    expect(scores[3]).toHaveFocus();
+    expect(scores[3]).toHaveAccessibleDescription(
+      "Escribe un marcador entre 0 y 99 en cada partido administrativo.",
+    );
+    expect(scores[0]).toBeValid();
+  });
+
   it("records a walkover: the winner gets 3–0 in every match, reason and confirmation are required", async () => {
     const user = userEvent.setup();
     const submit = vi.fn<Submit>(async () => ({ ok: true }));
@@ -131,11 +149,27 @@ describe("Official result controls (#356)", () => {
     });
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));
     expect(within(dialog).getByRole("alert").textContent).toBe("Elige el tipo de decisión.");
+    expect(
+      within(dialog)
+        .getByRole("radiogroup", {
+          name: "Tipo de decisión",
+          description: "Elige el tipo de decisión.",
+        })
+        .contains(document.activeElement),
+    ).toBe(true);
 
     await user.click(within(dialog).getByRole("radio", { name: /^Walkover/ }));
     expect(within(dialog).queryByRole("alert")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));
     expect(within(dialog).getByRole("alert").textContent).toBe("Elige el equipo ganador.");
+    expect(
+      within(dialog)
+        .getByRole("radiogroup", {
+          name: "Equipo ganador",
+          description: "Elige el equipo ganador.",
+        })
+        .contains(document.activeElement),
+    ).toBe(true);
 
     await user.click(within(dialog).getByRole("radio", { name: "Maderas FC" }));
     expect(within(dialog).queryByRole("alert")).toBeNull();
@@ -155,7 +189,12 @@ describe("Official result controls (#356)", () => {
     );
     expect(submit).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByRole("checkbox", { name: /^Entiendo que se aplica/ }));
+    const confirmation = within(dialog).getByRole("checkbox", {
+      name: /^Entiendo que se aplica/,
+      description: "Confirma la decisión para continuar.",
+    });
+    expect(confirmation).toHaveFocus();
+    await user.keyboard(" ");
     expect(within(dialog).queryByRole("alert")).toBeNull();
     expect(submit).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: "Oficializar resultado" }));

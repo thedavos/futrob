@@ -11,8 +11,8 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  useCopyToClipboard,
 } from "@futrob/ui";
+import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { PortalRef, PortalRead } from "./public-portal-model.ts";
 import { styles } from "./result-share-dialog.styles.ts";
@@ -24,7 +24,7 @@ import {
   type ShareTopic,
 } from "./result-share-panel.tsx";
 import { ShareImageViewer, type SharePages } from "./share-image-viewer.tsx";
-import { imageShareHint, prepareImageShare, shareData } from "./web-share.ts";
+import { canCopyPng, imageShareHint, preparePng, shareData } from "./web-share.ts";
 import { graphicText } from "./result-summary.ts";
 import { sharedStyles } from "./public-portal-shared.styles.ts";
 import {
@@ -155,30 +155,12 @@ function ShareMatch(ref: ShareRef) {
   );
 }
 
-function preparePng(blob: Blob | null, name: string, title: string, text: string, url: string) {
-  if (!blob || !navigator.share) return null;
-  try {
-    const file = new File([blob], name, { type: blob.type });
-    return prepareImageShare({ files: [file], title, text, url });
-  } catch {
-    return null;
-  }
-}
-
-function canCopyPng() {
-  if (!navigator.clipboard?.write || !globalThis.ClipboardItem) return false;
-  return ClipboardItem.supports?.("image/png") ?? true;
-}
-
 type Notice =
   | "hint"
   | "cancelled"
   | "shareFailed"
   | "manual"
-  | "copied"
-  | "imageCopied"
   | "imageCopyFailed"
-  | "captionCopied"
   | "manualCaption"
   | "downloadFailed";
 
@@ -242,12 +224,16 @@ export function GraphicPanel({
   readonly name: string;
 }) {
   const { t, locale } = useI18n();
-  const { copyToClipboard } = useCopyToClipboard({ timeout: 0 });
   // A clipboard or share prompt may finish after the user switches exports.
   const selection = useMemo(
     () => ({ version: result.version, locale, format }),
     [result.version, locale, format],
   );
+  const { copyToClipboard, notifyCopied, notifyFailure } = useCopyFeedback({
+    timeout: 0,
+    failure: "inline",
+    scope: selection,
+  });
   const [feedbackState, setFeedback] = useState<{ selection: typeof selection; notice: Notice }>();
   const notice = feedbackState?.selection === selection ? feedbackState.notice : "hint";
   const setNotice = (value: Notice) => setFeedback({ selection, notice: value });
@@ -316,18 +302,24 @@ export function GraphicPanel({
     setBusy(true);
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setNotice("imageCopied");
+      notifyCopied(t("portal.resultShare.imageCopied"));
+      setNotice("hint");
     } catch {
+      notifyFailure();
       setNotice("imageCopyFailed");
     } finally {
       setBusy(false);
     }
   }
   async function copyCaption() {
-    setNotice((await copyToClipboard(caption)) ? "captionCopied" : "manualCaption");
+    setNotice(
+      (await copyToClipboard(caption, t("portal.resultShare.captionCopied")))
+        ? "hint"
+        : "manualCaption",
+    );
   }
   async function copy() {
-    setNotice((await copyToClipboard(result.url)) ? "copied" : "manual");
+    setNotice((await copyToClipboard(result.url)) ? "hint" : "manual");
   }
   const fallback = blob ? null : (
     <ShareMessage

@@ -1,6 +1,6 @@
 "use client";
 
-import { applyStyles, Card, CardContent, PageHeader, Separator, Skeleton } from "@futrob/ui";
+import { applyStyles, Separator, Skeleton } from "@futrob/ui";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { styles as pageStyles } from "./competition-setup-page.styles.ts";
@@ -29,13 +29,13 @@ export function CompetitionSetupSkeleton() {
 
   return (
     <main aria-busy="true" aria-label={label} {...applyStyles(pageStyles.main)}>
-      <PageHeader>
+      <header aria-hidden="true">
+        <Skeleton {...applyStyles(bones.description)} />
         <div aria-hidden="true" {...applyStyles(pageStyles.titleRow)}>
           <Skeleton {...applyStyles(bones.title)} />
           <Skeleton {...applyStyles(bones.badge)} />
         </div>
-        <Skeleton aria-hidden="true" {...applyStyles(bones.description)} />
-      </PageHeader>
+      </header>
       <StepperSkeleton />
       <div aria-hidden="true" {...applyStyles(pageStyles.body)}>
         <InformationStepSkeleton />
@@ -56,7 +56,6 @@ function StepperSkeleton() {
           </li>
         ))}
       </ol>
-      <Skeleton {...applyStyles(bones.stepperSummary)} />
     </div>
   );
 }
@@ -64,59 +63,55 @@ function StepperSkeleton() {
 function InformationStepSkeleton() {
   return (
     <div {...applyStyles(stepStyles.columns)}>
-      <Card>
-        <CardContent className={stepStyles.content}>
-          <section {...applyStyles(stepStyles.section)}>
-            <div {...applyStyles(stepStyles.subsection)}>
-              <HeadingBone copy />
+      <div {...applyStyles(stepStyles.content)}>
+        <section {...applyStyles(stepStyles.section)}>
+          <div {...applyStyles(stepStyles.subsection)}>
+            <HeadingBone />
+            <FieldBone />
+            <FieldBone />
+            <div {...applyStyles(stepStyles.pair)}>
               <FieldBone />
               <FieldBone />
-              <div {...applyStyles(stepStyles.pair)}>
-                <FieldBone />
-                <FieldBone />
-              </div>
             </div>
-            <Separator />
-            <div {...applyStyles(stepStyles.subsection)}>
-              <HeadingBone copy />
-              <div {...applyStyles(stepStyles.pair)}>
-                <FieldBone hint />
-                <FieldBone hint />
-              </div>
-            </div>
-            <Separator />
-            <div {...applyStyles(stepStyles.subsection)}>
-              <HeadingBone badge />
-              <div {...applyStyles(stepStyles.pair)}>
-                <FieldBone hint />
-                <FieldBone hint />
-              </div>
-            </div>
-          </section>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className={stepStyles.content}>
-          <div {...applyStyles(bones.identity)}>
-            <HeadingBone copy />
-            <div {...applyStyles(bones.preview)}>
-              <Skeleton {...applyStyles(bones.artwork)} />
-              <Skeleton {...applyStyles(bones.previewName)} />
-              <Skeleton {...applyStyles(bones.previewMeta)} />
-              <Skeleton {...applyStyles(bones.previewMeta)} />
-            </div>
-            <Skeleton {...applyStyles(bones.coverLabel)} />
-            <div {...applyStyles(bones.presets)}>
-              {PRESETS.map((index) => (
-                <Skeleton key={index} {...applyStyles(bones.preset)} />
-              ))}
-            </div>
-            <Skeleton {...applyStyles(bones.coverAction)} />
-            <Skeleton {...applyStyles(bones.coverAction)} />
-            <Skeleton {...applyStyles(bones.coverCaption)} />
           </div>
-        </CardContent>
-      </Card>
+          <Separator />
+          <div {...applyStyles(stepStyles.subsection)}>
+            <HeadingBone />
+            <div {...applyStyles(stepStyles.pair)}>
+              <FieldBone hint />
+              <FieldBone hint />
+            </div>
+          </div>
+          <Separator />
+          <div {...applyStyles(stepStyles.subsection)}>
+            <HeadingBone badge />
+            <div {...applyStyles(stepStyles.pair)}>
+              <FieldBone hint />
+              <FieldBone hint />
+            </div>
+          </div>
+        </section>
+      </div>
+      <div {...applyStyles(stepStyles.content)}>
+        <div {...applyStyles(bones.identity)}>
+          <HeadingBone />
+          <div {...applyStyles(bones.preview)}>
+            <Skeleton {...applyStyles(bones.artwork)} />
+            <Skeleton {...applyStyles(bones.previewName)} />
+            <Skeleton {...applyStyles(bones.previewMeta)} />
+            <Skeleton {...applyStyles(bones.previewMeta)} />
+          </div>
+          <Skeleton {...applyStyles(bones.coverLabel)} />
+          <div {...applyStyles(bones.presets)}>
+            {PRESETS.map((index) => (
+              <Skeleton key={index} {...applyStyles(bones.preset)} />
+            ))}
+          </div>
+          <Skeleton {...applyStyles(bones.coverAction)} />
+          <Skeleton {...applyStyles(bones.coverAction)} />
+          <Skeleton {...applyStyles(bones.coverCaption)} />
+        </div>
+      </div>
     </div>
   );
 }

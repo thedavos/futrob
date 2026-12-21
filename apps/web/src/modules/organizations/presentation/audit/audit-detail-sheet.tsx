@@ -3,6 +3,8 @@
 import { useId, useRef, type RefObject } from "react";
 import {
   ArrowUpRightIcon,
+  CaretDownIcon,
+  FunnelSimpleIcon,
   CaretLeftIcon,
   CaretRightIcon,
   TrophyIcon,
@@ -16,9 +18,11 @@ import {
   AvatarFallback,
   Badge,
   Body,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   Button,
   Caption,
-  SectionTitle,
   Sheet,
   SheetBody,
   SheetContent,
@@ -42,7 +46,7 @@ import {
   auditRelativeTime,
 } from "./audit-narrative.ts";
 import { AuditTechnicalDetails } from "./audit-technical-details.tsx";
-import { AUDIT_DETAIL_TRIGGER } from "./audit-table.tsx";
+import { AUDIT_DETAIL_TRIGGER } from "./competition-audit-model.ts";
 import { styles } from "./audit.styles.ts";
 
 /** The control that opened this event, when it is still on screen (desktop row or phone card). */
@@ -65,6 +69,8 @@ export function AuditDetailSheet({
   filters,
   competitionScoped,
   competitionName,
+  entries,
+  onSelect,
   onPrevious,
   onNext,
   onClose,
@@ -81,6 +87,8 @@ export function AuditDetailSheet({
   readonly competitionScoped: boolean;
   readonly competitionName?: string;
   /** Absent at the first visible row. */
+  readonly entries: readonly OrganizationAuditEntryDto[];
+  readonly onSelect: (index: number) => void;
   readonly onPrevious?: () => void;
   /** Absent at the last visible row. */
   readonly onNext?: () => void;
@@ -111,6 +119,8 @@ export function AuditDetailSheet({
             onClose={onClose}
             onFilter={onFilter}
             onNext={onNext}
+            entries={entries}
+            onSelect={onSelect}
             onPrevious={onPrevious}
             position={position}
             positionId={positionId}
@@ -130,6 +140,8 @@ function AuditDetailContent({
   filters,
   competitionScoped,
   competitionName,
+  entries,
+  onSelect,
   onPrevious,
   onNext,
   onClose,
@@ -143,6 +155,8 @@ function AuditDetailContent({
   readonly filters: AuditFilters;
   readonly competitionScoped: boolean;
   readonly competitionName?: string;
+  readonly entries: readonly OrganizationAuditEntryDto[];
+  readonly onSelect: (index: number) => void;
   readonly onPrevious?: () => void;
   readonly onNext?: () => void;
   readonly onClose: () => void;
@@ -156,6 +170,7 @@ function AuditDetailContent({
   const ObjectIcon = objectMeta.icon;
   const objectLabel = auditObjectLabel(entry, t);
   const headline = auditHeadline(entry, t);
+  const eventTime = getDateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const exact = getDateTimeFormat(locale, { dateStyle: "long", timeStyle: "medium" }).format(
     new Date(entry.occurredAt),
   );
@@ -198,10 +213,10 @@ function AuditDetailContent({
         </SheetDescription>
       </SheetHeader>
 
-      <SheetBody>
+      <SheetBody key={entry.id}>
         <div {...applyStyles(styles.sheetBodyStack)}>
           <section {...applyStyles(styles.sheetSection)}>
-            <SectionTitle as="h3">{t("audit.detail.object")}</SectionTitle>
+            <h3 {...applyStyles(styles.sheetLabel)}>{t("audit.detail.object")}</h3>
             <div {...applyStyles(styles.objectCell)}>
               <ObjectIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
               {entry.object.href ? (
@@ -212,92 +227,149 @@ function AuditDetailContent({
                 <Text tone="default">{objectLabel}</Text>
               )}
               {entry.object.label ? <Caption>· {objectMeta.label}</Caption> : null}
+              {entry.object.href ? (
+                <Button
+                  dense
+                  nativeButton={false}
+                  render={<Link to={entry.object.href} />}
+                  role="link"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("audit.detail.openObject")}
+                >
+                  <ArrowUpRightIcon aria-hidden="true" size={14} />
+                </Button>
+              ) : null}
             </div>
           </section>
 
-          {/* Without the catalog (a reader may lack competitions.read) the event still names
-              its scope: no link to a page the reader may be denied, and the ID stays in the
-              technical details. */}
-          {!competitionScoped && entry.competitionId ? (
-            <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.competition")}</SectionTitle>
-              <div {...applyStyles(styles.objectCell)}>
-                <TrophyIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
-                {competitionName ? (
-                  <TextLink
-                    className={styles.sheetLink}
-                    render={
-                      <Link
-                        params={{ orgId: entry.organizationId, competitionId: entry.competitionId }}
-                        to="/orgs/$orgId/competitions/$competitionId"
-                      />
-                    }
-                  >
-                    {competitionName}
-                  </TextLink>
-                ) : (
-                  <Text tone="muted">{t("audit.detail.unnamedCompetition")}</Text>
-                )}
-              </div>
-            </section>
-          ) : null}
-
           {entry.reason ? (
             <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.reason")}</SectionTitle>
+              <h3 {...applyStyles(styles.sheetLabel)}>{t("audit.detail.reason")}</h3>
               <div {...applyStyles(styles.reasonBlock)}>
                 <Body>{entry.reason}</Body>
               </div>
             </section>
           ) : null}
 
-          <section {...applyStyles(styles.sheetSection)}>
-            <SectionTitle as="h3">{t(auditActorHeadingKey(entry))}</SectionTitle>
-            <div {...applyStyles(styles.actorCell)}>
-              <Avatar aria-hidden="true" className={styles.avatar}>
-                <AvatarFallback>
-                  {entry.actorName ? (
-                    auditActorInitials(entry.actorName)
-                  ) : (
-                    <UserIcon aria-hidden="true" size={12} />
-                  )}
-                </AvatarFallback>
-              </Avatar>
-              <Text tone={entry.actorName ? "default" : "muted"} weight="medium">
-                {entry.actorName ??
-                  t(entry.actorId ? "audit.detail.unnamedActor" : "audit.systemActor")}
-              </Text>
+          <section {...applyStyles(styles.sheetSection, styles.filterRow)}>
+            <div {...applyStyles(styles.rowLabel)}>
+              <h3 {...applyStyles(styles.sheetLabel)}>{t(auditActorHeadingKey(entry))}</h3>
+              <div {...applyStyles(styles.actorCell)}>
+                <Avatar aria-hidden="true" className={styles.avatar}>
+                  <AvatarFallback>
+                    {entry.actorName ? (
+                      auditActorInitials(entry.actorName)
+                    ) : (
+                      <UserIcon aria-hidden="true" size={12} />
+                    )}
+                  </AvatarFallback>
+                </Avatar>
+                <Text tone={entry.actorName ? "default" : "muted"} weight="medium">
+                  {entry.actorName ??
+                    t(entry.actorId ? "audit.detail.unnamedActor" : "audit.systemActor")}
+                </Text>
+              </div>
             </div>
+            {narrowByActor ? (
+              <Button
+                dense
+                variant="ghost"
+                type="button"
+                className={styles.inlineFilter}
+                aria-label={t("audit.detail.filterByActor")}
+                onClick={() => narrow({ ...filters, actorId: narrowByActor })}
+              >
+                <FunnelSimpleIcon size={14} aria-hidden="true" />
+                {t("audit.detail.filter")}
+              </Button>
+            ) : null}
           </section>
 
-          {narrowByActor || narrowByCompetition ? (
-            <section {...applyStyles(styles.sheetSection)}>
-              <SectionTitle as="h3">{t("audit.detail.quickActions")}</SectionTitle>
-              <div {...applyStyles(styles.quickActions)}>
-                {narrowByActor ? (
-                  <Button
-                    dense
-                    onClick={() => narrow({ ...filters, actorId: narrowByActor })}
-                    type="button"
-                    variant="outline"
-                  >
-                    {t("audit.detail.filterByActor")}
-                  </Button>
-                ) : null}
-                {narrowByCompetition ? (
-                  <Button
-                    dense
-                    onClick={() => narrow({ ...filters, competitionId: narrowByCompetition })}
-                    type="button"
-                    variant="outline"
-                  >
-                    {t("audit.detail.filterByCompetition")}
-                  </Button>
-                ) : null}
+          {/* Without the catalog (a reader may lack competitions.read) the event still names
+              its scope: no link to a page the reader may be denied, and the ID stays in the
+              technical details. */}
+          {!competitionScoped && entry.competitionId ? (
+            <section {...applyStyles(styles.sheetSection, styles.filterRow)}>
+              <div {...applyStyles(styles.rowLabel)}>
+                <h3 {...applyStyles(styles.sheetLabel)}>{t("audit.detail.competition")}</h3>
+                <div {...applyStyles(styles.objectCell)}>
+                  <TrophyIcon aria-hidden="true" {...applyStyles(styles.objectIcon)} />
+                  {competitionName ? (
+                    <TextLink
+                      className={styles.sheetLink}
+                      render={
+                        <Link
+                          params={{
+                            orgId: entry.organizationId,
+                            competitionId: entry.competitionId,
+                          }}
+                          to="/orgs/$orgId/competitions/$competitionId"
+                        />
+                      }
+                    >
+                      {competitionName}
+                    </TextLink>
+                  ) : (
+                    <Text tone="muted">{t("audit.detail.unnamedCompetition")}</Text>
+                  )}
+                </div>
               </div>
+              {narrowByCompetition ? (
+                <Button
+                  dense
+                  variant="ghost"
+                  type="button"
+                  className={styles.inlineFilter}
+                  aria-label={t("audit.detail.filterByCompetition")}
+                  onClick={() => narrow({ ...filters, competitionId: narrowByCompetition })}
+                >
+                  <FunnelSimpleIcon size={14} aria-hidden="true" />
+                  {t("audit.detail.filter")}
+                </Button>
+              ) : null}
             </section>
           ) : null}
 
+          {entries.length > 1 ? (
+            <Collapsible>
+              <CollapsibleTrigger className={styles.technicalTrigger}>
+                <span>{t("audit.detail.pageEvents")}</span>
+                <CaretDownIcon aria-hidden="true" {...applyStyles(styles.technicalCaret)} />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <ol {...applyStyles(styles.eventList)}>
+                  {entries.map((item, index) => (
+                    <li key={item.id}>
+                      <Button
+                        dense
+                        type="button"
+                        variant="ghost"
+                        aria-current={entry.id === item.id ? "true" : undefined}
+                        className={styles.eventJump}
+                        onClick={() => {
+                          onSelect(index);
+                          titleRef.current?.focus({ preventScroll: true });
+                        }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          {...applyStyles(
+                            styles.eventDot,
+                            entry.id === item.id && styles.currentDot,
+                          )}
+                        />
+                        <span {...applyStyles(styles.rowLabel)}>
+                          {auditHeadline(item, t)}
+                          <Caption as="span">{eventTime.format(new Date(item.occurredAt))}</Caption>
+                        </span>
+                      </Button>
+                    </li>
+                  ))}
+                </ol>
+              </CollapsibleContent>
+            </Collapsible>
+          ) : null}
           <AuditTechnicalDetails entry={entry} />
         </div>
       </SheetBody>
@@ -311,7 +383,8 @@ function AuditDetailContent({
             focusableWhenDisabled
             onClick={onPrevious}
             type="button"
-            variant="outline"
+            variant="ghost"
+            className={styles.pagerAction}
           >
             <CaretLeftIcon aria-hidden="true" size={14} />
             {t("audit.detail.previous")}
@@ -328,7 +401,8 @@ function AuditDetailContent({
             focusableWhenDisabled
             onClick={onNext}
             type="button"
-            variant="outline"
+            variant="ghost"
+            className={styles.pagerAction}
           >
             {t("audit.detail.next")}
             <CaretRightIcon aria-hidden="true" size={14} />
@@ -338,18 +412,6 @@ function AuditDetailContent({
         <span aria-live="polite" {...applyStyles(vis.srOnly)}>
           {positionLabel ? `${positionLabel}: ${headline}` : headline}
         </span>
-        {entry.object.href ? (
-          <Button
-            dense
-            nativeButton={false}
-            render={<Link to={entry.object.href} />}
-            role="link"
-            variant="secondary"
-          >
-            {t("audit.detail.openObject")}
-            <ArrowUpRightIcon aria-hidden="true" size={14} />
-          </Button>
-        ) : null}
       </SheetFooter>
     </>
   );

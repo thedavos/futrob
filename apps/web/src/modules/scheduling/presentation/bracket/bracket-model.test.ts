@@ -10,6 +10,7 @@ import {
   type BracketStageLayout,
 } from "./bracket-model.ts";
 import {
+  bracketInitialRound,
   bracketNodeStatus,
   bracketResults,
   bracketSideScore,
@@ -51,8 +52,7 @@ const node = (stage: BracketStageLayout, column: number, position: number) => {
   return found;
 };
 
-const { nodeWidth, nodeHeight, rowGap, columnGap, sideOffset, championGap, championWidth } =
-  BRACKET_GEOMETRY;
+const { nodeWidth, nodeHeight, rowGap, columnGap, sideOffset } = BRACKET_GEOMETRY;
 
 describe("bracketView stage selection", () => {
   it("leaves a pure league without a bracket", () => {
@@ -83,20 +83,7 @@ describe("layoutBracketStage geometry", () => {
       sizes.map((_, index) => index * (nodeWidth + columnGap)),
     );
     expect(stage.height).toBe((sizes[0] ?? 0) * (nodeHeight + rowGap));
-    expect(stage.width).toBe(
-      sizes.length * nodeWidth + (sizes.length - 1) * columnGap + championGap + championWidth,
-    );
-  });
-
-  it("places the champion after the final, level with it", () => {
-    const stage = onlyStage(fourTeamKnockout);
-    const final = node(stage, 1, 1);
-    expect(stage.champion).toEqual({
-      finalId: final.encounter.id,
-      x: final.x + nodeWidth + championGap,
-      y: final.y,
-      path: `M${final.x + nodeWidth} ${final.y} H${final.x + nodeWidth + championGap}`,
-    });
+    expect(stage.width).toBe(sizes.length * nodeWidth + (sizes.length - 1) * columnGap);
   });
 
   it("centres each later Encounter between the two that feed it", () => {
@@ -121,7 +108,48 @@ describe("layoutBracketStage geometry", () => {
   });
 });
 
+describe("round navigation", () => {
+  it("opens the latest assigned round of a followed team or the next undecided round", () => {
+    const stage = onlyStage(fourTeamAdvanced);
+    expect(bracketInitialRound(stage, null, null)).toBe(1);
+    expect(bracketInitialRound(stage, null, "team-1")).toBe(1);
+    expect(bracketInitialRound(stage, null, "team-2")).toBe(0);
+  });
+});
+
 describe("layoutBracketStage connectors", () => {
+  it("groups crossing quarterfinals by their semifinal without renumbering the draw", () => {
+    const fixture = eightTeamTwoLegs.fixture!;
+    const stage = fixture.stages[0]!;
+    const quarters = stage.rounds[0]!.encounters;
+    const crossed = onlyStage({
+      ...eightTeamTwoLegs,
+      fixture: {
+        ...fixture,
+        stages: [
+          {
+            ...stage,
+            rounds: stage.rounds.map((round, index) =>
+              index !== 1
+                ? round
+                : {
+                    ...round,
+                    encounters: round.encounters.map((encounter, j) => ({
+                      ...encounter,
+                      home: { kind: "winner" as const, encounterId: quarters[j]!.id },
+                      away: { kind: "winner" as const, encounterId: quarters[j + 2]!.id },
+                    })),
+                  },
+            ),
+          },
+        ],
+      },
+    });
+    const ordered = crossed.nodes.filter((n) => n.columnIndex === 0).sort((a, b) => a.y - b.y);
+    expect(ordered.map((n) => n.position)).toEqual([1, 3, 2, 4]);
+    expect(ordered.map((n) => n.encounter.id)).toEqual([0, 2, 1, 3].map((j) => quarters[j]!.id));
+  });
+
   it("draws two lines into every later Encounter of a full draw", () => {
     const stage = onlyStage(sixteenTeamKnockout);
     expect(stage.wires).toHaveLength(14);

@@ -1,5 +1,7 @@
 "use client";
 
+import { GavelIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import type {
   CompetitionSanctionDto,
   ImposeSanctionRequest,
@@ -14,12 +16,10 @@ import {
   EmptyState,
   EmptyStateCopy,
   EmptyStateDescription,
-  EmptyStateIcon,
   EmptyStateTitle,
   Skeleton,
 } from "@futrob/ui";
 import { Link } from "@tanstack/react-router";
-import rulesUrl from "@/assets/illustration-rules.webp";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
@@ -32,7 +32,12 @@ import {
   useCompetitionSanctionsQuery,
   useSanctionCommands,
 } from "./sanction-queries.ts";
-import { SanctionTable, SanctionTableSkeleton } from "./sanction-table.tsx";
+import {
+  SanctionGroups,
+  SanctionGroupsSkeleton,
+  type SanctionFiltersProps,
+} from "./sanction-groups.tsx";
+import type { SanctionSearch } from "./sanction-search.ts";
 import { sanctionPlayerName, sanctionTeamName, sanctionTypeLabel } from "./sanction-view.ts";
 import { styles } from "./sanctions.styles.ts";
 
@@ -61,7 +66,10 @@ export type SanctionCommands = {
  * the impose and revoke controls appear only with `competitions.sanctions.manage`, and
  * the API still refuses with 403 whoever lacks it.
  */
-export function CompetitionSanctionsRoute(scope: Scope) {
+export function CompetitionSanctionsRoute({
+  filters,
+  ...scope
+}: Scope & { readonly filters?: SanctionFiltersProps }) {
   const query = useCompetitionSanctionsQuery(scope.organizationId, scope.competitionId);
   const manage = useCan(scope, COMPETITION_PERMISSION.sanctionsManage);
   const officialize = useCan(scope, RESULT_PERMISSION.resultApprove);
@@ -95,6 +103,7 @@ export function CompetitionSanctionsRoute(scope: Scope) {
   return (
     <CompetitionSanctionsPageView
       {...scope}
+      filters={filters}
       canOfficialize={officialize.allowed}
       commands={commands}
       state={state}
@@ -114,18 +123,26 @@ function officializable(sanction: CompetitionSanctionDto): sanction is Competiti
 }
 
 export function CompetitionSanctionsPageView({
+  filters,
   canOfficialize = false,
   commands,
   competitionId,
   organizationId,
   state,
 }: Scope & {
+  readonly filters?: SanctionFiltersProps;
   /** The actor approves results: an administrative defeat links to its official result (#356). */
   readonly canOfficialize?: boolean;
   readonly commands: SanctionCommands | null;
   readonly state: CompetitionSanctionsState;
 }) {
   const { t } = useI18n();
+  const [listVersion, setListVersion] = useState(0);
+  const [localSearch, setLocalSearch] = useState<SanctionSearch>({});
+  const { search, onSearchChange } = filters ?? {
+    search: localSearch,
+    onSearchChange: setLocalSearch,
+  };
   const isLoading = state.kind === "loading";
   const canImpose = commands !== null && state.kind === "ready";
   const loadingLabel = t("sanctions.list.loading");
@@ -137,7 +154,11 @@ export function CompetitionSanctionsPageView({
         ) : canImpose ? (
           <ImposeSanctionDialog
             competitionId={competitionId}
-            onImpose={commands.impose}
+            onImpose={async (input) => {
+              await commands.impose(input);
+              onSearchChange({});
+              setListVersion((version) => version + 1);
+            }}
             organizationId={organizationId}
           />
         ) : null
@@ -151,7 +172,7 @@ export function CompetitionSanctionsPageView({
           case "loading":
             return (
               <section aria-busy="true" aria-label={loadingLabel} {...applyStyles(styles.section)}>
-                <SanctionTableSkeleton showActions={commands !== null} />
+                <SanctionGroupsSkeleton />
               </section>
             );
           case "error":
@@ -175,6 +196,7 @@ export function CompetitionSanctionsPageView({
           case "not_found":
             return (
               <AccessDeniedState
+                reason="notFound"
                 additionalExit={
                   state.canOpenOrganization
                     ? {
@@ -190,10 +212,7 @@ export function CompetitionSanctionsPageView({
             );
           case "ready":
             return state.data.sanctions.length === 0 ? (
-              <EmptyState>
-                <EmptyStateIcon>
-                  <img alt="" data-outline="none" decoding="async" loading="lazy" src={rulesUrl} />
-                </EmptyStateIcon>
+              <EmptyState visual={GavelIcon}>
                 <EmptyStateCopy>
                   <EmptyStateTitle>{t("sanctions.list.empty.title")}</EmptyStateTitle>
                   <EmptyStateDescription>
@@ -202,30 +221,31 @@ export function CompetitionSanctionsPageView({
                 </EmptyStateCopy>
               </EmptyState>
             ) : (
-              <section aria-label={t("sanctions.list.label")} {...applyStyles(styles.section)}>
-                <SanctionTable
-                  action={
-                    commands || canOfficialize
-                      ? (sanction) => (
-                          <div {...applyStyles(styles.rowActions)}>
-                            {canOfficialize && officializable(sanction) ? (
-                              <OfficializeDefeatLink
-                                competitionId={competitionId}
-                                organizationId={organizationId}
-                                sanction={sanction}
-                              />
-                            ) : null}
-                            {commands && !sanction.revocation ? (
-                              <RevokeSanctionControl revoke={commands.revoke} sanction={sanction} />
-                            ) : null}
-                          </div>
-                        )
-                      : undefined
-                  }
-                  label={t("sanctions.list.label")}
-                  sanctions={state.data.sanctions}
-                />
-              </section>
+              <SanctionGroups
+                key={listVersion}
+                search={search}
+                onSearchChange={onSearchChange}
+                sanctions={state.data.sanctions}
+                action={(sanction) => {
+                  const link =
+                    canOfficialize && officializable(sanction) ? (
+                      <OfficializeDefeatLink
+                        competitionId={competitionId}
+                        organizationId={organizationId}
+                        sanction={sanction}
+                      />
+                    ) : null;
+                  if (!commands && !link) return null;
+                  return (
+                    <div {...applyStyles(styles.rowActions)}>
+                      {commands && (
+                        <RevokeSanctionControl revoke={commands.revoke} sanction={sanction} />
+                      )}
+                      {link}
+                    </div>
+                  );
+                }}
+              />
             );
           default: {
             const exhaustive: never = state;
@@ -261,6 +281,7 @@ function OfficializeDefeatLink({
           to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
         />
       }
+      dense
       role="link"
       variant="outline"
     >

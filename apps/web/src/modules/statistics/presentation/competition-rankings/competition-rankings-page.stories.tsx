@@ -41,8 +41,10 @@ const styles = stylex.create({
 });
 
 type Scenario =
+  | "paginated"
   | "ready"
   | "namesLoading"
+  | "namesPartiallyLoading"
   | "namesRestricted"
   | "namesPartiallyRestricted"
   | "namesFailed"
@@ -58,8 +60,36 @@ const ready = (names: Extract<CompetitionRankingsState, { kind: "ready" }>["name
   ({ kind: "ready", data: rankingsFixture, names, refreshRetry: null }) as const;
 
 const STATES: Record<Scenario, CompetitionRankingsState> = {
+  paginated: {
+    ...ready({ status: "ready", names: rankingNamesFixture, restricted: "none" }),
+    data: {
+      rankings: rankingsFixture.rankings.map((ranking) => ({
+        ...ranking,
+        rows:
+          ranking.kind === "scorer"
+            ? Array.from({ length: 81 }, (_, index) => ({
+                ...ranking.rows[0]!,
+                playerProfileId: index === 0 ? "profile-lucia" : "other-" + index,
+                position: index + 1,
+                value: 81 - index,
+              }))
+            : ranking.rows,
+      })),
+    },
+  },
   ready: ready({ status: "ready", names: rankingNamesFixture, restricted: "none" }),
-  namesLoading: ready({ status: "loading" }),
+  namesLoading: ready({
+    status: "loading",
+    names: NO_RANKING_NAMES,
+    restricted: "none",
+    pendingTeams: new Set(["team-cuervos", "team-halcones"]),
+  }),
+  namesPartiallyLoading: ready({
+    status: "loading",
+    names: rankingNamesCuervosOnlyFixture,
+    restricted: "none",
+    pendingTeams: new Set(["team-halcones"]),
+  }),
   namesRestricted: ready({ status: "ready", names: NO_RANKING_NAMES, restricted: "all" }),
   namesPartiallyRestricted: ready({
     status: "ready",
@@ -70,6 +100,7 @@ const STATES: Record<Scenario, CompetitionRankingsState> = {
     status: "failed",
     names: rankingNamesFixture,
     restricted: "none",
+    pendingTeams: new Set(),
     retry: noop,
   }),
   notComputed: {
@@ -140,6 +171,7 @@ function RankingsStory({ initialKind, locale, narrow = false, scenario }: StoryA
 const SCENARIOS = [
   "ready",
   "namesLoading",
+  "namesPartiallyLoading",
   "namesRestricted",
   "namesPartiallyRestricted",
   "namesFailed",
@@ -172,6 +204,7 @@ export default meta;
 type Story = StoryObj<StoryArgs>;
 
 export const Playground: Story = {};
+export const Paginated: Story = { name: "Saltos de página", args: { scenario: "paginated" } };
 
 export const Ready: Story = {
   name: "Goleadores",
@@ -180,6 +213,7 @@ export const Ready: Story = {
     const canvas = within(canvasElement);
     const table = await canvas.findByRole("table", { name: "Ranking de goleadores" });
     await expect(within(table).getByText("Lucía Pérez")).toBeVisible();
+    await userEvent.click(canvas.getByText("Cómo se calcula"));
     await expect(canvas.getByText("Más goles en partidos oficiales aprobados.")).toBeVisible();
 
     await userEvent.click(canvas.getByRole("tab", { name: "Porteros" }));
@@ -214,6 +248,18 @@ export const NobodyQualifies: Story = {
 export const NotComputed: Story = { name: "Sin calcular", args: { scenario: "notComputed" } };
 
 export const NamesLoading: Story = { name: "Nombres cargando", args: { scenario: "namesLoading" } };
+
+export const NamesPartiallyLoading: Story = {
+  name: "Una plantilla cargando",
+  args: { scenario: "namesPartiallyLoading" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole("table", { name: "Ranking de goleadores" });
+    // Cuervos keeps its names while Halcones' roster and the row without a Team still load.
+    await expect(within(table).getByText("Lucía Pérez")).toBeVisible();
+    await expect(within(table).getAllByRole("img", { name: "Cargando nombre" })).toHaveLength(2);
+  },
+};
 
 export const NamesRestricted: Story = {
   name: "Sin acceso a plantillas",
@@ -324,7 +370,7 @@ export const PlayerDetailPhone: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByText("Lucía Pérez"));
+    await userEvent.click(await within(await canvas.findByRole("table")).findByText("Lucía Pérez"));
     const page = within(canvasElement.ownerDocument.body);
     const sheet = await page.findByRole("dialog", { name: "Lucía Pérez" });
     await waitFor(() => expect(within(sheet).getByText("1.º de 3")).toBeVisible());

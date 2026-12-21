@@ -8,13 +8,14 @@ import { CreateOrganizationProfileForm } from "./create-organization-profile-for
 const styles = stylex.create({
   main: {
     width: "100%",
-    maxWidth: "36rem",
+    maxWidth: "54rem",
+    containerType: "inline-size",
     marginInline: "auto",
     display: "flex",
     flexDirection: "column",
-    flexGrow: 1,
-    justifyContent: "center",
+    gap: "1.25rem",
   },
+  header: { marginBottom: 0 },
 });
 
 export function NewOrganizationPage() {
@@ -22,7 +23,7 @@ export function NewOrganizationPage() {
 
   return (
     <main {...applyStyles(styles.main)}>
-      <PageHeader>
+      <PageHeader className={styles.header}>
         <PageHeaderTitle>{t("organizations.create.title")}</PageHeaderTitle>
         <PageHeaderDescription>{t("organizations.create.description")}</PageHeaderDescription>
       </PageHeader>

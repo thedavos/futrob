@@ -23,7 +23,7 @@ export const Default: Story = {
   ),
 };
 
-export const InvitationSelected: Story = {
+export const OpenInvitation: Story = {
   render: () => (
     <OnboardingStoryRouter
       gateway={createFakeOnboardingGateway()}
@@ -32,8 +32,10 @@ export const InvitationSelected: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const invitation = await canvas.findByRole("radio", { name: /Unirme/ });
+    const invitation = await canvas.findByRole("button", { name: /Usar una invitación/ });
     await userEvent.click(invitation);
-    await expect(invitation).toBeChecked();
+    await expect(
+      await canvas.findByRole("heading", { name: "¿Tienes una invitación?" }),
+    ).toBeVisible();
   },
 };

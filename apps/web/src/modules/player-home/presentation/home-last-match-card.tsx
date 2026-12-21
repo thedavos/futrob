@@ -1,5 +1,7 @@
+import { MatchScore } from "@/shared/presentation/match-score.tsx";
+import { SectionHeading, SectionLink } from "@/shared/presentation/section-heading.tsx";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CaretRightIcon, SoccerBallIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import {
@@ -11,8 +13,10 @@ import {
   Heading,
   TextLink,
   typography,
+  vis,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
+import stadium from "@/assets/landing-stadium.webp";
 import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getNumberFormat } from "@/shared/presentation/intl-formatters.ts";
@@ -22,14 +26,36 @@ import { homeStyles } from "./home-card.tsx";
 import type { PlayerHomeLastMatchSlot } from "./player-home-model.ts";
 
 const styles = stylex.create({
-  card: { containerType: "inline-size", overflow: "hidden", minWidth: 0 },
-  body: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-    padding: { default: "1rem", "@container (min-width: 28rem)": "1.5rem" },
+  featured: { position: "relative", isolation: "isolate", backgroundColor: colors.background },
+  photo: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    zIndex: -1,
+    height: "100%",
+    objectFit: "cover",
+    pointerEvents: "none",
+    width: { default: "100%", "@container (min-width: 32rem)": "85%" },
+    objectPosition: {
+      default: "22% 40%",
+      "@container (min-width: 32rem)": "right 37%",
+      "@container (min-width: 55rem)": "right 31%",
+    },
+    maskImage: {
+      default: "linear-gradient(90deg, transparent, rgba(0,0,0,0.16) 76%, rgba(0,0,0,0.24))",
+      "@container (min-width: 32rem)":
+        "linear-gradient(90deg, transparent, rgba(0,0,0,0.18) 42%, black 64%)",
+      "@container (min-width: 38rem)":
+        "linear-gradient(90deg, transparent, rgba(0,0,0,0.24) 28%, black 58%)",
+    },
   },
-  mobileLabel: { color: colors.mutedForeground },
+  personal: { maxWidth: "19rem", containerType: "inline-size" },
+  featuredFooter: { justifyContent: "flex-start", borderTopWidth: 0, gap: "1rem" },
+  regular: { order: 0 },
+  result: {
+    order: { default: 0, "@container (min-width: 22rem)": 1 },
+    marginInline: { default: "auto", "@container (min-width: 22rem)": 0 },
+  },
   numbers: {
     display: "flex",
     columnGap: "0.625rem",
@@ -55,22 +81,9 @@ const styles = stylex.create({
     order: -1,
   },
   desktopScore: {
-    flexGrow: 1,
-    flexBasis: "15rem",
     width: "auto",
-    columnGap: "0.375rem",
-    gridTemplateColumns: {
-      default: "minmax(0,1fr) auto minmax(0,1fr)",
-      "@container (min-width: 28rem)": "minmax(0,auto) auto minmax(0,auto)",
-    },
-    justifyContent: { default: "center", "@container (min-width: 28rem)": "start" },
-  },
-  scoreStrip: {
-    paddingBlock: "0.875rem",
-    paddingInline: "0.75rem",
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
+    columnGap: "0.5rem",
+    gridTemplateColumns: "auto auto auto",
   },
   team: {
     display: "flex",
@@ -82,11 +95,8 @@ const styles = stylex.create({
   },
   home: { justifyContent: "flex-end", textAlign: "end" },
   crest: { width: "1.5rem", height: "1.5rem" },
-  goals: { fontVariantNumeric: "tabular-nums", fontWeight: 700, whiteSpace: "nowrap" },
-  win: { color: colors.primary },
-  footer: { paddingInline: "0.875rem", paddingBottom: "0.875rem" },
-  button: { width: "100%", minHeight: "var(--control-height-touch)" },
-  compact: { display: "grid", gap: "0.5rem", padding: "0.875rem" },
+
+  compact: { display: "grid", gap: "0.5rem", paddingTop: "0.375rem" },
   compactMeta: {
     display: "flex",
     alignItems: "center",
@@ -94,6 +104,14 @@ const styles = stylex.create({
     justifyContent: "space-between",
     flexWrap: "wrap",
   },
+  firstMatch: {
+    maxWidth: "20rem",
+    minHeight: "17.75rem",
+    justifyContent: "center",
+    overflowWrap: "anywhere",
+    paddingInline: "1.375rem",
+  },
+  actions: { display: "flex", alignItems: "center", gap: "0.875rem", flexWrap: "wrap" },
   empty: {
     display: "flex",
     flexDirection: "column",
@@ -142,7 +160,7 @@ function Score({
   variant = "compact",
 }: {
   readonly match: PlayerRecentProviderMatchDto["match"];
-  readonly variant?: "compact" | "strip" | "footer" | "prominent";
+  readonly variant?: "compact" | "footer" | "prominent";
 }) {
   const { home, away } = match;
   const prominent = variant === "prominent";
@@ -152,36 +170,25 @@ function Score({
     <span
       {...applyStyles(
         styles.score,
-        variant === "strip" && styles.scoreStrip,
+
         variant === "footer" && styles.desktopScore,
       )}
     >
       <span {...applyStyles(teamText, styles.team, styles.home, prominent && styles.prominentTeam)}>
-        <ClubCrestAvatar
-          name={home.name}
-          imageUrl={home.imageUrl}
-          className={crest}
-          fallbackClassName={homeStyles.crestFallback}
-          framed={false}
-        />
-        {home.name}
+        <ClubCrestAvatar name={home.name} imageUrl={home.imageUrl} className={crest} />
+        <span {...applyStyles(variant === "footer" && vis.srOnly)}>{home.name}</span>
       </span>
-      <span {...applyStyles(prominent ? typography.score : typography.title, styles.goals)}>
-        <span {...applyStyles(home.goals > away.goals && styles.win)}>{home.goals}</span> –{" "}
-        <span {...applyStyles(away.goals > home.goals && styles.win)}>{away.goals}</span>
-      </span>
+      <MatchScore home={home.goals} away={away.goals} size={prominent ? "detail" : "inline"} />
       <span {...applyStyles(teamText, styles.team, prominent && styles.prominentTeam)}>
-        {away.name}
-        <ClubCrestAvatar
-          name={away.name}
-          imageUrl={away.imageUrl}
-          className={crest}
-          fallbackClassName={homeStyles.crestFallback}
-          framed={false}
-        />
+        <span {...applyStyles(variant === "footer" && vis.srOnly)}>{away.name}</span>
+        <ClubCrestAvatar name={away.name} imageUrl={away.imageUrl} className={crest} />
       </span>
     </span>
   );
+}
+
+function StadiumPhoto() {
+  return <img alt="" src={stadium} data-outline="none" {...applyStyles(styles.photo)} />;
 }
 
 function MatchRecap({
@@ -202,26 +209,30 @@ function MatchRecap({
   const when = (
     <time dateTime={match.occurredAt}>{lastMatchWhen(match.occurredAt, locale, t)}</time>
   );
-  if (desktop) {
+  if (desktop || featured) {
     return (
-      <Card className={homeStyles.panel}>
+      <Card className={[homeStyles.panel, featured && styles.featured]}>
+        {featured ? <StadiumPhoto /> : null}
         <div {...applyStyles(homeStyles.panelContent)}>
-          <div {...applyStyles(homeStyles.sectionHeader)}>
-            <Heading className={typography.title}>
-              {t(last.kind === "played" ? "player.home.appearance" : "player.home.clubResult")}
-            </Heading>
-            <Caption>{when}</Caption>
-          </div>
-          <div {...applyStyles(homeStyles.panelBody)}>
+          <SectionHeading
+            title={t(last.kind === "played" ? "player.home.appearance" : "player.home.clubResult")}
+            icon={SoccerBallIcon}
+            end={featured ? undefined : <Caption>{when}</Caption>}
+          >
+            {featured && <Caption>{when}</Caption>}
+          </SectionHeading>
+          <div {...applyStyles(homeStyles.panelBody, featured && styles.personal)}>
             {last.kind === "played" ? (
               <HomeAppearance appearance={last.appearance} />
             ) : (
               <Score match={match} variant="prominent" />
             )}
           </div>
-          <div {...applyStyles(homeStyles.panelFooter)}>
+          <div {...applyStyles(homeStyles.panelFooter, featured && styles.featuredFooter)}>
             {last.kind === "played" ? (
-              <Score match={match} variant="footer" />
+              <span {...applyStyles(styles.result, !featured && styles.regular)}>
+                <Score match={match} variant="footer" />
+              </span>
             ) : (
               <Caption>{t("player.home.lastMatch.didNotPlay")}</Caption>
             )}
@@ -239,67 +250,47 @@ function MatchRecap({
       </Card>
     );
   }
-  if (!featured || last.kind !== "played") {
-    return (
-      <section>
-        <div {...applyStyles(homeStyles.sectionHeader)}>
-          <Heading className={typography.title}>{t("player.home.clubResult")}</Heading>
-          <TextLink
-            text="caption"
-            render={<Link to="/player/matches" />}
-            className={homeStyles.link}
-          >
-            {t("player.matches.title")}
-            <CaretRightIcon aria-hidden size={14} />
-          </TextLink>
-        </div>
-        <Link {...destination} {...applyStyles(homeStyles.linkPanel, styles.compact)}>
-          <Score match={match} />
-          <span {...applyStyles(styles.compactMeta)}>
-            {last.kind === "played" ? (
-              <Contributions appearance={last.appearance} />
-            ) : (
-              <Caption as="span">{t("player.home.lastMatch.didNotPlay")}</Caption>
-            )}
-            <span {...applyStyles(typography.caption, homeStyles.inline)}>
-              {when}
-              <CaretRightIcon aria-hidden size={16} />
-            </span>
-          </span>
-        </Link>
-      </section>
-    );
-  }
   return (
-    <Card className={styles.card}>
-      <div {...applyStyles(styles.body)}>
-        <div {...applyStyles(styles.compactMeta)}>
-          <Heading className={[typography.caption, styles.mobileLabel]}>
-            {t("player.home.appearance")}
-          </Heading>
-          <Caption>{when}</Caption>
-        </div>
-        <HomeAppearance appearance={last.appearance} />
-      </div>
-      <Score match={match} variant="strip" />
-      <div {...applyStyles(styles.footer)}>
-        <Button role="link" className={styles.button} render={<Link {...destination} />}>
-          {t("player.home.viewMyMatch")}
-          <ArrowRightIcon aria-hidden size={16} />
-        </Button>
-      </div>
+    <Card className={homeStyles.compactCard}>
+      <SectionHeading
+        title={t("player.home.clubResult")}
+        icon={SoccerBallIcon}
+        end={
+          <SectionLink render={<Link to="/player/matches" />}>
+            {t("player.matches.title")}
+          </SectionLink>
+        }
+      />
+      <Link {...destination} {...applyStyles(homeStyles.linkPanel, styles.compact)}>
+        <Score match={match} />
+        <span {...applyStyles(styles.compactMeta)}>
+          {last.kind === "played" ? (
+            <Contributions appearance={last.appearance} />
+          ) : (
+            <Caption as="span">{t("player.home.lastMatch.didNotPlay")}</Caption>
+          )}
+          <span {...applyStyles(typography.caption, homeStyles.inline)}>
+            {when}
+            <CaretRightIcon aria-hidden size={16} />
+          </span>
+        </span>
+      </Link>
     </Card>
   );
 }
 
 export function HomeLastMatchCard({
   slot,
+  clubName,
+  gamertag,
   featured,
   desktop,
   onRefreshMatches,
   refreshing,
 }: {
   readonly slot: PlayerHomeLastMatchSlot;
+  readonly clubName?: string;
+  readonly gamertag: string;
   readonly featured: boolean;
   readonly desktop?: boolean;
   readonly onRefreshMatches: () => void;
@@ -311,15 +302,38 @@ export function HomeLastMatchCard({
       return <MatchRecap last={slot.last} desktop={desktop} featured={featured} />;
     case "empty-matches":
       return (
-        <Card className={[styles.empty, desktop && homeStyles.fill]}>
-          <Heading className={typography.title}>{t("player.home.lastMatch.emptyTitle")}</Heading>
-          <Caption>{t("player.home.stats.empty")}</Caption>
-          <Button variant="outline" onClick={onRefreshMatches} disabled={refreshing}>
-            {refreshing ? t("player.home.updating") : t("player.home.cta.refreshMatches")}
-          </Button>
-          <TextLink render={<Link to="/player/game-accounts" />} className={homeStyles.link}>
-            {t("player.home.cta.reviewLink")}
-          </TextLink>
+        <Card className={[homeStyles.panel, featured && styles.featured]}>
+          {featured ? <StadiumPhoto /> : null}
+          <div
+            {...applyStyles(
+              styles.empty,
+              desktop && homeStyles.fill,
+              featured && styles.firstMatch,
+            )}
+          >
+            <Heading className={featured ? typography.heading : typography.title}>
+              {featured && clubName
+                ? t("player.home.firstMatch.title", { club: clubName })
+                : t("player.home.lastMatch.emptyTitle")}
+            </Heading>
+            <Caption>
+              {featured
+                ? t("player.home.firstMatch.copy", { id: gamertag })
+                : t("player.home.stats.empty")}
+            </Caption>
+            <div {...applyStyles(styles.actions)}>
+              <Button
+                variant={featured ? "default" : "outline"}
+                onClick={onRefreshMatches}
+                disabled={refreshing}
+              >
+                {refreshing ? t("player.home.updating") : t("player.home.cta.refreshMatches")}
+              </Button>
+              <TextLink render={<Link to="/player/game-accounts" />} className={homeStyles.link}>
+                {t("player.home.cta.reviewLink")}
+              </TextLink>
+            </div>
+          </div>
         </Card>
       );
     case "locked":

@@ -1,19 +1,9 @@
 "use client";
 
+import { PageHeading } from "@/shared/presentation/page-heading.tsx";
+import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
 import { Link } from "@tanstack/react-router";
-import {
-  applyStyles,
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-  Button,
-  PageHeader,
-  PageHeaderDescription,
-  PageHeaderTitle,
-} from "@futrob/ui";
+import { applyStyles, vis, LoadingIndicator } from "@futrob/ui";
 import {
   useExploreCompetitionsInfiniteQuery,
   useMyAccessibleCompetitionsQuery,
@@ -51,49 +41,51 @@ export function PlayerCompetitionsExplorePage({
   const total = refused ? undefined : query.data?.pages[0]?.total;
   const nextCursor = refused ? null : (query.data?.pages.at(-1)?.nextCursor ?? null);
   const showSkeleton = !refused && query.isPending && query.data === undefined;
-  const showError = refused || (query.isError && query.data === undefined);
-  const showEmpty = !refused && query.isSuccess && items.length === 0;
-  const memberships = membershipsQuery.data?.memberships ?? [];
-  const accessibleCompetitionIds =
-    accessibleQuery.data?.competitions.map((item) => item.competition.id) ?? [];
+  const moreFailed = query.isFetchNextPageError && items.length > 0;
+  const showError = query.isError && !moreFailed;
+  const showEmpty = !refused && !query.isPlaceholderData && query.isSuccess && items.length === 0;
+  const memberships = isHttpRefusalError(membershipsQuery.error)
+    ? []
+    : (membershipsQuery.data?.memberships ?? []);
+  const accessibleCompetitionIds = isHttpRefusalError(accessibleQuery.error)
+    ? []
+    : (accessibleQuery.data?.competitions.map((item) => item.competition.id) ?? []);
 
   return (
     <main {...applyStyles(styles.main)}>
-      <div {...applyStyles(styles.breadcrumb)}>
-        <Breadcrumb aria-label={t("common.breadcrumb")}>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/player/competitions" />}>
-                {t("player.competitions.explore.breadcrumb.competitions")}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{t("player.competitions.explore.breadcrumb.explore")}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
+      <div {...applyStyles(styles.header)}>
+        <PageHeading
+          title={t("player.competitions.explore.title")}
+          breadcrumb={[
+            {
+              label: t("player.competitions.explore.breadcrumb.competitions"),
+              link: <Link to="/player/competitions" />,
+            },
+            { label: t("player.competitions.explore.breadcrumb.explore") },
+          ]}
+        />
+        <span role="status" {...applyStyles(vis.srOnly)}>
+          {total !== undefined && !query.isPlaceholderData
+            ? t("player.competitions.explore.count", { count: total })
+            : null}
+        </span>
       </div>
-
-      <PageHeader>
-        <PageHeaderTitle>{t("player.competitions.explore.title")}</PageHeaderTitle>
-        <PageHeaderDescription>
-          {t("player.competitions.explore.description")}
-        </PageHeaderDescription>
-      </PageHeader>
 
       <div {...applyStyles(styles.body)}>
         <ExploreCompetitionsToolbar
           onSearchChange={onSearchChange}
-          resultCount={showSkeleton ? undefined : total}
           search={search}
           t={t}
+          total={query.isPlaceholderData ? undefined : total}
         />
+        {query.isPlaceholderData ? <LoadingIndicator label={t("player.home.updating")} /> : null}
         {showSkeleton ? <ExploreCompetitionsSkeleton /> : null}
         {showError ? (
           <RetryAlert
             message={t("player.competitions.explore.error")}
-            retry={() => void query.refetch()}
+            retry={() =>
+              void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
+            }
             t={t}
           />
         ) : null}
@@ -123,15 +115,27 @@ export function PlayerCompetitionsExplorePage({
                 />
               ))}
             </div>
-            {nextCursor ? (
-              <Button
-                className={styles.more}
-                disabled={query.isFetchingNextPage || query.isPlaceholderData}
-                onClick={() => void query.fetchNextPage()}
-                variant="outline"
-              >
-                {t("player.competitions.explore.more")}
-              </Button>
+            {moreFailed ? (
+              <RetryAlert
+                variant="warning"
+                message={t("pagination.error")}
+                retry={() => void query.fetchNextPage()}
+                t={t}
+              />
+            ) : !query.isPlaceholderData &&
+              total !== undefined &&
+              (nextCursor || (query.data?.pages.length ?? 0) > 1) ? (
+              <LoadMore
+                label={t("player.competitions.explore.more")}
+                summary={t("pagination.competitions", {
+                  count: items.length,
+                  total,
+                })}
+                progress={{ value: items.length, total }}
+                loading={query.isFetchingNextPage}
+                finished={!nextCursor}
+                onLoad={() => void query.fetchNextPage()}
+              />
             ) : null}
           </>
         ) : null}

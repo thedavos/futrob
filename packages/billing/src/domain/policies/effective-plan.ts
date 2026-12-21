@@ -14,7 +14,11 @@ export function subscriptionGrantsPlan(subscription: Subscription, now: Date): b
     case "past_due":
       return true;
     case "trialing":
-      return subscription.state.trialEndsAt.getTime() > now.getTime();
+      // Historical personal trials remain readable for audit only.
+      return (
+        subscription.subject.type === "organization" &&
+        subscription.state.trialEndsAt.getTime() > now.getTime()
+      );
     case "canceled":
       return false;
   }

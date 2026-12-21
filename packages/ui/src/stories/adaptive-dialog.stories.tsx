@@ -49,7 +49,7 @@ function Example({ defaultOpen = true, rows = 3 }: { defaultOpen?: boolean; rows
         <AdaptiveDialogBody>
           <div {...applyProps(undefined, undefined, styles.stack)}>
             <Field>
-              <FieldLabel htmlFor="adaptive-name">Nombre visible</FieldLabel>
+              <FieldLabel>Nombre visible</FieldLabel>
               <Input defaultValue="Alex García" id="adaptive-name" />
             </Field>
             {Array.from({ length: rows }, (_, index) => (
@@ -61,7 +61,9 @@ function Example({ defaultOpen = true, rows = 3 }: { defaultOpen?: boolean; rows
           </div>
         </AdaptiveDialogBody>
         <AdaptiveDialogFooter>
-          <AdaptiveDialogClose render={<Button variant="outline" />}>Cerrar</AdaptiveDialogClose>
+          <AdaptiveDialogClose render={<Button dense variant="outline" />}>
+            Cerrar
+          </AdaptiveDialogClose>
         </AdaptiveDialogFooter>
       </AdaptiveDialogContent>
     </AdaptiveDialog>

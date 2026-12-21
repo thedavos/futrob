@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { useState, type ComponentProps } from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { LiveStatusRegion } from "@/shared/presentation/live-status-region.tsx";
 import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,7 +23,13 @@ import type { AuditFilterOption, AuditFilters } from "./audit-filters.tsx";
 import { auditActionGroups } from "./audit-labels.ts";
 import { AUDIT_SYSTEM_DECIDED_ACTIONS, auditHeadline } from "./audit-narrative.ts";
 import { AuditPageRoute, AuditPageView } from "./audit-page.tsx";
-import { auditPreviousSkipsPages, auditSearchAtPage, auditSearchSchema } from "./audit-search.ts";
+import {
+  competitionAuditSearchSchema,
+  organizationAuditSearchSchema,
+  auditPreviousSkipsPages,
+  auditSearchAtPage,
+  auditSearchSchema,
+} from "./audit-search.ts";
 
 const entry = {
   id: "sanction:1",
@@ -47,6 +54,11 @@ type ViewState = Parameters<typeof AuditPageView>[0]["state"];
 /** Two hours after `entry`. */
 const NOW = new Date("2026-11-10T14:00:00.000Z");
 
+function TestPage(props: Omit<ComponentProps<typeof AuditPageView>, "presentation">) {
+  const [grouped, onGroupChange] = useState(false);
+  return <AuditPageView {...props} presentation={{ grouped, onGroupChange }} />;
+}
+
 function show(
   state: ViewState,
   options?: {
@@ -63,7 +75,7 @@ function show(
   const onPrevious = vi.fn();
   const filters = options?.filters ?? {};
   const view = (next: ViewState, nextFilters = filters) => (
-    <AuditPageView
+    <TestPage
       actorOptions={options?.actorOptions}
       canPrevious={false}
       competitionId={options?.competitionId}
@@ -80,12 +92,12 @@ function show(
   );
   const result = render(view(state), {
     wrapper: ({ children }) => (
-      <I18nProvider initialLocale={options?.locale ?? "es"}>
+      <PresentationTestProvider initialLocale={options?.locale ?? "es"}>
         <StubRouterProvider>
           <LiveStatusRegion />
           {children}
         </StubRouterProvider>
-      </I18nProvider>
+      </PresentationTestProvider>
     ),
   });
   return {
@@ -104,40 +116,44 @@ afterEach(() => {
 
 it("shows actor, action, reason and a link to the affected object without raw UUID noise or mutation controls", () => {
   show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  expect(within(table).getByText("María Torres")).toBeTruthy();
-  expect(within(table).getByText("Alineación indebida")).toBeTruthy();
-  expect(within(table).getByText("Sanción impuesta")).toBeTruthy();
-  expect(within(table).queryByText("actor-organizer")).toBeNull();
-  expect(within(table).queryByText("Correlación req-1")).toBeNull();
-  expect(within(table).getByRole("link", { name: "Cóndor FC" }).getAttribute("href")).toBe(
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  expect(within(history).getByText("María Torres")).toBeTruthy();
+  expect(within(history).getByText("Alineación indebida")).toBeTruthy();
+  expect(
+    within(history).getByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+  ).toBeTruthy();
+  expect(within(history).queryByText("actor-organizer")).toBeNull();
+  expect(within(history).queryByText("Correlación req-1")).toBeNull();
+  expect(within(history).getByRole("link", { name: "Cóndor FC" }).getAttribute("href")).toBe(
     entry.object.href,
   );
   expect(screen.queryByRole("button", { name: /editar|eliminar/i })).toBeNull();
 });
 
-it("renders a subtle dash instead of repeating no-reason text in the table", () => {
+it("omits absent reasons in the timeline", () => {
   show({
     kind: "ready",
     data: { entries: [{ ...entry, id: "entry:2", reason: null }], nextCursor: null },
   });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  expect(within(table).getByLabelText("Sin motivo registrado")).toHaveTextContent("—");
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  expect(within(history).queryByText("Sin motivo registrado")).toBeNull();
 });
 
-it("dates each event relatively, with the exact local time for hover, focus and screen readers", () => {
+it("shows the local time and describes the exact timestamp for screen readers", () => {
   show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  const time = table.querySelector("time");
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  const time = history.querySelector("time");
   expect(time).toHaveAttribute("dateTime", entry.occurredAt);
-  expect(time).toHaveAttribute("tabindex", "0");
-  expect(within(time!).getByText("hace 2 horas")).toHaveAttribute("aria-hidden", "true");
-  expect(time?.textContent).toMatch(/10 de noviembre de 2026/);
+  expect(time).toHaveAttribute("title", expect.stringMatching(/10 de noviembre de 2026/));
+  expect(
+    within(history).getByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+  ).toHaveAccessibleDescription(/10 de noviembre de 2026/);
 });
 
 it("counts the rows shown and names the page", () => {
   show({ kind: "ready", data: { entries: [entry], nextCursor: "cursor-2" } }, { page: 2 });
-  expect(screen.getByText("Mostrando 1 evento · Página 2 · Más recientes primero")).toBeTruthy();
+  expect(screen.getByText("Mostrando 1 evento · Más recientes primero")).toBeTruthy();
+  expect(screen.getByText("Página 2")).toBeTruthy();
   cleanup();
 
   show({
@@ -150,8 +166,10 @@ it("counts the rows shown and names the page", () => {
 it("tells what happened in a headline and keeps the technical details folded until asked", async () => {
   const user = userEvent.setup();
   show({ kind: "ready", data: { entries: [entry], nextCursor: null } });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  await user.click(
+    within(history).getByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+  );
   const dialog = await screen.findByRole("dialog", { name: "María Torres impuso una sanción" });
   expect(within(dialog).getByText("Alineación indebida")).toBeTruthy();
   expect(within(dialog).getByRole("link", { name: "Cóndor FC" })).toHaveAttribute(
@@ -183,7 +201,7 @@ it("tells what happened in a headline and keeps the technical details folded unt
       "ID de la competición: competition-1",
     ].join("\n"),
   );
-  expect(within(dialog).getByRole("button", { name: "Referencia copiada" })).toBeTruthy();
+  expect(await screen.findByText("Referencia copiada")).toBeTruthy();
 });
 
 it("shows the reason only when one was recorded", async () => {
@@ -239,10 +257,12 @@ it("names an unlabelled object by its kind, never by its ID", async () => {
       nextCursor: null,
     },
   });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  expect(within(table).getByText("Sanción sin nombre")).toBeTruthy();
-  expect(within(table).queryByText("sanction-1")).toBeNull();
-  await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  expect(within(history).getByText("Sanción sin nombre")).toBeTruthy();
+  expect(within(history).queryByText("sanction-1")).toBeNull();
+  await user.click(
+    within(history).getByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+  );
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Sanción sin nombre")).toBeTruthy();
   // The kind is already in the name: no «· Sanción» after it.
@@ -346,8 +366,10 @@ it("walks the visible events with Previous and Next in one sheet, then returns f
     occurredAt: "2026-11-09T12:00:00.000Z",
   };
   show({ kind: "ready", data: { entries: [entry, older], nextCursor: null } });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  await user.click(within(table).getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  await user.click(
+    within(history).getByRole("button", { name: "Ver detalle de Sanción impuesta" }),
+  );
   let dialog = await screen.findByRole("dialog", { name: "María Torres impuso una sanción" });
   const pager = within(dialog).getByRole("navigation", { name: "Recorrer eventos" });
   expect(within(pager).getByText("Evento 1 de 2")).toBeTruthy();
@@ -365,6 +387,10 @@ it("walks the visible events with Previous and Next in one sheet, then returns f
     "aria-disabled",
     "true",
   );
+  await user.click(within(dialog).getByRole("button", { name: "Eventos de esta página" }));
+  await user.click(within(dialog).getByRole("button", { name: /María Torres impuso una sanción/ }));
+  expect(within(dialog).getByText("Evento 1 de 2")).toBeTruthy();
+  await user.click(within(pager).getByRole("button", { name: "Siguiente" }));
   // Arrow keys stay with scrolling: they do not walk events.
   await user.keyboard("{ArrowUp}");
   expect(screen.getByRole("dialog", { name: "Diego Ramírez aprobó una inscripción" })).toBeTruthy();
@@ -373,7 +399,7 @@ it("walks the visible events with Previous and Next in one sheet, then returns f
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      within(table).getByRole("button", { name: "Ver detalle de Inscripción aprobada" }),
+      within(history).getByRole("button", { name: "Ver detalle de Inscripción aprobada" }),
     ),
   );
 });
@@ -400,6 +426,103 @@ it("narrows the history by the event's actor or competition from the sheet", asy
     action: "sanctions.imposed",
     competitionId: "competition-1",
   });
+});
+
+it("groups the current competition page by resource and walks the sheet in grouped order", async () => {
+  const user = userEvent.setup();
+  const other = {
+    ...entry,
+    id: "sanction:2",
+    action: "sanctions.revoked",
+    object: { ...entry.object, id: "sanction-2", label: "Atlas" },
+  };
+  const oldest = {
+    ...entry,
+    id: "sanction:3",
+    action: "sanctions.revoked",
+    actorName: "Lucía Rojas",
+    occurredAt: "2026-11-09T12:00:00.000Z",
+  };
+  show(
+    { kind: "ready", data: { entries: [entry, other, oldest], nextCursor: "next" } },
+    { competitionId: "competition-1" },
+  );
+  expect(screen.getByRole("button", { name: "Cronología" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("heading", { name: /Hoy/ })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /Ayer/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Por recurso" }));
+  expect(screen.getByRole("button", { name: /Cóndor FC.*2 eventos/ })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await user.click(screen.getByRole("button", { name: "Ver detalle de Sanción impuesta" }));
+  const dialog = await screen.findByRole("dialog");
+  const next = within(dialog).getByRole("button", { name: "Siguiente" });
+  await user.click(next);
+  expect(
+    within(dialog).getByRole("heading", { name: "Lucía Rojas revocó una sanción" }),
+  ).toBeTruthy();
+  await user.click(next);
+  expect(
+    within(dialog).getByRole("heading", { name: "María Torres revocó una sanción" }),
+  ).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByRole("button", { name: /Atlas.*1 evento/ })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Ver detalle de Sanción revocada" }),
+    ),
+  );
+});
+
+it("separates registrations sharing the competition ID and keeps system decisions anonymous", async () => {
+  const user = userEvent.setup();
+  const signup = (label: string, id: string, action = "competitions.entry_registered") => ({
+    ...entry,
+    id,
+    action,
+    object: { ...entry.object, type: "competition", id: "competition-1", label },
+  });
+  show(
+    {
+      kind: "ready",
+      data: {
+        entries: [
+          signup("Atlas", "1", "competitions.entry_approved"),
+          signup("Norte", "2"),
+          signup("Atlas", "3"),
+          { ...entry, action: "results.confirmation_expired", actorName: "Original", reason: null },
+        ],
+        nextCursor: null,
+      },
+    },
+    { competitionId: "competition-1" },
+  );
+  expect(screen.queryByText("Original")).toBeNull();
+  expect(screen.getByText(/Venció la confirmación/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Por recurso" }));
+  const atlas = screen.getByRole("button", { name: /Atlas.*2 eventos/ });
+  const norte = screen.getByRole("button", { name: /Norte.*1 evento/ });
+  expect(atlas).toHaveAttribute("aria-expanded", "true");
+  await user.click(norte);
+  expect(atlas).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("button", { name: "Ver detalle de Inscripción aprobada" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Cronología" }));
+  expect(screen.getByRole("button", { name: "Ver detalle de Inscripción aprobada" })).toBeTruthy();
+});
+
+it("retains filters and cursors when parsing a grouped competition deep link", () => {
+  const search = { view: "resource", action: "results.approved", pages: ["cursor-2"] };
+  expect(competitionAuditSearchSchema.parse(search)).toEqual(search);
+  expect(competitionAuditSearchSchema.parse({ ...search, view: "unknown" }).view).toBeUndefined();
+  expect(auditSearchSchema.parse(search)).not.toHaveProperty("view");
 });
 
 it("keeps the competition fixed on its own audit: no competition shortcut, and no actor one once applied", async () => {
@@ -513,8 +636,8 @@ it.each([
   ["game_data.sync_completed", "Sincronización completada"],
 ])("translates the audit action %s", (action, label) => {
   show({ kind: "ready", data: { entries: [{ ...entry, action }], nextCursor: null } });
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  expect(within(table).getByText(label)).toBeTruthy();
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  expect(within(history).getByRole("button", { name: "Ver detalle de " + label })).toBeTruthy();
 });
 
 it("filters by an exact actor ID from the advanced search, not from the actor picker", async () => {
@@ -557,7 +680,13 @@ it("offers competition-scoped permission changes in the competition audit action
     { competitionId: "competition-1" },
   );
   await user.click(screen.getByRole("combobox", { name: "Acción" }));
+  const search = await screen.findByPlaceholderText("Buscar en la lista");
+  expect(screen.getByRole("group", { name: "Resultados y disputas" })).toBeTruthy();
+  await user.type(search, "permiso concedido");
   const granted = await screen.findByRole("option", { name: "Permiso concedido" });
+  expect(screen.queryByRole("group", { name: "Resultados y disputas" })).toBeNull();
+  expect(onFilter).not.toHaveBeenCalled();
+  expect(screen.getByRole("combobox", { name: "Acción" })).toBeTruthy();
   expect(screen.queryByRole("option", { name: "Rol de organización cambiado" })).toBeNull();
   await user.click(granted);
   expect(onFilter).toHaveBeenLastCalledWith({ action: "authorization.grant.created" });
@@ -579,7 +708,7 @@ it("keeps cached entries on a refresh error and offers recovery", async () => {
   const user = userEvent.setup();
   const retry = vi.fn();
   show({ kind: "ready", data: { entries: [entry], nextCursor: null }, refreshError: retry });
-  expect(screen.getByRole("table", { name: "Historial de auditoría" })).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Historial de auditoría" })).toBeTruthy();
   expect(
     screen.getByText("No pudimos actualizar la auditoría. Ves la última lectura correcta."),
   ).toBeTruthy();
@@ -604,26 +733,19 @@ it("distinguishes permission denial from an empty history and provides a safe ex
   );
 });
 
-it("mirrors the audit table while loading without exposing fake rows or putting the scroller in the tab order", () => {
+it("announces loading without exposing fake events", () => {
   show({ kind: "loading" });
   const status = screen.getByRole("status", { name: "Cargando auditoría" });
   expect(status.closest("[aria-busy='true']")).toBeNull();
   const busy = document.querySelector<HTMLElement>("[aria-busy='true']");
   expect(busy?.getAttribute("aria-label")).toBe("Cargando auditoría");
-  expect(screen.queryByRole("table", { name: "Historial de auditoría" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Historial de auditoría" })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
-  const skeleton = within(busy!);
-  expect(skeleton.getByText("Fecha")).toBeTruthy();
-  expect(skeleton.getByText("Acción")).toBeTruthy();
-  expect(skeleton.getByText("Actor")).toBeTruthy();
-  expect(skeleton.getByText("Objeto afectado")).toBeTruthy();
-  expect(skeleton.getByText("Motivo")).toBeTruthy();
+
   expect(screen.getByRole("form", { name: "Filtrar auditoría" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Anterior" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Siguiente" })).toBeNull();
-  expect(document.querySelector("[data-slot='table-container']")?.getAttribute("tabindex")).toBe(
-    "-1",
-  );
+  expect(screen.queryByRole("button", { name: /Ver detalle de/ })).toBeNull();
 });
 
 it("announces a filter refetch on the same live region outside the busy skeleton", () => {
@@ -636,11 +758,11 @@ it("announces a filter refetch on the same live region outside the busy skeleton
   expect(status.getAttribute("aria-label")).toBe("Cargando auditoría");
   expect(status.closest("[aria-busy='true']")).toBeNull();
   expect(document.querySelector("[aria-busy='true']")).toBeTruthy();
-  expect(screen.queryByRole("table", { name: "Historial de auditoría" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Historial de auditoría" })).toBeNull();
   renderState(ready);
   expect(status.getAttribute("aria-label")).toBeNull();
-  const table = screen.getByRole("table", { name: "Historial de auditoría" });
-  expect(within(table).getByText("María Torres")).toBeTruthy();
+  const history = screen.getByRole("region", { name: "Historial de auditoría" });
+  expect(within(history).getByText("María Torres")).toBeTruthy();
 });
 
 /** The organization audit route as the app declares it, plus a resource the log links to. */
@@ -649,14 +771,27 @@ function auditRouter(initialEntry: string) {
   const auditRoute = createRoute({
     getParentRoute: () => root,
     path: "/orgs/$orgId/settings/audit",
-    validateSearch: auditSearchSchema,
+    validateSearch: organizationAuditSearchSchema,
     component: function AuditRoute() {
-      const search = auditRoute.useSearch();
+      const { view, ...search } = organizationAuditSearchSchema.parse(auditRoute.useSearch());
       const navigate = auditRoute.useNavigate();
       return (
         <AuditPageRoute
+          presentation={{
+            grouped: view === "scope",
+            onGroupChange: (grouped) =>
+              void navigate({
+                search: { ...search, view: grouped ? "scope" : undefined },
+                replace: true,
+                resetScroll: false,
+              }),
+          }}
           onSearchChange={(next, change) => {
-            void navigate({ search: next, replace: true, resetScroll: change === "page" });
+            void navigate({
+              search: { ...next, view },
+              replace: true,
+              resetScroll: change === "page",
+            });
           }}
           organizationId="org-1"
           search={search}
@@ -736,9 +871,9 @@ function serveAudit(options?: {
   const router = auditRouter(options?.initialEntry ?? "/orgs/org-1/settings/audit");
   render(
     <QueryClientProvider client={client}>
-      <I18nProvider initialLocale="es">
+      <PresentationTestProvider initialLocale="es">
         <RouterProvider router={router} />
-      </I18nProvider>
+      </PresentationTestProvider>
     </QueryClientProvider>,
   );
   return {
@@ -760,14 +895,14 @@ it("lets the reader leave a competition filter whose audit is denied and reloads
         competitions: [{ id: "competition-2", name: "Copa Invierno" }],
       }),
   });
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("combobox", { name: "Competición" }));
   await user.click(await screen.findByRole("option", { name: "Copa Invierno" }));
   expect(await screen.findByText("Sin acceso a esta competición")).toBeTruthy();
   expect(screen.getByRole("form", { name: "Filtrar auditoría" })).toBeTruthy();
   const deniedCalls = calls.length;
   await user.click(screen.getByRole("button", { name: "Ver todas las competiciones" }));
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(screen.getByRole("combobox", { name: "Competición" })).toHaveTextContent(
     "Todas las competiciones",
   );
@@ -787,7 +922,7 @@ it("treats an expired session on a competition filter as a general denial, not a
         competitions: [{ id: "competition-2", name: "Copa Invierno" }],
       }),
   });
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("combobox", { name: "Competición" }));
   await user.click(await screen.findByRole("option", { name: "Copa Invierno" }));
   expect(await screen.findByText("Auditoría no disponible")).toBeTruthy();
@@ -803,7 +938,7 @@ it("does not offer cached member data once membership read access is gone", asyn
         members: [{ actorId: "actor-hidden", displayName: null, email: "ana@club.test" }],
       }),
   });
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("combobox", { name: "Actor" }));
   expect(await screen.findByRole("option", { name: "María Torres" })).toBeTruthy();
   expect(screen.queryByRole("option", { name: "ana@club.test" })).toBeNull();
@@ -812,16 +947,16 @@ it("does not offer cached member data once membership read access is gone", asyn
 it("keeps applied filters on the next page and resets pagination when filters change", async () => {
   const user = userEvent.setup();
   const { calls } = serveAudit();
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("combobox", { name: "Actor" }));
   await user.click(await screen.findByRole("option", { name: "María Torres" }));
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("button", { name: "Siguiente" }));
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(calls.at(-1)?.searchParams.get("actorId")).toBe("actor-organizer");
   expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2");
   await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
   expect(screen.getByRole("combobox", { name: "Actor" })).toHaveTextContent("Todos los actores");
 });
@@ -829,10 +964,10 @@ it("keeps applied filters on the next page and resets pagination when filters ch
 it("follows an affected resource inside the app without also opening the detail", async () => {
   const user = userEvent.setup();
   const { router } = serveAudit();
-  const table = await screen.findByRole("table", { name: "Historial de auditoría" });
+  const history = await screen.findByRole("region", { name: "Historial de auditoría" });
   const load = vi.fn();
   router.subscribe("onBeforeLoad", load);
-  await user.click(within(table).getByRole("link", { name: "Cóndor FC" }));
+  await user.click(within(history).getByRole("link", { name: "Cóndor FC" }));
   await screen.findByRole("heading", { name: "Sanciones" });
   expect(load).toHaveBeenCalled();
   expect(router.state.location.pathname).toBe("/orgs/org-1/competitions/competition-1/sanctions");
@@ -841,7 +976,7 @@ it("follows an affected resource inside the app without also opening the detail"
 
 it("removes cached entries after a refreshed read returns 403", async () => {
   const { client, deny } = serveAudit();
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   deny();
   await act(async () => {
     await client.invalidateQueries({
@@ -855,10 +990,10 @@ it("removes cached entries after a refreshed read returns 403", async () => {
 it("keeps filters and page in the URL, so Back from a resource reopens the same read", async () => {
   const user = userEvent.setup();
   const { calls, router } = serveAudit();
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("combobox", { name: "Actor" }));
   await user.click(await screen.findByRole("option", { name: "María Torres" }));
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   await user.click(screen.getByRole("button", { name: "Siguiente" }));
   await waitFor(() => expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2"));
   expect(router.state.location.search).toEqual({ actor: "actor-organizer", pages: ["page-2"] });
@@ -870,7 +1005,7 @@ it("keeps filters and page in the URL, so Back from a resource reopens the same 
   await screen.findByRole("heading", { name: "Sanciones" });
   router.history.back();
 
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(router.state.location.search).toEqual({ actor: "actor-organizer", pages: ["page-2"] });
   expect(screen.getByRole("combobox", { name: "Actor" })).toHaveTextContent("María Torres");
   expect(screen.getByRole("button", { name: "Anterior" })).toBeEnabled();
@@ -886,7 +1021,7 @@ it("opens straight on the filters and page of a shared link, dropping values the
     initialEntry:
       "/orgs/org-1/settings/audit?action=sanctions.imposed&from=not-a-date&pages=%5B%22page-2%22%5D",
   });
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(calls.at(-1)?.searchParams.get("action")).toBe("sanctions.imposed");
   expect(calls.at(-1)?.searchParams.get("cursor")).toBe("page-2");
   expect(calls.at(-1)?.searchParams.has("from")).toBe(false);
@@ -901,7 +1036,7 @@ it("removes one filter from its chip, back to the first page, and keeps the othe
     initialEntry:
       "/orgs/org-1/settings/audit?action=sanctions.imposed&actor=actor-organizer&pages=%5B%22page-2%22%5D",
   });
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
 
   await user.click(screen.getByRole("button", { name: "Quitar filtro Acción: Sanción impuesta" }));
 
@@ -929,7 +1064,7 @@ it("offers the first page, filters kept, when a link names a page the API refuse
 
   await user.click(screen.getByRole("button", { name: "Ir a la primera página" }));
 
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(router.state.location.search).toEqual({ action: "sanctions.imposed" });
   expect(calls.at(-1)?.searchParams.has("cursor")).toBe(false);
   expect(calls.at(-1)?.searchParams.get("action")).toBe("sanctions.imposed");
@@ -964,7 +1099,7 @@ it("labels «Anterior» as the first page when earlier pages were dropped from t
   const { calls, router } = serveAudit({
     initialEntry: "/orgs/org-1/settings/audit?pages=%5B%22page-2%22%5D&trimmed=true",
   });
-  await screen.findByRole("table", { name: "Historial de auditoría" });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
   expect(screen.queryByRole("button", { name: "Anterior" })).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Ir a la primera página" }));
@@ -972,4 +1107,57 @@ it("labels «Anterior» as the first page when earlier pages were dropped from t
   await waitFor(() => expect(calls.at(-1)?.searchParams.has("cursor")).toBe(false));
   expect(router.state.location.search).toEqual({});
   expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
+});
+
+it("keeps unknown competitions separate and expands the destination scope on sheet navigation", async () => {
+  const user = userEvent.setup();
+  show({
+    kind: "ready",
+    data: {
+      entries: [
+        entry,
+        { ...entry, id: "other", competitionId: "hidden", action: "sanctions.revoked" },
+        { ...entry, id: "org", competitionId: null, action: "authorization.grant.created" },
+      ],
+      nextCursor: null,
+    },
+  });
+  await user.click(screen.getByRole("button", { name: "Por ámbito" }));
+  const competitions = screen.getAllByRole("button", { name: /Nombre no disponible/ });
+  expect(competitions).toHaveLength(2);
+  await user.click(competitions[0]!);
+  expect(screen.queryByRole("button", { name: "Ver detalle de Sanción impuesta" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Ver detalle de Permiso concedido" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  await user.click(sheet.getByRole("button", { name: "Siguiente" }));
+  expect(sheet.getByText("Evento 2 de 3")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Ver detalle de Sanción impuesta" })).toHaveFocus(),
+  );
+});
+
+it("keeps the scope view in the URL across pages and removes it without losing filters or cursor", async () => {
+  const user = userEvent.setup();
+  const { router, calls } = serveAudit({
+    initialEntry: "/orgs/org-1/settings/audit?view=scope&actor=actor-organizer",
+  });
+  await screen.findByRole("region", { name: "Historial de auditoría" });
+  expect(screen.getByRole("button", { name: "Por ámbito" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await user.click(screen.getByRole("button", { name: "Siguiente" }));
+  await waitFor(() =>
+    expect(router.state.location.search).toMatchObject({
+      view: "scope",
+      actor: "actor-organizer",
+      pages: ["page-2"],
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Cronología" }));
+  await waitFor(() =>
+    expect(router.state.location.search).toEqual({ actor: "actor-organizer", pages: ["page-2"] }),
+  );
+  expect(calls.every((url) => !url.searchParams.has("view"))).toBe(true);
 });
