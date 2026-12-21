@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { useId, useState, type ReactNode } from "react";
+import { CaretDownIcon, SealCheckIcon } from "@phosphor-icons/react";
 import type { TeamPerformanceRankingSnapshotDto } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -25,16 +25,14 @@ import {
 import { styles } from "./team-performance-page.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
-/**
- * Compact, collapsible methodology strip: keeps window, eligibility and period visible at all
- * times (UX-RNK-001) while tucking detailed weights and version hashes into a Collapsible.
- */
 export function Criteria({
   ranking,
   t,
+  children,
 }: {
   readonly ranking: TeamPerformanceRankingSnapshotDto;
   readonly t: Translator;
+  readonly children: ReactNode;
 }) {
   const titleId = useId();
   const [open, setOpen] = useState(false);
@@ -51,62 +49,13 @@ export function Criteria({
         <div {...applyStyles(styles.criteriaTop)}>
           <div {...applyStyles(styles.criteriaHeaderCopy)}>
             <SectionTitle id={titleId}>{t("teamPerformance.criteria.title")}</SectionTitle>
-            <div {...applyStyles(styles.criteriaInlineMeta)}>
-              <Caption as="span">
-                <strong {...applyStyles(styles.criteriaTerm)}>
-                  {t("teamPerformance.criteria.window")}:
-                </strong>{" "}
-                {t("teamPerformance.criteria.compactWindow", {
-                  recent: ranking.window.recentEncounterLimit,
-                })}
-              </Caption>
-              <span aria-hidden="true" {...applyStyles(styles.metaDot)}>
-                ·
-              </span>
-              <Caption as="span">
-                <strong {...applyStyles(styles.criteriaTerm)}>
-                  {t("teamPerformance.criteria.eligibility")}:
-                </strong>{" "}
-                {t("teamPerformance.criteria.compactEligibility", {
-                  minimum: ranking.window.minimumEncounters,
-                })}
-              </Caption>
-              {from && through ? (
-                <>
-                  <span aria-hidden="true" {...applyStyles(styles.metaDot)}>
-                    ·
-                  </span>
-                  <Caption as="span">
-                    <strong {...applyStyles(styles.criteriaTerm)}>
-                      {t("teamPerformance.criteria.period")}:
-                    </strong>{" "}
-                    <time dateTime={from}>{shortDate.format(new Date(from))}</time> –{" "}
-                    <time dateTime={through}>{shortDate.format(new Date(through))}</time>
-                  </Caption>
-                </>
-              ) : null}
-              <span aria-hidden="true" {...applyStyles(styles.metaDot)}>
-                ·
-              </span>
-              <Caption as="span">
-                <strong {...applyStyles(styles.criteriaTerm)}>
-                  {t("teamPerformance.criteria.sources")}:
-                </strong>{" "}
-                {t("teamPerformance.criteria.sourcesValue", {
-                  approved: Number(approved),
-                  voided,
-                })}
-              </Caption>
-            </div>
           </div>
+          <span {...applyStyles(styles.criteriaSources)}>
+            <SealCheckIcon size={15} aria-hidden />
+            <Caption as="span">{t("teamPerformance.approved", { count: approved })}</Caption>
+          </span>
           <CollapsibleTrigger className={styles.criteriaTrigger}>
-            <span>
-              {t(
-                open
-                  ? "teamPerformance.criteria.toggleHide"
-                  : "teamPerformance.criteria.toggleShow",
-              )}
-            </span>
+            <span>{t(open ? "teamPerformance.criteria.toggleHide" : "teamPerformance.how")}</span>
             <CaretDownIcon
               aria-hidden="true"
               {...applyStyles(styles.chevron, open && styles.chevronOpen)}
@@ -177,6 +126,7 @@ export function Criteria({
                 </MetaValue>
               </MetaItem>
             </MetaList>
+            {children}
             <Caption as="p">
               {t("teamPerformance.criteria.versions", {
                 formula: ranking.formulaVersion,

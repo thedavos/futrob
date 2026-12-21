@@ -177,7 +177,7 @@ export const Ready: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Ver evidencia de Cuervos FC" }));
     await expect(canvas.getByText("6 goles / 12 tiros")).toBeVisible();
 
-    await userEvent.click(canvas.getByRole("button", { name: "Fórmula y versiones" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Cómo se calcula" }));
     await waitFor(async () => {
       await expect(
         canvas.getByText(
@@ -329,7 +329,7 @@ export const NarrowSpanish: Story = {
     const expandButton = await canvas.findByRole("button", {
       name: "Ver evidencia de Cuervos FC",
     });
-    const criteriaButton = canvas.getByRole("button", { name: "Fórmula y versiones" });
+    const criteriaButton = canvas.getByRole("button", { name: "Cómo se calcula" });
 
     await userEvent.click(expandButton);
     await expect(canvas.getByText("6 goles / 12 tiros")).toBeVisible();

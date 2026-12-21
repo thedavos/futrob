@@ -3,122 +3,55 @@ import { colors, corner, space, timing } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 export const styles = stylex.create({
-  content: {
+  page: { width: "100%", minWidth: 0, containerType: "inline-size" },
+  header: {
     display: "flex",
-    flexDirection: "column",
-    gap: space.s6,
-    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s2,
+    marginBottom: space.s4,
   },
-  section: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s4,
-    minWidth: 0,
+  standings: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: "var(--control-height)",
+    minWidth: "var(--control-height)",
+    gap: space.s1,
+    color: colors.primary,
+    whiteSpace: "nowrap",
+    backgroundColor: { default: "transparent", "@container (max-width: 36rem)": colors.surface },
+    borderRadius: corner.lg,
   },
+  linkText: { display: { default: "inline", "@container (max-width: 36rem)": "none" } },
+  content: { display: "flex", flexDirection: "column", gap: space.s4, minWidth: 0 },
+  section: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0 },
   sectionHead: {
+    minWidth: 0,
+    maxWidth: "100%",
     display: "flex",
     flexDirection: "column",
     gap: space.s1,
   },
-  sectionMetaRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.25rem 0.5rem",
-  },
-  metaDot: {
-    color: colors.textDisabled,
-  },
-  table: {
-    minWidth: "46rem",
-  },
-  headStack: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: "0.125rem",
-  },
-  weight: {
-    color: colors.textTertiary,
-    fontWeight: "var(--font-weight-regular)",
-    textTransform: "none",
-    letterSpacing: "var(--tracking-normal)",
-  },
-  abbr: {
-    textDecorationLine: "none",
-    cursor: "help",
-  },
-  expandHead: {
-    width: "3rem",
-    paddingRight: 0,
-  },
-  expandCell: {
-    width: "3rem",
-    paddingRight: 0,
-  },
-  expandButton: {
-    display: "inline-grid",
-    placeItems: "center",
-    width: {
-      default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
-      "@media (any-pointer: coarse)": "var(--control-height-touch)",
-    },
-    height: {
-      default: "var(--control-height-dense)",
-      [media.maxSm]: "var(--control-height-touch)",
-      "@media (any-pointer: coarse)": "var(--control-height-touch)",
-    },
-    padding: 0,
-    borderWidth: 0,
-    borderRadius: corner.md,
-    backgroundColor: {
-      default: "transparent",
-      ":hover": colors.muted,
-    },
-    color: {
-      default: colors.mutedForeground,
-      ":hover": colors.foreground,
-      ":focus-visible": colors.foreground,
-    },
-    cursor: "pointer",
-    outlineWidth: 0,
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px var(--ring)",
-    },
-    transitionProperty: "background-color, color",
-    transitionDuration: timing.fast,
-    transitionTimingFunction: timing.easeEmphasized,
-  },
-  rowExpanded: {
-    backgroundColor: "color-mix(in oklab, var(--muted) 45%, transparent)",
-  },
-  positionValue: {
-    color: colors.mutedForeground,
-  },
-  positionLeader: {
-    color: colors.primary,
-    fontWeight: "var(--font-weight-bold)",
-  },
+  table: { width: "100%", tableLayout: "auto" },
   teamWrap: {
+    whiteSpace: "normal",
     display: "flex",
     alignItems: "center",
-    gap: space.s3,
-    minWidth: "10rem",
-    maxWidth: "17rem",
+    gap: space.s2,
+    minWidth: 0,
   },
   teamCopy: {
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-start",
-    gap: space.s1,
+    gap: 0,
     minWidth: 0,
   },
   crest: {
-    width: "1.75rem",
-    height: "1.75rem",
+    width: "1.5rem",
+    height: "1.5rem",
+    display: { default: "flex", "@container (max-width: 23rem)": "none" },
     flexShrink: 0,
   },
   crestPlaceholder: {
@@ -127,6 +60,10 @@ export const styles = stylex.create({
     backgroundColor: colors.surfaceRaised,
   },
   teamName: {
+    whiteSpace: { default: "nowrap", "@container (max-width: 21rem)": "normal" },
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
     color: colors.foreground,
     fontWeight: "var(--font-weight-semibold)",
     overflowWrap: "anywhere",
@@ -137,46 +74,8 @@ export const styles = stylex.create({
   },
   teamSkeleton: {
     width: "8rem",
+    maxWidth: "100%",
     height: "1rem",
-  },
-  scoreCell: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: space.s2,
-  },
-  scoreTrack: {
-    display: "block",
-    width: "3.25rem",
-    height: "0.375rem",
-    borderRadius: corner.full,
-    backgroundColor: colors.surfaceRaised,
-    overflow: "hidden",
-    flexShrink: 0,
-  },
-  scoreFill: {
-    display: "block",
-    height: "100%",
-    borderRadius: corner.full,
-    backgroundColor: colors.foreground,
-  },
-  scoreFillLeader: {
-    backgroundColor: colors.primary,
-  },
-  /** Index score ranks the table, so it is the only bold figure in the row (design.md). */
-  scoreValue: {
-    color: colors.foreground,
-    fontSize: "var(--text-base)",
-    lineHeight: "1.25rem",
-    fontWeight: "var(--font-weight-bold)",
-    minWidth: "1.75rem",
-  },
-  componentValue: {
-    color: colors.mutedForeground,
-  },
-  componentBest: {
-    color: colors.foreground,
-    fontWeight: "var(--font-weight-semibold)",
   },
   muted: {
     color: colors.mutedForeground,
@@ -188,23 +87,23 @@ export const styles = stylex.create({
     gap: "0.25rem 0.5rem",
   },
   badge: {
+    whiteSpace: "normal",
+    height: "auto",
+    textAlign: "start",
     display: "inline-flex",
     alignItems: "center",
     gap: "0.375rem",
   },
-  evidenceRow: {
-    backgroundColor: {
-      default: colors.surface,
-      ":hover": colors.surface,
-    },
-  },
   evidenceCell: {
     height: "auto",
     paddingBlock: space.s4,
-    paddingLeft: { default: space.s4, [media.md]: "3.25rem" },
+    paddingLeft: space.s3,
     paddingRight: space.s4,
   },
   evidencePanel: {
+    containerType: "inline-size",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
     display: "flex",
     flexDirection: "column",
     gap: space.s3,
@@ -213,7 +112,7 @@ export const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: {
       default: "repeat(2, minmax(0, 1fr))",
-      [media.md]: "repeat(5, minmax(0, 1fr))",
+      "@container (min-width: 48rem)": "repeat(5, minmax(0, 1fr))",
     },
     gap: space.s3,
   },
@@ -232,6 +131,7 @@ export const styles = stylex.create({
   evidenceChart3: { borderLeftColor: colors.chart3 },
   evidenceChart4: { borderLeftColor: colors.chart4 },
   evidenceChart5: { borderLeftColor: colors.chart5 },
+  evidenceWeight: { whiteSpace: "nowrap" },
   evidenceHead: {
     display: "flex",
     alignItems: "baseline",
@@ -277,17 +177,13 @@ export const styles = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: colors.borderSubtle,
   },
-  scrollHint: {
-    display: { default: "block", [media.lg]: "none" },
-  },
-  criteria: {
-    padding: space.s4,
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: colors.border,
-    borderRadius: corner.lg,
-    backgroundColor: colors.surface,
-    minWidth: 0,
+  criteria: { minWidth: 0 },
+  criteriaSources: {
+    display: "inline-flex",
+    gap: space.s1,
+    alignItems: "center",
+    color: colors.mutedForeground,
+    marginInlineEnd: "auto",
   },
   criteriaTop: {
     display: "flex",
@@ -297,21 +193,8 @@ export const styles = stylex.create({
     gap: "0.75rem 1rem",
   },
   criteriaHeaderCopy: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s1,
     minWidth: 0,
-    flexGrow: 1,
-  },
-  criteriaInlineMeta: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.25rem 0.625rem",
-  },
-  criteriaTerm: {
-    color: colors.foreground,
-    fontWeight: "var(--font-weight-semibold)",
+    display: { default: "block", "@container (max-width: 36rem)": "none" },
   },
   criteriaTrigger: {
     width: "auto",
@@ -359,21 +242,7 @@ export const styles = stylex.create({
   chevronOpen: {
     transform: "rotate(180deg)",
   },
-  skeletonKpiGrid: {
-    display: "grid",
-    width: "100%",
-    gridTemplateColumns: {
-      default: "minmax(0, 1fr)",
-      [media.sm]: "repeat(2, minmax(0, 1fr))",
-      [media.lg]: "repeat(4, minmax(0, 1fr))",
-    },
-    gap: space.s4,
-  },
-  skeletonKpi: {
-    width: "100%",
-    height: "5.75rem",
-    borderRadius: corner.lg,
-  },
+  skeletonComparison: { width: "100%", height: "18rem", borderRadius: corner.xl },
   skeletonCaption: {
     width: "14rem",
     maxWidth: "100%",
