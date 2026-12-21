@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Button, Caption, applyStyles } from "@futrob/ui";
 import { CaretDownIcon, CaretUpIcon, GlobeHemisphereWestIcon } from "@phosphor-icons/react";
 import { useI18n } from "../i18n/i18n-provider.tsx";
@@ -21,6 +22,7 @@ export function TimeControl({
   onChange: (value: string) => void;
 }) {
   const { t } = useI18n();
+  const errorId = useId();
   const [hour = "", minute = ""] = value.split(":");
   function part(isHour: boolean) {
     const max = isHour ? 24 : 60;
@@ -45,6 +47,7 @@ export function TimeControl({
           {...applyStyles(styles.part)}
           aria-label={t(isHour ? "picker.hours" : "picker.minutes")}
           aria-invalid={Number(current) >= max}
+          aria-describedby={Number(current) >= max ? errorId : undefined}
           inputMode="numeric"
           maxLength={2}
           placeholder={isHour ? "HH" : "mm"}
@@ -108,7 +111,7 @@ export function TimeControl({
           {zone}
         </span>
         {(Number(hour) >= 24 || Number(minute) >= 60) && (
-          <span role="alert" {...applyStyles(styles.error)}>
+          <span id={errorId} role="alert" {...applyStyles(styles.error)}>
             {t("picker.invalid")}
           </span>
         )}

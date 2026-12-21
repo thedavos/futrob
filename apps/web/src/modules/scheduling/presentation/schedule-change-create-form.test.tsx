@@ -46,6 +46,9 @@ describe("captain reschedule request", () => {
     const reopened = within(await screen.findByRole("dialog", { name: "Nueva fecha y hora" }));
     await user.clear(reopened.getByLabelText("Minutos"));
     await user.type(reopened.getByLabelText("Minutos"), "67");
+    expect(reopened.getByLabelText("Minutos")).toHaveAccessibleDescription(
+      "Usa una hora entre 00:00 y 23:59.",
+    );
     expect(reopened.getByRole("button", { name: "Aplicar" }).hasAttribute("disabled")).toBe(true);
     await user.click(reopened.getByRole("button", { name: "Cancelar" }));
     expect(field.value).toBe("2026-10-11T19:31");
@@ -171,7 +174,10 @@ describe("captain reschedule request", () => {
     await user.type(screen.getByLabelText("Nueva fecha y hora"), "2026-10-11T15:00");
     await user.click(screen.getByRole("button", { name: "Enviar solicitud" }));
     expect(document.activeElement).toBe(
-      screen.getByRole("textbox", { name: "Motivo para el rival" }),
+      screen.getByRole("textbox", {
+        name: "Motivo para el rival",
+        description: "Escribe un motivo para el rival.",
+      }),
     );
     await user.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(document.activeElement).toBe(trigger);
