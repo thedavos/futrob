@@ -77,7 +77,7 @@ La imposición y la revocación siguen disponibles en la web.
   (HTTP a `/api/v1`).
 - **Auth:** Better Auth servido por el worker `apps/auth` (`EXPO_PUBLIC_FUTROB_AUTH_BASE_URL`,
   opcional; si falta, usa el origen de web, que proxea `/api/auth`). Sesión en SecureStore
-  (`src/modules/identity/`). `/api/v1` acepta Bearer: el cliente tipado vive en
+  (`src/modules/identity/`), leída una vez por proceso y servida después desde memoria. `/api/v1` acepta Bearer: el cliente tipado vive en
   `src/modules/api/futrob-client.ts` (`getFutrobClient()`), que adjunta el token.
 - **UI:** primitivas RN propias en `src/ui/` que respetan
   [`design.md`](/design.md);

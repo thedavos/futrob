@@ -21,6 +21,7 @@ import type {
 import { FutrobApiError, rankingNamesFromTeams, type RankingNames } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { onProductUnauthorized } from "@/modules/identity/session-lifecycle";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
@@ -52,6 +53,11 @@ async function readKeepingRefusal<T>(read: () => Promise<T>): Promise<T | Refuse
     }
     throw error;
   }
+}
+
+/** A refusal is asked again on return: access may have been granted since. */
+function semiStaticStaleTime({ state }: { readonly state: { readonly data?: object } }): number {
+  return isRefused(state.data) ? 0 : SEMI_STATIC_STALE_TIME_MS;
 }
 
 function useCompetitionRead<T>(
@@ -132,8 +138,15 @@ export function useCompetitionRankings(scope: CompetitionScope, enabled: boolean
 }
 
 export function useCompetitionRules(scope: CompetitionScope) {
-  return useCompetitionRead<CompetitionDraftDto>(scope, "rules", (signal) =>
-    getFutrobClient().competitions.getDraft(scope.organizationId, scope.competitionId, { signal }),
+  return useCompetitionRead<CompetitionDraftDto>(
+    scope,
+    "rules",
+    (signal) =>
+      getFutrobClient().competitions.getDraft(scope.organizationId, scope.competitionId, {
+        signal,
+      }),
+    true,
+    { staleTime: semiStaticStaleTime },
   );
 }
 
@@ -206,6 +219,7 @@ export function useStandingsTeamNames(
       return { names };
     },
     enabled,
+    { staleTime: semiStaticStaleTime },
   );
   return query.data && !isRefused(query.data) ? query.data.names : undefined;
 }
@@ -246,6 +260,7 @@ export function useRankingNames(
             { signal },
           ),
         ),
+      staleTime: semiStaticStaleTime,
       retry: (failureCount: number, error: Error) => !isUnauthorized(error) && failureCount < 2,
     })),
   });
@@ -276,6 +291,10 @@ export function useCompetitionRefresh(scope: CompetitionScope) {
     const queryKey = mobileQueryKeys
       .competitionRead(generation, organizationId, competitionId, "")
       .slice(0, -1);
+    // Observers learn that data went stale from a timer, and timers stop in the background.
+    for (const query of client.getQueryCache().findAll({ queryKey, type: "active" })) {
+      for (const observer of query.observers) observer.updateResult();
+    }
     void client.refetchQueries({ queryKey, type: "active", stale: true }, { cancelRefetch: false });
   }, [client, generation, organizationId, competitionId]);
   useFocusEffect(refresh);

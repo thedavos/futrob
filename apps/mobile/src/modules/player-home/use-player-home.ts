@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FutrobApiError, resolvePersonalExternalClubId } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { onProductUnauthorized } from "@/modules/identity/session-lifecycle";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { loadPlayerHome } from "./load-player-home";
@@ -40,6 +41,7 @@ export function usePlayerHome(
       }
     },
     enabled: externalClubId === undefined,
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
     retry: false,
   });
   const defaultClub = resolvePersonalExternalClubId(

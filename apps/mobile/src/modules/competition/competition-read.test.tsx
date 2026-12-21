@@ -3,6 +3,7 @@ import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
+  CompetitionDraftDto,
   CompetitionTeamManagementDetailResponse,
   GetCurrentCompetitionFixtureResponse,
   MembershipSummaryDto,
@@ -116,6 +117,48 @@ const fixture: GetCurrentCompetitionFixtureResponse = {
     { teamId: "t1", name: "Rayo" },
     { teamId: "t2", name: "Norte" },
   ],
+};
+
+const rules: CompetitionDraftDto = {
+  competition: {
+    id: "competition-liga",
+    organizationId: "org-1",
+    name: "Liga",
+    status: "published",
+    modality: "fc-clubs",
+    exploreListing: "listed",
+    gameEdition: "FC 26",
+    platform: "pc",
+    region: "south-america",
+    timeZone: "America/Lima",
+    format: "league",
+    teams: { min: 4, max: null },
+    schedule: { startsOn: null, endsOn: null },
+    cover: { kind: "preset", preset: "league" },
+    createdAt: at,
+    updatedAt: at,
+  },
+  rules: {
+    version: 1,
+    regularStage: {
+      officialMatchesPerEncounter: 1,
+      resolutionMode: "independent_matches",
+      winPoints: 3,
+      drawPoints: 1,
+      lossPoints: 0,
+      allowRescheduling: false,
+      maxReschedulesPerTeam: null,
+      minimumRescheduleNoticeHours: 24,
+      rescheduleProposalExpiryHours: 12,
+      rescheduleRequiresOpponentApproval: true,
+      rescheduleRequiresOrganizerApproval: false,
+    },
+    knockoutStage: null,
+    awayGoalsEnabled: false,
+    maxRosterSize: null,
+    rankingEligibility: null,
+    createdAt: at,
+  },
 };
 
 function competitionApi(allowed: readonly string[], routes: Record<string, FakeRoute> = {}) {
@@ -418,3 +461,26 @@ for (const trigger of ["screen focus", "app active"] as const) {
     client.clear();
   });
 }
+
+it("keeps the rules for minutes when the app returns to the foreground", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(at) });
+  const appStateChanged = mockAppState();
+  const api = competitionApi([MOBILE_PERMISSION.competitionsRead], { [COMPETITION]: json(rules) });
+  const client = createMobileQueryClient();
+  const reads = () => api.requests.filter((request) => request.path === COMPETITION);
+  const returnAt = async (time: string) => {
+    act(() => appStateChanged("background"));
+    vi.setSystemTime(new Date(time));
+    act(() => appStateChanged("active"));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+  };
+  renderApp(`${ROOT}/rules`, { queryClient: client });
+  expect(await screen.findByText("Desde 4")).toBeTruthy();
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+
+  await returnAt("2026-10-01T18:01:00.000Z");
+  expect(reads()).toHaveLength(1);
+  await returnAt("2026-10-01T18:04:00.000Z");
+  expect(reads()).toHaveLength(2);
+  client.clear();
+});
