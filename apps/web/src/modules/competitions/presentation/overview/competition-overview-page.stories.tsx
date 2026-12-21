@@ -10,7 +10,7 @@ import {
   createRoute,
   createRouter,
 } from "@tanstack/react-router";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -62,6 +62,8 @@ type Scenario =
   | "entriesError"
   | "encountersError"
   | "entriesErrorWithData"
+  | "registration"
+  | "noPublish"
   | "draft"
   | "member"
   | "accessError";
@@ -181,8 +183,8 @@ function OverviewBody({ scenario }: { readonly scenario: Scenario }) {
             retryCalls.competition += 1;
           })
         : ready(
-            scenario === "draft"
-              ? { ...overviewCompetition, status: "draft" as const }
+            scenario === "draft" || scenario === "registration"
+              ? { ...overviewCompetition, status: scenario }
               : isFinished
                 ? finishedCompetition
                 : overviewCompetition,
@@ -193,7 +195,11 @@ function OverviewBody({ scenario }: { readonly scenario: Scenario }) {
       : sectionsFailed || encountersFailed
         ? failed(() => setRecovered(true))
         : ready(
-            isEmpty || scenario === "entriesError" || identityLoadingNoFixture
+            isEmpty ||
+              scenario === "entriesError" ||
+              identityLoadingNoFixture ||
+              scenario === "draft" ||
+              scenario === "registration"
               ? { ...overviewEncounters, encounters: [] }
               : isFinished
                 ? finishedEncounters
@@ -249,8 +255,9 @@ function OverviewBody({ scenario }: { readonly scenario: Scenario }) {
           : null
       }
       lifecycle={
-        competition.status === "ready"
+        competition.status === "ready" && scenario !== "noPublish"
           ? {
+              name: competition.data.name,
               status: competition.data.status,
               unofficialEncounters:
                 encounters.status === "ready"
@@ -301,6 +308,8 @@ const meta = {
         "entriesError",
         "encountersError",
         "entriesErrorWithData",
+        "registration",
+        "noPublish",
         "draft",
         "member",
         "accessError",
@@ -343,7 +352,7 @@ export const Ready: Story = {
     await expect(canvas.findByText("Horarios en America/Lima")).resolves.toBeVisible();
     await expect(canvas.findByText("Cuervos Clubs")).resolves.toBeVisible();
     await expect(canvas.findByText("Sin vincular")).resolves.toBeVisible();
-    await expect(canvas.findByText("Atlas")).resolves.toBeVisible();
+    await expect(canvas.findAllByText("Atlas")).resolves.not.toHaveLength(0);
     await expect(canvas.queryByText("Rechazado SC")).toBeNull();
     await expect(canvas.queryByText("Inscrito")).toBeNull();
     const portal = await canvas.findByRole("link", { name: "Ver portal público" });
@@ -378,9 +387,12 @@ export const Finished: Story = {
     );
     await expect(canvas.findByText("Resultado oficial 2–0 · 1–1")).resolves.toBeInTheDocument();
     // A finished competition no longer uses a plan slot; archiving is the only step left.
-    await expect(canvas.findByRole("heading", { name: "Ciclo de vida" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("button", { name: "Archivar" })).resolves.toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Pausar" })).toBeNull();
+    await userEvent.click(await canvas.findByRole("button", { name: "Gestionar" }));
+    const popup = within(
+      await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Gestionar" }),
+    );
+    await waitFor(() => expect(popup.getByRole("button", { name: "Archivar" })).toBeVisible());
+    await expect(popup.queryByRole("button", { name: "Pausar" })).toBeNull();
   },
 };
 
@@ -393,10 +405,44 @@ export const HideFromExplore: Story = {
     await userEvent.click(toggle);
     await expect(toggle).not.toBeChecked();
     await expect(
-      canvas.findByText("Oculta de Explorar: solo quien tenga el enlace podrá verla."),
+      canvas.findByText("Oculta de Explorar. Quien tenga el enlace puede seguir viéndola."),
     ).resolves.toBeVisible();
     await userEvent.click(toggle);
     await expect(toggle).toBeChecked();
+  },
+};
+
+export const Registration: Story = {
+  name: "Inscripciones abiertas",
+  args: { scenario: "registration" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.findByText("Mínimo de equipos")).resolves.toBeVisible();
+    await expect(canvas.findByText("Máximo de equipos")).resolves.toBeVisible();
+    await expect(
+      canvas.findByRole("progressbar", { name: /Cupos cubiertos/ }),
+    ).resolves.toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Ver portal público" })).toBeNull();
+    await userEvent.click(canvas.getByRole("link", { name: "Revisar inscripciones" }));
+    await expect(canvas.findByText("Listado de equipos")).resolves.toBeVisible();
+  },
+};
+
+export const WithoutPublish: Story = {
+  name: "Puede editar sin gestionar el estado",
+  args: { scenario: "noPublish" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.findByRole("switch", { name: "Mostrar en Explorar" }),
+    ).resolves.toBeChecked();
+    await userEvent.click(canvas.getByRole("button", { name: "Gestionar" }));
+    const popup = within(
+      await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Gestionar" }),
+    );
+    await waitFor(() => expect(popup.getByRole("link", { name: "Reglamento" })).toBeVisible());
+    await expect(popup.queryByRole("button", { name: "Pausar" })).toBeNull();
+    await expect(popup.queryByRole("button", { name: "Finalizar" })).toBeNull();
   },
 };
 
@@ -449,21 +495,13 @@ export const Loading: Story = {
       canvas.getAllByRole("status", { name: "Cargando la competición" }).length,
     ).toBeGreaterThan(0);
     await expect(canvas.findByRole("heading", { name: "Equipos" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Equipo" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Club EA" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Plantilla" })).resolves.toBeVisible();
-    await expect(canvas.findByRole("columnheader", { name: "Estado" })).resolves.toBeVisible();
-    const teamsTable = canvasElement.querySelector("[data-slot='table-container']");
-    await expect(teamsTable).toHaveAttribute("tabindex", "-1");
-    await userEvent.tab();
-    await expect(teamsTable).not.toHaveFocus();
+    await expect(canvas.queryByRole("switch")).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Gestionar" })).toBeNull();
     await expect(
       canvas.findByRole("heading", { name: "Próximos enfrentamientos" }),
     ).resolves.toBeVisible();
     await expect(canvas.findByRole("heading", { name: "Pendientes" })).resolves.toBeVisible();
-    await expect(
-      canvas.findByRole("heading", { name: "Publicación y alcance" }),
-    ).resolves.toBeVisible();
+
     await expect(canvas.findByText("Equipos aprobados")).resolves.toBeVisible();
     await expect(canvas.findByText("Oficializados")).resolves.toBeVisible();
     await expect(canvas.findAllByText("Próximos enfrentamientos")).resolves.toHaveLength(2);
@@ -571,8 +609,20 @@ export const Draft: Story = {
     await expect(canvas.findByText("Borrador")).resolves.toBeVisible();
     // A draft has no public portal yet, so there is nothing to open.
     await expect(canvas.queryByRole("link", { name: "Ver portal público" })).toBeNull();
-    await expect(canvas.findByRole("button", { name: "Eliminar borrador" })).resolves.toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Continuar configuración" }));
+    const manage = await canvas.findByRole("button", { name: "Gestionar" });
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(manage);
+    const trigger = await page.findByRole("button", { name: "Eliminar borrador" });
+    await userEvent.click(trigger);
+    const dialog = await page.findByRole("alertdialog", { name: "¿Eliminar el borrador?" });
+    // The management popover must actually close, even if the alert hides it from AT.
+    await waitFor(() => expect(trigger).not.toBeInTheDocument());
+    const cancel = within(dialog).getByRole("button", { name: "Cancelar" });
+    await waitFor(() => expect(cancel).toBeVisible());
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(manage).toHaveFocus());
+    await userEvent.click(canvas.getByRole("link", { name: "Continuar configuración" }));
     await expect(canvas.findByText("Configuración")).resolves.toBeVisible();
   },
 };

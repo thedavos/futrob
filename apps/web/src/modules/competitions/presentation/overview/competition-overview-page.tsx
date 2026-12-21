@@ -28,10 +28,7 @@ import {
   useCompetitionParticipantsQuery,
   useUpdateCompetitionExploreListingMutation,
 } from "../competition-queries.ts";
-import {
-  CompetitionLifecycleCard,
-  type CompetitionLifecycleControl,
-} from "./competition-lifecycle-card.tsx";
+import type { CompetitionLifecycleControl } from "./competition-lifecycle-card.tsx";
 import {
   CompetitionExploreListingCard,
   type ExploreListingControl,
@@ -147,6 +144,17 @@ export function CompetitionOverviewView({
     isPubliclyVisibleStatus(competition.data.status)
       ? portalPath({ organizationSlug, competitionKey: competitionId })
       : null;
+  const beforePlay =
+    competition.status === "ready" &&
+    (competition.data.status === "draft" || competition.data.status === "registration");
+  const teamsPanel = (
+    <TeamsSection
+      compact={!beforePlay}
+      competitionId={competitionId}
+      organizationId={organizationId}
+      teams={teams}
+    />
+  );
   const pageLoading =
     competition.status === "loading" &&
     encounters.status === "loading" &&
@@ -189,13 +197,17 @@ export function CompetitionOverviewView({
         <RetryAlert message={t("competition.overview.error")} retry={competition.retry} t={t} />
       ) : null}
 
-      {progress ? (
-        <CompetitionProgressBanner progress={progress} />
-      ) : progressPending ? (
-        <OverviewProgressSkeleton />
-      ) : null}
-
+      <CompetitionExploreListingCard
+        competitionId={competitionId}
+        control={exploreListing}
+        organizationId={organizationId}
+        pending={competition.status === "loading"}
+        lifecycle={lifecycle}
+        status={competition.status === "ready" ? competition.data.status : null}
+        timeZone={competition.status === "ready" ? competition.data.timeZone : null}
+      />
       <CompetitionOverviewKpis
+        teamRange={beforePlay && competition.status === "ready" ? competition.data.teams : null}
         officialized={ratioMetricOf(encounters, (data) => {
           const { official, total } = officializedEncounters(data.encounters);
           return { done: official, total };
@@ -208,19 +220,22 @@ export function CompetitionOverviewView({
         )}
       />
 
+      {progress ? (
+        <CompetitionProgressBanner progress={progress} />
+      ) : progressPending ? (
+        <OverviewProgressSkeleton />
+      ) : null}
+
       <div {...applyStyles(overviewLayout.layout)}>
-        <div {...applyStyles(overviewLayout.column)}>
-          <TeamsSection
-            competitionId={competitionId}
-            organizationId={organizationId}
-            teams={teams}
-          />
+        {beforePlay ? (
+          teamsPanel
+        ) : (
           <UpcomingSection
             competitionId={competitionId}
             encounters={encounters}
             organizationId={organizationId}
           />
-        </div>
+        )}
         <div {...applyStyles(overviewLayout.column)}>
           <PendingSection
             activities={activities}
@@ -233,15 +248,7 @@ export function CompetitionOverviewView({
             now={now}
             organizationId={organizationId}
           />
-          <CompetitionExploreListingCard
-            competitionId={competitionId}
-            control={exploreListing}
-            organizationId={organizationId}
-            pending={competition.status === "loading"}
-            portalHref={portalHref}
-            timeZone={competition.status === "ready" ? competition.data.timeZone : null}
-          />
-          {lifecycle ? <CompetitionLifecycleCard control={lifecycle} /> : null}
+          {beforePlay ? null : teamsPanel}
         </div>
       </div>
     </main>
@@ -309,6 +316,7 @@ function OperatorOverview({
       lifecycle={
         competition && canManageLifecycle
           ? {
+              name: competition.name,
               status: competition.status,
               unofficialEncounters: encounters.data
                 ? encounters.data.encounters.filter((encounter) => encounter.status !== "official")

@@ -7,8 +7,9 @@ import type {
   ListCompetitionEncountersResponse,
 } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Badge, Caption, Text, TextLink } from "@futrob/ui";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { applyStyles, Caption, Text, TextLink } from "@futrob/ui";
+import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
+import { overviewLayout as styles } from "./competition-overview.styles.ts";
 import {
   EncounterScorePill,
   formatEncounterScore,
@@ -27,71 +28,12 @@ import {
 } from "./competition-overview-skeleton.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
-const styles = stylex.create({
-  list: {
-    display: "flex",
-    flexDirection: "column",
-    margin: 0,
-    padding: 0,
-    listStyleType: "none",
-  },
-  rowItem: {
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: "color-mix(in oklab, var(--border) 60%, transparent)",
-    ":last-child": {
-      borderBottomWidth: 0,
-    },
-  },
-  row: {
-    display: "flex",
-    minHeight: "2.75rem",
-    minWidth: 0,
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.75rem",
-    paddingBlock: "0.5rem",
-    color: colors.foreground,
-    textDecorationLine: "none",
-    borderRadius: "var(--corner-md)",
-    outlineStyle: "none",
-    boxShadow: {
-      default: null,
-      ":focus-visible": "0 0 0 2px color-mix(in oklab, var(--ring) 25%, transparent)",
-    },
-  },
-  copy: {
-    display: "flex",
-    minWidth: 0,
-    flexGrow: 1,
-    flexDirection: "column",
-    gap: "0.125rem",
-  },
-  truncate: {
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  meta: {
-    flexShrink: 0,
-    fontVariantNumeric: "tabular-nums",
-  },
-  officialEnd: {
-    display: "flex",
-    flexShrink: 0,
-    alignItems: "center",
-    gap: "0.5rem",
-  },
-  action: {
-    display: "inline-flex",
-    alignItems: "center",
-    flexShrink: 0,
-    gap: "0.25rem",
-    textDecorationLine: "none",
-    fontWeight: "var(--font-weight-medium)",
-  },
+const matchup = stylex.create({
+  team: { display: "flex", minWidth: 0, gap: "0.5rem", alignItems: "center" },
+  crest: { width: "1.5rem", height: "1.5rem" },
+  round: { display: { default: "block", "@media (min-width: 26rem)": "inline" } },
+  separator: { display: { default: "none", "@media (min-width: 26rem)": "inline" } },
 });
-
 export function UpcomingSection({
   competitionId,
   encounters,
@@ -157,14 +99,15 @@ export function UpcomingSection({
           title={t("competition.overview.upcoming.empty.title")}
         />
       ) : null}
-      {encounters.status === "ready" && upcoming.length > 0 ? (
+      {encounters.status === "ready" && (showingOfficial || upcoming.length > 0) ? (
         <>
           <ol aria-labelledby={titleId} {...applyStyles(styles.list)}>
-            {upcoming.map((encounter) => (
+            {(showingOfficial ? recentOfficial : upcoming).map((encounter) => (
               <li key={encounter.encounterId} {...applyStyles(styles.rowItem)}>
-                <UpcomingRow
+                <EncounterRow
                   competitionId={competitionId}
                   encounter={encounter}
+                  official={showingOfficial}
                   locale={locale}
                   organizationId={organizationId}
                   timeZone={encounters.data.competition.timeZone}
@@ -172,132 +115,92 @@ export function UpcomingSection({
               </li>
             ))}
           </ol>
-          <Caption as="p">
-            {t("encounters.list.timeZone", { zone: encounters.data.competition.timeZone })}
-          </Caption>
+          {!showingOfficial ? (
+            <Caption as="p">
+              {t("encounters.list.timeZone", { zone: encounters.data.competition.timeZone })}
+            </Caption>
+          ) : null}
         </>
-      ) : null}
-      {encounters.status === "ready" && showingOfficial ? (
-        <ol aria-labelledby={titleId} {...applyStyles(styles.list)}>
-          {recentOfficial.map((encounter) => (
-            <li key={encounter.encounterId} {...applyStyles(styles.rowItem)}>
-              <OfficialEncounterRow
-                competitionId={competitionId}
-                encounter={encounter}
-                locale={locale}
-                organizationId={organizationId}
-                timeZone={encounters.data.competition.timeZone}
-              />
-            </li>
-          ))}
-        </ol>
       ) : null}
     </OverviewCard>
   );
 }
 
-function UpcomingRow({
+function EncounterRow({
   competitionId,
   encounter,
   locale,
   organizationId,
   timeZone,
+  official,
 }: {
   readonly competitionId: string;
   readonly encounter: CompetitionEncounterDto;
   readonly locale: string;
   readonly organizationId: string;
   readonly timeZone: string;
+  readonly official: boolean;
 }) {
   const { t } = useI18n();
-  const kickoff = getDateTimeFormat(locale, {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const round = encounter.round.total
-    ? t("encounter.roundOf", { number: encounter.round.number, total: encounter.round.total })
-    : t("encounter.round", { number: encounter.round.number });
-  return (
-    <Link
-      aria-label={t("encounters.list.open", {
-        home: encounter.home.name,
-        away: encounter.away.name,
-      })}
-      params={{ orgId: organizationId, competitionId, encounterId: encounter.encounterId }}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(styles.row)}
-    >
-      <span {...applyStyles(styles.copy)}>
-        <Text className={styles.truncate} tone="default" weight="semibold">
-          {`${encounter.home.name} ${t("encounter.vs")} ${encounter.away.name}`}
-        </Text>
-        <Caption as="span">{round}</Caption>
-      </span>
-      <Caption as="span" className={styles.meta}>
-        <time dateTime={encounter.scheduledStartAt}>
-          {kickoff.format(new Date(encounter.scheduledStartAt))}
-        </time>
-      </Caption>
-    </Link>
-  );
-}
-
-function OfficialEncounterRow({
-  competitionId,
-  encounter,
-  locale,
-  organizationId,
-  timeZone,
-}: {
-  readonly competitionId: string;
-  readonly encounter: CompetitionEncounterDto;
-  readonly locale: string;
-  readonly organizationId: string;
-  readonly timeZone: string;
-}) {
-  const { t } = useI18n();
-  const dateLabel = getDateTimeFormat(locale, {
-    timeZone,
-    day: "numeric",
-    month: "short",
-  }).format(new Date(encounter.scheduledStartAt));
   const detailsId = useId();
+  const date = new Date(encounter.scheduledStartAt);
+  const dateLabel = getDateTimeFormat(locale, { timeZone, day: "numeric", month: "short" }).format(
+    date,
+  );
+  const time = getDateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit" }).format(
+    date,
+  );
   const round = encounter.round.total
     ? t("encounter.roundOf", { number: encounter.round.number, total: encounter.round.total })
     : t("encounter.round", { number: encounter.round.number });
+  const score = official ? encounter.score : null;
   return (
     <Link
-      aria-describedby={
-        encounter.score ? `${detailsId}-meta ${detailsId}-score` : `${detailsId}-meta`
-      }
       aria-label={t("encounters.list.open", {
         home: encounter.home.name,
         away: encounter.away.name,
       })}
+      aria-describedby={score ? `${detailsId}-meta ${detailsId}-score` : `${detailsId}-meta`}
       params={{ orgId: organizationId, competitionId, encounterId: encounter.encounterId }}
       to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
       {...applyStyles(styles.row)}
     >
       <span {...applyStyles(styles.copy)}>
-        <Text className={styles.truncate} tone="default" weight="semibold">
-          {`${encounter.home.name} ${t("encounter.vs")} ${encounter.away.name}`}
-        </Text>
-        <Caption as="span" id={`${detailsId}-meta`}>{`${round} · ${dateLabel}`}</Caption>
+        {[encounter.home, encounter.away].map((team) => (
+          <span key={team.teamId} {...applyStyles(matchup.team)}>
+            <WorkspaceClubCrest className={matchup.crest} name={team.name} imageUrl={null} />
+            <Text className={styles.truncate} tone="default" weight="semibold">
+              {team.name}
+            </Text>
+          </span>
+        ))}
       </span>
-      <span {...applyStyles(styles.officialEnd)}>
-        {encounter.score ? (
+      <span {...applyStyles(styles.end)}>
+        {score ? (
           <EncounterScorePill
             id={`${detailsId}-score`}
-            label={t("portal.encounter.score", { score: formatEncounterScore(encounter.score) })}
-            score={encounter.score}
+            label={t("portal.encounter.score", { score: formatEncounterScore(score) })}
+            score={score}
           />
         ) : null}
-        <Badge variant="approved">{t("competition.overview.official.badge")}</Badge>
+        <span id={`${detailsId}-meta`} {...applyStyles(styles.end)}>
+          {official ? (
+            !score ? (
+              <Caption as="span" tone="default">
+                {t("competition.overview.official.badge")}
+              </Caption>
+            ) : null
+          ) : (
+            <time dateTime={encounter.scheduledStartAt}>{time}</time>
+          )}
+          <Caption as="span">
+            <span {...applyStyles(matchup.round)}>{round}</span>
+            <span {...applyStyles(matchup.separator)}> · </span>
+            {dateLabel}
+          </Caption>
+        </span>
       </span>
+      <ViewAllChevron />
     </Link>
   );
 }
