@@ -78,9 +78,17 @@ Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
    `futrob-job-dlq-staging` → `futrob-job-queue-staging`. Un mensaje en la cola de otro entorno
    busca el job en otra API, recibe `409` y se confirma sin ejecutar nada. Volver a publicar el
    cuerpo (`{ "jobId": "…", "requestId": "…" }`) desde el dashboard (Queues → cola → Messages →
-   **Send**) o con la API REST (`POST /accounts/{account_id}/queues/{queue_id}/messages`; en la CLI,
-   `npx cf queues messages push <queue-id>`). Repetir
-   un job es seguro: el claim y la finalización están protegidos por el token de lease.
+   **Send**, tipo JSON) o con la CLI, que usa la API REST
+   (`POST /accounts/{account_id}/queues/{queue_id}/messages`). El mensaje va dentro de `body`; sin
+   `--body`, la CLI publica un mensaje vacío. Revisar antes con `--dry-run`:
+
+   ```bash
+   npx cf queues messages push <queue-id> \
+     --body '{"content_type":"json","body":{"jobId":"<jobId>","requestId":"<requestId>"}}'
+   ```
+
+   Repetir un job es seguro: el claim y la finalización están protegidos por el token de lease.
+
 5. **Comprobar el estado durable.** `queue.batch.completed` no basta: también aparece cuando el
    API pide reintentar. Buscar en Workers Logs `queue.message.settled jobId=<id>` y leer `status`:
    - `succeeded`: el job terminó. Seguir con el paso 6.
