@@ -14,7 +14,7 @@ const input = {
     ref: "a".repeat(22),
     version: "a".repeat(64),
     url:
-      "https://futrob.app/liga-norte/ff4e03d9-9433-425f-b7e9-c7f9f9c79a94/results/" +
+      "https://futrob.com/liga-norte/ff4e03d9-9433-425f-b7e9-c7f9f9c79a94/results/" +
       "a".repeat(22),
     competitionName: "Liga Metropolitana de Clubes de la Región Central",
     home: { name: "Deportivo Internacional de San Martín", crestUrl: null },

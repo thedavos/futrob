@@ -110,8 +110,8 @@ describe("sortTeamsActiveFirst", () => {
 
 describe("buildOrganizationInvitationShareUrl", () => {
   it("builds the web acceptance link with an encoded token", () => {
-    expect(buildOrganizationInvitationShareUrl("https://futrob.app/", "a b")).toBe(
-      "https://futrob.app/invitations/accept/a%20b",
+    expect(buildOrganizationInvitationShareUrl("https://futrob.com/", "a b")).toBe(
+      "https://futrob.com/invitations/accept/a%20b",
     );
   });
 });

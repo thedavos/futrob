@@ -180,7 +180,7 @@ quedarse un test, debe fallar si el sujeto deja de producir su efecto (prueba de
 **Postgres:** test de contrato compartido con el repositorio en memoria. Incluye que el índice
 único rechace un segundo enlace activo.
 
-**Web (unidad):** `buildWhatsAppShareUrl("https://futrob.app/e/abc", "Liga Interclubes")` es
+**Web (unidad):** `buildWhatsAppShareUrl("https://futrob.com/e/abc", "Liga Interclubes")` es
 igual a una URL literal. Se elimina `redactInvitationTokenFromPath` para la ruta nueva.
 
 **No se escriben:** tests que fijen constantes de copy, el orden de llamadas a puertos o la

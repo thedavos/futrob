@@ -17,10 +17,10 @@ describe("Worker bindings", () => {
     const { env } = config({ mode: "production", isPreview: false }).worker;
 
     expect(env).toMatchObject({
-      APP_BASE_URL: { value: "https://futrob.app" },
+      APP_BASE_URL: { value: "https://futrob.com" },
       NODE_ENV: { value: "production" },
-      FUTROB_API_BASE_URL: { value: "https://api.futrob.app/api/v1" },
-      FUTROB_AUTH_BASE_URL: { value: "https://auth.futrob.app" },
+      FUTROB_API_BASE_URL: { value: "https://api.futrob.com/api/v1" },
+      FUTROB_AUTH_BASE_URL: { value: "https://auth.futrob.com" },
       AUTH_PROXY_SECRET: { type: "secret" },
       BFF_SERVICE_SECRET: { type: "secret" },
       INTERNAL_JOB_SECRET: { type: "secret" },

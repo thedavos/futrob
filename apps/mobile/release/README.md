@@ -6,7 +6,7 @@ Run account commands yourself after reviewing the prerequisites below.
 
 ## Link the project and prepare credentials
 
-1. Confirm ownership of `com.futrob.app` on Apple and Google and of `futrob.app`.
+1. Confirm ownership of `com.futrob.app` on Apple and Google and of `futrob.com`.
 2. From `apps/mobile`, authenticate to EAS and run `eas init` to link the owner's project.
    Commit the resulting public `extra.eas.projectId` and `owner` configuration.
 3. Create the App Store Connect and Play Console app records yourself. Set the existing
@@ -15,7 +15,7 @@ Run account commands yourself after reviewing the prerequisites below.
 4. Configure iOS distribution signing and the Google Play upload key through EAS.
    Assign the Play service account to this app in EAS credentials. Keep keys outside Git.
 5. Set preview service URLs in the EAS `preview` environment. Production uses
-   `https://futrob.app` for the product BFF and auth proxy. Confirm the deployed Bearer
+   `https://futrob.com` for the product BFF and auth proxy. Confirm the deployed Bearer
    endpoints work there. Never point mobile at the internal API host or ship server secrets.
 6. Configure the existing Sentry public DSN and source map credentials in EAS if enabled.
    Keep `SENTRY_AUTH_TOKEN` secret. Review encryption declarations for the actual binary.
@@ -38,7 +38,7 @@ See [Expo monorepo builds](https://docs.expo.dev/build-reference/build-with-mono
 3. Copy the completed files to the website's public assets as
    `apps/web/public/.well-known/apple-app-site-association` and
    `apps/web/public/.well-known/assetlinks.json`. Never publish the template markers.
-4. Deploy the website yourself. Confirm both URLs on `https://futrob.app/.well-known/`
+4. Deploy the website yourself. Confirm both URLs on `https://futrob.com/.well-known/`
    return HTTP 200, JSON content type and the completed JSON without redirects or login.
    Configure the content type for the extensionless Apple file in the hosting layer.
 5. Enable the Associated Domains capability for the iOS app identifier and sign a new build.

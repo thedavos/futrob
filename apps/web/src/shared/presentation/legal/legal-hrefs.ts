@@ -24,7 +24,7 @@ export const LEGAL_HREFS = {
   accountDeletion: `/privacy#${LEGAL_ANCHOR.accountDeletion}`,
 } as const;
 
-export const LEGAL_PUBLIC_ORIGIN = "https://futrob.app";
+export const LEGAL_PUBLIC_ORIGIN = "https://futrob.com";
 
 export const LEGAL_UPDATED_ON = CHECKOUT_VERSION;
 

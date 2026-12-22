@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.futrob.app",
-      "associatedDomains": ["applinks:futrob.app"]
+      "associatedDomains": ["applinks:futrob.com"]
     },
     "android": {
       "package": "com.futrob.app",
@@ -31,12 +31,12 @@
           "data": [
             {
               "scheme": "https",
-              "host": "futrob.app",
+              "host": "futrob.com",
               "pathPrefix": "/invitations/accept/"
             },
             {
               "scheme": "https",
-              "host": "futrob.app",
+              "host": "futrob.com",
               "pathPrefix": "/roster-invitations/accept/"
             }
           ],

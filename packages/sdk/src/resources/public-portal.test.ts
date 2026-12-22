@@ -38,7 +38,7 @@ describe("public portal SDK resource", () => {
             result: {
               ref: "a".repeat(22),
               version: "b".repeat(64),
-              url: "https://futrob.app/liga-norte/copa/results/" + "a".repeat(22),
+              url: "https://futrob.com/liga-norte/copa/results/" + "a".repeat(22),
               competitionName: competition.name,
               stageKind: "league",
               roundNumber: 1,
