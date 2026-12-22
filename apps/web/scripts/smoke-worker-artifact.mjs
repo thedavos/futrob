@@ -14,6 +14,9 @@
  *   way arrives as its own event tagged with that job. Local workerd builds a client per
  *   invocation, so this does not exercise Dedupe across invocations; sentry.test.ts covers that.
  *
+ * It boots twice, without and with a Sentry DSN: once initialized, Sentry wraps the global
+ * `fetch` and hides an `Illegal invocation` that every Worker without a DSN would hit.
+ *
  * Fails on runtime errors that unit tests cannot see (`Calling require for "events"`,
  * `Illegal invocation`). Nothing leaves the machine: every URL points at the stub.
  */
@@ -61,7 +64,9 @@ try {
   const { rootConfig, workers } = await readBuildOutput(webDir);
   artifact = { mode: rootConfig.buildContext.mode, config: workers.default.config };
 } catch (error) {
-  console.error(`${error instanceof Error ? error.message : error}\nRun \`npm run build\` first.`);
+  console.error(
+    `${error instanceof Error ? error.message : String(error)}\nRun \`npm run build\` first.`,
+  );
   process.exit(1);
 }
 const schedules = artifact.config.triggers.filter((trigger) => trigger.type === "scheduled");
@@ -69,6 +74,8 @@ const consumer = artifact.config.triggers.find((trigger) => trigger.type === "qu
 
 /** @type {Array<{ method: string; path: string; auth: string | undefined; requestId: string | undefined }>} */
 const requests = [];
+/** Jobs the stub hands to the enqueue Cron; the boot without Sentry only gets the healthy one. */
+let enqueuedJobs = [OK_JOB];
 /** Tags of each Sentry error event the Worker sent to the stub DSN. */
 const sentryEvents = [];
 
@@ -118,11 +125,11 @@ const stub = createServer(async (request, response) => {
   };
   if (url.pathname.endsWith("/sync-jobs/enqueue-due")) {
     return json(200, {
-      enqueued: 1 + FAILING_JOBS.length,
+      enqueued: enqueuedJobs.length,
       alreadyCovered: 0,
       deferred: 0,
       skippedByPlan: 0,
-      jobs: [OK_JOB, ...FAILING_JOBS],
+      jobs: enqueuedJobs,
     });
   }
   if (url.pathname.endsWith(`/sync-jobs/${OK_JOB.id}/run`)) return json(200, jobBody(OK_JOB));
@@ -145,11 +152,13 @@ const textBindings = {
   FUTROB_AUTH_BASE_URL: `http://${stubHost}`,
   APP_BASE_URL: `http://${stubHost}`,
   INTERNAL_JOB_TIMEOUT_MS: "5000",
-  // Sentry on, reporting to the stub; ENVIRONMENT=development still skips the BFF rate limit.
+  // Production code paths; ENVIRONMENT=development still skips the BFF rate limit.
   NODE_ENV: "production",
+  ENVIRONMENT: "development",
+};
+const sentryBindings = {
   SENTRY_DSN: `http://smoke@${stubHost}/1`,
   SENTRY_ENVIRONMENT: "smoke",
-  ENVIRONMENT: "development",
 };
 const secrets = {
   INTERNAL_JOB_SECRET: JOB_SECRET,
@@ -162,14 +171,14 @@ const root = mkdtempSync(path.join(tmpdir(), "futrob-worker-smoke-"));
 process.env.CLOUDFLARE_DEV_REGISTRY_PATH = path.join(root, "registry");
 process.env.CLOUDFLARE_SEND_METRICS = "false";
 
-/** Copies the Build Output and points its text bindings at the stub. */
-function prepareArtifact() {
+/** Copies the Build Output and replaces its text bindings, so no URL leaves the machine. */
+function prepareArtifact(bindings) {
   cpSync(path.join(webDir, BUILD_OUTPUT_ROOT), path.join(root, BUILD_OUTPUT_ROOT), {
     recursive: true,
   });
   const configPath = getWorkerConfigPath(root);
   const config = JSON.parse(readFileSync(configPath, "utf8"));
-  for (const [name, value] of Object.entries(textBindings)) {
+  for (const [name, value] of Object.entries(bindings)) {
     config.env[name] = { type: "text", value };
   }
   writeFileSync(configPath, JSON.stringify(config));
@@ -189,8 +198,8 @@ const logger = {
   hasErrorLogged: () => false,
 };
 
-async function startWorker() {
-  prepareArtifact();
+async function startWorker(bindings) {
+  prepareArtifact(bindings);
   const [{ preview }, { cloudflare }] = await Promise.all([
     import("vite-plus"),
     import("@cloudflare/vite-plugin"),
@@ -222,18 +231,32 @@ async function stop() {
   rmSync(root, { recursive: true, force: true });
 }
 
+function failOnFatalLog() {
+  const fatal = logs.split("\n").find((line) => FATAL_LOG.test(line));
+  if (fatal) throw new Error(`Runtime error in Worker logs: ${fatal.trim()}`);
+}
+
 const startedAt = Date.now();
 /** Polls `check` until it returns a truthy value or the shared deadline passes. */
 async function waitFor(label, check) {
   while (Date.now() - startedAt < DEADLINE_MS) {
     const result = await check();
     if (result) return result;
+    failOnFatalLog();
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error(`Timed out waiting for: ${label}`);
 }
 
 const seen = (requestPath) => requests.filter((entry) => entry.path === requestPath);
+const okRun = `/api/v1/internal/game-data/sync-jobs/${OK_JOB.id}/run`;
+const workerOrigin = () => `http://127.0.0.1:${server.httpServer.address().port}`;
+async function runCron(cron) {
+  const url = `${workerOrigin()}/cdn-cgi/local/scheduled?cron=${encodeURIComponent(cron)}`;
+  const response = await fetch(url);
+  await response.arrayBuffer();
+  if (!response.ok) throw new Error(`scheduled(${cron}) answered ${response.status}`);
+}
 const results = [];
 function pass(label) {
   results.push(label);
@@ -249,14 +272,19 @@ try {
   if (artifact.config.observability?.enabled !== true) throw new Error("Workers Logs are off");
   pass(`build: ${artifact.config.name} (mode ${artifact.mode}) declares both Crons, Queue and DLQ`);
 
-  server = await startWorker();
-  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-  const runCron = async (cron) => {
-    const url = `${origin}/cdn-cgi/local/scheduled?cron=${encodeURIComponent(cron)}`;
-    const response = await fetch(url);
-    await response.arrayBuffer();
-    if (!response.ok) throw new Error(`scheduled(${cron}) answered ${response.status}`);
-  };
+  server = await startWorker(textBindings);
+  await runCron(EVERY_MINUTE);
+  await runCron(ACCOUNT_DELETION);
+  await waitFor("every job without Sentry", () =>
+    [...EVERY_MINUTE_PATHS, ACCOUNT_DELETION_PATH, okRun].every((p) => seen(p).length > 0),
+  );
+  pass("without Sentry: both Crons and the Queue consumer reached the product API");
+  await server.close();
+
+  requests.length = 0;
+  enqueuedJobs = [OK_JOB, ...FAILING_JOBS];
+  server = await startWorker({ ...textBindings, ...sentryBindings });
+  const origin = workerOrigin();
 
   const ssr = await waitFor("SSR of /", async () => {
     try {
@@ -292,7 +320,6 @@ try {
   await waitFor("account deletion", () => seen(ACCOUNT_DELETION_PATH).length > 0);
   pass(`scheduled: "${ACCOUNT_DELETION}" ran account_deletion`);
 
-  const okRun = `/api/v1/internal/game-data/sync-jobs/${OK_JOB.id}/run`;
   await waitFor("queue consumer run", () =>
     seen(okRun).some((entry) => entry.requestId === OK_JOB.requestId),
   );
@@ -328,8 +355,7 @@ try {
   await waitFor("the move to the DLQ", () => logs.split(moved).length > FAILING_JOBS.length);
   pass(`queue: both failing messages moved to ${consumer.deadLetterQueue} after maxRetries`);
 
-  const fatal = logs.split("\n").find((line) => FATAL_LOG.test(line));
-  if (fatal) throw new Error(`Runtime error in Worker logs: ${fatal.trim()}`);
+  failOnFatalLog();
   pass("logs: no require/Illegal invocation/uncaught errors");
   await stop();
   process.stdout.write(`\nWorker artifact smoke passed (${results.length} checks).\n`);

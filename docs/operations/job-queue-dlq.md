@@ -106,7 +106,8 @@ el backlog de la DLQ a mano en el dashboard hasta configurarlos.
 de Vite de Cloudflare) con un API stub local y un DSN de Sentry apuntando al stub. Comprueba que dos jobs cuyo
 runner responde 500 de forma persistente se reintentan tres veces, registran
 `queue.message.failed` y un evento de Sentry con su `job_id` en cada entrega, y terminan en
-`futrob-job-dlq`.
+`futrob-job-dlq`. Antes arranca el mismo artefacto sin DSN: con Sentry activo, su envoltorio de `fetch`
+oculta un `Illegal invocation` que sí rompería un Worker sin DSN.
 
 La alerta y el redrive solo se pueden probar contra Cloudflare, en staging. Un `jobId` inexistente
 no sirve: el runner responde `409` y el consumidor lo confirma en la primera entrega.
