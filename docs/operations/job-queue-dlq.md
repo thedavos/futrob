@@ -5,18 +5,18 @@ runners del API de producto; el estado durable vive en Postgres (`apps/api`).
 
 ## Triggers de Cron
 
-`apps/web/src/bootstrap/scheduled-jobs.ts` despacha por `controller.cron`. Cada expresión de
-`triggers.crons` en `apps/web/wrangler.jsonc` (nivel superior y `env.staging`) debe tener su lista
+`apps/web/src/bootstrap/scheduled-jobs.ts` despacha por `controller.cron`. Cada
+`triggers.scheduled` de `apps/web/cloudflare.config.ts` (producción y staging) debe tener su lista
 de jobs; `scheduled-jobs.test.ts` falla si ambas listas divergen. Un trigger sin jobs se registra
 (`scheduled.cron.unknown`) y se reporta a Sentry.
 
-| Cron        | Jobs (tag `job` en Sentry)                                                                                                                                                               |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `* * * * *` | `schedule_change_expiry`, `confirmation_expiry`, `candidate_recalculation`, `upcoming_match_reminders`, `email_dispatch`, `enqueue_due_provider_syncs`, `recover_next_provider_sync_job` |
-| `7 * * * *` | `account_deletion` (el periodo de gracia dura días; una hora de retraso no cambia nada)                                                                                                  |
+| Cron        | Jobs (tag `job` en Sentry)                                                                                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `* * * * *` | `schedule_change_expiry`, `confirmation_expiry`, `candidate_recalculation`, `upcoming_match_reminders`, `email_dispatch`, `external_club_crests`, `enqueue_due_provider_syncs`, `recover_next_provider_sync_job` |
+| `7 * * * *` | `account_deletion` (el periodo de gracia dura días; una hora de retraso no cambia nada)                                                                                                                          |
 
 Cada POST interno (Cron y consumidor de Queue) se cancela con `AbortSignal.timeout` tras
-`INTERNAL_JOB_TIMEOUT_MS` (var de Wrangler; 30000 por defecto). Un job fallido o cancelado
+`INTERNAL_JOB_TIMEOUT_MS` (binding de texto en `cloudflare.config.ts`; 30000 por defecto). Un job fallido o cancelado
 registra `scheduled.job.failed` y se reporta a Sentry con los tags `handler`, `job` y `cron`.
 
 ## Queue `futrob-job-queue`
@@ -35,9 +35,9 @@ El consumidor (`apps/web/src/bootstrap/register-workers.ts`) procesa mensajes
 - **Cuerpo inválido**: log `queue.message.invalid` y Sentry (`InvalidQueueMessageError`) solo con
   la ruta y el código de cada issue de validación, nunca el cuerpo; después `ack()`.
 
-Tras `max_retries: 3` (cuatro entregas), Cloudflare mueve el mensaje a `futrob-job-dlq`. Ningún
+Tras `maxRetries: 3` (cuatro entregas), Cloudflare mueve el mensaje a `futrob-job-dlq`. Ningún
 consumidor lee la DLQ: los mensajes quedan disponibles para diagnóstico durante la retención de la
-cola (hasta 14 días en planes de pago; revisar con `wrangler queues info futrob-job-dlq`).
+cola (hasta 14 días en planes de pago; revisar `message_retention_period` con `npx cf queues get <queue-id>`).
 
 ## Alerta de backlog de la DLQ
 
@@ -78,7 +78,8 @@ Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
    `futrob-job-dlq-staging` → `futrob-job-queue-staging`. Un mensaje en la cola de otro entorno
    busca el job en otra API, recibe `409` y se confirma sin ejecutar nada. Volver a publicar el
    cuerpo (`{ "jobId": "…", "requestId": "…" }`) desde el dashboard (Queues → cola → Messages →
-   **Send**) o con la API REST (`POST /accounts/{account_id}/queues/{queue_id}/messages`). Repetir
+   **Send**) o con la API REST (`POST /accounts/{account_id}/queues/{queue_id}/messages`; en la CLI,
+   `npx cf queues messages push <queue-id>`). Repetir
    un job es seguro: el claim y la finalización están protegidos por el token de lease.
 5. **Comprobar el estado durable.** `queue.batch.completed` no basta: también aparece cuando el
    API pide reintentar. Buscar en Workers Logs `queue.message.settled jobId=<id>` y leer `status`:
@@ -100,8 +101,9 @@ el backlog de la DLQ a mano en el dashboard hasta configurarlos.
 
 ## Prueba del flujo
 
-`npm run smoke:worker` (tras `npm run build`, también en CI) arranca `apps/web/dist/server` en
-workerd con un API stub local y un DSN de Sentry apuntando al stub. Comprueba que dos jobs cuyo
+`npm run smoke:worker` (tras `npm run build`, también en CI) arranca el Build Output de
+`apps/web/.cloudflare/output` en workerd (una copia temporal, con el servidor de preview del plugin
+de Vite de Cloudflare) con un API stub local y un DSN de Sentry apuntando al stub. Comprueba que dos jobs cuyo
 runner responde 500 de forma persistente se reintentan tres veces, registran
 `queue.message.failed` y un evento de Sentry con su `job_id` en cada entrega, y terminan en
 `futrob-job-dlq`.
@@ -120,12 +122,12 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
    minutos en propagar el cambio: esperar hasta que los Workers Logs de `futrob-web-staging` pasen
    15 minutos sin invocaciones `scheduled` antes de seguir.
 2. **Crear un job desechable persistido** en el API de staging:
-   `POST https://api.staging.futrob.app/api/v1/internal/game-data/sync-jobs` con
+   `POST https://api.staging.futrob.com/api/v1/internal/game-data/sync-jobs` con
    `INTERNAL_JOB_SECRET` y un cuerpo válido (`organizationId` de una organización de prueba,
    `providerKey: "ea-clubs"`, club, plataforma, edición, tipo de partido y `maxResultCount`).
    Anotar `id`, `requestId` y el estado pendiente de la respuesta (`status: queued`).
-3. **Provocar un fallo controlado:** fijar con `wrangler secret put INTERNAL_JOB_SECRET --env staging`
-   un valor distinto del del API de staging. El runner responde `401` a cada entrega.
+3. **Provocar un fallo controlado:** fijar en el Worker `futrob-web-staging` (dashboard → Settings →
+   Variables and Secrets) un `INTERNAL_JOB_SECRET` distinto del del API de staging. El runner responde `401` a cada entrega.
 4. **Publicar** `{ "jobId": "<id>", "requestId": "<requestId>" }` en `futrob-job-queue-staging`.
 5. **Registrar el fallo:** las cuatro líneas `queue.message.failed jobId=<id>` en los Workers Logs
    de `futrob-web-staging`, los cuatro eventos de Sentry (`environment:staging`, `job_id=<id>`), el
@@ -135,8 +137,12 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
    prueban el estado (registran ruta y código, no el job), así que, justo antes de republicar, leer
    el ledger de staging en solo lectura:
    `SELECT status, attempt FROM provider_sync_jobs WHERE id = '<id>';` debe devolver
-   `queued` con `attempt = 0`. Si no, el job ya lo ejecutó otro proceso: la prueba no vale; crear
-   otro job y repetir.
+   `queued` con `attempt = 0`. Si no, el job ya lo ejecutó otro proceso: la prueba no vale.
+   Antes de repetirla con otro job, resolver la copia del ensayo inválido, que sigue en
+   `futrob-job-dlq-staging` y mantiene la alerta en fallo: registrar su `jobId` y su `status` del
+   ledger, y confirmarla según los pasos 5 y 6 de
+   [Inspección y redrive manual](#inspección-y-redrive-manual) (`succeeded`, o `dead` con la
+   intervención registrada). Volver al paso 2 solo cuando esa cola mida `backlog_count=0`.
 7. **Redrive en staging:** volver a publicar el mismo cuerpo en `futrob-job-queue-staging`.
    Registrar en los logs de `futrob-web-staging` `queue.message.settled jobId=<id> status=…` y, en
    los logs del API de staging, el `POST /internal/game-data/sync-jobs/<id>/run` con
@@ -148,28 +154,32 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
    `Job DLQ Backlog` mide `backlog_count=0` para esa cola.
 8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7 * * * *`
    (`npm run deploy:staging -w @futrob/web` los vuelve a declarar) y comprobar que el siguiente
-   `* * * * *` registra los siete jobs sin `scheduled.job.failed` contra el API de staging, y que
+   `* * * * *` ejecuta sus ocho jobs sin `scheduled.job.failed` contra el API de staging, y que
    `7 * * * *` ejecuta `account_deletion`.
 
 ## Entorno staging
 
-`env.staging` en `apps/web/wrangler.jsonc` despliega `futrob-web-staging`, un Worker propio con
-sus propios vars, Cron, R2 (`futrob-media-staging`), Queue (`futrob-job-queue-staging`) y DLQ
-(`futrob-job-dlq-staging`), contra el API y auth de staging. Antes del primer despliegue:
+`npm run deploy:staging -w @futrob/web` compila con `--mode staging`, que elige el bloque `staging`
+de `apps/web/cloudflare.config.ts`, y despliega `futrob-web-staging`: un Worker propio con sus vars,
+Cron, R2 (`futrob-media-staging`), Queue (`futrob-job-queue-staging`) y DLQ
+(`futrob-job-dlq-staging`), contra el API y auth de staging. `cf deploy --prebuilt --mode staging`
+falla si el build se hizo con otro modo. Antes del primer despliegue:
 
 ```bash
-npx wrangler r2 bucket create futrob-media-staging
-npx wrangler queues create futrob-job-queue-staging
-npx wrangler queues create futrob-job-dlq-staging
-# Secretos del Worker de staging (no se heredan de producción):
-npx wrangler secret put AUTH_PROXY_SECRET   --env staging -c apps/web/wrangler.jsonc
-npx wrangler secret put BFF_SERVICE_SECRET  --env staging -c apps/web/wrangler.jsonc
-npx wrangler secret put INTERNAL_JOB_SECRET --env staging -c apps/web/wrangler.jsonc
-npx wrangler secret put SENTRY_DSN          --env staging -c apps/web/wrangler.jsonc
-npm run deploy:staging -w @futrob/web
+npx cf r2 buckets create --name futrob-media-staging
+npx cf queues create --queue-name futrob-job-queue-staging
+npx cf queues create --queue-name futrob-job-dlq-staging
+# Primer despliegue: el Worker aún no existe, así que sus secretos van en un archivo .env fuera del
+# repositorio: AUTH_PROXY_SECRET, BFF_SERVICE_SECRET, INTERNAL_JOB_SECRET y SENTRY_DSN.
+npm run deploy:staging -w @futrob/web -- --secrets-file /ruta/absoluta/staging.env
 ```
 
-Los hosts `staging.futrob.app`, `api.staging.futrob.app` y `auth.staging.futrob.app` deben
+Los secretos no se heredan de producción. `cf deploy` falla si falta uno de los tres declarados en
+`cloudflare.config.ts`; `SENTRY_DSN` es opcional y sin él Sentry queda apagado. Los despliegues
+siguientes conservan los valores y no necesitan `--secrets-file`. Para revisar un despliegue sin
+subir nada: `npm run deploy:staging -w @futrob/web -- --dry-run`.
+
+Los hosts `staging.futrob.com`, `api.staging.futrob.com` y `auth.staging.futrob.com` deben
 apuntar a los servicios de staging (Railway para API y auth), con sus propios secretos alineados
 (`INTERNAL_JOB_SECRET`, `BFF_SERVICE_SECRET`, `AUTH_PROXY_SECRET`). Validar Cron y Queue allí:
 los logs de Workers deben mostrar `queue.batch.completed` y ningún `scheduled.job.failed`, y el

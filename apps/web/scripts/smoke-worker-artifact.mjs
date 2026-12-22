@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
- * Boots the compiled Worker (`apps/web/dist/server`, from `npm run build`) in workerd through
- * `wrangler dev --local` and drives every handler against a stub product API on 127.0.0.1:
+ * Boots the compiled Worker (the Build Output in `apps/web/.cloudflare/output`, from
+ * `npm run build`) in workerd through the Cloudflare Vite plugin's preview server, and drives
+ * every handler against a stub product API on 127.0.0.1. It serves a temporary copy of the
+ * output whose text bindings point at the stub; bundle, triggers and queues are the built ones.
  *
  * - `fetch`: SSR of `/` and one BFF route that calls the product API.
  * - `scheduled`: each Cron trigger runs only its own jobs (`controller.cron` dispatch).
  * - `queue`: the enqueue Cron publishes to JOB_QUEUE and the consumer runs the jobs; a job whose
- *   runner keeps answering 500 is retried until `max_retries` and logged on every attempt.
+ *   runner keeps answering 500 is retried until `maxRetries`, logged on every attempt and moved
+ *   to the DLQ.
  * - Sentry: with a DSN pointing at the stub, every failed delivery of two jobs that fail the same
  *   way arrives as its own event tagged with that job. Local workerd builds a client per
  *   invocation, so this does not exercise Dedupe across invocations; sentry.test.ts covers that.
@@ -14,17 +17,20 @@
  * Fails on runtime errors that unit tests cannot see (`Calling require for "events"`,
  * `Illegal invocation`). Nothing leaves the machine: every URL points at the stub.
  */
-import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
-import net from "node:net";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
+import {
+  BUILD_OUTPUT_ROOT,
+  getWorkerConfigPath,
+  readBuildOutput,
+} from "@cloudflare/build-output-utils";
 
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const configPath = path.join(webDir, "dist/server/wrangler.json");
-const DEADLINE_MS = Number(process.env.SMOKE_DEADLINE_MS ?? 120_000);
+const DEADLINE_MS = Number(process.env.SMOKE_DEADLINE_MS ?? 60_000);
 const EVERY_MINUTE = "* * * * *";
 const ACCOUNT_DELETION = "7 * * * *";
 const JOB_SECRET = "smoke-internal-job-secret";
@@ -34,7 +40,7 @@ const FAILING_JOBS = [
   { id: "smoke-dlq-a", requestId: "22222222-2222-4222-8222-222222222222" },
   { id: "smoke-dlq-b", requestId: "33333333-3333-4333-8333-333333333333" },
 ];
-/** First delivery plus `max_retries` (3) in wrangler.jsonc. */
+/** First delivery plus `maxRetries` (3) in cloudflare.config.ts. */
 const FAILING_ATTEMPTS = 4;
 const EVERY_MINUTE_PATHS = [
   "/api/v1/internal/scheduling/reschedule-expiry/run",
@@ -42,18 +48,24 @@ const EVERY_MINUTE_PATHS = [
   "/api/v1/internal/results/candidate-recalculation/run",
   "/api/v1/internal/notifications/upcoming-matches/run",
   "/api/v1/internal/notifications/email-dispatch/run",
+  "/api/v1/internal/teams/external-club-crests/run",
   "/api/v1/internal/game-data/sync-jobs/enqueue-due",
   "/api/v1/internal/game-data/sync-jobs/run-next",
 ];
 const ACCOUNT_DELETION_PATH = "/api/v1/internal/identity/account-deletion/run";
 const FATAL_LOG = /Calling require for|Illegal invocation|Uncaught|scheduled\.job\.failed/;
 
-if (!existsSync(configPath)) {
-  console.error(
-    `Missing ${path.relative(process.cwd(), configPath)}. Run \`npm run build\` first.`,
-  );
+/** Text, secret, trigger and queue settings the build recorded for the default Worker. */
+let artifact;
+try {
+  const { rootConfig, workers } = await readBuildOutput(webDir);
+  artifact = { mode: rootConfig.buildContext.mode, config: workers.default.config };
+} catch (error) {
+  console.error(`${error instanceof Error ? error.message : error}\nRun \`npm run build\` first.`);
   process.exit(1);
 }
+const schedules = artifact.config.triggers.filter((trigger) => trigger.type === "scheduled");
+const consumer = artifact.config.triggers.find((trigger) => trigger.type === "queue");
 
 /** @type {Array<{ method: string; path: string; auth: string | undefined; requestId: string | undefined }>} */
 const requests = [];
@@ -125,87 +137,95 @@ const stub = createServer(async (request, response) => {
   return json(503, { error: { code: "smoke.unavailable" } });
 });
 
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-
 await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
-const stubOrigin = `http://127.0.0.1:${stub.address().port}`;
-const [port, inspectorPort] = [await freePort(), await freePort()];
-const origin = `http://127.0.0.1:${port}`;
+const stubHost = `127.0.0.1:${stub.address().port}`;
 
-const vars = {
-  FUTROB_API_BASE_URL: `${stubOrigin}/api/v1`,
-  FUTROB_AUTH_BASE_URL: stubOrigin,
-  APP_BASE_URL: origin,
-  INTERNAL_JOB_SECRET: JOB_SECRET,
-  BFF_SERVICE_SECRET: "smoke-bff-service-secret",
-  AUTH_PROXY_SECRET: "smoke-auth-proxy-secret-of-32-characters",
+const textBindings = {
+  FUTROB_API_BASE_URL: `http://${stubHost}/api/v1`,
+  FUTROB_AUTH_BASE_URL: `http://${stubHost}`,
+  APP_BASE_URL: `http://${stubHost}`,
   INTERNAL_JOB_TIMEOUT_MS: "5000",
   // Sentry on, reporting to the stub; ENVIRONMENT=development still skips the BFF rate limit.
   NODE_ENV: "production",
-  SENTRY_DSN: `http://smoke@127.0.0.1:${stub.address().port}/1`,
+  SENTRY_DSN: `http://smoke@${stubHost}/1`,
   SENTRY_ENVIRONMENT: "smoke",
   ENVIRONMENT: "development",
 };
-const wranglerBin = path.join(
-  path.dirname(createRequire(path.join(webDir, "package.json")).resolve("wrangler/package.json")),
-  "bin/wrangler.js",
-);
-const wrangler = spawn(
-  process.execPath,
-  [
-    wranglerBin,
-    "dev",
-    "--config",
-    configPath,
-    "--local",
-    "--ip",
-    "127.0.0.1",
-    "--port",
-    String(port),
-    "--inspector-port",
-    String(inspectorPort),
-    "--show-interactive-dev-session=false",
-    ...Object.entries(vars).flatMap(([key, value]) => ["--var", `${key}:${value}`]),
-  ],
-  {
-    cwd: webDir,
-    detached: true,
-    env: { ...process.env, CI: "true", WRANGLER_SEND_METRICS: "false" },
-    stdio: ["ignore", "pipe", "pipe"],
-  },
-);
-let logs = "";
-wrangler.stdout.on("data", (chunk) => (logs += chunk));
-wrangler.stderr.on("data", (chunk) => (logs += chunk));
-let wranglerExited = false;
-wrangler.on("exit", () => (wranglerExited = true));
+const secrets = {
+  INTERNAL_JOB_SECRET: JOB_SECRET,
+  BFF_SERVICE_SECRET: "smoke-bff-service-secret",
+  AUTH_PROXY_SECRET: "smoke-auth-proxy-secret-of-32-characters",
+};
 
-function stop() {
+const root = mkdtempSync(path.join(tmpdir(), "futrob-worker-smoke-"));
+// Outside the shared registry, so a local dev server's `futrob-web` is neither seen nor replaced.
+process.env.CLOUDFLARE_DEV_REGISTRY_PATH = path.join(root, "registry");
+process.env.CLOUDFLARE_SEND_METRICS = "false";
+
+/** Copies the Build Output and points its text bindings at the stub. */
+function prepareArtifact() {
+  cpSync(path.join(webDir, BUILD_OUTPUT_ROOT), path.join(root, BUILD_OUTPUT_ROOT), {
+    recursive: true,
+  });
+  const configPath = getWorkerConfigPath(root);
+  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  for (const [name, value] of Object.entries(textBindings)) {
+    config.env[name] = { type: "text", value };
+  }
+  writeFileSync(configPath, JSON.stringify(config));
+  const devVars = Object.entries(secrets).map(([name, value]) => `${name}=${value}`);
+  writeFileSync(path.join(root, ".dev.vars"), `${devVars.join("\n")}\n`);
+}
+
+let logs = "";
+const record = (message) => (logs += `${stripVTControlCharacters(String(message))}\n`);
+const logger = {
+  hasWarned: false,
+  info: record,
+  warn: record,
+  warnOnce: record,
+  error: record,
+  clearScreen() {},
+  hasErrorLogged: () => false,
+};
+
+async function startWorker() {
+  prepareArtifact();
+  const [{ preview }, { cloudflare }] = await Promise.all([
+    import("vite-plus"),
+    import("@cloudflare/vite-plugin"),
+  ]);
+  return preview({
+    root,
+    configFile: false,
+    customLogger: logger,
+    preview: { host: "127.0.0.1", port: 0 },
+    plugins: [
+      cloudflare({
+        viteEnvironment: { name: "ssr" },
+        inspectorPort: false,
+        persistState: false,
+        remoteBindings: false,
+        types: { generate: false },
+      }),
+    ],
+  });
+}
+
+let server;
+async function stop() {
   // SMOKE_LOG_FILE keeps the full Worker output as evidence (CI uploads it on failure).
   if (process.env.SMOKE_LOG_FILE) writeFileSync(process.env.SMOKE_LOG_FILE, logs);
-  if (wrangler.pid === undefined) return;
-  try {
-    // Negative pid: the whole process group, so workerd exits with wrangler.
-    process.kill(-wrangler.pid, "SIGTERM");
-  } catch {
-    // Already gone.
-  }
+  await server?.close();
+  stub.closeAllConnections();
   stub.close();
+  rmSync(root, { recursive: true, force: true });
 }
 
 const startedAt = Date.now();
 /** Polls `check` until it returns a truthy value or the shared deadline passes. */
 async function waitFor(label, check) {
   while (Date.now() - startedAt < DEADLINE_MS) {
-    if (wranglerExited) throw new Error(`wrangler exited while waiting for: ${label}`);
     const result = await check();
     if (result) return result;
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -221,6 +241,23 @@ function pass(label) {
 }
 
 try {
+  const crons = schedules.map((trigger) => trigger.schedule).sort();
+  if (crons.join() !== [EVERY_MINUTE, ACCOUNT_DELETION].sort().join()) {
+    throw new Error(`Unexpected Cron triggers in the build: ${crons.join(", ")}`);
+  }
+  if (!consumer?.deadLetterQueue) throw new Error("The build has no Queue consumer with a DLQ");
+  if (artifact.config.observability?.enabled !== true) throw new Error("Workers Logs are off");
+  pass(`build: ${artifact.config.name} (mode ${artifact.mode}) declares both Crons, Queue and DLQ`);
+
+  server = await startWorker();
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const runCron = async (cron) => {
+    const url = `${origin}/cdn-cgi/local/scheduled?cron=${encodeURIComponent(cron)}`;
+    const response = await fetch(url);
+    await response.arrayBuffer();
+    if (!response.ok) throw new Error(`scheduled(${cron}) answered ${response.status}`);
+  };
+
   const ssr = await waitFor("SSR of /", async () => {
     try {
       const response = await fetch(`${origin}/`);
@@ -240,10 +277,7 @@ try {
   await waitFor("BFF call to the product API", () => seen("/api/v1/public/plans").length > 0);
   pass(`fetch: BFF /api/v1/public/plans reached the product API (answered ${bff.status})`);
 
-  const everyMinute = await fetch(
-    `${origin}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent(EVERY_MINUTE)}`,
-  );
-  if (!everyMinute.ok) throw new Error(`scheduled(${EVERY_MINUTE}) answered ${everyMinute.status}`);
+  await runCron(EVERY_MINUTE);
   await waitFor("every-minute jobs", () => EVERY_MINUTE_PATHS.every((p) => seen(p).length > 0));
   const unauthorized = requests.filter(
     (entry) => entry.path.startsWith("/api/v1/internal/") && entry.auth !== `Bearer ${JOB_SECRET}`,
@@ -254,10 +288,7 @@ try {
   }
   pass(`scheduled: "${EVERY_MINUTE}" ran its ${EVERY_MINUTE_PATHS.length} jobs only`);
 
-  const hourly = await fetch(
-    `${origin}/cdn-cgi/handler/scheduled?cron=${encodeURIComponent(ACCOUNT_DELETION)}`,
-  );
-  if (!hourly.ok) throw new Error(`scheduled(${ACCOUNT_DELETION}) answered ${hourly.status}`);
+  await runCron(ACCOUNT_DELETION);
   await waitFor("account deletion", () => seen(ACCOUNT_DELETION_PATH).length > 0);
   pass(`scheduled: "${ACCOUNT_DELETION}" ran account_deletion`);
 
@@ -293,26 +324,19 @@ try {
     });
   }
   pass(`sentry: ${FAILING_ATTEMPTS} events per failing job, tagged job/job_id/request_id`);
-  await waitFor(
-    "the move to the DLQ",
-    () =>
-      (
-        logs.match(
-          /Moving message "[^"]+" on queue "futrob-job-queue" to dead letter queue "futrob-job-dlq"/g,
-        ) ?? []
-      ).length >= FAILING_JOBS.length,
-  );
-  pass("queue: both failing messages moved to futrob-job-dlq after max_retries");
+  const moved = `on queue "${consumer.name}" to dead letter queue "${consumer.deadLetterQueue}"`;
+  await waitFor("the move to the DLQ", () => logs.split(moved).length > FAILING_JOBS.length);
+  pass(`queue: both failing messages moved to ${consumer.deadLetterQueue} after maxRetries`);
 
   const fatal = logs.split("\n").find((line) => FATAL_LOG.test(line));
   if (fatal) throw new Error(`Runtime error in Worker logs: ${fatal.trim()}`);
   pass("logs: no require/Illegal invocation/uncaught errors");
-  stop();
+  await stop();
   process.stdout.write(`\nWorker artifact smoke passed (${results.length} checks).\n`);
 } catch (error) {
-  stop();
+  await stop();
   console.error(`\nnot ok - ${error instanceof Error ? error.message : String(error)}`);
-  console.error("\n--- wrangler output (tail) ---");
+  console.error("\n--- Worker output (tail) ---");
   console.error(logs.split("\n").slice(-60).join("\n"));
   process.exit(1);
 }
