@@ -1,6 +1,7 @@
 import {
   infiniteQueryOptions,
   type InfiniteData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -17,11 +18,13 @@ import type {
   ListOrganizationInvitationsResponse,
   OrganizationInvitationStatusDto,
   OrganizationNameAvailabilityRequest,
+  OrganizationProfileDto,
   OrganizationSlugAvailabilityRequest,
   UpdateOrganizationProfileRequest,
   UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { changeOrganizationLogo } from "./change-organization-logo.ts";
 import { grantScopeQuery } from "./member-grants-model.ts";
@@ -68,7 +71,24 @@ export function useOrganizationProfileQuery(organizationId: string) {
   return useQuery({
     queryKey: queryKeys.organizations.profile(organizationId),
     queryFn: () => organizationsBrowserClient.getProfile(organizationId),
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
   });
+}
+
+async function storeSavedProfile(
+  queryClient: QueryClient,
+  organizationId: string,
+  profile: OrganizationProfileDto,
+): Promise<void> {
+  const queryKey = queryKeys.organizations.profile(organizationId);
+  // A read started before the save would bring the old profile back.
+  await queryClient.cancelQueries({ queryKey, exact: true });
+  queryClient.setQueryData(queryKey, profile);
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+    // Explore cards and details name the organizer.
+    queryClient.invalidateQueries({ queryKey: [...queryKeys.competitions.all, "explore"] }),
+  ]);
 }
 
 export function useUpdateOrganizationProfileMutation(organizationId: string) {
@@ -77,13 +97,7 @@ export function useUpdateOrganizationProfileMutation(organizationId: string) {
   return useMutation({
     mutationFn: (input: UpdateOrganizationProfileRequest) =>
       organizationsBrowserClient.updateProfile(organizationId, input),
-    onSuccess: async (profile) => {
-      queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.exploreDetails }),
-      ]);
-    },
+    onSuccess: (profile) => storeSavedProfile(queryClient, organizationId, profile),
   });
 }
 
@@ -92,13 +106,7 @@ export function useChangeOrganizationLogoMutation(organizationId: string) {
 
   return useMutation({
     mutationFn: (file: File | null) => changeOrganizationLogo(organizationId, file),
-    onSuccess: async (profile) => {
-      queryClient.setQueryData(queryKeys.organizations.profile(organizationId), profile);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.exploreDetails }),
-      ]);
-    },
+    onSuccess: (profile) => storeSavedProfile(queryClient, organizationId, profile),
   });
 }
 

@@ -1,8 +1,13 @@
 import type { Hono } from "hono";
-import { pingResponseSchema } from "@futrob/api-contracts";
+import { performanceDiagnosticsResponseSchema, pingResponseSchema } from "@futrob/api-contracts";
 import type { AppDeps } from "@/app.ts";
-import { createOpenApiRouter } from "@/http/openapi/router.ts";
-import { metaHealthRoute, metaPingRoute } from "@/http/openapi/routes/meta.ts";
+import { createInternalOpenApiRouter, createOpenApiRouter } from "@/http/openapi/router.ts";
+import {
+  getPerformanceDiagnosticsRoute,
+  metaHealthRoute,
+  metaPingRoute,
+} from "@/http/openapi/routes/meta.ts";
+import type { PerformanceRegistry } from "@/observability/performance/performance-registry.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
 export function registerMetaRoutes(app: Hono, deps: AppDeps): void {
@@ -28,4 +33,24 @@ export function registerMetaRoutes(app: Hono, deps: AppDeps): void {
   });
 
   app.route("/", router);
+}
+
+/** Internal only: anonymous callers, users and the web BFF never see these counters. */
+export function registerPerformanceDiagnosticsRoutes(
+  app: Hono,
+  deps: Pick<AppDeps, "internalJobSecret">,
+  registry: PerformanceRegistry,
+): void {
+  const internal = createInternalOpenApiRouter(deps.internalJobSecret);
+  internal.openapi(getPerformanceDiagnosticsRoute, () => {
+    const { startedAt, observedAt, ...counters } = registry.snapshot();
+    return jsonResponse(
+      performanceDiagnosticsResponseSchema.parse({
+        ...counters,
+        startedAt: startedAt.toISOString(),
+        observedAt: observedAt.toISOString(),
+      }),
+    );
+  });
+  app.route("/", internal);
 }

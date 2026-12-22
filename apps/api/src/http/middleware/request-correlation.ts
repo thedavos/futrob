@@ -6,6 +6,7 @@ import {
   runWithRequestCorrelation,
   type CorrelationLogger,
 } from "@/context/request-correlation.ts";
+import { currentRequestPerformance } from "@/observability/performance/request-performance.ts";
 
 export function createRequestCorrelationMiddleware(logger: CorrelationLogger) {
   return createMiddleware(async (c, next) => {
@@ -16,11 +17,18 @@ export function createRequestCorrelationMiddleware(logger: CorrelationLogger) {
       try {
         await next();
       } finally {
+        const spent = currentRequestPerformance();
         logCorrelatedInfo("http.request.completed", {
           method: c.req.method,
           path: c.req.path,
           status: c.res.status,
           durationMs: Math.round(performance.now() - startedAt),
+          ...(spent && {
+            route: spent.route,
+            queries: spent.queries,
+            dbMs: Math.round(spent.dbMs),
+            poolWaitMs: Math.round(spent.poolWaitMs),
+          }),
         });
       }
     });

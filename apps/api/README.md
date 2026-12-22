@@ -159,6 +159,10 @@ Default port is `8787`. The app boots without a database. Without
 | `RESULTS_SYSTEM_ACTOR_ID`    | for Results expiry | unset                                         | Existing actor provisioned through apps/auth; automatic audit uses capacity=system |
 | `INITIAL_SUPERUSER_ACTOR_ID` | no                 | unset                                         | Seeds and audits the first superuser; must be an existing actor                    |
 | `EA_CLUBS_BASE_URL`          | no                 | `https://proclubs.ea.com/api/fc`              | EA Clubs egress base                                                               |
+| `DB_POOL_MAX`                | no                 | `15`                                          | Product Postgres pool size (1..100)                                                |
+| `DB_STATEMENT_TIMEOUT_MS`    | no                 | `10000`                                       | Longest one product statement may run, lock waits included (1000..60000)           |
+| `SERVER_TIMING_ENABLED`      | no                 | off (on in development)                       | `true` adds `Server-Timing` to responses; staging only                             |
+| `SENTRY_TRACES_SAMPLE_RATE`  | no                 | `0.1`                                         | Share of requests traced (0..1); an invalid value keeps the default                |
 | `CORS_ORIGINS`               | no                 | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated browser origins allowed to call the API                            |
 
 Local file:
@@ -257,6 +261,24 @@ root with `npm run test -- run apps/api/src/http/routes/public-portal.test.ts`.
 
 This stops new image requests. Already downloaded files, open previews and social
 network caches can retain earlier copies.
+
+## Performance diagnostics
+
+`GET /api/v1/internal/diagnostics/performance` (`Authorization: Bearer $INTERNAL_JOB_SECRET`, never
+the BFF secret or an actor) returns p50/p95/max per route template (duration, queries and pool wait
+per request), the counters of the product and rate-limit pools, and the slow statements by
+operation name (`select official_results`). It never holds SQL, parameters, requested paths or
+actors. Each process keeps its own newest 256 requests per route, so ask every replica; a restart
+empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-client-freshness.md).
+
+- Statements over 100 ms log `db.query.slow` with the operation name, duration, route and request id.
+- `http.request.completed` logs `route`, `queries`, `dbMs` and `poolWaitMs`.
+- Interactive statements stop at `DB_STATEMENT_TIMEOUT_MS`. Full rebuilds (standings tables after a
+  sanction, the fixture tie backfill) use `createRebuildTransactionPort`: `SET LOCAL
+  statement_timeout` of 60 s, only inside their transaction.
+- `TEST_DATABASE_URL=… npm run measure:reads -w @futrob/api` seeds one league in a temporary schema
+  of a disposable Postgres, measures the heaviest reads and drops the schema. Never point it at a
+  shared database. Last results: [perf-409](/docs/evidence/perf-409/README.md).
 
 ## Railway notes
 

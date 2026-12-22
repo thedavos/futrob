@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ChangeOrganizationRoleRequest,
@@ -10,7 +11,9 @@ import { FutrobApiError, type TeamScope } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { allowedPermissionSet, MOBILE_PERMISSION } from "@/modules/authorization/permissions";
 import type { SessionGeneration } from "@/modules/identity/session-store";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
 /**
@@ -214,9 +217,13 @@ function profileKey(generation: SessionGeneration, organizationId: string) {
 
 export function useOrganizationProfile(organizationId: string, enabled: boolean) {
   const generation = useSessionGeneration();
+  useRefreshStaleOnReturn(
+    useMemo(() => profileKey(generation, organizationId), [generation, organizationId]),
+  );
   return useQuery({
     queryKey: profileKey(generation, organizationId),
     queryFn: ({ signal }) => getFutrobClient().organizations.get(organizationId, { signal }),
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
     enabled,
     retry: false,
   });
@@ -228,12 +235,19 @@ export function useUpdateOrganizationProfile(organizationId: string) {
   return useMutation({
     mutationFn: (input: UpdateOrganizationProfileRequest) =>
       getFutrobClient().organizations.updateProfile(organizationId, input),
-    onSuccess: (profile) => {
-      queryClient.setQueryData(profileKey(generation, organizationId), profile);
-      // The context selector names organizations from the workspace options.
-      return queryClient.invalidateQueries({
-        queryKey: mobileQueryKeys.workspaceOptions(generation),
-      });
+    onSuccess: async (profile) => {
+      const queryKey = profileKey(generation, organizationId);
+      // A read started before the save would bring the old profile back.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, profile);
+      // The context selector and the explore views name the organization.
+      await Promise.all(
+        [
+          mobileQueryKeys.workspaceOptions(generation),
+          mobileQueryKeys.playerSpace(generation, "explore"),
+          mobileQueryKeys.playerSpace(generation, "explore-competition"),
+        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
     },
   });
 }

@@ -10,6 +10,7 @@ import {
   type CorrelationLogEntry,
 } from "@/context/request-correlation.ts";
 import {
+  createRebuildTransactionPort,
   getPgExecutor,
   isInPgTransaction,
   PostgresTransactionPort,
@@ -27,6 +28,26 @@ function createTestSetup() {
   const fakePool: FakePgPool = { connect, query: client.query };
   return { client, pool: asPgPool(fakePool), connect, release };
 }
+
+describe("createRebuildTransactionPort", () => {
+  it("raises the statement budget inside the transaction only", async () => {
+    const { client, pool } = createTestSetup();
+
+    await createRebuildTransactionPort(pool, 45_000).runInTransaction(() =>
+      // A nested step joins the rebuild instead of opening its own transaction.
+      new PostgresTransactionPort(pool).runInTransaction(async () => {
+        await getPgExecutor(pool).query("DELETE FROM competition_standing_snapshots");
+      }),
+    );
+
+    expect(client.queries).toEqual([
+      "BEGIN",
+      "SET LOCAL statement_timeout = 45000",
+      "DELETE FROM competition_standing_snapshots",
+      "COMMIT",
+    ]);
+  });
+});
 
 describe("PostgresTransactionPort", () => {
   it("commits when the operation succeeds", async () => {

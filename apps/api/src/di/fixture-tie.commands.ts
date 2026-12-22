@@ -42,13 +42,16 @@ export function createFixtureTieCommands(deps: {
   readonly scheduling: Pick<SchedulingModule, "resolveFixtureTie" | "reconcileCompetitionFixture">;
   readonly statistics: Pick<StatisticsModule, "ports">;
   readonly transaction: TransactionPort;
+  /** For the backfill, whose statements may outlast the interactive budget. */
+  readonly rebuildTransaction: TransactionPort;
 }): FixtureTieCommands {
   async function atomically<Value, Failure>(
+    transaction: TransactionPort,
     competitionId: CompetitionId,
     run: () => Promise<Result<Value, Failure>>,
   ): Promise<Result<Value, Failure>> {
     try {
-      return await deps.transaction.runInTransaction(() =>
+      return await transaction.runInTransaction(() =>
         deps.statistics.ports.teamPerformanceLock.runExclusive(competitionId, async () => {
           const outcome = await run();
           if (outcome.isErr()) throw new RollbackWithFailure(outcome.error);
@@ -67,11 +70,13 @@ export function createFixtureTieCommands(deps: {
   return {
     resolve: {
       execute: (input) =>
-        atomically(input.competitionId, () => deps.scheduling.resolveFixtureTie.execute(input)),
+        atomically(deps.transaction, input.competitionId, () =>
+          deps.scheduling.resolveFixtureTie.execute(input),
+        ),
     },
     backfill: {
       execute: (input) =>
-        atomically(input.competitionId, () =>
+        atomically(deps.rebuildTransaction, input.competitionId, () =>
           deps.scheduling.reconcileCompetitionFixture.execute(input),
         ),
     },

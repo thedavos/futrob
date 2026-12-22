@@ -10,7 +10,10 @@ import { createApp } from "@/app.ts";
 import { createAuthIntegrationFromEnv } from "@/di/auth-internal.composition.ts";
 import { emailSettingsFrom } from "@/di/email-settings.composition.ts";
 import { loadEnv } from "@/config/env.ts";
-import { consoleCorrelationLogger } from "@/context/request-correlation.ts";
+import {
+  consoleCorrelationLogger,
+  currentRequestCorrelation,
+} from "@/context/request-correlation.ts";
 import {
   apiConsoleLogger,
   shouldUseJsonLogs,
@@ -22,6 +25,8 @@ import {
   rateLimitSettingsFromEnv,
   startRateLimitWindowPurge,
 } from "@/di/rate-limits.composition.ts";
+import { instrumentPool } from "@/observability/performance/instrument-pool.ts";
+import { PerformanceRegistry } from "@/observability/performance/performance-registry.ts";
 import { flushSentry, initSentry, registerGlobalSentryHandlers } from "@/observability/sentry.ts";
 import { loadDotEnvFile } from "@/utils/load-dotenv.ts";
 import { asActorId } from "@futrob/shared-kernel";
@@ -42,7 +47,7 @@ const pool = createPostgresPool(
       pool: "product",
       errorName: error.name,
     }),
-  { max: env.dbPoolMax },
+  { max: env.dbPoolMax, statementTimeoutMillis: env.dbStatementTimeoutMs },
 );
 const rateLimitPool = createRateLimitPostgresPool({
   databaseUrl: env.databaseUrl,
@@ -52,6 +57,22 @@ const rateLimitPool = createRateLimitPostgresPool({
       errorName: error.name,
     }),
 });
+const performanceRegistry = new PerformanceRegistry({ now: () => new Date() });
+for (const [name, instrumented] of [
+  ["product", pool],
+  ["rate_limit", rateLimitPool],
+] as const) {
+  if (!instrumented) continue;
+  instrumentPool(instrumented, {
+    name,
+    registry: performanceRegistry,
+    onSlowQuery: (query) =>
+      apiConsoleLogger.warn("db.query.slow", {
+        ...query,
+        requestId: currentRequestCorrelation()?.requestId ?? null,
+      }),
+  });
+}
 const dbHealth = createPostgresHealth(pool);
 
 const email = emailSettingsFrom(env, fetch);
@@ -133,6 +154,8 @@ const app = createApp({
   internalJobSecret: env.internalJobSecret,
   bffServiceSecret: env.bffServiceSecret,
   webBaseUrl: env.webBaseUrl,
+  performance: performanceRegistry,
+  serverTimingEnabled: env.serverTimingEnabled,
   resultGraphicsEnabled: process.env.RESULT_GRAPHICS_ENABLED === "true",
   verifyBearerSession,
   directRateLimit: {

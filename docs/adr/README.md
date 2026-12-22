@@ -58,6 +58,7 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 | [ADR-0034: Los rate limits del BFF se cuentan en el API de producto](/docs/adr/0034-bff-rate-limits-in-api.md)                                      | Aceptada    | Web sin Hyperdrive ni `pg`; sin medir latencia ni probar contra Railway                            |
 | [ADR-0035: Competiciones de fútbol con fuentes de resultados más allá de EA](/docs/adr/0035-competition-result-sources-beyond-ea.md)                | Aceptada    | Visión y roadmap post-MVP; solo documentación, sin código                                          |
 | [ADR-0036: Lecturas condicionales, caché de borde y caché de sesión](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)              | Aceptada    | `ETag`/`304`, HTML del portal en `caches.default` y sesión con feed; sin probar en Cloudflare      |
+| [ADR-0037: Observabilidad, singleflight por proceso y frescura en clientes](/docs/adr/0037-api-observability-single-flight-and-client-freshness.md) | Aceptada    | Métricas por réplica; sin medir en Railway ni Neon                                                 |
 
 ## Consolidación de septiembre de 2026
 

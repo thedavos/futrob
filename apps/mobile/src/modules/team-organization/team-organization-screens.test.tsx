@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
   ActivityEntryDto,
@@ -11,9 +11,13 @@ import type {
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MOBILE_PERMISSION } from "@/modules/authorization/permissions";
-import { createTestMobileQueryClient } from "@/modules/query/create-query-client";
+import {
+  createMobileQueryClient,
+  createTestMobileQueryClient,
+} from "@/modules/query/create-query-client";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
 import { profile, snapshot } from "@/modules/player-home/player-home.fixtures";
+import { mockAppState } from "../../../test/app-state";
 import { currentLocation } from "../../../test/expo-router";
 import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { cleanupApp, renderApp } from "../../../test/render-app";
@@ -199,6 +203,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanupApp();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   await clearSession();
   await SecureStore.deleteItemAsync("futrob.mobile.language");
   vi.unstubAllGlobals();
@@ -564,6 +570,93 @@ describe("Organization settings", () => {
 
     expect(await screen.findByText("Cambios guardados.")).toBeInTheDocument();
     expect(requested).toEqual({ name: "Liga Sur" });
+  });
+
+  it.each([
+    {
+      reread: "brings another editor's address",
+      answer: () => Response.json({ ...stored, slug: "liga-remota" }),
+      address: "liga-remota",
+    },
+    {
+      reread: "fails",
+      answer: () => problem(503, "service_unavailable"),
+      address: "liga-norte",
+    },
+  ])("keeps only the edited name when the read on return $reread", async ({ answer, address }) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T18:00:00.000Z") });
+    const appStateChanged = mockAppState();
+    const client = createMobileQueryClient();
+    let reads = 0;
+    let requested: unknown;
+    api(
+      { org: [MOBILE_PERMISSION.organizationsUpdate] },
+      {
+        [profilePath]: (_url, init) => {
+          if (init?.method === "PATCH") {
+            requested = bodyOf(init);
+            return Response.json({ ...stored, name: "Liga Sur", slug: address });
+          }
+          reads += 1;
+          return reads === 1 ? Response.json(stored) : answer();
+        },
+      },
+    );
+    const user = userEvent.setup();
+    renderApp("/orgs/org-1/settings", { queryClient: client });
+    const name = await screen.findByLabelText("Nombre");
+    await user.clear(name);
+    await user.type(name, "Liga Sur");
+
+    act(() => appStateChanged("background"));
+    vi.setSystemTime(new Date("2026-10-01T18:04:00.000Z"));
+    act(() => appStateChanged("active"));
+    await waitFor(() => {
+      expect(reads).toBe(2);
+      expect(client.isFetching()).toBe(0);
+    });
+
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Liga Sur");
+    expect(screen.getByLabelText("Dirección")).toHaveValue(address);
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Cambios guardados.")).toBeInTheDocument();
+    expect(requested).toEqual({ name: "Liga Sur" });
+    client.clear();
+  });
+
+  it("keeps the saved profile when a read started before the save answers late", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T18:00:00.000Z") });
+    const appStateChanged = mockAppState();
+    const client = createMobileQueryClient();
+    const lateRead = Promise.withResolvers<Response>();
+    let reads = 0;
+    api(
+      { org: [MOBILE_PERMISSION.organizationsUpdate] },
+      {
+        [profilePath]: (_url, init) => {
+          if (init?.method === "PATCH") return Response.json({ ...stored, name: "Liga Sur" });
+          reads += 1;
+          return reads === 1 ? Response.json(stored) : lateRead.promise;
+        },
+      },
+    );
+    const user = userEvent.setup();
+    renderApp("/orgs/org-1/settings", { queryClient: client });
+    const name = await screen.findByLabelText("Nombre");
+    await user.clear(name);
+    await user.type(name, "Liga Sur");
+
+    act(() => appStateChanged("background"));
+    vi.setSystemTime(new Date("2026-10-01T18:04:00.000Z"));
+    act(() => appStateChanged("active"));
+    await waitFor(() => expect(reads).toBe(2));
+    await user.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Cambios guardados.")).toBeInTheDocument();
+    lateRead.resolve(Response.json(stored));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Liga Sur");
+    client.clear();
   });
 
   it("explains a taken address", async () => {

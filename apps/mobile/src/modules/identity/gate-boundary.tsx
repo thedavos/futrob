@@ -21,17 +21,17 @@ export function GateBoundary({
   const query = useSessionGateQuery();
   const reset = useResetSessionGate();
 
-  useFocusEffect(
-    useCallback(() => {
-      void query.refetch();
-    }, [query.refetch]),
-  );
+  // Every retained screen has its own gate: on return they share one bootstrap, not one each.
+  const recheck = useCallback(() => {
+    void query.refetch({ cancelRefetch: false });
+  }, [query.refetch]);
+  useFocusEffect(recheck);
   useExternalSync(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void query.refetch();
+      if (state === "active") recheck();
     });
     return () => subscription.remove();
-  }, [query.refetch]);
+  }, [recheck]);
 
   const result = query.data;
   if (!result || query.isPending) {

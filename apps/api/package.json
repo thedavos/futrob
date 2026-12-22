@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vp test",
     "generate:openapi": "tsx scripts/generate-openapi.ts",
+    "measure:reads": "tsx scripts/measure-read-baseline.ts",
     "seed:demo": "tsx scripts/seed-demo/main.ts",
     "standings:rebuild": "tsx scripts/rebuild-standings.ts",
     "fixture-ties:backfill": "tsx scripts/backfill-fixture-ties.ts",

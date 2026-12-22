@@ -53,6 +53,25 @@ describe("Sentry init gating", () => {
       environment: "staging",
     });
   });
+
+  it.each([
+    ["0.25", 0.25],
+    ["0", 0],
+    [" 1 ", 1],
+    ["", 0.1],
+    ["1.5", 0.1],
+    ["-1", 0.1],
+    ["all", 0.1],
+  ])("reads the trace sample rate %j as %d", (raw, expected) => {
+    expect(
+      buildSentryInitConfig({
+        dsn: "https://public@o0.ingest.sentry.io/1",
+        nodeEnv: "production",
+        service: "api",
+        tracesSampleRate: raw,
+      })?.tracesSampleRate,
+    ).toBe(expected);
+  });
 });
 
 describe("expected-failure filter", () => {

@@ -124,6 +124,33 @@ export class PostgresTransactionPort implements TransactionPort {
   }
 }
 
+/** Per statement, in the transaction of a full rebuild; interactive statements keep the pool's. */
+export const REBUILD_STATEMENT_TIMEOUT_MS = 60_000;
+
+/**
+ * Transactions of heavy rebuilds (whole tables of a competition, brackets of a backfill). Raises
+ * `statement_timeout` with `SET LOCAL`, so it ends with the transaction and the connection goes
+ * back to the pool with the interactive budget. It covers the wait for the competition lock too,
+ * which Postgres counts as statement time. Use it for the outermost transaction only: joining
+ * one would raise the budget of the caller's remaining statements.
+ */
+export function createRebuildTransactionPort(
+  pool: Pool | undefined,
+  statementTimeoutMs: number = REBUILD_STATEMENT_TIMEOUT_MS,
+): TransactionPort {
+  const transaction = createTransactionPort(pool);
+  if (!pool) return transaction;
+  return {
+    runInTransaction: (operation) =>
+      transaction.runInTransaction(async () => {
+        await getPgExecutor(pool).query(
+          `SET LOCAL statement_timeout = ${Math.trunc(statementTimeoutMs)}`,
+        );
+        return operation();
+      }),
+  };
+}
+
 export class NoopTransactionPort implements TransactionPort {
   async runInTransaction<T>(operation: () => Promise<T>): Promise<T> {
     return operation();

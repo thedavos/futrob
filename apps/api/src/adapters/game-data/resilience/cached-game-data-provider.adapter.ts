@@ -20,6 +20,7 @@ import {
   type ProviderMatchIngestionPort,
   type SearchExternalClubsInput,
 } from "@futrob/game-data";
+import { SingleFlight } from "@/utils/single-flight.ts";
 import type { ProviderResponseCache } from "./provider-response-cache.ts";
 import {
   currentJobCorrelation,
@@ -52,6 +53,10 @@ export class CachedGameDataProviderAdapter
 {
   readonly key;
   readonly capabilities;
+  /** Lookups in flight in this process; the Postgres lease coordinates the other replicas. */
+  private readonly searches = new SingleFlight<Result<ExternalClub[], ProviderError>>();
+  private readonly clubs = new SingleFlight<Result<ExternalClub, ProviderError>>();
+  private readonly profileMatches = new SingleFlight<Result<ProviderMatch[], ProviderError>>();
 
   constructor(
     private readonly provider: GameDataProviderPort & ProviderMatchIngestionPort,
@@ -71,7 +76,8 @@ export class CachedGameDataProviderAdapter
   }
 
   searchClubs(input: SearchExternalClubsInput) {
-    return this.loadCached(
+    return this.loadShared(
+      this.searches,
       "search-clubs",
       normalizeSearch(input),
       this.deps.searchTtlMs,
@@ -81,7 +87,8 @@ export class CachedGameDataProviderAdapter
   }
 
   getClubInfo(input: GetExternalClubInput) {
-    return this.loadCached(
+    return this.loadShared(
+      this.clubs,
       "club-info",
       normalizeClub(input),
       this.deps.clubTtlMs,
@@ -105,7 +112,8 @@ export class CachedGameDataProviderAdapter
   getRecentMatches(input: GetRecentMatchesInput): Promise<Result<ProviderMatch[], ProviderError>> {
     if (input.purpose !== "player-profile") return this.provider.getRecentMatches(input);
     // Share only the club observations. Account matching, filtering and Plus access run per read.
-    return this.loadCached(
+    return this.loadShared(
+      this.profileMatches,
       "profile-matches",
       {
         window: JSON.stringify([
@@ -129,13 +137,39 @@ export class CachedGameDataProviderAdapter
     return this.provider.ingestRecentMatches(input);
   }
 
-  private async loadCached<T>(
+  /**
+   * One lookup per key at a time in this process: concurrent callers wait for its answer
+   * instead of asking Postgres for the lease. Health counts that lookup once.
+   */
+  private loadShared<T>(
+    flight: SingleFlight<Result<T, ProviderError>>,
     operation: string,
     normalizedInput: Readonly<Record<string, string>>,
     ttlMs: number,
     schema: z.ZodType<T>,
     load: () => Promise<Result<T, ProviderError>>,
     staleMs = this.deps.staleMs,
+  ): Promise<Result<T, ProviderError>> {
+    const key = cacheKey(this.key, operation, normalizedInput);
+    return flight.run(
+      key,
+      () => this.loadCached(key, operation, ttlMs, schema, load, staleMs),
+      () =>
+        logCorrelatedInfo("provider.cache", {
+          provider: this.key,
+          operation,
+          outcome: "coalesced",
+        }),
+    );
+  }
+
+  private async loadCached<T>(
+    key: string,
+    operation: string,
+    ttlMs: number,
+    schema: z.ZodType<T>,
+    load: () => Promise<Result<T, ProviderError>>,
+    staleMs: number,
   ): Promise<Result<T, ProviderError>> {
     const startedAt = performance.now();
     // A lookup can log a miss and then a stale or fresh answer; health counts only how it ended.
@@ -145,15 +179,21 @@ export class CachedGameDataProviderAdapter
       this.logCache(operation, outcome);
     };
     try {
-      return await this.resolveCached(
-        operation,
-        normalizedInput,
-        ttlMs,
-        schema,
-        load,
-        staleMs,
-        observe,
-      );
+      const resolve = () =>
+        this.resolveCached(key, operation, ttlMs, schema, load, staleMs, observe);
+      const result = await resolve();
+      // Another replica is refreshing. Honor its Retry-After here and try once more for every
+      // caller of this key, instead of sending each of them back at the same time. Profile
+      // reads have already polled for longer than that.
+      if (
+        operation === "profile-matches" ||
+        result.isOk() ||
+        !ProviderRefreshInProgress.is(result.error)
+      ) {
+        return result;
+      }
+      await this.deps.sleep(result.error.retryAfterSeconds * 1_000);
+      return await resolve();
     } finally {
       const finalOutcome = observed.at(-1);
       if (finalOutcome) this.recordHealth(operation, finalOutcome, startedAt);
@@ -161,15 +201,14 @@ export class CachedGameDataProviderAdapter
   }
 
   private async resolveCached<T>(
+    key: string,
     operation: string,
-    normalizedInput: Readonly<Record<string, string>>,
     ttlMs: number,
     schema: z.ZodType<T>,
     load: () => Promise<Result<T, ProviderError>>,
     staleMs: number,
     observe: (outcome: CacheOutcome) => void,
   ): Promise<Result<T, ProviderError>> {
-    const key = cacheKey(this.key, operation, normalizedInput);
     const now = this.deps.clock.now();
     let cached = await this.deps.cache.read(key);
     if (cached && cached.freshUntil > now) {

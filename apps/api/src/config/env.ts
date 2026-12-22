@@ -1,3 +1,5 @@
+import { DEFAULT_PRODUCT_POOL_LIMITS } from "@/adapters/persistence/postgres.ts";
+
 export interface ApiEnv {
   readonly nodeEnv: string;
   /** True only when `NODE_ENV=development` is explicitly set (missing NODE_ENV stays fail-closed). */
@@ -6,6 +8,10 @@ export interface ApiEnv {
   readonly databaseUrl: string | undefined;
   /** Maximum product Postgres pool connections (1..100); defaults to 15. */
   readonly dbPoolMax: number;
+  /** Longest one product statement may run, in ms (1000..60000). */
+  readonly dbStatementTimeoutMs: number;
+  /** `Server-Timing` on responses: explicit development, or `SERVER_TIMING_ENABLED=true` in staging. */
+  readonly serverTimingEnabled: boolean;
   readonly eaClubsBaseUrl: string;
   /** Secret for cron/admin internal jobs (`/internal/.../run`, dispatch, sync). */
   readonly internalJobSecret: string;
@@ -40,6 +46,8 @@ export const DEFAULT_WEB_BASE_URL = "http://localhost:3000";
 const DEFAULT_PORT = 8787;
 const DEFAULT_DB_POOL_MAX = 15;
 const MAX_DB_POOL_SIZE = 100;
+const MIN_STATEMENT_TIMEOUT_MS = 1_000;
+const MAX_STATEMENT_TIMEOUT_MS = 60_000;
 const DEFAULT_EA_CLUBS_BASE_URL = "https://proclubs.ea.com/api/fc";
 
 function parseDbPoolMax(raw: string | undefined): number {
@@ -47,6 +55,15 @@ function parseDbPoolMax(raw: string | undefined): number {
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_DB_POOL_SIZE
     ? parsed
     : DEFAULT_DB_POOL_MAX;
+}
+
+function parseStatementTimeout(raw: string | undefined): number {
+  const parsed = Number(raw?.trim() || Number.NaN);
+  return Number.isInteger(parsed) &&
+    parsed >= MIN_STATEMENT_TIMEOUT_MS &&
+    parsed <= MAX_STATEMENT_TIMEOUT_MS
+    ? parsed
+    : DEFAULT_PRODUCT_POOL_LIMITS.statementTimeoutMillis;
 }
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
@@ -60,6 +77,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     port: Number.isFinite(port) && port > 0 ? port : DEFAULT_PORT,
     databaseUrl: source.DATABASE_URL || undefined,
     dbPoolMax: parseDbPoolMax(source.DB_POOL_MAX),
+    dbStatementTimeoutMs: parseStatementTimeout(source.DB_STATEMENT_TIMEOUT_MS),
+    serverTimingEnabled:
+      source.NODE_ENV?.trim() === "development" || source.SERVER_TIMING_ENABLED === "true",
     eaClubsBaseUrl: source.EA_CLUBS_BASE_URL || DEFAULT_EA_CLUBS_BASE_URL,
     internalJobSecret,
     bffServiceSecret: explicitBffSecret || internalJobSecret,

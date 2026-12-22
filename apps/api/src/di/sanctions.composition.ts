@@ -58,6 +58,8 @@ export function createSanctions(
   ports: {
     readonly authorization: AuthorizationPort;
     readonly transaction: TransactionPort;
+    /** For the full rebuild, whose statements may outlast the interactive budget. */
+    readonly rebuildTransaction: TransactionPort;
     readonly clock: ClockPort;
     readonly ids: IdGeneratorPort;
   },
@@ -122,7 +124,7 @@ export function createSanctions(
     refreshTables: createCompetitionTableRefresh({
       rebuild: input.statistics.useCases.rebuildCompetitionStatistics,
       reconcile,
-      transaction: input.transaction,
+      transaction: input.rebuildTransaction,
       competitionLock: input.statistics.ports.teamPerformanceLock,
     }),
     listByCompetition: new ListCompetitionSanctionsUseCase({

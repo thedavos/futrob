@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EmailPreferencesDto, UnsubscribeEmailResponse } from "@futrob/api-contracts";
 import { beginOptimisticQueryPatch } from "@/shared/presentation/query/patch-query-data.ts";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
@@ -8,6 +9,7 @@ export function useEmailPreferencesQuery() {
   return useQuery({
     queryKey: queryKeys.notifications.emailPreferences(),
     queryFn: ({ signal }) => browserSdkClient().email.getPreferences({ signal }),
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
   });
 }
 

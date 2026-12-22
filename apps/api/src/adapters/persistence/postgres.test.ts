@@ -42,7 +42,7 @@ describe("Postgres pools", () => {
         max: 15,
         connectionTimeoutMillis: 3_000,
         idleTimeoutMillis: 60_000,
-        statement_timeout: 15_000,
+        statement_timeout: 10_000,
         idle_in_transaction_session_timeout: 30_000,
       });
       expect(rateLimit?.options).toMatchObject({

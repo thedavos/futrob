@@ -1,6 +1,7 @@
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { GetClubQueryInput, SearchClubsQueryInput } from "@futrob/api-contracts";
+import { SEMI_STATIC_STALE_TIME_MS } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { gameDataBrowserClient } from "./game-data-browser-client.ts";
 
@@ -66,6 +67,7 @@ export function useSearchClubsQuery(
       return result.value;
     },
     enabled: Boolean(query) && (options?.enabled ?? true),
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
     retry: false,
   });
 }
@@ -103,5 +105,6 @@ export function useClubQuery(
       return result.value;
     },
     enabled: Boolean(id) && (options?.enabled ?? true),
+    staleTime: SEMI_STATIC_STALE_TIME_MS,
   });
 }

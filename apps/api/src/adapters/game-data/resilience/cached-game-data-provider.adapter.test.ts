@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { err, ok, type Result } from "@futrob/shared-kernel";
 import { ProviderRefreshInProgress, ProviderTimeout } from "@futrob/game-data";
 import type {
@@ -10,6 +10,7 @@ import type {
 } from "@futrob/game-data";
 import { CachedGameDataProviderAdapter } from "./cached-game-data-provider.adapter.ts";
 import { InMemoryProviderResponseCache } from "./provider-response-cache.ts";
+import { deferred } from "@/testing/deferred.ts";
 
 const club: ExternalClub = {
   providerKey: "ea-clubs",
@@ -33,7 +34,7 @@ function healthRecorder() {
 }
 
 describe("CachedGameDataProviderAdapter", () => {
-  it("single-flights concurrent misses and fails fast when the follower has no stale value", async () => {
+  it("loads once across replicas and refuses the follower when it has no stale value", async () => {
     let calls = 0;
     let release: (() => void) | undefined;
     const gate = new Promise<void>((resolve) => {
@@ -58,16 +59,19 @@ describe("CachedGameDataProviderAdapter", () => {
       ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
     } satisfies GameDataProviderPort & ProviderMatchIngestionPort;
     const health = healthRecorder();
-    const adapter = new CachedGameDataProviderAdapter(provider, {
-      health,
-      cache: new InMemoryProviderResponseCache(),
-      clock: { now: () => new Date("2026-08-11T20:00:00.000Z") },
-      ids: { generate: () => "refresh-lease" },
-      sleep: async () => Promise.resolve(),
-      searchTtlMs: 30_000,
-      clubTtlMs: 300_000,
-      staleMs: 300_000,
-    });
+    const cache = new InMemoryProviderResponseCache();
+    const replica = () =>
+      new CachedGameDataProviderAdapter(provider, {
+        health,
+        cache,
+        clock: { now: () => new Date("2026-08-11T20:00:00.000Z") },
+        ids: { generate: () => "refresh-lease" },
+        sleep: async () => Promise.resolve(),
+        searchTtlMs: 30_000,
+        clubTtlMs: 300_000,
+        staleMs: 300_000,
+      });
+    const adapter = replica();
     const query = { query: "fera", platform: "common-gen5", gameEdition: "fc26" };
 
     const first = adapter.searchClubs({
@@ -75,7 +79,7 @@ describe("CachedGameDataProviderAdapter", () => {
       platform: "COMMON-GEN5",
       gameEdition: "FC26",
     });
-    const concurrent = await adapter.searchClubs(query);
+    const concurrent = await replica().searchClubs(query);
     expect(concurrent.isOk()).toBe(false);
     if (!concurrent.isOk()) {
       expect(ProviderRefreshInProgress.is(concurrent.error)).toBe(true);
@@ -361,5 +365,117 @@ describe("CachedGameDataProviderAdapter", () => {
       imageUrl: "https://cdn.example.com/crest.png",
     });
     expect(upstreamCalls).toBe(1);
+  });
+
+  describe("within one process", () => {
+    const query = { query: "fera", platform: "common-gen5", gameEdition: "fc26" };
+    const timeout = () =>
+      new ProviderTimeout({
+        code: "game_data.ea_clubs_timeout",
+        message: "timeout",
+        path: "/allTimeLeaderboard/search",
+        cause: "aborted",
+      });
+
+    function setup(searchClubs: () => Promise<Result<ExternalClub[], ProviderError>>) {
+      const cache = new InMemoryProviderResponseCache();
+      const lease = vi.spyOn(cache, "tryAcquireRefresh");
+      const sleep = vi.fn(async (_delayMs: number) => undefined);
+      const health = healthRecorder();
+      const adapter = new CachedGameDataProviderAdapter(
+        {
+          key: "ea-clubs",
+          capabilities: {
+            searchClubs: true,
+            getClubInfo: true,
+            getRecentMatches: true,
+            getPlayerStats: true,
+            getTeamStats: true,
+          },
+          searchClubs,
+          getClubInfo: async () => ok(club),
+          getRecentMatches: async () => ok([]),
+          ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
+        },
+        {
+          cache,
+          health,
+          clock: { now: () => new Date("2026-08-11T20:00:00.000Z") },
+          ids: { generate: () => "lease" },
+          sleep,
+          searchTtlMs: 30_000,
+          clubTtlMs: 300_000,
+          staleMs: 300_000,
+        },
+      );
+      return { adapter, cache, lease, sleep, health };
+    }
+
+    it("answers concurrent lookups of one normalized key with one load and one lease", async () => {
+      const gate = deferred();
+      const upstream = vi.fn(async () => {
+        await gate.promise;
+        return ok([club]);
+      });
+      const { adapter, lease, health } = setup(upstream);
+
+      const lookups = [
+        adapter.searchClubs(query),
+        adapter.searchClubs({ ...query, query: " FERA " }),
+        adapter.searchClubs({ ...query, platform: "COMMON-GEN5" }),
+      ];
+      const other = adapter.searchClubs({ ...query, query: "otro" });
+      gate.resolve();
+
+      for (const lookup of await Promise.all([...lookups, other])) {
+        expect(lookup).toEqual(ok([club]));
+      }
+      expect(upstream).toHaveBeenCalledTimes(2);
+      expect(lease).toHaveBeenCalledTimes(2);
+      expect(health.outcomes()).toEqual(["cache_miss", "cache_miss"]);
+    });
+
+    it("shares a failure with the callers waiting for it and loads again afterwards", async () => {
+      const upstream = vi
+        .fn<() => Promise<Result<ExternalClub[], ProviderError>>>()
+        .mockResolvedValueOnce(err(timeout()))
+        .mockRejectedValueOnce(new Error("defect"))
+        .mockResolvedValue(ok([club]));
+      const { adapter } = setup(upstream);
+
+      const failed = await Promise.all([adapter.searchClubs(query), adapter.searchClubs(query)]);
+      expect(failed.map((lookup) => lookup.isOk())).toEqual([false, false]);
+      expect(upstream).toHaveBeenCalledTimes(1);
+
+      await expect(adapter.searchClubs(query)).rejects.toThrow("defect");
+      expect(await adapter.searchClubs(query)).toEqual(ok([club]));
+      expect(upstream).toHaveBeenCalledTimes(3);
+    });
+
+    it("waits Retry-After once per key while another replica refreshes", async () => {
+      const upstream = vi.fn(async () => ok([club]));
+      const { adapter, lease, sleep } = setup(upstream);
+      lease.mockResolvedValue(false);
+
+      const refused = await Promise.all(
+        Array.from({ length: 5 }, () => adapter.searchClubs(query)),
+      );
+
+      for (const lookup of refused) {
+        expect(lookup.isErr() && ProviderRefreshInProgress.is(lookup.error)).toBe(true);
+      }
+      expect(sleep.mock.calls.filter(([delayMs]) => delayMs === 1_000)).toHaveLength(1);
+      expect(lease).toHaveBeenCalledTimes(2);
+      expect(upstream).not.toHaveBeenCalled();
+    });
+
+    it("answers from the retry when the other replica finishes meanwhile", async () => {
+      const upstream = vi.fn(async () => ok([club]));
+      const { adapter, lease } = setup(upstream);
+      lease.mockResolvedValueOnce(false);
+
+      expect(await adapter.searchClubs(query)).toEqual(ok([club]));
+      expect(upstream).toHaveBeenCalledTimes(1);
+    });
   });
 });

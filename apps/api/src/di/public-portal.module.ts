@@ -48,6 +48,7 @@ import {
   RosterPublicPlayerDirectory,
   TeamsPublicTeamDirectory,
 } from "@/adapters/public-portal/directories.ts";
+import { singleFlightPublicReaders } from "@/adapters/public-portal/single-flight-readers.ts";
 import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader.ts";
 
 import { readVerifiedCrest } from "@/adapters/game-data/ea-clubs/verified-crest.ts";
@@ -80,26 +81,30 @@ export function createPublicPortalModule(input: {
     input.organizations,
     input.discovery,
   );
-  const teams = new TeamsPublicTeamDirectory({
-    teams: input.teams,
-    entries: input.entries,
-    fixturePlans: input.fixturePlans,
-    connections: input.connections,
-  });
   const organizations = new OrganizationsPublicOrganizationReader(
     input.organizations,
     input.competitions,
   );
-  const standings = new StatisticsPublicStandingsReader({
-    standings: input.standings,
-    structure: new FixtureStandingStructureReader({ fixturePlans: input.fixturePlans }),
-    swissStandings: input.swissStandings,
-    clock: input.clock,
-  });
-  const calendar = new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults);
-  const bracket = new SchedulingPublicBracketReader(input.fixturePlans, input.officialResults);
-  const rankings = new StatisticsPublicRankingsReader(input.rankings);
-  const players = new RosterPublicPlayerDirectory(input.rosters, input.accounts);
+  const { standings, calendar, bracket, rankings, rules, teams, players } =
+    singleFlightPublicReaders({
+      standings: new StatisticsPublicStandingsReader({
+        standings: input.standings,
+        structure: new FixtureStandingStructureReader({ fixturePlans: input.fixturePlans }),
+        swissStandings: input.swissStandings,
+        clock: input.clock,
+      }),
+      calendar: new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults),
+      bracket: new SchedulingPublicBracketReader(input.fixturePlans, input.officialResults),
+      rankings: new StatisticsPublicRankingsReader(input.rankings),
+      rules: new CompetitionsPublicRulesReader(input.competitions),
+      teams: new TeamsPublicTeamDirectory({
+        teams: input.teams,
+        entries: input.entries,
+        fixturePlans: input.fixturePlans,
+        connections: input.connections,
+      }),
+      players: new RosterPublicPlayerDirectory(input.rosters, input.accounts),
+    });
   return {
     graphics: new ResultGraphics(
       {
@@ -154,7 +159,7 @@ export function createPublicPortalModule(input: {
     resolveMedia: new ResolvePublicMediaUseCase({ competitions, organizations }),
     getRules: new GetPublicRulesUseCase({
       competitions,
-      rules: new CompetitionsPublicRulesReader(input.competitions),
+      rules,
     }),
     getBracket: new GetPublicBracketUseCase({
       competitions,

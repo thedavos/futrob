@@ -65,6 +65,7 @@ import {
 import type { OrganizationsModule } from "./organizations.module.ts";
 import { createPublicPortalModule } from "./public-portal.module.ts";
 import { createResultsModule } from "./results.module.ts";
+import { createRebuildTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import { createSanctions, SanctionPointDeductionReader } from "./sanctions.composition.ts";
 import { createSchedulingModule } from "./scheduling.module.ts";
 import { createStatisticsModule } from "./statistics.module.ts";
@@ -102,6 +103,7 @@ export interface MatchOperationsInput {
 export function createMatchOperations(input: MatchOperationsInput) {
   const { pool, clock, ids, transaction, eventPublisher, authorization } = input;
   const { billing, organizations, identity, competitions, teams } = input;
+  const rebuildTransaction = createRebuildTransactionPort(pool);
 
   const {
     providerMatches,
@@ -337,9 +339,14 @@ export function createMatchOperations(input: MatchOperationsInput) {
     transaction,
     encounterLock: encounterMutationLock,
   });
-  const fixtureTieCommands = createFixtureTieCommands({ scheduling, statistics, transaction });
+  const fixtureTieCommands = createFixtureTieCommands({
+    scheduling,
+    statistics,
+    transaction,
+    rebuildTransaction,
+  });
   const sanctions = createSanctions(
-    { authorization, transaction, clock, ids },
+    { authorization, transaction, rebuildTransaction, clock, ids },
     { writer: activityFeed.notifications.writer, competitions, teams, scheduling, statistics },
   );
 
