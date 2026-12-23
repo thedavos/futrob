@@ -191,9 +191,16 @@ que no se pudo medir (credenciales, cola o métrica), no que haya backlog.
    `required: "true"` para staging, lanzar `gh workflow run job-dlq-backlog.yml` y comprobar que mide
    ambas colas. Confirmar luego que aparece una ejecución con evento `schedule`
    (`gh run list --workflow job-dlq-backlog.yml --event schedule`). El script ya probó la medición;
-   este paso prueba los secretos y la programación. Para comprobar también la notificación de
-   GitHub, dejar un mensaje de prueba en `futrob-job-dlq-staging` hasta que falle una ejecución
-   programada y resolverlo según los pasos anteriores.
+   este paso prueba los secretos, la programación y que el aviso llega a una persona:
+   - GitHub avisa de las ejecuciones programadas solo a un usuario: quien creó el workflow o quien
+     cambió por última vez su `cron`. Identificarlo como operador responsable y comprobar que tiene
+     activadas las notificaciones de Actions en su cuenta.
+   - Dejar un mensaje de prueba en `futrob-job-dlq-staging` hasta que falle una ejecución `schedule`.
+     Registrar su URL y, en el log del job de staging, `backlog_count` mayor que 0. Un fallo sin esa
+     línea es una medición fallida y no vale como prueba.
+   - Antes de retirar el mensaje, el operador confirma que recibió el aviso de esa misma ejecución.
+     Si no llegó, la alerta no está verificada, aunque el workflow haya fallado.
+   - Resolver el mensaje según los pasos anteriores y registrar una ejecución con `backlog_count=0`.
 
 ## Entorno staging
 
