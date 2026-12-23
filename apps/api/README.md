@@ -304,7 +304,7 @@ empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-cl
   unset locally.
 - Install command: `npm ci` from the repository root (`tsx` is in `dependencies` so `NODE_ENV=production` builds keep it available).
 - Start command: `npm run start -w @futrob/api`. Railway injects `PORT`; the app reads it.
-- Graceful shutdown draining: set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=25` on the Railway `api` service (Railway defaults to `0`). `src/main.ts` waits up to 10s for in-flight HTTP responses, 10s to drain background tasks (such as signed-out account deletion emails accepted with `202`), and 2s for Sentry flush before closing Postgres pools.
+- Graceful shutdown draining: set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=25` on the Railway `api` service (Railway defaults to `0`). On `SIGTERM`, `src/main.ts` stops timers, closes the HTTP server (up to 10s), drains tracked background tasks such as signed-out deletion emails (up to 10s), stops the rate-limit purge, closes Postgres pools (`pool.end()`, bounded in practice by `DB_STATEMENT_TIMEOUT_MS`), and flushes Sentry (up to 2s).
 - Health check path: `/api/v1/meta/health`.
 - EA egress relies on browser-like headers (`EA_CLUBS_REQUEST_HEADERS`) so Node
   requests are not blocked by EA's edge.
