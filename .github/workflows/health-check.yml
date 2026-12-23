@@ -1,9 +1,8 @@
 name: Health Check
 
 on:
-  # TODO: Re-enable the cron once production is live.
-  # schedule:
-  #   - cron: "*/15 * * * *"
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions: {}

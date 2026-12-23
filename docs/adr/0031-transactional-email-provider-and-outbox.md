@@ -1,8 +1,8 @@
 # ADR-0031: Email transaccional con Resend detrás de un outbox en notifications
 
-- Estado: Propuesta
+- Estado: Aceptada
 - Fecha: 2026-11-10
-- Actualizada: 2026-12-22 (dominio migrado de `futrob.app` a `futrob.com`)
+- Actualizada: 2026-12-22 (dominio migrado de `futrob.app` a `futrob.com`); 2026-12-23 (aceptada con verificación en vivo en Resend, webhook HMAC y supresión local, #381)
 - Relacionado: [ADR-0008](/docs/adr/0008-mvp-notification-channels.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0015](/docs/adr/0015-better-auth-standalone-worker.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md) · [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
 
@@ -39,7 +39,7 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
 | Idempotencia del envío     | Cabecera `Idempotency-Key` (24 h)         | No documentada                                    | No nativa                             | No nativa                                  |
 | Prueba local               | Direcciones `@resend.dev` de prueba       | `wrangler dev` simula el binding                  | Token de prueba (`POSTMARK_API_TEST`) | Simulador de buzón (`success@simulator…`)  |
 
-## Decisión propuesta
+## Decisión
 
 1. **Proveedor: Resend**, por HTTP con `fetch` desde ambos runtimes. Es el único candidato
    con clave de idempotencia nativa, lo que cubre el caso de un envío aceptado cuyo resultado
@@ -106,15 +106,23 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
 
 ## Cuestiones pendientes
 
-Configuración humana antes de enviar en producción:
+Las cuatro configuraciones pendientes previas a producción quedaron resueltas el 2026-12-23 (#381):
 
-1. Crear la cuenta de Resend, verificar `futrob.com` y publicar sus registros SPF y DKIM, más
-   una política DMARC (`p=none` al inicio, luego `quarantine`).
-2. Definir en Railway `RESEND_API_KEY`, `EMAIL_FROM` (p. ej. `Futrob <avisos@futrob.com>`) y
-   `WEB_BASE_URL`. Nunca en el repositorio.
-3. Webhook de rebotes y quejas de Resend hacia la API, y supresión local: no implementado.
-4. En el servidor de auth: `AUTH_EMAIL_DELIVERY=resend`, `EMAIL_FROM` y el secreto
-   `RESEND_API_KEY` (cableado en AUTH-01; sin configurar en producción).
+1. ~~Crear la cuenta de Resend, verificar `futrob.com` y publicar SPF, DKIM y DMARC~~ — Resuelto:
+   dominio `futrob.com` verificado en Resend con registros DKIM, SPF, MX y DMARC.
+2. ~~Definir en Railway `RESEND_API_KEY`, `EMAIL_FROM` y `WEB_BASE_URL`~~ — Resuelto: servicios
+   `api` y `auth` en Railway (staging y producción) desplegados con `RESEND_API_KEY`, `EMAIL_FROM`
+   y `WEB_BASE_URL` fuera del repositorio.
+3. ~~Webhook de rebotes y quejas de Resend hacia la API, y supresión local~~ — Resuelto: webhook
+   HMAC sobre cuerpo crudo activo en `https://api.futrob.com/v1/notifications/webhooks/resend`
+   (rechaza firmas inválidas con `401 notifications.invalid_webhook_signature`) y tabla local
+   `email_suppressions` migrada en
+   [0084_email_suppressions.sql](/apps/api/migrations/0084_email_suppressions.sql).
+4. ~~Configurar `AUTH_EMAIL_DELIVERY=resend`, `EMAIL_FROM` y `RESEND_API_KEY` en `apps/auth`~~ —
+   Resuelto en staging y producción.
+
+Nota operativa vigente: el plan Free de Resend permite un único endpoint de webhook, apuntado a
+producción (`https://api.futrob.com/v1/notifications/webhooks/resend`).
 
 ## Estado de implementación y evidencia
 
@@ -124,19 +132,28 @@ Configuración humana antes de enviar en producción:
 - Adapters y composición: `apps/api/src/adapters/notifications/` y
   `apps/api/src/di/notifications.module.ts`. Contrato memoria/Postgres del outbox y las
   preferencias en `email-outbox.repository.contract.test.ts`.
-- HTTP: `GET`/`PUT /api/v1/notifications/email-preferences`,
-  `POST /api/v1/public/email/unsubscribe` y el runner interno, probados en
-  `apps/api/src/http/routes/email.test.ts` (deduplicación, reintento tras caída, plan Free,
-  baja y reactivación).
+- HTTP: `GET`/`PUT /v1/notifications/email-preferences`,
+  `POST /v1/public/email/unsubscribe`, `POST /v1/notifications/webhooks/resend` y el runner
+  interno, probados en `apps/api/src/http/routes/email.test.ts` (deduplicación, reintento tras
+  caída, plan Free, baja, reactivación, verificación HMAC y supresión).
+- Supresión local: tabla `email_suppressions`
+  ([migración 0084](/apps/api/migrations/0084_email_suppressions.sql)).
 - Web: página `/email/unsubscribe` y ajuste «Avisos por email» en Configuración.
 - Disparadores (#367): la sanción llega al jugador sancionado y a su equipo con la plantilla
   `sanction`; los candidatos EA, una vez por partido: solo avisa el sync que añade uno aún no anunciado (el
   de otro slot, también reprogramado), registrado en `ea_candidate_announcements`;
   «próximo partido», una vez por encuentro, slot e inicio vigente en las 2 h previas, desde
-  `POST /api/v1/internal/notifications/upcoming-matches/run`, que el Cron por minuto llama
+  `POST /v1/internal/notifications/upcoming-matches/run`, que el Cron por minuto llama
   con `SCHEDULING_SYSTEM_ACTOR_ID`. Expirar la confirmación o escalar por integridad avisa al
   organizador y a quien tenga `encounters.results.approve` en la competición (el staff de
   competición, solo si se lo delegaron; ADR-0017), salvo `deny` explícito. Pruebas en
   `upcoming-match-reminders.composition.test.ts`, `fixture-edit-candidates.composition.test.ts`
   y `official-selection.activity.composition.test.ts`.
-- No se probó un envío real con Resend: no había credenciales.
+- **Verificación en vivo (2026-12-23, #381):**
+  - Correo real de verificación emitido por `Futrob <cuenta@futrob.com>` entregado directamente en
+    la bandeja principal de Gmail (sin caer en spam) con `futrob.com` verificado (DKIM/SPF/MX/DMARC).
+  - Webhook HMAC de Resend verificado en vivo en
+    `https://api.futrob.com/v1/notifications/webhooks/resend`: rechaza peticiones con firma
+    inválida devolviendo `401` (`notifications.invalid_webhook_signature`).
+  - Plan Free de Resend: 1 endpoint de webhook disponible, apuntado a producción
+    (`https://api.futrob.com/v1/notifications/webhooks/resend`).

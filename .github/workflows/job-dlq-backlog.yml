@@ -27,9 +27,9 @@ jobs:
           # Production must be measured: missing credentials, queue or metric fail the run.
           - queue: futrob-job-dlq
             required: "true"
-          # Staging is skipped with a warning until it is provisioned; set to "true" afterwards.
+          # Staging is provisioned and must be measured: missing credentials, queue or metric fail the run.
           - queue: futrob-job-dlq-staging
-            required: "false"
+            required: "true"
     steps:
       - uses: actions/checkout@v7
         with:

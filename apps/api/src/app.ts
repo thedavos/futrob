@@ -112,7 +112,7 @@ export const PRIVATE_STATISTICS_READ_PATHS = [
 
 /**
  * Builds the Hono app. All versioned routes and middlewares hang off the `v1` router,
- * mounted at canonical `/v1` and temporarily aliased at `/api/v1` for zero-downtime rollout.
+ * mounted at canonical `/v1`.
  */
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
@@ -232,9 +232,6 @@ export function createApp(deps: AppDeps): Hono {
   registerActivityRoutes(v1, deps);
 
   app.route("/v1", v1);
-  // Temporary backwards-compatibility alias for zero-downtime rollout between Railway and
-  // Cloudflare Workers; remove once all deployed Workers, healthchecks, and webhooks use `/v1`.
-  app.route("/api/v1", v1);
 
   return app;
 }

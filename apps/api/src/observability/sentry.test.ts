@@ -15,6 +15,8 @@ const { captureUnexpectedError, initSentry, isSentryEnabled } = await import("./
 describe("API Sentry", () => {
   const originalDsn = process.env.SENTRY_DSN;
   const originalEnvironment = process.env.SENTRY_ENVIRONMENT;
+  const originalRelease = process.env.SENTRY_RELEASE;
+  const originalRailwaySha = process.env.RAILWAY_GIT_COMMIT_SHA;
 
   beforeEach(() => {
     init.mockReset();
@@ -22,6 +24,8 @@ describe("API Sentry", () => {
     getClient.mockReset();
     delete process.env.SENTRY_DSN;
     delete process.env.SENTRY_ENVIRONMENT;
+    delete process.env.SENTRY_RELEASE;
+    delete process.env.RAILWAY_GIT_COMMIT_SHA;
   });
 
   afterEach(() => {
@@ -29,6 +33,10 @@ describe("API Sentry", () => {
     else process.env.SENTRY_DSN = originalDsn;
     if (originalEnvironment === undefined) delete process.env.SENTRY_ENVIRONMENT;
     else process.env.SENTRY_ENVIRONMENT = originalEnvironment;
+    if (originalRelease === undefined) delete process.env.SENTRY_RELEASE;
+    else process.env.SENTRY_RELEASE = originalRelease;
+    if (originalRailwaySha === undefined) delete process.env.RAILWAY_GIT_COMMIT_SHA;
+    else process.env.RAILWAY_GIT_COMMIT_SHA = originalRailwaySha;
   });
 
   it("does not initialize in development", () => {
@@ -71,6 +79,19 @@ describe("API Sentry", () => {
     expect(sent).toMatchObject({ tags: { request_id: requestId } });
     expect(JSON.stringify(sent)).not.toMatch(/session-token/);
     expect(options.beforeSend({}, { originalException: { code: "api.not_found" } })).toBeNull();
+    expect("release" in options).toBe(false);
+  });
+
+  it("forwards SENTRY_RELEASE or falls back to RAILWAY_GIT_COMMIT_SHA", () => {
+    process.env.SENTRY_DSN = "https://public@o0.ingest.sentry.io/1";
+    process.env.RAILWAY_GIT_COMMIT_SHA = "railway-sha-123";
+    initSentry({ nodeEnv: "production" });
+    expect(init.mock.calls[0]?.[0]).toMatchObject({ release: "railway-sha-123" });
+
+    init.mockReset();
+    process.env.SENTRY_RELEASE = "explicit-release-456";
+    initSentry({ nodeEnv: "production" });
+    expect(init.mock.calls[0]?.[0]).toMatchObject({ release: "explicit-release-456" });
   });
 
   it("does not capture expected failures", () => {

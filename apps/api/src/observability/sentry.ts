@@ -27,10 +27,11 @@ export function initSentry(env: { nodeEnv?: string }): void {
     environment: process.env.SENTRY_ENVIRONMENT,
     service: "api",
     tracesSampleRate: process.env.SENTRY_TRACES_SAMPLE_RATE,
+    release: process.env.SENTRY_RELEASE?.trim() || process.env.RAILWAY_GIT_COMMIT_SHA,
   });
   if (!options) return;
 
-  Sentry.init({
+  const nodeOptions: Sentry.NodeOptions = {
     dsn: options.dsn,
     environment: options.environment,
     tracesSampleRate: options.tracesSampleRate,
@@ -54,7 +55,9 @@ export function initSentry(env: { nodeEnv?: string }): void {
     beforeSendTransaction(event) {
       return applySentryTransactionPolicy(event);
     },
-  });
+  };
+  if (options.release) nodeOptions.release = options.release;
+  Sentry.init(nodeOptions);
 }
 
 export function isSentryEnabled(): boolean {

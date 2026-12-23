@@ -23,6 +23,7 @@ function cloudflareSentryOptions<
     readonly NODE_ENV?: string;
     readonly SENTRY_DSN?: string;
     readonly SENTRY_ENVIRONMENT?: string;
+    readonly CF_VERSION_METADATA?: { readonly id?: string };
   },
 >(env: Env): Sentry.CloudflareOptions {
   const options = sentrySdkOptions({
@@ -30,11 +31,12 @@ function cloudflareSentryOptions<
     nodeEnv: env.NODE_ENV,
     environment: env.SENTRY_ENVIRONMENT ?? process.env.SENTRY_ENVIRONMENT,
     service: "web",
+    release: env.CF_VERSION_METADATA?.id,
   });
   // `withSentry` still merges `env.SENTRY_DSN` when this callback returns
   // undefined, so development must return `enabled: false` explicitly.
   if (!options) return { enabled: false };
-  return {
+  const cloudflareOptions: Sentry.CloudflareOptions = {
     dsn: options.dsn,
     environment: options.environment,
     tracesSampleRate: options.tracesSampleRate,
@@ -59,6 +61,8 @@ function cloudflareSentryOptions<
       return applySentryTransactionPolicy(event);
     },
   };
+  if (options.release) cloudflareOptions.release = options.release;
+  return cloudflareOptions;
 }
 
 export function withWorkerSentry<
@@ -66,6 +70,7 @@ export function withWorkerSentry<
     readonly NODE_ENV?: string;
     readonly SENTRY_DSN?: string;
     readonly SENTRY_ENVIRONMENT?: string;
+    readonly CF_VERSION_METADATA?: { readonly id?: string };
   },
   T,
 >(handler: T): T {

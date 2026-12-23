@@ -62,6 +62,25 @@ describe("auth Sentry", () => {
     expect(
       options.beforeSend({}, { originalException: { code: "INVALID_EMAIL_OR_PASSWORD" } }),
     ).toBeNull();
+    expect("release" in options).toBe(false);
+  });
+
+  it("forwards SENTRY_RELEASE or falls back to RAILWAY_GIT_COMMIT_SHA", () => {
+    initSentry({
+      SENTRY_DSN: "https://public@o0.ingest.sentry.io/1",
+      NODE_ENV: "production",
+      RAILWAY_GIT_COMMIT_SHA: "railway-sha-123",
+    });
+    expect(init.mock.calls[0]?.[0]).toMatchObject({ release: "railway-sha-123" });
+
+    init.mockReset();
+    initSentry({
+      SENTRY_DSN: "https://public@o0.ingest.sentry.io/1",
+      NODE_ENV: "production",
+      SENTRY_RELEASE: "explicit-release-456",
+      RAILWAY_GIT_COMMIT_SHA: "railway-sha-123",
+    });
+    expect(init.mock.calls[0]?.[0]).toMatchObject({ release: "explicit-release-456" });
   });
 
   it("drops expected failures and captures defects", () => {

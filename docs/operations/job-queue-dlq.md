@@ -54,15 +54,15 @@ Requiere en los secretos del repositorio:
 
 Solo un `backlog_count` numérico igual a cero deja la ejecución en verde:
 
-| Situación                              | `futrob-job-dlq` (`required: true`) | `futrob-job-dlq-staging` (`required: false`) |
-| -------------------------------------- | ----------------------------------- | -------------------------------------------- |
-| `backlog_count = 0`                    | verde                               | verde                                        |
-| `backlog_count > 0`                    | falla                               | falla                                        |
-| Faltan secretos o la cola no existe    | falla                               | aviso, omitida (aún sin provisionar)         |
-| Respuesta sin `backlog_count` numérico | falla                               | falla                                        |
-| Error HTTP de la API de Cloudflare     | falla                               | falla                                        |
+| Situación                              | `futrob-job-dlq` (`required: true`) | `futrob-job-dlq-staging` (`required: true`) |
+| -------------------------------------- | ----------------------------------- | ------------------------------------------- |
+| `backlog_count = 0`                    | verde                               | verde                                       |
+| `backlog_count > 0`                    | falla                               | falla                                       |
+| Faltan secretos o la cola no existe    | falla                               | falla                                       |
+| Respuesta sin `backlog_count` numérico | falla                               | falla                                       |
+| Error HTTP de la API de Cloudflare     | falla                               | falla                                       |
 
-Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
+Tanto producción como staging están provisionadas y configuradas con `required: "true"` en el workflow.
 
 ## Inspección y redrive manual
 

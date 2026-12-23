@@ -3,8 +3,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
-// Longest prefix first so `/api/v1` strips completely before `/v1`.
-const API_PREFIXES = ["/api/v1", "/v1"] as const;
+const API_PREFIX = "/v1";
 
 export type SpecOperation = {
   readonly method: (typeof HTTP_METHODS)[number];
@@ -40,10 +39,10 @@ function isHttpMethod(method: string): method is SpecOperation["method"] {
 }
 
 function toSpecPath(honoPath: string): string {
-  const prefix = API_PREFIXES.find(
-    (candidate) => honoPath === candidate || honoPath.startsWith(`${candidate}/`),
-  );
-  const trimmed = prefix ? honoPath.slice(prefix.length) : honoPath;
+  const trimmed =
+    honoPath === API_PREFIX || honoPath.startsWith(`${API_PREFIX}/`)
+      ? honoPath.slice(API_PREFIX.length)
+      : honoPath;
   const withSlash = trimmed.length === 0 ? "/" : trimmed;
   return withSlash.replaceAll(/:([A-Za-z0-9_]+)/g, "{$1}");
 }

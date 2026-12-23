@@ -111,6 +111,7 @@ export interface SentryInitConfig {
   readonly environment: string;
   readonly service: FutrobSentryService;
   readonly tracesSampleRate: number;
+  readonly release?: string;
 }
 
 export interface SentryInitInput {
@@ -120,6 +121,7 @@ export interface SentryInitInput {
   readonly service: FutrobSentryService;
   /** Raw `SENTRY_TRACES_SAMPLE_RATE` (0..1); absent or invalid keeps the default. */
   readonly tracesSampleRate?: string | undefined;
+  readonly release?: string | undefined;
 }
 
 export interface SentryHintLike {
@@ -169,12 +171,14 @@ function parseTracesSampleRate(raw: string | undefined): number {
 export function buildSentryInitConfig(input: SentryInitInput): SentryInitConfig | undefined {
   const dsn = input.dsn?.trim();
   if (!dsn || input.nodeEnv !== "production") return undefined;
-  return {
+  const release = input.release?.trim() || undefined;
+  const base: SentryInitConfig = {
     dsn,
     environment: input.environment?.trim() || "production",
     service: input.service,
     tracesSampleRate: parseTracesSampleRate(input.tracesSampleRate),
   };
+  return release ? { ...base, release } : base;
 }
 
 /** Expected failures carry a stable wire `code` (TaggedError and auth codes). */
@@ -197,20 +201,31 @@ export function filterAndScrubSentryEvent<T extends SentryEventLike>(
   return scrubSentryEvent(event);
 }
 
+export interface SentrySdkOptions {
+  readonly dsn: string;
+  readonly environment: string;
+  readonly release?: string;
+  readonly tracesSampleRate: number;
+  readonly dataCollection: typeof sentryV10DataCollection;
+  readonly traceLifecycle: "static";
+  readonly initialScope: { readonly tags: ReturnType<typeof sentryServiceTags> };
+}
+
 /** Shared SDK options. Apps pass this to `Sentry.init` / `withSentry` and attach `beforeSend`. */
-export function sentrySdkOptions(input: SentryInitInput) {
+export function sentrySdkOptions(input: SentryInitInput): SentrySdkOptions | undefined {
   const config = buildSentryInitConfig(input);
   if (!config) return undefined;
-  return {
+  const base: SentrySdkOptions = {
     dsn: config.dsn,
     environment: config.environment,
     tracesSampleRate: config.tracesSampleRate,
     dataCollection: sentryV10DataCollection,
     // v11 streams spans by default and skips beforeSendTransaction; keep
     // transaction mode so invite-token scrubbing still runs.
-    traceLifecycle: "static" as const,
+    traceLifecycle: "static",
     initialScope: { tags: sentryServiceTags(config) },
   };
+  return config.release ? { ...base, release: config.release } : base;
 }
 
 export function applySentryEventPolicy<T extends SentryEventLike>(
