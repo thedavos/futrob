@@ -2,32 +2,27 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
+import { parse } from "yaml";
 
+import rootConfig from "../../vite.config.ts";
 import { verificationProblems, type RepositoryFacts } from "./adr-verification.ts";
+import { ciCommands, errorRuleConfig } from "./repository-facts.ts";
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(join(repoRoot, path), "utf8");
 
+const lint = rootConfig.lint;
+
 function repositoryFacts(): RepositoryFacts {
-  const rootConfig = read("vite.config.ts");
-  // Overrides kept in their own file count only while the root config imports them.
-  const overrides = [...rootConfig.matchAll(/from "\.\/(tools\/oxlint\/[^"]+)"/g)];
-  const lintConfig = [rootConfig, ...overrides.map((match) => read(match[1] ?? ""))].join("\n");
-  const ciCommands = read(".github/workflows/ci.yml")
-    .split("\n")
-    .filter((line) => !line.trimStart().startsWith("#"))
-    .flatMap((line) => line.replace(/^\s*(?:- )?(?:run: )?/, "").split("&&"))
-    .map((command) => command.trim());
+  const commands = ciCommands(parse(read(".github/workflows/ci.yml")));
   return {
     fileExists: (path) => existsSync(join(repoRoot, path)),
-    ciRuns: (command) => ciCommands.includes(command),
+    ciRuns: (command) => commands.has(command),
     enabledRuleSource(rule) {
-      const enabled = [`"${rule}": "error"`, `"${rule}": [`].some((entry) =>
-        lintConfig.includes(entry),
-      );
-      if (!enabled) return null;
       const own = rule.match(/^futrob\/(.+)$/)?.[1];
-      return own === undefined ? lintConfig : read(`tools/oxlint/futrob/rules/${own}.ts`);
+      const config = errorRuleConfig(lint, rule);
+      if (config === null || own === undefined) return config;
+      return read(`tools/oxlint/futrob/rules/${own}.ts`);
     },
   };
 }
@@ -85,5 +80,53 @@ describe("verificationProblems", () => {
   it("ignores a line outside the header", () => {
     const content = "# ADR\n\n- Estado: Aceptada\n\n## Nota\n\n- Verificación: `futrob/rule`\n";
     expect(verificationProblems({ id: "ADR-0001", content }, facts)).toHaveLength(1);
+  });
+});
+
+describe("errorRuleConfig", () => {
+  const rule = "no-restricted-imports";
+  const override = {
+    files: ["apps/web/**"],
+    rules: { [rule]: ["error", { message: "ADR-0034" }] },
+  };
+
+  it("reads a rule from the shared rules and from every override", () => {
+    expect(errorRuleConfig({ rules: { [rule]: "error" } }, rule)).toContain("error");
+    expect(errorRuleConfig({ overrides: [override] }, rule)).toContain("ADR-0034");
+  });
+
+  it("finds nothing once the override is gone or the rule only warns", () => {
+    expect(errorRuleConfig({ overrides: [] }, rule)).toBeNull();
+    expect(
+      errorRuleConfig({ rules: { [rule]: ["warn", { message: "ADR-0034" }] } }, rule),
+    ).toBeNull();
+    expect(errorRuleConfig(undefined, rule)).toBeNull();
+  });
+
+  it("stops verifying ADR-0034 when the root config drops its override", () => {
+    const overrides = lint?.overrides ?? [];
+    const without = overrides.filter((entry) => !JSON.stringify(entry).includes("ADR-0034"));
+    expect(without).toHaveLength(overrides.length - 1);
+    expect(errorRuleConfig({ ...lint, overrides: without }, rule)).not.toContain("ADR-0034");
+  });
+});
+
+describe("ciCommands", () => {
+  const workflow = (step: object, job: object = {}) => ({
+    jobs: { build: { ...job, steps: [{ run: "npm ci && npm run smoke", ...step }] } },
+  });
+
+  it("splits the commands of a step that always runs", () => {
+    expect([...ciCommands(workflow({}))]).toEqual(["npm ci", "npm run smoke"]);
+  });
+
+  it.each([
+    ["a disabled step", workflow({ if: false })],
+    ["a conditional step", workflow({ if: "${{ false }}" })],
+    ["a step that cannot fail the job", workflow({ "continue-on-error": true })],
+    ["a disabled job", workflow({}, { if: false })],
+    ["a job that cannot fail the run", workflow({}, { "continue-on-error": true })],
+  ])("does not count %s", (_name, value) => {
+    expect(ciCommands(value).size).toBe(0);
   });
 });
