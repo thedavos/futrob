@@ -163,8 +163,8 @@ Default port is `8787`. The app boots without a database. Without
 | `RATE_LIMIT_FINGERPRINT_SECRET` | prod: yes          | unset                                         | HMAC secret for BFF/direct rate-limit windows (ADR-0034); 503 if unset                  |
 | `RESEND_API_KEY`                | for email          | unset                                         | Resend API key (ADR-0031); without it production leaves outbox pending                  |
 | `RESEND_WEBHOOK_SECRET`         | for webhooks       | unset                                         | Resend/Svix signing secret (`whsec_…`) for `POST /api/v1/notifications/webhooks/resend` |
-| `EMAIL_FROM`                    | for email          | unset                                         | Verified sender address, e.g. `Futrob <avisos@futrob.com>`                              |
-| `WEB_BASE_URL`                  | prod: yes          | `http://localhost:3000`                       | Public web origin (`https://futrob.com`) for email, deletion and QR links               |
+| `EMAIL_FROM`                    | for email          | unset                                         | Verified sender on the Resend sending domain, e.g. `Futrob <avisos@futrob.com>`         |
+| `WEB_BASE_URL`                  | prod: yes          | `http://localhost:3000`                       | Public web origin (`https://futrob.com` in prod) for email, deletion and QR links       |
 | `RESULTS_SYSTEM_ACTOR_ID`       | for Results expiry | unset                                         | Existing actor provisioned through apps/auth; automatic audit uses capacity=system      |
 | `SCHEDULING_SYSTEM_ACTOR_ID`    | for reminders      | unset                                         | Existing actor provisioned through apps/auth for upcoming match reminders               |
 | `INITIAL_SUPERUSER_ACTOR_ID`    | no                 | unset                                         | Seeds and audits the first superuser; must be an existing actor                         |

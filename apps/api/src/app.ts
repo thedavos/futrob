@@ -20,6 +20,7 @@ import type { DirectRateLimitOptions } from "@/http/middleware/direct-rate-limit
 import { ACTOR_ID_HEADER, type BearerSessionVerifier } from "@/http/middleware/service-auth.ts";
 import { PerformanceRegistry } from "@/observability/performance/performance-registry.ts";
 import { captureUnexpectedError } from "@/observability/sentry.ts";
+import { createBackgroundTasks, type BackgroundTasks } from "@/utils/background-tasks.ts";
 import {
   registerGameDataClubRoutes,
   registerPublicGameDataClubRoutes,
@@ -87,6 +88,8 @@ export interface AppDeps {
   readonly performance?: PerformanceRegistry;
   /** Adds the diagnostic `Server-Timing` header. Off unless the environment opts in. */
   readonly serverTimingEnabled?: boolean;
+  /** Tracks fire-and-forget work that must drain on graceful shutdown (and in tests). */
+  readonly backgroundTasks?: BackgroundTasks;
 }
 
 const DEFAULT_CORS_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"] as const;
@@ -111,6 +114,14 @@ export const PRIVATE_STATISTICS_READ_PATHS = [
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const registry = deps.performance ?? new PerformanceRegistry({ now: () => new Date() });
+  const backgroundTasks =
+    deps.backgroundTasks ??
+    createBackgroundTasks((cause) => {
+      logCorrelatedError("background_task.failed", {
+        errorName: cause instanceof Error ? cause.name : "UnknownError",
+      });
+      captureUnexpectedError(cause);
+    });
   const allowedOrigins = new Set(resolveCorsOrigins());
 
   // gzip/deflate negotiated from Accept-Encoding, with `Vary: Accept-Encoding`. Bodies under
@@ -188,7 +199,7 @@ export function createApp(deps: AppDeps): Hono {
   registerExternalClubCrestRoutes(v1, deps);
   registerCandidateRecalculationRoutes(v1, deps);
   registerRateLimitRoutes(v1, deps);
-  registerPublicAccountDeletionRoutes(v1, deps);
+  registerPublicAccountDeletionRoutes(v1, deps, backgroundTasks);
   registerPublicEntryInvitationRoutes(v1, deps);
   registerPublicGameDataClubRoutes(v1, deps);
   registerPublicCompetitionRoutes(v1, deps);

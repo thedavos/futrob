@@ -439,17 +439,25 @@ describe("email notifications", () => {
 
   it("suppresses permanently bounced and complained addresses idempotently and skips non-critical sends", async () => {
     const h = emailHarness();
-    // Transient bounce does not suppress.
-    expect(
-      await h.recordWebhookEvent.execute({
-        eventId: "svix-transient",
-        provider: "resend",
-        eventType: "email.bounced",
-        recipients: ["CAPTAIN@EXAMPLE.TEST"],
-        bounceType: "Transient",
-        providerMessageId: "re_soft",
-      }),
-    ).toEqual({ processed: true, suppressedCount: 0 });
+    // Non-permanent or untyped bounces (Temporary, Transient, Undetermined, omitted) do not suppress.
+    for (const [eventId, bounceType] of [
+      ["svix-transient", "Transient"],
+      ["svix-temporary", "Temporary"],
+      ["svix-undetermined", "Undetermined"],
+      ["svix-untyped", undefined],
+      ["svix-null", null],
+    ] as const) {
+      expect(
+        await h.recordWebhookEvent.execute({
+          eventId,
+          provider: "resend",
+          eventType: "email.bounced",
+          recipients: ["CAPTAIN@EXAMPLE.TEST"],
+          bounceType,
+          providerMessageId: `re_${eventId}`,
+        }),
+      ).toEqual({ processed: true, suppressedCount: 0 });
+    }
     expect(await h.suppressions.isSuppressed("captain@example.test")).toBe(false);
 
     // Permanent bounce suppresses once and replays idempotently.

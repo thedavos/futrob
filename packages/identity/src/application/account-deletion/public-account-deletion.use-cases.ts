@@ -55,6 +55,7 @@ export class InitiatePublicAccountDeletionUseCase {
       readonly clock: ClockPort;
       readonly ids: IdGeneratorPort;
       readonly ttlMinutes?: number;
+      readonly onDeliveryError?: (cause: unknown) => void;
     },
   ) {}
 
@@ -84,13 +85,17 @@ export class InitiatePublicAccountDeletionUseCase {
       expiresAt,
     });
 
-    await this.deps.mail.sendVerification({
-      to: actor.email,
-      displayName: actor.displayName,
-      locale: input.locale,
-      confirmUrl: this.deps.confirmUrl(rawToken),
-      expiresAt,
-    });
+    try {
+      await this.deps.mail.sendVerification({
+        to: actor.email,
+        displayName: actor.displayName,
+        locale: input.locale,
+        confirmUrl: this.deps.confirmUrl(rawToken),
+        expiresAt,
+      });
+    } catch (cause) {
+      this.deps.onDeliveryError?.(cause);
+    }
 
     return { accepted: true };
   }
@@ -108,6 +113,7 @@ export interface ConfirmPublicAccountDeletionInput {
 export class ConfirmPublicAccountDeletionUseCase {
   constructor(
     private readonly deps: {
+      readonly actorsByEmail: ActorByEmailReaderPort;
       readonly accounts: AccountDeletionRepository;
       readonly blockers: AccountDeletionBlockersPort;
       readonly sessions: ActorSessionsPort;
@@ -134,6 +140,11 @@ export class ConfirmPublicAccountDeletionUseCase {
     const now = this.deps.clock.now();
     const record = await this.deps.tokens.findActiveByHash({ tokenHash, now });
     if (!record) return err(invalidTokenError());
+
+    const currentOwner = await this.deps.actorsByEmail.findActiveByEmail(record.email);
+    if (!currentOwner || currentOwner.actorId !== record.actorId) {
+      return err(invalidTokenError());
+    }
 
     const current = await this.deps.accounts.findState(record.actorId);
     if (current.kind === "deleted") {

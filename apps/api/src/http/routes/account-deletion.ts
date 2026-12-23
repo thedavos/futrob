@@ -7,6 +7,7 @@ import {
 import type { AccountDeletionStatus } from "@futrob/identity";
 import type { Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
+import { logCorrelatedError } from "@/context/request-correlation.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
 import {
   createBffOpenApiRouter,
@@ -21,6 +22,8 @@ import {
   requestAccountDeletionRoute,
   runAccountDeletionRoute,
 } from "@/http/openapi/routes/identity.ts";
+import { captureUnexpectedError } from "@/observability/sentry.ts";
+import type { BackgroundTasks } from "@/utils/background-tasks.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
 export function accountDeletionStatusDto(status: AccountDeletionStatus): AccountDeletionStatusDto {
@@ -41,23 +44,39 @@ export function accountDeletionStatusDto(status: AccountDeletionStatus): Account
  * Signed-out account deletion routes called by the rate-limited web BFF (ADR-0030, ADR-0034).
  * Register before any actor-scoped router.
  */
-export function registerPublicAccountDeletionRoutes(app: Hono, deps: AppDeps): void {
+export function registerPublicAccountDeletionRoutes(
+  app: Hono,
+  deps: AppDeps,
+  backgroundTasks: BackgroundTasks,
+): void {
   const { accountDeletion } = deps.modules;
   const bff = createBffOpenApiRouter(deps);
 
-  bff.openapi(initiatePublicAccountDeletionRoute, async (c) => {
-    if (!accountDeletion.initiatePublic) {
+  bff.openapi(initiatePublicAccountDeletionRoute, (c) => {
+    const initiatePublic = accountDeletion.initiatePublic;
+    if (!initiatePublic) {
       return apiErrorResponse(503, {
         code: "notifications.email_provider_not_configured",
         messageKey: "errors.notifications.email_provider_not_configured",
       });
     }
     const body = c.req.valid("json");
-    const result = await accountDeletion.initiatePublic.execute({
-      email: body.email,
-      locale: body.locale,
+    // Decouple lookup, token creation, and Resend delivery from the HTTP response so
+    // registered and unknown addresses return the same 202 acknowledgement with uniform latency.
+    backgroundTasks.run(async () => {
+      try {
+        await initiatePublic.execute({
+          email: body.email,
+          locale: body.locale,
+        });
+      } catch (cause) {
+        logCorrelatedError("identity.public_account_deletion.initiate_failed", {
+          errorName: cause instanceof Error ? cause.name : "UnknownError",
+        });
+        captureUnexpectedError(cause);
+      }
     });
-    return jsonResponse(initiatePublicAccountDeletionResponseSchema.parse(result), 202);
+    return jsonResponse(initiatePublicAccountDeletionResponseSchema.parse({ accepted: true }), 202);
   });
 
   bff.openapi(confirmPublicAccountDeletionRoute, async (c) => {

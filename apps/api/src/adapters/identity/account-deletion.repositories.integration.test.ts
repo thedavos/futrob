@@ -155,18 +155,25 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
 
     const tokens = new PostgresPublicAccountDeletionTokenRepository(isolated.pool);
     const tokenService = new CryptoPublicAccountDeletionTokenService();
+    const actorsByEmail = new PostgresActorByEmailReader(isolated.pool);
     const sent: Array<{ to: string; confirmUrl: string }> = [];
+    let failNextMail = false;
+    const revokedSessions: ActorId[] = [];
     let now = REQUESTED;
     const clock = { now: () => now };
     let seq = 0;
 
     const initiate = new InitiatePublicAccountDeletionUseCase({
-      actorsByEmail: new PostgresActorByEmailReader(isolated.pool),
+      actorsByEmail,
       accounts,
       tokens,
       tokenService,
       mail: {
         sendVerification: async (msg) => {
+          if (failNextMail) {
+            failNextMail = false;
+            throw new Error("resend outage");
+          }
           sent.push({ to: msg.to, confirmUrl: msg.confirmUrl });
         },
       },
@@ -175,9 +182,14 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
       ids: { generate: () => `tok-${++seq}` },
     });
     const confirm = new ConfirmPublicAccountDeletionUseCase({
+      actorsByEmail,
       accounts,
       blockers: { listBlockers: async () => [] },
-      sessions: { revokeAll: async () => undefined },
+      sessions: {
+        revokeAll: async (id) => {
+          revokedSessions.push(id);
+        },
+      },
       tokens,
       tokenService,
       transaction: new PostgresTransactionPort(isolated.pool),
@@ -202,21 +214,49 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
     expect(stored.rows[0]?.token_hash).toBe(tokenService.hash(rawToken));
     expect(stored.rows[0]?.token_hash).not.toBe(rawToken);
 
+    // Changing the actor's email invalidates tokens issued for the old address atomically in Postgres.
+    await isolated.pool.query(
+      `UPDATE actor_contact_profiles SET email = 'Changed.PG@Futrob.Com' WHERE actor_id = $1`,
+      [actorId],
+    );
+    const afterEmailChange = await confirm.execute({ token: rawToken });
+    expect(afterEmailChange.isErr() && afterEmailChange.error.code).toBe(
+      "identity.account_deletion_token_invalid",
+    );
+    expect(await tokens.consumeByHash({ tokenHash: tokenService.hash(rawToken), now })).toBeNull();
+    expect((await accounts.findState(actorId)).kind).toBe("active");
+    expect(revokedSessions).toEqual([]);
+
+    // Restore original email to verify expiry and re-initiation preservation.
+    await isolated.pool.query(
+      `UPDATE actor_contact_profiles SET email = 'Public.PG@Futrob.Com' WHERE actor_id = $1`,
+      [actorId],
+    );
+
     // Expired token is rejected.
     now = new Date(REQUESTED.getTime() + 61 * 60_000);
     const expired = await confirm.execute({ token: rawToken });
     expect(expired.isErr() && expired.error.code).toBe("identity.account_deletion_token_invalid");
 
-    // Re-initiate and confirm within TTL schedules deletion and consumes token.
+    // Re-initiate (second send fails): the earlier valid link remains usable and consumes sibling tokens on confirmation.
     now = REQUESTED;
-    await initiate.execute({ email: "public.pg@futrob.com", locale: "en" });
-    const freshToken = new URL(sent[1]!.confirmUrl).searchParams.get("token") ?? "";
-    const scheduled = await confirm.execute({ token: freshToken });
-    expect(scheduled.isOk() && scheduled.value.state.kind).toBe("scheduled");
+    failNextMail = true;
+    await expect(
+      initiate.execute({ email: "public.pg@futrob.com", locale: "en" }),
+    ).resolves.toEqual({ accepted: true });
 
-    // Reusing the token fails.
-    const reused = await confirm.execute({ token: freshToken });
+    const scheduled = await confirm.execute({ token: rawToken });
+    expect(scheduled.isOk() && scheduled.value.state.kind).toBe("scheduled");
+    expect(revokedSessions).toEqual([actorId]);
+
+    // Reusing the token fails, and sibling unconsumed tokens for the actor were consumed too.
+    const reused = await confirm.execute({ token: rawToken });
     expect(reused.isErr() && reused.error.code).toBe("identity.account_deletion_token_invalid");
+    const unconsumed = await isolated.pool.query(
+      `SELECT 1 FROM account_deletion_tokens WHERE actor_id = $1 AND consumed_at IS NULL`,
+      [actorId],
+    );
+    expect(unconsumed.rows).toEqual([]);
 
     // Anonymizing removes account_deletion_tokens rows for the actor.
     await job().run.execute();

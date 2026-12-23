@@ -93,14 +93,7 @@ export class PostgresPublicAccountDeletionTokenRepository implements PublicAccou
     readonly createdAt: Date;
     readonly expiresAt: Date;
   }): Promise<void> {
-    const db = getPgExecutor(this.pool);
-    await db.query(
-      `UPDATE account_deletion_tokens
-       SET consumed_at = $2
-       WHERE actor_id = $1 AND consumed_at IS NULL`,
-      [input.actorId, input.createdAt],
-    );
-    await db.query(
+    await getPgExecutor(this.pool).query(
       `INSERT INTO account_deletion_tokens (
          id, actor_id, email, token_hash, created_at, expires_at, consumed_at
        ) VALUES ($1, $2, $3, $4, $5, $6, NULL)`,
@@ -120,9 +113,12 @@ export class PostgresPublicAccountDeletionTokenRepository implements PublicAccou
     readonly now: Date;
   }): Promise<{ readonly actorId: ActorId; readonly email: string } | null> {
     const result = await getPgExecutor(this.pool).query(
-      `SELECT actor_id, email
-       FROM account_deletion_tokens
-       WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > $2`,
+      `SELECT t.actor_id, t.email
+       FROM account_deletion_tokens t
+       JOIN actor_contact_profiles c
+         ON c.actor_id = t.actor_id
+        AND lower(btrim(c.email)) = t.email
+       WHERE t.token_hash = $1 AND t.consumed_at IS NULL AND t.expires_at > $2`,
       [input.tokenHash, input.now],
     );
     const row = result.rows[0];
@@ -136,10 +132,26 @@ export class PostgresPublicAccountDeletionTokenRepository implements PublicAccou
     readonly now: Date;
   }): Promise<{ readonly actorId: ActorId; readonly email: string } | null> {
     const result = await getPgExecutor(this.pool).query(
-      `UPDATE account_deletion_tokens
-       SET consumed_at = $2
-       WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > $2
-       RETURNING actor_id, email`,
+      `WITH consumed AS (
+         UPDATE account_deletion_tokens t
+         SET consumed_at = $2
+         FROM actor_contact_profiles c
+         WHERE t.token_hash = $1
+           AND t.consumed_at IS NULL
+           AND t.expires_at > $2
+           AND c.actor_id = t.actor_id
+           AND lower(btrim(c.email)) = t.email
+         RETURNING t.actor_id, t.email
+       ),
+       siblings AS (
+         UPDATE account_deletion_tokens t
+         SET consumed_at = $2
+         FROM consumed
+         WHERE t.actor_id = consumed.actor_id
+           AND t.consumed_at IS NULL
+           AND t.token_hash <> $1
+       )
+       SELECT actor_id, email FROM consumed`,
       [input.tokenHash, input.now],
     );
     const row = result.rows[0];
@@ -162,6 +174,13 @@ interface StoredToken {
 export class InMemoryPublicAccountDeletionTokenRepository implements PublicAccountDeletionTokenRepository {
   readonly tokens = new Map<string, StoredToken>();
 
+  constructor(private readonly contacts: InMemoryActorContactReader) {}
+
+  private matchesCurrentEmail(actorId: ActorId, tokenEmail: string): boolean {
+    const contact = this.contacts.rows.get(actorId);
+    return contact !== undefined && contact.email.trim().toLowerCase() === tokenEmail;
+  }
+
   async create(input: {
     readonly id: string;
     readonly actorId: ActorId;
@@ -170,11 +189,6 @@ export class InMemoryPublicAccountDeletionTokenRepository implements PublicAccou
     readonly createdAt: Date;
     readonly expiresAt: Date;
   }): Promise<void> {
-    for (const token of this.tokens.values()) {
-      if (token.actorId === input.actorId && token.consumedAt === null) {
-        token.consumedAt = input.createdAt;
-      }
-    }
     this.tokens.set(input.tokenHash, {
       ...input,
       email: input.email.trim().toLowerCase(),
@@ -187,7 +201,14 @@ export class InMemoryPublicAccountDeletionTokenRepository implements PublicAccou
     readonly now: Date;
   }): Promise<{ readonly actorId: ActorId; readonly email: string } | null> {
     const record = this.tokens.get(input.tokenHash);
-    if (!record || record.consumedAt !== null || record.expiresAt <= input.now) return null;
+    if (
+      !record ||
+      record.consumedAt !== null ||
+      record.expiresAt <= input.now ||
+      !this.matchesCurrentEmail(record.actorId, record.email)
+    ) {
+      return null;
+    }
     return { actorId: record.actorId, email: record.email };
   }
 
@@ -196,8 +217,20 @@ export class InMemoryPublicAccountDeletionTokenRepository implements PublicAccou
     readonly now: Date;
   }): Promise<{ readonly actorId: ActorId; readonly email: string } | null> {
     const record = this.tokens.get(input.tokenHash);
-    if (!record || record.consumedAt !== null || record.expiresAt <= input.now) return null;
+    if (
+      !record ||
+      record.consumedAt !== null ||
+      record.expiresAt <= input.now ||
+      !this.matchesCurrentEmail(record.actorId, record.email)
+    ) {
+      return null;
+    }
     record.consumedAt = input.now;
+    for (const token of this.tokens.values()) {
+      if (token.actorId === record.actorId && token.consumedAt === null) {
+        token.consumedAt = input.now;
+      }
+    }
     return { actorId: record.actorId, email: record.email };
   }
 }

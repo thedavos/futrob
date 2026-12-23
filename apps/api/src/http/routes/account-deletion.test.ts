@@ -1,6 +1,8 @@
-import { asActorId } from "@futrob/shared-kernel";
+import { EmailSendFailed, type EmailMessage, type EmailSenderPort } from "@futrob/notifications";
+import { asActorId, err, ok } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { createApp } from "@/app.ts";
+import type { CorrelationLogEntry } from "@/context/request-correlation.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   InMemoryAccountDeletionRepository,
@@ -14,6 +16,7 @@ import {
   serviceHeaders,
   stubFetch,
 } from "@/http/http-app.harness.ts";
+import { createBackgroundTasks } from "@/utils/background-tasks.ts";
 
 const PATH = "/api/v1/identity/account/deletion";
 const RUN_PATH = "/api/v1/internal/identity/account-deletion/run";
@@ -192,11 +195,13 @@ describe("apps/api http account deletion", () => {
       displayName: "Pat",
       email: "pat@futrob.com",
     });
+    const backgroundTasks = createBackgroundTasks(() => {});
     const app = createApp({
       modules,
       checkDbHealth: () => Promise.resolve("skipped"),
       internalJobSecret: INTERNAL_JOB_SECRET,
       correlationLogger: { info: () => {}, error: () => {} },
+      backgroundTasks,
     });
     const bffHeaders = {
       Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,
@@ -229,6 +234,8 @@ describe("apps/api http account deletion", () => {
     expect(knownRes.status).toBe(202);
     expect(await unknownRes.json()).toEqual({ accepted: true });
     expect(await knownRes.json()).toEqual({ accepted: true });
+
+    await backgroundTasks.drain();
 
     // Only the existing account received a verification email, and deletion is NOT scheduled yet.
     expect(sender.outbox).toHaveLength(1);
@@ -274,6 +281,184 @@ describe("apps/api http account deletion", () => {
     });
     expect(reused.status).toBe(404);
     expect(await reused.json()).toMatchObject({ code: "identity.account_deletion_token_invalid" });
+  });
+
+  it("acknowledges 202 before Resend settles, handles delivery errors uniformly, and preserves prior valid links", async () => {
+    const deferred = () => {
+      let resolve = () => {};
+      const promise = new Promise<void>((done) => {
+        resolve = done;
+      });
+      return { promise, resolve };
+    };
+    const delivered: EmailMessage[] = [];
+    const firstSendStarted = deferred();
+    const firstSendGate = deferred();
+    let callCount = 0;
+
+    const sender: EmailSenderPort = {
+      async send(message) {
+        callCount += 1;
+        if (callCount === 1) {
+          firstSendStarted.resolve();
+          await firstSendGate.promise;
+          delivered.push(message);
+          return ok({ providerMessageId: "re_first" });
+        }
+        return err(
+          new EmailSendFailed({
+            code: "notifications.email_send_failed",
+            message: "Resend returned HTTP 503",
+            retryable: true,
+          }),
+        );
+      },
+    };
+
+    const errorLogs: CorrelationLogEntry[] = [];
+    const backgroundTasks = createBackgroundTasks(() => {});
+    const modules = createModules({
+      fetcher: stubFetch,
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: undefined,
+      email: { sender, webBaseUrl: "https://futrob.com" },
+    });
+    const contacts = modules.identity.contacts;
+    if (!(contacts instanceof InMemoryActorContactReader)) throw new Error("expected memory");
+    contacts.rows.set(asActorId("actor-async"), {
+      actorId: asActorId("actor-async"),
+      displayName: "Sam",
+      email: "sam@futrob.com",
+    });
+
+    const app = createApp({
+      modules,
+      checkDbHealth: () => Promise.resolve("skipped"),
+      internalJobSecret: INTERNAL_JOB_SECRET,
+      correlationLogger: {
+        info: () => {},
+        error: (entry) => errorLogs.push(entry),
+      },
+      backgroundTasks,
+    });
+    const bffHeaders = {
+      Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,
+      "Content-Type": "application/json",
+    };
+
+    // Both unknown and registered emails return 202 BEFORE the pending sender resolves.
+    const unknownRes = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ email: "ghost@futrob.com", locale: "es" }),
+    });
+    const knownRes = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ email: "sam@futrob.com", locale: "es" }),
+    });
+    expect(unknownRes.status).toBe(202);
+    expect(knownRes.status).toBe(202);
+    expect(await unknownRes.json()).toEqual({ accepted: true });
+    expect(await knownRes.json()).toEqual({ accepted: true });
+
+    await firstSendStarted.promise;
+    expect(delivered).toHaveLength(0);
+    firstSendGate.resolve();
+    await backgroundTasks.drain();
+    expect(delivered).toHaveLength(1);
+
+    const firstToken = decodeURIComponent(
+      delivered[0]?.text.match(/https:\/\/futrob\.com\/account\/delete\?token=([^\s]+)/)?.[1] ?? "",
+    );
+    expect(firstToken.length).toBeGreaterThan(20);
+
+    // Second request fails inside Resend: still returns 202, logs diagnostic error, and keeps the first link valid.
+    const retryRes = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ email: "sam@futrob.com", locale: "es" }),
+    });
+    expect(retryRes.status).toBe(202);
+    expect(await retryRes.json()).toEqual({ accepted: true });
+    await backgroundTasks.drain();
+    expect(
+      errorLogs.some((entry) => entry.event === "identity.public_account_deletion.email_failed"),
+    ).toBe(true);
+
+    const confirmed = await app.request("/api/v1/public/account-deletion/confirm", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ token: firstToken }),
+    });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
+      deletion: { status: "scheduled" },
+      blockers: [],
+    });
+  });
+
+  it("rejects a public deletion token issued before the account changed email", async () => {
+    const sender = new InMemoryEmailSender();
+    const backgroundTasks = createBackgroundTasks(() => {});
+    const modules = createModules({
+      fetcher: stubFetch,
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: undefined,
+      email: { sender, webBaseUrl: "https://futrob.com" },
+    });
+    const contacts = modules.identity.contacts;
+    if (!(contacts instanceof InMemoryActorContactReader)) throw new Error("expected memory");
+    contacts.rows.set(asActorId("actor-email-change"), {
+      actorId: asActorId("actor-email-change"),
+      displayName: "Cris",
+      email: "old@futrob.com",
+    });
+
+    const app = createApp({
+      modules,
+      checkDbHealth: () => Promise.resolve("skipped"),
+      internalJobSecret: INTERNAL_JOB_SECRET,
+      correlationLogger: { info: () => {}, error: () => {} },
+      backgroundTasks,
+    });
+    const bffHeaders = {
+      Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,
+      "Content-Type": "application/json",
+    };
+
+    const res = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ email: "old@futrob.com", locale: "es" }),
+    });
+    expect(res.status).toBe(202);
+    await backgroundTasks.drain();
+
+    const oldToken = decodeURIComponent(
+      sender.outbox[0]?.text.match(/https:\/\/futrob\.com\/account\/delete\?token=([^\s]+)/)?.[1] ??
+        "",
+    );
+    expect(oldToken.length).toBeGreaterThan(20);
+
+    // Account updates its email before the old link is opened.
+    contacts.rows.set(asActorId("actor-email-change"), {
+      actorId: asActorId("actor-email-change"),
+      displayName: "Cris",
+      email: "new@futrob.com",
+    });
+
+    const confirmed = await app.request("/api/v1/public/account-deletion/confirm", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ token: oldToken }),
+    });
+    expect(confirmed.status).toBe(404);
+    expect(await confirmed.json()).toMatchObject({
+      code: "identity.account_deletion_token_invalid",
+    });
+    const status = await app.request(PATH, { headers: serviceHeaders("actor-email-change") });
+    expect(await status.json()).toEqual({ deletion: { status: "active" }, blockers: [] });
   });
 
   it("fails closed with 503 when email delivery is unconfigured on public initiation", async () => {

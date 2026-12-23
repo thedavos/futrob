@@ -447,6 +447,31 @@ describe("apps/api http email", () => {
     });
     expect(staleTimestamp.status).toBe(401);
 
+    // Non-permanent bounces (Temporary, Undetermined, omitted type) are accepted without suppressing.
+    for (const [id, bounce] of [
+      ["msg_temp_1", { type: "Temporary", subType: "MailboxFull" }],
+      ["msg_undet_1", { type: "Undetermined" }],
+      ["msg_untyped_1", undefined],
+    ] as const) {
+      const nonPermanentBody = JSON.stringify({
+        type: "email.bounced",
+        data: {
+          email_id: `re_${id}`,
+          to: ["soft@futrob.com"],
+          ...(bounce ? { bounce } : {}),
+        },
+      });
+      const res = await h.app.request(RESEND_WEBHOOK, {
+        method: "POST",
+        headers: signResendWebhook({ rawBody: nonPermanentBody, id, timestamp: nowSeconds }),
+        body: nonPermanentBody,
+      });
+      expect(res.status).toBe(204);
+    }
+    expect(await h.modules.notifications.email.suppressions.isSuppressed("soft@futrob.com")).toBe(
+      false,
+    );
+
     // Valid signed permanent bounce accepted twice idempotently.
     for (const _ of [1, 2]) {
       const accepted = await h.app.request(RESEND_WEBHOOK, {

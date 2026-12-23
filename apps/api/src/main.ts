@@ -28,6 +28,7 @@ import {
 import { instrumentPool } from "@/observability/performance/instrument-pool.ts";
 import { PerformanceRegistry } from "@/observability/performance/performance-registry.ts";
 import { flushSentry, initSentry, registerGlobalSentryHandlers } from "@/observability/sentry.ts";
+import { createBackgroundTasks } from "@/utils/background-tasks.ts";
 import { loadDotEnvFile } from "@/utils/load-dotenv.ts";
 import { asActorId } from "@futrob/shared-kernel";
 import { z } from "zod";
@@ -148,6 +149,12 @@ if (env.initialSuperuserActorId) {
   }
 }
 
+const backgroundTasks = createBackgroundTasks((cause) => {
+  apiConsoleLogger.error("background_task.failed", {
+    errorName: cause instanceof Error ? cause.name : "UnknownError",
+  });
+});
+
 const app = createApp({
   modules,
   checkDbHealth: () => dbHealth.check(),
@@ -158,6 +165,7 @@ const app = createApp({
   serverTimingEnabled: env.serverTimingEnabled,
   resultGraphicsEnabled: process.env.RESULT_GRAPHICS_ENABLED === "true",
   verifyBearerSession,
+  backgroundTasks,
   directRateLimit: {
     rateLimits: modules.rateLimits,
     trustedIpHeader: env.trustedIpHeader,
@@ -186,6 +194,10 @@ async function shutdown(signal: string): Promise<void> {
   apiConsoleLogger.info("server.stopping", { signal });
   await Promise.race([
     new Promise<void>((resolve) => server.close(() => resolve())),
+    new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_CLOSE_TIMEOUT_MS).unref()),
+  ]);
+  await Promise.race([
+    backgroundTasks.drain(),
     new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_CLOSE_TIMEOUT_MS).unref()),
   ]);
   await rateLimitPurgeSchedule?.stop().catch(() => undefined);

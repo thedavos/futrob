@@ -78,7 +78,10 @@ export interface ActorByEmailReaderPort {
 
 /** Single-use, expiring verification tokens for signed-out account deletion (ADR-0030 / LEGAL-01). */
 export interface PublicAccountDeletionTokenRepository {
-  /** Stores a hashed token and invalidates any previous unused tokens for the same actor. */
+  /**
+   * Stores a hashed token without invalidating prior valid tokens for the same actor,
+   * so a failed re-send never breaks an already delivered verification link.
+   */
   create(input: {
     readonly id: string;
     readonly actorId: ActorId;
@@ -87,12 +90,19 @@ export interface PublicAccountDeletionTokenRepository {
     readonly createdAt: Date;
     readonly expiresAt: Date;
   }): Promise<void>;
-  /** Finds an unconsumed, unexpired token by its hash without consuming it. */
+  /**
+   * Finds an unconsumed, unexpired token whose recorded email still matches the actor's
+   * current email, without consuming it.
+   */
   findActiveByHash(input: {
     readonly tokenHash: string;
     readonly now: Date;
   }): Promise<{ readonly actorId: ActorId; readonly email: string } | null>;
-  /** Atomically consumes an unconsumed, unexpired token; returns `null` on race/expiry/reuse. */
+  /**
+   * Atomically consumes an unconsumed, unexpired token whose recorded email still matches
+   * the actor's current email, invalidating sibling tokens for that actor; returns `null`
+   * on race, expiry, reuse, or email change.
+   */
   consumeByHash(input: {
     readonly tokenHash: string;
     readonly now: Date;

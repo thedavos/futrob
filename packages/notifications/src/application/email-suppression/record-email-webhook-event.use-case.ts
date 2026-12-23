@@ -26,9 +26,11 @@ function suppressionReasonFor(
 ): EmailSuppressionReason | null {
   if (eventType === "email.complained") return EMAIL_SUPPRESSION_REASON.complained;
   if (eventType === "email.bounced") {
-    // Transient/soft bounces are not permanently suppressed.
-    if (bounceType && bounceType.trim().toLowerCase() === "transient") return null;
-    return EMAIL_SUPPRESSION_REASON.bounced;
+    // Only confirmed permanent bounces suppress future non-critical sends
+    // (Resend bounce.type: Permanent | Temporary | Undetermined).
+    return bounceType?.trim().toLowerCase() === "permanent"
+      ? EMAIL_SUPPRESSION_REASON.bounced
+      : null;
   }
   return null;
 }

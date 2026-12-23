@@ -55,6 +55,8 @@ import {
   listActiveCaptainBlockers,
   removeDeletedActorFromTeams,
 } from "@/adapters/teams/account-deletion.adapters.ts";
+import { logCorrelatedError } from "@/context/request-correlation.ts";
+import { captureUnexpectedError } from "@/observability/sentry.ts";
 
 /** One context's reaction to `identity.actor-deleted`. Must be idempotent. */
 export type ActorDeletedReaction = (actorId: ActorId, at: Date) => Promise<void>;
@@ -132,13 +134,14 @@ export function createAccountDeletion(input: {
   const events = new InProcessActorDeletedPublisher(
     pool ? postgresActorDeletedReactions(pool) : [],
   );
+  const contacts = input.contacts ?? new InMemoryActorContactReader();
   const publicTokens = pool
     ? new PostgresPublicAccountDeletionTokenRepository(pool)
-    : new InMemoryPublicAccountDeletionTokenRepository();
+    : new InMemoryPublicAccountDeletionTokenRepository(contacts);
   const tokenService = new CryptoPublicAccountDeletionTokenService();
   const actorsByEmail = pool
     ? new PostgresActorByEmailReader(pool)
-    : new InMemoryActorByEmailReader(input.contacts ?? new InMemoryActorContactReader());
+    : new InMemoryActorByEmailReader(contacts);
   const webBaseUrl = (input.webBaseUrl ?? "http://localhost:3000").replace(/\/+$/, "");
 
   return {
@@ -165,9 +168,16 @@ export function createAccountDeletion(input: {
             `${webBaseUrl}/account/delete?token=${encodeURIComponent(rawToken)}`,
           clock: input.clock,
           ids: input.ids,
+          onDeliveryError: (cause) => {
+            logCorrelatedError("identity.public_account_deletion.email_failed", {
+              errorName: cause instanceof Error ? cause.name : "UnknownError",
+            });
+            captureUnexpectedError(cause);
+          },
         })
       : null,
     confirmPublic: new ConfirmPublicAccountDeletionUseCase({
+      actorsByEmail,
       accounts,
       blockers,
       sessions,
