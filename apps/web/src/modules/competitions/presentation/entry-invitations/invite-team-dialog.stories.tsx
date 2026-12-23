@@ -13,7 +13,7 @@ import type { InvitationLinkState } from "./invite-team-link-tab.tsx";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 
 const COMPETITION = "Liga Interclubes";
-const ORIGIN = "https://futrob.app";
+const ORIGIN = "https://futrob.com";
 
 const condor: EntryInviteeCandidateDto = {
   actorId: "act-condor",
@@ -285,19 +285,19 @@ export const LinkShare: Story = {
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(linkTab).toHaveAttribute("aria-selected", "true"));
     await expect(body.getByRole("textbox", { name: "Enlace de invitación" })).toHaveValue(
-      "https://futrob.app/entry-invitations/link/liga-8K2Mabcd",
+      "https://futrob.com/entry-invitations/link/liga-8K2Mabcd",
     );
     const copyButton = body.getByRole("button", { name: "Copiar enlace" });
     await waitFor(() => expect(copyButton).toBeVisible());
     await userEvent.click(copyButton);
     await waitFor(() => expect(body.getByText("Enlace copiado")).toBeVisible());
     await expect(writeText).toHaveBeenCalledWith(
-      "https://futrob.app/entry-invitations/link/liga-8K2Mabcd",
+      "https://futrob.com/entry-invitations/link/liga-8K2Mabcd",
     );
     const whatsApp = body.getByRole("link", { name: "Compartir por WhatsApp" });
     await expect(whatsApp).toHaveAttribute(
       "href",
-      "https://wa.me/?text=Te%20invito%20a%20inscribir%20tu%20equipo%20en%20Liga%20Interclubes%20en%20Futrob%3A%20https%3A%2F%2Ffutrob.app%2Fentry-invitations%2Flink%2Fliga-8K2Mabcd",
+      "https://wa.me/?text=Te%20invito%20a%20inscribir%20tu%20equipo%20en%20Liga%20Interclubes%20en%20Futrob%3A%20https%3A%2F%2Ffutrob.com%2Fentry-invitations%2Flink%2Fliga-8K2Mabcd",
     );
     await expect(whatsApp).toHaveAttribute("target", "_blank");
     await expect(body.getByText("Enlace activo")).toBeVisible();
@@ -317,7 +317,7 @@ export const LinkRegenerate: Story = {
     await userEvent.click(body.getByRole("button", { name: "Regenerar" }));
     await waitFor(() => expect(args.onRegenerateLink).toHaveBeenCalledTimes(1));
     await expect(body.getByRole("textbox", { name: "Enlace de invitación" })).toHaveValue(
-      "https://futrob.app/entry-invitations/link/Nuevo-Cod3Z",
+      "https://futrob.com/entry-invitations/link/Nuevo-Cod3Z",
     );
   },
 };

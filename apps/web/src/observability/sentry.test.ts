@@ -57,7 +57,7 @@ describe("web Sentry worker wrapper", () => {
       beforeSendTransaction: (event: object) => object | null;
     };
     expect(options.initialScope.tags).toEqual({ service: "web", environment: "production" });
-    const inviteUrl = "https://app.futrob.app/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
+    const inviteUrl = "https://app.futrob.com/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
     expect(
       JSON.stringify(
         options.beforeSendTransaction({

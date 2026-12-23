@@ -21,8 +21,8 @@
       "environment": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_FUTROB_API_BASE_URL": "https://futrob.app",
-        "EXPO_PUBLIC_FUTROB_AUTH_BASE_URL": "https://futrob.app",
+        "EXPO_PUBLIC_FUTROB_API_BASE_URL": "https://futrob.com",
+        "EXPO_PUBLIC_FUTROB_AUTH_BASE_URL": "https://futrob.com",
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production"
       },
       "android": {

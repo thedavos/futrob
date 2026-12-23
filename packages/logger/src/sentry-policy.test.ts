@@ -96,7 +96,7 @@ describe("event scrubbing", () => {
     const event = {
       request: {
         method: "POST",
-        url: "https://auth.futrob.app/api/auth/sign-in/email",
+        url: "https://auth.futrob.com/api/auth/sign-in/email",
         data: { email: "ana@club.mx", password: "secret-pass" },
         cookies: { better_auth: "session-cookie" },
         query_string: "token=reset-secret",
@@ -124,7 +124,7 @@ describe("event scrubbing", () => {
 
     expect(scrubbed.request).toEqual({
       method: "POST",
-      url: "https://auth.futrob.app/api/auth/sign-in/email",
+      url: "https://auth.futrob.com/api/auth/sign-in/email",
       headers: {
         Authorization: "[Filtered]",
         Cookie: "[Filtered]",
@@ -150,21 +150,21 @@ describe("event scrubbing", () => {
     const event = {
       request: {
         method: "GET",
-        url: "https://app.futrob.app/invitations/accept/plain-invite-token?token=reset-secret",
+        url: "https://app.futrob.com/invitations/accept/plain-invite-token?token=reset-secret",
       },
     };
     const scrubbed = scrubSentryEvent(event);
     expect(scrubbed.request?.url).toBe(
-      "https://app.futrob.app/invitations/accept/[Filtered]?token=[Filtered]",
+      "https://app.futrob.com/invitations/accept/[Filtered]?token=[Filtered]",
     );
     expect(JSON.stringify(scrubbed)).not.toMatch(/plain-invite-token|reset-secret/);
   });
 
   it("redacts invitation tokens in Referer and breadcrumb URLs", () => {
-    const page = "https://app.futrob.app/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
+    const page = "https://app.futrob.com/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
     const scrubbed = scrubSentryEvent({
       request: {
-        url: "https://app.futrob.app/api/auth/get-session",
+        url: "https://app.futrob.com/api/auth/get-session",
         headers: { Referer: page },
       },
       breadcrumbs: [
@@ -173,13 +173,13 @@ describe("event scrubbing", () => {
       ],
     });
     expect(scrubbed.request?.headers).toEqual({
-      Referer: "https://app.futrob.app/roster-invitations/accept/[Filtered]",
+      Referer: "https://app.futrob.com/roster-invitations/accept/[Filtered]",
     });
     expect(JSON.stringify(scrubbed)).not.toMatch(/SYNTHETIC_INVITE_TOKEN/);
   });
 
   it("redacts invitation tokens in transaction names, spans, and trace context", () => {
-    const url = "https://app.futrob.app/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
+    const url = "https://app.futrob.com/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
     const scrubbed = applySentryTransactionPolicy({
       transaction: "GET /roster-invitations/accept/SYNTHETIC_INVITE_TOKEN",
       request: { url, headers: { Referer: url } },

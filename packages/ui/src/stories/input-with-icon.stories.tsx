@@ -111,14 +111,14 @@ export const AdornmentPositions: Story = {
 
       <Field name="end-icon">
         <FieldLabel>Icono final</FieldLabel>
-        <InputWithIcon defaultValue="capitan@futrob.app" endIcon={CheckCircleIcon} type="email" />
+        <InputWithIcon defaultValue="capitan@futrob.com" endIcon={CheckCircleIcon} type="email" />
         <FieldDescription>Los iconos decorativos no reciben el foco.</FieldDescription>
       </Field>
 
       <Field name="both-icons">
         <FieldLabel>Iconos a ambos lados</FieldLabel>
         <InputWithIcon
-          defaultValue="capitan@futrob.app"
+          defaultValue="capitan@futrob.com"
           endIcon={CheckCircleIcon}
           startIcon={EnvelopeSimpleIcon}
           type="email"

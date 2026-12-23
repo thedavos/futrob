@@ -101,8 +101,8 @@ describe("entry invitation share URLs", () => {
   });
 
   it("builds the browser link from the code", () => {
-    expect(buildEntryInvitationShareUrl("https://futrob.app/", "Ab_9-xyz")).toBe(
-      "https://futrob.app/entry-invitations/link/Ab_9-xyz",
+    expect(buildEntryInvitationShareUrl("https://futrob.com/", "Ab_9-xyz")).toBe(
+      "https://futrob.com/entry-invitations/link/Ab_9-xyz",
     );
   });
 
@@ -110,10 +110,10 @@ describe("entry invitation share URLs", () => {
     expect(
       buildWhatsAppShareUrl(
         "Únete a Liga Interclubes:",
-        "https://futrob.app/entry-invitations/link/Ab_9-xyz",
+        "https://futrob.com/entry-invitations/link/Ab_9-xyz",
       ),
     ).toBe(
-      "https://wa.me/?text=%C3%9Anete%20a%20Liga%20Interclubes%3A%20https%3A%2F%2Ffutrob.app%2Fentry-invitations%2Flink%2FAb_9-xyz",
+      "https://wa.me/?text=%C3%9Anete%20a%20Liga%20Interclubes%3A%20https%3A%2F%2Ffutrob.com%2Fentry-invitations%2Flink%2FAb_9-xyz",
     );
   });
 });

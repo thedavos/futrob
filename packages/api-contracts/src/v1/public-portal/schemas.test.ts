@@ -328,7 +328,7 @@ describe("public portal wire schemas", () => {
       endsOn: null,
       coverPreset: null,
       coverImageUrl:
-        "https://futrob.app/media/public/organizations/liga-norte/competitions/competition-1/cover?v=1a2b",
+        "https://futrob.com/media/public/organizations/liga-norte/competitions/competition-1/cover?v=1a2b",
     };
     const body = (competition: object, organization: object = {}) => ({
       organization: { slug: "liga-norte", name: "Liga Norte", logoUrl: null, ...organization },
@@ -354,7 +354,7 @@ it("admits only the public result projection with one or two official scores", (
   const result = {
     ref: "a".repeat(22),
     version: "f".repeat(64),
-    url: "https://futrob.app/liga/copa/results/" + "a".repeat(22),
+    url: "https://futrob.com/liga/copa/results/" + "a".repeat(22),
     competitionName: competition.name,
     stageKind: "league",
     roundNumber: 1,
@@ -384,7 +384,7 @@ it("limits a fixture to its public teams and kickoff, with no score or evidence"
   const fixture = {
     ref: "f".repeat(22),
     version: "a".repeat(64),
-    url: "https://futrob.app/liga/copa/calendar",
+    url: "https://futrob.com/liga/copa/calendar",
     competitionName: competition.name,
     stageKind: "league",
     roundNumber: 2,

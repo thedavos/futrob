@@ -4,13 +4,13 @@ import { parseAppEnv } from "@/config/env.ts";
 describe("parseAppEnv", () => {
   it("reads configured web BFF environment variables", () => {
     const env = parseAppEnv({
-      APP_BASE_URL: "https://futrob.app",
+      APP_BASE_URL: "https://futrob.com",
       BFF_SERVICE_SECRET: "bff-secret",
       INTERNAL_JOB_SECRET: "job-secret",
     });
 
     expect(env).toEqual({
-      APP_BASE_URL: "https://futrob.app",
+      APP_BASE_URL: "https://futrob.com",
       BFF_SERVICE_SECRET: "bff-secret",
       INTERNAL_JOB_SECRET: "job-secret",
     });

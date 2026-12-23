@@ -25,7 +25,7 @@ function metaContent(head: { readonly meta: readonly object[] }, key: string): s
 describe("portal head", () => {
   it("titles each section and points the canonical and og:url at that section", () => {
     const head = portalHead({
-      origin: "https://futrob.app",
+      origin: "https://futrob.com",
       ref,
       competition,
       section: "standings",
@@ -34,28 +34,28 @@ describe("portal head", () => {
 
     expect(head.meta[0]).toEqual({ title: "Tabla · Copa Barranco | Futrob" });
     expect(head.links).toEqual([
-      { rel: "canonical", href: "https://futrob.app/liga-norte/copa-1/standings" },
+      { rel: "canonical", href: "https://futrob.com/liga-norte/copa-1/standings" },
     ]);
-    expect(metaContent(head, "og:url")).toBe("https://futrob.app/liga-norte/copa-1/standings");
+    expect(metaContent(head, "og:url")).toBe("https://futrob.com/liga-norte/copa-1/standings");
     expect(metaContent(head, "og:title")).toBe("Tabla · Copa Barranco | Futrob");
     expect(metaContent(head, "description")).toContain("Copa Barranco");
   });
 
   it("uses the competition name alone on the cover and previews with its absolute cover image", () => {
-    const head = portalHead({ origin: "https://futrob.app", ref, competition, section: null, t });
+    const head = portalHead({ origin: "https://futrob.com", ref, competition, section: null, t });
 
     expect(head.meta[0]).toEqual({ title: "Copa Barranco | Futrob" });
-    expect(head.links[0]?.href).toBe("https://futrob.app/liga-norte/copa-1");
-    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.app\/.+|^data:/);
+    expect(head.links[0]?.href).toBe("https://futrob.com/liga-norte/copa-1");
+    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.com\/.+|^data:/);
     expect(metaContent(head, "og:image")).toBe(metaContent(head, "twitter:image"));
     expect(metaContent(head, "og:image:alt")).toBe("Copa Barranco");
   });
 
   it("previews with the uploaded cover and claims no pixel size it does not know", () => {
     const uploaded =
-      "https://futrob.app/media/public/organizations/liga-norte/competitions/copa-1/cover?v=3";
+      "https://futrob.com/media/public/organizations/liga-norte/competitions/copa-1/cover?v=3";
     const head = portalHead({
-      origin: "https://futrob.app",
+      origin: "https://futrob.com",
       ref,
       competition: { ...competition, coverImageUrl: uploaded },
       section: "teams",
@@ -70,14 +70,14 @@ describe("portal head", () => {
 
   it("falls back to the absolute preset illustration with its size when no cover was uploaded", () => {
     const head = portalHead({
-      origin: "https://futrob.app",
+      origin: "https://futrob.com",
       ref,
       competition: { ...competition, coverImageUrl: null },
       section: null,
       t,
     });
 
-    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.app\/.+|^data:/);
+    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.com\/.+|^data:/);
     expect(metaContent(head, "og:image:width")).toBe("1254");
   });
 });
@@ -86,20 +86,20 @@ describe("organization head", () => {
   const organization = { slug: "liga-norte", name: "Liga Norte", logoUrl: null };
 
   it("titles the page with the organization and points canonical at its public URL", () => {
-    const head = portalOrganizationHead({ origin: "https://futrob.app", organization, t });
+    const head = portalOrganizationHead({ origin: "https://futrob.com", organization, t });
 
     expect(head.meta[0]).toEqual({ title: "Liga Norte | Futrob" });
-    expect(head.links).toEqual([{ rel: "canonical", href: "https://futrob.app/liga-norte" }]);
-    expect(metaContent(head, "og:url")).toBe("https://futrob.app/liga-norte");
+    expect(head.links).toEqual([{ rel: "canonical", href: "https://futrob.com/liga-norte" }]);
+    expect(metaContent(head, "og:url")).toBe("https://futrob.com/liga-norte");
     expect(metaContent(head, "description")).toContain("Liga Norte");
-    expect(metaContent(head, "og:image")).toBe("https://futrob.app/og/futrob-default.png");
-    expect(metaContent(head, "twitter:image")).toBe("https://futrob.app/og/futrob-default.png");
+    expect(metaContent(head, "og:image")).toBe("https://futrob.com/og/futrob-default.png");
+    expect(metaContent(head, "twitter:image")).toBe("https://futrob.com/og/futrob-default.png");
   });
 
   it("previews with the uploaded logo when there is one", () => {
-    const logoUrl = "https://futrob.app/media/public/organizations/liga-norte/logo?v=2";
+    const logoUrl = "https://futrob.com/media/public/organizations/liga-norte/logo?v=2";
     const head = portalOrganizationHead({
-      origin: "https://futrob.app",
+      origin: "https://futrob.com",
       organization: { ...organization, logoUrl },
       t,
     });
@@ -113,7 +113,7 @@ describe("organization head", () => {
 describe("team head", () => {
   it("names team and competition and points canonical at the team page", () => {
     const head = portalTeamHead({
-      origin: "https://futrob.app",
+      origin: "https://futrob.com",
       ref,
       teamRef: "Zk3pQ9wX1aB2",
       teamName: "Barranco FC",
@@ -123,14 +123,14 @@ describe("team head", () => {
 
     expect(head.meta[0]).toEqual({ title: "Barranco FC · Copa Barranco | Futrob" });
     expect(head.links).toEqual([
-      { rel: "canonical", href: "https://futrob.app/liga-norte/copa-1/teams/Zk3pQ9wX1aB2" },
+      { rel: "canonical", href: "https://futrob.com/liga-norte/copa-1/teams/Zk3pQ9wX1aB2" },
     ]);
     expect(metaContent(head, "og:url")).toBe(
-      "https://futrob.app/liga-norte/copa-1/teams/Zk3pQ9wX1aB2",
+      "https://futrob.com/liga-norte/copa-1/teams/Zk3pQ9wX1aB2",
     );
     expect(metaContent(head, "og:title")).toBe("Barranco FC · Copa Barranco | Futrob");
     expect(metaContent(head, "description")).toContain("Barranco FC");
-    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.app\/.+|^data:/);
+    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.com\/.+|^data:/);
   });
 });
 
@@ -154,7 +154,7 @@ describe("result link preview", () => {
       createTranslator(locale),
     );
     const { url, version, ref } = data.result;
-    const image = `https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_apertura/results/${ref}/social.png?locale=${locale}&v=${version}`;
+    const image = `https://futrob.com/media/public/organizations/liga-norte/competitions/cmp_apertura/results/${ref}/social.png?locale=${locale}&v=${version}`;
     expect(metaContent(head, "og:url")).toBe(url);
     expect(head.links).toEqual([{ rel: "canonical", href: url }]);
     expect(metaContent(head, "og:image")).toBe(image);

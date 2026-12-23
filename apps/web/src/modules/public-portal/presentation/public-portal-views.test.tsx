@@ -142,7 +142,7 @@ describe("PublicPortalLayout", () => {
         <StubRouterProvider initialPath={path + "&extra=discard#fragment"}>
           <PublicPortalLayout
             competition={publicCompetitionFixture}
-            origin="https://futrob.app"
+            origin="https://futrob.com"
             portalRef={portalRefFixture}
             section="bracket"
             sharePath={path}
@@ -156,7 +156,7 @@ describe("PublicPortalLayout", () => {
     fireEvent.click(banner.getByText("Compartir"));
     const link = banner.getByRole("textbox", { name: "Enlace público" });
     expect(link).toHaveProperty("readOnly", true);
-    expect(link).toHaveProperty("value", "https://futrob.app" + path);
+    expect(link).toHaveProperty("value", "https://futrob.com" + path);
   });
 
   it("offers the current section and applicable links before JavaScript loads", () => {
@@ -378,7 +378,7 @@ describe("PublicPortalLayout", () => {
 
   it("shows the uploaded cover in the hero, and the preset illustration without one", async () => {
     const uploaded =
-      "https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_apertura/cover?v=2";
+      "https://futrob.com/media/public/organizations/liga-norte/competitions/cmp_apertura/cover?v=2";
     await renderEs(
       <PublicPortalLayout
         competition={{ ...publicCompetitionFixture, coverImageUrl: uploaded }}
@@ -900,7 +900,7 @@ describe("sharing public portal graphics", () => {
       competitionName: "Liga Norte",
       ref: "public-ref",
       version: "a".repeat(64),
-      url: "https://futrob.app/liga/copa",
+      url: "https://futrob.com/liga/copa",
       champion: { name: "Real Sur", crestUrl: null },
     };
     const png = vi
@@ -966,7 +966,7 @@ describe("sharing public portal graphics", () => {
       ref,
       competitionName: "Liga Norte",
       versions: singlePage ? [v] : [v, "c".repeat(64), ...(thirdPage ? ["d".repeat(64)] : [])],
-      url: "https://futrob.app/liga/copa/standings#table-" + ref,
+      url: "https://futrob.com/liga/copa/standings#table-" + ref,
     };
     const group = {
       stageKind: "groups" as const,
@@ -1071,7 +1071,7 @@ describe("sharing public portal graphics", () => {
         stageKind: "swiss",
         groupLabel: null,
         rows: [{ ...publicStandingsFixture.rows[0]!, buchholz: 0, withdrawn: true }],
-        url: "https://futrob.app/liga/copa/standings",
+        url: "https://futrob.com/liga/copa/standings",
       },
       createTranslator("en"),
     );
@@ -1558,7 +1558,7 @@ describe("sharing public portal graphics", () => {
       roundNumber: 2,
       scheduledStartAt: "2099-08-02T03:30:00Z",
       timeZone: "America/Lima",
-      url: "https://futrob.app/liga/copa/calendar",
+      url: "https://futrob.com/liga/copa/calendar",
       home: publicResultFixture.home,
       away: publicResultFixture.away,
     } as const;
@@ -4226,7 +4226,7 @@ describe("tables", () => {
     const path = "/liga-norte/cmp_apertura/standings";
     await renderEs(
       <PortalStandingsView
-        share={{ origin: "https://futrob.app", path, title: "Apertura" }}
+        share={{ origin: "https://futrob.com", path, title: "Apertura" }}
         standings={{
           ...publicGroupStandingsFixture,
           tables: [second, { ...first, stageKind: "league", groupLabel: null }, first],
@@ -4237,7 +4237,7 @@ describe("tables", () => {
     fireEvent.click(screen.getByRole("button", { name: "Compartir Grupo A" }));
     expect(share).toHaveBeenCalledWith({
       title: "Apertura · Grupo A",
-      url: "https://futrob.app" + path + "#standings-group-A",
+      url: "https://futrob.com" + path + "#standings-group-A",
     });
   });
 
@@ -4246,7 +4246,7 @@ describe("tables", () => {
       "en",
       <PortalStandingsView
         share={{
-          origin: "https://futrob.app",
+          origin: "https://futrob.com",
           path: "/liga-norte/cmp_apertura/standings",
           title: "Apertura",
         }}
@@ -4267,7 +4267,7 @@ describe("tables", () => {
       <PresentationTestProvider initialLocale="es">
         <PortalStandingsView
           share={{
-            origin: "https://futrob.app",
+            origin: "https://futrob.com",
             path: "/liga-norte/cmp_apertura/standings",
             title: "Apertura",
           }}
@@ -4286,7 +4286,7 @@ describe("tables", () => {
       initial.getByRole("textbox", { name: "Enlace público · Apertura · Grupo B" }),
     ).toHaveProperty(
       "value",
-      "https://futrob.app/liga-norte/cmp_apertura/standings#standings-group-B",
+      "https://futrob.com/liga-norte/cmp_apertura/standings#standings-group-B",
     );
     const toggle = initial.getByText("Más estadísticas");
     fireEvent.click(toggle);
@@ -5951,8 +5951,8 @@ describe("organization page", () => {
   });
 
   it("falls back when an upload has already failed before hydration", async () => {
-    const failed = "https://futrob.app/missing.webp";
-    const failedLogo = "https://futrob.app/missing-logo.webp";
+    const failed = "https://futrob.com/missing.webp";
+    const failedLogo = "https://futrob.com/missing-logo.webp";
     vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function (
       this: HTMLImageElement,
     ) {
@@ -5975,7 +5975,7 @@ describe("organization page", () => {
   });
 
   it("shows the uploaded logo, or the monogram without one", async () => {
-    const logoUrl = "https://futrob.app/media/public/organizations/liga-norte/logo?v=2";
+    const logoUrl = "https://futrob.com/media/public/organizations/liga-norte/logo?v=2";
     await renderEs(
       <PortalOrganizationView
         {...publicOrganizationFixture}

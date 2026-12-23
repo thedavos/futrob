@@ -14,7 +14,7 @@ const fixture: ResultPreview = {
   home: { name: CUP_RUNNER_UP.name, crest: <FictionalCrest crest={CUP_RUNNER_UP.crest} /> },
   away: { name: CUP_CHAMPION.name, crest: <FictionalCrest crest={CUP_CHAMPION.crest} /> },
   scores: [{ homeGoals: 3, awayGoals: 1 }],
-  destination: "futrob.app/liga-norte/apertura",
+  destination: "futrob.com/liga-norte/apertura",
 };
 
 const scenarios = [

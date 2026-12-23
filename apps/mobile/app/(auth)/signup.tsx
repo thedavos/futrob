@@ -13,8 +13,8 @@ import {
 } from "@/modules/identity/auth-validation";
 import { localizeAuthMessage, useMobileCopy } from "@/modules/identity/mobile-copy";
 
-const TERMS_URL = "https://futrob.app/terms";
-const PRIVACY_URL = "https://futrob.app/privacy";
+const TERMS_URL = "https://futrob.com/terms";
+const PRIVACY_URL = "https://futrob.com/privacy";
 
 interface FieldErrors {
   name?: string | null;

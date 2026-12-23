@@ -8,35 +8,35 @@ import {
 
 describe("buildAuthEnv", () => {
   const validEnv = {
-    APP_BASE_URL: "https://futrob.app",
+    APP_BASE_URL: "https://futrob.com",
     BETTER_AUTH_SECRET: "a-secure-test-secret-with-32-characters",
-    BETTER_AUTH_TRUSTED_ORIGINS: "https://futrob.app",
+    BETTER_AUTH_TRUSTED_ORIGINS: "https://futrob.com",
   } as const;
 
   it("uses APP_BASE_URL as the default Better Auth origin", () => {
     const env = buildAuthEnv(validEnv);
 
-    expect(env.BETTER_AUTH_URL).toBe("https://futrob.app");
-    expect(env.BETTER_AUTH_TRUSTED_ORIGINS).toEqual(["https://futrob.app"]);
+    expect(env.BETTER_AUTH_URL).toBe("https://futrob.com");
+    expect(env.BETTER_AUTH_TRUSTED_ORIGINS).toEqual(["https://futrob.com"]);
   });
 
   it("normalizes configured origins", () => {
     const env = buildAuthEnv({
       ...validEnv,
-      APP_BASE_URL: "https://futrob.app/",
-      BETTER_AUTH_URL: "https://auth.futrob.app/",
+      APP_BASE_URL: "https://futrob.com/",
+      BETTER_AUTH_URL: "https://auth.futrob.com/",
     });
-    expect(env.BETTER_AUTH_URL).toBe("https://auth.futrob.app");
+    expect(env.BETTER_AUTH_URL).toBe("https://auth.futrob.com");
   });
 
   it("honors an explicit trusted-origins list", () => {
     const env = buildAuthEnv({
       ...validEnv,
-      BETTER_AUTH_TRUSTED_ORIGINS: "https://futrob.app, https://preview.futrob.app",
+      BETTER_AUTH_TRUSTED_ORIGINS: "https://futrob.com, https://preview.futrob.com",
     });
     expect(env.BETTER_AUTH_TRUSTED_ORIGINS).toEqual([
-      "https://futrob.app",
-      "https://preview.futrob.app",
+      "https://futrob.com",
+      "https://preview.futrob.com",
     ]);
   });
 
@@ -60,13 +60,13 @@ describe("buildAuthEnv", () => {
   });
 
   it("rejects origins with paths, credentials, or non-HTTP protocols", () => {
-    expect(() => buildAuthEnv({ ...validEnv, APP_BASE_URL: "https://futrob.app/auth" })).toThrow(
+    expect(() => buildAuthEnv({ ...validEnv, APP_BASE_URL: "https://futrob.com/auth" })).toThrow(
       "APP_BASE_URL",
     );
     expect(() =>
       buildAuthEnv({
         ...validEnv,
-        BETTER_AUTH_TRUSTED_ORIGINS: "https://user:secret@futrob.app",
+        BETTER_AUTH_TRUSTED_ORIGINS: "https://user:secret@futrob.com",
       }),
     ).toThrow("BETTER_AUTH_TRUSTED_ORIGINS");
     expect(() => buildAuthEnv({ ...validEnv, BETTER_AUTH_URL: "javascript:alert(1)" })).toThrow(
@@ -84,9 +84,9 @@ describe("buildAuthEnv", () => {
         ...validEnv,
         AUTH_EMAIL_DELIVERY: "resend",
         RESEND_API_KEY: "re_synthetic",
-        EMAIL_FROM: "Futrob <cuenta@futrob.app>",
+        EMAIL_FROM: "Futrob <cuenta@futrob.com>",
       }).AUTH_EMAIL,
-    ).toEqual({ delivery: "resend", apiKey: "re_synthetic", from: "Futrob <cuenta@futrob.app>" });
+    ).toEqual({ delivery: "resend", apiKey: "re_synthetic", from: "Futrob <cuenta@futrob.com>" });
     expect(() => buildAuthEnv({ ...validEnv, AUTH_EMAIL_DELIVERY: "smtp" })).toThrow(
       "AUTH_EMAIL_DELIVERY",
     );
@@ -145,7 +145,7 @@ describe("buildAuthEnv", () => {
         AUTH_INTERNAL_SECRET: "an-internal-secret-with-at-least-32-chars",
         AUTH_EMAIL_DELIVERY: "resend",
         RESEND_API_KEY: "re_synthetic",
-        EMAIL_FROM: "Futrob <cuenta@futrob.app>",
+        EMAIL_FROM: "Futrob <cuenta@futrob.com>",
       });
       expect(collectProductionAuthWarnings(ready, "production")).toEqual([]);
     });

@@ -28,10 +28,10 @@ export default defineConfig(({ mode }) => ({
             FUTROB_AUTH_BASE_URL: bindings.secret(),
           }
         : {
-            APP_BASE_URL: bindings.text("https://futrob.app"),
+            APP_BASE_URL: bindings.text("https://futrob.com"),
             NODE_ENV: bindings.text("production"),
-            FUTROB_API_BASE_URL: bindings.text("https://api.futrob.app/api/v1"),
-            FUTROB_AUTH_BASE_URL: bindings.text("https://auth.futrob.app"),
+            FUTROB_API_BASE_URL: bindings.text("https://api.futrob.com/api/v1"),
+            FUTROB_AUTH_BASE_URL: bindings.text("https://auth.futrob.com"),
           }),
       AUTH_PROXY_SECRET: bindings.secret(),
       BFF_SERVICE_SECRET: bindings.secret(),
