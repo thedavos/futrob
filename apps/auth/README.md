@@ -110,6 +110,33 @@ después de que health responda 200, con `FUTROB_AUTH_BASE_URL` y el secreto
 `BETTER_AUTH_SECRET` vive solo en auth. Con `NODE_ENV=production`, el arranque emite una
 advertencia si `AUTH_TRUSTED_IP_HEADER` falta o `AUTH_EMAIL_DELIVERY` no es `resend`.
 
+### Salida a producción en `futrob.com`
+
+El Worker web lleva fijos los hosts de producción en `apps/web/cloudflare.config.ts`. No lo
+despliegues hasta completar los pasos 1 a 3:
+
+1. Configura las variables de cada servicio y despliégalo:
+
+   | Servicio | Variable                      | Valor                                        |
+   | -------- | ----------------------------- | -------------------------------------------- |
+   | auth     | `APP_BASE_URL`                | `https://futrob.com`                         |
+   | auth     | `BETTER_AUTH_URL`             | `https://futrob.com`                         |
+   | auth     | `BETTER_AUTH_TRUSTED_ORIGINS` | `https://futrob.com,https://auth.futrob.com` |
+   | auth     | `EMAIL_FROM`                  | `Futrob <cuenta@futrob.com>`                 |
+   | API      | `WEB_BASE_URL`                | `https://futrob.com`                         |
+   | API      | `EMAIL_FROM`                  | `Futrob <avisos@futrob.com>`                 |
+
+   Si `BETTER_AUTH_TRUSTED_ORIGINS` no incluye el origen web, el inicio de sesión responde
+   `403 INVALID_ORIGIN`. Sin `WEB_BASE_URL`, los enlaces de correo apuntan a `localhost`.
+
+2. Verifica `futrob.com` como dominio de envío en Resend.
+3. Asocia `api.futrob.com` y `auth.futrob.com` a sus servicios y comprueba que
+   `https://api.futrob.com/api/v1/meta/health` y `https://auth.futrob.com/meta/health`
+   respondan 200.
+4. Despliega web y asocia `futrob.com` al Worker `futrob-web`.
+5. Comprueba un inicio de sesión desde `https://futrob.com`, una petición móvil autenticada con
+   Bearer y que los enlaces de los correos apunten a `https://futrob.com`.
+
 ## Endpoints
 
 - `POST /api/auth/sign-up/email` · `POST /api/auth/sign-in/email`
