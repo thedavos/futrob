@@ -28,7 +28,7 @@ async function setup() {
   });
   return { modules, app };
 }
-const path = "/api/v1/organizations/organization-1/competitions/competition-1";
+const path = "/v1/organizations/organization-1/competitions/competition-1";
 
 describe("private team performance HTTP", () => {
   it("returns its own scored team resource with versions and sanitized evidence", async () => {

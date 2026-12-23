@@ -71,7 +71,7 @@ describe.skipIf(!databaseUrl)("confirmation expiry across a real API process cra
         throw new Error(`API process exited before ready: ${childErrors}`);
       }),
     ]);
-    return `http://127.0.0.1:${ready}/api/v1/internal/results/confirmation-expiry/run`;
+    return `http://127.0.0.1:${ready}/v1/internal/results/confirmation-expiry/run`;
   }
 
   it("rolls back an interrupted expiry and rediscovers it after restart; replay stays unique", async () => {

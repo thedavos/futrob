@@ -39,7 +39,7 @@ describe.skipIf(!databaseUrl)("instrumented product pool on Postgres", () => {
   });
 
   it("counts the round trips of a request and names its slow statement", async () => {
-    const spent = await runWithRequestPerformance("/api/v1/slow", async () => {
+    const spent = await runWithRequestPerformance("/v1/slow", async () => {
       await createTransactionPort(pool).runInTransaction(async () => {
         const statement = getPgExecutor(pool).query("SELECT $1::text FROM pg_database LIMIT 1", [
           "ana@club.mx",
@@ -57,7 +57,7 @@ describe.skipIf(!databaseUrl)("instrumented product pool on Postgres", () => {
       expect.objectContaining({
         operation: "select pg_database",
         durationMs: 150,
-        route: "/api/v1/slow",
+        route: "/v1/slow",
         failed: false,
       }),
     ]);

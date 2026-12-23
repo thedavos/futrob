@@ -29,7 +29,7 @@ describe("apps/api http fixtures", () => {
     const createdBody = created;
     const { organizationId } = createdBody;
     const competitionId = createdBody.competition.competition.id;
-    await app.request(`/api/v1/organizations/${organizationId}/competitions/${competitionId}`, {
+    await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}`, {
       method: "PATCH",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -59,7 +59,7 @@ describe("apps/api http fixtures", () => {
       ["Gamma Fixture", "fixture-gamma"],
     ] as const) {
       await app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
         {
           method: "POST",
           headers: serviceHeaders(organizer),
@@ -67,12 +67,12 @@ describe("apps/api http fixtures", () => {
         },
       );
     }
-    await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
-      { method: "POST", headers: serviceHeaders(organizer) },
-    );
+    await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/publish`, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+    });
     const readCurrent = (actor: string) =>
-      app.request(`/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`, {
+      app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`, {
         headers: serviceHeaders(actor),
       });
     expect(
@@ -86,7 +86,7 @@ describe("apps/api http fixtures", () => {
       homeAndAway: true,
     };
     const generate = () =>
-      app.request(`/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`, {
+      app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`, {
         method: "POST",
         headers: {
           ...serviceHeaders(organizer),
@@ -96,7 +96,7 @@ describe("apps/api http fixtures", () => {
       });
     const preview = (actor: string) =>
       app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixture/preview`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/fixture/preview`,
         {
           method: "POST",
           headers: serviceHeaders(actor),
@@ -133,7 +133,7 @@ describe("apps/api http fixtures", () => {
     ).toBe(true);
 
     const read = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}`,
       { headers: serviceHeaders(organizer) },
     );
     expect(read.status).toBe(200);
@@ -162,7 +162,7 @@ describe("apps/api http fixtures", () => {
       officialMatches: [{ slot: 1 }],
     });
     const legacyOverwrite = await app.request(
-      `/api/v1/encounters/${encodeURIComponent(readableEncounter.id)}/schedule-snapshot`,
+      `/v1/encounters/${encodeURIComponent(readableEncounter.id)}/schedule-snapshot`,
       {
         method: "PUT",
         headers: serviceHeaders(organizer),
@@ -183,7 +183,7 @@ describe("apps/api http fixtures", () => {
       body: { code: "scheduling.fixture_managed_conflict" },
     });
     const edited = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}`,
       {
         method: "PATCH",
         headers: {
@@ -201,7 +201,7 @@ describe("apps/api http fixtures", () => {
     expect(editedFixture).toMatchObject({ id: fixture.id, revision: 2 });
 
     const conflictingReplay = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}`,
       {
         method: "PATCH",
         headers: {
@@ -219,7 +219,7 @@ describe("apps/api http fixtures", () => {
 
     const tieResolution = (actor: string, body: unknown) =>
       app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}/tie-resolution`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}/encounters/${encodeURIComponent(readableEncounter.id)}/tie-resolution`,
         { method: "POST", headers: serviceHeaders(actor), body: JSON.stringify(body) },
       );
     const choice = { side: "home", teamId: fixture.seed[0], reason: "Penales desempate" };
@@ -242,7 +242,7 @@ describe("apps/api http fixtures", () => {
     expect((await tieResolution(organizer, { ...choice, side: "middle" })).status).toBe(400);
 
     const outsiderRead = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/fixtures/${encodeURIComponent(fixture.id)}`,
       { headers: serviceHeaders("fixture-outsider") },
     );
     expect(outsiderRead.status).toBe(404);

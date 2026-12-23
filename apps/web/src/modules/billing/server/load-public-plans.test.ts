@@ -26,7 +26,7 @@ describe("loadPublicPlans", () => {
   it("gives up on a stalled catalog and falls back to null", async () => {
     const { fetchImpl, signals } = stalledFetch();
     let settled = false;
-    const plans = loadPublicPlans({ baseUrl: "http://api.test/api/v1", fetchImpl }).finally(() => {
+    const plans = loadPublicPlans({ baseUrl: "http://api.test/v1", fetchImpl }).finally(() => {
       settled = true;
     });
 

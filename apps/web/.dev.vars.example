@@ -8,7 +8,7 @@ NODE_ENV=development
 # SENTRY_DSN=
 # SENTRY_ENVIRONMENT=production
 # Overrides cloudflare.config.ts so the BFF talks to local apps/api, not production.
-FUTROB_API_BASE_URL=http://localhost:8787/api/v1
+FUTROB_API_BASE_URL=http://localhost:8787/v1
 # apps/auth (Node) on :8788. AUTH_PROXY_SECRET must match apps/auth/.env.
 FUTROB_AUTH_BASE_URL=http://localhost:8788
 AUTH_PROXY_SECRET=replace-with-a-shared-proxy-secret-of-32-characters

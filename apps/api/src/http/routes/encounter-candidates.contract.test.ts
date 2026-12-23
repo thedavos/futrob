@@ -119,7 +119,7 @@ async function seedEncounter(mode: "allowed" | "default" | "unavailable") {
     internalJobSecret: "test-internal-secret",
     correlationLogger: { info: () => undefined, error: () => undefined },
   });
-  return { app, url: `/api/v1/encounters/${encounterId}/candidates` };
+  return { app, url: `/v1/encounters/${encounterId}/candidates` };
 }
 
 describe("encounter candidates OpenAPI contract", () => {

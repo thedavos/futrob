@@ -113,7 +113,7 @@ suite("candidate recalculation after an applied reschedule on Postgres", () => {
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
     const run = (authorization: string) =>
-      app.request("/api/v1/internal/results/candidate-recalculation/run", {
+      app.request("/v1/internal/results/candidate-recalculation/run", {
         method: "POST",
         headers: { Authorization: authorization },
       });

@@ -5,7 +5,7 @@ describe("Cron confirmation expiry wake-up", () => {
   it("calls the durable API runner using only service auth", async () => {
     const sent: Array<{ url: string; init: RequestInit | undefined }> = [];
     await recoverConfirmationExpiry({
-      apiBaseUrl: "https://api.futrob.test/api/v1/",
+      apiBaseUrl: "https://api.futrob.test/v1/",
       internalJobSecret: "expiry-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
@@ -14,7 +14,7 @@ describe("Cron confirmation expiry wake-up", () => {
     });
     expect(sent).toEqual([
       {
-        url: "https://api.futrob.test/api/v1/internal/results/confirmation-expiry/run",
+        url: "https://api.futrob.test/v1/internal/results/confirmation-expiry/run",
         init: {
           method: "POST",
           headers: { Authorization: "Bearer expiry-secret" },
@@ -26,7 +26,7 @@ describe("Cron confirmation expiry wake-up", () => {
   it.each([401, 503])("surfaces HTTP %i for the Cron error boundary", async (status) => {
     await expect(
       recoverConfirmationExpiry({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "expiry-secret",
         fetcher: async () => new Response(null, { status }),
       }),

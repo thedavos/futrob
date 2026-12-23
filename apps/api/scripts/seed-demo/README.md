@@ -9,7 +9,7 @@ npm run seed:demo -w @futrob/api -- --reset-only
 ```
 
 - Usa `DATABASE_URL` de `apps/api/.env` y aplica las mismas reglas de negocio que la API:
-  monta `apps/api` en proceso y llama a `/api/v1` con el SDK. No hace falta tener la API
+  monta `apps/api` en proceso y llama a `/v1` con el SDK. No hace falta tener la API
   levantada.
 - Se niega a correr con `NODE_ENV=production` o contra un host de Railway.
 - Contraseña de **todas** las cuentas: `Test123`. Los emails son `<cuenta>@demo.futrob.test`.

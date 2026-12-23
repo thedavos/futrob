@@ -178,7 +178,7 @@ const app = createApp({
 
 const server = serve({ fetch: app.fetch, port: env.port }, (info) => {
   apiConsoleLogger.info("server.listening", {
-    url: `http://localhost:${info.port}/api/v1`,
+    url: `http://localhost:${info.port}/v1`,
   });
 });
 

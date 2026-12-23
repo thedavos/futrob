@@ -42,7 +42,7 @@ Todos los endpoints de `apps/api` (salvo meta/openapi) exigen service auth:
 | `FUTROB_INTERNAL_JOB_SECRET`             | Bearer token (debe coincidir con `apps/api/.env`) |
 | `--actor <id>` o `FUTROB_ACTOR_ID`       | Identidad del actor para permisos/RBAC            |
 | `FUTROB_ACCESS_TOKEN`                    | Override opcional del bearer                      |
-| `--base-url URL` o `FUTROB_API_BASE_URL` | Default `http://localhost:8787/api/v1`            |
+| `--base-url URL` o `FUTROB_API_BASE_URL` | Default `http://localhost:8787/v1`                |
 
 Sin `--actor` los endpoints protegidos responderán 401.
 

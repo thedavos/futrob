@@ -19,7 +19,7 @@ describe("provider sync-run OpenAPI contract", () => {
       internalJobSecret: secret,
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
-    const res = await app.request("/api/v1/internal/game-data/sync-jobs/job-missing/run", {
+    const res = await app.request("/v1/internal/game-data/sync-jobs/job-missing/run", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${secret}`,

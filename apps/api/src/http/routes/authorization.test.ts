@@ -27,33 +27,33 @@ describe("apps/api http authorization", () => {
     const member = "actor-auth-member";
     const otherOrganizer = "actor-auth-other-organizer";
 
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Authorization Org", timeZone: "UTC" }),
     });
     const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
-    const invitation = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+    const invitation = await app.request(`/v1/organizations/${organizationId}/invitations`, {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ role: "member" }),
     });
     const { token } = await parseResponse(createInvitationResponseSchema, invitation);
-    await app.request("/api/v1/organizations/invitations/accept", {
+    await app.request("/v1/organizations/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(member),
       body: JSON.stringify({ token }),
     });
 
     const denied = await app.request(
-      `/api/v1/authorization/effective-access?organizationId=${organizationId}&permissions=organizations.update`,
+      `/v1/authorization/effective-access?organizationId=${organizationId}&permissions=organizations.update`,
       { headers: serviceHeaders(member) },
     );
     expect(await denied.json()).toMatchObject({
       permissions: [{ permission: "organizations.update", allowed: false }],
     });
 
-    const granted = await app.request("/api/v1/authorization/grants", {
+    const granted = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -68,7 +68,7 @@ describe("apps/api http authorization", () => {
     expect(granted.status).toBe(200);
     const grant = await parseResponse(accessGrantSchema, granted);
     const listed = await app.request(
-      `/api/v1/authorization/grants?organizationId=${organizationId}&scopeType=organization&scopeId=${organizationId}&targetActorId=${member}`,
+      `/v1/authorization/grants?organizationId=${organizationId}&scopeType=organization&scopeId=${organizationId}&targetActorId=${member}`,
       { headers: serviceHeaders(organizer) },
     );
     expect(await listed.json()).toMatchObject({
@@ -76,14 +76,14 @@ describe("apps/api http authorization", () => {
     });
 
     const allowed = await app.request(
-      `/api/v1/authorization/effective-access?organizationId=${organizationId}&permissions=organizations.update`,
+      `/v1/authorization/effective-access?organizationId=${organizationId}&permissions=organizations.update`,
       { headers: serviceHeaders(member) },
     );
     expect(await allowed.json()).toMatchObject({
       permissions: [{ permission: "organizations.update", allowed: true }],
     });
 
-    const other = await app.request("/api/v1/organizations", {
+    const other = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(otherOrganizer),
       body: JSON.stringify({ name: "Other Authorization Org", timeZone: "UTC" }),
@@ -93,7 +93,7 @@ describe("apps/api http authorization", () => {
       other,
     );
     const crossTenantDelete = await app.request(
-      `/api/v1/authorization/grants/${grant.id}?organizationId=${otherOrganizationId}`,
+      `/v1/authorization/grants/${grant.id}?organizationId=${otherOrganizationId}`,
       { method: "DELETE", headers: serviceHeaders(otherOrganizer) },
     );
     expect(crossTenantDelete.status).toBe(404);
@@ -115,7 +115,7 @@ describe("apps/api http authorization", () => {
     await joinOrganization(app, organizationId, organizer, member, "member");
     await createOrganization(app, outsider, "Outsider Org");
     const changeRole = (actorId: string, targetActorId: string, body: unknown) =>
-      app.request(`/api/v1/organizations/${organizationId}/members/${targetActorId}/role`, {
+      app.request(`/v1/organizations/${organizationId}/members/${targetActorId}/role`, {
         method: "PATCH",
         headers: serviceHeaders(actorId),
         body: JSON.stringify(body),
@@ -138,14 +138,14 @@ describe("apps/api http authorization", () => {
       role: "staff",
     });
     const access = await app.request(
-      `/api/v1/authorization/effective-access?organizationId=${organizationId}&permissions=organizations.memberships.read`,
+      `/v1/authorization/effective-access?organizationId=${organizationId}&permissions=organizations.memberships.read`,
       { headers: serviceHeaders(member) },
     );
     expect(await access.json()).toMatchObject({
       permissions: [{ permission: "organizations.memberships.read", allowed: true }],
     });
 
-    const delegated = await app.request("/api/v1/authorization/grants", {
+    const delegated = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -160,7 +160,7 @@ describe("apps/api http authorization", () => {
     expect(delegated.status).toBe(200);
     expect((await changeRole(staff, organizer, { role: "member" })).status).toBe(403);
     const organizerAccess = await app.request(
-      `/api/v1/authorization/effective-access?organizationId=${organizationId}&permissions=authorization.roles.manage`,
+      `/v1/authorization/effective-access?organizationId=${organizationId}&permissions=authorization.roles.manage`,
       { headers: serviceHeaders(organizer) },
     );
     expect(await organizerAccess.json()).toMatchObject({
@@ -189,21 +189,21 @@ describe("apps/api http competition-scoped delegation", () => {
     const reviewDisputes = async (competitionId: string) =>
       (
         await app.request(
-          `/api/v1/organizations/${organizationId}/competitions/${competitionId}/disputes`,
+          `/v1/organizations/${organizationId}/competitions/${competitionId}/disputes`,
           { headers: serviceHeaders(staff) },
         )
       ).status;
     const staffGrants = async () =>
       parseResponse(
         listAccessGrantsResponseSchema,
-        await app.request(`/api/v1/organizations/${organizationId}/members/${staff}/grants`, {
+        await app.request(`/v1/organizations/${organizationId}/members/${staff}/grants`, {
           headers: serviceHeaders(organizer),
         }),
       );
 
     expect(await reviewDisputes(competitionA)).toBe(404);
 
-    const granted = await app.request("/api/v1/authorization/grants", {
+    const granted = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -231,7 +231,7 @@ describe("apps/api http competition-scoped delegation", () => {
     ]);
 
     const revoked = await app.request(
-      `/api/v1/authorization/grants/${grant.id}?organizationId=${organizationId}&competitionId=${competitionA}`,
+      `/v1/authorization/grants/${grant.id}?organizationId=${organizationId}&competitionId=${competitionA}`,
       { method: "DELETE", headers: serviceHeaders(organizer) },
     );
     expect(revoked.status).toBe(204);
@@ -240,7 +240,7 @@ describe("apps/api http competition-scoped delegation", () => {
 
     const audit = await parseResponse(
       listOrganizationAuditResponseSchema,
-      await app.request(`/api/v1/organizations/${organizationId}/audit`, {
+      await app.request(`/v1/organizations/${organizationId}/audit`, {
         headers: serviceHeaders(organizer),
       }),
     );
@@ -275,31 +275,31 @@ describe("apps/api http competition-scoped delegation", () => {
       });
     const existing = await parseResponse(
       accessGrantSchema,
-      await app.request("/api/v1/authorization/grants", {
+      await app.request("/v1/authorization/grants", {
         method: "PUT",
         headers: serviceHeaders(organizer),
         body: grantBody(captain),
       }),
     );
 
-    const put = await app.request("/api/v1/authorization/grants", {
+    const put = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(captain),
       body: grantBody(organizer),
     });
     const remove = await app.request(
-      `/api/v1/authorization/grants/${existing.id}?organizationId=${organizationId}&competitionId=${competitionId}`,
+      `/v1/authorization/grants/${existing.id}?organizationId=${organizationId}&competitionId=${competitionId}`,
       { method: "DELETE", headers: serviceHeaders(captain) },
     );
     const list = await app.request(
-      `/api/v1/organizations/${organizationId}/members/${captain}/grants`,
+      `/v1/organizations/${organizationId}/members/${captain}/grants`,
       { headers: serviceHeaders(captain) },
     );
 
     expect([put.status, remove.status, list.status]).toEqual([403, 403, 403]);
     expect(
       (
-        await app.request(`/api/v1/organizations/${organizationId}/members/${captain}/grants`, {
+        await app.request(`/v1/organizations/${organizationId}/members/${captain}/grants`, {
           headers: serviceHeaders(organizer),
         })
       ).status,
@@ -311,7 +311,7 @@ describe("apps/api http competition-scoped delegation", () => {
     const organizer = "actor-delegation-sole-organizer";
     const organizationId = await createOrganization(app, organizer, "Sole Organizer Org");
 
-    const denied = await app.request("/api/v1/authorization/grants", {
+    const denied = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -331,7 +331,7 @@ describe("apps/api http competition-scoped delegation", () => {
     const second = "actor-delegation-second-organizer";
     await joinOrganization(app, organizationId, organizer, second, "staff");
     const promoted = await app.request(
-      `/api/v1/organizations/${organizationId}/members/${second}/role`,
+      `/v1/organizations/${organizationId}/members/${second}/role`,
       {
         method: "PATCH",
         headers: serviceHeaders(organizer),
@@ -339,7 +339,7 @@ describe("apps/api http competition-scoped delegation", () => {
       },
     );
     expect(promoted.status).toBe(200);
-    const denySecond = await app.request("/api/v1/authorization/grants", {
+    const denySecond = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -353,7 +353,7 @@ describe("apps/api http competition-scoped delegation", () => {
     });
     expect(denySecond.status).toBe(200);
     const stepDown = await app.request(
-      `/api/v1/organizations/${organizationId}/members/${organizer}/role`,
+      `/v1/organizations/${organizationId}/members/${organizer}/role`,
       {
         method: "PATCH",
         headers: serviceHeaders(organizer),
@@ -386,7 +386,7 @@ describe("apps/api http staff seats", () => {
     const competitionC = await createCompetition(app, organizer, organizationId, "Copa C");
     await assignPlan("free");
     const invite = (path: string, role: string) =>
-      app.request(`/api/v1/organizations/${organizationId}${path}/invitations`, {
+      app.request(`/v1/organizations/${organizationId}${path}/invitations`, {
         method: "POST",
         headers: serviceHeaders(organizer),
         body: JSON.stringify({ role }),
@@ -400,7 +400,7 @@ describe("apps/api http staff seats", () => {
     await joinCompetition(app, organizationId, competitionB, organizer, player, "player");
     const changeCompetitionRole = (actorId: string) =>
       app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionB}/members/${actorId}/role`,
+        `/v1/organizations/${organizationId}/competitions/${competitionB}/members/${actorId}/role`,
         {
           method: "PATCH",
           headers: serviceHeaders(organizer),
@@ -408,7 +408,7 @@ describe("apps/api http staff seats", () => {
         },
       );
     const staffMembers = async () => {
-      const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+      const plan = await app.request(`/v1/organizations/${organizationId}/billing/plan`, {
         headers: serviceHeaders(organizer),
       });
       return ((await plan.json()) as { usage: { staffMembers: number } }).usage.staffMembers;
@@ -419,7 +419,7 @@ describe("apps/api http staff seats", () => {
     // A competition staff link names no one; a seat holder may still use it on a full plan.
     const linkC = await invite(`/competitions/${competitionC}`, "staff");
     expect(linkC.status).toBe(201);
-    const refereeInC = await app.request("/api/v1/competitions/invitations/accept", {
+    const refereeInC = await app.request("/v1/competitions/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(referee),
       body: JSON.stringify({
@@ -427,7 +427,7 @@ describe("apps/api http staff seats", () => {
       }),
     });
     expect(refereeInC.status).toBe(200);
-    const accepted = await app.request("/api/v1/competitions/invitations/accept", {
+    const accepted = await app.request("/v1/competitions/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(newcomer),
       body: JSON.stringify({ token: pendingStaffInvite.token }),
@@ -451,7 +451,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     const link = await parseResponse(
       createInvitationResponseSchema,
       await app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
         {
           method: "POST",
           headers: serviceHeaders(organizer),
@@ -460,7 +460,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
       ),
     );
     // Redeemed through the organization endpoint: a membership, but no competition seat yet.
-    const redeemed = await app.request("/api/v1/organizations/invitations/accept", {
+    const redeemed = await app.request("/v1/organizations/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(latecomer),
       body: JSON.stringify({ token: link.token }),
@@ -468,7 +468,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     expect(redeemed.status).toBe(200);
     await joinCompetition(app, organizationId, competitionId, organizer, referee, "staff");
 
-    const joined = await app.request("/api/v1/competitions/invitations/accept", {
+    const joined = await app.request("/v1/competitions/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(latecomer),
       body: JSON.stringify({ token: link.token }),
@@ -476,7 +476,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
 
     expect(joined.status).toBe(402);
     expect(await joined.json()).toMatchObject({ code: "organizations.staff_limit_reached" });
-    const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+    const plan = await app.request(`/v1/organizations/${organizationId}/billing/plan`, {
       headers: serviceHeaders(organizer),
     });
     expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
@@ -490,7 +490,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     const organizationId = await createOrganization(app, organizer, "Onboarding Seat Org");
     const competitionId = await createCompetition(app, organizer, organizationId, "Copa O");
     const link = await staffLink(app, organizationId, competitionId, organizer);
-    const redeemed = await app.request("/api/v1/organizations/invitations/accept", {
+    const redeemed = await app.request("/v1/organizations/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(latecomer),
       body: JSON.stringify({ token: link }),
@@ -498,7 +498,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     expect(redeemed.status).toBe(200);
     await joinCompetition(app, organizationId, competitionId, organizer, referee, "staff");
 
-    const completed = await app.request("/api/v1/identity/onboarding/invitation", {
+    const completed = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(latecomer),
       body: JSON.stringify({ token: link }),
@@ -517,14 +517,14 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     const competitionId = await createCompetition(app, organizer, organizationId, "Copa R");
     const link = await staffLink(app, organizationId, competitionId, organizer);
     const accept = () =>
-      app.request("/api/v1/competitions/invitations/accept", {
+      app.request("/v1/competitions/invitations/accept", {
         method: "POST",
         headers: serviceHeaders(referee),
         body: JSON.stringify({ token: link }),
       });
     expect((await accept()).status).toBe(200);
     const demoted = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/members/${referee}/role`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/members/${referee}/role`,
       {
         method: "PATCH",
         headers: serviceHeaders(organizer),
@@ -537,7 +537,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     const retried = await accept();
 
     expect(retried.status).toBe(200);
-    const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+    const plan = await app.request(`/v1/organizations/${organizationId}/billing/plan`, {
       headers: serviceHeaders(organizer),
     });
     expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });
@@ -556,7 +556,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     const competitionB = await createCompetition(app, organizer, organizationId, "Copa Batch B");
     await joinCompetition(app, organizationId, competitionA, organizer, staff, "staff");
     await joinCompetition(app, organizationId, competitionB, organizer, staff, "staff");
-    const granted = await app.request("/api/v1/authorization/grants", {
+    const granted = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
@@ -571,7 +571,7 @@ describe("apps/api http staff seats after an earlier redemption", () => {
     });
     expect(granted.status).toBe(200);
 
-    const batch = await app.request("/api/v1/authorization/effective-access/batch", {
+    const batch = await app.request("/v1/authorization/effective-access/batch", {
       method: "POST",
       headers: serviceHeaders(staff),
       body: JSON.stringify({
@@ -604,14 +604,14 @@ describe("apps/api http staff seats after an earlier redemption", () => {
       expect.objectContaining({ permission: "organizations.update", allowed: false }),
     ]);
 
-    const empty = await app.request("/api/v1/authorization/effective-access/batch", {
+    const empty = await app.request("/v1/authorization/effective-access/batch", {
       method: "POST",
       headers: serviceHeaders(staff),
       body: JSON.stringify({ requests: [] }),
     });
     expect(empty.status).toBe(400);
 
-    const tooMany = await app.request("/api/v1/authorization/effective-access/batch", {
+    const tooMany = await app.request("/v1/authorization/effective-access/batch", {
       method: "POST",
       headers: serviceHeaders(staff),
       body: JSON.stringify({
@@ -632,7 +632,7 @@ async function staffLink(
   organizer: string,
 ): Promise<string> {
   const created = await app.request(
-    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+    `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
     { method: "POST", headers: serviceHeaders(organizer), body: JSON.stringify({ role: "staff" }) },
   );
   return (await parseResponse(createInvitationResponseSchema, created)).token;
@@ -644,7 +644,7 @@ async function createCompetition(
   organizationId: string,
   name: string,
 ): Promise<string> {
-  const created = await app.request(`/api/v1/organizations/${organizationId}/competitions`, {
+  const created = await app.request(`/v1/organizations/${organizationId}/competitions`, {
     method: "POST",
     headers: serviceHeaders(actorId),
     body: JSON.stringify({ ...onboardingCompetition, name }),
@@ -661,11 +661,11 @@ async function joinCompetition(
   role: "staff" | "captain" | "player",
 ): Promise<void> {
   const invitation = await app.request(
-    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+    `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
     { method: "POST", headers: serviceHeaders(organizer), body: JSON.stringify({ role }) },
   );
   const { token } = await parseResponse(createInvitationResponseSchema, invitation);
-  const accepted = await app.request("/api/v1/competitions/invitations/accept", {
+  const accepted = await app.request("/v1/competitions/invitations/accept", {
     method: "POST",
     headers: serviceHeaders(actorId),
     body: JSON.stringify({ token }),
@@ -678,7 +678,7 @@ async function createOrganization(
   actorId: string,
   name: string,
 ): Promise<string> {
-  const created = await app.request("/api/v1/organizations", {
+  const created = await app.request("/v1/organizations", {
     method: "POST",
     headers: serviceHeaders(actorId),
     body: JSON.stringify({ name, timeZone: "UTC" }),
@@ -693,13 +693,13 @@ async function joinOrganization(
   actorId: string,
   role: "staff" | "member",
 ): Promise<void> {
-  const invitation = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+  const invitation = await app.request(`/v1/organizations/${organizationId}/invitations`, {
     method: "POST",
     headers: serviceHeaders(organizer),
     body: JSON.stringify({ role }),
   });
   const { token } = await parseResponse(createInvitationResponseSchema, invitation);
-  const accepted = await app.request("/api/v1/organizations/invitations/accept", {
+  const accepted = await app.request("/v1/organizations/invitations/accept", {
     method: "POST",
     headers: serviceHeaders(actorId),
     body: JSON.stringify({ token }),

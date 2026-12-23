@@ -127,7 +127,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         },
       },
     });
-    const response = await app.request("/api/v1/billing/webhooks/stripe", {
+    const response = await app.request("/v1/billing/webhooks/stripe", {
       method: "POST",
       body,
       headers: {
@@ -136,7 +136,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     });
     expect(response.status).toBe(204);
     await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
-    const queue = await app.request("/api/v1/billing/disputes", {
+    const queue = await app.request("/v1/billing/disputes", {
       method: "POST",
       headers: serviceHeaders("admin"),
       body: JSON.stringify({ action: "list" }),
@@ -255,13 +255,13 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       clock: { now: () => now },
       payments: { routes: { PE: "stripe" }, providers: { stripe: processor } },
     });
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("organizer"),
       body: JSON.stringify({ name: "Liga Online", timeZone: "UTC" }),
     });
     const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
-    const path = "/api/v1/organizations/" + organizationId + "/billing/";
+    const path = "/v1/organizations/" + organizationId + "/billing/";
     const post = (body: unknown, actor = "organizer") =>
       app.request(path + "payments", {
         method: "POST",
@@ -314,7 +314,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const time = now.getTime() / 1000;
     const signature = stripeSignature(body, time, "secret");
     const hook = (value: string) =>
-      app.request("/api/v1/billing/webhooks/stripe", {
+      app.request("/v1/billing/webhooks/stripe", {
         method: "POST",
         body: value,
         headers: { "stripe-signature": signature },
@@ -502,7 +502,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(sender.outbox).toHaveLength(9);
     await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
     const admin = (command: unknown, actor = "admin") =>
-      app.request("/api/v1/billing/disputes", {
+      app.request("/v1/billing/disputes", {
         method: "POST",
         headers: serviceHeaders(actor),
         body: JSON.stringify(command),
@@ -529,7 +529,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const sendNotice = async (event: typeof notice) => {
       const payload = JSON.stringify(event);
       const when = now.getTime() / 1000;
-      const response = await app.request("/api/v1/billing/webhooks/stripe", {
+      const response = await app.request("/v1/billing/webhooks/stripe", {
         method: "POST",
         body: payload,
         headers: { "stripe-signature": stripeSignature(payload, when, "secret") },
@@ -749,7 +749,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
 
   it("preserves aged evidence during an open case, then removes identifying data while keeping receipts", async () => {
     const { app } = buildAppWithModules(stubFetch, [], { pool: isolated.pool });
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("organizer"),
       body: JSON.stringify({ name: "Archived league", timeZone: "UTC" }),
@@ -842,7 +842,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       payments: { routes: { PE: "stripe" }, providers: { stripe: provider } },
     });
     const headers = serviceHeaders("outsider");
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers,
       body: JSON.stringify({ name: "Credit League", timeZone: "UTC" }),
@@ -853,7 +853,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
        VALUES('order_credit',$1,'stripe','PE','league','price_league','pending','sub_credit')`,
       [organizationId],
     );
-    const path = "/api/v1/organizations/" + organizationId + "/billing/";
+    const path = "/v1/organizations/" + organizationId + "/billing/";
     const post = (body: unknown) =>
       app.request(path + "payments", { method: "POST", headers, body: JSON.stringify(body) });
     const refresh = async () => (await post({ action: "refresh", orderId: "order_credit" })).status;

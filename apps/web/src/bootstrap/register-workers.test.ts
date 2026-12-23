@@ -40,7 +40,7 @@ describe("registerWorkers", () => {
     const { logs, reports, report, logger } = observability();
     const workers = registerWorkers({
       fetcher,
-      apiBaseUrl: "https://api.futrob.test/api/v1",
+      apiBaseUrl: "https://api.futrob.test/v1",
       internalJobSecret: "secret",
       now: () => new Date("2026-08-11T12:00:00.000Z"),
       logger,
@@ -108,7 +108,7 @@ describe("registerWorkers", () => {
     const actions: string[] = [];
     await registerWorkers({
       fetcher: hangingFetcher,
-      apiBaseUrl: "https://api.futrob.test/api/v1",
+      apiBaseUrl: "https://api.futrob.test/v1",
       internalJobSecret: "secret",
       timeoutMs: 1,
       logger,
@@ -143,7 +143,7 @@ describe("registerWorkers", () => {
         called = true;
         return new Response(null, { status: 500 });
       },
-      apiBaseUrl: "https://api.futrob.test/api/v1",
+      apiBaseUrl: "https://api.futrob.test/v1",
       internalJobSecret: "secret",
       logger,
       report,

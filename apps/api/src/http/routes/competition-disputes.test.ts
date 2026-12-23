@@ -26,8 +26,8 @@ import {
 } from "@/di/official-selection.composition.fixture.ts";
 import { INTERNAL_JOB_SECRET, serviceHeaders } from "@/http/http-app.harness.ts";
 
-const QUEUE = `/api/v1/organizations/${ORG}/competitions/${COMPETITION}/disputes`;
-const SELECTION = `/api/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
+const QUEUE = `/v1/organizations/${ORG}/competitions/${COMPETITION}/disputes`;
+const SELECTION = `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
 
 async function setup() {
   const { modules } = await seedComposition({
@@ -171,18 +171,18 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
     for (const competitionId of [COMPETITION, competitionB]) {
       const link = await send(
         OPERATOR,
-        `/api/v1/organizations/${ORG}/competitions/${competitionId}/invitations`,
+        `/v1/organizations/${ORG}/competitions/${competitionId}/invitations`,
         { role: "staff" },
       );
       const { token } = createInvitationResponseSchema.parse(await link.json());
-      const joined = await send(STAFF, "/api/v1/competitions/invitations/accept", { token });
+      const joined = await send(STAFF, "/v1/competitions/invitations/accept", { token });
       expect(joined.status).toBe(200);
     }
     const proposalId = await dispute(send);
     const command = (encounterId: string, action: "review" | "resolve", body: object) =>
       send(
         STAFF,
-        `/api/v1/organizations/${ORG}/encounters/${encounterId}/official-selection/disputes/${action}`,
+        `/v1/organizations/${ORG}/encounters/${encounterId}/official-selection/disputes/${action}`,
         { reason: "Validado por staff", ...body },
       );
     const resolve = (encounterId: string, commandKey: string, expectedVersion = 2) =>
@@ -202,7 +202,7 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
 
     const granted = await send(
       OPERATOR,
-      "/api/v1/authorization/grants",
+      "/v1/authorization/grants",
       {
         targetActorId: STAFF,
         organizationId: ORG,
@@ -227,7 +227,7 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
 
     const revoked = await send(
       OPERATOR,
-      `/api/v1/authorization/grants/${grant.id}?organizationId=${ORG}&competitionId=${COMPETITION}`,
+      `/v1/authorization/grants/${grant.id}?organizationId=${ORG}&competitionId=${COMPETITION}`,
       undefined,
       "DELETE",
     );
@@ -246,7 +246,7 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
   it("paginates competition disputes with opt-in limit/cursor and omits nextCursor on legacy calls (#406)", async () => {
     const { send } = await setup();
     await dispute(send);
-    const secondSelection = `/api/v1/organizations/${ORG}/encounters/${SECOND_ENCOUNTER}/official-selection`;
+    const secondSelection = `/v1/organizations/${ORG}/encounters/${SECOND_ENCOUNTER}/official-selection`;
     const proposed2 = await send(HOME_CAPTAIN, `${secondSelection}/proposals`, {
       actingTeamId: HOME,
       selections: slot("m-2"),

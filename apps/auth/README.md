@@ -132,7 +132,7 @@ despliegues hasta completar los pasos 1 a 3:
 
 2. Verifica `futrob.com` como dominio de envío en Resend.
 3. Asocia `api.futrob.com` y `auth.futrob.com` a sus servicios y comprueba que
-   `https://api.futrob.com/api/v1/meta/health` y `https://auth.futrob.com/meta/health`
+   `https://api.futrob.com/v1/meta/health` y `https://auth.futrob.com/meta/health`
    respondan 200.
 4. Despliega web y asocia `futrob.com` al Worker `futrob-web`.
 5. Comprueba un inicio de sesión desde `https://futrob.com`, una petición móvil autenticada con

@@ -226,7 +226,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
     vi.mocked(getWorkerBindings).mockResolvedValue({
       APP_BASE_URL: "https://web.example",
       INTERNAL_JOB_SECRET: "service-secret",
-      FUTROB_API_BASE_URL: `http://127.0.0.1:${address.port}/api/v1`,
+      FUTROB_API_BASE_URL: `http://127.0.0.1:${address.port}/v1`,
       FUTROB_AUTH_BASE_URL: `http://127.0.0.1:${address.port}`,
       AUTH_PROXY_SECRET: "auth-proxy-secret",
     });
@@ -264,11 +264,11 @@ describe("authenticated official-selection BFF over HTTP", () => {
     expect(received.map(({ actor, path }) => ({ actor, path }))).toEqual([
       {
         actor: "foreign-captain",
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection?include=administrative&actingTeamId=away",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection?include=administrative&actingTeamId=away",
       },
       {
         actor: "captain-away",
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection?include=administrative&actingTeamId=away",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection?include=administrative&actingTeamId=away",
       },
     ]);
   });
@@ -322,19 +322,19 @@ describe("authenticated official-selection BFF over HTTP", () => {
     expect(receipts.size).toBe(1);
     expect(received.filter(({ body }) => body !== null)).toEqual([
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/confirm",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/confirm",
         actor: "captain-home",
         requestId,
         body: { actingTeamId: "away", expectedVersion: 1, commandKey: "confirm-once" },
       },
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/confirm",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/confirm",
         actor: "captain-away",
         requestId,
         body: { actingTeamId: "away", expectedVersion: 1, commandKey: "confirm-once" },
       },
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/confirm",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/proposals/proposal-1/confirm",
         actor: "captain-away",
         requestId,
         body: { actingTeamId: "away", expectedVersion: 1, commandKey: "confirm-once" },
@@ -414,7 +414,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
       });
       expect(received).toEqual([
         {
-          path: `/api/v1/organizations/org-1/encounters/enc-1/official-selection${suffix}`,
+          path: `/v1/organizations/org-1/encounters/enc-1/official-selection${suffix}`,
           actor: "captain-away",
           body,
           requestId,
@@ -543,19 +543,19 @@ describe("authenticated official-selection BFF over HTTP", () => {
     });
     expect(received.slice(2)).toEqual([
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes?include=administrative",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/disputes?include=administrative",
         actor: "actor-operator",
         body: null,
         requestId,
       },
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/review",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/review",
         actor: "actor-operator",
         body: { expectedVersion: 1, commandKey: "review", reason: "Check match" },
         requestId,
       },
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
         actor: "actor-operator",
         body: {
           expectedVersion: 1,
@@ -570,7 +570,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
         requestId,
       },
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
         actor: "actor-operator",
         body: {
           expectedVersion: 2,
@@ -585,7 +585,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
         requestId,
       },
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
         actor: "actor-operator",
         body: {
           expectedVersion: 2,
@@ -633,7 +633,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
     });
     expect(received).toEqual([
       {
-        path: "/api/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
+        path: "/v1/organizations/org-1/encounters/enc-1/official-selection/disputes/resolve",
         actor: "actor-operator",
         body: {
           expectedVersion: 1,
@@ -695,7 +695,7 @@ describe("authenticated official-selection BFF over HTTP", () => {
     expect(voidBody).toMatchObject({ id: "result-1", status: "voided" });
     expect(JSON.stringify(voidBody)).not.toContain("private");
     expect(received.at(-1)).toEqual({
-      path: "/api/v1/official-results/result-1/void?include=administrative",
+      path: "/v1/official-results/result-1/void?include=administrative",
       actor: "actor-operator",
       body: { reason: "Error" },
       requestId,

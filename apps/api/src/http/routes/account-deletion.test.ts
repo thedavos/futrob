@@ -18,8 +18,8 @@ import {
 } from "@/http/http-app.harness.ts";
 import { createBackgroundTasks } from "@/utils/background-tasks.ts";
 
-const PATH = "/api/v1/identity/account/deletion";
-const RUN_PATH = "/api/v1/internal/identity/account-deletion/run";
+const PATH = "/v1/identity/account/deletion";
+const RUN_PATH = "/v1/internal/identity/account-deletion/run";
 
 function appWithPassword(actorId: string, password: string) {
   const { app, modules } = buildAppWithModules(stubFetch);
@@ -211,7 +211,7 @@ describe("apps/api http account deletion", () => {
     // Anonymous without BFF secret is rejected.
     expect(
       (
-        await app.request("/api/v1/public/account-deletion", {
+        await app.request("/v1/public/account-deletion", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: "pat@futrob.com", locale: "es" }),
@@ -220,12 +220,12 @@ describe("apps/api http account deletion", () => {
     ).toBe(401);
 
     // Unknown and registered emails produce the exact same status and body.
-    const unknownRes = await app.request("/api/v1/public/account-deletion", {
+    const unknownRes = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ email: "nobody@futrob.com", locale: "es" }),
     });
-    const knownRes = await app.request("/api/v1/public/account-deletion", {
+    const knownRes = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ email: "PAT@futrob.com", locale: "es" }),
@@ -251,7 +251,7 @@ describe("apps/api http account deletion", () => {
     expect(token.length).toBeGreaterThan(20);
 
     // Confirming with an unknown token fails with 404.
-    const badConfirm = await app.request("/api/v1/public/account-deletion/confirm", {
+    const badConfirm = await app.request("/v1/public/account-deletion/confirm", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ token: "invalid-token" }),
@@ -262,7 +262,7 @@ describe("apps/api http account deletion", () => {
     });
 
     // Confirming with the valid token schedules deletion (30-day grace period) and consumes it.
-    const confirmed = await app.request("/api/v1/public/account-deletion/confirm", {
+    const confirmed = await app.request("/v1/public/account-deletion/confirm", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ token }),
@@ -274,7 +274,7 @@ describe("apps/api http account deletion", () => {
     });
 
     // Reusing the single-use token is rejected.
-    const reused = await app.request("/api/v1/public/account-deletion/confirm", {
+    const reused = await app.request("/v1/public/account-deletion/confirm", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ token }),
@@ -347,12 +347,12 @@ describe("apps/api http account deletion", () => {
     };
 
     // Both unknown and registered emails return 202 BEFORE the pending sender resolves.
-    const unknownRes = await app.request("/api/v1/public/account-deletion", {
+    const unknownRes = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ email: "ghost@futrob.com", locale: "es" }),
     });
-    const knownRes = await app.request("/api/v1/public/account-deletion", {
+    const knownRes = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ email: "sam@futrob.com", locale: "es" }),
@@ -374,7 +374,7 @@ describe("apps/api http account deletion", () => {
     expect(firstToken.length).toBeGreaterThan(20);
 
     // Second request fails inside Resend: still returns 202, logs diagnostic error, and keeps the first link valid.
-    const retryRes = await app.request("/api/v1/public/account-deletion", {
+    const retryRes = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ email: "sam@futrob.com", locale: "es" }),
@@ -386,7 +386,7 @@ describe("apps/api http account deletion", () => {
       errorLogs.some((entry) => entry.event === "identity.public_account_deletion.email_failed"),
     ).toBe(true);
 
-    const confirmed = await app.request("/api/v1/public/account-deletion/confirm", {
+    const confirmed = await app.request("/v1/public/account-deletion/confirm", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ token: firstToken }),
@@ -427,7 +427,7 @@ describe("apps/api http account deletion", () => {
       "Content-Type": "application/json",
     };
 
-    const res = await app.request("/api/v1/public/account-deletion", {
+    const res = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ email: "old@futrob.com", locale: "es" }),
@@ -448,7 +448,7 @@ describe("apps/api http account deletion", () => {
       email: "new@futrob.com",
     });
 
-    const confirmed = await app.request("/api/v1/public/account-deletion/confirm", {
+    const confirmed = await app.request("/v1/public/account-deletion/confirm", {
       method: "POST",
       headers: bffHeaders,
       body: JSON.stringify({ token: oldToken }),
@@ -474,7 +474,7 @@ describe("apps/api http account deletion", () => {
       internalJobSecret: INTERNAL_JOB_SECRET,
       correlationLogger: { info: () => {}, error: () => {} },
     });
-    const res = await app.request("/api/v1/public/account-deletion", {
+    const res = await app.request("/v1/public/account-deletion", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,

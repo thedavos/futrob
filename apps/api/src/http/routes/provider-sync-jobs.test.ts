@@ -61,12 +61,12 @@ describe("provider sync job routes", () => {
       maxResultCount: 10,
     });
 
-    const first = await app.request("/api/v1/internal/game-data/sync-jobs", {
+    const first = await app.request("/v1/internal/game-data/sync-jobs", {
       method: "POST",
       headers: headers(),
       body,
     });
-    const duplicate = await app.request("/api/v1/internal/game-data/sync-jobs", {
+    const duplicate = await app.request("/v1/internal/game-data/sync-jobs", {
       method: "POST",
       headers: headers(),
       body,
@@ -76,7 +76,7 @@ describe("provider sync job routes", () => {
     expect(first.status).toBe(202);
     expect(duplicateJob.id).toBe(firstJob.id);
 
-    const path = `/api/v1/internal/game-data/sync-jobs/${firstJob.id}/run`;
+    const path = `/v1/internal/game-data/sync-jobs/${firstJob.id}/run`;
     const run = await app.request(path, { method: "POST", headers: headers() });
     const replay = await app.request(path, { method: "POST", headers: headers() });
 
@@ -91,7 +91,7 @@ describe("provider sync job routes", () => {
       providerCalls += 1;
     });
 
-    const response = await app.request("/api/v1/internal/game-data/sync-jobs/job-1/run", {
+    const response = await app.request("/v1/internal/game-data/sync-jobs/job-1/run", {
       method: "POST",
       headers: { "X-Request-ID": requestId },
     });
@@ -105,7 +105,7 @@ describe("provider sync job routes", () => {
     const app = buildApp(() => {
       providerCalls += 1;
     });
-    await app.request("/api/v1/internal/game-data/sync-jobs", {
+    await app.request("/v1/internal/game-data/sync-jobs", {
       method: "POST",
       headers: headers(),
       body: JSON.stringify({
@@ -119,11 +119,11 @@ describe("provider sync job routes", () => {
       }),
     });
 
-    const run = await app.request("/api/v1/internal/game-data/sync-jobs/run-next", {
+    const run = await app.request("/v1/internal/game-data/sync-jobs/run-next", {
       method: "POST",
       headers: headers(),
     });
-    const empty = await app.request("/api/v1/internal/game-data/sync-jobs/run-next", {
+    const empty = await app.request("/v1/internal/game-data/sync-jobs/run-next", {
       method: "POST",
       headers: headers(),
     });
@@ -227,7 +227,7 @@ describe("provider sync job routes", () => {
     });
 
     const enqueueDue = () =>
-      app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
+      app.request("/v1/internal/game-data/sync-jobs/enqueue-due", {
         method: "POST",
         headers: headers(),
       });
@@ -235,7 +235,7 @@ describe("provider sync job routes", () => {
       (await modules.billing.useCases.resolveOrganizationEntitlements.execute(organizationId)).plan
         .key;
 
-    const denied = await app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
+    const denied = await app.request("/v1/internal/game-data/sync-jobs/enqueue-due", {
       method: "POST",
     });
     const onFree = await enqueueDue();

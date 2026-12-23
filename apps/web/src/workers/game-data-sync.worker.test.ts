@@ -30,13 +30,13 @@ describe("handleGameDataSyncJob", () => {
       },
       {
         fetcher,
-        apiBaseUrl: "https://api.futrob.test/api/v1/",
+        apiBaseUrl: "https://api.futrob.test/v1/",
         internalJobSecret: "secret",
       },
     );
 
     expect(request?.url).toBe(
-      "https://api.futrob.test/api/v1/internal/game-data/sync-jobs/job%2F1/run",
+      "https://api.futrob.test/v1/internal/game-data/sync-jobs/job%2F1/run",
     );
     expect(request?.init?.headers).toMatchObject({
       Authorization: "Bearer secret",
@@ -53,11 +53,11 @@ describe("handleGameDataSyncJob", () => {
         requested = readFetchTarget(input).url;
         return new Response(null, { status: 204 });
       },
-      apiBaseUrl: "https://api.futrob.test/api/v1",
+      apiBaseUrl: "https://api.futrob.test/v1",
       internalJobSecret: "secret",
     });
 
-    expect(requested).toBe("https://api.futrob.test/api/v1/internal/game-data/sync-jobs/run-next");
+    expect(requested).toBe("https://api.futrob.test/v1/internal/game-data/sync-jobs/run-next");
   });
 
   it("publishes only the jobs the enqueue tick created", async () => {
@@ -74,16 +74,14 @@ describe("handleGameDataSyncJob", () => {
           jobs: [{ id: "job-new", requestId: "request-new" }],
         });
       },
-      apiBaseUrl: "https://api.futrob.test/api/v1/",
+      apiBaseUrl: "https://api.futrob.test/v1/",
       internalJobSecret: "secret",
       publish: async (message) => {
         published.push(message);
       },
     });
 
-    expect(requested).toBe(
-      "https://api.futrob.test/api/v1/internal/game-data/sync-jobs/enqueue-due",
-    );
+    expect(requested).toBe("https://api.futrob.test/v1/internal/game-data/sync-jobs/enqueue-due");
     expect(published).toEqual([{ jobId: "job-new", requestId: "request-new" }]);
   });
 

@@ -103,14 +103,14 @@ function resolveCorsOrigins(): string[] {
 
 /** Statistics reads that answer `ETag` / `304` with a private, revalidated policy (#407). */
 export const PRIVATE_STATISTICS_READ_PATHS = [
-  "/api/v1/organizations/:organizationId/competitions/:competitionId/standings",
-  "/api/v1/organizations/:organizationId/competitions/:competitionId/rankings",
-  "/api/v1/organizations/:organizationId/competitions/:competitionId/team-statistics",
-  "/api/v1/organizations/:organizationId/competitions/:competitionId/team-performance-ranking",
-  "/api/v1/players/me/statistics",
+  "/v1/organizations/:organizationId/competitions/:competitionId/standings",
+  "/v1/organizations/:organizationId/competitions/:competitionId/rankings",
+  "/v1/organizations/:organizationId/competitions/:competitionId/team-statistics",
+  "/v1/organizations/:organizationId/competitions/:competitionId/team-performance-ranking",
+  "/v1/players/me/statistics",
 ] as const;
 
-/** Builds the Hono app. All `/api/v1` routes hang off a nested router. */
+/** Builds the Hono app. All `/v1` routes hang off a nested router. */
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const registry = deps.performance ?? new PerformanceRegistry({ now: () => new Date() });
@@ -128,7 +128,7 @@ export function createApp(deps: AppDeps): Hono {
   // 1 KiB (by the Content-Length `jsonResponse` sets) stay uncompressed.
   app.use(compress());
   app.use(
-    "/api/v1/*",
+    "/v1/*",
     cors({
       origin: (origin) => (origin && allowedOrigins.has(origin) ? origin : null),
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -145,13 +145,13 @@ export function createApp(deps: AppDeps): Hono {
   );
   // Outside correlation, whose request log carries the measurements.
   app.use(
-    "/api/v1/*",
+    "/v1/*",
     createPerformanceMiddleware({ registry, serverTiming: deps.serverTimingEnabled ?? false }),
   );
-  app.use("/api/v1/*", createRequestCorrelationMiddleware(deps.correlationLogger));
-  app.use("/api/v1/*", authorizationRequestMemoMiddleware());
+  app.use("/v1/*", createRequestCorrelationMiddleware(deps.correlationLogger));
+  app.use("/v1/*", authorizationRequestMemoMiddleware());
   // ETag / 304 after the publication gate or the authorization decision (#407, ADR-0036).
-  app.use("/api/v1/public/*", conditionalGet());
+  app.use("/v1/public/*", conditionalGet());
   for (const path of PRIVATE_STATISTICS_READ_PATHS) {
     app.use(
       path,
@@ -228,7 +228,7 @@ export function createApp(deps: AppDeps): Hono {
   registerFixtureRoutes(v1, deps);
   registerActivityRoutes(v1, deps);
 
-  app.route("/api/v1", v1);
+  app.route("/v1", v1);
 
   return app;
 }

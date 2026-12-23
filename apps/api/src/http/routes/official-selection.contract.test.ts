@@ -17,7 +17,7 @@ function officialSelectionOperations() {
 }
 
 function concrete(path: string) {
-  return `/api/v1${path
+  return `/v1${path
     .replaceAll("{organizationId}", "org-unknown")
     .replaceAll("{encounterId}", "enc-unknown")
     .replaceAll("{proposalId}", "proposal-unknown")}`;

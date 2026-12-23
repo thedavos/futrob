@@ -85,7 +85,7 @@ describe("organization audit HTTP", () => {
         },
       });
     }
-    const path = `/api/v1/organizations/${organizationId}/audit`;
+    const path = `/v1/organizations/${organizationId}/audit`;
     expect(
       (
         await app.request(`${path}?competitionId=${deniedId}`, {
@@ -146,7 +146,7 @@ describe("organization audit HTTP", () => {
       object: { type: "encounter", id: encounterId, label: null, href: null },
     });
     const response = await app.request(
-      `/api/v1/organizations/${organizationId}/audit?competitionId=${competitionId}`,
+      `/v1/organizations/${organizationId}/audit?competitionId=${competitionId}`,
       {
         headers: serviceHeaders(actorId),
       },
@@ -163,7 +163,7 @@ describe("organization audit HTTP", () => {
   it("paginates only the organizer's history, rejects outsiders and exposes no mutation", async () => {
     const { app } = buildAppWithModules(stubFetch);
     async function create(actor: string, name: string) {
-      const response = await app.request("/api/v1/organizations", {
+      const response = await app.request("/v1/organizations", {
         method: "POST",
         headers: serviceHeaders(actor),
         body: JSON.stringify({ name, timeZone: "UTC" }),
@@ -172,7 +172,7 @@ describe("organization audit HTTP", () => {
     }
     const first = await create("organizer-a", "Audit first");
     const second = await create("organizer-b", "Audit second");
-    const path = `/api/v1/organizations/${first.organizationId}/audit`;
+    const path = `/v1/organizations/${first.organizationId}/audit`;
     const read = await app.request(path, { headers: serviceHeaders("organizer-a") });
     expect(read.status).toBe(200);
     const page = await parseResponse(listOrganizationAuditResponseSchema, read);
@@ -189,7 +189,7 @@ describe("organization audit HTTP", () => {
     expect((await app.request(path, { headers: serviceHeaders("player") })).status).toBe(403);
     expect(
       (
-        await app.request(`/api/v1/organizations/${second.organizationId}/audit`, {
+        await app.request(`/v1/organizations/${second.organizationId}/audit`, {
           headers: serviceHeaders("organizer-a"),
         })
       ).status,
@@ -250,7 +250,7 @@ describe("organization audit HTTP", () => {
       expect((await command.execute(input)).isErr()).toBe(true);
       expectedIds.push(`05:entry-decision:${registered.value.id}`);
     }
-    const path = `/api/v1/organizations/${organizationId}/audit?competitionId=${competitionId}&actorId=${actorId}`;
+    const path = `/v1/organizations/${organizationId}/audit?competitionId=${competitionId}&actorId=${actorId}`;
     const page = await parseResponse(
       listOrganizationAuditResponseSchema,
       await app.request(path, { headers: serviceHeaders(actorId) }),
@@ -282,13 +282,13 @@ describe("organization audit HTTP", () => {
 
   it("rejects invalid ranges and cursors", async () => {
     const { app } = buildAppWithModules(stubFetch);
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(),
       body: JSON.stringify({ name: "Audit validation", timeZone: "UTC" }),
     });
     const { organizationId } = await parseResponse(createOrganizationResponseSchema, response);
-    const path = `/api/v1/organizations/${organizationId}/audit`;
+    const path = `/v1/organizations/${organizationId}/audit`;
     expect(
       (await app.request(`${path}?cursor=invalid`, { headers: serviceHeaders() })).status,
     ).toBe(400);
@@ -303,7 +303,7 @@ describe("organization audit HTTP", () => {
 
   it("binds cursors to their tenant and filters and returns subsequent pages", async () => {
     const { app, modules } = buildAppWithModules(stubFetch);
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(),
       body: JSON.stringify({ name: "Cursor tenant", timeZone: "UTC" }),
@@ -315,7 +315,7 @@ describe("organization audit HTTP", () => {
         organizationId: asOrganizationId(organizationId),
         name,
       });
-    const path = `/api/v1/organizations/${organizationId}/audit`;
+    const path = `/v1/organizations/${organizationId}/audit`;
     const first = await parseResponse(
       listOrganizationAuditResponseSchema,
       await app.request(`${path}?limit=1`, { headers: serviceHeaders() }),
@@ -338,7 +338,7 @@ describe("organization audit HTTP", () => {
     ).toBe(400);
     expect(
       (
-        await app.request(`/api/v1/organizations/another-org/audit?cursor=${cursor}`, {
+        await app.request(`/v1/organizations/another-org/audit?cursor=${cursor}`, {
           headers: serviceHeaders(),
         })
       ).status,
@@ -373,7 +373,7 @@ describe("organization audit HTTP", () => {
       role: "staff",
       createdAt: new Date("2026-11-10T00:00:00Z"),
     });
-    const path = `/api/v1/organizations/${organizationId}/audit`;
+    const path = `/v1/organizations/${organizationId}/audit`;
     for (const actor of ["audit-role-staff", "audit-role-captain", "audit-role-player"])
       expect((await app.request(path, { headers: serviceHeaders(actor) })).status).toBe(403);
     const grant = await modules.authorization.upsertGrant.execute({

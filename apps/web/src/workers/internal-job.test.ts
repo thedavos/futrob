@@ -11,7 +11,7 @@ describe("postInternalJob", () => {
     let sent: { url: string; init: RequestInit | undefined } | undefined;
     await postInternalJob(
       {
-        apiBaseUrl: "https://api.futrob.test/api/v1/",
+        apiBaseUrl: "https://api.futrob.test/v1/",
         internalJobSecret: "job-secret",
         fetcher: async (url, init) => {
           sent = { url: String(url), init };
@@ -22,7 +22,7 @@ describe("postInternalJob", () => {
       { "X-Request-ID": "req-1" },
     );
     expect(sent).toEqual({
-      url: "https://api.futrob.test/api/v1/internal/example/run",
+      url: "https://api.futrob.test/v1/internal/example/run",
       init: {
         method: "POST",
         headers: { Authorization: "Bearer job-secret", "X-Request-ID": "req-1" },
@@ -35,7 +35,7 @@ describe("postInternalJob", () => {
     let receiver: unknown = "not called";
     await postInternalJob(
       {
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
         fetcher: async function (this: unknown) {
           receiver = this;
@@ -51,7 +51,7 @@ describe("postInternalJob", () => {
     await expect(
       postInternalJob(
         {
-          apiBaseUrl: "https://api.futrob.test/api/v1",
+          apiBaseUrl: "https://api.futrob.test/v1",
           internalJobSecret: "job-secret",
           fetcher: hangingFetcher,
           timeoutMs: 1,

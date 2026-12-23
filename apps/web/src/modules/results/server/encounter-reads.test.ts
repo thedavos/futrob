@@ -8,7 +8,7 @@ import {
   type ConnectProductApi,
 } from "./encounter-reads.ts";
 
-const API = "https://api.futrob.test/api/v1";
+const API = "https://api.futrob.test/v1";
 
 const view = {
   encounterId: "encounter-1",

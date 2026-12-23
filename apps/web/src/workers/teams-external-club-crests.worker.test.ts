@@ -5,7 +5,7 @@ describe("Cron external club crest checks", () => {
   it("calls the Teams crest runner with service auth and no caller actor or clock", async () => {
     const sent: Array<{ url: string; init: RequestInit | undefined }> = [];
     await runExternalClubCrestChecks({
-      apiBaseUrl: "https://api.futrob.test/api/v1/",
+      apiBaseUrl: "https://api.futrob.test/v1/",
       internalJobSecret: "crest-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
@@ -20,7 +20,7 @@ describe("Cron external club crest checks", () => {
     });
     expect(sent).toEqual([
       {
-        url: "https://api.futrob.test/api/v1/internal/teams/external-club-crests/run",
+        url: "https://api.futrob.test/v1/internal/teams/external-club-crests/run",
         init: {
           method: "POST",
           headers: { Authorization: "Bearer crest-secret" },
@@ -33,7 +33,7 @@ describe("Cron external club crest checks", () => {
   it.each([401, 500])("surfaces HTTP %i to the Cron error boundary", async (status) => {
     await expect(
       runExternalClubCrestChecks({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "crest-secret",
         fetcher: async () => new Response(null, { status }),
       }),

@@ -3,7 +3,7 @@ import { asActorId } from "@futrob/shared-kernel";
 import { createProductApiClient } from "@/context/product-api-client.ts";
 import { handleGetCompetitionStandings, type ConnectProductApi } from "./competition-standings.ts";
 
-const API = "https://api.futrob.test/api/v1";
+const API = "https://api.futrob.test/v1";
 
 const standings = {
   standings: {

@@ -76,7 +76,7 @@ describe.skipIf(!databaseUrl)("competition application Postgres atomicity", () =
     const organization = created;
     const competitionId = organization.competition.competition.id;
     const opened = await app.request(
-      `/api/v1/organizations/${organization.organizationId}/competitions/${competitionId}/registration/open`,
+      `/v1/organizations/${organization.organizationId}/competitions/${competitionId}/registration/open`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -92,7 +92,7 @@ describe.skipIf(!databaseUrl)("competition application Postgres atomicity", () =
       ),
     );
     const apply = () =>
-      app.request(`/api/v1/competitions/explore/${competitionId}/application`, {
+      app.request(`/v1/competitions/explore/${competitionId}/application`, {
         method: "POST",
         headers: serviceHeaders("rollback-applicant"),
         body: JSON.stringify({
@@ -165,14 +165,14 @@ describe.skipIf(!databaseUrl)("competition application Postgres atomicity", () =
     });
     const org = created.organizationId;
     const comp = created.competition.competition.id;
-    const base = `/api/v1/organizations/${org}/competitions/${comp}`;
+    const base = `/v1/organizations/${org}/competitions/${comp}`;
     await app.request(`${base}/registration/open`, {
       method: "POST",
       headers: serviceHeaders("rejection-organizer"),
     });
     const applied = await parseResponse(
       applyToCompetitionResponseSchema,
-      await app.request(`/api/v1/competitions/explore/${comp}/application`, {
+      await app.request(`/v1/competitions/explore/${comp}/application`, {
         method: "POST",
         headers: serviceHeaders("rejection-applicant"),
         body: JSON.stringify({ teamName: "Rejected team", creationKey: "rejected-team-key" }),
@@ -190,7 +190,7 @@ describe.skipIf(!databaseUrl)("competition application Postgres atomicity", () =
     });
     const current = await parseResponse(
       getMyCompetitionApplicationResponseSchema,
-      await app.request(`/api/v1/competitions/explore/${comp}/application`, {
+      await app.request(`/v1/competitions/explore/${comp}/application`, {
         headers: serviceHeaders("rejection-applicant"),
       }),
     );
@@ -198,7 +198,7 @@ describe.skipIf(!databaseUrl)("competition application Postgres atomicity", () =
     expect((await reject()).status).toBe(409);
     const feed = await parseResponse(
       listActivitiesResponseSchema,
-      await app.request(`/api/v1/organizations/${org}/activities`, {
+      await app.request(`/v1/organizations/${org}/activities`, {
         headers: serviceHeaders("rejection-organizer"),
       }),
     );

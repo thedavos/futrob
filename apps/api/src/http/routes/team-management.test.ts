@@ -31,7 +31,7 @@ describe("apps/api http team-management", () => {
     const organizationId = orgBody.organizationId;
     const competitionId = orgBody.competition.competition.id;
 
-    const playerOnboarding = await app.request("/api/v1/identity/onboarding/player", {
+    const playerOnboarding = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({
@@ -45,11 +45,11 @@ describe("apps/api http team-management", () => {
     expect(playerOnboarding.status).toBe(200);
     const profile = await parseResponse(
       getMyPlayerProfileResponseSchema,
-      await app.request("/api/v1/players/me", { headers: serviceHeaders(player) }),
+      await app.request("/v1/players/me", { headers: serviceHeaders(player) }),
     );
 
     const participant = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -64,7 +64,7 @@ describe("apps/api http team-management", () => {
     const entry = await parseResponse(addCompetitionParticipantResponseSchema, participant);
 
     const added = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${entry.teamId}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${entry.teamId}/roster`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -78,7 +78,7 @@ describe("apps/api http team-management", () => {
     expect(added.status).toBe(201);
 
     const list = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/team-management?limit=1`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/team-management?limit=1`,
       { headers: serviceHeaders(organizer) },
     );
     expect(list.status).toBe(200);
@@ -95,7 +95,7 @@ describe("apps/api http team-management", () => {
     });
 
     const detail = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/team-management/${entry.teamId}`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/team-management/${entry.teamId}`,
       { headers: serviceHeaders(organizer) },
     );
     expect(detail.status).toBe(200);
@@ -113,7 +113,7 @@ describe("apps/api http team-management", () => {
     });
 
     const outsider = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/team-management`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/team-management`,
       { headers: serviceHeaders("actor-team-management-outsider") },
     );
     expect(outsider.status).toBe(403);

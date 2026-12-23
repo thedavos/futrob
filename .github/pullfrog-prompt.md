@@ -23,7 +23,7 @@ The PRD describes target scope, not completed functionality. Verify claims again
 
 ## API Contracts
 
-- Runtime `/api/v1/openapi.json` and `/api/v1/openapi.yaml` are served from the checked-in artifacts in `packages/api-contracts/openapi`, generated from Zod via `@hono/zod-openapi` in `apps/api`.
+- Runtime `/v1/openapi.json` and `/v1/openapi.yaml` are served from the checked-in artifacts in `packages/api-contracts/openapi`, generated from Zod via `@hono/zod-openapi` in `apps/api`.
 - After changing Zod schemas or `apps/api/src/http/openapi` routes, regenerate with `npm run generate:openapi` and keep `npm run openapi:check` green.
 - Adding an SDK resource or response schema does not automatically update OpenAPI; register the operation in the API OpenAPI routes and regenerate both artifacts.
 
@@ -107,7 +107,7 @@ The PRD describes target scope, not completed functionality. Verify claims again
 - `.cursor/environment.json` supports an install command, startup terminals, and exposed ports; validate its shape against Cursor's environment schema when changing Cloud Agent setup.
 - `.cursor/cloud-install.sh` must bootstrap nvm when absent, establish Node 24, and verify the active major version before running any npm command.
 - The local web and API `INTERNAL_JOB_SECRET` values must match, as must web/auth `BETTER_AUTH_SECRET`. Keep rate-limit fingerprint secrets independent. The Cloud install script aligns the relevant gitignored env files.
-- `npm run dev` starts web on 3000, API on 8787 and auth on 8788. Set web `FUTROB_API_BASE_URL=http://localhost:8787/api/v1`; web reaches auth at `FUTROB_AUTH_BASE_URL=http://localhost:8788`.
+- `npm run dev` starts web on 3000, API on 8787 and auth on 8788. Set web `FUTROB_API_BASE_URL=http://localhost:8787/v1`; web reaches auth at `FUTROB_AUTH_BASE_URL=http://localhost:8788`.
 - Use root npm scripts or `./node_modules/.bin/vp`; never `npx vp`. Node 24 or newer is required.
 
 ## Dependency Installation

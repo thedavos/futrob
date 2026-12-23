@@ -168,7 +168,7 @@ describe("enforceBffRateLimit", () => {
           logger: { info: () => undefined },
           bindings: {
             INTERNAL_JOB_SECRET: "service-secret",
-            FUTROB_API_BASE_URL: "https://api.futrob.test/api/v1",
+            FUTROB_API_BASE_URL: "https://api.futrob.test/v1",
           },
         },
       );
@@ -177,7 +177,7 @@ describe("enforceBffRateLimit", () => {
       expect(calls).toHaveLength(1);
       const [call] = calls;
       expect(call?.method).toBe("POST");
-      expect(call?.url).toBe("https://api.futrob.test/api/v1/internal/rate-limits/check");
+      expect(call?.url).toBe("https://api.futrob.test/v1/internal/rate-limits/check");
       expect(call?.headers.get("Authorization")).toBe("Bearer service-secret");
       expect(await call?.json()).toEqual({
         policy: "public-club-search",
@@ -210,7 +210,7 @@ describe("enforceBffRateLimit", () => {
           environment: "test",
           bindings: {
             INTERNAL_JOB_SECRET: "service-secret",
-            FUTROB_API_BASE_URL: "https://api.futrob.test/api/v1",
+            FUTROB_API_BASE_URL: "https://api.futrob.test/v1",
           },
         },
       );

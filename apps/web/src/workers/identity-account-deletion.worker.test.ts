@@ -5,7 +5,7 @@ describe("Cron account deletion wake-up", () => {
   it("calls the API job with service auth only", async () => {
     const sent: Array<{ url: string; init: RequestInit | undefined }> = [];
     await runDueAccountDeletions({
-      apiBaseUrl: "https://api.futrob.test/api/v1/",
+      apiBaseUrl: "https://api.futrob.test/v1/",
       internalJobSecret: "job-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
@@ -14,7 +14,7 @@ describe("Cron account deletion wake-up", () => {
     });
     expect(sent).toEqual([
       {
-        url: "https://api.futrob.test/api/v1/internal/identity/account-deletion/run",
+        url: "https://api.futrob.test/v1/internal/identity/account-deletion/run",
         init: {
           method: "POST",
           headers: { Authorization: "Bearer job-secret" },
@@ -27,7 +27,7 @@ describe("Cron account deletion wake-up", () => {
   it("surfaces a failed run for the Cron error boundary", async () => {
     await expect(
       runDueAccountDeletions({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
         fetcher: async () => new Response(null, { status: 503 }),
       }),
@@ -37,7 +37,7 @@ describe("Cron account deletion wake-up", () => {
   it("accepts the previous API response during a staggered deploy", async () => {
     await expect(
       runDueAccountDeletions({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
         fetcher: async () => Response.json({ deleted: 1, postponed: 0 }),
       }),
@@ -47,7 +47,7 @@ describe("Cron account deletion wake-up", () => {
   it("reports unconfirmed session revocations even though the rest of the run succeeded", async () => {
     await expect(
       runDueAccountDeletions({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
         fetcher: async () => Response.json({ deleted: 1, postponed: 0, revocationsFailed: 1 }),
       }),

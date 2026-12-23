@@ -5,7 +5,7 @@ describe("Cron upcoming match reminders", () => {
   it("calls the durable API runner using only service auth", async () => {
     const sent: Array<{ url: string; init: RequestInit | undefined }> = [];
     await remindUpcomingMatches({
-      apiBaseUrl: "https://api.futrob.test/api/v1/",
+      apiBaseUrl: "https://api.futrob.test/v1/",
       internalJobSecret: "reminder-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
@@ -14,7 +14,7 @@ describe("Cron upcoming match reminders", () => {
     });
     expect(sent).toEqual([
       {
-        url: "https://api.futrob.test/api/v1/internal/notifications/upcoming-matches/run",
+        url: "https://api.futrob.test/v1/internal/notifications/upcoming-matches/run",
         init: {
           method: "POST",
           headers: { Authorization: "Bearer reminder-secret" },
@@ -27,7 +27,7 @@ describe("Cron upcoming match reminders", () => {
   it.each([401, 503])("surfaces HTTP %i for the Cron error boundary", async (status) => {
     await expect(
       remindUpcomingMatches({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "reminder-secret",
         fetcher: async () => new Response(null, { status }),
       }),

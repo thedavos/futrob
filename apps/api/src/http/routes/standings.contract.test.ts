@@ -41,7 +41,7 @@ const legacyStandingsSchema = z.object({
 });
 
 const PATH = "/organizations/{organizationId}/competitions/{competitionId}/standings";
-const URL = "/api/v1/organizations/organization-1/competitions/competition-1/standings";
+const URL = "/v1/organizations/organization-1/competitions/competition-1/standings";
 
 async function standingsApp() {
   const modules = createModules({
@@ -203,7 +203,7 @@ describe("competition standings OpenAPI contract", () => {
 
     const rankingsPath = "/organizations/{organizationId}/competitions/{competitionId}/rankings";
     const rankingsUrl =
-      "/api/v1/organizations/organization-1/competitions/competition-1/rankings?kind=scorer";
+      "/v1/organizations/organization-1/competitions/competition-1/rankings?kind=scorer";
 
     // Organizer sees all names and namesRestricted: "none".
     const orgRes = await app.request(rankingsUrl, { headers: serviceHeaders("actor-1") });
@@ -231,7 +231,7 @@ describe("competition standings OpenAPI contract", () => {
       role: "captain",
       createdAt: new Date("2026-08-01T00:00:00Z"),
     });
-    const grantStats = await app.request("/api/v1/authorization/grants", {
+    const grantStats = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders("actor-1"),
       body: JSON.stringify({
@@ -275,7 +275,7 @@ describe("competition standings OpenAPI contract", () => {
 
     // Explicitly denying competitions.participants.read hides all standings team names while
     // keeping every statistical row intact (ADR-0017 parity with team-management).
-    const denyParticipants = await app.request("/api/v1/authorization/grants", {
+    const denyParticipants = await app.request("/v1/authorization/grants", {
       method: "PUT",
       headers: serviceHeaders("actor-1"),
       body: JSON.stringify({
@@ -317,7 +317,7 @@ describe("competition standings OpenAPI contract", () => {
     expect(page2.rankings[0]?.nextCursor).toBeNull();
 
     const withoutKind = await app.request(
-      `/api/v1/organizations/organization-1/competitions/competition-1/rankings?cursor=${encodeURIComponent(cursor!)}`,
+      `/v1/organizations/organization-1/competitions/competition-1/rankings?cursor=${encodeURIComponent(cursor!)}`,
       { headers: serviceHeaders("actor-1") },
     );
     expect(withoutKind.status).toBe(400);

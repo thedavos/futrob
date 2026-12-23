@@ -46,16 +46,16 @@ const FAILING_JOBS = [
 /** First delivery plus `maxRetries` (3) in cloudflare.config.ts. */
 const FAILING_ATTEMPTS = 4;
 const EVERY_MINUTE_PATHS = [
-  "/api/v1/internal/scheduling/reschedule-expiry/run",
-  "/api/v1/internal/results/confirmation-expiry/run",
-  "/api/v1/internal/results/candidate-recalculation/run",
-  "/api/v1/internal/notifications/upcoming-matches/run",
-  "/api/v1/internal/notifications/email-dispatch/run",
-  "/api/v1/internal/teams/external-club-crests/run",
-  "/api/v1/internal/game-data/sync-jobs/enqueue-due",
-  "/api/v1/internal/game-data/sync-jobs/run-next",
+  "/v1/internal/scheduling/reschedule-expiry/run",
+  "/v1/internal/results/confirmation-expiry/run",
+  "/v1/internal/results/candidate-recalculation/run",
+  "/v1/internal/notifications/upcoming-matches/run",
+  "/v1/internal/notifications/email-dispatch/run",
+  "/v1/internal/teams/external-club-crests/run",
+  "/v1/internal/game-data/sync-jobs/enqueue-due",
+  "/v1/internal/game-data/sync-jobs/run-next",
 ];
-const ACCOUNT_DELETION_PATH = "/api/v1/internal/identity/account-deletion/run";
+const ACCOUNT_DELETION_PATH = "/v1/internal/identity/account-deletion/run";
 const FATAL_LOG = /Calling require for|Illegal invocation|Uncaught|scheduled\.job\.failed/;
 
 /** Text, secret, trigger and queue settings the build recorded for the default Worker. */
@@ -139,7 +139,7 @@ const stub = createServer(async (request, response) => {
   if (url.pathname === ACCOUNT_DELETION_PATH) {
     return json(200, { deleted: 0, postponed: 0, revocationsFailed: 0 });
   }
-  if (url.pathname.startsWith("/api/v1/internal/")) return json(200, {});
+  if (url.pathname.startsWith("/v1/internal/")) return json(200, {});
   // BFF reads: the smoke only needs to see that the Worker reached the API.
   return json(503, { error: { code: "smoke.unavailable" } });
 });
@@ -148,7 +148,7 @@ await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
 const stubHost = `127.0.0.1:${stub.address().port}`;
 
 const textBindings = {
-  FUTROB_API_BASE_URL: `http://${stubHost}/api/v1`,
+  FUTROB_API_BASE_URL: `http://${stubHost}/v1`,
   FUTROB_AUTH_BASE_URL: `http://${stubHost}`,
   APP_BASE_URL: `http://${stubHost}`,
   INTERNAL_JOB_TIMEOUT_MS: "5000",
@@ -249,7 +249,7 @@ async function waitFor(label, check) {
 }
 
 const seen = (requestPath) => requests.filter((entry) => entry.path === requestPath);
-const okRun = `/api/v1/internal/game-data/sync-jobs/${OK_JOB.id}/run`;
+const okRun = `/v1/internal/game-data/sync-jobs/${OK_JOB.id}/run`;
 const workerOrigin = () => `http://127.0.0.1:${server.httpServer.address().port}`;
 async function runCron(cron) {
   const url = `${workerOrigin()}/cdn-cgi/local/scheduled?cron=${encodeURIComponent(cron)}`;
@@ -302,13 +302,13 @@ try {
 
   const bff = await fetch(`${origin}/api/v1/public/plans`);
   await bff.arrayBuffer();
-  await waitFor("BFF call to the product API", () => seen("/api/v1/public/plans").length > 0);
+  await waitFor("BFF call to the product API", () => seen("/v1/public/plans").length > 0);
   pass(`fetch: BFF /api/v1/public/plans reached the product API (answered ${bff.status})`);
 
   await runCron(EVERY_MINUTE);
   await waitFor("every-minute jobs", () => EVERY_MINUTE_PATHS.every((p) => seen(p).length > 0));
   const unauthorized = requests.filter(
-    (entry) => entry.path.startsWith("/api/v1/internal/") && entry.auth !== `Bearer ${JOB_SECRET}`,
+    (entry) => entry.path.startsWith("/v1/internal/") && entry.auth !== `Bearer ${JOB_SECRET}`,
   );
   if (unauthorized.length > 0) throw new Error("An internal job POST lacked the job secret");
   if (seen(ACCOUNT_DELETION_PATH).length > 0) {
@@ -326,7 +326,7 @@ try {
   pass("queue: published job consumed with its X-Request-ID");
 
   for (const job of FAILING_JOBS) {
-    const failingRun = `/api/v1/internal/game-data/sync-jobs/${job.id}/run`;
+    const failingRun = `/v1/internal/game-data/sync-jobs/${job.id}/run`;
     await waitFor(
       `${FAILING_ATTEMPTS} attempts of ${job.id}`,
       () => seen(failingRun).length >= FAILING_ATTEMPTS,

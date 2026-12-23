@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { z } from "zod";
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
-const API_PREFIX = "/api/v1";
+const API_PREFIX = "/v1";
 
 export type SpecOperation = {
   readonly method: (typeof HTTP_METHODS)[number];

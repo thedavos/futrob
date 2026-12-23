@@ -22,10 +22,10 @@ function getWire(port: number, path: string, headers: Record<string, string> = {
 }
 
 describe("apps/api http meta", () => {
-  it("GET /api/v1/meta/ping returns the ping contract", async () => {
+  it("GET /v1/meta/ping returns the ping contract", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/meta/ping");
+    const res = await app.request("/v1/meta/ping");
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, service: "futrob", apiVersion: "v1" });
@@ -34,7 +34,7 @@ describe("apps/api http meta", () => {
   it("responds to CORS preflight from the local web origin", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/game-data/clubs/search", {
+    const res = await app.request("/v1/game-data/clubs/search", {
       method: "OPTIONS",
       headers: {
         Origin: "http://localhost:3000",
@@ -60,11 +60,11 @@ describe("apps/api http meta", () => {
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("Missing server address");
 
-      const identity = await getWire(address.port, "/api/v1/public/plans");
-      const gzip = await getWire(address.port, "/api/v1/public/plans", {
+      const identity = await getWire(address.port, "/v1/public/plans");
+      const gzip = await getWire(address.port, "/v1/public/plans", {
         "Accept-Encoding": "gzip, deflate, br",
       });
-      const small = await getWire(address.port, "/api/v1/meta/ping", {
+      const small = await getWire(address.port, "/v1/meta/ping", {
         "Accept-Encoding": "gzip",
       });
 
@@ -84,19 +84,19 @@ describe("apps/api http meta", () => {
     }
   });
 
-  it("GET /api/v1/meta/health reports db skipped without DATABASE_URL", async () => {
+  it("GET /v1/meta/health reports db skipped without DATABASE_URL", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/meta/health");
+    const res = await app.request("/v1/meta/health");
 
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, db: "skipped" });
   });
 
-  it("GET /api/v1/openapi.json serves the contract document", async () => {
+  it("GET /v1/openapi.json serves the contract document", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/openapi.json");
+    const res = await app.request("/v1/openapi.json");
 
     expect(res.status).toBe(200);
     const doc = await parseResponse(openApiDocumentSchema, res);

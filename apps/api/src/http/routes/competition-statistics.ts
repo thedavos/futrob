@@ -279,7 +279,7 @@ export function registerCompetitionStatisticsRoutes(
 }
 
 /**
- * `/api/v1` publishes the scoring formula, which #359 did not change: the `points-gd-gf-v2`
+ * `/v1` publishes the scoring formula, which #359 did not change: the `points-gd-gf-v2`
  * storage layout (one table per stage and group) is read back as `points-gd-gf-v1`, the value
  * installed clients accept. Swiss keeps its own formula.
  */

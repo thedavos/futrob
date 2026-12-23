@@ -44,7 +44,7 @@ async function publishedFreeOrganization() {
   const { organizationId } = created;
   const competitionId = created.competition.competition.id;
   const request = (path: string, init: RequestInit = {}, actor = organizer) =>
-    app.request(`/api/v1/organizations/${organizationId}${path}`, {
+    app.request(`/v1/organizations/${organizationId}${path}`, {
       ...init,
       headers: serviceHeaders(actor),
     });
@@ -82,7 +82,7 @@ async function publishedFreeOrganization() {
   );
   if (!organization) throw new Error("organization fixture missing");
   const portal = () =>
-    app.request(`/api/v1/public/organizations/${organization.slug}/competitions/${competitionId}`);
+    app.request(`/v1/public/organizations/${organization.slug}/competitions/${competitionId}`);
   const createDraft = (name: string) =>
     request("/competitions", {
       method: "POST",
