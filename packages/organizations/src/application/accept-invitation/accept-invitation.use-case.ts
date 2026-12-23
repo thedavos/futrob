@@ -56,6 +56,7 @@ export class AcceptInvitationUseCase {
       readonly memberships: MembershipRepository;
       readonly invitations: InvitationRepository;
       readonly clock: ClockPort;
+      readonly verifiedEmail: (actorId: ActorId) => Promise<string | undefined>;
       readonly tokens: InvitationTokenPort;
       readonly transaction: TransactionPort;
     },
@@ -91,6 +92,8 @@ export class AcceptInvitationUseCase {
     const eligible = assessInvitationEligibility({
       invitation,
       actorId: input.actorId,
+      verifiedEmail:
+        invitation.email == null ? undefined : await this.deps.verifiedEmail(input.actorId),
       actorAlreadyRedeemed,
       now,
       requireCompetition: input.requireCompetition ?? false,

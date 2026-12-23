@@ -1,5 +1,5 @@
 import { CHECKOUT_VERSION } from "@futrob/billing";
-import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
 import { asActorId } from "@futrob/shared-kernel";
 import { observeBillingMail, dispatchBillingMail, purgeOldEvidence } from "./communications.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
@@ -344,7 +344,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const sender = new InMemoryEmailSender();
     const dispatch = () =>
       dispatchBillingMail(isolated.pool, sender, (actor) =>
-        verifiedBillingContact(isolated.pool, actor),
+        verifiedActorEmail(isolated.pool, actor),
       );
     await dispatch();
     await dispatch();
@@ -413,7 +413,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     await dispatchBillingMail(isolated.pool, sender, async (actor) => {
       cancelAt = null;
       await refresh();
-      return verifiedBillingContact(isolated.pool, actor);
+      return verifiedActorEmail(isolated.pool, actor);
     });
     expect((await read()).order?.ending).toBe(false);
     expect(cancellations()).toHaveLength(0);
