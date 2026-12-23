@@ -17,7 +17,7 @@ export function renderEmail(input: {
   readonly intent: EmailIntent;
   readonly locale: EmailLocale;
   readonly recipientName: string;
-  /** Web origin, such as `https://futrob.app`. */
+  /** Web origin, such as `https://futrob.com`. */
   readonly webBaseUrl: string;
   /** Page that confirms the opt-out, linked from the body. */
   readonly unsubscribeUrl: string;

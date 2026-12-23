@@ -309,7 +309,7 @@ export const publicOrganizationFixture: GetPublicOrganizationResponse = {
       endsOn: "2026-07-15",
       coverPreset: null,
       coverImageUrl:
-        "https://futrob.app/media/public/organizations/liga-norte/competitions/cmp_copa/cover?v=1",
+        "https://futrob.com/media/public/organizations/liga-norte/competitions/cmp_copa/cover?v=1",
     },
   ],
 };
@@ -317,7 +317,7 @@ export const publicOrganizationFixture: GetPublicOrganizationResponse = {
 export const publicResultFixture: GetPublicResultResponse["result"] = {
   ref: "a".repeat(22),
   version: "0".repeat(64),
-  url: "https://futrob.app/liga-norte/cmp_apertura/results/aaaaaaaaaaaaaaaaaaaaaa",
+  url: "https://futrob.com/liga-norte/cmp_apertura/results/aaaaaaaaaaaaaaaaaaaaaa",
   competitionName: publicCompetitionFixture.name,
   stageKind: "playoffs",
   roundNumber: 2,

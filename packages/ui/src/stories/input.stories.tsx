@@ -96,7 +96,7 @@ export const States: Story = {
     <div {...applyProps(undefined, undefined, styles.stack)}>
       <Field name="email">
         <FieldLabel>Correo</FieldLabel>
-        <Input defaultValue="capitan@futrob.app" type="email" />
+        <Input defaultValue="capitan@futrob.com" type="email" />
         <FieldDescription>Usaremos este correo para notificaciones.</FieldDescription>
       </Field>
       <Field name="disabled">

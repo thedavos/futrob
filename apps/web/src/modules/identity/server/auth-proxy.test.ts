@@ -34,13 +34,13 @@ describe("auth proxy", () => {
   });
 
   it("strips spoofable proxy headers and forwards Cloudflare's client IP to auth", () => {
-    const incoming = new URL("https://futrob.app/api/auth/sign-in/email");
+    const incoming = new URL("https://futrob.com/api/auth/sign-in/email");
     const request = new Request(incoming, {
       method: "POST",
       headers: {
         cookie: "better-auth.session_token=abc",
         authorization: "Bearer tok",
-        host: "futrob.app",
+        host: "futrob.com",
         connection: "keep-alive",
         "cf-connecting-ip": "1.2.3.4",
         "x-forwarded-for": "6.6.6.6",
@@ -60,12 +60,12 @@ describe("auth proxy", () => {
     expect(headers.get("x-real-ip")).toBeNull();
     expect(headers.get("x-futrob-client-ip")).toBe("1.2.3.4");
     expect(headers.get("x-futrob-proxy-secret")).toBeNull();
-    expect(headers.get("x-forwarded-host")).toBe("futrob.app");
+    expect(headers.get("x-forwarded-host")).toBe("futrob.com");
     expect(headers.get("x-forwarded-proto")).toBe("https");
   });
 
   it("does not forward a client-supplied IP when Cloudflare omitted the client IP", () => {
-    const incoming = new URL("https://futrob.app/api/auth/sign-in/email");
+    const incoming = new URL("https://futrob.com/api/auth/sign-in/email");
     const headers = buildAuthProxyHeaders(
       new Request(incoming, {
         headers: {
@@ -170,7 +170,7 @@ describe("auth proxy", () => {
     });
 
     await proxyAuthRequest(
-      new Request("https://futrob.app/api/auth/sign-in/email?next=1", {
+      new Request("https://futrob.com/api/auth/sign-in/email?next=1", {
         method: "POST",
         headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4" },
         body: JSON.stringify({ email: "a@b.co" }),

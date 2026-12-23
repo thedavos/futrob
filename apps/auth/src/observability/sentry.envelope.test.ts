@@ -57,7 +57,7 @@ describe("Sentry v11 transaction envelopes", () => {
       {
         name: `GET ${invitePath}`,
         op: "http.server",
-        attributes: { "url.full": `https://app.futrob.app${invitePath}` },
+        attributes: { "url.full": `https://app.futrob.com${invitePath}` },
       },
       () => undefined,
     );

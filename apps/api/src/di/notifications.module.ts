@@ -102,7 +102,7 @@ export interface EmailSettings {
    * `null` means no provider is configured, so nothing is sent or settled.
    */
   readonly sender: EmailSenderPort | "memory" | null;
-  /** Web origin of calls to action and the unsubscribe page, such as `https://futrob.app`. */
+  /** Web origin of calls to action and the unsubscribe page, such as `https://futrob.com`. */
   readonly webBaseUrl: string;
 }
 

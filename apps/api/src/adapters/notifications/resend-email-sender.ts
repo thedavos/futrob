@@ -23,7 +23,7 @@ export class ResendEmailSender implements EmailSenderPort {
     private readonly deps: {
       readonly fetcher: typeof fetch;
       readonly apiKey: string;
-      /** `Futrob <avisos@futrob.app>`: an address on the verified sending domain. */
+      /** `Futrob <avisos@futrob.com>`: an address on the verified sending domain. */
       readonly from: string;
       readonly timeoutMs: number;
     },

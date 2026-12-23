@@ -2,6 +2,7 @@
 
 - Estado: Propuesta
 - Fecha: 2026-11-10
+- Actualizada: 2026-12-22 (dominio migrado de `futrob.app` a `futrob.com`)
 - Relacionado: [ADR-0008](/docs/adr/0008-mvp-notification-channels.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0015](/docs/adr/0015-better-auth-standalone-worker.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md) · [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
 
@@ -18,7 +19,7 @@ Restricciones verificables:
 
 - Dos runtimes envían: `apps/api` (Node en Railway, avisos de producto) y `apps/auth`
   (Worker, verificación y restablecimiento). Un binding exclusivo de Workers no sirve a la API.
-- Dominio `futrob.app` con SPF, DKIM y DMARC.
+- Dominio `futrob.com` con SPF, DKIM y DMARC.
 - Rebotes y quejas por webhook, y supresión de destinatarios.
 - Plan Free solo web; Pro y Liga web + email
   ([ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md), `notificationChannels`).
@@ -107,9 +108,9 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
 
 Configuración humana antes de enviar en producción:
 
-1. Crear la cuenta de Resend, verificar `futrob.app` y publicar sus registros SPF y DKIM, más
+1. Crear la cuenta de Resend, verificar `futrob.com` y publicar sus registros SPF y DKIM, más
    una política DMARC (`p=none` al inicio, luego `quarantine`).
-2. Definir en Railway `RESEND_API_KEY`, `EMAIL_FROM` (p. ej. `Futrob <avisos@futrob.app>`) y
+2. Definir en Railway `RESEND_API_KEY`, `EMAIL_FROM` (p. ej. `Futrob <avisos@futrob.com>`) y
    `WEB_BASE_URL`. Nunca en el repositorio.
 3. Webhook de rebotes y quejas de Resend hacia la API, y supresión local: no implementado.
 4. En el servidor de auth: `AUTH_EMAIL_DELIVERY=resend`, `EMAIL_FROM` y el secreto

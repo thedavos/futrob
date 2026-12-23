@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseOrganizationSlug, RESERVED_ORGANIZATION_SLUGS } from "@futrob/organizations";
 import { buildRobotsTxt, buildSitemapXml, PRIVATE_PATH_SEGMENTS } from "./crawl-policy.ts";
 
-const ORIGIN = "https://futrob.app";
+const ORIGIN = "https://futrob.com";
 
 /** Google's robots.txt matching for the rules we emit: `$` anchors, otherwise prefix. */
 function isDisallowed(robots: string, path: string): boolean {
@@ -70,9 +70,9 @@ describe("sitemap.xml", () => {
 
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual([
-      "https://futrob.app/",
-      "https://futrob.app/pricing",
-      "https://futrob.app/liga-norte/copa-1",
+      "https://futrob.com/",
+      "https://futrob.com/pricing",
+      "https://futrob.com/liga-norte/copa-1",
     ]);
     expect(xml).toContain("<lastmod>2026-11-08T20:00:00.000Z</lastmod>");
   });
@@ -82,7 +82,7 @@ describe("sitemap.xml", () => {
       { path: "/liga/copa?a=1&b=<2>", lastmod: "2026-11-08T20:00:00.000Z" },
     ]);
 
-    expect(xml).toContain("<loc>https://futrob.app/liga/copa?a=1&amp;b=&lt;2&gt;</loc>");
+    expect(xml).toContain("<loc>https://futrob.com/liga/copa?a=1&amp;b=&lt;2&gt;</loc>");
   });
 
   it("is a valid empty-competitions sitemap when nothing is published", () => {

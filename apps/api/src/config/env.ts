@@ -33,7 +33,7 @@ export interface ApiEnv {
   readonly initialSuperuserActorId: string | undefined;
   /** Resend API key (ADR-0031); without it email stays in memory or pending. */
   readonly resendApiKey: string | undefined;
-  /** Sender on the verified domain, such as `Futrob <avisos@futrob.app>`. */
+  /** Sender on the verified domain, such as `Futrob <avisos@futrob.com>`. */
   readonly emailFrom: string | undefined;
   /** Web origin of email links. */
   readonly webBaseUrl: string;

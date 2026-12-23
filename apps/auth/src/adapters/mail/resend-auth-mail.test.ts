@@ -6,7 +6,7 @@ describe("ResendAuthMail", () => {
     const requests: Array<{ url: string; init: RequestInit }> = [];
     const mail = new ResendAuthMail({
       apiKey: "re_synthetic",
-      from: "Futrob <cuenta@futrob.app>",
+      from: "Futrob <cuenta@futrob.com>",
       fetcher: async (url, init) => {
         requests.push({ url: String(url), init: init! });
         return Response.json({ id: "email-1" });
@@ -16,14 +16,14 @@ describe("ResendAuthMail", () => {
     await mail.sendPasswordReset({
       to: "ana@example.test",
       name: "Ana <b>",
-      url: "https://futrob.app/api/auth/reset-password/tok?callbackURL=%2Freset-password",
+      url: "https://futrob.com/api/auth/reset-password/tok?callbackURL=%2Freset-password",
     });
 
     expect(requests).toHaveLength(1);
     expect(requests[0]!.url).toBe(RESEND_EMAILS_URL);
     const body = JSON.parse(String(requests[0]!.init.body)) as Record<string, unknown>;
     expect(body).toMatchObject({
-      from: "Futrob <cuenta@futrob.app>",
+      from: "Futrob <cuenta@futrob.com>",
       to: ["ana@example.test"],
       subject: "Restablece tu contraseña de Futrob",
     });
@@ -35,7 +35,7 @@ describe("ResendAuthMail", () => {
     const bodies: Array<Record<string, unknown>> = [];
     const mail = new ResendAuthMail({
       apiKey: "re_synthetic",
-      from: "Futrob <cuenta@futrob.app>",
+      from: "Futrob <cuenta@futrob.com>",
       fetcher: async (_url, init) => {
         bodies.push(JSON.parse(String(init!.body)) as Record<string, unknown>);
         return Response.json({ id: "email-2" });
@@ -45,7 +45,7 @@ describe("ResendAuthMail", () => {
     await mail.sendEmailVerification({
       to: "ana@example.test",
       name: "Ana",
-      url: "https://futrob.app/api/auth/verify-email?token=tok&callbackURL=%2Fverify-email",
+      url: "https://futrob.com/api/auth/verify-email?token=tok&callbackURL=%2Fverify-email",
     });
 
     expect(bodies[0]).toMatchObject({
@@ -58,13 +58,13 @@ describe("ResendAuthMail", () => {
   it("fails without the recipient or the link in the error", async () => {
     const mail = new ResendAuthMail({
       apiKey: "re_synthetic",
-      from: "Futrob <cuenta@futrob.app>",
+      from: "Futrob <cuenta@futrob.com>",
       fetcher: async () => new Response(null, { status: 422 }),
     });
     const sending = mail.sendPasswordReset({
       to: "ana@example.test",
       name: "Ana",
-      url: "https://futrob.app/secret-token",
+      url: "https://futrob.com/secret-token",
     });
     await expect(sending).rejects.toThrow("HTTP 422");
     await expect(sending).rejects.not.toThrow(/ana@example|secret-token/);

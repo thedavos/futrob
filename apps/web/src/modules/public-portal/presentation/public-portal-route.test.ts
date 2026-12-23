@@ -41,7 +41,7 @@ const portalServer = vi.hoisted(() => ({
 }));
 
 vi.mock("@/shared/infrastructure/seo/site-origin.ts", () => ({
-  getSiteOrigin: () => "https://futrob.app",
+  getSiteOrigin: () => "https://futrob.com",
 }));
 
 vi.mock("@/modules/public-portal/server/public-portal.functions.ts", () => portalServer);
@@ -301,7 +301,7 @@ describe("team and organization page loaders", () => {
     await ready.router.load();
     expect(ready.match()?.loaderData).toEqual({
       ...publicOrganizationFixture,
-      origin: "https://futrob.app",
+      origin: "https://futrob.com",
     });
 
     portalServer.getPublicPortalOrganization.mockResolvedValue({ status: "not_found" });

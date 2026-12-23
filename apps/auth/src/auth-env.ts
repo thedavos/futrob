@@ -28,7 +28,7 @@ export interface AuthProcessEnv {
   readonly AUTH_EMAIL_DELIVERY?: string;
   /** Resend API key; required with `AUTH_EMAIL_DELIVERY=resend`. A secret. */
   readonly RESEND_API_KEY?: string;
-  /** Sender on the verified domain, such as `Futrob <cuenta@futrob.app>`. */
+  /** Sender on the verified domain, such as `Futrob <cuenta@futrob.com>`. */
   readonly EMAIL_FROM?: string;
 }
 
