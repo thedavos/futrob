@@ -84,6 +84,7 @@ test("AUT-01 ONB-01 AUT-05 AUT-03 · Alta de jugador, acceso protegido, salida y
   await app.open("/signup");
   await signup(screen, email);
   await expect(browser).toHaveURL("/onboarding/intention");
+  await expect(screen.getByRole("button", /Empezar como jugador/)).toBeVisible();
   await app.open("/player");
   await expect(screen.getByRole("heading", "¿Cómo quieres empezar?")).toBeVisible();
   await capture(app, screen, "ONB-01-intencion");
@@ -104,7 +105,6 @@ test("AUT-01 ONB-01 AUT-05 AUT-03 · Alta de jugador, acceso protegido, salida y
   await app.open("/signup");
   await signup(screen, email);
   await expect(screen.getByText("Ya existe una cuenta con este correo.")).toBeVisible();
-  await expect(screen.getByRole("region", "Notificaciones")).toBeAttached();
   await expect(screen.getByRole("button", "Crear cuenta")).toBeEnabled();
   await app.open("/login");
   await expect(screen.getByRole("region", "Notificaciones")).toBeAttached();

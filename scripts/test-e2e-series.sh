@@ -74,7 +74,8 @@ if [[ "${1:-}" == "--onboarding" ]]; then
 fi
 export FUTROB_E2E_EVIDENCE="$skill/evidence/$(cat "$run/run-id")/$suite"
 echo "Evidence: $FUTROB_E2E_EVIDENCE"
-e2e run "$@"
+# A single local Worker serves both the public and authenticated journeys.
+e2e run --workers 1 "$@"
 
 # Keep HTTP/Postgres proofs distinct from the browser test count.
 if [[ "${FUTROB_E2E_INTEGRATIONS:-0}" == "1" ]]; then
