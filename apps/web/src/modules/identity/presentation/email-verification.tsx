@@ -1,14 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import type { ResolvePostAuthDestinationResponse } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import { Alert, AlertDescription, AlertTitle, applyStyles, Button } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
 import { ActionNotice } from "@/shared/presentation/action-notice.tsx";
 import { authClient } from "@/modules/identity/auth-client.ts";
+import {
+  toPostAuthRouteTarget,
+  type PostAuthRouteTarget,
+} from "@/modules/identity/presentation/navigate-after-auth.ts";
+import { organizationsBrowserClient } from "@/modules/organizations/presentation/organizations-browser-client.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 
 /** Where every account verification link lands (see apps/auth `EMAIL_VERIFICATION_CALLBACK`). */
 export const EMAIL_VERIFICATION_PATH = "/verify-email";
@@ -114,13 +122,48 @@ export function VerificationBanner({ verification }: { readonly verification: Ve
   );
 }
 
-function ContinueLink({ label }: { label: string }) {
+type ContinueTarget = PostAuthRouteTarget | { readonly to: "/login" };
+
+function ContinueLink({ label, target }: Readonly<{ label: string; target: ContinueTarget }>) {
   const link = applyStyles(styles.link);
+  if (target.to === "/orgs/$orgId") {
+    return (
+      <Link className={link.className} params={target.params} style={link.style} to={target.to}>
+        {label}
+      </Link>
+    );
+  }
   return (
-    <Link className={link.className} style={link.style} to="/player">
+    <Link className={link.className} style={link.style} to={target.to}>
       {label}
     </Link>
   );
+}
+
+function PostVerificationAction({
+  label,
+  sessionPending,
+  signedIn,
+  destinationQuery,
+}: Readonly<{
+  label: string;
+  sessionPending: boolean;
+  signedIn: boolean;
+  destinationQuery: {
+    readonly isPending: boolean;
+    readonly data: ResolvePostAuthDestinationResponse | undefined;
+  };
+}>) {
+  const { t } = useI18n();
+  if (sessionPending || (signedIn && destinationQuery.isPending)) {
+    return <p role="status">{t("auth.session.checking")}</p>;
+  }
+  const target: ContinueTarget = !signedIn
+    ? { to: "/login" }
+    : destinationQuery.data
+      ? toPostAuthRouteTarget(destinationQuery.data.destination)
+      : { to: "/onboarding" };
+  return <ContinueLink label={label} target={target} />;
 }
 
 /**
@@ -131,8 +174,15 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
   const { t } = useI18n();
   const session = authClient.useSession();
   const user = session.data?.user;
+  const isVerifiedOutcome = error === undefined || Boolean(user?.emailVerified);
   const { state, resend } = useResendVerification(user?.email, async () => {
     await session.refetch();
+  });
+  const destinationQuery = useQuery({
+    queryKey: queryKeys.organizations.postAuthDestination(user?.id ?? user?.email),
+    queryFn: () => organizationsBrowserClient.resolvePostAuthDestination(),
+    enabled: !session.isPending && user != null && isVerifiedOutcome,
+    retry: false,
   });
 
   if (error === undefined) {
@@ -142,7 +192,12 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
           <AlertTitle>{t("emailVerification.landing.verifiedTitle")}</AlertTitle>
           <AlertDescription>{t("emailVerification.landing.verifiedBody")}</AlertDescription>
         </Alert>
-        <ContinueLink label={t("emailVerification.landing.continue")} />
+        <PostVerificationAction
+          destinationQuery={destinationQuery}
+          label={t("emailVerification.landing.continue")}
+          sessionPending={session.isPending}
+          signedIn={user != null}
+        />
       </div>
     );
   }
@@ -158,7 +213,12 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
           <AlertTitle>{t("emailVerification.landing.alreadyTitle")}</AlertTitle>
           <AlertDescription>{t("emailVerification.landing.alreadyBody")}</AlertDescription>
         </Alert>
-        <ContinueLink label={t("emailVerification.landing.continue")} />
+        <PostVerificationAction
+          destinationQuery={destinationQuery}
+          label={t("emailVerification.landing.continue")}
+          sessionPending={false}
+          signedIn
+        />
       </div>
     );
   }
@@ -172,12 +232,7 @@ export function VerifyEmailResult({ error }: Readonly<{ error: string | undefine
         <AlertDescription>{t("emailVerification.landing.deadBody")}</AlertDescription>
       </Alert>
       {user == null ? (
-        <Link
-          className={link.className}
-          search={{ redirectTo: "/player" }}
-          style={link.style}
-          to="/login"
-        >
+        <Link className={link.className} style={link.style} to="/login">
           {t("emailVerification.landing.signIn")}
         </Link>
       ) : (
