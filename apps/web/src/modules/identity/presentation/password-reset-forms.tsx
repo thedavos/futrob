@@ -18,7 +18,7 @@ import {
   readFormString,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import { EnvelopeSimpleIcon, EyeIcon, EyeSlashIcon, LockIcon } from "@phosphor-icons/react";
 import { authClient } from "@/modules/identity/auth-client.ts";
 import { useAuthResume } from "@/modules/identity/presentation/auth-resume.tsx";
@@ -104,6 +104,7 @@ export function ForgotPasswordForm() {
   const { t } = useI18n();
   const [state, setState] = useState<AuthFormState>({ status: "idle" });
   const validation = useFormValidation<"email">();
+  const hydrated = useHydrated();
   const isSubmitting = state.status === "submitting";
   const form = applyStyles(styles.form);
   const submit = applyStyles(styles.submit);
@@ -146,6 +147,7 @@ export function ForgotPasswordForm() {
       aria-busy={isSubmitting}
       className={form.className}
       errors={validation.formErrors}
+      method="post"
       onFormSubmit={handleSubmit}
       style={form.style}
     >
@@ -181,7 +183,7 @@ export function ForgotPasswordForm() {
       <div {...applyStyles(styles.actions)}>
         <Button
           className={submit.className}
-          disabled={isSubmitting}
+          disabled={!hydrated || isSubmitting}
           style={submit.style}
           type="submit"
         >
@@ -232,6 +234,7 @@ export function ResetPasswordForm({
   );
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const validation = useFormValidation<"password" | "confirmPassword">();
+  const hydrated = useHydrated();
   const isSubmitting = state.status === "submitting";
   const form = applyStyles(styles.form);
   const toggle = applyStyles(styles.toggle);
@@ -298,6 +301,7 @@ export function ResetPasswordForm({
       aria-busy={isSubmitting}
       className={form.className}
       errors={validation.formErrors}
+      method="post"
       onFormSubmit={handleSubmit}
       style={form.style}
     >
@@ -355,7 +359,7 @@ export function ResetPasswordForm({
       <div {...applyStyles(styles.actions)}>
         <Button
           className={submit.className}
-          disabled={isSubmitting}
+          disabled={!hydrated || isSubmitting}
           style={submit.style}
           type="submit"
         >
