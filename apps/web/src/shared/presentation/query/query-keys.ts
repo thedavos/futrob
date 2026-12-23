@@ -99,6 +99,10 @@ export const queryKeys = {
     ) => [...queryKeys.organizations.audit(organizationId, query), actorId] as const,
     all: ["organizations"] as const,
     mine: () => [...queryKeys.organizations.all, "mine"] as const,
+    postAuthDestination: (userKey?: string) =>
+      userKey
+        ? ([...queryKeys.organizations.all, "post-auth-destination", userKey] as const)
+        : ([...queryKeys.organizations.all, "post-auth-destination"] as const),
     members: (organizationId: string) =>
       [...queryKeys.organizations.all, "members", organizationId] as const,
     /** Prefix for every status of one organization's invitations. */
