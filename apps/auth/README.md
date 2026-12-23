@@ -126,8 +126,9 @@ despliegues hasta completar los pasos 1 a 3:
    | API      | `WEB_BASE_URL`                | `https://futrob.com`                         |
    | API      | `EMAIL_FROM`                  | `Futrob <avisos@futrob.com>`                 |
 
-   Si `BETTER_AUTH_TRUSTED_ORIGINS` no incluye el origen web, el inicio de sesión responde
-   `403 INVALID_ORIGIN`. Sin `WEB_BASE_URL`, los enlaces de correo apuntan a `localhost`.
+   El inicio de sesión responde `403 INVALID_ORIGIN` si el origen de la petición no coincide
+   con el de `BETTER_AUTH_URL` ni figura en `BETTER_AUTH_TRUSTED_ORIGINS`. Sin `WEB_BASE_URL`,
+   los enlaces de correo apuntan a `localhost`.
 
 2. Verifica `futrob.com` como dominio de envío en Resend.
 3. Asocia `api.futrob.com` y `auth.futrob.com` a sus servicios y comprueba que
