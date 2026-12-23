@@ -23,6 +23,7 @@ function cloudflareSentryOptions<
     readonly NODE_ENV?: string;
     readonly SENTRY_DSN?: string;
     readonly SENTRY_ENVIRONMENT?: string;
+    readonly SENTRY_RELEASE?: string;
     readonly CF_VERSION_METADATA?: { readonly id?: string };
   },
 >(env: Env): Sentry.CloudflareOptions {
@@ -31,7 +32,7 @@ function cloudflareSentryOptions<
     nodeEnv: env.NODE_ENV,
     environment: env.SENTRY_ENVIRONMENT ?? process.env.SENTRY_ENVIRONMENT,
     service: "web",
-    release: env.CF_VERSION_METADATA?.id,
+    release: env.SENTRY_RELEASE?.trim() || env.CF_VERSION_METADATA?.id,
   });
   // `withSentry` still merges `env.SENTRY_DSN` when this callback returns
   // undefined, so development must return `enabled: false` explicitly.
@@ -70,6 +71,7 @@ export function withWorkerSentry<
     readonly NODE_ENV?: string;
     readonly SENTRY_DSN?: string;
     readonly SENTRY_ENVIRONMENT?: string;
+    readonly SENTRY_RELEASE?: string;
     readonly CF_VERSION_METADATA?: { readonly id?: string };
   },
   T,

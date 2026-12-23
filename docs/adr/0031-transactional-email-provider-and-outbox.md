@@ -58,7 +58,7 @@ orientativos y deben confirmarse al contratar; no se hicieron pruebas de entrega
    `FOR UPDATE SKIP LOCKED` y un lease, envía con `Idempotency-Key = email-delivery/<id>` y
    cierra cada intento como `sent`, `skipped`, `failed` o reintento con backoff
    (1, 5, 15, 60, 240 y 720 minutos; luego `failed`). El Cron por minuto del Worker web llama a
-   `POST /api/v1/internal/notifications/email-dispatch/run`. Una caída del proveedor solo
+   `POST /v1/internal/notifications/email-dispatch/run`. Una caída del proveedor solo
    retrasa el email; la oficialización y la reprogramación ya se confirmaron.
    Antes del primer envío el outbox fija la petición renderizada (columna `message`,
    [migración 0067](/apps/api/migrations/0067_email_outbox_pinned_message.sql)) y cada
