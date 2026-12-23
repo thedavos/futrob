@@ -60,6 +60,30 @@ describe("image storage", () => {
     expect((await readMedia(bucket, "competition-covers/org-1/missing.png")).status).toBe(404);
   });
 
+  it.each([
+    "competition-covers/../organization-logos/org-1/crest-1.png",
+    "competition-covers/org-1/../org-2/ck-1.png",
+    "competition-covers/org-1/sub/ck-1.png",
+    "competition-covers/org-1/ck-1.svg",
+    "competition-covers/org-1/ck-1.png.html",
+    "competition-covers/org-1/ck-1",
+    "competition-covers/org-1/ck%2F1.png",
+    "private/org-1/ck-1.png",
+    "competition-covers//ck-1.png",
+    "/competition-covers/org-1/ck-1.png",
+  ])("answers 404 for %j without reaching the bucket", async (key) => {
+    let reads = 0;
+    const bucket: MediaBucket = {
+      put: async () => null,
+      get: async () => {
+        reads += 1;
+        return { body: new Response("secret").body! };
+      },
+    };
+    expect((await readMedia(bucket, key)).status).toBe(404);
+    expect(reads).toBe(0);
+  });
+
   it("stores a logo under the organization-logos prefix and never touches covers", async () => {
     const bucket = new MemoryBucket();
 

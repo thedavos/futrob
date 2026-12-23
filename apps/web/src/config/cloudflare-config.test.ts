@@ -19,13 +19,58 @@ describe("Worker bindings", () => {
     expect(env).toMatchObject({
       APP_BASE_URL: { value: "https://futrob.com" },
       NODE_ENV: { value: "production" },
+      SENTRY_ENVIRONMENT: { value: "production" },
       FUTROB_API_BASE_URL: { value: "https://api.futrob.com/api/v1" },
       FUTROB_AUTH_BASE_URL: { value: "https://auth.futrob.com" },
+      INTERNAL_JOB_TIMEOUT_MS: { value: "30000" },
       AUTH_PROXY_SECRET: { type: "secret" },
       BFF_SERVICE_SECRET: { type: "secret" },
       INTERNAL_JOB_SECRET: { type: "secret" },
       CF_VERSION_METADATA: { type: "version-metadata" },
     });
     expect(env).not.toHaveProperty("ENVIRONMENT");
+  });
+
+  it("deploys staging as its own Worker against staging origins", () => {
+    const { name, observability, env } = config({ mode: "staging", isPreview: false }).worker;
+
+    expect(name).toBe("futrob-web-staging");
+    expect(observability).toEqual({ enabled: true });
+    expect(env).toMatchObject({
+      APP_BASE_URL: { value: "https://staging.futrob.com" },
+      NODE_ENV: { value: "production" },
+      SENTRY_ENVIRONMENT: { value: "staging" },
+      FUTROB_API_BASE_URL: { value: "https://api.staging.futrob.com/api/v1" },
+      FUTROB_AUTH_BASE_URL: { value: "https://auth.staging.futrob.com" },
+      INTERNAL_JOB_TIMEOUT_MS: { value: "30000" },
+      AUTH_PROXY_SECRET: { type: "secret" },
+      BFF_SERVICE_SECRET: { type: "secret" },
+      INTERNAL_JOB_SECRET: { type: "secret" },
+    });
+  });
+
+  it("shares no Worker, bucket, Queue or DLQ between production and staging", () => {
+    const resources = (mode: string) => {
+      const { name, env, triggers } = config({ mode, isPreview: false }).worker;
+      const consumers = triggers.flatMap((trigger) =>
+        trigger.type === "queue" ? [trigger.name, trigger.deadLetterQueue] : [],
+      );
+      // The Worker consumes the same queue it publishes to.
+      expect(consumers).toContain(env.JOB_QUEUE.name);
+      return [name, env.MEDIA_BUCKET.name, ...consumers];
+    };
+
+    expect(resources("production")).toEqual([
+      "futrob-web",
+      "futrob-media",
+      "futrob-job-queue",
+      "futrob-job-dlq",
+    ]);
+    expect(resources("staging")).toEqual([
+      "futrob-web-staging",
+      "futrob-media-staging",
+      "futrob-job-queue-staging",
+      "futrob-job-dlq-staging",
+    ]);
   });
 });

@@ -102,8 +102,27 @@ export function storeOrganizationLogo(input: {
   });
 }
 
-/** Streams a stored image. Keys never change content, so the response is cached forever. */
+const SAFE_SEGMENT = SAFE_NAME.source.slice(1, -1);
+const STORED_EXTENSIONS = Object.values(IMAGE_FORMATS)
+  .map((format) => format.ext)
+  .join("|");
+
+/** Exactly the keys `storeImage` writes: `{prefix}/{organizationId}/{name}.{ext}`. */
+const STORED_KEY = new RegExp(
+  `^(?:competition-covers|organization-logos)/${SAFE_SEGMENT}/${SAFE_SEGMENT}\\.(?:${STORED_EXTENSIONS})$`,
+);
+
+export function isStoredMediaKey(key: string): boolean {
+  return STORED_KEY.test(key);
+}
+
+/**
+ * Streams a stored image. Keys never change content, so the response is cached forever. A key
+ * the writer could not have produced (traversal, other prefix or extension) is not found
+ * without reaching R2.
+ */
 export async function readMedia(bucket: MediaBucket, key: string): Promise<Response> {
+  if (!isStoredMediaKey(key)) return new Response(null, { status: 404 });
   const object = await bucket.get(key);
   if (!object) return new Response(null, { status: 404 });
   return new Response(object.body, {

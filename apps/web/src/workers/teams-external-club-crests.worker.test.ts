@@ -21,7 +21,11 @@ describe("Cron external club crest checks", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/teams/external-club-crests/run",
-        init: { method: "POST", headers: { Authorization: "Bearer crest-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer crest-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });

@@ -1,0 +1,44 @@
+name: Job DLQ Backlog
+
+# Alerts when a provider sync job reached a dead letter queue (backlog > 0). Nothing consumes the
+# DLQs, so a message stays there for inspection and manual redrive until its retention ends:
+# docs/operations/job-queue-dlq.md. A failed run is the alert (GitHub notifies on failed
+# scheduled runs); it keeps failing until the backlog is drained.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: job-dlq-backlog
+  cancel-in-progress: false
+
+jobs:
+  backlog:
+    name: ${{ matrix.queue }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Production must be measured: missing credentials, queue or metric fail the run.
+          - queue: futrob-job-dlq
+            required: "true"
+          # Staging is skipped with a warning until it is provisioned; set to "true" afterwards.
+          - queue: futrob-job-dlq-staging
+            required: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Read backlog from Cloudflare Queues
+        env:
+          # API token with Account › Queues › Read.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_QUEUES_READ_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QUEUE_NAME: ${{ matrix.queue }}
+          QUEUE_REQUIRED: ${{ matrix.required }}
+        run: .github/scripts/check-dlq-backlog.sh

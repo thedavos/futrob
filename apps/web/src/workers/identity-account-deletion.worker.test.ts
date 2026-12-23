@@ -15,7 +15,11 @@ describe("Cron account deletion wake-up", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/identity/account-deletion/run",
-        init: { method: "POST", headers: { Authorization: "Bearer job-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer job-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });

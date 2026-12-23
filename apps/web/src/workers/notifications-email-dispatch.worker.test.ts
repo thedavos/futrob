@@ -15,7 +15,11 @@ describe("Cron email dispatch wake-up", () => {
     expect(sent).toEqual([
       {
         url: "https://api.futrob.test/api/v1/internal/notifications/email-dispatch/run",
-        init: { method: "POST", headers: { Authorization: "Bearer email-dispatch-secret" } },
+        init: {
+          method: "POST",
+          headers: { Authorization: "Bearer email-dispatch-secret" },
+          signal: expect.any(AbortSignal),
+        },
       },
     ]);
   });
