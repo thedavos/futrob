@@ -7,6 +7,9 @@
   [ADR-0024](/docs/adr/0024-anonymous-public-portal-reads.md) ·
   [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [emparejamiento contra la búsqueda de referencia](/packages/scheduling/src/domain/policies/pair-swiss-round.test.ts) ·
+  [reconciliación](/packages/scheduling/src/domain/policies/reconcile-swiss-rounds.test.ts) ·
+  [concurrencia en Postgres](/apps/api/src/di/swiss-format.postgres.integration.test.ts)
 
 Base de la aceptación: el dueño del producto decidió construir el formato, lo incluyó en Pro y
 Liga y delegó estas decisiones de ejecución en el encargo de implementación.

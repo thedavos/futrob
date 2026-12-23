@@ -13,6 +13,7 @@
   [ADR-0034](/docs/adr/0034-bff-rate-limits-in-api.md) (los rate limits del BFF se cuentan
   en el API; web deja Hyperdrive). El punto 4 ya no rige para ningún servicio.
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [auth y actores en Postgres](/apps/auth/src/adapters/auth/auth-postgres.integration.test.ts)
 
 ## Contexto
 

@@ -4,6 +4,8 @@
 - Fecha: 2026-07-17
 - Actualizada: 2026-09-29
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [alcances y tenants](/apps/api/src/adapters/authorization/contextual-authorization.adapter.test.ts) ·
+  [aislamiento de estadísticas](/apps/api/src/adapters/statistics/statistics-tenant-isolation.contract.test.ts)
 
 ## Contexto
 

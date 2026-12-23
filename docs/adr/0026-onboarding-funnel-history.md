@@ -2,8 +2,11 @@
 
 - Estado: Propuesta
 - Fecha: 2026-11-02
+- Actualizada: 2026-12-23 (trigger de inmutabilidad)
 - Relacionado: [ADR-0010](/docs/adr/0010-bounded-context-packages.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [transiciones registradas](/apps/api/src/adapters/identity/actor-onboarding.repositories.test.ts) ·
+  [trigger de inmutabilidad](/apps/api/src/adapters/persistence/immutable-rows.migration.integration.test.ts)
 
 ## Contexto
 
@@ -27,6 +30,9 @@ invitación ni datos de juego.
 - `step-entered` se registra solo cuando camino o paso cambian respecto del estado
   guardado. Repetir o reintentar el mismo paso no añade filas ni actualiza `updated_at`.
 - `completed` se registra una vez, en la transición a completado.
+- Un trigger rechaza cualquier `UPDATE` del historial
+  ([migración 0086](/apps/api/migrations/0086_immutable_observations_and_onboarding_events.sql)).
+  `DELETE` sigue permitido mientras la retención esté pendiente.
 - La entrada al onboarding (`intention` sin camino) se registra al abrirlo: el loader web
   (`getOnboardingBootstrap`) y la carga del flujo mobile la escriben, así que quien abandona
   en la primera pantalla también cuenta. Un fallo de esa escritura no bloquea el onboarding.

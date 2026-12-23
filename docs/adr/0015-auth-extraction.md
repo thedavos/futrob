@@ -7,6 +7,8 @@
 - Reemplazada parcialmente por: [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md),
   [ADR-0032](/docs/adr/0032-auth-node-runtime.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [proxy de auth](/apps/web/src/modules/identity/server/auth-proxy.test.ts) ·
+  [actor autenticado](/apps/web/src/modules/identity/server/authenticated-request-actor.test.ts)
 
 ## Vigencia tras ADR-0021
 

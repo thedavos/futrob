@@ -5,6 +5,8 @@
 - Actualizada: 2026-09-22
 - Reemplaza: [ADR-0010](/docs/adr/0010-bounded-context-packages.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: `futrob/bc-dependency-graph` ·
+  `futrob/no-cross-module-adapter-import`
 
 ## Contexto
 

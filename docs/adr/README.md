@@ -1,6 +1,6 @@
 # Registro de decisiones de arquitectura
 
-Actualizado: 2026-12-15.
+Actualizado: 2026-12-23.
 
 Este índice distingue la **vigencia de una decisión** del **estado de su implementación**.
 Aceptada no significa desplegada ni verificada de extremo a extremo. Las referencias
@@ -17,6 +17,10 @@ al código describen el checkout revisado, no certifican infraestructura de prod
   una sustitución parcial debe identificar qué parte sigue vigente.
 - Cada ADR distingue contexto, decisión, consecuencias, alternativas y evidencia o brechas.
   Los comandos operativos se mantienen en los README; el contrato visual, en `design.md`.
+- La cabecera de cada ADR vigente o propuesto lleva `- Verificación:` con los tests, reglas de
+  Oxlint o comandos de CI que fallan si se rompe la decisión, o `ninguna — motivo`. No afirma
+  cobertura completa. [Un test](/tools/adr/adr-verification.test.ts) comprueba que cada referencia
+  existe, que la regla está activa y nombra su ADR, y que CI ejecuta el comando.
 
 ## Decisiones
 
@@ -28,7 +32,7 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 | [ADR-0004: Aislamiento de producto por alcance de aplicación](/docs/adr/0004-multi-tenant-d1-scoping.md)                                            | Aceptada    | Scoping y resolución existentes; cobertura por flujo                                               |
 | [ADR-0005: Contrato HTTP privado, BFF y SDK](/docs/adr/0005-typed-private-api.md)                                                                   | Aceptada    | Zod genera OAS 3.1; CI `openapi:check` impide drift                                                |
 | [ADR-0006: Puerto genérico de game-data (EA como adapter)](/docs/adr/0006-game-data-provider-port.md)                                               | Aceptada    | Modelo neutral y adapters existentes; soporte por proveedor                                        |
-| [ADR-0007: Observaciones de proveedor inmutables en Postgres](/docs/adr/0007-immutable-provider-observations.md)                                    | Aceptada    | Postgres/JSONB y deduplicación; retención/offload completos pendientes                             |
+| [ADR-0007: Observaciones de proveedor inmutables en Postgres](/docs/adr/0007-immutable-provider-observations.md)                                    | Aceptada    | Postgres/JSONB, deduplicación y trigger; retención/offload completos pendientes                    |
 | [ADR-0008: Notificaciones web y email en el MVP](/docs/adr/0008-notifications-web-and-email.md)                                                     | Aceptada    | Web transaccional; email y outbox en ADR-0031                                                      |
 | [ADR-0009: Topología Cloudflare Workers](/docs/adr/0009-cloudflare-workers-topology.md)                                                             | Reemplazada | Histórico → ADR-0001                                                                               |
 | [ADR-0010: Packages por bounded context y apps/api futura](/docs/adr/0010-bounded-context-packages.md)                                              | Reemplazada | Histórico → ADR-0002                                                                               |

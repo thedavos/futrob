@@ -6,6 +6,8 @@
 - Relacionado: [ADR-0002](/docs/adr/0002-hexagonal-feature-modules.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) · [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
 - Reemplaza: DEC-050 de [open-decisions](/product/open-decisions.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [límites del plan](/apps/api/src/di/billing-plan-limits.composition.test.ts) ·
+  [entitlements](/packages/billing/src/application/resolve-entitlements/resolve-entitlements.use-case.test.ts)
 
 ## Contexto
 

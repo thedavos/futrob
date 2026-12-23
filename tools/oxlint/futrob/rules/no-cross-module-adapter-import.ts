@@ -46,7 +46,7 @@ export const noCrossModuleAdapterImportRule = defineRule({
     },
     messages: {
       crossModuleAdapter:
-        "Import adapters only from the owning module ({{adapterOwner}}), not from {{importerOwner}}. Use @futrob/<bc> public APIs, module facades, or apps/*/src/di wiring.",
+        "Import adapters only from the owning module ({{adapterOwner}}), not from {{importerOwner}}. Use @futrob/<bc> public APIs, module facades, or apps/*/src/di wiring (ADR-0002).",
     },
   },
   create(context) {

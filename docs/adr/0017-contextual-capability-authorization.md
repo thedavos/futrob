@@ -5,6 +5,8 @@
 - Actualizada: 2026-12-09
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0015](/docs/adr/0015-auth-extraction.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [resolución contextual](/apps/api/src/adapters/authorization/contextual-authorization.adapter.test.ts) ·
+  [matriz](/apps/api/src/adapters/authorization/rbac-matrix.test.ts)
 
 ## Contexto
 

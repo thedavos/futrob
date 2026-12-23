@@ -6,6 +6,8 @@
 - Relacionado: [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md) · [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md)
 - Reemplaza en parte: la consecuencia de ADR-0018 «la inscripción por cuenta propia sigue fuera de alcance»
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [rutas de competiciones](/apps/api/src/http/routes/competitions.test.ts) ·
+  [inscripción rechazada](/apps/api/src/http/routes/teams.test.ts)
 
 ## Contexto
 

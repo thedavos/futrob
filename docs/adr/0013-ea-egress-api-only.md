@@ -4,6 +4,7 @@
 - Fecha: 2026-08-21
 - Actualizada: 2026-09-22
 - Relacionado: [ADR-0006](/docs/adr/0006-game-data-provider-port.md) · [ADR-0009](/docs/adr/0009-cloudflare-workers-topology.md) · [ADR-0010](/docs/adr/0010-bounded-context-packages.md)
+- Verificación: ninguna — ninguna regla impide hoy un `fetch` a EA fuera de `apps/api`; depende de la revisión
 
 ## Contexto
 

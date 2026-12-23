@@ -5,6 +5,8 @@
 - Relacionado: [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md) · [ADR-0019](/docs/adr/0019-competition-registration-and-applications.md) · [ADR-0008](/docs/adr/0008-notifications-web-and-email.md)
 - Extiende: ADR-0019 (un equipo entra por invitación además de por postulación)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [casos de uso](/packages/competitions/src/application/entry-invitations/entry-invitations.use-cases.test.ts) ·
+  [persistencia](/apps/api/src/adapters/competitions/entry-invitation.repository.contract.test.ts)
 
 ## Contexto
 

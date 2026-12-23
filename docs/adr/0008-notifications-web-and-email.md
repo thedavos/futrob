@@ -4,6 +4,8 @@
 - Fecha: 2026-07-17
 - Actualizada: 2026-11-10
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [actividad web](/apps/api/src/adapters/notifications/activity-entry.repository.contract.test.ts) ·
+  [rollback del comando si falla la actividad](/apps/api/src/di/official-selection.composition.integration.test.ts)
 
 ## Contexto
 

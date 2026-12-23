@@ -7,6 +7,9 @@
   [ADR-0024](/docs/adr/0024-anonymous-public-portal-reads.md) ·
   [ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [singleflight](/apps/api/src/utils/single-flight.test.ts) ·
+  [lectores públicos](/apps/api/src/adapters/public-portal/single-flight-readers.test.ts) ·
+  [presupuesto de reconstrucción](/apps/api/src/adapters/persistence/pg-transaction.test.ts)
 
 ## Contexto
 

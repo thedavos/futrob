@@ -7,6 +7,7 @@
   [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) ·
   [ADR-0016](/docs/adr/0016-official-results-transactional-projection.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: ninguna — registra visión y roadmap; todavía no hay código que comprobar
 
 ## Contexto
 

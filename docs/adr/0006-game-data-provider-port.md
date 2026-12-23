@@ -5,6 +5,7 @@
 - Actualizada: 2026-09-22
 - Reemplaza: ADR de “EA Clubs port” acoplado al nombre EA en el bounded context
 - Relacionado: [ADR-0035](/docs/adr/0035-competition-result-sources-beyond-ea.md) (fuentes manuales y otros proveedores después del MVP)
+- Verificación: [composición de proveedores](/apps/api/src/di/game-data-providers.composition.test.ts)
 
 ## Contexto
 
