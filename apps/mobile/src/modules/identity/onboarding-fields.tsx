@@ -6,6 +6,7 @@ import {
   type GamePlatformDto,
   type OnboardingStepDto,
 } from "@futrob/api-contracts";
+import { EmailVerificationNotice } from "@/modules/account/email-verification-notice";
 import { theme } from "@/theme/theme";
 import { Button, Input, Text } from "@/ui";
 import type { NativeOnboardingFlow } from "./onboarding-flow.ts";
@@ -132,6 +133,7 @@ export function OnboardingFields({
     case "invitation":
       return (
         <View style={{ gap: theme.spacing[3] }}>
+          <EmailVerificationNotice hint={t("verifyInvitation")} />
           <Input
             label={t("invitationToken")}
             value={draft.invitationToken}

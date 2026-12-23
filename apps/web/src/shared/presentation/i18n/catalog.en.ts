@@ -2191,6 +2191,8 @@ export const en: Catalog = {
   "onboarding.account.saveContinue": "Save and continue",
   "onboarding.account.saveReview": "Save and review",
   "onboarding.invitation.title": "Do you have an invitation?",
+  "onboarding.invitation.verify":
+    "If you received the invitation by email, verify that address and return to this tab to review the code.",
   "onboarding.invitation.description":
     "Enter your code to see the competition before you decide whether to join.",
   "onboarding.invitation.token.label": "Invitation code",
