@@ -31,7 +31,9 @@ fi
 api="${api_base}/accounts/${CLOUDFLARE_ACCOUNT_ID}/queues"
 auth=(-H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
 
-queues=$(curl -sS --fail-with-body --max-time 20 "${auth[@]}" "${api}?per_page=100")
+# Filtered by exact name: an unfiltered list is paginated and could miss the queue.
+queues=$(curl -sS --fail-with-body --max-time 20 "${auth[@]}" --get \
+  --data-urlencode "name=${queue}" "$api")
 queue_id=$(jq -r --arg name "$queue" \
   'first(.result[]? | select(.queue_name == $name) | .queue_id) // empty' <<<"$queues")
 if [ -z "$queue_id" ]; then
