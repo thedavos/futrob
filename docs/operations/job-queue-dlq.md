@@ -26,10 +26,11 @@ El consumidor (`apps/web/src/bootstrap/register-workers.ts`) procesa mensajes
 
 - **Respuesta del API con reintento programado** (`queued`, `retry_scheduled`, `running`):
   `retry({ delaySeconds })` con el retraso que ordena el API. No es un fallo.
-- **Job terminado** (`succeeded`, `dead`) o `409` (`conflict`): `ack()`. Cada entrega resuelta
-  registra `queue.message.settled` con `jobId`, `requestId`, `action` y el `status` durable que
-  devolvió el API.
-- **Excepción** (5xx, red, timeout, cuerpo inválido): log `queue.message.failed` con `jobId`,
+- **Job terminado** (`200` con `succeeded` o `dead`): `ack()`.
+- **`409` (`conflict`)**: el `jobId` no existe en el ledger de ese API. `ack()` sin ejecutar nada.
+- Cada entrega resuelta registra `queue.message.settled` con `jobId`, `requestId`, `action` y el `status` durable que
+  devolvió el API, o `conflict`.
+- **Excepción** (otro 4xx, 5xx, red, timeout, cuerpo inválido): log `queue.message.failed` con `jobId`,
   `requestId` y error; Sentry con tags `job=game_data_sync`, `job_id`, `request_id`; después
   `retry()`.
 - **Cuerpo inválido**: log `queue.message.invalid` y Sentry (`InvalidQueueMessageError`) solo con
@@ -72,8 +73,9 @@ Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
    **List**. Previsualizar no confirma ni reintenta el mensaje. **No** pulsar _Acknowledge_ antes de
    decidir: borra el mensaje de forma permanente.
 3. **Corregir la causa** (API caído, secreto desalineado, contrato roto, proveedor). Un job `dead`
-   requiere revisión según `apps/api/README.md` (Operación). Si el runner responde `409` (job ya
-   terminado), el consumidor confirma el mensaje sin efectos.
+   requiere revisión según `apps/api/README.md` (Operación). Un job ya
+   terminado responde `200` con su estado durable y no se vuelve a ejecutar; un `409` significa que
+   el job no existe en ese entorno (paso 5).
 4. **Redrive en la cola del mismo entorno que la DLQ:** `futrob-job-dlq` → `futrob-job-queue`;
    `futrob-job-dlq-staging` → `futrob-job-queue-staging`. Un mensaje en la cola de otro entorno
    busca el job en otra API, recibe `409` y se confirma sin ejecutar nada. Volver a publicar el
@@ -98,10 +100,14 @@ Tras provisionar staging, cambiar su `required` a `"true"` en el workflow.
    - `dead`: el consumidor confirma la entrega, pero el job **no** se recuperó; agotó sus intentos
      en el API. Registrar la intervención (causa, `jobId`, decisión) y revisarlo según
      `apps/api/README.md` (Operación) antes de vaciar la DLQ.
-   - `conflict` (`409`): otro proceso ya lo resolvió; comprobar su `status` en el
-     `queue.message.settled` anterior o en los logs del API.
-6. **Vaciar la DLQ** de ese entorno. Solo con `status=succeeded`, o con la intervención de un `dead` registrada,
-   confirmar (_Acknowledge_) el mensaje en la DLQ. La alerta vuelve a verde en la siguiente
+   - `conflict` (`409`): el redrive **no** ejecutó nada, porque el `jobId` no existe en el ledger
+     del API que respondió. No confirmar la copia de la DLQ. Comprobar que la cola, el Worker
+     (`FUTROB_API_BASE_URL`) y el API son del mismo entorno, y buscar el job en su ledger en solo
+     lectura: `SELECT status, attempt FROM provider_sync_jobs WHERE id = '<id>';`. Si aparece,
+     corregir el entorno y repetir el paso 4. Si no aparece, dejar el mensaje pendiente de
+     diagnóstico hasta explicar la ausencia y registrar la intervención.
+6. **Vaciar la DLQ** de ese entorno. Solo con `status=succeeded`, o con la intervención de un `dead` o de un
+   job ausente (`conflict`) ya diagnosticada y registrada, confirmar (_Acknowledge_) el mensaje en la DLQ. La alerta vuelve a verde en la siguiente
    ejecución.
 
 Mientras la alerta no esté conectada (faltan secretos), la ejecución de producción falla; revisar
