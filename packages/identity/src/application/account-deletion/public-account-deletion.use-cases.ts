@@ -158,7 +158,9 @@ export class ConfirmPublicAccountDeletionUseCase {
     }
 
     if (current.kind === "scheduled") {
-      const consumed = await this.deps.tokens.consumeByHash({ tokenHash, now });
+      const consumed = await this.deps.transaction.runInTransaction(() =>
+        this.deps.tokens.consumeByHash({ tokenHash, now }),
+      );
       if (!consumed) return err(invalidTokenError());
       await revokeActorSessions(this.deps, record.actorId);
       return ok({ state: current, blockers: [] });

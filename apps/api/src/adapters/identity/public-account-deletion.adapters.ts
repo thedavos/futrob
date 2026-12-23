@@ -131,7 +131,18 @@ export class PostgresPublicAccountDeletionTokenRepository implements PublicAccou
     readonly tokenHash: string;
     readonly now: Date;
   }): Promise<{ readonly actorId: ActorId; readonly email: string } | null> {
-    const result = await getPgExecutor(this.pool).query(
+    const db = getPgExecutor(this.pool);
+    // Lock the actor row before updating tokens so concurrent confirmations of two sibling
+    // links serialize cleanly instead of deadlocking (40P01) across token rows.
+    await db.query(
+      `SELECT a.id
+       FROM actors a
+       JOIN account_deletion_tokens t ON t.actor_id = a.id
+       WHERE t.token_hash = $1
+       FOR UPDATE OF a`,
+      [input.tokenHash],
+    );
+    const result = await db.query(
       `WITH consumed AS (
          UPDATE account_deletion_tokens t
          SET consumed_at = $2

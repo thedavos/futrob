@@ -266,4 +266,72 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
     );
     expect(afterDelete.rows).toEqual([]);
   });
+
+  it("serializes concurrent confirmations of two valid sibling links without deadlocking", async () => {
+    const actorId = asActorId("actor-public-concurrent");
+    await seedActors(isolated.pool, actorId);
+    await isolated.pool.query(
+      `INSERT INTO actor_contact_profiles (actor_id, display_name, email, updated_at)
+       VALUES ($1, 'Concurrent PG', 'concurrent@futrob.com', $2)`,
+      [actorId, REQUESTED],
+    );
+
+    const tokens = new PostgresPublicAccountDeletionTokenRepository(isolated.pool);
+    const tokenService = new CryptoPublicAccountDeletionTokenService();
+    const actorsByEmail = new PostgresActorByEmailReader(isolated.pool);
+    const sent: string[] = [];
+    const clock = { now: () => REQUESTED };
+    let seq = 0;
+
+    const initiate = new InitiatePublicAccountDeletionUseCase({
+      actorsByEmail,
+      accounts,
+      tokens,
+      tokenService,
+      mail: {
+        sendVerification: async (msg) => {
+          const token = new URL(msg.confirmUrl).searchParams.get("token") ?? "";
+          sent.push(token);
+        },
+      },
+      confirmUrl: (rawToken) => `https://futrob.com/account/delete?token=${rawToken}`,
+      clock,
+      ids: { generate: () => `conc-tok-${++seq}` },
+    });
+    const confirm = new ConfirmPublicAccountDeletionUseCase({
+      actorsByEmail,
+      accounts,
+      blockers: { listBlockers: async () => [] },
+      sessions: { revokeAll: async () => undefined },
+      tokens,
+      tokenService,
+      transaction: new PostgresTransactionPort(isolated.pool),
+      clock,
+    });
+
+    await initiate.execute({ email: "concurrent@futrob.com", locale: "es" });
+    await initiate.execute({ email: "concurrent@futrob.com", locale: "es" });
+    expect(sent).toHaveLength(2);
+    const [tokenA, tokenB] = sent;
+
+    const outcomes = await Promise.all([
+      confirm.execute({ token: tokenA! }),
+      confirm.execute({ token: tokenB! }),
+    ]);
+
+    const okCount = outcomes.filter((outcome) => outcome.isOk()).length;
+    const invalidCount = outcomes.filter(
+      (outcome) =>
+        outcome.isErr() && outcome.error.code === "identity.account_deletion_token_invalid",
+    ).length;
+    expect(okCount).toBe(1);
+    expect(invalidCount).toBe(1);
+    expect((await accounts.findState(actorId)).kind).toBe("scheduled");
+
+    const remaining = await isolated.pool.query(
+      `SELECT 1 FROM account_deletion_tokens WHERE actor_id = $1 AND consumed_at IS NULL`,
+      [actorId],
+    );
+    expect(remaining.rows).toEqual([]);
+  });
 });
