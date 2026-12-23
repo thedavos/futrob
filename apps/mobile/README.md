@@ -43,8 +43,8 @@ Mientras la pantalla está activa, consulta el estado cada tres segundos durante
 Al terminar, vuelve a leer el expediente y conserva los candidatos guardados si falla EA.
 La API marca cuándo se puede volver a sincronizar. Si no se conoce el estado, usa
 **Actualizar candidatos** antes de reintentar. Si se agota el cupo, incluso tras un inicio
-parcial, **Ver plan y uso** abre la web de la organización en el navegador. Para ese enlace,
-configura `EXPO_PUBLIC_FUTROB_API_BASE_URL` con el origen de la web que sirve el proxy.
+parcial, **Ver plan y uso** abre la web de la organización en el navegador usando
+`EXPO_PUBLIC_FUTROB_WEB_BASE_URL` (o el origen de `EXPO_PUBLIC_FUTROB_API_BASE_URL` cuando apunta al proxy web).
 
 En **Revisión de la organización**, quien tenga permiso puede anular el resultado vigente
 con un motivo. Para corregirlo, espera a que el expediente muestre la anulación y usa
@@ -127,6 +127,7 @@ Variables (`.env` local o shell):
 
 ```sh
 EXPO_PUBLIC_FUTROB_API_BASE_URL=http://localhost:3000
+EXPO_PUBLIC_FUTROB_WEB_BASE_URL=http://localhost:3000
 EXPO_PUBLIC_FUTROB_AUTH_BASE_URL=http://localhost:8788
 # Leave blank locally. Expo Go never sends Sentry events.
 EXPO_PUBLIC_SENTRY_DSN=

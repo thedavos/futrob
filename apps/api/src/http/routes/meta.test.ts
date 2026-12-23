@@ -3,7 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { serve } from "@hono/node-server";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import { buildApp, stubFetch } from "@/http/http-app.harness.ts";
+import { buildApp, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 
 const openApiDocumentSchema = z.object({ openapi: z.string() });
@@ -101,5 +101,75 @@ describe("apps/api http meta", () => {
     expect(res.status).toBe(200);
     const doc = await parseResponse(openApiDocumentSchema, res);
     expect(doc.openapi).toBe("3.1.0");
+  });
+
+  describe("dual-prefix rollout compatibility (/v1 and /api/v1)", () => {
+    const prefixes = ["/v1", "/api/v1"] as const;
+
+    it.each(prefixes)("serves GET %s/meta/health with 200", async (prefix) => {
+      const app = buildApp(stubFetch);
+
+      const res = await app.request(`${prefix}/meta/health`);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true, db: "skipped" });
+    });
+
+    it("applies CORS, correlation, ETag/304, and service auth identically on /v1 and /api/v1", async () => {
+      const app = buildApp(stubFetch);
+      const publicBodies: unknown[] = [];
+      const etags: string[] = [];
+
+      for (const prefix of prefixes) {
+        const res = await app.request(`${prefix}/public/plans`, {
+          headers: { Origin: "http://localhost:3000" },
+        });
+        expect(res.status).toBe(200);
+        expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+        expect(res.headers.get("x-request-id")).toBeTruthy();
+        const etag = res.headers.get("etag");
+        expect(etag).toBeTruthy();
+        etags.push(etag ?? "");
+        publicBodies.push(await res.json());
+
+        const revalidated = await app.request(`${prefix}/public/plans`, {
+          headers: { "If-None-Match": etag ?? "" },
+        });
+        expect(revalidated.status).toBe(304);
+
+        const unauth = await app.request(`${prefix}/organizations/mine`);
+        expect(unauth.status).toBe(401);
+
+        const authed = await app.request(`${prefix}/organizations/mine`, {
+          headers: serviceHeaders("actor-dual-mount"),
+        });
+        expect(authed.status).toBe(200);
+        expect(authed.headers.get("x-request-id")).toBeTruthy();
+        expect(await authed.json()).toEqual({ memberships: [] });
+      }
+
+      expect(publicBodies[1]).toEqual(publicBodies[0]);
+      expect(etags[1]).toBe(etags[0]);
+    });
+
+    it.each(prefixes)(
+      "routes POST %s/notifications/webhooks/resend to the Resend webhook handler",
+      async (prefix) => {
+        const app = buildApp(stubFetch);
+
+        const res = await app.request(`${prefix}/notifications/webhooks/resend`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "email.bounced" }),
+        });
+
+        // Without RESEND_WEBHOOK_SECRET configured, the webhook handler fails closed with 503 (never 404).
+        expect(res.status).toBe(503);
+        expect(res.headers.get("x-request-id")).toBeTruthy();
+        expect(await res.json()).toMatchObject({
+          code: "notifications.email_webhook_not_configured",
+        });
+      },
+    );
   });
 });

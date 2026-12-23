@@ -103,14 +103,17 @@ function resolveCorsOrigins(): string[] {
 
 /** Statistics reads that answer `ETag` / `304` with a private, revalidated policy (#407). */
 export const PRIVATE_STATISTICS_READ_PATHS = [
-  "/v1/organizations/:organizationId/competitions/:competitionId/standings",
-  "/v1/organizations/:organizationId/competitions/:competitionId/rankings",
-  "/v1/organizations/:organizationId/competitions/:competitionId/team-statistics",
-  "/v1/organizations/:organizationId/competitions/:competitionId/team-performance-ranking",
-  "/v1/players/me/statistics",
+  "/organizations/:organizationId/competitions/:competitionId/standings",
+  "/organizations/:organizationId/competitions/:competitionId/rankings",
+  "/organizations/:organizationId/competitions/:competitionId/team-statistics",
+  "/organizations/:organizationId/competitions/:competitionId/team-performance-ranking",
+  "/players/me/statistics",
 ] as const;
 
-/** Builds the Hono app. All `/v1` routes hang off a nested router. */
+/**
+ * Builds the Hono app. All versioned routes and middlewares hang off the `v1` router,
+ * mounted at canonical `/v1` and temporarily aliased at `/api/v1` for zero-downtime rollout.
+ */
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const registry = deps.performance ?? new PerformanceRegistry({ now: () => new Date() });
@@ -127,40 +130,6 @@ export function createApp(deps: AppDeps): Hono {
   // gzip/deflate negotiated from Accept-Encoding, with `Vary: Accept-Encoding`. Bodies under
   // 1 KiB (by the Content-Length `jsonResponse` sets) stay uncompressed.
   app.use(compress());
-  app.use(
-    "/v1/*",
-    cors({
-      origin: (origin) => (origin && allowedOrigins.has(origin) ? origin : null),
-      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowHeaders: [
-        "Accept",
-        "Authorization",
-        "Content-Type",
-        "If-None-Match",
-        "X-Futrob-Actor-Id",
-        REQUEST_ID_HEADER,
-      ],
-      exposeHeaders: [REQUEST_ID_HEADER, "ETag"],
-    }),
-  );
-  // Outside correlation, whose request log carries the measurements.
-  app.use(
-    "/v1/*",
-    createPerformanceMiddleware({ registry, serverTiming: deps.serverTimingEnabled ?? false }),
-  );
-  app.use("/v1/*", createRequestCorrelationMiddleware(deps.correlationLogger));
-  app.use("/v1/*", authorizationRequestMemoMiddleware());
-  // ETag / 304 after the publication gate or the authorization decision (#407, ADR-0036).
-  app.use("/v1/public/*", conditionalGet());
-  for (const path of PRIVATE_STATISTICS_READ_PATHS) {
-    app.use(
-      path,
-      conditionalGet({
-        cacheControl: PRIVATE_REVALIDATE_CACHE_CONTROL,
-        vary: ["Authorization", ACTOR_ID_HEADER],
-      }),
-    );
-  }
 
   app.onError((error) => {
     if (error instanceof HTTPException) {
@@ -183,6 +152,40 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   const v1 = new Hono();
+  v1.use(
+    "*",
+    cors({
+      origin: (origin) => (origin && allowedOrigins.has(origin) ? origin : null),
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowHeaders: [
+        "Accept",
+        "Authorization",
+        "Content-Type",
+        "If-None-Match",
+        "X-Futrob-Actor-Id",
+        REQUEST_ID_HEADER,
+      ],
+      exposeHeaders: [REQUEST_ID_HEADER, "ETag"],
+    }),
+  );
+  // Outside correlation, whose request log carries the measurements.
+  v1.use(
+    "*",
+    createPerformanceMiddleware({ registry, serverTiming: deps.serverTimingEnabled ?? false }),
+  );
+  v1.use("*", createRequestCorrelationMiddleware(deps.correlationLogger));
+  v1.use("*", authorizationRequestMemoMiddleware());
+  // ETag / 304 after the publication gate or the authorization decision (#407, ADR-0036).
+  v1.use("/public/*", conditionalGet());
+  for (const path of PRIVATE_STATISTICS_READ_PATHS) {
+    v1.use(
+      path,
+      conditionalGet({
+        cacheControl: PRIVATE_REVALIDATE_CACHE_CONTROL,
+        vary: ["Authorization", ACTOR_ID_HEADER],
+      }),
+    );
+  }
 
   registerMetaRoutes(v1, deps);
   registerPerformanceDiagnosticsRoutes(v1, deps, registry);
@@ -229,6 +232,9 @@ export function createApp(deps: AppDeps): Hono {
   registerActivityRoutes(v1, deps);
 
   app.route("/v1", v1);
+  // Temporary backwards-compatibility alias for zero-downtime rollout between Railway and
+  // Cloudflare Workers; remove once all deployed Workers, healthchecks, and webhooks use `/v1`.
+  app.route("/api/v1", v1);
 
   return app;
 }

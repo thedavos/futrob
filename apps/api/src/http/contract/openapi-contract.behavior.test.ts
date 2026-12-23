@@ -27,9 +27,10 @@ describe("OpenAPI contract verifiers", () => {
     );
   });
 
-  it("fails coverage when a Hono route is absent from the spec", () => {
+  it("fails coverage when a Hono route is absent from the spec and deduplicates /v1 and /api/v1", () => {
     const app = new Hono();
     app.get("/v1/undocumented-probe", (c) => c.json({ ok: true }));
+    app.get("/api/v1/undocumented-probe", (c) => c.json({ ok: true }));
     expect(undocumentedHonoRoutes(app)).toEqual([{ method: "get", path: "/undocumented-probe" }]);
   });
 
