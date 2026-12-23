@@ -118,8 +118,13 @@ class ContributionRepository implements PlayerMatchContributionRepository {
 
   async listByCompetition(
     competitionId: PlayerMatchContribution["competitionId"],
+    organizationId?: PlayerMatchContribution["organizationId"],
   ): Promise<PlayerMatchContribution[]> {
-    return [...this.rows.values()].filter((row) => row.competitionId === competitionId);
+    return [...this.rows.values()].filter(
+      (row) =>
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId),
+    );
   }
 
   async listMatched(input: MatchedPlayerContributionQuery): Promise<PlayerMatchContribution[]> {
@@ -248,9 +253,17 @@ class TeamContributionRepository implements TeamMatchContributionRepository {
     }
   }
 
-  async deleteByCompetition(competitionId: TeamMatchContribution["competitionId"]): Promise<void> {
+  async deleteByCompetition(
+    competitionId: TeamMatchContribution["competitionId"],
+    organizationId?: TeamMatchContribution["organizationId"],
+  ): Promise<void> {
     for (const [key, row] of this.rows) {
-      if (row.competitionId === competitionId) this.rows.delete(key);
+      if (
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId)
+      ) {
+        this.rows.delete(key);
+      }
     }
   }
 
@@ -268,8 +281,13 @@ class TeamContributionRepository implements TeamMatchContributionRepository {
 
   async listByCompetition(
     competitionId: TeamMatchContribution["competitionId"],
+    organizationId?: TeamMatchContribution["organizationId"],
   ): Promise<TeamMatchContribution[]> {
-    return [...this.rows.values()].filter((row) => row.competitionId === competitionId);
+    return [...this.rows.values()].filter(
+      (row) =>
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId),
+    );
   }
 }
 
@@ -283,26 +301,47 @@ class TeamCompetitionStatsRepo implements TeamCompetitionStatsRepository {
   async findByTeamAndCompetition(
     teamId: TeamCompetitionStats["teamId"],
     competitionId: TeamCompetitionStats["competitionId"],
+    organizationId?: TeamCompetitionStats["organizationId"],
   ): Promise<TeamCompetitionStats | null> {
-    return this.rows.get(`${teamId}:${competitionId}`) ?? null;
+    const row = this.rows.get(`${teamId}:${competitionId}`) ?? null;
+    return row && (organizationId === undefined || row.organizationId === organizationId)
+      ? row
+      : null;
   }
 
   async listByCompetition(
     competitionId: TeamCompetitionStats["competitionId"],
+    organizationId?: TeamCompetitionStats["organizationId"],
   ): Promise<TeamCompetitionStats[]> {
-    return [...this.rows.values()].filter((row) => row.competitionId === competitionId);
+    return [...this.rows.values()].filter(
+      (row) =>
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId),
+    );
   }
 
   async deleteByTeamAndCompetition(
     teamId: TeamCompetitionStats["teamId"],
     competitionId: TeamCompetitionStats["competitionId"],
+    organizationId?: TeamCompetitionStats["organizationId"],
   ): Promise<void> {
-    this.rows.delete(`${teamId}:${competitionId}`);
+    const row = this.rows.get(`${teamId}:${competitionId}`);
+    if (row && (organizationId === undefined || row.organizationId === organizationId)) {
+      this.rows.delete(`${teamId}:${competitionId}`);
+    }
   }
 
-  async deleteByCompetition(competitionId: TeamCompetitionStats["competitionId"]): Promise<void> {
+  async deleteByCompetition(
+    competitionId: TeamCompetitionStats["competitionId"],
+    organizationId?: TeamCompetitionStats["organizationId"],
+  ): Promise<void> {
     for (const [key, row] of this.rows) {
-      if (row.competitionId === competitionId) this.rows.delete(key);
+      if (
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId)
+      ) {
+        this.rows.delete(key);
+      }
     }
   }
 }
@@ -318,14 +357,22 @@ class StandingSnapshotRepository implements CompetitionStandingSnapshotRepositor
 
   async findByCompetition(
     competitionId: CompetitionStandingSnapshot["competitionId"],
+    organizationId?: CompetitionStandingSnapshot["organizationId"],
   ): Promise<CompetitionStandingSnapshot | null> {
-    return this.rows.get(competitionId) ?? null;
+    const row = this.rows.get(competitionId) ?? null;
+    return row && (organizationId === undefined || row.organizationId === organizationId)
+      ? row
+      : null;
   }
 
   async deleteByCompetition(
     competitionId: CompetitionStandingSnapshot["competitionId"],
+    organizationId?: CompetitionStandingSnapshot["organizationId"],
   ): Promise<void> {
-    this.rows.delete(competitionId);
+    const row = this.rows.get(competitionId);
+    if (row && (organizationId === undefined || row.organizationId === organizationId)) {
+      this.rows.delete(competitionId);
+    }
   }
 }
 
@@ -334,30 +381,47 @@ class RankingSnapshotRepository implements RankingSnapshotRepositoryPort {
 
   async replaceForCompetition(
     competitionId: RankingSnapshot["competitionId"],
+    organizationId: RankingSnapshot["organizationId"],
     snapshots: readonly RankingSnapshot[],
   ): Promise<void> {
-    await this.deleteByCompetition(competitionId);
+    await this.deleteByCompetition(competitionId, organizationId);
     for (const snapshot of snapshots) {
+      if (snapshot.organizationId !== organizationId) continue;
       this.rows.set(`${snapshot.competitionId}:${snapshot.kind}`, snapshot);
     }
   }
 
   async listByCompetition(
     competitionId: RankingSnapshot["competitionId"],
+    organizationId?: RankingSnapshot["organizationId"],
   ): Promise<RankingSnapshot[]> {
-    return [...this.rows.values()].filter((row) => row.competitionId === competitionId);
+    return [...this.rows.values()].filter(
+      (row) =>
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId),
+    );
   }
 
   async findByCompetitionAndKind(
     competitionId: RankingSnapshot["competitionId"],
+    organizationId: RankingSnapshot["organizationId"],
     kind: RankingKind,
   ): Promise<RankingSnapshot | null> {
-    return this.rows.get(`${competitionId}:${kind}`) ?? null;
+    const row = this.rows.get(`${competitionId}:${kind}`) ?? null;
+    return row && row.organizationId === organizationId ? row : null;
   }
 
-  async deleteByCompetition(competitionId: RankingSnapshot["competitionId"]): Promise<void> {
+  async deleteByCompetition(
+    competitionId: RankingSnapshot["competitionId"],
+    organizationId?: RankingSnapshot["organizationId"],
+  ): Promise<void> {
     for (const [key, row] of this.rows) {
-      if (row.competitionId === competitionId) this.rows.delete(key);
+      if (
+        row.competitionId === competitionId &&
+        (organizationId === undefined || row.organizationId === organizationId)
+      ) {
+        this.rows.delete(key);
+      }
     }
   }
 }
@@ -930,7 +994,10 @@ describe("ProjectOfficialResultUseCase", () => {
       eventPublisher,
     });
 
-    const rebuilt = await rebuild.execute({ competitionId: retained.competitionId });
+    const rebuilt = await rebuild.execute({
+      organizationId: retained.organizationId,
+      competitionId: retained.competitionId,
+    });
 
     expect(rebuilt.isOk()).toBe(true);
     expect(await harness.contributions.listByCompetition(retained.competitionId)).toMatchObject([
@@ -1193,7 +1260,14 @@ describe("ProjectOfficialResultUseCase", () => {
     );
 
     const { rebuild } = makeRebuild(harness);
-    expect((await rebuild.execute({ competitionId: result.competitionId })).isOk()).toBe(true);
+    expect(
+      (
+        await rebuild.execute({
+          organizationId: result.organizationId,
+          competitionId: result.competitionId,
+        })
+      ).isOk(),
+    ).toBe(true);
     expect(statisticsState(harness, result.competitionId)).toEqual(projected);
     expect(JSON.stringify(await harness.officialResults.getById(result.id))).toBe(approved);
   });
@@ -1400,7 +1474,14 @@ describe("ProjectOfficialResultUseCase", () => {
     });
 
     const { rebuild } = makeRebuild(harness);
-    expect((await rebuild.execute({ competitionId: later.competitionId })).isOk()).toBe(true);
+    expect(
+      (
+        await rebuild.execute({
+          organizationId: later.organizationId,
+          competitionId: later.competitionId,
+        })
+      ).isOk(),
+    ).toBe(true);
     expect(await formByTeam()).toEqual({
       "home-team": ["draw", "loss"],
       "away-team": ["draw", "win"],
@@ -1812,7 +1893,14 @@ describe("ProjectOfficialResultUseCase", () => {
       eventPublisher,
     });
 
-    expect((await rebuild.execute({ competitionId: first.competitionId })).isOk()).toBe(true);
+    expect(
+      (
+        await rebuild.execute({
+          organizationId: first.organizationId,
+          competitionId: first.competitionId,
+        })
+      ).isOk(),
+    ).toBe(true);
     expect(
       (await harness.teamContributions.listByEncounter(first.encounterId)).map(
         (row) => row.resolutionMode,
@@ -1910,7 +1998,14 @@ describe("ProjectOfficialResultUseCase", () => {
       eventPublisher,
     });
 
-    expect((await rebuild.execute({ competitionId: league.competitionId })).isOk()).toBe(true);
+    expect(
+      (
+        await rebuild.execute({
+          organizationId: league.organizationId,
+          competitionId: league.competitionId,
+        })
+      ).isOk(),
+    ).toBe(true);
     expect(
       flatStandings(await harness.standings.findByCompetition(league.competitionId)),
     ).toMatchObject({
@@ -1991,7 +2086,14 @@ describe("standings split by group (#359)", () => {
     ).toMatchObject({ matchesPlayed: 2 });
 
     const { rebuild } = makeRebuild(harness);
-    expect((await rebuild.execute({ competitionId: group.competitionId })).isOk()).toBe(true);
+    expect(
+      (
+        await rebuild.execute({
+          organizationId: group.organizationId,
+          competitionId: group.competitionId,
+        })
+      ).isOk(),
+    ).toBe(true);
     expect((await harness.standings.findByCompetition(group.competitionId))?.tables).toEqual(
       projected?.tables,
     );
@@ -2023,7 +2125,10 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
       });
       const { rebuild, rankingRebuilds } = makeRebuild(harness);
 
-      const rebuilt = await rebuild.execute({ competitionId });
+      const rebuilt = await rebuild.execute({
+        organizationId: asOrganizationId("organization-1"),
+        competitionId,
+      });
 
       expect(rebuilt.isOk() && rebuilt.value).toEqual({
         competitionId,
@@ -2144,7 +2249,10 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
 
     liveMode = "independent_matches";
     const { rebuild } = makeRebuild(harness);
-    const rebuilt = await rebuild.execute({ competitionId });
+    const rebuilt = await rebuild.execute({
+      organizationId: asOrganizationId("organization-1"),
+      competitionId,
+    });
 
     expect(rebuilt.isOk() && rebuilt.value).toEqual({
       competitionId,
@@ -2181,7 +2289,11 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     harness.byId.set(dropped.id, { ...dropped, status: "voided" });
     const { rebuild } = makeRebuild(harness);
 
-    expect((await rebuild.execute({ competitionId })).isOk()).toBe(true);
+    expect(
+      (
+        await rebuild.execute({ organizationId: asOrganizationId("organization-1"), competitionId })
+      ).isOk(),
+    ).toBe(true);
 
     expect(await harness.personalStats.findByPlayerProfile("profile-veteran")).toMatchObject({
       matchesPlayed: 2,
@@ -2221,7 +2333,10 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     await harness.project.execute({ officialResultId: result.id });
     const projected = await harness.standings.findByCompetition(competitionId);
 
-    const rebuilt = await makeRebuild(harness).rebuild.execute({ competitionId });
+    const rebuilt = await makeRebuild(harness).rebuild.execute({
+      organizationId: asOrganizationId("organization-1"),
+      competitionId,
+    });
 
     expect(rebuilt.isOk()).toBe(true);
     expect(
@@ -2254,7 +2369,10 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     await harness.project.execute({ officialResultId: result.id });
     harness.deductions.length = 0;
 
-    await makeRebuild(harness).rebuild.execute({ competitionId });
+    await makeRebuild(harness).rebuild.execute({
+      organizationId: asOrganizationId("organization-1"),
+      competitionId,
+    });
 
     expect(
       (await harness.standings.findByCompetition(competitionId))?.tables[0]?.rows.find(
@@ -2290,7 +2408,10 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
     harness.byId.set(only.id, { ...only, status: "voided" });
     const { rebuild } = makeRebuild(harness);
 
-    const rebuilt = await rebuild.execute({ competitionId });
+    const rebuilt = await rebuild.execute({
+      organizationId: asOrganizationId("organization-1"),
+      competitionId,
+    });
 
     expect(rebuilt.isOk() && rebuilt.value).toEqual({
       competitionId,
@@ -2341,7 +2462,9 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
       },
     });
 
-    await expect(rebuild.execute({ competitionId })).rejects.toBe(failure);
+    await expect(
+      rebuild.execute({ organizationId: asOrganizationId("organization-1"), competitionId }),
+    ).rejects.toBe(failure);
     expect(outcomes).toEqual(["rollback"]);
     expect(harness.standings.writes).toBe(0);
     expect(rankingRebuilds()).toBe(0);
@@ -2367,7 +2490,13 @@ describe("RebuildCompetitionStatisticsUseCase", () => {
         (row) => row.teamId === asTeamId("home-team"),
       ),
     ).toMatchObject({ played: 1, points: 3 });
-    expect(await harness.rankings.findByCompetitionAndKind(competitionId, "scorer")).toMatchObject({
+    expect(
+      await harness.rankings.findByCompetitionAndKind(
+        competitionId,
+        asOrganizationId("organization-1"),
+        "scorer",
+      ),
+    ).toMatchObject({
       rows: [expect.objectContaining({ playerProfileId: "profile-1", value: 2 })],
     });
 

@@ -22,6 +22,8 @@ export const EMAIL_SKIP_REASON = {
   optedOut: "opted_out",
   /** The recipient has no email address on record. */
   noAddress: "no_address",
+  /** The recipient's address is suppressed after a permanent bounce or complaint (ADR-0031). */
+  suppressed: "suppressed",
 } as const;
 
 export type EmailSkipReason = (typeof EMAIL_SKIP_REASON)[keyof typeof EMAIL_SKIP_REASON];

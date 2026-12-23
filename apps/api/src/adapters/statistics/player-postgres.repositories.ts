@@ -8,7 +8,7 @@ import type {
   PlayerPersonalStats,
   PlayerPersonalStatsRepository,
 } from "@futrob/statistics";
-import type { CompetitionId } from "@futrob/shared-kernel";
+import type { CompetitionId, OrganizationId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import {
   rehydrateCompetitionStats,
@@ -81,7 +81,6 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
          id = EXCLUDED.id,
          encounter_id = EXCLUDED.encounter_id,
          competition_id = EXCLUDED.competition_id,
-         organization_id = EXCLUDED.organization_id,
          player_profile_id = EXCLUDED.player_profile_id,
          game_account_id = EXCLUDED.game_account_id,
          team_id = EXCLUDED.team_id,
@@ -103,7 +102,8 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
          yellow_cards = EXCLUDED.yellow_cards,
          red_cards = EXCLUDED.red_cards,
          is_mvp = EXCLUDED.is_mvp,
-         rating = EXCLUDED.rating`,
+         rating = EXCLUDED.rating
+       WHERE player_match_contributions.organization_id = EXCLUDED.organization_id`,
       values,
     );
   }
@@ -144,10 +144,13 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
     );
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM player_match_contributions WHERE competition_id = $1`,
-      [competitionId],
+      `DELETE FROM player_match_contributions WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
   }
 
@@ -193,13 +196,16 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
     return result.rows.map(rehydrateContribution);
   }
 
-  async listByCompetition(competitionId: CompetitionId): Promise<PlayerMatchContribution[]> {
+  async listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<PlayerMatchContribution[]> {
     const result = await getPgExecutor(this.pool).query(
       `SELECT *
        FROM player_match_contributions
-       WHERE competition_id = $1
+       WHERE competition_id = $1 AND organization_id = $2
        ORDER BY encounter_id, revision, official_slot, external_player_id`,
-      [competitionId],
+      [competitionId, organizationId],
     );
     return result.rows.map(rehydrateContribution);
   }
@@ -269,7 +275,6 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
          averages, per90, partial, source_revision_max, updated_at
        )
        ON CONFLICT (player_profile_id, competition_id) DO UPDATE SET
-         organization_id = EXCLUDED.organization_id,
          matches_played = EXCLUDED.matches_played,
          minutes = EXCLUDED.minutes,
          totals = EXCLUDED.totals,
@@ -277,7 +282,8 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
          per90 = EXCLUDED.per90,
          partial = EXCLUDED.partial,
          source_revision_max = EXCLUDED.source_revision_max,
-         updated_at = EXCLUDED.updated_at`,
+         updated_at = EXCLUDED.updated_at
+       WHERE player_competition_stats.organization_id = EXCLUDED.organization_id`,
       [
         stats.map((row) => row.playerProfileId),
         stats.map((row) => row.competitionId),
@@ -297,12 +303,13 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
   async deleteByPlayersAndCompetition(
     playerProfileIds: readonly string[],
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<void> {
     if (playerProfileIds.length === 0) return;
     await getPgExecutor(this.pool).query(
       `DELETE FROM player_competition_stats
-       WHERE player_profile_id = ANY($1::text[]) AND competition_id = $2`,
-      [[...playerProfileIds], competitionId],
+       WHERE player_profile_id = ANY($1::text[]) AND competition_id = $2 AND organization_id = $3`,
+      [[...playerProfileIds], competitionId, organizationId],
     );
   }
 
@@ -334,14 +341,18 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
   async deleteByPlayerAndCompetition(
     playerProfileId: string,
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<void> {
-    await this.deleteByPlayersAndCompetition([playerProfileId], competitionId);
+    await this.deleteByPlayersAndCompetition([playerProfileId], competitionId, organizationId);
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM player_competition_stats WHERE competition_id = $1`,
-      [competitionId],
+      `DELETE FROM player_competition_stats WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
   }
 }

@@ -25,7 +25,10 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
 
   async saveMany(contributions: readonly PlayerMatchContribution[]): Promise<void> {
     for (const contribution of contributions) {
-      this.rows.set(contributionKey(contribution), contribution);
+      const key = contributionKey(contribution);
+      const existing = this.rows.get(key);
+      if (existing && existing.organizationId !== contribution.organizationId) continue;
+      this.rows.set(key, contribution);
     }
   }
 
@@ -57,9 +60,17 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
     }
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     for (const [key, contribution] of this.rows) {
-      if (contribution.competitionId === competitionId) this.rows.delete(key);
+      if (
+        contribution.competitionId === competitionId &&
+        contribution.organizationId === organizationId
+      ) {
+        this.rows.delete(key);
+      }
     }
   }
 
@@ -91,9 +102,14 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
     );
   }
 
-  async listByCompetition(competitionId: CompetitionId): Promise<PlayerMatchContribution[]> {
+  async listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<PlayerMatchContribution[]> {
     return [...this.rows.values()].filter(
-      (contribution) => contribution.competitionId === competitionId,
+      (contribution) =>
+        contribution.competitionId === competitionId &&
+        contribution.organizationId === organizationId,
     );
   }
 
@@ -123,7 +139,10 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
   private readonly rows = new Map<string, PlayerCompetitionStats>();
 
   async upsert(stats: PlayerCompetitionStats): Promise<void> {
-    this.rows.set(competitionStatsKey(stats.playerProfileId, stats.competitionId), stats);
+    const key = competitionStatsKey(stats.playerProfileId, stats.competitionId);
+    const existing = this.rows.get(key);
+    if (existing && existing.organizationId !== stats.organizationId) return;
+    this.rows.set(key, stats);
   }
 
   async upsertMany(stats: readonly PlayerCompetitionStats[]): Promise<void> {
@@ -133,9 +152,14 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
   async deleteByPlayersAndCompetition(
     playerProfileIds: readonly string[],
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<void> {
     for (const playerProfileId of playerProfileIds) {
-      this.rows.delete(competitionStatsKey(playerProfileId, competitionId));
+      const key = competitionStatsKey(playerProfileId, competitionId);
+      const existing = this.rows.get(key);
+      if (existing && existing.organizationId === organizationId) {
+        this.rows.delete(key);
+      }
     }
   }
 
@@ -152,13 +176,19 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
   async deleteByPlayerAndCompetition(
     playerProfileId: string,
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<void> {
-    this.rows.delete(competitionStatsKey(playerProfileId, competitionId));
+    await this.deleteByPlayersAndCompetition([playerProfileId], competitionId, organizationId);
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     for (const [key, stats] of this.rows) {
-      if (stats.competitionId === competitionId) this.rows.delete(key);
+      if (stats.competitionId === competitionId && stats.organizationId === organizationId) {
+        this.rows.delete(key);
+      }
     }
   }
 }
@@ -191,6 +221,8 @@ export class InMemoryTeamMatchContributionRepository implements TeamMatchContrib
 
   async saveMany(contributions: readonly TeamMatchContribution[]): Promise<void> {
     for (const contribution of contributions) {
+      const existing = this.rows.get(contribution.id);
+      if (existing && existing.organizationId !== contribution.organizationId) continue;
       this.rows.set(contribution.id, contribution);
     }
   }
@@ -209,9 +241,17 @@ export class InMemoryTeamMatchContributionRepository implements TeamMatchContrib
     }
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     for (const [key, contribution] of this.rows) {
-      if (contribution.competitionId === competitionId) this.rows.delete(key);
+      if (
+        contribution.competitionId === competitionId &&
+        contribution.organizationId === organizationId
+      ) {
+        this.rows.delete(key);
+      }
     }
   }
 
@@ -227,12 +267,12 @@ export class InMemoryTeamMatchContributionRepository implements TeamMatchContrib
 
   async listByCompetition(
     competitionId: CompetitionId,
-    organizationId?: OrganizationId,
+    organizationId: OrganizationId,
   ): Promise<TeamMatchContribution[]> {
     return [...this.rows.values()].filter(
       (contribution) =>
         contribution.competitionId === competitionId &&
-        (organizationId === undefined || contribution.organizationId === organizationId),
+        contribution.organizationId === organizationId,
     );
   }
 }
@@ -241,27 +281,50 @@ export class InMemoryTeamCompetitionStatsRepository implements TeamCompetitionSt
   private readonly rows = new Map<string, TeamCompetitionStats>();
 
   async upsert(stats: TeamCompetitionStats): Promise<void> {
-    this.rows.set(`${stats.teamId}:${stats.competitionId}`, stats);
+    const key = `${stats.teamId}:${stats.competitionId}`;
+    const existing = this.rows.get(key);
+    if (existing && existing.organizationId !== stats.organizationId) return;
+    this.rows.set(key, stats);
   }
 
   async findByTeamAndCompetition(
     teamId: TeamId,
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<TeamCompetitionStats | null> {
-    return this.rows.get(`${teamId}:${competitionId}`) ?? null;
+    const row = this.rows.get(`${teamId}:${competitionId}`) ?? null;
+    return row && row.organizationId === organizationId ? row : null;
   }
 
-  async listByCompetition(competitionId: CompetitionId): Promise<TeamCompetitionStats[]> {
-    return [...this.rows.values()].filter((stats) => stats.competitionId === competitionId);
+  async listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<TeamCompetitionStats[]> {
+    return [...this.rows.values()].filter(
+      (stats) => stats.competitionId === competitionId && stats.organizationId === organizationId,
+    );
   }
 
-  async deleteByTeamAndCompetition(teamId: TeamId, competitionId: CompetitionId): Promise<void> {
-    this.rows.delete(`${teamId}:${competitionId}`);
+  async deleteByTeamAndCompetition(
+    teamId: TeamId,
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
+    const key = `${teamId}:${competitionId}`;
+    const existing = this.rows.get(key);
+    if (existing && existing.organizationId === organizationId) {
+      this.rows.delete(key);
+    }
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     for (const [key, stats] of this.rows) {
-      if (stats.competitionId === competitionId) this.rows.delete(key);
+      if (stats.competitionId === competitionId && stats.organizationId === organizationId) {
+        this.rows.delete(key);
+      }
     }
   }
 }
@@ -270,17 +333,27 @@ export class InMemoryCompetitionStandingSnapshotRepository implements Competitio
   private readonly rows = new Map<string, CompetitionStandingSnapshot>();
 
   async upsert(snapshot: CompetitionStandingSnapshot): Promise<void> {
+    const existing = this.rows.get(snapshot.competitionId);
+    if (existing && existing.organizationId !== snapshot.organizationId) return;
     this.rows.set(snapshot.competitionId, snapshot);
   }
 
   async findByCompetition(
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<CompetitionStandingSnapshot | null> {
-    return this.rows.get(competitionId) ?? null;
+    const row = this.rows.get(competitionId) ?? null;
+    return row && row.organizationId === organizationId ? row : null;
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
-    this.rows.delete(competitionId);
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
+    const existing = this.rows.get(competitionId);
+    if (existing && existing.organizationId === organizationId) {
+      this.rows.delete(competitionId);
+    }
   }
 }
 
@@ -289,30 +362,50 @@ export class InMemoryRankingSnapshotRepository implements RankingSnapshotReposit
 
   async replaceForCompetition(
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
     snapshots: readonly RankingSnapshot[],
   ): Promise<void> {
-    await this.deleteByCompetition(competitionId);
-    for (const snapshot of snapshots) {
-      this.rows.set(rankingKey(snapshot.competitionId, snapshot.kind), snapshot);
+    const scoped = snapshots.filter(
+      (snapshot) =>
+        snapshot.competitionId === competitionId && snapshot.organizationId === organizationId,
+    );
+    await this.deleteByCompetition(competitionId, organizationId);
+    for (const snapshot of scoped) {
+      const key = rankingKey(snapshot.competitionId, snapshot.kind);
+      if (this.rows.has(key)) continue;
+      this.rows.set(key, snapshot);
     }
   }
 
-  async listByCompetition(competitionId: CompetitionId): Promise<RankingSnapshot[]> {
+  async listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<RankingSnapshot[]> {
     return [...this.rows.values()]
-      .filter((snapshot) => snapshot.competitionId === competitionId)
+      .filter(
+        (snapshot) =>
+          snapshot.competitionId === competitionId && snapshot.organizationId === organizationId,
+      )
       .sort((left, right) => RANKING_KINDS.indexOf(left.kind) - RANKING_KINDS.indexOf(right.kind));
   }
 
   async findByCompetitionAndKind(
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
     kind: RankingKind,
   ): Promise<RankingSnapshot | null> {
-    return this.rows.get(rankingKey(competitionId, kind)) ?? null;
+    const row = this.rows.get(rankingKey(competitionId, kind)) ?? null;
+    return row && row.organizationId === organizationId ? row : null;
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     for (const [key, snapshot] of this.rows) {
-      if (snapshot.competitionId === competitionId) this.rows.delete(key);
+      if (snapshot.competitionId === competitionId && snapshot.organizationId === organizationId) {
+        this.rows.delete(key);
+      }
     }
   }
 }

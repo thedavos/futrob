@@ -43,11 +43,12 @@ export class GetCompetitionRankingsUseCase {
     if (input.kind !== undefined) {
       const snapshot = await this.deps.rankings.findByCompetitionAndKind(
         input.competitionId,
+        input.organizationId,
         input.kind,
       );
       return snapshot === null ? [] : [snapshot];
     }
 
-    return this.deps.rankings.listByCompetition(input.competitionId);
+    return this.deps.rankings.listByCompetition(input.competitionId, input.organizationId);
   }
 }

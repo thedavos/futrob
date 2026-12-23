@@ -78,7 +78,7 @@ const deliveryRowSchema = z.object({
   attempts: z.number().int(),
   next_attempt_at: pgTimestampSchema,
   last_error: pgNullableTextSchema,
-  skip_reason: z.enum(["plan_without_email", "opted_out", "no_address"]).nullable(),
+  skip_reason: z.enum(["plan_without_email", "opted_out", "no_address", "suppressed"]).nullable(),
   provider_message_id: pgNullableTextSchema,
   created_at: pgTimestampSchema,
   settled_at: nullableTimestampSchema,

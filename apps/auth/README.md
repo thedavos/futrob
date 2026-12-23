@@ -92,15 +92,15 @@ ella, todos los clientes directos comparten la IP del balanceador en el rate lim
 Cualquier plataforma que ejecute Node 24 sobre el monorepo:
 
 - Instalación: `npm ci` desde la raíz del repositorio (usa los workspaces
-  `@futrob/identity`, `@futrob/logger` y `@futrob/shared-kernel`). `tsx` es una dependencia
-  de desarrollo, igual que en `apps/api`: no instales con `--omit=dev`.
+  `@futrob/identity`, `@futrob/logger` y `@futrob/shared-kernel`; `tsx` está en
+  `dependencies` para que arranque incluso si la plataforma instala con `NODE_ENV=production`).
 - Arranque: `npm run start -w @futrob/auth`. Escucha en `PORT`.
 - Healthcheck: `GET /meta/health` (200 con Postgres y tablas listas, 503 si no).
 - Apagado: maneja `SIGTERM`.
 - Variables: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `APP_BASE_URL`,
-  `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_PROXY_SECRET`, `AUTH_TRUSTED_IP_HEADER`,
-  `NODE_ENV=production`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `AUTH_EMAIL_DELIVERY`,
-  `RESEND_API_KEY`, `EMAIL_FROM`.
+  `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_PROXY_SECRET`, `AUTH_INTERNAL_SECRET`,
+  `AUTH_TRUSTED_IP_HEADER`, `NODE_ENV=production`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,
+  `AUTH_EMAIL_DELIVERY`, `RESEND_API_KEY`, `EMAIL_FROM`.
 
 Si la app móvil llama directo, incluye el origen público de auth en
 `BETTER_AUTH_TRUSTED_ORIGINS`. Aplica las migraciones fuera del arranque

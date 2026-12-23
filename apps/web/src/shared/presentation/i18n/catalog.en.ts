@@ -1202,7 +1202,7 @@ export const en: Catalog = {
   "legal.terms.description": "Account rules, acceptable use, and how Futrob treats EA data.",
   "legal.terms.service.title": "The service",
   "legal.terms.service.body":
-    "Futrob is a Davion Software product for operating EA SPORTS FC Clubs competitions. It is available in Spanish and English. Creating an account means you accept these terms as published.",
+    "Futrob is a Davion Software product available at futrob.com for operating EA SPORTS FC Clubs competitions. It includes the Free plan, Pro and League organization plans, and the individual Player Plus subscription, available in Spanish and English. Creating an account means you accept these terms as published.",
   "legal.terms.accounts.title": "Accounts",
   "legal.terms.accounts.body":
     "You need an account with an email and a password. You are responsible for what you do with it. Do not share access or impersonate someone else. If you see misuse, tell the operator.",
@@ -1241,20 +1241,62 @@ export const en: Catalog = {
   "legal.privacy.providers.body":
     "Cloudflare serves the website and stores files. Railway hosts the Futrob API and PostgreSQL database. A separate authentication service shares that database. We use Sentry to diagnose errors in production.",
   "legal.privacy.providers.body2":
-    "When email delivery is enabled, we use Resend for account emails, competition notices and payment notifications. If you subscribe to a plan, the payment provider shown at checkout processes your payment.",
+    "When email delivery is enabled, we use Resend for account verification, recovery and deletion emails, competition notices and payment notifications. If you subscribe to a paid plan (Pro, League or Player Plus), the payment provider shown at checkout (Paddle, Culqi or Stripe) processes your payment.",
   "legal.privacy.retention.title": "Retention",
   "legal.privacy.retention.body":
     "We keep data while the account is open. Some competition records may remain if other participants still need them (for example an official result). Backups are kept for a limited period and then rotated.",
   "legal.privacy.deletion.title": "Account deletion",
   "legal.privacy.deletion.body":
-    "Open Account → Delete account. If you need to take any steps first, you’ll see what to do. Review what will be deleted and confirm your request with your password. This signs you out on all devices.",
+    "While signed in, open Account → Delete account, resolve any pending blockers, and confirm with your password. If you do not have the app or are signed out, you can start a request on the public deletion page at futrob.com/account/delete by verifying email ownership. Either path signs you out on all devices.",
   "legal.privacy.deletion.body2":
     "You have 30 days to cancel your request. Sign in again and choose to cancel the deletion.",
   "legal.privacy.deletion.body3":
     "When deletion is complete, we remove your credentials, profile, linked game accounts and personal statistics. We keep official results, competition statistics and audit records. Your name is replaced with “Deleted account”.",
+  "legal.privacy.deletion.publicAction": "Request deletion without signing in",
   "legal.privacy.contact.title": "Contact",
   "legal.privacy.contact.body":
-    "Davion Software handles privacy inquiries for Futrob. A public contact channel has not yet been confirmed. You can update your profile or request account deletion from the Account menu.",
+    "Davion Software handles privacy inquiries for Futrob (futrob.com). You can update your profile from the Account menu or start account deletion signed in or signed out from the public deletion page.",
+  "publicAccountDeletion.metaTitle": "Delete account",
+  "publicAccountDeletion.metaDescription":
+    "Request deletion of your Futrob account without signing in by verifying email ownership.",
+  "publicAccountDeletion.title": "Request account deletion",
+  "publicAccountDeletion.description":
+    "Enter your account email. We will send a single-use link valid for 60 minutes to verify ownership before scheduling deletion with a 30-day grace period.",
+  "publicAccountDeletion.emailLabel": "Account email",
+  "publicAccountDeletion.emailPlaceholder": "you@example.com",
+  "publicAccountDeletion.submit": "Send verification link",
+  "publicAccountDeletion.submitting": "Sending request…",
+  "publicAccountDeletion.acceptedTitle": "Check your inbox",
+  "publicAccountDeletion.acceptedDescription":
+    "If an active account is associated with that email, we sent a single-use verification link (valid for 60 minutes). No account is scheduled for deletion until confirmed through that link.",
+  "publicAccountDeletion.confirmTitle": "Confirm account deletion",
+  "publicAccountDeletion.confirmDescription":
+    "Once confirmed, your account will be scheduled for anonymization after a 30-day grace period and all active sessions will be signed out. You can cancel by signing in before that date.",
+  "publicAccountDeletion.confirmAction": "Confirm account deletion",
+  "publicAccountDeletion.confirming": "Confirming request…",
+  "publicAccountDeletion.scheduledTitle": "Deletion scheduled",
+  "publicAccountDeletion.scheduledDescription": ({ date }) =>
+    `Your account will be deleted on ${date} and all sessions were signed out. If you change your mind, sign in before that date to cancel.`,
+  "publicAccountDeletion.invalidTitle": "Invalid or expired link",
+  "publicAccountDeletion.invalidDescription":
+    "This verification link has already been used, expired, or is invalid. Request a new link to continue.",
+  "publicAccountDeletion.deletedTitle": "Account already deleted",
+  "publicAccountDeletion.deletedDescription":
+    "This account has already been deleted and its personal data anonymized.",
+  "publicAccountDeletion.blockedTitle": "Pending steps before deletion",
+  "publicAccountDeletion.blockedDescription":
+    "Sign in to resolve these responsibilities and then complete deletion from Account → Delete account:",
+  "publicAccountDeletion.rateLimited": ({ seconds }) =>
+    `You reached the temporary request limit. Wait ${seconds} seconds and try again.`,
+  "publicAccountDeletion.rateLimitedGeneric":
+    "You reached the temporary request limit. Wait a few minutes and try again.",
+  "publicAccountDeletion.unavailable":
+    "Verification email delivery is temporarily unavailable. Please try again later.",
+  "publicAccountDeletion.error": "We could not process your request. Please try again.",
+  "publicAccountDeletion.requestNewLink": "Request a new link",
+  "publicAccountDeletion.signIn": "Sign in",
+  "publicAccountDeletion.backPrivacy": "View privacy policy",
+  "publicAccountDeletion.backHome": "Back to home",
   "legal.refunds.meta.title": "Refunds",
   "legal.refunds.meta.description": "How to cancel or request a payment review in Futrob.",
   "legal.refunds.title": "Refunds",

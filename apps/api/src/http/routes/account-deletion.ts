@@ -1,16 +1,23 @@
 import {
   accountDeletionStatusSchema,
+  initiatePublicAccountDeletionResponseSchema,
   runAccountDeletionResponseSchema,
   type AccountDeletionStatusDto,
 } from "@futrob/api-contracts";
 import type { AccountDeletionStatus } from "@futrob/identity";
 import type { Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
-import { failureToHttp } from "@/http/errors.ts";
-import { createInternalOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
+import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
+import {
+  createBffOpenApiRouter,
+  createInternalOpenApiRouter,
+  createServiceOpenApiRouter,
+} from "@/http/openapi/router.ts";
 import {
   cancelAccountDeletionRoute,
+  confirmPublicAccountDeletionRoute,
   getAccountDeletionRoute,
+  initiatePublicAccountDeletionRoute,
   requestAccountDeletionRoute,
   runAccountDeletionRoute,
 } from "@/http/openapi/routes/identity.ts";
@@ -28,6 +35,45 @@ export function accountDeletionStatusDto(status: AccountDeletionStatus): Account
         : { status: "active" },
     blockers: status.blockers,
   });
+}
+
+/**
+ * Signed-out account deletion routes called by the rate-limited web BFF (ADR-0030, ADR-0034).
+ * Register before any actor-scoped router.
+ */
+export function registerPublicAccountDeletionRoutes(app: Hono, deps: AppDeps): void {
+  const { accountDeletion } = deps.modules;
+  const bff = createBffOpenApiRouter(deps);
+
+  bff.openapi(initiatePublicAccountDeletionRoute, async (c) => {
+    if (!accountDeletion.initiatePublic) {
+      return apiErrorResponse(503, {
+        code: "notifications.email_provider_not_configured",
+        messageKey: "errors.notifications.email_provider_not_configured",
+      });
+    }
+    const body = c.req.valid("json");
+    const result = await accountDeletion.initiatePublic.execute({
+      email: body.email,
+      locale: body.locale,
+    });
+    return jsonResponse(initiatePublicAccountDeletionResponseSchema.parse(result), 202);
+  });
+
+  bff.openapi(confirmPublicAccountDeletionRoute, async (c) => {
+    const { token } = c.req.valid("json");
+    const result = await accountDeletion.confirmPublic.execute({ token });
+    if (result.isOk()) return jsonResponse(accountDeletionStatusDto(result.value));
+    if (result.error.code === "identity.account_deletion_blocked") {
+      return failureToHttp(
+        { code: result.error.code, details: { blockers: [...result.error.details.blockers] } },
+        409,
+      );
+    }
+    return failureToHttp(result.error, 404);
+  });
+
+  app.route("/", bff);
 }
 
 export function registerAccountDeletionRoutes(app: Hono, deps: AppDeps): void {

@@ -98,7 +98,6 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
          id = EXCLUDED.id,
          encounter_id = EXCLUDED.encounter_id,
          competition_id = EXCLUDED.competition_id,
-         organization_id = EXCLUDED.organization_id,
          team_id = EXCLUDED.team_id,
          correlation_status = EXCLUDED.correlation_status,
          external_club_id = EXCLUDED.external_club_id,
@@ -119,7 +118,8 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
          red_cards = EXCLUDED.red_cards,
          is_mvp = EXCLUDED.is_mvp,
          rating = EXCLUDED.rating,
-         source = EXCLUDED.source`,
+         source = EXCLUDED.source
+       WHERE team_match_contributions.organization_id = EXCLUDED.organization_id`,
       values,
     );
   }
@@ -141,10 +141,13 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
     );
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM team_match_contributions WHERE competition_id = $1`,
-      [competitionId],
+      `DELETE FROM team_match_contributions WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
   }
 
@@ -166,11 +169,11 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
 
   async listByCompetition(
     competitionId: CompetitionId,
-    organizationId?: OrganizationId,
+    organizationId: OrganizationId,
   ): Promise<TeamMatchContribution[]> {
     const result = await getPgExecutor(this.pool).query<TeamContributionRow>(
-      `SELECT * FROM team_match_contributions WHERE competition_id = $1 AND ($2::text IS NULL OR organization_id = $2)`,
-      [competitionId, organizationId ?? null],
+      `SELECT * FROM team_match_contributions WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
     return this.rehydrateRows(result.rows);
   }
@@ -200,7 +203,6 @@ export class PostgresTeamCompetitionStatsRepository implements TeamCompetitionSt
          averages, per90, partial, source_revision_max, updated_at
        ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11)
        ON CONFLICT (team_id, competition_id) DO UPDATE SET
-         organization_id = EXCLUDED.organization_id,
          matches_played = EXCLUDED.matches_played,
          minutes = EXCLUDED.minutes,
          totals = EXCLUDED.totals,
@@ -208,7 +210,8 @@ export class PostgresTeamCompetitionStatsRepository implements TeamCompetitionSt
          per90 = EXCLUDED.per90,
          partial = EXCLUDED.partial,
          source_revision_max = EXCLUDED.source_revision_max,
-         updated_at = EXCLUDED.updated_at`,
+         updated_at = EXCLUDED.updated_at
+       WHERE team_competition_stats.organization_id = EXCLUDED.organization_id`,
       [
         stats.teamId,
         stats.competitionId,
@@ -228,34 +231,45 @@ export class PostgresTeamCompetitionStatsRepository implements TeamCompetitionSt
   async findByTeamAndCompetition(
     teamId: TeamId,
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<TeamCompetitionStats | null> {
     const result = await getPgExecutor(this.pool).query<TeamCompetitionStatsRow>(
-      `SELECT * FROM team_competition_stats WHERE team_id = $1 AND competition_id = $2`,
-      [teamId, competitionId],
+      `SELECT * FROM team_competition_stats WHERE team_id = $1 AND competition_id = $2 AND organization_id = $3`,
+      [teamId, competitionId, organizationId],
     );
     const row = result.rows[0];
     return row ? rehydrateTeamCompetitionStats(row) : null;
   }
 
-  async listByCompetition(competitionId: CompetitionId): Promise<TeamCompetitionStats[]> {
+  async listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<TeamCompetitionStats[]> {
     const result = await getPgExecutor(this.pool).query<TeamCompetitionStatsRow>(
-      `SELECT * FROM team_competition_stats WHERE competition_id = $1`,
-      [competitionId],
+      `SELECT * FROM team_competition_stats WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
     return result.rows.map(rehydrateTeamCompetitionStats);
   }
 
-  async deleteByTeamAndCompetition(teamId: TeamId, competitionId: CompetitionId): Promise<void> {
+  async deleteByTeamAndCompetition(
+    teamId: TeamId,
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM team_competition_stats WHERE team_id = $1 AND competition_id = $2`,
-      [teamId, competitionId],
+      `DELETE FROM team_competition_stats WHERE team_id = $1 AND competition_id = $2 AND organization_id = $3`,
+      [teamId, competitionId, organizationId],
     );
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM team_competition_stats WHERE competition_id = $1`,
-      [competitionId],
+      `DELETE FROM team_competition_stats WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
   }
 }
@@ -271,12 +285,12 @@ export class PostgresCompetitionStandingSnapshotRepository implements Competitio
          updated_at
        ) VALUES ($1, $2, $3, '[]'::jsonb, $4::jsonb, $5, $6)
        ON CONFLICT (competition_id) DO UPDATE SET
-         organization_id = EXCLUDED.organization_id,
          formula_version = EXCLUDED.formula_version,
          rows = EXCLUDED.rows,
          tables = EXCLUDED.tables,
          source_revision_max = EXCLUDED.source_revision_max,
-         updated_at = EXCLUDED.updated_at`,
+         updated_at = EXCLUDED.updated_at
+       WHERE competition_standing_snapshots.organization_id = EXCLUDED.organization_id`,
       [
         snapshot.competitionId,
         snapshot.organizationId,
@@ -290,19 +304,23 @@ export class PostgresCompetitionStandingSnapshotRepository implements Competitio
 
   async findByCompetition(
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<CompetitionStandingSnapshot | null> {
     const result = await getPgExecutor(this.pool).query<StandingSnapshotRow>(
-      `SELECT * FROM competition_standing_snapshots WHERE competition_id = $1`,
-      [competitionId],
+      `SELECT * FROM competition_standing_snapshots WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
     const row = result.rows[0];
     return row ? rehydrateStandingSnapshot(row) : null;
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM competition_standing_snapshots WHERE competition_id = $1`,
-      [competitionId],
+      `DELETE FROM competition_standing_snapshots WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
   }
 }
@@ -312,11 +330,18 @@ export class PostgresRankingSnapshotRepository implements RankingSnapshotReposit
 
   async replaceForCompetition(
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
     snapshots: readonly RankingSnapshot[],
   ): Promise<void> {
-    await this.deleteByCompetition(competitionId);
-    if (snapshots.length === 0) return;
+    const scoped = snapshots.filter(
+      (snapshot) =>
+        snapshot.competitionId === competitionId && snapshot.organizationId === organizationId,
+    );
+    await this.deleteByCompetition(competitionId, organizationId);
+    if (scoped.length === 0) return;
     // Every kind in one statement (#403): one array per column, unnested row by row.
+    // `ON CONFLICT DO NOTHING` guarantees a foreign tenant's snapshot on the same competition_id
+    // can never be overwritten even if a caller passes mismatched scope.
     await getPgExecutor(this.pool).query(
       `INSERT INTO ranking_snapshots (
          competition_id, organization_id, kind, formula_version, eligibility, rows,
@@ -330,24 +355,28 @@ export class PostgresRankingSnapshotRepository implements RankingSnapshotReposit
        ) AS input(
          competition_id, organization_id, kind, formula_version, eligibility, rows,
          source_revision_max, updated_at
-       )`,
+       )
+       ON CONFLICT (competition_id, kind) DO NOTHING`,
       [
-        snapshots.map((snapshot) => snapshot.competitionId),
-        snapshots.map((snapshot) => snapshot.organizationId),
-        snapshots.map((snapshot) => snapshot.kind),
-        snapshots.map((snapshot) => snapshot.formulaVersion),
-        snapshots.map((snapshot) => JSON.stringify(snapshot.eligibility)),
-        snapshots.map((snapshot) => JSON.stringify(snapshot.rows)),
-        snapshots.map((snapshot) => snapshot.sourceRevisionMax),
-        snapshots.map((snapshot) => snapshot.updatedAt.toISOString()),
+        scoped.map((snapshot) => snapshot.competitionId),
+        scoped.map((snapshot) => snapshot.organizationId),
+        scoped.map((snapshot) => snapshot.kind),
+        scoped.map((snapshot) => snapshot.formulaVersion),
+        scoped.map((snapshot) => JSON.stringify(snapshot.eligibility)),
+        scoped.map((snapshot) => JSON.stringify(snapshot.rows)),
+        scoped.map((snapshot) => snapshot.sourceRevisionMax),
+        scoped.map((snapshot) => snapshot.updatedAt.toISOString()),
       ],
     );
   }
 
-  async listByCompetition(competitionId: CompetitionId): Promise<RankingSnapshot[]> {
+  async listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<RankingSnapshot[]> {
     const result = await getPgExecutor(this.pool).query<RankingSnapshotRow>(
-      `SELECT * FROM ranking_snapshots WHERE competition_id = $1`,
-      [competitionId],
+      `SELECT * FROM ranking_snapshots WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
     return result.rows
       .map(rehydrateRankingSnapshot)
@@ -356,20 +385,24 @@ export class PostgresRankingSnapshotRepository implements RankingSnapshotReposit
 
   async findByCompetitionAndKind(
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
     kind: RankingKind,
   ): Promise<RankingSnapshot | null> {
     const result = await getPgExecutor(this.pool).query<RankingSnapshotRow>(
-      `SELECT * FROM ranking_snapshots WHERE competition_id = $1 AND kind = $2`,
-      [competitionId, kind],
+      `SELECT * FROM ranking_snapshots WHERE competition_id = $1 AND organization_id = $2 AND kind = $3`,
+      [competitionId, organizationId, kind],
     );
     const row = result.rows[0];
     return row ? rehydrateRankingSnapshot(row) : null;
   }
 
-  async deleteByCompetition(competitionId: CompetitionId): Promise<void> {
+  async deleteByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void> {
     await getPgExecutor(this.pool).query(
-      `DELETE FROM ranking_snapshots WHERE competition_id = $1`,
-      [competitionId],
+      `DELETE FROM ranking_snapshots WHERE competition_id = $1 AND organization_id = $2`,
+      [competitionId, organizationId],
     );
   }
 }

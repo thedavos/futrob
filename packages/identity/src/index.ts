@@ -55,6 +55,7 @@ export {
   ACCOUNT_DELETION_GRACE_DAYS,
   ACTOR_DELETED_EVENT,
   DELETED_ACCOUNT_DISPLAY_NAME,
+  PUBLIC_ACCOUNT_DELETION_TOKEN_TTL_MINUTES,
   type AccountDeletionBlocker,
   type AccountDeletionState,
   type ActorDeletedEvent,
@@ -64,13 +65,18 @@ export {
   AccountDeleted,
   AccountDeletionInProgress,
   AccountReauthenticationFailed,
+  PublicAccountDeletionTokenInvalid,
 } from "./domain/errors/account-deletion.errors.ts";
 export type {
   AccountDeletionBlockersPort,
   AccountDeletionRepository,
+  ActorByEmailReaderPort,
   ActorIdentityEraserPort,
   ActorSessionsPort,
   CredentialVerifierPort,
+  PublicAccountDeletionMailPort,
+  PublicAccountDeletionTokenRepository,
+  PublicAccountDeletionTokenServicePort,
 } from "./domain/ports/account-deletion.port.ts";
 export {
   CancelAccountDeletionUseCase,
@@ -81,6 +87,13 @@ export {
   type ExecuteAccountDeletionResult,
   type RequestAccountDeletionInput,
 } from "./application/account-deletion/account-deletion.use-cases.ts";
+export {
+  ConfirmPublicAccountDeletionUseCase,
+  InitiatePublicAccountDeletionUseCase,
+  type ConfirmPublicAccountDeletionInput,
+  type InitiatePublicAccountDeletionInput,
+  type InitiatePublicAccountDeletionResult,
+} from "./application/account-deletion/public-account-deletion.use-cases.ts";
 export type {
   SessionRevocationBatch,
   SessionRevocationFeedPort,

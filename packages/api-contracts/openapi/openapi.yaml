@@ -3330,6 +3330,45 @@ paths:
                 - nonCriticalEmail
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /notifications/webhooks/resend:
+    post:
+      responses:
+        "204":
+          description: Webhook accepted or already processed
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          $ref: "#/components/responses/ApiError"
+        "401":
+          description: Missing or invalid Svix/Resend signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "503":
+          description: Webhook signing secret is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: receiveResendEmailWebhook
+      tags:
+        - notifications
+      summary: Receive a signed Resend webhook event for email suppression (raw JSON)
+      description: Verifies the Svix/Resend HMAC signature over the unparsed raw
+        request body. Permanently bounced (`email.bounced`) and complained
+        (`email.complained`) addresses are recorded idempotently so non-critical
+        outbox deliveries skip them without calling Resend.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
   /official-results/{officialResultId}/void:
     post:
       parameters:
@@ -9185,6 +9224,122 @@ paths:
       summary: List roster memberships of the authenticated player
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /public/account-deletion:
+    post:
+      responses:
+        "202":
+          description: Uniform anti-enumeration acknowledgement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InitiatePublicAccountDeletionResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a160
+          $ref: "#/components/responses/ApiError"
+        "401": *a160
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: Email delivery is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: initiatePublicAccountDeletion
+      tags:
+        - identity
+      summary: Start signed-out account deletion via email ownership verification
+      description: Actor-free BFF route (rate-limited at the web BFF per ADR-0034).
+        Returns a uniform 202 acknowledgement whether or not the email matches
+        an account. Active accounts receive a one-time expiring verification
+        link.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  maxLength: 254
+                  format: email
+                locale:
+                  type: string
+                  enum:
+                    - es
+                    - en
+                  default: es
+              required:
+                - email
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+  /public/account-deletion/confirm:
+    post:
+      responses:
+        "200":
+          description: Scheduled deletion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionStatus"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a161
+          $ref: "#/components/responses/ApiError"
+        "401": *a161
+        "404":
+          description: The verification token is invalid/expired
+            (`identity.account_deletion_token_invalid`) or the account was
+            deleted (`identity.account_deleted`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "409":
+          description: The account holds responsibilities listed in `details.blockers`
+            (`identity.account_deletion_blocked`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      operationId: confirmPublicAccountDeletion
+      tags:
+        - identity
+      summary: Confirm ownership with the emailed one-time token and schedule account
+        deletion
+      description: Actor-free BFF route. Consumes the one-time token, enforces all
+        ADR-0030 blockers and grace period rules, schedules deletion, and
+        revokes all sessions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+              required:
+                - token
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
   /public/competitions:
     get:
       responses:
@@ -9537,12 +9692,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a160
+        "400": &a162
           $ref: "#/components/responses/ApiError"
-        "404": *a160
+        "404": *a162
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a160
+        "503": *a162
       operationId: getPublicChampionGraphic
       tags:
         - public-portal
@@ -9646,9 +9801,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a161
+        "400": &a163
           $ref: "#/components/responses/ApiError"
-        "404": *a161
+        "404": *a163
       operationId: getPublicFixture
       tags:
         - public-portal
@@ -9714,12 +9869,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a162
+        "400": &a164
           $ref: "#/components/responses/ApiError"
-        "404": *a162
+        "404": *a164
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a162
+        "503": *a164
       operationId: getPublicFixtureGraphic
       tags:
         - public-portal
@@ -9915,12 +10070,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a163
+        "400": &a165
           $ref: "#/components/responses/ApiError"
-        "404": *a163
+        "404": *a165
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a163
+        "503": *a165
       operationId: getPublicResultGraphic
       tags:
         - public-portal
@@ -10095,12 +10250,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a164
+        "400": &a166
           $ref: "#/components/responses/ApiError"
-        "404": *a164
+        "404": *a166
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a164
+        "503": *a166
       operationId: getPublicStandingsGraphic
       tags:
         - public-portal
@@ -10325,12 +10480,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a165
+        "400": &a167
           $ref: "#/components/responses/ApiError"
-        "401": *a165
-        "403": *a165
-        "404": *a165
-        "409": *a165
+        "401": *a167
+        "403": *a167
+        "404": *a167
+        "409": *a167
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -10364,11 +10519,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a166
+        "400": &a168
           $ref: "#/components/responses/ApiError"
-        "401": *a166
-        "404": *a166
-        "409": *a166
+        "401": *a168
+        "404": *a168
+        "409": *a168
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -11198,6 +11353,7 @@ components:
             - invitation-preview
             - invitation-public-preview
             - player-search
+            - public-account-deletion
             - public-club-search
             - public-result-graphic
             - public-competition-explore
@@ -27505,6 +27661,15 @@ components:
         - target
         - type
         - reason
+    InitiatePublicAccountDeletionResponse:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+          enum:
+            - true
+      required:
+        - accepted
     InspectCompetitionInvitationResponse:
       type: object
       properties:
@@ -38854,7 +39019,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a167
+        X-Request-ID: &a169
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -38863,7 +39028,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a167
+        X-Request-ID: *a169
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

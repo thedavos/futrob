@@ -14,6 +14,10 @@ export {
   requestAccountDeletionRequestSchema,
   requestAccountDeletionResponseSchema,
   cancelAccountDeletionResponseSchema,
+  initiatePublicAccountDeletionRequestSchema,
+  initiatePublicAccountDeletionResponseSchema,
+  confirmPublicAccountDeletionRequestSchema,
+  confirmPublicAccountDeletionResponseSchema,
   runAccountDeletionResponseSchema,
   type AccountDeletionBlockerDto,
   type AccountDeletionStateDto,
@@ -22,6 +26,10 @@ export {
   type RequestAccountDeletionRequest,
   type RequestAccountDeletionResponse,
   type CancelAccountDeletionResponse,
+  type InitiatePublicAccountDeletionRequest,
+  type InitiatePublicAccountDeletionResponse,
+  type ConfirmPublicAccountDeletionRequest,
+  type ConfirmPublicAccountDeletionResponse,
   type RunAccountDeletionResponse,
 } from "./account-deletion.ts";
 export {

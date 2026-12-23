@@ -21,6 +21,8 @@ type AuditNarrativeParams = {
 };
 
 export interface MessageParamsByKey extends AuditNarrativeParams {
+  readonly "publicAccountDeletion.rateLimited": { readonly seconds: number };
+  readonly "publicAccountDeletion.scheduledDescription": { readonly date: string };
   readonly "competitions.entryInvitation.organizer": { readonly name: string };
   readonly "competitions.entryInvitation.deadline": { readonly date: string };
   readonly "competitions.entryInvitation.shareText": { readonly name: string };

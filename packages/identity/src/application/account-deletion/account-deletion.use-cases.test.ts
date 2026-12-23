@@ -17,6 +17,10 @@ import {
   GetAccountDeletionStatusUseCase,
   RequestAccountDeletionUseCase,
 } from "./account-deletion.use-cases.ts";
+import {
+  ConfirmPublicAccountDeletionUseCase,
+  InitiatePublicAccountDeletionUseCase,
+} from "./public-account-deletion.use-cases.ts";
 
 const alex = asActorId("actor-alex");
 const PASSWORD = "correct horse";
@@ -479,5 +483,115 @@ describe("account deletion", () => {
       requestedAt: new Date("2026-11-12T09:00:00.000Z"),
       scheduledFor: new Date("2026-12-12T09:00:00.000Z"),
     });
+  });
+
+  it("initiates public deletion uniformly, enforces blockers, and schedules on valid one-time token", async () => {
+    const w = world();
+    const sent: Array<{ to: string; confirmUrl: string }> = [];
+    const tokens = new Map<
+      string,
+      { actorId: ActorId; email: string; expiresAt: Date; consumedAt: Date | null }
+    >();
+    const tokenRepo = {
+      async create(input: {
+        id: string;
+        actorId: ActorId;
+        email: string;
+        tokenHash: string;
+        createdAt: Date;
+        expiresAt: Date;
+      }) {
+        for (const row of tokens.values()) {
+          if (row.actorId === input.actorId && row.consumedAt === null) {
+            row.consumedAt = input.createdAt;
+          }
+        }
+        tokens.set(input.tokenHash, {
+          actorId: input.actorId,
+          email: input.email,
+          expiresAt: input.expiresAt,
+          consumedAt: null,
+        });
+      },
+      async findActiveByHash(input: { tokenHash: string; now: Date }) {
+        const row = tokens.get(input.tokenHash);
+        if (!row || row.consumedAt !== null || row.expiresAt <= input.now) return null;
+        return { actorId: row.actorId, email: row.email };
+      },
+      async consumeByHash(input: { tokenHash: string; now: Date }) {
+        const row = tokens.get(input.tokenHash);
+        if (!row || row.consumedAt !== null || row.expiresAt <= input.now) return null;
+        row.consumedAt = input.now;
+        return { actorId: row.actorId, email: row.email };
+      },
+    };
+    let seq = 0;
+    const tokenService = {
+      generate: () => {
+        const rawToken = `raw-token-${++seq}`;
+        return { rawToken, tokenHash: `hash-${rawToken}` };
+      },
+      hash: (rawToken: string) => `hash-${rawToken}`,
+    };
+    const initiate = new InitiatePublicAccountDeletionUseCase({
+      actorsByEmail: {
+        findActiveByEmail: async (email) =>
+          email === "alex@futrob.com"
+            ? { actorId: alex, displayName: "Alex", email: "alex@futrob.com" }
+            : null,
+      },
+      accounts: w.deps.accounts,
+      tokens: tokenRepo,
+      tokenService,
+      mail: {
+        sendVerification: async (msg) => {
+          sent.push({ to: msg.to, confirmUrl: msg.confirmUrl });
+        },
+      },
+      confirmUrl: (raw) => `https://futrob.com/account/delete?token=${raw}`,
+      clock: w.deps.clock,
+      ids: { generate: () => `id-${++seq}` },
+    });
+    const confirm = new ConfirmPublicAccountDeletionUseCase({
+      accounts: w.deps.accounts,
+      blockers: w.deps.blockers,
+      sessions: w.deps.sessions,
+      tokens: tokenRepo,
+      tokenService,
+      transaction: { runInTransaction: (fn) => fn() },
+      clock: w.deps.clock,
+    });
+
+    // Uniform response for missing and existing email.
+    expect(await initiate.execute({ email: "unknown@futrob.com", locale: "es" })).toEqual({
+      accepted: true,
+    });
+    expect(sent).toHaveLength(0);
+
+    expect(await initiate.execute({ email: "ALEX@futrob.com", locale: "es" })).toEqual({
+      accepted: true,
+    });
+    expect(sent).toHaveLength(1);
+    const token = sent[0]!.confirmUrl.split("token=")[1] ?? "";
+    expect(token).toBe("raw-token-1");
+
+    // Blockers are still enforced on confirmation.
+    w.blockers.set(alex, [captaincy]);
+    const blocked = await confirm.execute({ token });
+    expect(blocked.isErr() && blocked.error.code).toBe("identity.account_deletion_blocked");
+
+    // Once blockers are resolved, confirmation schedules deletion, revokes sessions, and consumes token.
+    w.blockers.delete(alex);
+    const scheduled = await confirm.execute({ token });
+    expect(scheduled.isOk() && scheduled.value.state).toEqual({
+      kind: "scheduled",
+      requestedAt: REQUESTED,
+      scheduledFor: DEADLINE,
+    });
+    expect(w.signedIn.has(alex)).toBe(false);
+
+    // Second confirmation with same token fails.
+    const replay = await confirm.execute({ token });
+    expect(replay.isErr() && replay.error.code).toBe("identity.account_deletion_token_invalid");
   });
 });

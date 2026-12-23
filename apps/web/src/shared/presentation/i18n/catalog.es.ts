@@ -1211,7 +1211,7 @@ export const es = {
     "Reglas de la cuenta, el uso aceptable y cómo Futrob trata los datos de EA.",
   "legal.terms.service.title": "El servicio",
   "legal.terms.service.body":
-    "Futrob es un producto de Davion Software para operar competiciones de EA SPORTS FC Clubs. Está disponible en español e inglés. Al crear una cuenta aceptas estas condiciones en el estado en que se publican.",
+    "Futrob es un producto de Davion Software disponible en futrob.com para operar competiciones de EA SPORTS FC Clubs. Incluye el plan Free, planes de organización Pro y Liga, y la suscripción individual Player Plus, disponibles en español e inglés. Al crear una cuenta aceptas estas condiciones en el estado en que se publican.",
   "legal.terms.accounts.title": "Cuentas",
   "legal.terms.accounts.body":
     "Necesitas una cuenta con un correo y una contraseña. Eres responsable de lo que hagas con ella. No compartas el acceso ni te hagas pasar por otra persona. Si detectas un uso indebido, avisa al operador.",
@@ -1251,20 +1251,62 @@ export const es = {
   "legal.privacy.providers.body":
     "Cloudflare sirve la web y almacena archivos. La API de Futrob y la base de datos PostgreSQL se alojan en Railway. La autenticación se gestiona en un servicio separado que comparte esa base de datos. Usamos Sentry para diagnosticar errores en producción.",
   "legal.privacy.providers.body2":
-    "Cuando está habilitado el envío de correos, usamos Resend para enviar correos de verificación y recuperación de cuenta, avisos de competición y comunicaciones de pago. Si contratas un plan, la pasarela que aparece al pagar procesa el cobro.",
+    "Cuando está habilitado el envío de correos, usamos Resend para enviar correos de verificación, recuperación y eliminación de cuenta, avisos de competición y comunicaciones de pago. Si contratas un plan de pago (Pro, Liga o Player Plus), la pasarela que aparece al pagar (Paddle, Culqi o Stripe) procesa el cobro.",
   "legal.privacy.retention.title": "Conservación",
   "legal.privacy.retention.body":
     "Guardamos los datos mientras la cuenta esté abierta. Algunos registros de competición pueden permanecer si otros participantes aún los necesitan (por ejemplo un resultado oficial). Las copias de seguridad se conservan un tiempo limitado y luego se rotan.",
   "legal.privacy.deletion.title": "Eliminación de la cuenta",
   "legal.privacy.deletion.body":
-    "Abre Cuenta → Eliminar cuenta. Si hay algún requisito pendiente, verás cómo resolverlo. Revisa qué se eliminará y confirma la solicitud con tu contraseña. Se cerrarán todas tus sesiones.",
+    "Abre Cuenta → Eliminar cuenta cuando tengas sesión iniciada, revisa los requisitos pendientes y confirma con tu contraseña. Si no tienes acceso a la app o no iniciaste sesión, puedes iniciar la solicitud desde la página pública de eliminación en futrob.com/account/delete verificando la titularidad de tu correo. En ambos casos se cerrarán todas tus sesiones.",
   "legal.privacy.deletion.body2":
     "Tienes 30 días para cancelar la solicitud. Para hacerlo, vuelve a iniciar sesión y elige cancelar la eliminación.",
   "legal.privacy.deletion.body3":
     "Al completar la eliminación, borramos tus credenciales, tu perfil, tus vínculos con cuentas de juego y tus estadísticas personales. Conservamos los resultados oficiales, las estadísticas de competición y los registros de auditoría. Tu nombre se sustituye por «Cuenta eliminada».",
+  "legal.privacy.deletion.publicAction": "Solicitar eliminación sin iniciar sesión",
   "legal.privacy.contact.title": "Contacto",
   "legal.privacy.contact.body":
-    "Davion Software gestiona las consultas de privacidad de Futrob. Aún no hay un canal público de contacto confirmado. Puedes actualizar tu perfil o solicitar la eliminación de tu cuenta desde el menú Cuenta.",
+    "Davion Software gestiona las consultas de privacidad de Futrob (futrob.com). Puedes actualizar tu perfil desde el menú Cuenta o iniciar la eliminación de tu cuenta con o sin sesión desde la página pública de eliminación.",
+  "publicAccountDeletion.metaTitle": "Eliminar cuenta",
+  "publicAccountDeletion.metaDescription":
+    "Solicita la eliminación de tu cuenta de Futrob sin iniciar sesión verificando la titularidad de tu correo.",
+  "publicAccountDeletion.title": "Solicitar eliminación de cuenta",
+  "publicAccountDeletion.description":
+    "Ingresa el correo de tu cuenta. Te enviaremos un enlace de un solo uso válido por 60 minutos para verificar titularidad antes de programar el borrado con 30 días de plazo de gracia.",
+  "publicAccountDeletion.emailLabel": "Correo de tu cuenta",
+  "publicAccountDeletion.emailPlaceholder": "tu@correo.com",
+  "publicAccountDeletion.submit": "Enviar enlace de verificación",
+  "publicAccountDeletion.submitting": "Enviando solicitud…",
+  "publicAccountDeletion.acceptedTitle": "Revisa tu correo",
+  "publicAccountDeletion.acceptedDescription":
+    "Si existe una cuenta activa asociada a ese correo, enviamos un enlace de verificación de un solo uso (válido por 60 minutos). Ninguna cuenta se programa para eliminación hasta confirmar desde ese enlace.",
+  "publicAccountDeletion.confirmTitle": "Confirmar eliminación de cuenta",
+  "publicAccountDeletion.confirmDescription":
+    "Al confirmar, tu cuenta quedará programada para anonimización tras un plazo de gracia de 30 días y se cerrarán todas tus sesiones. Puedes cancelar iniciando sesión antes de esa fecha.",
+  "publicAccountDeletion.confirmAction": "Confirmar eliminación de cuenta",
+  "publicAccountDeletion.confirming": "Confirmando solicitud…",
+  "publicAccountDeletion.scheduledTitle": "Eliminación programada",
+  "publicAccountDeletion.scheduledDescription": ({ date }) =>
+    `Tu cuenta se eliminará el ${date} y se cerraron todas tus sesiones. Si cambias de opinión, inicia sesión antes de esa fecha para cancelar la solicitud.`,
+  "publicAccountDeletion.invalidTitle": "Enlace no válido o vencido",
+  "publicAccountDeletion.invalidDescription":
+    "Este enlace de verificación ya se usó, venció o no es válido. Solicita uno nuevo para continuar.",
+  "publicAccountDeletion.deletedTitle": "Cuenta ya eliminada",
+  "publicAccountDeletion.deletedDescription":
+    "Esta cuenta ya fue eliminada y sus datos personales fueron anonimizados.",
+  "publicAccountDeletion.blockedTitle": "Requisitos pendientes antes de eliminar",
+  "publicAccountDeletion.blockedDescription":
+    "Inicia sesión para resolver estas responsabilidades y luego completa la eliminación desde Cuenta → Eliminar cuenta:",
+  "publicAccountDeletion.rateLimited": ({ seconds }) =>
+    `Has alcanzado el límite temporal de solicitudes. Espera ${seconds} segundos e inténtalo de nuevo.`,
+  "publicAccountDeletion.rateLimitedGeneric":
+    "Has alcanzado el límite temporal de solicitudes. Espera unos minutos e inténtalo de nuevo.",
+  "publicAccountDeletion.unavailable":
+    "El envío de correos de verificación no está disponible en este momento. Inténtalo más tarde.",
+  "publicAccountDeletion.error": "No pudimos procesar tu solicitud. Inténtalo de nuevo.",
+  "publicAccountDeletion.requestNewLink": "Solicitar un nuevo enlace",
+  "publicAccountDeletion.signIn": "Iniciar sesión",
+  "publicAccountDeletion.backPrivacy": "Ver política de privacidad",
+  "publicAccountDeletion.backHome": "Volver al inicio",
   "legal.refunds.meta.title": "Reembolsos",
   "legal.refunds.meta.description": "Cómo cancelar o solicitar la revisión de un cobro en Futrob.",
   "legal.refunds.title": "Reembolsos",

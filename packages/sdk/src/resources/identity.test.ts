@@ -212,4 +212,44 @@ describe("createFutrobClient identity", () => {
     );
     expect(result.onboarding.completed).toBe(true);
   });
+
+  it("calls public account deletion initiation and confirmation endpoints", async () => {
+    const requests: Array<{ url: string; body: unknown }> = [];
+    const client = createFutrobClient({
+      baseUrl: "https://futrob.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        const url = requestUrl(input);
+        requests.push({ url, body: parseMockJsonBody(init) });
+        if (url.endsWith("/confirm")) {
+          return Response.json({
+            deletion: {
+              status: "scheduled",
+              requestedAt: "2026-11-10T09:00:00.000Z",
+              scheduledFor: "2026-12-10T09:00:00.000Z",
+            },
+            blockers: [],
+          });
+        }
+        return Response.json({ accepted: true }, { status: 202 });
+      }),
+    });
+
+    await expect(
+      client.identity.initiatePublicAccountDeletion({ email: "player@futrob.com", locale: "es" }),
+    ).resolves.toEqual({ accepted: true });
+    await expect(
+      client.identity.confirmPublicAccountDeletion({ token: "verify-token-123" }),
+    ).resolves.toMatchObject({ deletion: { status: "scheduled" }, blockers: [] });
+
+    expect(requests).toEqual([
+      {
+        url: "https://futrob.com/api/v1/public/account-deletion",
+        body: { email: "player@futrob.com", locale: "es" },
+      },
+      {
+        url: "https://futrob.com/api/v1/public/account-deletion/confirm",
+        body: { token: "verify-token-123" },
+      },
+    ]);
+  });
 });

@@ -150,20 +150,30 @@ Default port is `8787`. The app boots without a database. Without
 
 ## Environment
 
-| Variable                     | Required           | Default                                       | Purpose                                                                            |
-| ---------------------------- | ------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `PORT`                       | no                 | `8787`                                        | HTTP listen port                                                                   |
-| `NODE_ENV`                   | no                 | `development`                                 | Runtime mode                                                                       |
-| `DATABASE_URL`               | no (prod: yes)     | unset                                         | Postgres (Neon in dev, Railway in prod); also required to sign in                  |
-| `INTERNAL_JOB_SECRET`        | yes                | unset                                         | Shared with `apps/web` for trusted BFF calls (game-data, orgs, …)                  |
-| `RESULTS_SYSTEM_ACTOR_ID`    | for Results expiry | unset                                         | Existing actor provisioned through apps/auth; automatic audit uses capacity=system |
-| `INITIAL_SUPERUSER_ACTOR_ID` | no                 | unset                                         | Seeds and audits the first superuser; must be an existing actor                    |
-| `EA_CLUBS_BASE_URL`          | no                 | `https://proclubs.ea.com/api/fc`              | EA Clubs egress base                                                               |
-| `DB_POOL_MAX`                | no                 | `15`                                          | Product Postgres pool size (1..100)                                                |
-| `DB_STATEMENT_TIMEOUT_MS`    | no                 | `10000`                                       | Longest one product statement may run, lock waits included (1000..60000)           |
-| `SERVER_TIMING_ENABLED`      | no                 | off (on in development)                       | `true` adds `Server-Timing` to responses; staging only                             |
-| `SENTRY_TRACES_SAMPLE_RATE`  | no                 | `0.1`                                         | Share of requests traced (0..1); an invalid value keeps the default                |
-| `CORS_ORIGINS`               | no                 | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated browser origins allowed to call the API                            |
+| Variable                        | Required           | Default                                       | Purpose                                                                                 |
+| ------------------------------- | ------------------ | --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `PORT`                          | no                 | `8787`                                        | HTTP listen port                                                                        |
+| `NODE_ENV`                      | no                 | `development`                                 | Runtime mode                                                                            |
+| `DATABASE_URL`                  | no (prod: yes)     | unset                                         | Postgres (Neon in dev, Railway in prod); also required to sign in                       |
+| `BFF_SERVICE_SECRET`            | prod: yes          | falls back to `INTERNAL_JOB_SECRET`           | Shared with `apps/web` BFF for actor/anonymous calls and rate-limit checks              |
+| `INTERNAL_JOB_SECRET`           | yes                | unset                                         | Shared with `apps/web` crons/queues for scheduled internal jobs only                    |
+| `FUTROB_AUTH_BASE_URL`          | prod: yes          | unset                                         | `apps/auth` origin (Railway private network) for actor ops and direct Bearer auth       |
+| `AUTH_INTERNAL_SECRET`          | prod: yes          | unset                                         | Shared with `apps/auth` for `/internal/actors/*` and `/internal/sessions/*`             |
+| `API_TRUSTED_IP_HEADER`         | prod: recommended  | unset                                         | Load balancer client IP header (e.g. `x-real-ip`) for direct mobile Bearer limits       |
+| `RATE_LIMIT_FINGERPRINT_SECRET` | prod: yes          | unset                                         | HMAC secret for BFF/direct rate-limit windows (ADR-0034); 503 if unset                  |
+| `RESEND_API_KEY`                | for email          | unset                                         | Resend API key (ADR-0031); without it production leaves outbox pending                  |
+| `RESEND_WEBHOOK_SECRET`         | for webhooks       | unset                                         | Resend/Svix signing secret (`whsec_…`) for `POST /api/v1/notifications/webhooks/resend` |
+| `EMAIL_FROM`                    | for email          | unset                                         | Verified sender address, e.g. `Futrob <avisos@futrob.com>`                              |
+| `WEB_BASE_URL`                  | prod: yes          | `http://localhost:3000`                       | Public web origin (`https://futrob.com`) for email, deletion and QR links               |
+| `RESULTS_SYSTEM_ACTOR_ID`       | for Results expiry | unset                                         | Existing actor provisioned through apps/auth; automatic audit uses capacity=system      |
+| `SCHEDULING_SYSTEM_ACTOR_ID`    | for reminders      | unset                                         | Existing actor provisioned through apps/auth for upcoming match reminders               |
+| `INITIAL_SUPERUSER_ACTOR_ID`    | no                 | unset                                         | Seeds and audits the first superuser; must be an existing actor                         |
+| `EA_CLUBS_BASE_URL`             | no                 | `https://proclubs.ea.com/api/fc`              | EA Clubs egress base                                                                    |
+| `DB_POOL_MAX`                   | no                 | `15`                                          | Product Postgres pool size (1..100)                                                     |
+| `DB_STATEMENT_TIMEOUT_MS`       | no                 | `10000`                                       | Longest one product statement may run, lock waits included (1000..60000)                |
+| `SERVER_TIMING_ENABLED`         | no                 | off (on in development)                       | `true` adds `Server-Timing` to responses; staging only                                  |
+| `SENTRY_TRACES_SAMPLE_RATE`     | no                 | `0.1`                                         | Share of requests traced (0..1); an invalid value keeps the default                     |
+| `CORS_ORIGINS`                  | no                 | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated browser origins allowed to call the API                                 |
 
 Local file:
 
@@ -285,10 +295,13 @@ empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-cl
 - Apply every SQL migration in `apps/api/migrations/` in filename order before relying on persistence: `npm run migrate -w @futrob/api` runs the pending files (one transaction each, recorded in `schema_migrations`) against `DATABASE_URL`. This is the single history for product, auth (`auth_*`), `actors`/`identity_subjects` and `app_rate_limit_windows` ([ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)); do not stop at an older documented migration number. A database whose schema predates the ledger (it has tables but no `schema_migrations`) is never replayed from `0001`: the runner refuses until you record where it stands with `npm run migrate -w @futrob/api -- --baseline <N>` (`N` = number of the last migration already applied); those files are recorded, not executed.
 - Set `TEST_DATABASE_URL` to run the clean/legacy migration integration suite; it creates and
   removes a uniquely named schema without touching existing schemas.
-- Set `DATABASE_URL`, `INTERNAL_JOB_SECRET`, and `EA_CLUBS_BASE_URL` as service variables.
+- Set `DATABASE_URL`, `BFF_SERVICE_SECRET`, `INTERNAL_JOB_SECRET`, `FUTROB_AUTH_BASE_URL`, `AUTH_INTERNAL_SECRET`, `RATE_LIMIT_FINGERPRINT_SECRET`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_FROM`, `WEB_BASE_URL`, `API_TRUSTED_IP_HEADER`, `RESULTS_SYSTEM_ACTOR_ID`, `SCHEDULING_SYSTEM_ACTOR_ID`, and `EA_CLUBS_BASE_URL` as service variables (`BFF_SERVICE_SECRET` ≠ `INTERNAL_JOB_SECRET`).
+- Configure Resend webhook target `POST https://<api-host>/api/v1/notifications/webhooks/resend` for `email.bounced` and `email.complained` using `RESEND_WEBHOOK_SECRET` (`whsec_…`).
+- Signed-out account deletion (`LEGAL-01` / `ADR-0030`) uses `POST /api/v1/public/account-deletion` and `POST /api/v1/public/account-deletion/confirm` (called by the rate-limited web BFF at `https://futrob.com/account/delete`).
 - Sentry: set `SENTRY_DSN` (and optional `SENTRY_ENVIRONMENT`) only on the production
   service. Events send when `NODE_ENV=production` and the DSN is present. Leave both
   unset locally.
+- Install command: `npm ci` from the repository root (`tsx` is in `dependencies` so `NODE_ENV=production` builds keep it available).
 - Start command: `npm run start -w @futrob/api`. Railway injects `PORT`; the app reads it.
 - Health check path: `/api/v1/meta/health`.
 - EA egress relies on browser-like headers (`EA_CLUBS_REQUEST_HEADERS`) so Node

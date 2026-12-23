@@ -42,9 +42,14 @@ function renderDocument(documentId: LegalDocumentId, locale: "es" | "en" = "es",
     path: "/refunds",
     component: () => <LegalDocumentPage documentId={LEGAL_DOCUMENT_ID.refunds} />,
   });
+  const deleteAccount = createRoute({
+    getParentRoute: () => root,
+    path: "/account/delete",
+    component: () => <div />,
+  });
   const href = `/${documentId}${hash}`;
   const router = createRouter({
-    routeTree: root.addChildren([terms, privacy, refunds]),
+    routeTree: root.addChildren([terms, privacy, refunds, deleteAccount]),
     history: createMemoryHistory({ initialEntries: [href] }),
   });
   return render(
@@ -73,6 +78,9 @@ describe("LegalDocumentPage", () => {
       "/terms",
     );
     expect(screen.getByRole("link", { name: "Reembolsos" })).toHaveAttribute("href", "/refunds");
+    expect(
+      screen.getByRole("link", { name: "Solicitar eliminación sin iniciar sesión" }),
+    ).toHaveAttribute("href", "/account/delete");
   });
 
   it("expands and collapses the full document and updates the action for individual sections", async () => {

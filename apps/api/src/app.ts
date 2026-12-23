@@ -39,6 +39,7 @@ import { registerActorPreferencesRoutes } from "@/http/routes/actor-preferences.
 import {
   registerAccountDeletionJobRoutes,
   registerAccountDeletionRoutes,
+  registerPublicAccountDeletionRoutes,
 } from "@/http/routes/account-deletion.ts";
 import { registerOnboardingRoutes } from "@/http/routes/onboarding.ts";
 import { registerOpenApiRoutes } from "@/http/routes/openapi.ts";
@@ -187,6 +188,7 @@ export function createApp(deps: AppDeps): Hono {
   registerExternalClubCrestRoutes(v1, deps);
   registerCandidateRecalculationRoutes(v1, deps);
   registerRateLimitRoutes(v1, deps);
+  registerPublicAccountDeletionRoutes(v1, deps);
   registerPublicEntryInvitationRoutes(v1, deps);
   registerPublicGameDataClubRoutes(v1, deps);
   registerPublicCompetitionRoutes(v1, deps);

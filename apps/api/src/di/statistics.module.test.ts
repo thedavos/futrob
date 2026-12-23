@@ -305,7 +305,7 @@ describe("statistics module projection", () => {
       ...rulesByCompetition.get(competitionId)!,
       rankingEligibility: null,
     });
-    await statistics.useCases.rebuildCompetitionRankings.execute({ competitionId });
+    await statistics.useCases.rebuildCompetitionRankings.execute({ organizationId, competitionId });
     const defaultRankings = await statistics.useCases.getCompetitionRankings.execute({
       actorId: asActorId("actor-1"),
       organizationId,

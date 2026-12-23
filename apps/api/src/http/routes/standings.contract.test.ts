@@ -115,6 +115,7 @@ describe("competition standings OpenAPI contract", () => {
     await expectMatchesOpenApi(withoutFixture.clone(), "get", PATH);
     const stored = await modules.statistics.ports.standings.findByCompetition(
       performanceScope.competitionId,
+      performanceScope.organizationId,
     );
     expect(stored?.formulaVersion).toBe(COMPETITION_STANDING_FORMULA_VERSION);
     const json = await withoutFixture.json();
@@ -165,35 +166,39 @@ describe("competition standings OpenAPI contract", () => {
     // Seed a two-player scorer ranking spanning team-a and team-b so we can verify
     // both per-team visibility (teams.roster.read) and revision-bound cursor pagination.
     const saveSnapshot = (revision: number) =>
-      modules.statistics.ports.rankings.replaceForCompetition(performanceScope.competitionId, [
-        {
-          competitionId: performanceScope.competitionId,
-          organizationId: performanceScope.organizationId,
-          kind: "scorer",
-          formulaVersion: RANKING_FORMULA_VERSION,
-          rows: [
-            {
-              position: 1,
-              playerProfileId: `profile-${PERFORMANCE_HOME_CAPTAIN}`,
-              teamId: performanceHome,
-              value: 5,
-              matchesPlayed: 3,
-              minutes: 270,
-            },
-            {
-              position: 2,
-              playerProfileId: "profile-performance-away-captain",
-              teamId: performanceAway,
-              value: 3,
-              matchesPlayed: 3,
-              minutes: 270,
-            },
-          ],
-          eligibility: { minimumMatches: 0, minimumTeamMinutesRatio: 0 },
-          sourceRevisionMax: revision,
-          updatedAt: new Date(`2026-09-0${revision}T00:00:00.000Z`),
-        },
-      ]);
+      modules.statistics.ports.rankings.replaceForCompetition(
+        performanceScope.competitionId,
+        performanceScope.organizationId,
+        [
+          {
+            competitionId: performanceScope.competitionId,
+            organizationId: performanceScope.organizationId,
+            kind: "scorer",
+            formulaVersion: RANKING_FORMULA_VERSION,
+            rows: [
+              {
+                position: 1,
+                playerProfileId: `profile-${PERFORMANCE_HOME_CAPTAIN}`,
+                teamId: performanceHome,
+                value: 5,
+                matchesPlayed: 3,
+                minutes: 270,
+              },
+              {
+                position: 2,
+                playerProfileId: "profile-performance-away-captain",
+                teamId: performanceAway,
+                value: 3,
+                matchesPlayed: 3,
+                minutes: 270,
+              },
+            ],
+            eligibility: { minimumMatches: 0, minimumTeamMinutesRatio: 0 },
+            sourceRevisionMax: revision,
+            updatedAt: new Date(`2026-09-0${revision}T00:00:00.000Z`),
+          },
+        ],
+      );
     await saveSnapshot(1);
 
     const rankingsPath = "/organizations/{organizationId}/competitions/{competitionId}/rankings";

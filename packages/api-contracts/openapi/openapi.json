@@ -5061,6 +5061,65 @@
         ]
       }
     },
+    "/notifications/webhooks/resend": {
+      "post": {
+        "responses": {
+          "204": {
+            "description": "Webhook accepted or already processed",
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "description": "Missing or invalid Svix/Resend signature",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "503": {
+            "description": "Webhook signing secret is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "operationId": "receiveResendEmailWebhook",
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Receive a signed Resend webhook event for email suppression (raw JSON)",
+        "description": "Verifies the Svix/Resend HMAC signature over the unparsed raw request body. Permanently bounced (`email.bounced`) and complained (`email.complained`) addresses are recorded idempotently so non-critical outbox deliveries skip them without calling Resend.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/official-results/{officialResultId}/void": {
       "post": {
         "parameters": [
@@ -14236,6 +14295,181 @@
         ]
       }
     },
+    "/public/account-deletion": {
+      "post": {
+        "responses": {
+          "202": {
+            "description": "Uniform anti-enumeration acknowledgement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiatePublicAccountDeletionResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "description": "Email delivery is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          }
+        },
+        "operationId": "initiatePublicAccountDeletion",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Start signed-out account deletion via email ownership verification",
+        "description": "Actor-free BFF route (rate-limited at the web BFF per ADR-0034). Returns a uniform 202 acknowledgement whether or not the email matches an account. Active accounts receive a one-time expiring verification link.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "es",
+                      "en"
+                    ],
+                    "default": "es"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
+    "/public/account-deletion/confirm": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Scheduled deletion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionStatus"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "description": "The verification token is invalid/expired (`identity.account_deletion_token_invalid`) or the account was deleted (`identity.account_deleted`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "409": {
+            "description": "The account holds responsibilities listed in `details.blockers` (`identity.account_deletion_blocked`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "operationId": "confirmPublicAccountDeletion",
+        "tags": [
+          "identity"
+        ],
+        "summary": "Confirm ownership with the emailed one-time token and schedule account deletion",
+        "description": "Actor-free BFF route. Consumes the one-time token, enforces all ADR-0030 blockers and grace period rules, schedules deletion, and revokes all sessions.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/public/competitions": {
       "get": {
         "responses": {
@@ -17121,6 +17355,7 @@
               "invitation-preview",
               "invitation-public-preview",
               "player-search",
+              "public-account-deletion",
               "public-club-search",
               "public-result-graphic",
               "public-competition-explore"
@@ -40003,6 +40238,20 @@
           "target",
           "type",
           "reason"
+        ]
+      },
+      "InitiatePublicAccountDeletionResponse": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "accepted"
         ]
       },
       "InspectCompetitionInvitationResponse": {

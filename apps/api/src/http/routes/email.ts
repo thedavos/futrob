@@ -4,6 +4,7 @@ import {
   saveEmailPreferencesResponseSchema,
   unsubscribeEmailResponseSchema,
 } from "@futrob/api-contracts";
+import { bodyLimit } from "hono/body-limit";
 import type { Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
@@ -14,13 +15,14 @@ import {
 } from "@/http/openapi/router.ts";
 import {
   getEmailPreferencesRoute,
+  resendEmailWebhookRoute,
   runEmailDispatchRoute,
   saveEmailPreferencesRoute,
   unsubscribeEmailRoute,
 } from "@/http/openapi/routes/notifications.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
-/** Anonymous unsubscribe. Register before any router with auth middleware. */
+/** Anonymous unsubscribe and signed Resend webhooks. Register before any router with auth middleware. */
 export function registerPublicEmailRoutes(app: Hono, deps: AppDeps): void {
   const { email } = deps.modules.notifications;
 
@@ -29,6 +31,36 @@ export function registerPublicEmailRoutes(app: Hono, deps: AppDeps): void {
     const result = await email.unsubscribe.execute({ token: c.req.valid("json").token });
     if (!result.isOk()) return failureToHttp(result.error, 404);
     return jsonResponse(unsubscribeEmailResponseSchema.parse({ nonCriticalEmail: false }));
+  });
+  router.use("/notifications/webhooks/resend", bodyLimit({ maxSize: 256 * 1024 }));
+  router.openapi(resendEmailWebhookRoute, async (c) => {
+    const receipt = await email.receiveResendWebhook({
+      rawBody: await c.req.text(),
+      headers: {
+        id: c.req.header("svix-id"),
+        timestamp: c.req.header("svix-timestamp"),
+        signature: c.req.header("svix-signature"),
+      },
+    });
+    switch (receipt.kind) {
+      case "unconfigured":
+        return apiErrorResponse(503, {
+          code: "notifications.email_webhook_not_configured",
+          messageKey: "errors.notifications.email_webhook_not_configured",
+        });
+      case "invalid_signature":
+        return apiErrorResponse(401, {
+          code: "notifications.invalid_webhook_signature",
+          messageKey: "errors.notifications.invalid_webhook_signature",
+        });
+      case "invalid_payload":
+        return apiErrorResponse(400, {
+          code: "api.validation_error",
+          messageKey: "errors.api.validation_error",
+        });
+      case "accepted":
+        return new Response(null, { status: 204 });
+    }
   });
   app.route("/", router);
 }

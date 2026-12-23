@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
+  ArrowRightIcon,
   ArrowsInLineVerticalIcon,
   ArrowsOutLineVerticalIcon,
   CalendarBlankIcon,
@@ -110,6 +111,17 @@ function LegalSections({ documentId }: { readonly documentId: LegalDocumentId })
                   {t(key)}
                 </Body>
               ))}
+              {section.id === LEGAL_ANCHOR.accountDeletion ? (
+                <Button
+                  variant="outline"
+                  render={<Link to={LEGAL_HREFS.publicAccountDeletion} />}
+                  role="link"
+                  className={styles.sectionAction}
+                >
+                  {t("legal.privacy.deletion.publicAction")}
+                  <ArrowRightIcon aria-hidden size={16} />
+                </Button>
+              ) : null}
             </div>
           </details>
         </section>

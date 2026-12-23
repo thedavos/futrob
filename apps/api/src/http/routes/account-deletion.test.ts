@@ -6,6 +6,8 @@ import {
   InMemoryAccountDeletionRepository,
   InMemoryCredentialVerifier,
 } from "@/adapters/identity/account-deletion.repositories.ts";
+import { InMemoryActorContactReader } from "@/adapters/identity/actor-contact.reader.ts";
+import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
 import {
   buildAppWithModules,
   INTERNAL_JOB_SECRET,
@@ -173,5 +175,131 @@ describe("apps/api http account deletion", () => {
         })
       ).status,
     ).toBe(200);
+  });
+
+  it("handles signed-out account deletion uniformly without enumeration and schedules only after email token confirmation", async () => {
+    const sender = new InMemoryEmailSender();
+    const modules = createModules({
+      fetcher: stubFetch,
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: undefined,
+      email: { sender, webBaseUrl: "https://futrob.com" },
+    });
+    const contacts = modules.identity.contacts;
+    if (!(contacts instanceof InMemoryActorContactReader)) throw new Error("expected memory");
+    contacts.rows.set(asActorId("actor-public"), {
+      actorId: asActorId("actor-public"),
+      displayName: "Pat",
+      email: "pat@futrob.com",
+    });
+    const app = createApp({
+      modules,
+      checkDbHealth: () => Promise.resolve("skipped"),
+      internalJobSecret: INTERNAL_JOB_SECRET,
+      correlationLogger: { info: () => {}, error: () => {} },
+    });
+    const bffHeaders = {
+      Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,
+      "Content-Type": "application/json",
+    };
+
+    // Anonymous without BFF secret is rejected.
+    expect(
+      (
+        await app.request("/api/v1/public/account-deletion", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: "pat@futrob.com", locale: "es" }),
+        })
+      ).status,
+    ).toBe(401);
+
+    // Unknown and registered emails produce the exact same status and body.
+    const unknownRes = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ email: "nobody@futrob.com", locale: "es" }),
+    });
+    const knownRes = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ email: "PAT@futrob.com", locale: "es" }),
+    });
+    expect(unknownRes.status).toBe(202);
+    expect(knownRes.status).toBe(202);
+    expect(await unknownRes.json()).toEqual({ accepted: true });
+    expect(await knownRes.json()).toEqual({ accepted: true });
+
+    // Only the existing account received a verification email, and deletion is NOT scheduled yet.
+    expect(sender.outbox).toHaveLength(1);
+    expect(sender.outbox[0]?.to).toBe("pat@futrob.com");
+    const statusBefore = await app.request(PATH, { headers: serviceHeaders("actor-public") });
+    expect(await statusBefore.json()).toEqual({ deletion: { status: "active" }, blockers: [] });
+
+    // Extract token from the emailed link.
+    const match = sender.outbox[0]?.text.match(
+      /https:\/\/futrob\.com\/account\/delete\?token=([^\s]+)/,
+    );
+    const token = decodeURIComponent(match?.[1] ?? "");
+    expect(token.length).toBeGreaterThan(20);
+
+    // Confirming with an unknown token fails with 404.
+    const badConfirm = await app.request("/api/v1/public/account-deletion/confirm", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ token: "invalid-token" }),
+    });
+    expect(badConfirm.status).toBe(404);
+    expect(await badConfirm.json()).toMatchObject({
+      code: "identity.account_deletion_token_invalid",
+    });
+
+    // Confirming with the valid token schedules deletion (30-day grace period) and consumes it.
+    const confirmed = await app.request("/api/v1/public/account-deletion/confirm", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ token }),
+    });
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
+      deletion: { status: "scheduled" },
+      blockers: [],
+    });
+
+    // Reusing the single-use token is rejected.
+    const reused = await app.request("/api/v1/public/account-deletion/confirm", {
+      method: "POST",
+      headers: bffHeaders,
+      body: JSON.stringify({ token }),
+    });
+    expect(reused.status).toBe(404);
+    expect(await reused.json()).toMatchObject({ code: "identity.account_deletion_token_invalid" });
+  });
+
+  it("fails closed with 503 when email delivery is unconfigured on public initiation", async () => {
+    const modules = createModules({
+      fetcher: stubFetch,
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+      pool: undefined,
+      email: { sender: null, webBaseUrl: "https://futrob.com" },
+    });
+    const app = createApp({
+      modules,
+      checkDbHealth: () => Promise.resolve("skipped"),
+      internalJobSecret: INTERNAL_JOB_SECRET,
+      correlationLogger: { info: () => {}, error: () => {} },
+    });
+    const res = await app.request("/api/v1/public/account-deletion", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ email: "anyone@futrob.com", locale: "en" }),
+    });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({
+      code: "notifications.email_provider_not_configured",
+    });
   });
 });

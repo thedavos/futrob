@@ -1,10 +1,18 @@
 import {
   cancelAccountDeletionResponseSchema,
+  confirmPublicAccountDeletionRequestSchema,
+  confirmPublicAccountDeletionResponseSchema,
   getAccountDeletionResponseSchema,
+  initiatePublicAccountDeletionRequestSchema,
+  initiatePublicAccountDeletionResponseSchema,
   requestAccountDeletionRequestSchema,
   requestAccountDeletionResponseSchema,
   type CancelAccountDeletionResponse,
+  type ConfirmPublicAccountDeletionRequest,
+  type ConfirmPublicAccountDeletionResponse,
   type GetAccountDeletionResponse,
+  type InitiatePublicAccountDeletionRequest,
+  type InitiatePublicAccountDeletionResponse,
   type RequestAccountDeletionRequest,
   type RequestAccountDeletionResponse,
   completeInvitationOnboardingRequestSchema,
@@ -98,6 +106,36 @@ export function createIdentityResource(http: HttpClient) {
         method: "DELETE",
         options,
         parse: (data) => cancelAccountDeletionResponseSchema.parse(data),
+      });
+    },
+
+    /** Starts signed-out account deletion with uniform anti-enumeration response. */
+    async initiatePublicAccountDeletion(
+      input: InitiatePublicAccountDeletionRequest,
+      options: RequestOptions = {},
+    ): Promise<InitiatePublicAccountDeletionResponse> {
+      const body = initiatePublicAccountDeletionRequestSchema.parse(input);
+      return http.request({
+        path: "/public/account-deletion",
+        method: "POST",
+        body,
+        options,
+        parse: (data) => initiatePublicAccountDeletionResponseSchema.parse(data),
+      });
+    },
+
+    /** Verifies the emailed one-time token and schedules deletion through ADR-0030. */
+    async confirmPublicAccountDeletion(
+      input: ConfirmPublicAccountDeletionRequest,
+      options: RequestOptions = {},
+    ): Promise<ConfirmPublicAccountDeletionResponse> {
+      const body = confirmPublicAccountDeletionRequestSchema.parse(input);
+      return http.request({
+        path: "/public/account-deletion/confirm",
+        method: "POST",
+        body,
+        options,
+        parse: (data) => confirmPublicAccountDeletionResponseSchema.parse(data),
       });
     },
 

@@ -3,6 +3,7 @@ import {
   type ClockPort,
   type CompetitionId,
   type EventPublisherPort,
+  type OrganizationId,
   type Result,
   type TransactionPort,
 } from "@futrob/shared-kernel";
@@ -18,6 +19,7 @@ import type { RankingSnapshotRepository } from "../../domain/ports/ranking-snaps
 import type { TeamMatchContributionRepository } from "../../domain/ports/team-match-contribution.repository.ts";
 
 export interface RebuildCompetitionRankingsInput {
+  readonly organizationId: OrganizationId;
   readonly competitionId: CompetitionId;
   readonly eligibility?: Partial<RankingEligibilityConfig>;
 }
@@ -45,12 +47,12 @@ export class RebuildCompetitionRankingsUseCase {
   ): Promise<Result<RebuildCompetitionRankingsOutput, never>> {
     const playerContributions = await this.deps.contributions.listByCompetition(
       input.competitionId,
+      input.organizationId,
     );
     const teamContributions = await this.deps.teamContributions.listByCompetition(
       input.competitionId,
+      input.organizationId,
     );
-    const organizationId =
-      playerContributions[0]?.organizationId ?? teamContributions[0]?.organizationId;
 
     const eligibility =
       input.eligibility ??
@@ -58,11 +60,11 @@ export class RebuildCompetitionRankingsUseCase {
       undefined;
 
     const snapshots =
-      organizationId === undefined
+      playerContributions.length === 0 && teamContributions.length === 0
         ? []
         : buildCompetitionRankings({
             competitionId: input.competitionId,
-            organizationId,
+            organizationId: input.organizationId,
             playerContributions,
             teamContributions,
             eligibility,
@@ -70,7 +72,11 @@ export class RebuildCompetitionRankingsUseCase {
           });
 
     await this.deps.transaction.runInTransaction(async () => {
-      await this.deps.rankings.replaceForCompetition(input.competitionId, snapshots);
+      await this.deps.rankings.replaceForCompetition(
+        input.competitionId,
+        input.organizationId,
+        snapshots,
+      );
     });
 
     // Always publish the closed kind set so consumers invalidate after a full clear.
