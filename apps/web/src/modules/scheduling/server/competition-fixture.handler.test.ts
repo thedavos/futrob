@@ -13,7 +13,7 @@ import {
 } from "./competition-fixture.handler.ts";
 import type { ConnectProductApi } from "./schedule-change-requests.handler.ts";
 
-const API = "https://api.futrob.test/api/v1";
+const API = "https://api.futrob.test/v1";
 
 function sessionOf(actorId: string, respond: () => Response) {
   const sent: { url: string; actor: string | null; method: string; body?: unknown }[] = [];

@@ -32,8 +32,8 @@ import {
 import { seedActors } from "@/testing/seed-actors.ts";
 
 const PATH = "/encounters/{encounterId}/provider-sync";
-const SYNC_URL = `/api/v1/encounters/${ENCOUNTER}/provider-sync`;
-const CANDIDATES_URL = `/api/v1/encounters/${ENCOUNTER}/candidates`;
+const SYNC_URL = `/v1/encounters/${ENCOUNTER}/provider-sync`;
+const CANDIDATES_URL = `/v1/encounters/${ENCOUNTER}/candidates`;
 const MEMBER = asActorId("actor-org-member");
 const STAFF = asActorId("actor-org-staff");
 
@@ -199,7 +199,7 @@ function encounterSyncBehavior(backend: () => Promise<Backend>) {
       officialMatchCount: 1,
       stageId: asFixtureStageId("stage-unconnected"),
     });
-    const url = `/api/v1/encounters/${unconnected}/provider-sync`;
+    const url = `/v1/encounters/${unconnected}/provider-sync`;
 
     const refused = await as(HOME_CAPTAIN, "POST", url);
     expect(refused.status).toBe(409);

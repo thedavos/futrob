@@ -5,7 +5,7 @@ import { clubLink } from "./teams.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const options = ["--actor", "operator", "--base-url", "https://api.test/api/v1"];
+const options = ["--actor", "operator", "--base-url", "https://api.test/v1"];
 
 it.each([
   { flags: [], expected: "fc27" },

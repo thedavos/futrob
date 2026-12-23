@@ -5,7 +5,7 @@ import { handleGetMyRecentMatchRequest } from "./-detail.handler.ts";
 /** A real SDK client over a product API that answers `body`: the SDK's contract parse is the guard. */
 function sdkAnswering(body: unknown) {
   return createFutrobClient({
-    baseUrl: "https://api.futrob.test/api/v1",
+    baseUrl: "https://api.futrob.test/v1",
     fetchImpl: async () => Response.json(body),
   });
 }

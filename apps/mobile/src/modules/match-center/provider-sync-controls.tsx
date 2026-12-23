@@ -8,7 +8,7 @@ import {
   providerSyncCooldown,
   providerSyncPollDelay,
 } from "@futrob/sdk";
-import { API_BASE_URL } from "@/config/env";
+import { buildOrganizationPlanUrl } from "@/config/env";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { getSessionGeneration } from "@/modules/identity/session-store";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
@@ -162,7 +162,7 @@ export function ProviderSyncControls({
               label={copy.syncPlan}
               onPress={() => {
                 setPlanError(false);
-                const url = `${API_BASE_URL}/orgs/${encodeURIComponent(competition.organizationId)}/settings/plan`;
+                const url = buildOrganizationPlanUrl(competition.organizationId);
                 void Linking.openURL(url).catch(() => setPlanError(true));
               }}
             />

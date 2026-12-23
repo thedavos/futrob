@@ -47,13 +47,13 @@ describe("createProductApiClient", () => {
       actorId: asActorId("actor-request-correlation"),
       internalJobSecret: "internal-secret",
       requestId: "131a71b1-2f96-4e0a-b28c-0af2175404b1",
-      baseUrl: "http://127.0.0.1:8787/api/v1",
+      baseUrl: "http://127.0.0.1:8787/v1",
       fetchImpl,
     });
 
     await client.identity.getOnboardingStatus();
 
-    expect(requestedUrl).toBe("http://127.0.0.1:8787/api/v1/identity/onboarding");
+    expect(requestedUrl).toBe("http://127.0.0.1:8787/v1/identity/onboarding");
   });
 
   it("maps transport failures to ProductApiUnreachableError", async () => {

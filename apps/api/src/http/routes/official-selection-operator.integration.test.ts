@@ -34,9 +34,9 @@ import {
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const BASE = `/api/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
+const BASE = `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
 const DISPUTES = `${BASE}/disputes`;
-const QUEUE = `/api/v1/organizations/${ORG}/competitions/${COMPETITION}/disputes`;
+const QUEUE = `/v1/organizations/${ORG}/competitions/${COMPETITION}/disputes`;
 const commandOf = async (response: Response) =>
   officialSelectionCommandResponseSchema.parse(await response.json());
 const viewOf = async (response: Response) =>
@@ -607,7 +607,7 @@ suite("operator disputes over live HTTP and Postgres", () => {
     const ctx = await fresh();
     const proposed = await propose(ctx);
     ctx.setNow(new Date("2026-09-15T21:00:00.000Z"));
-    const run = await send(ctx, OPERATOR, "/api/v1/internal/results/confirmation-expiry/run", {});
+    const run = await send(ctx, OPERATOR, "/v1/internal/results/confirmation-expiry/run", {});
     expect(run.status).toBe(200);
     expect(await viewOf(await send(ctx, OPERATOR, DISPUTES))).toMatchObject({
       selection: { status: "organizer_review", version: 2 },

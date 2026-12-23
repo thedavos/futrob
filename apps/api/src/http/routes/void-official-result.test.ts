@@ -20,7 +20,7 @@ import { buildApp, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts"
 
 it("requires service authentication and a trusted actor", async () => {
   const app = buildApp(stubFetch);
-  const response = await app.request("/api/v1/official-results/missing/void", {
+  const response = await app.request("/v1/official-results/missing/void", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
@@ -30,7 +30,7 @@ it("requires service authentication and a trusted actor", async () => {
 it("validates reason and returns the domain not-found failure", async () => {
   const app = buildApp(stubFetch);
   const send = (body: unknown) =>
-    app.request("/api/v1/official-results/missing/void", {
+    app.request("/v1/official-results/missing/void", {
       method: "POST",
       headers: serviceHeaders(),
       body: JSON.stringify(body),
@@ -74,7 +74,7 @@ it("denies captains and unrelated actors, permits the superuser, and preserves t
     correlationLogger: { info() {}, error() {} },
   });
   const send = (actor: string) =>
-    app.request(`/api/v1/official-results/${id}/void`, {
+    app.request(`/v1/official-results/${id}/void`, {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({ reason: "Correction" }),
@@ -131,7 +131,7 @@ it("retrying a historical void preserves the newer approval, claims, audit and s
     return confirmed.value.approvedResult!;
   };
   const send = (id: string) =>
-    app.request(`/api/v1/official-results/${id}/void`, {
+    app.request(`/v1/official-results/${id}/void`, {
       method: "POST",
       headers: serviceHeaders(OPERATOR),
       body: JSON.stringify({ reason: "Correction" }),

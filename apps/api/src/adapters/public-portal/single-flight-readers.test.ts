@@ -76,7 +76,7 @@ describe("concurrent public reads over HTTP", () => {
     );
     const calendar = () =>
       app.request(
-        `/api/v1/public/organizations/${organization?.slug}/competitions/${competitionId}/calendar`,
+        `/v1/public/organizations/${organization?.slug}/competitions/${competitionId}/calendar`,
       );
     const results = modules.results.results;
     const read = results.listScoresByCompetition.bind(results);

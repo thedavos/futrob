@@ -57,7 +57,7 @@ const documentedCommands = Object.entries(futrobOpenApiV1.paths).flatMap(([path,
 });
 
 function concrete(path: string) {
-  return `/api/v1${path
+  return `/v1${path
     .replace("{organizationId}", "org-unknown")
     .replace("{encounterId}", "enc-unknown")
     .replace("{proposalId}", "proposal-unknown")}`;

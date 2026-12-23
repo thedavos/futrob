@@ -13,10 +13,10 @@ jobs:
     name: Production health
     runs-on: ubuntu-latest
     steps:
-      - name: API /api/v1/meta/health
+      - name: API /v1/meta/health
         run: |
           http_code=$(curl -sS -o /tmp/health.json -w "%{http_code}" --max-time 15 \
-            "${{ secrets.PROD_API_HEALTH_URL || 'https://api.futrob.com/api/v1/meta/health' }}")
+            "${{ secrets.PROD_API_HEALTH_URL || 'https://api.futrob.com/v1/meta/health' }}")
           echo "HTTP $http_code"
           cat /tmp/health.json
           if [ "$http_code" != "200" ]; then

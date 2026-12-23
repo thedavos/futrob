@@ -60,7 +60,7 @@ const LEAGUE_RULES = {
 type App = ReturnType<typeof buildApp>;
 
 async function activities(app: App, path: string, actorId: string) {
-  const response = await app.request(`/api/v1${path}`, { headers: serviceHeaders(actorId) });
+  const response = await app.request(`/v1${path}`, { headers: serviceHeaders(actorId) });
   expect(response.status).toBe(200);
   return parseResponse(listActivitiesResponseSchema, response);
 }
@@ -78,21 +78,21 @@ async function organizationWithTeams(app: App, organizer: string) {
   const body = created;
   const organizationId = body.organizationId;
   const competitionId = body.competition.competition.id;
-  await app.request(`/api/v1/organizations/${organizationId}/competitions/${competitionId}`, {
+  await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}`, {
     method: "PATCH",
     headers: serviceHeaders(organizer),
     body: JSON.stringify({ ...onboardingCompetition, name: "Liga Feed", rules: LEAGUE_RULES }),
   });
   const teamIds: string[] = [];
   for (const name of ["Cuervos", "Halcones"]) {
-    const team = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+    const team = await app.request(`/v1/organizations/${organizationId}/teams`, {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name, creationKey: `team:${name}` }),
     });
     const { id } = await parseResponse(createTeamResponseSchema, team);
     await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -211,7 +211,7 @@ async function staffFeedCase(
   expect(
     (await activities(app, feed, OPERATOR)).activities.map((row) => row.resourceId).sort(),
   ).toEqual([`enc-${COMPETITION}`, `enc-${otherLeague}`].sort());
-  const outsider = await app.request(`/api/v1${feed}`, {
+  const outsider = await app.request(`/v1${feed}`, {
     headers: serviceHeaders(AWAY_CAPTAIN),
   });
   expect(outsider.status).toBe(403);
@@ -224,7 +224,7 @@ describe("apps/api http activities", () => {
     const { organizationId, competitionId } = await organizationWithTeams(app, organizer);
 
     const published = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
       { method: "POST", headers: serviceHeaders(organizer) },
     );
     expect(published.status).toBe(200);
@@ -260,18 +260,17 @@ describe("apps/api http activities", () => {
     );
     expect(pending.activities).toEqual([]);
 
-    const outsider = await app.request(`/api/v1/organizations/${organizationId}/activities`, {
+    const outsider = await app.request(`/v1/organizations/${organizationId}/activities`, {
       headers: serviceHeaders("actor-feed-outsider"),
     });
     expect(outsider.status).toBe(403);
 
-    const tooMany = await app.request(
-      `/api/v1/organizations/${organizationId}/activities?limit=51`,
-      { headers: serviceHeaders(organizer) },
-    );
+    const tooMany = await app.request(`/v1/organizations/${organizationId}/activities?limit=51`, {
+      headers: serviceHeaders(organizer),
+    });
     expect(tooMany.status).toBe(400);
     const badCursor = await app.request(
-      `/api/v1/organizations/${organizationId}/activities?cursor=nope`,
+      `/v1/organizations/${organizationId}/activities?cursor=nope`,
       { headers: serviceHeaders(organizer) },
     );
     expect(badCursor.status).toBe(400);
@@ -283,7 +282,7 @@ describe("apps/api http activities", () => {
     const organizer = "actor-feed-invite-organizer";
     const invitee = "actor-feed-invitee";
     const { organizationId, competitionId, teamIds } = await organizationWithTeams(app, organizer);
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(invitee),
       body: JSON.stringify({
@@ -292,7 +291,7 @@ describe("apps/api http activities", () => {
     });
 
     const created = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[0]}/roster-invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[0]}/roster-invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -302,7 +301,7 @@ describe("apps/api http activities", () => {
     expect(created.status).toBe(201);
     const invitation = await parseResponse(createRosterInvitationResponseSchema, created);
     const link = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[1]}/roster-invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[1]}/roster-invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -329,7 +328,7 @@ describe("apps/api http activities", () => {
     ]);
 
     const declined = await app.request(
-      `/api/v1/roster-invitations/${invitation.invitationId}/respond`,
+      `/v1/roster-invitations/${invitation.invitationId}/respond`,
       {
         method: "POST",
         headers: serviceHeaders(invitee),
@@ -346,7 +345,7 @@ describe("apps/api http activities", () => {
     ]);
 
     const second = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[1]}/roster-invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[1]}/roster-invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -355,7 +354,7 @@ describe("apps/api http activities", () => {
     );
     const { token } = await parseResponse(createRosterInvitationResponseSchema, second);
     expect((await activities(app, mine, invitee)).activities).toHaveLength(1);
-    const accepted = await app.request("/api/v1/roster-invitations/accept", {
+    const accepted = await app.request("/v1/roster-invitations/accept", {
       method: "POST",
       headers: serviceHeaders(invitee),
       body: JSON.stringify({ token }),
@@ -469,7 +468,7 @@ describe("apps/api http activities", () => {
     });
     const { organizationId, competition } = created;
     const competitionId = competition.competition.id;
-    const base = `/api/v1/organizations/${organizationId}/competitions/${competitionId}`;
+    const base = `/v1/organizations/${organizationId}/competitions/${competitionId}`;
     const configured = await app.request(base, {
       method: "PATCH",
       headers: serviceHeaders(organizer),
@@ -489,14 +488,11 @@ describe("apps/api http activities", () => {
     expect(opened.status).toBe(200);
 
     const apply = async (actorId: string, teamName: string) => {
-      const response = await app.request(
-        `/api/v1/competitions/explore/${competitionId}/application`,
-        {
-          method: "POST",
-          headers: serviceHeaders(actorId),
-          body: JSON.stringify({ teamName, creationKey: `apply-${teamName}-key-0001` }),
-        },
-      );
+      const response = await app.request(`/v1/competitions/explore/${competitionId}/application`, {
+        method: "POST",
+        headers: serviceHeaders(actorId),
+        body: JSON.stringify({ teamName, creationKey: `apply-${teamName}-key-0001` }),
+      });
       expect(response.status).toBe(201);
       return (await response.json()) as { entryId: string };
     };

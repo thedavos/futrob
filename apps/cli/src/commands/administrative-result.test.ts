@@ -4,7 +4,7 @@ import { parseSlot, run } from "./administrative-result.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const BASE = ["--base-url", "https://api.test/api/v1", "--actor", "operator"];
+const BASE = ["--base-url", "https://api.test/v1", "--actor", "operator"];
 
 it("reads an administrative score or an associated EA match per slot", () => {
   expect(parseSlot(1, "3-0")).toEqual({
@@ -76,7 +76,7 @@ it("sends a walkover backed by a reschedule as the trusted CLI actor", async () 
   );
   expect(sent).toEqual([
     {
-      url: "https://api.test/api/v1/organizations/org-1/encounters/encounter-1/official-selection/administrative-result",
+      url: "https://api.test/v1/organizations/org-1/encounters/encounter-1/official-selection/administrative-result",
       actor: "operator",
       body: {
         expectedVersion: 2,

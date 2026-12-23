@@ -89,7 +89,7 @@ export function createSeedContext(input: {
     as(account) {
       const { actorId } = account;
       return createFutrobClient({
-        baseUrl: "http://seed.futrob.test/api/v1",
+        baseUrl: "http://seed.futrob.test/v1",
         fetchImpl,
         getAccessToken: () => input.internalJobSecret,
         getExtraHeaders: () => ({ "X-Futrob-Actor-Id": actorId }),

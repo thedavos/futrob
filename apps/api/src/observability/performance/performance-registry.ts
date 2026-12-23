@@ -49,7 +49,7 @@ const round = (value: number) => Math.round(value * 10) / 10;
 
 export interface RequestPerformanceSample {
   readonly method: string;
-  /** Route template (`/api/v1/public/…/:competitionKey`), never the requested path. */
+  /** Route template (`/v1/public/…/:competitionKey`), never the requested path. */
   readonly route: string;
   readonly status: number;
   readonly durationMs: number;

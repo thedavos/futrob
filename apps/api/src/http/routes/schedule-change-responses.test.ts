@@ -130,7 +130,7 @@ describe.each([
       path: string,
       body?: unknown,
     ) =>
-      app.request(`/api/v1${path}`, {
+      app.request(`/v1${path}`, {
         method,
         headers: serviceHeaders(actorId),
         body: body === undefined ? undefined : JSON.stringify(body),

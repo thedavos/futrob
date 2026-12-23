@@ -9,19 +9,19 @@ import { parseResponse } from "@/http/parse-response.ts";
 
 async function setup() {
   const app = buildApp(stubFetch);
-  const created = await app.request("/api/v1/organizations", {
+  const created = await app.request("/v1/organizations", {
     method: "POST",
     headers: serviceHeaders("organizer"),
     body: JSON.stringify({ name: "Member contract", timeZone: "UTC" }),
   });
   const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
-  return { app, organizationId, path: `/api/v1/organizations/${organizationId}/members` };
+  return { app, organizationId, path: `/v1/organizations/${organizationId}/members` };
 }
 
 describe("organization member directory HTTP", () => {
   it("uses trusted identity and returns the complete member wire shape after an invitation is accepted", async () => {
     const { app, organizationId, path } = await setup();
-    const invitation = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+    const invitation = await app.request(`/v1/organizations/${organizationId}/invitations`, {
       method: "POST",
       headers: serviceHeaders("organizer"),
       body: JSON.stringify({ role: "staff" }),
@@ -31,7 +31,7 @@ describe("organization member directory HTTP", () => {
     expect(
       (await parseResponse(listOrganizationMembersResponseSchema, before)).members,
     ).toHaveLength(1);
-    await app.request("/api/v1/organizations/invitations/accept", {
+    await app.request("/v1/organizations/invitations/accept", {
       method: "POST",
       headers: serviceHeaders("staff"),
       body: JSON.stringify({ token }),
@@ -72,7 +72,7 @@ describe("organization member directory HTTP", () => {
     expect((await app.request(path, { headers: serviceHeaders("outsider") })).status).toBe(403);
     expect(
       (
-        await app.request("/api/v1/organizations/missing/members", {
+        await app.request("/v1/organizations/missing/members", {
           headers: serviceHeaders("organizer"),
         })
       ).status,

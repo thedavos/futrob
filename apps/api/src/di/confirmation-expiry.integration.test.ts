@@ -147,7 +147,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
         "2026-10-04T20:00:00.001Z",
       ]) {
         const { app, proposal, clock } = await fresh();
-        const base = `/api/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
+        const base = `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
         const headers = {
           Authorization: `Bearer ${SECRET}`,
           "X-Futrob-Actor-Id": AWAY_CAPTAIN,
@@ -195,14 +195,14 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
   it("GET publishes the unique system expiry audit and closes Team actions after recovery", async () => {
     const { app, clock } = await fresh();
     clock.value = new Date("2026-10-05T03:00:00.000Z");
-    const run = await app.request("/api/v1/internal/results/confirmation-expiry/run", {
+    const run = await app.request("/v1/internal/results/confirmation-expiry/run", {
       method: "POST",
       headers: { Authorization: `Bearer ${SECRET}` },
     });
     expect(run.status).toBe(200);
     expect(await run.json()).toEqual({ expired: 1, skipped: 0, conflicts: 0 });
     const response = await app.request(
-      `/api/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection?actingTeamId=${AWAY}`,
+      `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection?actingTeamId=${AWAY}`,
       { headers: { Authorization: `Bearer ${SECRET}`, "X-Futrob-Actor-Id": AWAY_CAPTAIN } },
     );
     expect(response.status).toBe(200);
@@ -420,7 +420,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
   it("authenticates the runner and rejects caller-provided actor/clock overrides", async () => {
     const { app, clock, modules } = await fresh();
     clock.value = new Date("2026-10-05T03:00:00.000Z");
-    const path = "/api/v1/internal/results/confirmation-expiry/run";
+    const path = "/v1/internal/results/confirmation-expiry/run";
     expect((await app.request(path, { method: "POST" })).status).toBe(401);
     expect((await view(modules)).selection).toMatchObject({
       status: "awaiting_opponent_confirmation",
@@ -455,7 +455,7 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
     async (configured) => {
       const h = await fresh(configured);
       h.clock.value = new Date("2026-10-04T20:00:00.000Z");
-      const unavailable = await h.app.request("/api/v1/internal/results/confirmation-expiry/run", {
+      const unavailable = await h.app.request("/v1/internal/results/confirmation-expiry/run", {
         method: "POST",
         headers: { Authorization: `Bearer ${SECRET}` },
       });

@@ -109,7 +109,7 @@ Configura los archivos locales con estas relaciones:
 | `BFF_SERVICE_SECRET`            | Mismo valor en web y API para tráfico BFF (si falta, cae a `INTERNAL_JOB_SECRET`).    |
 | `INTERNAL_JOB_SECRET`           | Mismo valor en web y API para crons y jobs internos.                                  |
 | `RATE_LIMIT_FINGERPRINT_SECRET` | En `apps/api/.env`, un secreto aleatorio independiente (ADR-0034).                    |
-| `FUTROB_API_BASE_URL`           | En web, `http://localhost:8787/api/v1`.                                               |
+| `FUTROB_API_BASE_URL`           | En web, `http://localhost:8787/v1`.                                                   |
 | `SENTRY_DSN`                    | Vacío en local. En producción, secreto del Worker (web) o del entorno (API y auth).   |
 | `EXPO_PUBLIC_SENTRY_DSN`        | Vacío en local. Expo Go no envía eventos.                                             |
 
@@ -127,7 +127,7 @@ npm run dev
 | Servicio        | Dirección local                |
 | --------------- | ------------------------------ |
 | Web             | http://localhost:3000          |
-| API de producto | http://localhost:8787/api/v1   |
+| API de producto | http://localhost:8787/v1       |
 | Auth            | http://localhost:8788/api/auth |
 
 `npm run dev` inicia web, API y auth. Web llega a auth por HTTP en `FUTROB_AUTH_BASE_URL`.

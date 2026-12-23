@@ -13,7 +13,7 @@ async function createOrganization(
   actor: string,
   body: Record<string, unknown>,
 ): Promise<Response> {
-  return app.request("/api/v1/organizations", {
+  return app.request("/v1/organizations", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify(body),
@@ -26,7 +26,7 @@ async function createdOrganizationId(response: Response): Promise<string> {
 }
 
 function patchProfile(app: App, actor: string, organizationId: string, body: unknown) {
-  return app.request(`/api/v1/organizations/${organizationId}`, {
+  return app.request(`/v1/organizations/${organizationId}`, {
     method: "PATCH",
     headers: serviceHeaders(actor),
     body: JSON.stringify(body),
@@ -40,13 +40,13 @@ async function joinAs(
   role: string,
   actor: string,
 ) {
-  const invite = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+  const invite = await app.request(`/v1/organizations/${organizationId}/invitations`, {
     method: "POST",
     headers: serviceHeaders(organizer),
     body: JSON.stringify({ role }),
   });
   const { token } = await parseResponse(createInvitationResponseSchema, invite);
-  const accepted = await app.request("/api/v1/organizations/invitations/accept", {
+  const accepted = await app.request("/v1/organizations/invitations/accept", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify({ token }),
@@ -77,7 +77,7 @@ describe("apps/api http organization profile", () => {
     const app = buildApp(stubFetch);
     await createOrganization(app, "actor-1", { name: "Liga Norte", timeZone: "UTC" });
 
-    const mine = await app.request("/api/v1/organizations/mine", {
+    const mine = await app.request("/v1/organizations/mine", {
       headers: serviceHeaders("actor-1"),
     });
 
@@ -140,7 +140,7 @@ describe("apps/api http organization profile", () => {
     );
     const check = async (body: unknown) =>
       (
-        await app.request("/api/v1/organizations/slug-availability", {
+        await app.request("/v1/organizations/slug-availability", {
           method: "POST",
           headers: serviceHeaders("actor-2"),
           body: JSON.stringify(body),
@@ -201,10 +201,10 @@ describe("apps/api http organization profile", () => {
       slug: "norte-fc",
       timeZone: "America/Lima",
     });
-    const asMember = await app.request(`/api/v1/organizations/${organizationId}`, {
+    const asMember = await app.request(`/v1/organizations/${organizationId}`, {
       headers: serviceHeaders("member"),
     });
-    const asOutsider = await app.request(`/api/v1/organizations/${organizationId}`, {
+    const asOutsider = await app.request(`/v1/organizations/${organizationId}`, {
       headers: serviceHeaders("outsider"),
     });
     const memberPatch = await patchProfile(app, "member", organizationId, { name: "Hackeada" });
@@ -220,7 +220,7 @@ describe("apps/api http organization profile", () => {
     expect(await asMember.json()).toMatchObject({ slug: "norte-fc", timeZone: "America/Lima" });
     expect(asOutsider.status).toBe(403);
     expect(memberPatch.status).toBe(403);
-    const unchanged = await app.request(`/api/v1/organizations/${organizationId}`, {
+    const unchanged = await app.request(`/v1/organizations/${organizationId}`, {
       headers: serviceHeaders("organizer"),
     });
     expect(await unchanged.json()).toMatchObject({ name: "Liga del Norte" });
@@ -251,7 +251,7 @@ describe("apps/api http organization profile", () => {
       await createOrganization(app, "organizer", { name: "Liga Norte", timeZone: "UTC" }),
     );
     const setLogo = (actor: string, logo: unknown) =>
-      app.request(`/api/v1/organizations/${organizationId}/logo`, {
+      app.request(`/v1/organizations/${organizationId}/logo`, {
         method: "PUT",
         headers: serviceHeaders(actor),
         body: JSON.stringify({ logo }),
@@ -270,7 +270,7 @@ describe("apps/api http organization profile", () => {
     expect(foreign.status).toBe(400);
     expect(await foreign.json()).toMatchObject({ code: "organizations.invalid_logo" });
     expect(outsider.status).toBe(403);
-    const profile = await app.request(`/api/v1/organizations/${organizationId}`, {
+    const profile = await app.request(`/v1/organizations/${organizationId}`, {
       headers: serviceHeaders("organizer"),
     });
     expect(await profile.json()).toMatchObject({ logo: { kind: "upload", key } });

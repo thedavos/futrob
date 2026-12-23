@@ -76,7 +76,7 @@ function match(
   };
 }
 
-describe("GET /api/v1/encounters/:encounterId/candidates", () => {
+describe("GET /v1/encounters/:encounterId/candidates", () => {
   it("returns both orientations at inclusive window boundaries and excludes outside matches", async () => {
     const modules = createModules({
       fetcher: stubFetch,
@@ -134,10 +134,9 @@ describe("GET /api/v1/encounters/:encounterId/candidates", () => {
       internalJobSecret: "test-internal-secret",
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
-    const unauthorized = await unauthorizedApp.request(
-      `/api/v1/encounters/${encounterId}/candidates`,
-      { headers: serviceHeaders("actor-from-another-organization") },
-    );
+    const unauthorized = await unauthorizedApp.request(`/v1/encounters/${encounterId}/candidates`, {
+      headers: serviceHeaders("actor-from-another-organization"),
+    });
     expect({ status: unauthorized.status, body: await unauthorized.json() }).toMatchObject({
       status: 404,
       body: { code: "results.encounter_not_found" },
@@ -162,7 +161,7 @@ describe("GET /api/v1/encounters/:encounterId/candidates", () => {
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
 
-    const response = await app.request(`/api/v1/encounters/${encounterId}/candidates`, {
+    const response = await app.request(`/v1/encounters/${encounterId}/candidates`, {
       headers: serviceHeaders("actor-candidates"),
     });
     const body = await parseResponse(listEncounterCandidatesResponseSchema, response);
@@ -181,7 +180,7 @@ describe("GET /api/v1/encounters/:encounterId/candidates", () => {
   });
 });
 
-describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", () => {
+describe("GET /v1/organizations/:organizationId/encounters/:encounterId", () => {
   async function seededApp(allowedActorId: string) {
     const modules = createModules({
       fetcher: stubFetch,
@@ -250,7 +249,7 @@ describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", ()
       app,
       modules,
       ids: { encounterId, organizationId, competitionId, homeTeamId, awayTeamId },
-      path: `/api/v1/organizations/${organizationId}/encounters/${encounterId}`,
+      path: `/v1/organizations/${organizationId}/encounters/${encounterId}`,
     };
   }
 
@@ -466,7 +465,7 @@ describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", ()
       modules.results.officialResultReader,
       "listScoresByEncounters",
     );
-    const listUrl = `/api/v1/organizations/${ids.organizationId}/competitions/${ids.competitionId}/encounters`;
+    const listUrl = `/v1/organizations/${ids.organizationId}/competitions/${ids.competitionId}/encounters`;
 
     // Page 1 (limit=2): must NOT authorize all 6 encounters or fetch scores for the whole fixture.
     const page1 = await parseResponse(
@@ -573,7 +572,7 @@ describe("GET /api/v1/organizations/:organizationId/encounters/:encounterId", ()
         };
       }),
     );
-    const listUrl = `/api/v1/organizations/${ids.organizationId}/competitions/${ids.competitionId}/encounters`;
+    const listUrl = `/v1/organizations/${ids.organizationId}/competitions/${ids.competitionId}/encounters`;
 
     const legacy = await parseResponse(
       listCompetitionEncountersResponseSchema,

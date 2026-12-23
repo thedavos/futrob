@@ -43,10 +43,10 @@ function pathsCalledBy(cron: string): Promise<string[]> {
     dispatchScheduledJobs({
       cron,
       deps: {
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
         fetcher: async (url) => {
-          paths.push(new URL(String(url)).pathname.replace("/api/v1", ""));
+          paths.push(new URL(String(url)).pathname.replace("/v1", ""));
           return Response.json({ jobs: [], deleted: 0, postponed: 0, revocationsFailed: 0 });
         },
       },
@@ -85,7 +85,7 @@ describe("scheduled job dispatch by controller.cron", () => {
     const runs = dispatchScheduledJobs({
       cron: "*/5 * * * *",
       deps: {
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
         fetcher: hangingFetcher,
       },
@@ -110,7 +110,7 @@ describe("scheduled job dispatch by controller.cron", () => {
       const runs = dispatchScheduledJobs({
         cron,
         deps: {
-          apiBaseUrl: "https://api.futrob.test/api/v1",
+          apiBaseUrl: "https://api.futrob.test/v1",
           internalJobSecret: "job-secret",
           fetcher: hangingFetcher,
           timeoutMs: 1,

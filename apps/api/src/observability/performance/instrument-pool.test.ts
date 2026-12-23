@@ -103,7 +103,7 @@ describe("instrumentPool", () => {
   it("reports slow statements by operation, without SQL or parameters", async () => {
     const { pool, registry, slow } = setup(2);
 
-    await inRequest("/api/v1/teams/:teamId", async () => {
+    await inRequest("/v1/teams/:teamId", async () => {
       await pool.query("SELECT id FROM teams WHERE name = $1", ["ana@club.mx"]);
       await pool.query("SELECT id FROM official_results WHERE id = $1", ["ana@club.mx"]);
     });
@@ -115,7 +115,7 @@ describe("instrumentPool", () => {
         operation: "select official_results",
         durationMs: 250,
         failed: false,
-        route: "/api/v1/teams/:teamId",
+        route: "/v1/teams/:teamId",
       },
       { pool: "product", operation: "update teams", durationMs: 150, failed: true, route: null },
     ]);

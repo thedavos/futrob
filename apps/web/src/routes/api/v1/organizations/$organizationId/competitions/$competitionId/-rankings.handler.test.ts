@@ -92,7 +92,7 @@ describe("competition rankings BFF", () => {
 
   it("answers 500 when the SDK rejects a malformed product API response", async () => {
     const client = createFutrobClient({
-      baseUrl: "https://api.futrob.test/api/v1",
+      baseUrl: "https://api.futrob.test/v1",
       fetchImpl: async () =>
         Response.json({ rankings: [{ ...rankings.rankings[0], kind: "team" }] }),
     });

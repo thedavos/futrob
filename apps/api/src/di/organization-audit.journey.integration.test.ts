@@ -72,7 +72,7 @@ describe.skipIf(!databaseUrl)("AC-E2E-001 audit journey", () => {
     });
     const client = (actorId: string) =>
       createFutrobClient({
-        baseUrl: "http://localhost/api/v1",
+        baseUrl: "http://localhost/v1",
         fetchImpl: createFetch((url, init) => app.request(url, init)),
         getAccessToken: () => INTERNAL_JOB_SECRET,
         getExtraHeaders: () => ({ "X-Futrob-Actor-Id": actorId }),

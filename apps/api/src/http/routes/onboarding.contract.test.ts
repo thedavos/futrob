@@ -17,7 +17,7 @@ const externalClub = {
 } as const;
 
 function completePlayer(app: ReturnType<typeof buildApp>, actor: string, body: object) {
-  return app.request("/api/v1/identity/onboarding/player", {
+  return app.request("/v1/identity/onboarding/player", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify(body),
@@ -66,7 +66,7 @@ describe("onboarding HTTP contract", () => {
   it("completes organization onboarding without requiring a competition", async () => {
     const app = buildApp(createFetch(() => Response.json([])));
 
-    const response = await app.request("/api/v1/identity/onboarding/organization", {
+    const response = await app.request("/v1/identity/onboarding/organization", {
       method: "POST",
       headers: serviceHeaders("actor-contract-pro-format"),
       body: JSON.stringify({

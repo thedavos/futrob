@@ -105,7 +105,7 @@ function suite(backend: () => Promise<Backend>) {
       internalJobSecret: INTERNAL_JOB_SECRET,
       correlationLogger: { info: () => {}, error: () => {} },
     });
-    const path = "/api/v1/internal/notifications/upcoming-matches/run";
+    const path = "/v1/internal/notifications/upcoming-matches/run";
 
     expect((await app.request(path, { method: "POST" })).status).toBe(401);
     const ran = await app.request(path, {

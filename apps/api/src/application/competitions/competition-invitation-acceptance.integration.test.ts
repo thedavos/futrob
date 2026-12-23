@@ -19,7 +19,7 @@ import { seedActors } from "@/testing/seed-actors.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const ACCEPT_PATH = "/api/v1/competitions/invitations/accept";
+const ACCEPT_PATH = "/v1/competitions/invitations/accept";
 
 /** A clock the test moves forward between the inspection and the claim. */
 class MovableClock implements ClockPort {
@@ -78,7 +78,7 @@ suite("competition invitation acceptance on Postgres", () => {
     });
     const competitionId = competition.competition.id;
     const created = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -346,7 +346,7 @@ suite("competition invitation acceptance on Postgres", () => {
     expect((await accept(promoted)).status).toBe(200);
     const staffInvitation = await parseResponse(
       createInvitationResponseSchema,
-      await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
         method: "POST",
         headers: serviceHeaders(organizer),
         body: JSON.stringify({ role: "staff" }),
@@ -361,14 +361,14 @@ suite("competition invitation acceptance on Postgres", () => {
     ]);
     const requests = [
       app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/members/${promoted}/role`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/members/${promoted}/role`,
         {
           method: "PATCH",
           headers: serviceHeaders(organizer),
           body: JSON.stringify({ role: "staff" }),
         },
       ),
-      app.request("/api/v1/organizations/invitations/accept", {
+      app.request("/v1/organizations/invitations/accept", {
         method: "POST",
         headers: serviceHeaders(invited),
         body: JSON.stringify({ token: staffInvitation.token }),
@@ -390,7 +390,7 @@ suite("competition invitation acceptance on Postgres", () => {
     expect(await responses[statuses.indexOf(402)]!.json()).toMatchObject({
       code: "organizations.staff_limit_reached",
     });
-    const plan = await app.request(`/api/v1/organizations/${organizationId}/billing/plan`, {
+    const plan = await app.request(`/v1/organizations/${organizationId}/billing/plan`, {
       headers: serviceHeaders(organizer),
     });
     expect(await plan.json()).toMatchObject({ usage: { staffMembers: 2 } });

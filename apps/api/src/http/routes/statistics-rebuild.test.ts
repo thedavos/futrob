@@ -21,7 +21,7 @@ describe("internal statistics reconstruction", () => {
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
     const path =
-      "/api/v1/internal/organizations/organization-1/competitions/competition-1/statistics/rebuild";
+      "/v1/internal/organizations/organization-1/competitions/competition-1/statistics/rebuild";
     const headers = { Authorization: "Bearer test-secret", "X-Futrob-Actor-Id": "admin" };
     expect((await app.request(path, { method: "POST" })).status).toBe(401);
     expect(
@@ -78,7 +78,7 @@ describe("internal statistics reconstruction", () => {
     });
 
     const response = await app.request(
-      "/api/v1/internal/organizations/organization-1/competitions/competition-1/statistics/rebuild",
+      "/v1/internal/organizations/organization-1/competitions/competition-1/statistics/rebuild",
       {
         method: "POST",
         headers: { Authorization: "Bearer test-secret", "X-Futrob-Actor-Id": "admin" },

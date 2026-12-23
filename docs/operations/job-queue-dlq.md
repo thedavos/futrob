@@ -153,7 +153,7 @@ que no se pudo medir (credenciales, cola o métrica), no que haya backlog.
    minutos en propagar el cambio: esperar hasta que los Workers Logs de `futrob-web-staging` pasen
    15 minutos sin invocaciones `scheduled` antes de seguir.
 2. **Crear un job desechable persistido** en el API de staging:
-   `POST https://api.staging.futrob.com/api/v1/internal/game-data/sync-jobs` con
+   `POST https://api.staging.futrob.com/v1/internal/game-data/sync-jobs` con
    `INTERNAL_JOB_SECRET` y un cuerpo válido (`organizationId` de una organización de prueba,
    `providerKey: "ea-clubs"`, club, plataforma, edición, tipo de partido y `maxResultCount`).
    Anotar `id`, `requestId` y el estado pendiente de la respuesta (`status: queued`).

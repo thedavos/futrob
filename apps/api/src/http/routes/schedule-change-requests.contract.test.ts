@@ -23,7 +23,7 @@ function scheduleChangeOperations() {
 }
 
 function concrete(path: string) {
-  return `/api/v1${path
+  return `/v1${path
     .replaceAll("{encounterId}", "enc-unknown")
     .replaceAll("{requestId}", "req-unknown")
     .replaceAll("{proposalId}", "prop-unknown")}`;
@@ -48,7 +48,7 @@ describe("schedule-change-request OpenAPI contract", () => {
   it("lists, creates, and reads documented 200/404 bodies", async () => {
     const { app, encounter } = await publishLeagueWithFixture();
     const listPath = `/encounters/{encounterId}/schedule-change-requests`;
-    const url = `/api/v1/encounters/${encounter.id}/schedule-change-requests`;
+    const url = `/v1/encounters/${encounter.id}/schedule-change-requests`;
     const listed = await app.request(url, { headers: serviceHeaders(LEAGUE_ORGANIZER) });
     expect(listed.status).toBe(200);
     await expectMatchesOpenApi(listed, "get", listPath);

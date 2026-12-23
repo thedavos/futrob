@@ -8,7 +8,7 @@ import { INTERNAL_JOB_SECRET, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 
 const BFF_SECRET = "test-bff-secret";
-const DIAGNOSTICS = "/api/v1/internal/diagnostics/performance";
+const DIAGNOSTICS = "/v1/internal/diagnostics/performance";
 
 function buildMeasuredApp(options: { readonly serverTimingEnabled?: boolean } = {}) {
   const entries: CorrelationLogEntry[] = [];
@@ -34,10 +34,10 @@ function buildMeasuredApp(options: { readonly serverTimingEnabled?: boolean } = 
 describe("performance diagnostics", () => {
   it("groups requests by route template, never by requested path", async () => {
     const { app, entries, diagnostics } = buildMeasuredApp();
-    await app.request("/api/v1/public/organizations/club-uno/competitions/copa-1");
-    await app.request("/api/v1/public/organizations/club-dos/competitions/copa-2");
-    await app.request("/api/v1/organizations/mine");
-    await app.request("/api/v1/nope/ana@club.mx");
+    await app.request("/v1/public/organizations/club-uno/competitions/copa-1");
+    await app.request("/v1/public/organizations/club-dos/competitions/copa-2");
+    await app.request("/v1/organizations/mine");
+    await app.request("/v1/nope/ana@club.mx");
 
     const response = await diagnostics(INTERNAL_JOB_SECRET);
 
@@ -46,14 +46,14 @@ describe("performance diagnostics", () => {
     const body = await parseResponse(performanceDiagnosticsResponseSchema, response);
     expect(body.pools).toEqual([]);
     expect(Object.fromEntries(body.routes.map((route) => [route.route, route.requests]))).toEqual({
-      "/api/v1/public/organizations/:organizationSlug/competitions/:competitionKey": 2,
-      "/api/v1/organizations/mine": 1,
+      "/v1/public/organizations/:organizationSlug/competitions/:competitionKey": 2,
+      "/v1/organizations/mine": 1,
       unmatched: 1,
     });
     expect(JSON.stringify(body)).not.toMatch(/club-uno|copa-1|ana@club/);
     expect(entries[0]).toMatchObject({
       event: "http.request.completed",
-      route: "/api/v1/public/organizations/:organizationSlug/competitions/:competitionKey",
+      route: "/v1/public/organizations/:organizationSlug/competitions/:competitionKey",
       queries: 0,
       poolWaitMs: 0,
     });
@@ -70,7 +70,7 @@ describe("performance diagnostics", () => {
   });
 
   it("sends Server-Timing only when the environment asks for it", async () => {
-    const path = "/api/v1/public/plans";
+    const path = "/v1/public/plans";
     const off = await buildMeasuredApp().app.request(path);
     const on = await buildMeasuredApp({ serverTimingEnabled: true }).app.request(path);
 

@@ -1,7 +1,7 @@
 # @futrob/api
 
 Product HTTP API for Futrob. Hono on Node, deployed to Railway. It serves the
-current `/api/v1` OpenAPI contract on top of the same `@futrob/<bc>` use cases
+current `/v1` OpenAPI contract on top of the same `@futrob/<bc>` use cases
 that `apps/web` uses, and owns Node egress to EA Clubs plus Postgres.
 
 ```text
@@ -12,7 +12,7 @@ Browser/UI → apps/web → HTTP → apps/api (Hono/Node on Railway) → Postgre
 Business logic stays in `@futrob/<bc>` packages (`game-data`, `organizations`,
 …). This app only holds adapters, DI, and HTTP wiring.
 
-## Endpoints (`/api/v1`)
+## Endpoints (`/v1`)
 
 The list below highlights selected routes. The complete HTTP contract is maintained in
 [`packages/api-contracts/openapi`](/packages/api-contracts/openapi); fixture, roster, official-result,
@@ -162,7 +162,7 @@ Default port is `8787`. The app boots without a database. Without
 | `API_TRUSTED_IP_HEADER`               | prod: recommended  | unset                                         | Load balancer client IP header (e.g. `x-real-ip`) for direct mobile Bearer limits                                 |
 | `RATE_LIMIT_FINGERPRINT_SECRET`       | prod: yes          | unset                                         | HMAC secret for BFF/direct rate-limit windows (ADR-0034); 503 if unset                                            |
 | `RESEND_API_KEY`                      | for email          | unset                                         | Resend API key (ADR-0031); without it production leaves outbox pending                                            |
-| `RESEND_WEBHOOK_SECRET`               | for webhooks       | unset                                         | Resend/Svix signing secret (`whsec_…`) for `POST /api/v1/notifications/webhooks/resend`                           |
+| `RESEND_WEBHOOK_SECRET`               | for webhooks       | unset                                         | Resend/Svix signing secret (`whsec_…`) for `POST /v1/notifications/webhooks/resend`                               |
 | `EMAIL_FROM`                          | for email          | unset                                         | Verified sender on the Resend sending domain, e.g. `Futrob <avisos@futrob.com>`                                   |
 | `WEB_BASE_URL`                        | prod: yes          | `http://localhost:3000`                       | Public web origin (`https://futrob.com` in prod) for email, deletion and QR links                                 |
 | `RESULTS_SYSTEM_ACTOR_ID`             | for Results expiry | unset                                         | Existing actor provisioned through apps/auth; automatic audit uses capacity=system                                |
@@ -275,7 +275,7 @@ network caches can retain earlier copies.
 
 ## Performance diagnostics
 
-`GET /api/v1/internal/diagnostics/performance` (`Authorization: Bearer $INTERNAL_JOB_SECRET`, never
+`GET /v1/internal/diagnostics/performance` (`Authorization: Bearer $INTERNAL_JOB_SECRET`, never
 the BFF secret or an actor) returns p50/p95/max per route template (duration, queries and pool wait
 per request), the counters of the product and rate-limit pools, and the slow statements by
 operation name (`select official_results`). It never holds SQL, parameters, requested paths or
@@ -297,15 +297,15 @@ empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-cl
 - Set `TEST_DATABASE_URL` to run the clean/legacy migration integration suite; it creates and
   removes a uniquely named schema without touching existing schemas.
 - Set `DATABASE_URL`, `BFF_SERVICE_SECRET`, `INTERNAL_JOB_SECRET`, `FUTROB_AUTH_BASE_URL`, `AUTH_INTERNAL_SECRET`, `RATE_LIMIT_FINGERPRINT_SECRET`, `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_FROM`, `WEB_BASE_URL`, `API_TRUSTED_IP_HEADER`, `RESULTS_SYSTEM_ACTOR_ID`, `SCHEDULING_SYSTEM_ACTOR_ID`, and `EA_CLUBS_BASE_URL` as service variables (`BFF_SERVICE_SECRET` ≠ `INTERNAL_JOB_SECRET`).
-- Configure Resend webhook target `POST https://<api-host>/api/v1/notifications/webhooks/resend` for `email.bounced` and `email.complained` using `RESEND_WEBHOOK_SECRET` (`whsec_…`).
-- Signed-out account deletion (`LEGAL-01` / `ADR-0030`) uses `POST /api/v1/public/account-deletion` and `POST /api/v1/public/account-deletion/confirm` (called by the rate-limited web BFF at `https://futrob.com/account/delete`).
+- Configure Resend webhook target `POST https://<api-host>/v1/notifications/webhooks/resend` for `email.bounced` and `email.complained` using `RESEND_WEBHOOK_SECRET` (`whsec_…`).
+- Signed-out account deletion (`LEGAL-01` / `ADR-0030`) uses `POST /v1/public/account-deletion` and `POST /v1/public/account-deletion/confirm` (called by the rate-limited web BFF at `https://futrob.com/account/delete`).
 - Sentry: set `SENTRY_DSN` (and optional `SENTRY_ENVIRONMENT`) only on the production
   service. Events send when `NODE_ENV=production` and the DSN is present. Leave both
   unset locally.
 - Install command: `npm ci` from the repository root (`tsx` is in `dependencies` so `NODE_ENV=production` builds keep it available).
 - Start command: `npm run start -w @futrob/api`. Railway injects `PORT`; the app reads it.
 - Graceful shutdown draining: set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=25` on the Railway `api` service (Railway defaults to `0`). On `SIGTERM`, `src/main.ts` stops timers, closes the HTTP server (up to 10s), drains tracked background tasks such as signed-out deletion emails (up to 10s), stops the rate-limit purge, closes Postgres pools (`pool.end()`, bounded in practice by `DB_STATEMENT_TIMEOUT_MS`), and flushes Sentry (up to 2s).
-- Health check path: `/api/v1/meta/health`.
+- Health check path: `/v1/meta/health`.
 - EA egress relies on browser-like headers (`EA_CLUBS_REQUEST_HEADERS`) so Node
   requests are not blocked by EA's edge.
 - A growing `retry_scheduled` queue indicates transient degradation. `dead` jobs require operator
@@ -338,7 +338,7 @@ ORDER BY 1, 2;
 1. For each listed competition, capture the approved result IDs, revisions and slot teams,
    the standings and the affected team and player contributions before rebuilding.
 2. With authorized service access and a superuser actor, call
-   `POST /api/v1/internal/organizations/{organizationId}/competitions/{competitionId}/statistics/rebuild`
+   `POST /v1/internal/organizations/{organizationId}/competitions/{competitionId}/statistics/rebuild`
    once per pair. Record the projection counts. A 409 leaves the competition unchanged.
    Refer the bracket conflict to the organizer before retrying.
 3. Check points against the recorded scores, competition rules and deductions. Verify the
@@ -364,7 +364,7 @@ Imports use the `@/` alias → `src/*` (no `../` parent paths). Configure in
 
 ### Results confirmation expiry
 
-The web Cron calls `POST /api/v1/internal/results/confirmation-expiry/run` each minute with the
+The web Cron calls `POST /v1/internal/results/confirmation-expiry/run` each minute with the
 internal bearer secret. The endpoint processes up to 50 due proposals and returns
 `{ "expired": 1, "skipped": 0, "conflicts": 0 }`. A proposal that changed while the batch ran
 counts as a conflict and does not stop the rest; the next run sees its new state. Retry polls the
@@ -380,7 +380,7 @@ for #130; proposals and prior audit remain intact.
 
 ### Upcoming match reminders
 
-The web Cron also calls `POST /api/v1/internal/notifications/upcoming-matches/run` each minute.
+The web Cron also calls `POST /v1/internal/notifications/upcoming-matches/run` each minute.
 It reminds both Teams of each OfficialMatch slot whose current start falls in the next 2 hours and
 returns `{ "reminded": 1 }`. A reminder is keyed by Encounter, slot and start, so every later run
 in the window finds it recorded; a slot moved to a new start is reminded again. It records as
