@@ -32,11 +32,11 @@
     "preview": "npm run web:preview --",
     "format": "vp fmt",
     "lint": "vp lint && npm run lint:tests",
-    "lint:tests": "vp lint -c tools/oxlint/tests.oxlintrc.json apps packages tools",
+    "lint:tests": "vp lint -c tools/oxlint/tests.oxlintrc.json apps packages tools tests",
     "check": "vp check && npm run lint:tests",
     "test": "vp test",
     "test:coverage": "vp test run --coverage",
-    "typecheck": "vp run -r typecheck",
+    "typecheck": "vp run -r typecheck && npm run typecheck:e2e",
     "storybook": "npm run fetch:fonts && storybook dev -p 6006",
     "visual:check": "npm run storybook:build && node scripts/check-visual.mjs",
     "storybook:build": "npm run fetch:fonts && storybook build",
@@ -44,7 +44,13 @@
     "ui:storybook:build": "npm run storybook:build",
     "generate:openapi": "npm run generate:openapi -w @futrob/api",
     "openapi:check": "npm run generate:openapi && git diff --exit-code packages/api-contracts/openapi",
-    "generate:routes": "npm run generate:routes -w @futrob/web"
+    "generate:routes": "npm run generate:routes -w @futrob/web",
+    "test:e2e": "e2e run",
+    "test:e2e:local": "cross-env FUTROB_E2E_TARGET=isolated e2e run",
+    "test:e2e:onboarding": "bash scripts/test-e2e-series.sh --onboarding",
+    "test:e2e:series": "bash scripts/test-e2e-series.sh",
+    "typecheck:e2e": "tsc -p tests/tsconfig.json",
+    "e2e:install": "e2e-web install chromium"
   },
   "dependencies": {
     "@sentry/browser": "^11.24.0",
@@ -53,6 +59,8 @@
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
+    "@e2e-dev/core": "^0.26.1",
+    "@e2e-dev/web": "^0.17.2",
     "@futrob/api-contracts": "^0.1.0",
     "@futrob/web": "^0.1.0",
     "@storybook/addon-a11y": "11.0.3",
@@ -68,6 +76,7 @@
     "@vitest/browser-playwright": "5.1.0",
     "@vitest/coverage-v8": "5.1.0",
     "cross-env": "^10.1.0",
+    "e2e": "^0.26.1",
     "eslint-plugin-react-you-might-not-need-an-effect": "^1.4.0",
     "expo": "~57.0.15",
     "expo-router": "~57.0.15",

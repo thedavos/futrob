@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import type { League, sync } from "./provider.ts";
+import { denied } from "./session.ts";
+
+export async function correct(
+  game: League,
+  original: string,
+  selections: Awaited<ReturnType<typeof sync>>,
+  independent: boolean,
+) {
+  const { orgId, id, home, away, admin, staff, encounter, portal, ref } = game;
+  const read = () => admin.results.getOperatorOfficialSelection(orgId, encounter);
+  const closed = await read();
+  assert.equal(closed.selection?.status, "voided");
+  assert.equal(closed.approvedResultId, null);
+  const next = await home.client.results.proposeOfficialSelection(orgId, encounter, {
+    expectedVersion: closed.selection.version,
+    actingTeamId: home.id,
+    selections,
+    commandKey: randomUUID(),
+  });
+  assert.ok(next.proposal);
+  const reason = "El segundo encuentro corresponde a una revancha";
+  const dispute = await away.client.results.openMatchDispute(orgId, encounter, {
+    actingTeamId: away.id,
+    expectedVersion: next.selection.version,
+    commandKey: randomUUID(),
+    reason,
+  });
+  assert.equal(dispute.selection.status, "disputed");
+  const queue = () => staff.client.results.listCompetitionDisputes(orgId, id);
+  await denied(queue(), [403, 404]);
+  const scope = { organizationId: orgId, competitionId: id };
+  const grant = await admin.authorization.upsertGrant({
+    ...scope,
+    targetActorId: (await staff.session()).actorId,
+    permission: "encounters.results.approve",
+    effect: "allow",
+    scopeType: "competition",
+    scopeId: id,
+  });
+  assert.equal((await queue()).disputes[0].encounterId, encounter);
+  const reviewed = await staff.client.results.reviewMatchDispute(orgId, encounter, {
+    expectedVersion: dispute.selection.version,
+    commandKey: randomUUID(),
+    reason: "Revisar la segunda referencia",
+  });
+  await admin.authorization.deleteGrant(grant.id, scope);
+  await denied(queue(), [403, 404]);
+  const resolve = {
+    expectedVersion: reviewed.selection.version,
+    commandKey: randomUUID(),
+    reason: "Revisión de ambos horarios",
+    decision: { type: "approve_proposal" as const, proposalId: next.proposal.id },
+  };
+  await denied(staff.client.results.resolveMatchDispute(orgId, encounter, resolve), [403, 404]);
+  const resolved = await admin.results.resolveMatchDispute(orgId, encounter, resolve);
+  assert.equal(resolved.approvedResult?.revision, 2);
+  assert.equal(resolved.approvedResult.approvalBasis, "operator_resolution");
+  assert.notEqual(resolved.approvedResult.id, original);
+  const old = await admin.results.voidOfficialResult(original, {
+    reason: "Repetición de la primera anulación",
+  });
+  assert.equal(old.status, "voided");
+  assert.equal((await read()).approvedResultId, resolved.approvedResult.id);
+  const { calendar } = await portal.getCalendar(ref);
+  assert.equal(calendar.entries[0].status, "official");
+  assert.deepEqual(calendar.entries[0].score, [
+    { homeGoals: 2, awayGoals: 0 },
+    { homeGoals: 1, awayGoals: 3 },
+  ]);
+  const table = await admin.statistics.getCompetitionStandings(scope);
+  assert.deepEqual(
+    table.standings?.rows.map((row) => row.points),
+    independent ? [3, 3] : [1, 1],
+  );
+  assert.ok(!JSON.stringify(calendar).includes(reason));
+  assert.equal(
+    (await home.client.statistics.getMyStatistics({ competitionId: id })).statistics?.matchesPlayed,
+    2,
+  );
+  await admin.competitions.pause(orgId, id);
+  assert.equal((await portal.getCalendar(ref)).calendar.entries[0].status, "official");
+  await admin.competitions.resume(orgId, id);
+  await admin.competitions.finish(orgId, id);
+  assert.equal((await portal.getCalendar(ref)).calendar.entries[0].status, "official");
+  await admin.competitions.archive(orgId, id);
+  await denied(portal.getCalendar(ref), [404]);
+}
