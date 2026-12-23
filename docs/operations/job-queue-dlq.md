@@ -131,6 +131,22 @@ Todo ocurre en staging: el Worker `futrob-web-staging`, su API, `futrob-job-queu
 (`futrob-job-queue`, `futrob-job-dlq`): el consumidor de producción no encuentra el job de staging,
 recibe `409` y confirma el mensaje sin ejecutar nada.
 
+**Medir la DLQ antes del merge.** GitHub solo ejecuta `schedule` y `workflow_dispatch` de workflows que
+ya están en `main`, así que `Job DLQ Backlog` no se puede lanzar desde un PR que lo introduce. En su
+lugar, ejecutar en local, desde la raíz del repositorio, el mismo script que usa el workflow. Las
+líneas van una a una: cada `read` espera su valor (primero un token con permiso Account › Queues ›
+Read, que así no se muestra ni queda en el historial; después el id de la cuenta):
+
+```bash
+read -rs CLOUDFLARE_API_TOKEN
+read -r CLOUDFLARE_ACCOUNT_ID
+export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+QUEUE_NAME=futrob-job-dlq-staging QUEUE_REQUIRED=true .github/scripts/check-dlq-backlog.sh; echo "exit=$?"
+```
+
+Registrar la línea `backlog_count=…` junto con el código de salida: sin esa línea, un `exit=1` significa
+que no se pudo medir (credenciales, cola o métrica), no que haya backlog.
+
 1. **Pausar los Cron de staging** (dashboard → Workers → `futrob-web-staging` → Settings →
    Trigger events, eliminar ambos Cron). Así `run-next` no reclama el job de prueba antes que el
    consumidor y el redrive demuestra la ejecución que causa la Queue. Cloudflare tarda hasta 15
@@ -146,8 +162,8 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
 4. **Publicar** `{ "jobId": "<id>", "requestId": "<requestId>" }` en `futrob-job-queue-staging`.
 5. **Registrar el fallo:** las cuatro líneas `queue.message.failed jobId=<id>` en los Workers Logs
    de `futrob-web-staging`, los cuatro eventos de Sentry (`environment:staging`, `job_id=<id>`), el
-   mensaje en `futrob-job-dlq-staging` (dashboard → Messages → List) y la ejecución fallida de
-   `Job DLQ Backlog` para `futrob-job-dlq-staging` (con `required: "true"`).
+   mensaje en `futrob-job-dlq-staging` (dashboard → Messages → List) y la medición del script:
+   `backlog_count` mayor que 0 y `exit=1`.
 6. **Restablecer** `INTERNAL_JOB_SECRET` del Worker de staging al valor de su API. Los logs HTTP no
    prueban el estado (registran ruta y código, no el job), así que, justo antes de republicar, leer
    el ledger de staging en solo lectura:
@@ -165,12 +181,19 @@ recibe `409` y confirma el mensaje sin ejecutar nada.
    esa petición del consumidor, no de una lectura de un estado ya terminal. Leer de nuevo el ledger
    (`status = 'succeeded'`, `attempt = 1`) y comprobar en los logs del API de staging que no hubo
    ninguna llamada a `run-next` entre la lectura del paso 6 y este paso. Con `status=succeeded`, confirmar (_Acknowledge_)
-   solo la copia en `futrob-job-dlq-staging` y comprobar que la siguiente ejecución de
-   `Job DLQ Backlog` mide `backlog_count=0` para esa cola.
+   solo la copia en `futrob-job-dlq-staging`, repetir la medición con el script y registrar
+   `backlog_count=0` y `exit=0`.
 8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7 * * * *`
    (`npm run deploy:staging -w @futrob/web` los vuelve a declarar) y comprobar que el siguiente
    `* * * * *` ejecuta sus ocho jobs sin `scheduled.job.failed` contra el API de staging, y que
    `7 * * * *` ejecuta `account_deletion`.
+9. **Verificar el aviso programado, después del merge.** Con los secretos de GitHub configurados y
+   `required: "true"` para staging, lanzar `gh workflow run job-dlq-backlog.yml` y comprobar que mide
+   ambas colas. Confirmar luego que aparece una ejecución con evento `schedule`
+   (`gh run list --workflow job-dlq-backlog.yml --event schedule`). El script ya probó la medición;
+   este paso prueba los secretos y la programación. Para comprobar también la notificación de
+   GitHub, dejar un mensaje de prueba en `futrob-job-dlq-staging` hasta que falle una ejecución
+   programada y resolverlo según los pasos anteriores.
 
 ## Entorno staging
 
