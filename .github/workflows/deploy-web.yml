@@ -1,8 +1,9 @@
 name: Deploy Web
 
 # Manual Cloudflare Workers deploy for @futrob/web.
-# CLOUDFLARE_API_TOKEN must be scoped per GitHub Environment (`staging` vs `production`),
-# with the `production` environment branch policy restricted to `main`.
+# Distinct per-environment secrets (`CLOUDFLARE_STAGING_API_TOKEN` in `staging`,
+# `CLOUDFLARE_PRODUCTION_API_TOKEN` in `production`) prevent cross-environment token reuse,
+# and the `production` GitHub Environment branch policy is restricted strictly to `main`.
 on:
   workflow_dispatch:
     inputs:
@@ -17,10 +18,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: deploy-web-${{ inputs.target }}
-  cancel-in-progress: false
 
 jobs:
   reject-unprotected-production:
@@ -37,15 +34,18 @@ jobs:
     name: Deploy @futrob/web (staging)
     if: inputs.target == 'staging'
     environment: staging
+    concurrency:
+      group: deploy-web-staging
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Validate Cloudflare credentials
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required in the staging environment to deploy @futrob/web."
+            echo "::error::CLOUDFLARE_STAGING_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required in the staging environment to deploy @futrob/web."
             exit 1
           fi
 
@@ -65,7 +65,7 @@ jobs:
 
       - name: Deploy @futrob/web (staging)
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm exec -w @futrob/web -- cf deploy --prebuilt --mode staging
 
@@ -73,15 +73,18 @@ jobs:
     name: Deploy @futrob/web (production)
     if: inputs.target == 'production' && github.ref == 'refs/heads/main'
     environment: production
+    concurrency:
+      group: deploy-web-production
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Validate Cloudflare credentials
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required in the production environment to deploy @futrob/web."
+            echo "::error::CLOUDFLARE_PRODUCTION_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required in the production environment to deploy @futrob/web."
             exit 1
           fi
 
@@ -101,6 +104,6 @@ jobs:
 
       - name: Deploy @futrob/web (production)
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm exec -w @futrob/web -- cf deploy --prebuilt
