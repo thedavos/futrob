@@ -33,6 +33,8 @@ export interface ApiEnv {
   readonly initialSuperuserActorId: string | undefined;
   /** Resend API key (ADR-0031); without it email stays in memory or pending. */
   readonly resendApiKey: string | undefined;
+  /** Svix signing secret for Resend webhooks (`RESEND_WEBHOOK_SECRET`, `whsec_...`). */
+  readonly resendWebhookSecret: string | undefined;
   /** Sender on the verified domain, such as `Futrob <avisos@futrob.com>`. */
   readonly emailFrom: string | undefined;
   /** Web origin of email links. */
@@ -91,6 +93,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     schedulingSystemActorId: source.SCHEDULING_SYSTEM_ACTOR_ID || undefined,
     initialSuperuserActorId: source.INITIAL_SUPERUSER_ACTOR_ID || undefined,
     resendApiKey: source.RESEND_API_KEY || undefined,
+    resendWebhookSecret: source.RESEND_WEBHOOK_SECRET?.trim() || undefined,
     emailFrom: source.EMAIL_FROM || undefined,
     webBaseUrl: source.WEB_BASE_URL || DEFAULT_WEB_BASE_URL,
     rateLimitFingerprintSecret: source.RATE_LIMIT_FINGERPRINT_SECRET || undefined,

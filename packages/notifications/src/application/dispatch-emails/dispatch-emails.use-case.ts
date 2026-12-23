@@ -14,6 +14,8 @@ import {
 } from "../../domain/entities/email-preferences.ts";
 import type { EmailOutboxRepository } from "../../domain/ports/email-outbox.repository.ts";
 import type { EmailPreferencesRepository } from "../../domain/ports/email-preferences.repository.ts";
+import type { EmailSuppressionRepository } from "../../domain/ports/email-suppression.repository.ts";
+import { normalizeEmailAddress } from "../../domain/entities/email-suppression.ts";
 import type {
   EmailChannelAccessPort,
   EmailContact,
@@ -51,6 +53,7 @@ export class DispatchEmailsUseCase {
       readonly sender: EmailSenderPort;
       readonly contacts: EmailContactsPort;
       readonly preferences: EmailPreferencesRepository;
+      readonly suppressions?: EmailSuppressionRepository;
       readonly channelAccess: EmailChannelAccessPort;
       readonly links: EmailLinks;
       readonly clock: ClockPort;
@@ -110,6 +113,12 @@ export class DispatchEmailsUseCase {
       ? await this.preferencesOf(delivery.recipientActorId, batch)
       : await this.currentPreferencesOf(delivery.recipientActorId, batch);
     if (!critical && !preferences.nonCriticalEmail) return skipped(EMAIL_SKIP_REASON.optedOut);
+    if (!critical && this.deps.suppressions) {
+      const targetEmail = normalizeEmailAddress(delivery.message?.to ?? contact.email);
+      if (await this.deps.suppressions.isSuppressed(targetEmail)) {
+        return skipped(EMAIL_SKIP_REASON.suppressed);
+      }
+    }
     // A started send keeps its request: the idempotency key belongs to that exact body.
     if (delivery.message) return this.send(delivery, delivery.message);
 

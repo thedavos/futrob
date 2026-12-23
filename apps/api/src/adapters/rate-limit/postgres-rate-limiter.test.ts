@@ -49,6 +49,11 @@ const TEST_POLICIES: RateLimitPolicies = {
     actorMaxAttempts: 1,
     ipMaxAttempts: 1,
   },
+  [RATE_LIMIT_POLICY.publicAccountDeletion]: {
+    windowSeconds: 900,
+    actorMaxAttempts: 5,
+    ipMaxAttempts: 5,
+  },
   [RATE_LIMIT_POLICY.publicClubSearch]: {
     windowSeconds: 60,
     actorMaxAttempts: 1,

@@ -167,6 +167,7 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
       [input.actorId, input.deletedAt],
     );
     if (marked.rowCount === 0) return false;
+    await db.query(`DELETE FROM account_deletion_tokens WHERE actor_id = $1`, [input.actorId]);
     await db.query(`DELETE FROM actor_contact_profiles WHERE actor_id = $1`, [input.actorId]);
     await db.query(`DELETE FROM actor_preferences WHERE actor_id = $1`, [input.actorId]);
     return true;

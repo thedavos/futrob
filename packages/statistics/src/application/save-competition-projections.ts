@@ -53,6 +53,7 @@ export async function savePlayerAggregates(
   await deps.competitionStats.deleteByPlayersAndCompetition(
     withoutCompetition.map((player) => player.playerProfileId),
     competitionId,
+    input.organizationId,
   );
   await deps.competitionStats.upsertMany(
     input.players
@@ -94,7 +95,11 @@ export async function saveTeamAggregate(
   },
 ): Promise<void> {
   if (input.contributions.length === 0) {
-    await deps.teamCompetitionStats.deleteByTeamAndCompetition(input.teamId, input.competitionId);
+    await deps.teamCompetitionStats.deleteByTeamAndCompetition(
+      input.teamId,
+      input.competitionId,
+      input.organizationId,
+    );
     return;
   }
   await deps.teamCompetitionStats.upsert({
@@ -128,18 +133,12 @@ export async function saveCompetitionStandings(
   deps: SaveCompetitionStandingsDependencies,
   input: {
     readonly competitionId: CompetitionId;
-    /** Tenant of the command; used when no contribution names one. */
-    readonly organizationId?: OrganizationId;
+    readonly organizationId: OrganizationId;
     readonly contributions: readonly TeamMatchContribution[];
     readonly occurredAtBySlot: ReadonlyMap<string, Date>;
   },
 ): Promise<void> {
-  const { competitionId, contributions } = input;
-  const organizationId = contributions[0]?.organizationId ?? input.organizationId;
-  if (!organizationId) {
-    await deps.standings.deleteByCompetition(competitionId);
-    return;
-  }
+  const { competitionId, organizationId, contributions } = input;
   const [pointDeductions, structure, pointsByEncounter] = await Promise.all([
     deps.pointDeductions?.listActive(organizationId, competitionId) ?? [],
     deps.standingStructure?.find(organizationId, competitionId) ?? null,
@@ -163,7 +162,7 @@ export async function saveCompetitionStandings(
     updatedAt: deps.clock.now(),
   });
   if (snapshot.tables.length === 0) {
-    await deps.standings.deleteByCompetition(competitionId);
+    await deps.standings.deleteByCompetition(competitionId, organizationId);
     return;
   }
   await deps.standings.upsert(snapshot);

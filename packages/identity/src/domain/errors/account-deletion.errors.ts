@@ -27,3 +27,11 @@ export class AccountDeleted extends TaggedError("AccountDeleted")<{
   code: "identity.account_deleted";
   message: string;
 }> {}
+
+/** The signed-out verification token is missing, expired, unknown, or already consumed. */
+export class PublicAccountDeletionTokenInvalid extends TaggedError(
+  "PublicAccountDeletionTokenInvalid",
+)<{
+  code: "identity.account_deletion_token_invalid";
+  message: string;
+}> {}

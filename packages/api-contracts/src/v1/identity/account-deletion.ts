@@ -50,6 +50,34 @@ export type RequestAccountDeletionResponse = z.infer<typeof requestAccountDeleti
 export const cancelAccountDeletionResponseSchema = accountDeletionStatusSchema;
 export type CancelAccountDeletionResponse = z.infer<typeof cancelAccountDeletionResponseSchema>;
 
+export const initiatePublicAccountDeletionRequestSchema = z.object({
+  email: z.email().max(254),
+  locale: z.enum(["es", "en"]).default("es"),
+});
+export type InitiatePublicAccountDeletionRequest = z.input<
+  typeof initiatePublicAccountDeletionRequestSchema
+>;
+
+/** Uniform anti-enumeration acknowledgement for both registered and unregistered addresses. */
+export const initiatePublicAccountDeletionResponseSchema = z.object({
+  accepted: z.literal(true),
+});
+export type InitiatePublicAccountDeletionResponse = z.infer<
+  typeof initiatePublicAccountDeletionResponseSchema
+>;
+
+export const confirmPublicAccountDeletionRequestSchema = z.object({
+  token: z.string().min(1).max(200),
+});
+export type ConfirmPublicAccountDeletionRequest = z.infer<
+  typeof confirmPublicAccountDeletionRequestSchema
+>;
+
+export const confirmPublicAccountDeletionResponseSchema = accountDeletionStatusSchema;
+export type ConfirmPublicAccountDeletionResponse = z.infer<
+  typeof confirmPublicAccountDeletionResponseSchema
+>;
+
 export const runAccountDeletionResponseSchema = z.object({
   deleted: z.number().int().nonnegative(),
   postponed: z.number().int().nonnegative(),

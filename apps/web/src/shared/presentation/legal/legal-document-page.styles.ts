@@ -154,4 +154,8 @@ export const styles = stylex.create({
     lineHeight: 1.625,
     color: "color-mix(in oklab, var(--foreground) 42%, var(--muted-foreground))",
   },
+  sectionAction: {
+    justifySelf: "start",
+    marginTop: "0.25rem",
+  },
 });

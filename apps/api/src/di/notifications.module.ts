@@ -6,6 +6,7 @@ import {
   GetEmailPreferencesUseCase,
   ListActivitiesUseCase,
   RecordActivityUseCase,
+  RecordEmailWebhookEventUseCase,
   SaveEmailPreferencesUseCase,
   UnsubscribeEmailUseCase,
   type ActivityEntryRepository,
@@ -13,6 +14,7 @@ import {
   type EmailContactsPort,
   type EmailOutboxRepository,
   type EmailSenderPort,
+  type EmailSuppressionRepository,
 } from "@futrob/notifications";
 import type { MembershipRepository } from "@futrob/organizations";
 import type { EncounterReaderPort } from "@futrob/results";
@@ -41,7 +43,16 @@ import {
   InMemoryEmailPreferencesRepository,
   PostgresEmailPreferencesRepository,
 } from "@/adapters/notifications/email-preferences.repository.ts";
+import {
+  InMemoryEmailSuppressionRepository,
+  PostgresEmailSuppressionRepository,
+} from "@/adapters/notifications/email-suppression.repository.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
+import {
+  parseResendWebhookPayload,
+  verifyResendWebhookSignature,
+  type SvixHeaders,
+} from "@/adapters/notifications/resend-webhook.ts";
 import { activityEmail, type ActivityFact } from "@/application/notifications/activity-email.ts";
 import {
   createActivityCommands,
@@ -85,14 +96,28 @@ export interface ActivityWriter {
   close(input: CloseActivityInput): Promise<void>;
 }
 
+export type ResendWebhookReceipt =
+  | { readonly kind: "unconfigured" }
+  | { readonly kind: "invalid_signature" }
+  | { readonly kind: "invalid_payload" }
+  | { readonly kind: "accepted"; readonly processed: boolean; readonly suppressedCount: number };
+
 /** Email channel (ADR-0008, ADR-0031): queued by commands, sent by the dispatch runner. */
 export interface EmailChannel {
   readonly outbox: EmailOutboxRepository;
+  readonly suppressions: EmailSuppressionRepository;
+  /** Resolved provider adapter (`null` when unconfigured in production). */
+  readonly sender: EmailSenderPort | null;
   /** `null` without a provider: queued email stays pending until one is configured. */
   readonly dispatch: DispatchEmailsUseCase | null;
   readonly getPreferences: GetEmailPreferencesUseCase;
   readonly savePreferences: SaveEmailPreferencesUseCase;
   readonly unsubscribe: UnsubscribeEmailUseCase;
+  readonly recordWebhookEvent: RecordEmailWebhookEventUseCase;
+  readonly receiveResendWebhook: (input: {
+    readonly rawBody: string;
+    readonly headers: SvixHeaders;
+  }) => Promise<ResendWebhookReceipt>;
 }
 
 /** Where email comes from and where its links lead. */
@@ -104,6 +129,8 @@ export interface EmailSettings {
   readonly sender: EmailSenderPort | "memory" | null;
   /** Web origin of calls to action and the unsubscribe page, such as `https://futrob.com`. */
   readonly webBaseUrl: string;
+  /** Svix signing secret for Resend webhooks (`RESEND_WEBHOOK_SECRET`). */
+  readonly webhookSecret?: string;
 }
 
 /** Local and test default: every email stays in memory, links point at the local web. */
@@ -138,6 +165,9 @@ export function createNotificationsModule(input: {
   const preferences = input.pool
     ? new PostgresEmailPreferencesRepository(input.pool)
     : new InMemoryEmailPreferencesRepository();
+  const suppressions = input.pool
+    ? new PostgresEmailSuppressionRepository(input.pool)
+    : new InMemoryEmailSuppressionRepository();
   const enqueueEmails = new EnqueueEmailsUseCase({
     outbox,
     recipients: new ActivityAudienceEmailRecipients(input.sources),
@@ -145,16 +175,25 @@ export function createNotificationsModule(input: {
     ids: input.ids,
   });
   const webBaseUrl = input.email.webBaseUrl.replace(/\/+$/, "");
+  const sender = input.email.sender === "memory" ? new InMemoryEmailSender() : input.email.sender;
   const preferenceDeps = { preferences, clock: input.clock, ids: input.ids };
+  const recordWebhookEvent = new RecordEmailWebhookEventUseCase({
+    suppressions,
+    clock: input.clock,
+  });
+  const webhookSecret = input.email.webhookSecret;
   const email: EmailChannel = {
     outbox,
+    suppressions,
+    sender,
     dispatch:
-      input.email.sender &&
+      sender &&
       new DispatchEmailsUseCase({
         outbox,
-        sender: input.email.sender === "memory" ? new InMemoryEmailSender() : input.email.sender,
+        sender,
         contacts: input.sources.contacts,
         preferences,
+        suppressions,
         channelAccess: new BillingEmailChannelAccess(input.sources.entitlements),
         links: {
           webBaseUrl,
@@ -169,6 +208,32 @@ export function createNotificationsModule(input: {
     getPreferences: new GetEmailPreferencesUseCase(preferenceDeps),
     savePreferences: new SaveEmailPreferencesUseCase(preferenceDeps),
     unsubscribe: new UnsubscribeEmailUseCase(preferenceDeps),
+    recordWebhookEvent,
+    async receiveResendWebhook({ rawBody, headers }) {
+      if (!webhookSecret) return { kind: "unconfigured" };
+      if (
+        !headers.id ||
+        !verifyResendWebhookSignature({
+          rawBody,
+          headers,
+          secret: webhookSecret,
+          now: input.clock.now(),
+        })
+      ) {
+        return { kind: "invalid_signature" };
+      }
+      const event = parseResendWebhookPayload(rawBody, headers.id);
+      if (!event) return { kind: "invalid_payload" };
+      const outcome = await recordWebhookEvent.execute({
+        eventId: event.eventId,
+        provider: "resend",
+        eventType: event.eventType,
+        recipients: event.recipients,
+        bounceType: event.bounceType,
+        providerMessageId: event.providerMessageId,
+      });
+      return { kind: "accepted", ...outcome };
+    },
   };
   const recordActivity = new RecordActivityUseCase({
     activities,

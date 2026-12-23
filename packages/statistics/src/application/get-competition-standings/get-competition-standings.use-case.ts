@@ -50,14 +50,13 @@ export class GetCompetitionStandingsUseCase {
       });
     }
     const [snapshot, structure, swiss] = await Promise.all([
-      this.deps.standings.findByCompetition(input.competitionId),
+      this.deps.standings.findByCompetition(input.competitionId, input.organizationId),
       this.deps.structure.find(input.organizationId, input.competitionId),
       this.deps.swissStandings.find(input.organizationId, input.competitionId),
     ]);
     return composeCompetitionStandings({
       competitionId: input.competitionId,
       organizationId: input.organizationId,
-      // The snapshot is keyed by competition alone; a mismatched tenant is treated as absent.
       snapshot: snapshot?.organizationId === input.organizationId ? snapshot : null,
       structure,
       swiss,

@@ -673,6 +673,21 @@ describe("public portal reads", () => {
     expect((await anonymous(image)).status).toBe(404);
     const currentImage = graphicUrl(path, next.versions[0]!);
     expect((await anonymous(currentImage)).status).toBe(200);
+    // A foreign tenant cannot overwrite this organization's standings snapshot.
+    await modules.statistics.ports.standings.upsert({
+      organizationId: asOrganizationId("another-organization"),
+      competitionId: asCompetitionId(competitionId),
+      tables: [],
+      sourceRevisionMax: 43,
+      formulaVersion: COMPETITION_STANDING_FORMULA_VERSION,
+      updatedAt: new Date("2026-09-09T20:00:00.000Z"),
+    });
+    expect((await anonymous(currentImage)).status).toBe(200);
+    // If only another organization's snapshot exists, the standings graphic is denied (404).
+    await modules.statistics.ports.standings.deleteByCompetition(
+      asCompetitionId(competitionId),
+      asOrganizationId(ctx.organizationId),
+    );
     await modules.statistics.ports.standings.upsert({
       organizationId: asOrganizationId("another-organization"),
       competitionId: asCompetitionId(competitionId),
@@ -970,35 +985,39 @@ describe("public portal reads", () => {
       role: "player",
       createdAt: new Date("2026-09-01T00:00:00.000Z"),
     });
-    await modules.statistics.ports.rankings.replaceForCompetition(asCompetitionId(competitionId), [
-      {
-        competitionId: asCompetitionId(competitionId),
-        organizationId: asOrganizationId(organizationId),
-        kind: "scorer",
-        formulaVersion: RANKING_FORMULA_VERSION,
-        eligibility: { minimumMatches: 1, minimumTeamMinutesRatio: 0 },
-        rows: [
-          {
-            position: 1,
-            playerProfileId: "player-profile-secret",
-            teamId,
-            value: 4,
-            matchesPlayed: 2,
-            minutes: 180,
-          },
-          {
-            position: 2,
-            playerProfileId: "player-without-roster",
-            teamId,
-            value: 1,
-            matchesPlayed: 2,
-            minutes: 180,
-          },
-        ],
-        sourceRevisionMax: 7,
-        updatedAt: new Date("2026-09-08T20:00:00.000Z"),
-      },
-    ]);
+    await modules.statistics.ports.rankings.replaceForCompetition(
+      asCompetitionId(competitionId),
+      asOrganizationId(organizationId),
+      [
+        {
+          competitionId: asCompetitionId(competitionId),
+          organizationId: asOrganizationId(organizationId),
+          kind: "scorer",
+          formulaVersion: RANKING_FORMULA_VERSION,
+          eligibility: { minimumMatches: 1, minimumTeamMinutesRatio: 0 },
+          rows: [
+            {
+              position: 1,
+              playerProfileId: "player-profile-secret",
+              teamId,
+              value: 4,
+              matchesPlayed: 2,
+              minutes: 180,
+            },
+            {
+              position: 2,
+              playerProfileId: "player-without-roster",
+              teamId,
+              value: 1,
+              matchesPlayed: 2,
+              minutes: 180,
+            },
+          ],
+          sourceRevisionMax: 7,
+          updatedAt: new Date("2026-09-08T20:00:00.000Z"),
+        },
+      ],
+    );
 
     const response = await anonymous(`/${competitionId}/rankings/scorer`);
     const raw = await response.clone().text();
@@ -2337,7 +2356,10 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     });
     expect(Buffer.from(await png.arrayBuffer()).equals(bytes)).toBe(true);
     const repository = modules.statistics.ports.standings;
-    const snapshot = await repository.findByCompetition(asCompetitionId(competitionId));
+    const snapshot = await repository.findByCompetition(
+      asCompetitionId(competitionId),
+      asOrganizationId(ctx.organizationId),
+    );
     if (!snapshot) throw new Error("missing official table");
     await repository.upsert({
       ...snapshot,

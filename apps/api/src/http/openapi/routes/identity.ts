@@ -3,6 +3,7 @@ import {
   AccountDeletionStatus,
   ActorPreferences,
   GetMeBootstrapResponse,
+  InitiatePublicAccountDeletionResponse,
   RunAccountDeletionResponse,
   CompleteInvitationOnboardingResponse,
   CompleteOrganizationOnboardingResponse,
@@ -14,7 +15,9 @@ import {
   completeInvitationOnboardingRequestSchema,
   completeOrganizationOnboardingRequestSchema,
   completePlayerOnboardingRequestSchema,
+  confirmPublicAccountDeletionRequestSchema,
   getMeBootstrapQuerySchema,
+  initiatePublicAccountDeletionRequestSchema,
   inspectCompetitionInvitationRequestSchema,
   requestAccountDeletionRequestSchema,
   saveActorPreferencesRequestSchema,
@@ -192,6 +195,47 @@ export const cancelAccountDeletionRoute = defineRoute({
   errorDescriptions: {
     404: "The account was deleted (`identity.account_deleted`)",
     409: "The deletion already started and will finish (`identity.account_deletion_in_progress`)",
+  },
+});
+
+export const initiatePublicAccountDeletionRoute = defineRoute({
+  method: "post",
+  path: "/public/account-deletion",
+  operationId: "initiatePublicAccountDeletion",
+  tags: ["identity"],
+  summary: "Start signed-out account deletion via email ownership verification",
+  description:
+    "Actor-free BFF route (rate-limited at the web BFF per ADR-0034). Returns a uniform 202 acknowledgement whether or not the email matches an account. Active accounts receive a one-time expiring verification link.",
+  body: initiatePublicAccountDeletionRequestSchema,
+  success: {
+    status: 202,
+    description: "Uniform anti-enumeration acknowledgement",
+    schema: InitiatePublicAccountDeletionResponse,
+  },
+  errors: [400, 401, 429, 503],
+  errorDescriptions: {
+    503: "Email delivery is not configured",
+  },
+});
+
+export const confirmPublicAccountDeletionRoute = defineRoute({
+  method: "post",
+  path: "/public/account-deletion/confirm",
+  operationId: "confirmPublicAccountDeletion",
+  tags: ["identity"],
+  summary: "Confirm ownership with the emailed one-time token and schedule account deletion",
+  description:
+    "Actor-free BFF route. Consumes the one-time token, enforces all ADR-0030 blockers and grace period rules, schedules deletion, and revokes all sessions.",
+  body: confirmPublicAccountDeletionRequestSchema,
+  success: {
+    status: 200,
+    description: "Scheduled deletion",
+    schema: AccountDeletionStatus,
+  },
+  errors: [400, 401, 404, 409, 429],
+  errorDescriptions: {
+    404: "The verification token is invalid/expired (`identity.account_deletion_token_invalid`) or the account was deleted (`identity.account_deleted`)",
+    409: "The account holds responsibilities listed in `details.blockers` (`identity.account_deletion_blocked`)",
   },
 });
 

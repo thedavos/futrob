@@ -39,8 +39,13 @@ function renderDocument(documentId: LegalDocumentId) {
     path: "/refunds",
     component: () => <LegalDocumentPage documentId={LEGAL_DOCUMENT_ID.refunds} />,
   });
+  const deleteAccount = createRoute({
+    getParentRoute: () => root,
+    path: "/account/delete",
+    component: () => <div />,
+  });
   const router = createRouter({
-    routeTree: root.addChildren([terms, privacy, refunds]),
+    routeTree: root.addChildren([terms, privacy, refunds, deleteAccount]),
     history: createMemoryHistory({ initialEntries: [`/${documentId}`] }),
   });
   return (
@@ -68,6 +73,9 @@ export const Privacy: Story = {
     const deletion = view.getByRole("heading", { name: "Eliminación de la cuenta" });
     await userEvent.click(deletion);
     await expect(await view.findByText(/Abre Cuenta/)).toBeVisible();
+    await expect(
+      view.getByRole("link", { name: "Solicitar eliminación sin iniciar sesión" }),
+    ).toHaveAttribute("href", "/account/delete");
     await userEvent.click(view.getByRole("button", { name: "Expandir todo" }));
     await expect(view.getByText(/Cloudflare/)).toBeVisible();
   },

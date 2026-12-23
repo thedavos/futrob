@@ -72,6 +72,12 @@ export {
   type EmailSkipReason,
 } from "./domain/entities/email-delivery.ts";
 export {
+  EMAIL_SUPPRESSION_REASON,
+  normalizeEmailAddress,
+  type EmailSuppression,
+  type EmailSuppressionReason,
+} from "./domain/entities/email-suppression.ts";
+export {
   defaultEmailPreferences,
   type EmailPreferences,
 } from "./domain/entities/email-preferences.ts";
@@ -79,6 +85,12 @@ export { EmailSendFailed, UnknownUnsubscribeToken } from "./domain/errors/email.
 export type { EmailMessage, EmailSenderPort } from "./domain/ports/email-sender.port.ts";
 export type { EmailOutboxRepository } from "./domain/ports/email-outbox.repository.ts";
 export type { EmailPreferencesRepository } from "./domain/ports/email-preferences.repository.ts";
+export type {
+  EmailSuppressionEntry,
+  EmailSuppressionRepository,
+  RecordEmailWebhookEventCommand,
+  RecordEmailWebhookEventOutcome,
+} from "./domain/ports/email-suppression.repository.ts";
 export type {
   EmailAudience,
   EmailChannelAccessPort,
@@ -98,6 +110,10 @@ export {
   type DispatchEmailsOutput,
   type EmailLinks,
 } from "./application/dispatch-emails/dispatch-emails.use-case.ts";
+export {
+  RecordEmailWebhookEventUseCase,
+  type RecordEmailWebhookEventInput,
+} from "./application/email-suppression/record-email-webhook-event.use-case.ts";
 export {
   GetEmailPreferencesUseCase,
   SaveEmailPreferencesUseCase,

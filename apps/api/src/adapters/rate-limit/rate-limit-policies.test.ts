@@ -15,6 +15,9 @@ describe("rate-limit policies", () => {
         RATE_LIMIT_INVITATION_PREVIEW_WINDOW_SECONDS: "300",
         RATE_LIMIT_INVITATION_PREVIEW_ACTOR_MAX: "3",
         RATE_LIMIT_INVITATION_PREVIEW_IP_MAX: "9",
+        RATE_LIMIT_PUBLIC_ACCOUNT_DELETION_WINDOW_SECONDS: "600",
+        RATE_LIMIT_PUBLIC_ACCOUNT_DELETION_ACTOR_MAX: "3",
+        RATE_LIMIT_PUBLIC_ACCOUNT_DELETION_IP_MAX: "4",
         RATE_LIMIT_PUBLIC_CLUB_SEARCH_WINDOW_SECONDS: "120",
         RATE_LIMIT_PUBLIC_CLUB_SEARCH_ACTOR_MAX: "8",
         RATE_LIMIT_PUBLIC_CLUB_SEARCH_IP_MAX: "12",
@@ -41,6 +44,11 @@ describe("rate-limit policies", () => {
       windowSeconds: 300,
       actorMaxAttempts: 3,
       ipMaxAttempts: 9,
+    });
+    expect(policies[RATE_LIMIT_POLICY.publicAccountDeletion]).toEqual({
+      windowSeconds: 600,
+      actorMaxAttempts: 3,
+      ipMaxAttempts: 4,
     });
     expect(policies[RATE_LIMIT_POLICY.publicClubSearch]).toEqual({
       windowSeconds: 120,

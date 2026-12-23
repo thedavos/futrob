@@ -22,6 +22,7 @@ export const LEGAL_HREFS = {
   privacy: "/privacy",
   refunds: "/refunds",
   accountDeletion: `/privacy#${LEGAL_ANCHOR.accountDeletion}`,
+  publicAccountDeletion: "/account/delete",
 } as const;
 
 export const LEGAL_PUBLIC_ORIGIN = "https://futrob.com";

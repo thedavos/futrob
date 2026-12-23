@@ -38,6 +38,9 @@ export class GetCompetitionTeamStatisticsUseCase {
         message: "The actor cannot read competition statistics",
       });
     }
-    return this.deps.teamCompetitionStats.listByCompetition(input.competitionId);
+    return this.deps.teamCompetitionStats.listByCompetition(
+      input.competitionId,
+      input.organizationId,
+    );
   }
 }

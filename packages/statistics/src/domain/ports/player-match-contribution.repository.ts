@@ -1,4 +1,4 @@
-import type { CompetitionId, EncounterId, TeamId } from "@futrob/shared-kernel";
+import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { PlayerMatchContribution } from "../entities/player-match-contribution.ts";
 
 export interface MatchedPlayerContributionQuery {
@@ -25,13 +25,16 @@ export interface PlayerMatchContributionRepository {
     readonly encounterId: EncounterId;
     readonly revision: number | "all";
   }): Promise<void>;
-  deleteByCompetition(competitionId: CompetitionId): Promise<void>;
+  deleteByCompetition(competitionId: CompetitionId, organizationId: OrganizationId): Promise<void>;
   listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]>;
   /** `listByPlayerProfile` of several players in one read (#403); each keeps that order. */
   listByPlayerProfiles(playerProfileIds: readonly string[]): Promise<PlayerMatchContribution[]>;
   listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]>;
   listByEncounter(encounterId: EncounterId): Promise<PlayerMatchContribution[]>;
-  listByCompetition(competitionId: CompetitionId): Promise<PlayerMatchContribution[]>;
+  listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<PlayerMatchContribution[]>;
   listMatched(input: MatchedPlayerContributionQuery): Promise<PlayerMatchContribution[]>;
   listMatchedPage(input: MatchedPlayerContributionPageQuery): Promise<{
     readonly items: PlayerMatchContribution[];

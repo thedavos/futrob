@@ -1,6 +1,7 @@
 import {
   accountDeletionStatusSchema,
   getMeBootstrapResponseSchema,
+  initiatePublicAccountDeletionResponseSchema,
   runAccountDeletionResponseSchema,
   actorPreferencesSchema,
   onboardingStatusSchema,
@@ -32,6 +33,10 @@ export const CompletePlayerOnboardingResponse = namedSchema(
 export const AccountDeletionStatus = namedSchema(
   "AccountDeletionStatus",
   accountDeletionStatusSchema,
+);
+export const InitiatePublicAccountDeletionResponse = namedSchema(
+  "InitiatePublicAccountDeletionResponse",
+  initiatePublicAccountDeletionResponseSchema,
 );
 export const RunAccountDeletionResponse = namedSchema(
   "RunAccountDeletionResponse",

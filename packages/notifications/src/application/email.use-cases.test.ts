@@ -436,4 +436,100 @@ describe("email notifications", () => {
     );
     expect(await h.dispatch.execute()).toMatchObject({ sent: 1, skipped: 1 });
   });
+
+  it("suppresses permanently bounced and complained addresses idempotently and skips non-critical sends", async () => {
+    const h = emailHarness();
+    // Non-permanent or untyped bounces (Temporary, Transient, Undetermined, omitted) do not suppress.
+    for (const [eventId, bounceType] of [
+      ["svix-transient", "Transient"],
+      ["svix-temporary", "Temporary"],
+      ["svix-undetermined", "Undetermined"],
+      ["svix-untyped", undefined],
+      ["svix-null", null],
+    ] as const) {
+      expect(
+        await h.recordWebhookEvent.execute({
+          eventId,
+          provider: "resend",
+          eventType: "email.bounced",
+          recipients: ["CAPTAIN@EXAMPLE.TEST"],
+          bounceType,
+          providerMessageId: `re_${eventId}`,
+        }),
+      ).toEqual({ processed: true, suppressedCount: 0 });
+    }
+    expect(await h.suppressions.isSuppressed("captain@example.test")).toBe(false);
+
+    // Permanent bounce suppresses once and replays idempotently.
+    expect(
+      await h.recordWebhookEvent.execute({
+        eventId: "svix-hard-1",
+        provider: "resend",
+        eventType: "email.bounced",
+        recipients: ["  CAPTAIN@EXAMPLE.TEST  "],
+        bounceType: "Permanent",
+        providerMessageId: "re_hard",
+      }),
+    ).toEqual({ processed: true, suppressedCount: 1 });
+    expect(
+      await h.recordWebhookEvent.execute({
+        eventId: "svix-hard-1",
+        provider: "resend",
+        eventType: "email.bounced",
+        recipients: ["captain@example.test"],
+        bounceType: "Permanent",
+        providerMessageId: "re_hard",
+      }),
+    ).toEqual({ processed: false, suppressedCount: 0 });
+
+    // Complaint suppresses organizer.
+    expect(
+      await h.recordWebhookEvent.execute({
+        eventId: "svix-complaint-1",
+        provider: "resend",
+        eventType: "email.complained",
+        recipients: ["Organizer@Example.Test"],
+        providerMessageId: "re_spam",
+      }),
+    ).toEqual({ processed: true, suppressedCount: 1 });
+
+    // Non-critical emails to suppressed addresses are marked skipped with reason 'suppressed' without calling sender.
+    await h.enqueue.execute({
+      eventId: "registration:entry-suppressed",
+      organizationId: ORG_A,
+      actorId: PROPOSER,
+      audiences: [
+        {
+          audience: {
+            organizationId: ORG_A,
+            competitionId: CMP,
+            audience: "actor",
+            audienceId: CAPTAIN,
+          },
+          intent: registration,
+        },
+        {
+          audience: {
+            organizationId: ORG_A,
+            competitionId: CMP,
+            audience: "actor",
+            audienceId: ORGANIZER,
+          },
+          intent: registration,
+        },
+      ],
+    });
+    expect(await h.dispatch.execute()).toEqual({ sent: 0, retried: 0, failed: 0, skipped: 2 });
+    expect(h.sender.inbox).toEqual([]);
+    expect(
+      (await h.outbox.listByEvent("registration:entry-suppressed")).map((row) => [
+        row.recipientActorId,
+        row.status,
+        row.skipReason,
+      ]),
+    ).toEqual([
+      [CAPTAIN, "skipped", "suppressed"],
+      [ORGANIZER, "skipped", "suppressed"],
+    ]);
+  });
 });

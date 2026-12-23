@@ -9,12 +9,16 @@ const RESEND_TIMEOUT_MS = 10_000;
  * memory, and production sends nothing: queued email waits, pending, for a provider.
  */
 export function emailSettingsFrom(
-  env: Pick<ApiEnv, "nodeEnv" | "resendApiKey" | "emailFrom" | "webBaseUrl">,
+  env: Pick<
+    ApiEnv,
+    "nodeEnv" | "resendApiKey" | "resendWebhookSecret" | "emailFrom" | "webBaseUrl"
+  >,
   fetcher: typeof fetch,
 ): EmailSettings {
   if (env.resendApiKey && env.emailFrom) {
     return {
       webBaseUrl: env.webBaseUrl,
+      webhookSecret: env.resendWebhookSecret,
       sender: new ResendEmailSender({
         fetcher,
         apiKey: env.resendApiKey,
@@ -23,5 +27,9 @@ export function emailSettingsFrom(
       }),
     };
   }
-  return { webBaseUrl: env.webBaseUrl, sender: env.nodeEnv === "production" ? null : "memory" };
+  return {
+    webBaseUrl: env.webBaseUrl,
+    webhookSecret: env.resendWebhookSecret,
+    sender: env.nodeEnv === "production" ? null : "memory",
+  };
 }

@@ -176,6 +176,7 @@ export class ProjectOfficialResultUseCase {
       // tables (#403).
       const competitionTeams = await this.deps.teamContributions.listByCompetition(
         officialResult.competitionId,
+        officialResult.organizationId,
       );
       await this.rebuildTeamAggregates(officialResult, affectedTeams, competitionTeams);
       await this.rebuildStandings(officialResult, competitionTeams);
@@ -183,6 +184,7 @@ export class ProjectOfficialResultUseCase {
 
     if (this.deps.rebuildRankings) {
       await this.deps.rebuildRankings.execute({
+        organizationId: officialResult.organizationId,
         competitionId: officialResult.competitionId,
       });
     }

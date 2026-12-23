@@ -156,14 +156,13 @@ export class StatisticsPublicStandingsReader implements PublicStandingsReaderPor
   /** The same tables the organization reads, through the shared statistics read (#359). */
   async read(scope: PublicCompetitionScope): Promise<PublicStandingsSource | null> {
     const [snapshot, structure, swiss] = await Promise.all([
-      this.deps.standings.findByCompetition(scope.competitionId),
+      this.deps.standings.findByCompetition(scope.competitionId, scope.organizationId),
       this.deps.structure.find(scope.organizationId, scope.competitionId),
       this.deps.swissStandings.find(scope.organizationId, scope.competitionId),
     ]);
     const standings = composeCompetitionStandings({
       competitionId: scope.competitionId,
       organizationId: scope.organizationId,
-      // The snapshot is keyed by competition alone; a mismatched tenant is treated as absent.
       snapshot: snapshot?.organizationId === scope.organizationId ? snapshot : null,
       structure,
       swiss,
@@ -377,8 +376,11 @@ export class StatisticsPublicRankingsReader implements PublicRankingsReaderPort 
     scope: PublicCompetitionScope,
     kind: PublicRankingKind,
   ): Promise<PublicRankingSource | null> {
-    const snapshot = await this.rankings.findByCompetitionAndKind(scope.competitionId, kind);
-    // The snapshot is keyed by competition alone; a mismatched tenant is treated as absent.
+    const snapshot = await this.rankings.findByCompetitionAndKind(
+      scope.competitionId,
+      scope.organizationId,
+      kind,
+    );
     if (!snapshot || snapshot.organizationId !== scope.organizationId) return null;
     return {
       updatedAt: snapshot.updatedAt,

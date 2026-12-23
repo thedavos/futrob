@@ -1,10 +1,12 @@
 import {
   EnqueueEmailsUseCase,
+  RecordEmailWebhookEventUseCase,
   UnsubscribeEmailUseCase,
   defaultEmailPreferences,
   type EmailIntent,
   type EmailOutboxRepository,
   type EmailPreferencesRepository,
+  type EmailSuppressionRepository,
 } from "@futrob/notifications";
 import { asActorId, asOrganizationId, type ActorId } from "@futrob/shared-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -20,6 +22,10 @@ import {
   InMemoryEmailPreferencesRepository,
   PostgresEmailPreferencesRepository,
 } from "./email-preferences.repository.ts";
+import {
+  InMemoryEmailSuppressionRepository,
+  PostgresEmailSuppressionRepository,
+} from "./email-suppression.repository.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const ORG = asOrganizationId("org-mail");
@@ -47,6 +53,7 @@ function contract(
   adapters: () => {
     readonly outbox: EmailOutboxRepository;
     readonly preferences: EmailPreferencesRepository;
+    readonly suppressions: EmailSuppressionRepository;
   },
 ) {
   describe(name, () => {
@@ -54,11 +61,12 @@ function contract(
     let sequence = 0;
     let outbox: EmailOutboxRepository;
     let preferences: EmailPreferencesRepository;
+    let suppressions: EmailSuppressionRepository;
     let enqueue: EnqueueEmailsUseCase;
 
     beforeEach(() => {
       now = at(0);
-      ({ outbox, preferences } = adapters());
+      ({ outbox, preferences, suppressions } = adapters());
       enqueue = new EnqueueEmailsUseCase({
         outbox,
         recipients: { actorsFor: async () => [CAUSE, ANA, BETO] },
@@ -193,12 +201,54 @@ function contract(
         await preferences.findByActor(ANA),
       ]);
     });
+
+    it("records webhook suppressions idempotently and allows settling outbox rows as suppressed", async () => {
+      const recordWebhook = new RecordEmailWebhookEventUseCase({
+        suppressions,
+        clock: { now: () => at(3) },
+      });
+      const first = await recordWebhook.execute({
+        eventId: `${name}-svix-1`,
+        provider: "resend",
+        eventType: "email.bounced",
+        recipients: ["Ana@Futrob.Com"],
+        bounceType: "Permanent",
+        providerMessageId: "re_bounce_1",
+      });
+      expect(first).toEqual({ processed: true, suppressedCount: 1 });
+      const replay = await recordWebhook.execute({
+        eventId: `${name}-svix-1`,
+        provider: "resend",
+        eventType: "email.bounced",
+        recipients: ["ana@futrob.com"],
+        bounceType: "Permanent",
+        providerMessageId: "re_bounce_1",
+      });
+      expect(replay).toEqual({ processed: false, suppressedCount: 0 });
+      expect(await suppressions.isSuppressed("ANA@futrob.com")).toBe(true);
+      expect(
+        await suppressions.findSuppressedEmails(["ana@futrob.com", "beto@futrob.com"]),
+      ).toEqual(new Set(["ana@futrob.com"]));
+
+      await fact("event-suppressed");
+      const [claimed] = await outbox.claimDue({ now: at(3), leaseUntil: at(13), limit: 1 });
+      await outbox.settle(claimed?.id ?? "", {
+        kind: "skipped",
+        reason: "suppressed",
+        at: at(3),
+      });
+      expect(await outbox.listByEvent("event-suppressed")).toMatchObject([
+        { recipientActorId: ANA, status: "skipped", skipReason: "suppressed", settledAt: at(3) },
+        { recipientActorId: BETO, status: "pending" },
+      ]);
+    });
   });
 }
 
 contract("memory", () => ({
   outbox: new InMemoryEmailOutboxRepository(),
   preferences: new InMemoryEmailPreferencesRepository(),
+  suppressions: new InMemoryEmailSuppressionRepository(),
 }));
 
 describe.skipIf(!databaseUrl)("postgres email outbox", () => {
@@ -216,7 +266,8 @@ describe.skipIf(!databaseUrl)("postgres email outbox", () => {
   beforeEach(async () => {
     const schema = `"${isolated.schema}"`;
     await isolated.pool.query(
-      `TRUNCATE ${schema}.email_outbox, ${schema}.notification_email_preferences,
+      `TRUNCATE ${schema}.email_suppressions, ${schema}.email_webhook_events,
+        ${schema}.email_outbox, ${schema}.notification_email_preferences,
         ${schema}.organizations, ${schema}.actors CASCADE`,
     );
     await seedActors(isolated.pool, CAUSE, ANA, BETO, "organizer");
@@ -231,5 +282,6 @@ describe.skipIf(!databaseUrl)("postgres email outbox", () => {
   contract("postgres", () => ({
     outbox: new PostgresEmailOutboxRepository(isolated.pool),
     preferences: new PostgresEmailPreferencesRepository(isolated.pool),
+    suppressions: new PostgresEmailSuppressionRepository(isolated.pool),
   }));
 });

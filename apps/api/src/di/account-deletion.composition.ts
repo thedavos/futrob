@@ -2,19 +2,23 @@ import {
   ACTOR_DELETED_EVENT,
   type ActorDeletedEvent,
   CancelAccountDeletionUseCase,
+  ConfirmPublicAccountDeletionUseCase,
   ExecuteAccountDeletionUseCase,
   GetAccountDeletionStatusUseCase,
+  InitiatePublicAccountDeletionUseCase,
   RequestAccountDeletionUseCase,
   type AccountDeletionBlockersPort,
   type ActorIdentityEraserPort,
   type ActorSessionsPort,
 } from "@futrob/identity";
+import type { EmailSenderPort } from "@futrob/notifications";
 import {
   asActorId,
   type ActorId,
   type ClockPort,
   type DomainEvent,
   type EventPublisherPort,
+  type IdGeneratorPort,
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
@@ -25,10 +29,19 @@ import {
   InMemoryCredentialVerifier,
   PostgresAccountDeletionRepository,
 } from "@/adapters/identity/account-deletion.repositories.ts";
+import { InMemoryActorContactReader } from "@/adapters/identity/actor-contact.reader.ts";
 import {
   createUnconfiguredAuthInternalAdapters,
   type AuthInternalAdapters,
 } from "@/adapters/identity/http-auth-internal.client.ts";
+import {
+  CryptoPublicAccountDeletionTokenService,
+  EmailSenderPublicAccountDeletionMail,
+  InMemoryActorByEmailReader,
+  InMemoryPublicAccountDeletionTokenRepository,
+  PostgresActorByEmailReader,
+  PostgresPublicAccountDeletionTokenRepository,
+} from "@/adapters/identity/public-account-deletion.adapters.ts";
 import {
   closeDeletedActorActivity,
   retireDeletedActorEmail,
@@ -42,6 +55,8 @@ import {
   listActiveCaptainBlockers,
   removeDeletedActorFromTeams,
 } from "@/adapters/teams/account-deletion.adapters.ts";
+import { logCorrelatedError } from "@/context/request-correlation.ts";
+import { captureUnexpectedError } from "@/observability/sentry.ts";
 
 /** One context's reaction to `identity.actor-deleted`. Must be idempotent. */
 export type ActorDeletedReaction = (actorId: ActorId, at: Date) => Promise<void>;
@@ -82,9 +97,13 @@ export function postgresActorDeletedReactions(pool: Pool): ActorDeletedReaction[
 export function createAccountDeletion(input: {
   readonly pool: Pool | undefined;
   readonly clock: ClockPort;
+  readonly ids: IdGeneratorPort;
   readonly transaction: TransactionPort;
   /** Auth-owned internal operations (`apps/auth`); required in Postgres mode. */
   readonly authInternal?: AuthInternalAdapters;
+  readonly contacts?: InMemoryActorContactReader;
+  readonly emailSender?: EmailSenderPort | null;
+  readonly webBaseUrl?: string;
   readonly graceDays?: number;
 }) {
   const { pool } = input;
@@ -115,16 +134,56 @@ export function createAccountDeletion(input: {
   const events = new InProcessActorDeletedPublisher(
     pool ? postgresActorDeletedReactions(pool) : [],
   );
+  const contacts = input.contacts ?? new InMemoryActorContactReader();
+  const publicTokens = pool
+    ? new PostgresPublicAccountDeletionTokenRepository(pool)
+    : new InMemoryPublicAccountDeletionTokenRepository(contacts);
+  const tokenService = new CryptoPublicAccountDeletionTokenService();
+  const actorsByEmail = pool
+    ? new PostgresActorByEmailReader(pool)
+    : new InMemoryActorByEmailReader(contacts);
+  const webBaseUrl = (input.webBaseUrl ?? "http://localhost:3000").replace(/\/+$/, "");
 
   return {
     accounts,
     credentials,
+    publicTokens,
     get: new GetAccountDeletionStatusUseCase(accounts, blockers),
     request: new RequestAccountDeletionUseCase({
       accounts,
       blockers,
       credentials,
       sessions,
+      clock: input.clock,
+      graceDays: input.graceDays,
+    }),
+    initiatePublic: input.emailSender
+      ? new InitiatePublicAccountDeletionUseCase({
+          actorsByEmail,
+          accounts,
+          tokens: publicTokens,
+          tokenService,
+          mail: new EmailSenderPublicAccountDeletionMail(input.emailSender),
+          confirmUrl: (rawToken) =>
+            `${webBaseUrl}/account/delete?token=${encodeURIComponent(rawToken)}`,
+          clock: input.clock,
+          ids: input.ids,
+          onDeliveryError: (cause) => {
+            logCorrelatedError("identity.public_account_deletion.email_failed", {
+              errorName: cause instanceof Error ? cause.name : "UnknownError",
+            });
+            captureUnexpectedError(cause);
+          },
+        })
+      : null,
+    confirmPublic: new ConfirmPublicAccountDeletionUseCase({
+      actorsByEmail,
+      accounts,
+      blockers,
+      sessions,
+      tokens: publicTokens,
+      tokenService,
+      transaction: input.transaction,
       clock: input.clock,
       graceDays: input.graceDays,
     }),

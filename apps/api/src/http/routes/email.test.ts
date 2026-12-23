@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { emailPreferencesSchema, runEmailDispatchResponseSchema } from "@futrob/api-contracts";
 import {
   EmailSendFailed,
@@ -44,6 +45,27 @@ const APPLICANT = "actor-mail-applicant";
 const DISPATCH = "/api/v1/internal/notifications/email-dispatch/run";
 const PREFERENCES = "/api/v1/notifications/email-preferences";
 const UNSUBSCRIBE = "/api/v1/public/email/unsubscribe";
+const RESEND_WEBHOOK = "/api/v1/notifications/webhooks/resend";
+const WEBHOOK_SECRET = `whsec_${Buffer.from("futrob-resend-webhook-test-secret").toString("base64")}`;
+
+function signResendWebhook(input: {
+  readonly rawBody: string;
+  readonly id: string;
+  readonly timestamp: number;
+  readonly secret?: string;
+}): Record<string, string> {
+  const secret = input.secret ?? WEBHOOK_SECRET;
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const sig = createHmac("sha256", key)
+    .update(`${input.id}.${input.timestamp}.${input.rawBody}`)
+    .digest("base64");
+  return {
+    "Content-Type": "application/json",
+    "svix-id": input.id,
+    "svix-timestamp": String(input.timestamp),
+    "svix-signature": `v1,${sig}`,
+  };
+}
 
 /** Provider double: fails the next sends with the queued failures, then delivers. */
 class ScriptedSender implements EmailSenderPort {
@@ -364,5 +386,133 @@ describe("apps/api http email", () => {
     expect(await pending.json()).toMatchObject({
       code: "notifications.email_provider_not_configured",
     });
+  });
+
+  it("verifies Resend webhook signatures over raw body, handles replays idempotently, and suppresses non-critical outbox deliveries", async () => {
+    // Missing webhook secret fails closed with 503.
+    const unconfigured = setup();
+    const noSecret = await unconfigured.app.request(RESEND_WEBHOOK, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "email.bounced" }),
+    });
+    expect(noSecret.status).toBe(503);
+    expect(await noSecret.json()).toMatchObject({
+      code: "notifications.email_webhook_not_configured",
+    });
+
+    const h = setup({ webhookSecret: WEBHOOK_SECRET });
+    const nowSeconds = Math.floor(h.clock.now().getTime() / 1000);
+    const bounceBody = JSON.stringify({
+      type: "email.bounced",
+      data: {
+        email_id: "re_bounced_1",
+        to: ["orga@example.test"],
+        bounce: { type: "Permanent", subType: "General" },
+      },
+    });
+
+    // Invalid signature or tampered raw body fails with 401.
+    const wrongSig = await h.app.request(RESEND_WEBHOOK, {
+      method: "POST",
+      headers: signResendWebhook({
+        rawBody: bounceBody,
+        id: "msg_bad_sig",
+        timestamp: nowSeconds,
+        secret: `whsec_${Buffer.from("wrong-secret").toString("base64")}`,
+      }),
+      body: bounceBody,
+    });
+    expect(wrongSig.status).toBe(401);
+
+    const tamperedBody = await h.app.request(RESEND_WEBHOOK, {
+      method: "POST",
+      headers: signResendWebhook({
+        rawBody: bounceBody,
+        id: "msg_tampered",
+        timestamp: nowSeconds,
+      }),
+      body: `${bounceBody} `,
+    });
+    expect(tamperedBody.status).toBe(401);
+
+    const staleTimestamp = await h.app.request(RESEND_WEBHOOK, {
+      method: "POST",
+      headers: signResendWebhook({
+        rawBody: bounceBody,
+        id: "msg_stale",
+        timestamp: nowSeconds - 600,
+      }),
+      body: bounceBody,
+    });
+    expect(staleTimestamp.status).toBe(401);
+
+    // Non-permanent bounces (Temporary, Undetermined, omitted type) are accepted without suppressing.
+    for (const [id, bounce] of [
+      ["msg_temp_1", { type: "Temporary", subType: "MailboxFull" }],
+      ["msg_undet_1", { type: "Undetermined" }],
+      ["msg_untyped_1", undefined],
+    ] as const) {
+      const nonPermanentBody = JSON.stringify({
+        type: "email.bounced",
+        data: {
+          email_id: `re_${id}`,
+          to: ["soft@futrob.com"],
+          ...(bounce ? { bounce } : {}),
+        },
+      });
+      const res = await h.app.request(RESEND_WEBHOOK, {
+        method: "POST",
+        headers: signResendWebhook({ rawBody: nonPermanentBody, id, timestamp: nowSeconds }),
+        body: nonPermanentBody,
+      });
+      expect(res.status).toBe(204);
+    }
+    expect(await h.modules.notifications.email.suppressions.isSuppressed("soft@futrob.com")).toBe(
+      false,
+    );
+
+    // Valid signed permanent bounce accepted twice idempotently.
+    for (const _ of [1, 2]) {
+      const accepted = await h.app.request(RESEND_WEBHOOK, {
+        method: "POST",
+        headers: signResendWebhook({
+          rawBody: bounceBody,
+          id: "msg_bounce_1",
+          timestamp: nowSeconds,
+        }),
+        body: bounceBody,
+      });
+      expect(accepted.status).toBe(204);
+    }
+
+    // Valid signed complaint also suppresses.
+    const complaintBody = JSON.stringify({
+      type: "email.complained",
+      data: { email_id: "re_spam_1", to: ["complained@futrob.com"] },
+    });
+    const complained = await h.app.request(RESEND_WEBHOOK, {
+      method: "POST",
+      headers: signResendWebhook({
+        rawBody: complaintBody,
+        id: "msg_complaint_1",
+        timestamp: nowSeconds,
+      }),
+      body: complaintBody,
+    });
+    expect(complained.status).toBe(204);
+    expect(
+      await h.modules.notifications.email.suppressions.isSuppressed("complained@futrob.com"),
+    ).toBe(true);
+
+    // Enqueue a non-critical email (registration application) for the bounced organizer:
+    // dispatch must skip it as suppressed without calling the sender.
+    const { entryId } = await competitionWithApplication(h, "pro");
+    expect(await dispatch(h.app)).toEqual({ sent: 0, retried: 0, failed: 0, skipped: 1 });
+    expect(h.sender.delivered).toEqual([]);
+    const [delivery] = await h.modules.notifications.email.outbox.listByEvent(
+      `activity:competition_entry:${entryId}`,
+    );
+    expect(delivery).toMatchObject({ status: "skipped", skipReason: "suppressed" });
   });
 });

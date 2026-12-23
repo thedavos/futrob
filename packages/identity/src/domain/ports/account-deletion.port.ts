@@ -66,3 +66,62 @@ export interface CredentialVerifierPort {
 export interface AccountDeletionBlockersPort {
   listBlockers(actorId: ActorId): Promise<readonly AccountDeletionBlocker[]>;
 }
+
+/** Active actor lookup by normalized email for signed-out account deletion verification. */
+export interface ActorByEmailReaderPort {
+  findActiveByEmail(email: string): Promise<{
+    readonly actorId: ActorId;
+    readonly displayName: string;
+    readonly email: string;
+  } | null>;
+}
+
+/** Single-use, expiring verification tokens for signed-out account deletion (ADR-0030 / LEGAL-01). */
+export interface PublicAccountDeletionTokenRepository {
+  /**
+   * Stores a hashed token without invalidating prior valid tokens for the same actor,
+   * so a failed re-send never breaks an already delivered verification link.
+   */
+  create(input: {
+    readonly id: string;
+    readonly actorId: ActorId;
+    readonly email: string;
+    readonly tokenHash: string;
+    readonly createdAt: Date;
+    readonly expiresAt: Date;
+  }): Promise<void>;
+  /**
+   * Finds an unconsumed, unexpired token whose recorded email still matches the actor's
+   * current email, without consuming it.
+   */
+  findActiveByHash(input: {
+    readonly tokenHash: string;
+    readonly now: Date;
+  }): Promise<{ readonly actorId: ActorId; readonly email: string } | null>;
+  /**
+   * Atomically consumes an unconsumed, unexpired token whose recorded email still matches
+   * the actor's current email, invalidating sibling tokens for that actor; returns `null`
+   * on race, expiry, reuse, or email change.
+   */
+  consumeByHash(input: {
+    readonly tokenHash: string;
+    readonly now: Date;
+  }): Promise<{ readonly actorId: ActorId; readonly email: string } | null>;
+}
+
+/** Cryptographic token generation and hashing (adapters live in apps, never in domain). */
+export interface PublicAccountDeletionTokenServicePort {
+  generate(): { readonly rawToken: string; readonly tokenHash: string };
+  hash(rawToken: string): string;
+}
+
+/** Delivers the short-lived ownership verification link directly (never through product outbox). */
+export interface PublicAccountDeletionMailPort {
+  sendVerification(input: {
+    readonly to: string;
+    readonly displayName: string;
+    readonly locale: "es" | "en";
+    readonly confirmUrl: string;
+    readonly expiresAt: Date;
+  }): Promise<void>;
+}

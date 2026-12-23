@@ -21,6 +21,7 @@ import {
 } from "@/adapters/organizations/staff-seat-holders.bridge.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import { CryptoIdGenerator, SystemClock } from "@/adapters/organizations/crypto-ports.ts";
+import { InMemoryActorContactReader } from "@/adapters/identity/actor-contact.reader.ts";
 import { createBillingModule, withPlanUsage } from "./billing.module.ts";
 import {
   PostgresActiveCompetitionCount,
@@ -192,7 +193,17 @@ export function createModules(input: CreateModulesInput): AppModules {
       clock,
       settings: input.rateLimit,
     }),
-    accountDeletion: createAccountDeletion({ pool, clock, transaction, authInternal }),
+    accountDeletion: createAccountDeletion({
+      pool,
+      clock,
+      ids,
+      transaction,
+      authInternal,
+      contacts:
+        identity.contacts instanceof InMemoryActorContactReader ? identity.contacts : undefined,
+      emailSender: matchOps.activityFeed.notifications.email.sender,
+      webBaseUrl: input.email?.webBaseUrl,
+    }),
     activityCommands: matchOps.activityFeed.commands,
     authorization,
     billing: withPlanUsage(

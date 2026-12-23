@@ -46,7 +46,7 @@ import type { RebuildTeamPerformanceRankingUseCase } from "../rebuild-team-perfo
 import type { RebuildCompetitionRankingsUseCase } from "../rebuild-competition-rankings/rebuild-competition-rankings.use-case.ts";
 
 export interface RebuildCompetitionStatisticsInput {
-  readonly organizationId?: OrganizationId;
+  readonly organizationId: OrganizationId;
   readonly competitionId: CompetitionId;
 }
 
@@ -98,7 +98,7 @@ export class RebuildCompetitionStatisticsUseCase {
   private async executeLocked(
     input: RebuildCompetitionStatisticsInput,
   ): Promise<Result<RebuildCompetitionStatisticsOutput, ProjectOfficialResultError>> {
-    if (input.organizationId && this.deps.teamPerformanceSources) {
+    if (this.deps.teamPerformanceSources) {
       await this.deps.teamPerformanceSources.validateScope({
         organizationId: input.organizationId,
         competitionId: input.competitionId,
@@ -109,7 +109,10 @@ export class RebuildCompetitionStatisticsUseCase {
       input.organizationId,
     );
     const latestResults = latestByEncounter(officialResults);
-    const previousPlayers = await this.deps.contributions.listByCompetition(input.competitionId);
+    const previousPlayers = await this.deps.contributions.listByCompetition(
+      input.competitionId,
+      input.organizationId,
+    );
     const previousTeams = await this.deps.teamContributions.listByCompetition(
       input.competitionId,
       input.organizationId,
@@ -119,11 +122,20 @@ export class RebuildCompetitionStatisticsUseCase {
 
     const frozenByEncounter = frozenResolutionModeByEncounter(previousTeams);
     const rebuilt = await this.deps.transaction.runInTransaction(async () => {
-      await this.deps.contributions.deleteByCompetition(input.competitionId);
-      await this.deps.teamContributions.deleteByCompetition(input.competitionId);
-      await this.deps.competitionStats.deleteByCompetition(input.competitionId);
-      await this.deps.teamCompetitionStats.deleteByCompetition(input.competitionId);
-      await this.deps.standings.deleteByCompetition(input.competitionId);
+      await this.deps.contributions.deleteByCompetition(input.competitionId, input.organizationId);
+      await this.deps.teamContributions.deleteByCompetition(
+        input.competitionId,
+        input.organizationId,
+      );
+      await this.deps.competitionStats.deleteByCompetition(
+        input.competitionId,
+        input.organizationId,
+      );
+      await this.deps.teamCompetitionStats.deleteByCompetition(
+        input.competitionId,
+        input.organizationId,
+      );
+      await this.deps.standings.deleteByCompetition(input.competitionId, input.organizationId);
       let officialResultsProjected = 0;
       let contributionsProjected = 0;
 
@@ -140,28 +152,31 @@ export class RebuildCompetitionStatisticsUseCase {
         contributionsProjected += projected.players.length;
       }
 
-      const currentPlayers = await this.deps.contributions.listByCompetition(input.competitionId);
-      const currentTeams = await this.deps.teamContributions.listByCompetition(input.competitionId);
+      const currentPlayers = await this.deps.contributions.listByCompetition(
+        input.competitionId,
+        input.organizationId,
+      );
+      const currentTeams = await this.deps.teamContributions.listByCompetition(
+        input.competitionId,
+        input.organizationId,
+      );
       addMatchedPlayerProfiles(affectedPlayerProfiles, currentPlayers);
       addMatchedTeams(affectedTeams, currentTeams);
       await this.rebuildPlayerAggregates(
         input.competitionId,
-        previousPlayers,
+        input.organizationId,
         currentPlayers,
         affectedPlayerProfiles,
       );
       await this.rebuildTeamAggregates(
         input.competitionId,
-        previousTeams,
+        input.organizationId,
         currentTeams,
         affectedTeams,
       );
       await saveCompetitionStandings(this.deps, {
         competitionId: input.competitionId,
-        organizationId:
-          currentTeams[0]?.organizationId ??
-          previousTeams[0]?.organizationId ??
-          input.organizationId,
+        organizationId: input.organizationId,
         contributions: currentTeams,
         occurredAtBySlot: officialSlotTimes(latestResults),
       });
@@ -179,12 +194,13 @@ export class RebuildCompetitionStatisticsUseCase {
       occurredAt: this.deps.clock.now().toISOString(),
       payload: rebuilt.value,
     });
-    await this.deps.rebuildRankings.execute({ competitionId: input.competitionId });
-    const organizationId =
-      input.organizationId ?? latestResults[0]?.organizationId ?? previousTeams[0]?.organizationId;
-    if (organizationId && this.deps.rebuildTeamPerformance) {
+    await this.deps.rebuildRankings.execute({
+      organizationId: input.organizationId,
+      competitionId: input.competitionId,
+    });
+    if (this.deps.rebuildTeamPerformance) {
       await this.deps.rebuildTeamPerformance.execute({
-        organizationId,
+        organizationId: input.organizationId,
         competitionId: input.competitionId,
       });
     }
@@ -193,19 +209,16 @@ export class RebuildCompetitionStatisticsUseCase {
 
   private async rebuildPlayerAggregates(
     competitionId: CompetitionId,
-    previous: readonly PlayerMatchContribution[],
+    organizationId: OrganizationId,
     current: readonly PlayerMatchContribution[],
     affectedPlayerProfiles: ReadonlySet<string>,
   ): Promise<void> {
-    const organizationId = current[0]?.organizationId ?? previous[0]?.organizationId;
-    if (!organizationId) return;
+    if (affectedPlayerProfiles.size === 0) return;
 
     const updatedAt = this.deps.clock.now();
     const personal = new Map<string, PlayerMatchContribution[]>();
     const players = [...affectedPlayerProfiles];
-    for (const contribution of players.length === 0
-      ? []
-      : await this.deps.contributions.listByPlayerProfiles(players)) {
+    for (const contribution of await this.deps.contributions.listByPlayerProfiles(players)) {
       if (contribution.correlationStatus !== "matched" || contribution.playerProfileId === null) {
         continue;
       }
@@ -231,13 +244,10 @@ export class RebuildCompetitionStatisticsUseCase {
 
   private async rebuildTeamAggregates(
     competitionId: CompetitionId,
-    previous: readonly TeamMatchContribution[],
+    organizationId: OrganizationId,
     current: readonly TeamMatchContribution[],
     affectedTeams: ReadonlySet<TeamId>,
   ): Promise<void> {
-    const organizationId = current[0]?.organizationId ?? previous[0]?.organizationId;
-    if (!organizationId) return;
-
     const updatedAt = this.deps.clock.now();
     for (const teamId of affectedTeams) {
       await saveTeamAggregate(this.deps, {

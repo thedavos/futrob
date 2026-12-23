@@ -84,7 +84,11 @@ function harness(options: { readonly configured?: RankingEligibilityConfig | nul
       listByCompetition: async () => [teamClock()],
     } as never,
     rankings: {
-      replaceForCompetition: async (_id: unknown, snapshots: readonly RankingSnapshot[]) => {
+      replaceForCompetition: async (
+        _id: unknown,
+        _organizationId: unknown,
+        snapshots: readonly RankingSnapshot[],
+      ) => {
         saved = snapshots;
       },
     } as never,
@@ -99,7 +103,11 @@ function harness(options: { readonly configured?: RankingEligibilityConfig | nul
   return {
     reader,
     run: async (input: { readonly eligibility?: Partial<RankingEligibilityConfig> }) => {
-      await useCase.execute({ competitionId, ...input });
+      await useCase.execute({
+        organizationId: asOrganizationId("organization-1"),
+        competitionId,
+        ...input,
+      });
       return saved;
     },
   };

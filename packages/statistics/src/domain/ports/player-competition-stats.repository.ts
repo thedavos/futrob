@@ -1,4 +1,4 @@
-import type { CompetitionId } from "@futrob/shared-kernel";
+import type { CompetitionId, OrganizationId } from "@futrob/shared-kernel";
 import type { PlayerCompetitionStats } from "../entities/player-competition-stats.ts";
 
 export interface PlayerCompetitionStatsRepository {
@@ -14,10 +14,12 @@ export interface PlayerCompetitionStatsRepository {
   deleteByPlayerAndCompetition(
     playerProfileId: string,
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<void>;
   deleteByPlayersAndCompetition(
     playerProfileIds: readonly string[],
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<void>;
-  deleteByCompetition(competitionId: CompetitionId): Promise<void>;
+  deleteByCompetition(competitionId: CompetitionId, organizationId: OrganizationId): Promise<void>;
 }

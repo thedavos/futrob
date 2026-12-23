@@ -5,9 +5,15 @@ import {
   type EmailDeliveryOutcome,
 } from "../domain/entities/email-delivery.ts";
 import type { EmailPreferences } from "../domain/entities/email-preferences.ts";
+import { normalizeEmailAddress } from "../domain/entities/email-suppression.ts";
 import { EmailSendFailed } from "../domain/errors/email.errors.ts";
 import type { EmailOutboxRepository } from "../domain/ports/email-outbox.repository.ts";
 import type { EmailPreferencesRepository } from "../domain/ports/email-preferences.repository.ts";
+import type {
+  EmailSuppressionRepository,
+  RecordEmailWebhookEventCommand,
+  RecordEmailWebhookEventOutcome,
+} from "../domain/ports/email-suppression.repository.ts";
 import type {
   EmailAudience,
   EmailChannelAccessPort,
@@ -17,6 +23,7 @@ import type {
 } from "../domain/ports/email-recipients.port.ts";
 import type { EmailMessage, EmailSenderPort } from "../domain/ports/email-sender.port.ts";
 import { DispatchEmailsUseCase } from "./dispatch-emails/dispatch-emails.use-case.ts";
+import { RecordEmailWebhookEventUseCase } from "./email-suppression/record-email-webhook-event.use-case.ts";
 import { EnqueueEmailsUseCase } from "./enqueue-emails/enqueue-emails.use-case.ts";
 import {
   GetEmailPreferencesUseCase,
@@ -153,6 +160,30 @@ export class MemorySender implements EmailSenderPort {
   }
 }
 
+export class MemorySuppressions implements EmailSuppressionRepository {
+  readonly events = new Set<string>();
+  readonly suppressed = new Map<string, string>();
+
+  async isSuppressed(email: string): Promise<boolean> {
+    return this.suppressed.has(normalizeEmailAddress(email));
+  }
+
+  async findSuppressedEmails(emails: readonly string[]): Promise<ReadonlySet<string>> {
+    return new Set(emails.map(normalizeEmailAddress).filter((email) => this.suppressed.has(email)));
+  }
+
+  async recordWebhookEvent(
+    command: RecordEmailWebhookEventCommand,
+  ): Promise<RecordEmailWebhookEventOutcome> {
+    if (this.events.has(command.eventId)) return { processed: false, suppressedCount: 0 };
+    this.events.add(command.eventId);
+    for (const entry of command.suppressions) {
+      this.suppressed.set(normalizeEmailAddress(entry.email), entry.reason);
+    }
+    return { processed: true, suppressedCount: command.suppressions.length };
+  }
+}
+
 export const CAPTAIN = asActorId("act-captain");
 export const ORGANIZER = asActorId("act-organizer");
 export const STAFF = asActorId("act-staff");
@@ -162,6 +193,7 @@ export function emailHarness(
 ) {
   const outbox = new MemoryOutbox();
   const preferences = new MemoryPreferences();
+  const suppressions = new MemorySuppressions();
   const sender = new MemorySender();
   const clock = new StepClock(at("10:00"));
   const ids = sequentialIds("eml");
@@ -197,6 +229,7 @@ export function emailHarness(
   return {
     outbox,
     preferences,
+    suppressions,
     sender,
     clock,
     contacts,
@@ -207,6 +240,7 @@ export function emailHarness(
       sender,
       contacts: contactsPort,
       preferences,
+      suppressions,
       channelAccess,
       clock,
       ids,
@@ -217,6 +251,7 @@ export function emailHarness(
           `https://futrob.test/api/v1/public/email/unsubscribe?token=${token}`,
       },
     }),
+    recordWebhookEvent: new RecordEmailWebhookEventUseCase({ suppressions, clock }),
     getPreferences: new GetEmailPreferencesUseCase(deps),
     savePreferences: new SaveEmailPreferencesUseCase(deps),
     unsubscribe: new UnsubscribeEmailUseCase(deps),

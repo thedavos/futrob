@@ -93,6 +93,23 @@ export const unsubscribeEmailRoute = defineRoute({
   errorDescriptions: { 404: "The unsubscribe link is not valid" },
 });
 
+export const resendEmailWebhookRoute = defineRoute({
+  method: "post",
+  path: "/notifications/webhooks/resend",
+  operationId: "receiveResendEmailWebhook",
+  tags: ["notifications"],
+  summary: "Receive a signed Resend webhook event for email suppression (raw JSON)",
+  description:
+    "Verifies the Svix/Resend HMAC signature over the unparsed raw request body. Permanently bounced (`email.bounced`) and complained (`email.complained`) addresses are recorded idempotently so non-critical outbox deliveries skip them without calling Resend.",
+  public: true,
+  success: { status: 204, description: "Webhook accepted or already processed" },
+  errors: [400, 401, 503],
+  errorDescriptions: {
+    401: "Missing or invalid Svix/Resend signature",
+    503: "Webhook signing secret is not configured",
+  },
+});
+
 export const runEmailDispatchRoute = defineRoute({
   method: "post",
   path: "/internal/notifications/email-dispatch/run",

@@ -11,6 +11,7 @@ export const ORGANIZATION_SLUG_MAX_LENGTH = 48;
  * `/{organizationSlug}/{competitionKey}` (ADR-0024), next to the app's own top-level routes.
  */
 export const RESERVED_ORGANIZATION_SLUGS: ReadonlySet<string> = new Set([
+  "account",
   "admin",
   "api",
   "app",

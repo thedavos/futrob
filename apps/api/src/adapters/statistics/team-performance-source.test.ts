@@ -356,8 +356,14 @@ describe("official team performance sources and rebuild", () => {
     const { results, contributions, rebuild } = await setup();
     const before = await rebuild.execute(performanceScope);
     results.rows.reverse();
-    const rows = await contributions.listByCompetition(performanceScope.competitionId);
-    await contributions.deleteByCompetition(performanceScope.competitionId);
+    const rows = await contributions.listByCompetition(
+      performanceScope.competitionId,
+      performanceScope.organizationId,
+    );
+    await contributions.deleteByCompetition(
+      performanceScope.competitionId,
+      performanceScope.organizationId,
+    );
     await contributions.saveMany(rows.reverse().map((row) => ({ ...row, saves: 999 })));
     const after = await rebuild.execute(performanceScope);
     expect(after.revisionFingerprint).toBe(before.revisionFingerprint);

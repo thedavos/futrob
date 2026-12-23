@@ -7,13 +7,13 @@ export interface TeamMatchContributionRepository {
     readonly encounterId: EncounterId;
     readonly revision: number | "all";
   }): Promise<void>;
-  deleteByCompetition(competitionId: CompetitionId): Promise<void>;
+  deleteByCompetition(competitionId: CompetitionId, organizationId: OrganizationId): Promise<void>;
   listByTeam(
     teamId: NonNullable<TeamMatchContribution["teamId"]>,
   ): Promise<TeamMatchContribution[]>;
   listByEncounter(encounterId: EncounterId): Promise<TeamMatchContribution[]>;
   listByCompetition(
     competitionId: CompetitionId,
-    organizationId?: OrganizationId,
+    organizationId: OrganizationId,
   ): Promise<TeamMatchContribution[]>;
 }

@@ -233,7 +233,10 @@ describe.skipIf(!databaseUrl)("postgres competition sanctions", () => {
           scope.organizationId,
           scope.competitionId,
         ),
-        standings: await modules.statistics.ports.standings.findByCompetition(scope.competitionId),
+        standings: await modules.statistics.ports.standings.findByCompetition(
+          scope.competitionId,
+          scope.organizationId,
+        ),
         activities: activities.value.items,
       };
     }

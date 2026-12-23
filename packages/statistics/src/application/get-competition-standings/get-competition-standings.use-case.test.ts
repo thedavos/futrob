@@ -293,8 +293,13 @@ class StandingRepo implements CompetitionStandingSnapshotRepository {
 
   async findByCompetition(
     competitionId: CompetitionStandingSnapshot["competitionId"],
+    organizationId: CompetitionStandingSnapshot["organizationId"],
   ): Promise<CompetitionStandingSnapshot | null> {
-    return this.rows.find((row) => row.competitionId === competitionId) ?? null;
+    return (
+      this.rows.find(
+        (row) => row.competitionId === competitionId && row.organizationId === organizationId,
+      ) ?? null
+    );
   }
 
   async deleteByCompetition(): Promise<void> {
@@ -319,8 +324,11 @@ class TeamStatsRepo implements TeamCompetitionStatsRepository {
 
   async listByCompetition(
     competitionId: TeamCompetitionStats["competitionId"],
+    organizationId: TeamCompetitionStats["organizationId"],
   ): Promise<TeamCompetitionStats[]> {
-    return this.rows.filter((row) => row.competitionId === competitionId);
+    return this.rows.filter(
+      (row) => row.competitionId === competitionId && row.organizationId === organizationId,
+    );
   }
 
   async deleteByCompetition(): Promise<void> {
@@ -337,16 +345,25 @@ class RankingRepo implements RankingSnapshotRepository {
 
   async listByCompetition(
     competitionId: RankingSnapshot["competitionId"],
+    organizationId: RankingSnapshot["organizationId"],
   ): Promise<RankingSnapshot[]> {
-    return this.rows.filter((row) => row.competitionId === competitionId);
+    return this.rows.filter(
+      (row) => row.competitionId === competitionId && row.organizationId === organizationId,
+    );
   }
 
   async findByCompetitionAndKind(
     competitionId: RankingSnapshot["competitionId"],
+    organizationId: RankingSnapshot["organizationId"],
     kind: RankingKind,
   ): Promise<RankingSnapshot | null> {
     return (
-      this.rows.find((row) => row.competitionId === competitionId && row.kind === kind) ?? null
+      this.rows.find(
+        (row) =>
+          row.competitionId === competitionId &&
+          row.organizationId === organizationId &&
+          row.kind === kind,
+      ) ?? null
     );
   }
 

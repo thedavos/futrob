@@ -1,4 +1,4 @@
-import type { CompetitionId, TeamId } from "@futrob/shared-kernel";
+import type { CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { TeamCompetitionStats } from "../entities/team-competition-stats.ts";
 
 export interface TeamCompetitionStatsRepository {
@@ -6,9 +6,17 @@ export interface TeamCompetitionStatsRepository {
   findByTeamAndCompetition(
     teamId: TeamId,
     competitionId: CompetitionId,
+    organizationId: OrganizationId,
   ): Promise<TeamCompetitionStats | null>;
-  listByCompetition(competitionId: CompetitionId): Promise<TeamCompetitionStats[]>;
+  listByCompetition(
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<TeamCompetitionStats[]>;
   /** A Team left without official contributions in the competition has no row (#359). */
-  deleteByTeamAndCompetition(teamId: TeamId, competitionId: CompetitionId): Promise<void>;
-  deleteByCompetition(competitionId: CompetitionId): Promise<void>;
+  deleteByTeamAndCompetition(
+    teamId: TeamId,
+    competitionId: CompetitionId,
+    organizationId: OrganizationId,
+  ): Promise<void>;
+  deleteByCompetition(competitionId: CompetitionId, organizationId: OrganizationId): Promise<void>;
 }
