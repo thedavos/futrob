@@ -213,6 +213,51 @@ function encounterSyncBehavior(backend: () => Promise<Backend>) {
     await expectMatchesOpenApi(status, "get", PATH);
   });
 
+  it("refuses a manual competition before creating jobs, charging quota or calling EA", async () => {
+    let eaCalls = 0;
+    const { as, modules } = await seeded({
+      ea: () => {
+        eaCalls += 1;
+        return Response.json([]);
+      },
+    });
+    const draft = await modules.competitions.repository.findById(ORG, COMPETITION);
+    if (!draft) throw new Error("Missing competition fixture");
+    const withSource = (resultSource: "ea-clubs" | "manual") =>
+      modules.competitions.repository.saveDraft({
+        ...draft,
+        competition: { ...draft.competition, resultSource },
+      });
+    const syncQuotaUsed = async () => {
+      const plan = await modules.billing.useCases.getOrganizationPlan.execute({
+        actorId: OPERATOR,
+        organizationId: ORG,
+      });
+      if (!plan.isOk()) throw plan.error;
+      return plan.value.quotas.find((usage) => usage.quota === "provider_sync_jobs")?.used;
+    };
+    await withSource("manual");
+    expect(await syncQuotaUsed()).toBe(0);
+
+    for (const method of ["POST", "GET"] as const) {
+      const refused = await as(HOME_CAPTAIN, method);
+      expect(refused.status).toBe(409);
+      await expectMatchesOpenApi(refused.clone(), method === "POST" ? "post" : "get", PATH);
+      expect(await refused.json()).toMatchObject({
+        code: "game_data.encounter_result_source_manual",
+      });
+    }
+    // Who may not sync keeps learning only that.
+    expect((await as(AWAY_PLAYER, "POST")).status).toBe(403);
+    expect((await as("actor-outsider", "POST")).status).toBe(404);
+    expect(await syncQuotaUsed()).toBe(0);
+    expect(eaCalls).toBe(0);
+
+    await withSource("ea-clubs");
+    // Still idle: the refused requests left no job behind.
+    expect(await (await as(HOME_CAPTAIN)).json()).toEqual({ state: "idle" });
+  });
+
   it("refuses with 402 only when the monthly quota stops every new job", async () => {
     const { as, modules } = await seeded();
     for (let index = 0; index < 57; index++) {

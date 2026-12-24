@@ -1527,6 +1527,8 @@ export const en: Catalog = {
   "sanctions.revoke.description": ({ type, target }) =>
     `${type} for ${target}. It stays listed as revoked, with your name and the reason.`,
   "sanctions.revoke.confirm": "Revoke sanction",
+  "errors.competitions.invalid_manual_player_stats":
+    "Only competitions with manual results can record player stats by hand.",
   "errors.competitions.invalid_sanction": "Check the sanction details.",
   "errors.competitions.sanction_target_not_found":
     "That team, player or match is no longer in this competition.",
@@ -4238,6 +4240,8 @@ export const en: Catalog = {
     "reloads matches saved in Futrob without using any quota. Syncing doesn’t approve results.",
   "errors.game_data.encounter_sync_forbidden":
     "Only the encounter's captains and the organization can sync with EA.",
+  "errors.game_data.encounter_result_source_manual":
+    "This competition's results are entered manually, so it doesn't sync with EA.",
   "errors.game_data.encounter_clubs_not_connected": "Both teams need a connected EA club to sync.",
   "errors.game_data.encounter_clubs_provider_mismatch": "Both teams need an EA Clubs club to sync.",
   "errors.game_data.sync_queue_unavailable":

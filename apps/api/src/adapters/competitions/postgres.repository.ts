@@ -1,9 +1,7 @@
 import type {
   Competition,
   CompetitionDraft,
-  CompetitionMatchRules,
   CompetitionRepository,
-  CompetitionRankingEligibility,
   CompetitionRules,
   CompetitionStatus,
 } from "@futrob/competitions";
@@ -13,11 +11,13 @@ import {
   coverColumns,
   rehydrateCover,
 } from "@/adapters/competitions/competition-profile-columns.ts";
+import { rehydrateRules } from "@/adapters/competitions/competition-rules-row.ts";
 import {
   competitionExploreListingSchema,
   competitionFormatSchema,
   competitionPlatformSchema,
   competitionRegionSchema,
+  competitionResultSourceSchema,
   competitionStatusSchema,
 } from "@futrob/api-contracts";
 import {
@@ -57,7 +57,8 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
         `UPDATE competitions SET
            name = $3, game_edition = $4, platform = $5, region = $6, time_zone = $7, format = $8,
            min_teams = $9, max_teams = $10, starts_on = $11, ends_on = $12, cover_kind = $13,
-           cover_value = $14, updated_at = $15
+           cover_value = $14, updated_at = $15, result_source = $16,
+           manual_player_stats_enabled = $17
          WHERE id = $1 AND organization_id = $2 AND status = 'draft'
          RETURNING *`,
         [
@@ -75,6 +76,8 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
           draft.competition.schedule.endsOn,
           ...coverColumns(draft.competition.cover),
           draft.competition.updatedAt.toISOString(),
+          draft.competition.resultSource,
+          draft.competition.manualPlayerStatsEnabled,
         ],
       );
       if (!result.rows[0]) return null;
@@ -90,9 +93,10 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
       `INSERT INTO competitions (
          id, organization_id, name, status, modality, game_edition, platform, region,
          time_zone, format, created_by_actor_id, creation_key, created_at, updated_at,
-         min_teams, max_teams, starts_on, ends_on, cover_kind, cover_value
+         min_teams, max_teams, starts_on, ends_on, cover_kind, cover_value,
+         result_source, manual_player_stats_enabled
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-         $19, $20)
+         $19, $20, $21, $22)
        ON CONFLICT (id) DO UPDATE SET
          name = EXCLUDED.name,
          game_edition = EXCLUDED.game_edition,
@@ -106,6 +110,8 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
          ends_on = EXCLUDED.ends_on,
          cover_kind = EXCLUDED.cover_kind,
          cover_value = EXCLUDED.cover_value,
+         result_source = EXCLUDED.result_source,
+         manual_player_stats_enabled = EXCLUDED.manual_player_stats_enabled,
          updated_at = EXCLUDED.updated_at
        WHERE competitions.status = 'draft' AND competitions.organization_id = EXCLUDED.organization_id
        RETURNING *`,
@@ -129,6 +135,8 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
         draft.competition.schedule.startsOn,
         draft.competition.schedule.endsOn,
         ...coverColumns(draft.competition.cover),
+        draft.competition.resultSource,
+        draft.competition.manualPlayerStatsEnabled,
       ],
     );
     if (!competitionResult.rows[0]) throw new Panic("Cannot save a competition that left draft");
@@ -279,7 +287,8 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
     const result = await getPgExecutor(this.pool).query(
       `SELECT id, organization_id, name, status, modality, game_edition, platform, region,
               time_zone, format, created_by_actor_id, creation_key, created_at, updated_at,
-              min_teams, max_teams, starts_on, ends_on, cover_kind, cover_value, explore_listing
+              min_teams, max_teams, starts_on, ends_on, cover_kind, cover_value, explore_listing,
+              result_source, manual_player_stats_enabled
        FROM competitions
        WHERE organization_id = $1
        ORDER BY updated_at DESC`,
@@ -356,18 +365,8 @@ export interface CompetitionRow {
   cover_kind?: string;
   cover_value?: string;
   explore_listing: string;
-}
-
-export interface CompetitionRulesRow {
-  competition_id: string;
-  version: number;
-  regular_stage: CompetitionMatchRules | null;
-  knockout_stage: CompetitionMatchRules | null;
-  away_goals_enabled?: boolean;
-  max_roster_size: number | null;
-  ranking_minimum_matches?: number | null;
-  ranking_minimum_team_minutes_ratio?: number | null;
-  created_at: Date | string;
+  result_source: string;
+  manual_player_stats_enabled: boolean;
 }
 
 export function rehydrateCompetition(row: CompetitionRow): Competition {
@@ -378,6 +377,8 @@ export function rehydrateCompetition(row: CompetitionRow): Competition {
     status: competitionStatusSchema.parse(row.status),
     modality: "fc-clubs",
     exploreListing: competitionExploreListingSchema.parse(row.explore_listing),
+    resultSource: competitionResultSourceSchema.parse(row.result_source),
+    manualPlayerStatsEnabled: row.manual_player_stats_enabled,
     gameEdition: row.game_edition,
     platform: competitionPlatformSchema.parse(row.platform),
     region: competitionRegionSchema.parse(row.region),
@@ -390,30 +391,5 @@ export function rehydrateCompetition(row: CompetitionRow): Competition {
     cover: rehydrateCover(row.organization_id, row.cover_kind, row.cover_value),
     createdAt: pgTimestampSchema.parse(row.created_at),
     updatedAt: pgTimestampSchema.parse(row.updated_at),
-  };
-}
-
-function rehydrateRules(row: CompetitionRulesRow): CompetitionRules {
-  return {
-    competitionId: asCompetitionId(row.competition_id),
-    version: Number(row.version),
-    regularStage: row.regular_stage ?? null,
-    knockoutStage: row.knockout_stage ?? null,
-    awayGoalsEnabled: false,
-    maxRosterSize: row.max_roster_size ?? null,
-    rankingEligibility: rehydrateRankingEligibility(row),
-    createdAt: new Date(row.created_at),
-  };
-}
-
-function rehydrateRankingEligibility(
-  row: CompetitionRulesRow,
-): CompetitionRankingEligibility | null {
-  if (row.ranking_minimum_matches == null || row.ranking_minimum_team_minutes_ratio == null) {
-    return null;
-  }
-  return {
-    minimumMatches: Number(row.ranking_minimum_matches),
-    minimumTeamMinutesRatio: Number(row.ranking_minimum_team_minutes_ratio),
   };
 }

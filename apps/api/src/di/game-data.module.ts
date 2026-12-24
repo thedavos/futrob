@@ -24,6 +24,7 @@ import {
   type ProviderHealthPort,
   type AutomaticProviderSyncAccessPort,
 } from "@futrob/game-data";
+import type { CompetitionRepository } from "@futrob/competitions";
 import { VerifyTeamExternalClubCrestUseCase } from "@futrob/teams";
 import type {
   AuthorizationPort,
@@ -59,6 +60,8 @@ export interface GameDataModuleDependencies {
   readonly jobs: ProviderSyncJobRepository;
   readonly pool: Pool | undefined;
   readonly scheduling: Pick<SchedulingModule, "encounters" | "officialMatches" | "encounterWindow">;
+  /** Tells which competitions take their results from EA (ADR-0035). */
+  readonly competitions: Pick<CompetitionRepository, "findById">;
   readonly teams: Pick<
     TeamsModule,
     "externalClubConnections" | "externalClubCrests" | "externalClubTeams"
@@ -131,6 +134,7 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     enqueueProviderSyncJob,
     encounterProviderSync: new EncounterProviderSyncFlow({
       encounters: deps.scheduling.encounters,
+      competitions: deps.competitions,
       connections: deps.teams.externalClubConnections,
       authorization: deps.authorization,
       requestSync: new RequestProviderSyncUseCase({
@@ -147,6 +151,7 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
         encounters: deps.scheduling.encounters,
         matches: deps.scheduling.officialMatches,
         connections: deps.teams.externalClubConnections,
+        competitions: deps.competitions,
       }),
       jobs: deps.jobs,
       enqueue: enqueueProviderSyncJob,

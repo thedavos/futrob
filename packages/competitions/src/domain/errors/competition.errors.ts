@@ -92,7 +92,14 @@ export class InvalidCompetitionCover extends TaggedError("InvalidCompetitionCove
   readonly message: string;
 }> {}
 
+/** Player stats are captured by hand only where results are, never on top of EA data. */
+export class InvalidManualPlayerStats extends TaggedError("InvalidManualPlayerStats")<{
+  readonly code: "competitions.invalid_manual_player_stats";
+  readonly message: string;
+}> {}
+
 export type CompetitionProfileError =
+  | InvalidManualPlayerStats
   | InvalidCompetitionTeamRange
   | InvalidCompetitionSchedule
   | InvalidCompetitionCover;

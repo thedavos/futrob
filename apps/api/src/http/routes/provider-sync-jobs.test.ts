@@ -17,6 +17,7 @@ import { createFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
+import { competitionDraftFixture } from "@/testing/competition-draft.fixture.ts";
 
 const secret = "provider-job-secret";
 const requestId = "032141c9-0574-4129-86d4-7192bdbbcadd";
@@ -153,6 +154,9 @@ describe("provider sync job routes", () => {
     if (!organization.isOk()) throw organization.error;
     const organizationId = organization.value.organization.id;
     const competitionId = asCompetitionId("competition-due");
+    await modules.competitions.repository.saveDraft(
+      competitionDraftFixture({ id: competitionId, organizationId }),
+    );
     const homeTeamId = asTeamId("team-due-home");
     const awayTeamId = asTeamId("team-due-away");
     const encounterId = asEncounterId("encounter-due");

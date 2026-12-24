@@ -19,6 +19,8 @@ describe("context discovery SDK resources", () => {
                 status: "published",
                 modality: "fc-clubs",
                 exploreListing: "listed",
+                resultSource: "ea-clubs",
+                manualPlayerStatsEnabled: false,
                 gameEdition: "FC 26",
                 platform: "pc",
                 region: "south-america",
@@ -59,6 +61,8 @@ describe("context discovery SDK resources", () => {
                 status: "published",
                 modality: "fc-clubs",
                 exploreListing: "listed",
+                resultSource: "ea-clubs",
+                manualPlayerStatsEnabled: false,
                 gameEdition: "FC 26",
                 platform: "pc",
                 region: "south-america",
@@ -115,6 +119,8 @@ describe("context discovery SDK resources", () => {
             status: "published",
             modality: "fc-clubs",
             exploreListing: "listed",
+            resultSource: "ea-clubs",
+            manualPlayerStatsEnabled: false,
             gameEdition: "FC 26",
             platform: "pc",
             region: "south-america",
@@ -161,6 +167,56 @@ describe("context discovery SDK resources", () => {
     );
   });
 
+  it("creates a competition with manual results and player stats", async () => {
+    let body: unknown;
+    const input = {
+      name: "Liga Barrio",
+      gameEdition: "FC 26",
+      platform: "pc",
+      region: "south-america",
+      timeZone: "America/Lima",
+      format: "league",
+      resultSource: "manual",
+      manualPlayerStatsEnabled: true,
+    } as const;
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (_input, init) => {
+        body = parseMockJsonBody(init);
+        return Response.json({
+          competition: {
+            ...input,
+            id: "competition-1",
+            organizationId: "org-1",
+            status: "draft",
+            modality: "fc-clubs",
+            exploreListing: "listed",
+            teams: { min: 2, max: null },
+            schedule: { startsOn: null, endsOn: null },
+            cover: { kind: "preset", preset: "cup" },
+            createdAt: "2026-08-07T12:00:00.000Z",
+            updatedAt: "2026-08-07T12:00:00.000Z",
+          },
+          rules: {
+            version: 1,
+            regularStage: null,
+            knockoutStage: null,
+            awayGoalsEnabled: false,
+            maxRosterSize: null,
+            rankingEligibility: null,
+            createdAt: "2026-08-07T12:00:00.000Z",
+          },
+        });
+      }),
+    });
+
+    const { competition } = await client.competitions.createDraft("org-1", input);
+
+    expect(body).toEqual(input);
+    expect(competition.resultSource).toBe("manual");
+    expect(competition.manualPlayerStatsEnabled).toBe(true);
+  });
+
   it("lists or unlists a competition in Explore", async () => {
     let call: { url: string; method: string; body: unknown } | null = null;
     const competition = {
@@ -170,6 +226,8 @@ describe("context discovery SDK resources", () => {
       status: "registration",
       modality: "fc-clubs",
       exploreListing: "unlisted",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "FC 26",
       platform: "pc",
       region: "south-america",
@@ -226,6 +284,8 @@ describe("context discovery SDK resources", () => {
         status,
         modality: "fc-clubs",
         exploreListing: "listed",
+        resultSource: "ea-clubs",
+        manualPlayerStatsEnabled: false,
         gameEdition: "FC 26",
         platform: "pc",
         region: "south-america",

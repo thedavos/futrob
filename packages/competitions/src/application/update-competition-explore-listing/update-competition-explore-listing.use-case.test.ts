@@ -23,6 +23,8 @@ function competition(overrides: Partial<Competition> = {}): Competition {
     status: "registration",
     modality: "fc-clubs",
     exploreListing: "listed",
+    resultSource: "ea-clubs",
+    manualPlayerStatsEnabled: false,
     gameEdition: "FC 26",
     platform: "playstation",
     region: "america",

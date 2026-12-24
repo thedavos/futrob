@@ -6,6 +6,10 @@ export {
   COMPETITION_EXPLORE_LISTINGS,
   type CompetitionExploreListing,
 } from "./domain/entities/competition.ts";
+export {
+  COMPETITION_RESULT_SOURCES,
+  type CompetitionResultSource,
+} from "./domain/value-objects/competition-result-source.ts";
 export type {
   Competition,
   CompetitionFormat,
@@ -117,6 +121,7 @@ export {
   InvalidCompetitionTeamRange,
   InvalidCompetitionSchedule,
   InvalidCompetitionCover,
+  InvalidManualPlayerStats,
   type CompetitionProfileError,
   type UpdateCompetitionCoverError,
   type UpdateCompetitionExploreListingError,

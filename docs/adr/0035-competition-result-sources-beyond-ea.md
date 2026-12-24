@@ -90,9 +90,24 @@ Decisión aceptada por instrucción explícita del usuario el 2026-11-24.
 
 ## Estado de implementación y evidencia
 
-Esta decisión solo cambió documentación: la visión en el [PRD](/product/prd.md), el
+Fuente por competición ([#483](https://github.com/thedavos/futrob/issues/483), primera entrega):
+
+- `competitions` guarda `resultSource` (`ea-clubs` por defecto o `manual`) y
+  `manualPlayerStatsEnabled` (captura de goles, asistencias y tarjetas). La captura solo es válida
+  con fuente `manual` (`competitions.invalid_manual_player_stats`) y volver a `ea-clubs` la
+  desactiva. Ambos campos se fijan al crear y solo se editan en borrador. Migraciones
+  `0090_competition_result_source.sql` y `0091_validate_competition_result_source.sql`.
+- `/api/v1` y `@futrob/sdk` aceptan ambos campos de forma opcional al crear o editar y siempre los
+  devuelven con la competición.
+- Una competición `manual` no entra en el feed del Cron de EA y su sincronización por
+  enfrentamiento responde `409 game_data.encounter_result_source_manual` antes de reservar cuota.
+- Pendiente: captura y confirmación de marcadores manuales, su proyección de estadísticas y la UI.
+  Edición, plataforma y modalidad siguen siendo obligatorias también con fuente `manual`; su
+  generalización sigue en las cuestiones pendientes.
+
+La decisión original solo cambió documentación: la visión en el [PRD](/product/prd.md), el
 [README](/README.md), el [roadmap](/product/mvp-requirements.md) y
-[DEC-001](/product/open-decisions.md). No hay código ni contratos nuevos.
+[DEC-001](/product/open-decisions.md). No añadió código ni contratos.
 
 - El port neutral de ADR-0006 existe y la composición de la API ya registra
   `ManualGameDataAdapter` con la clave `manual` (`apps/api/src/di/create-modules.ts`). Su

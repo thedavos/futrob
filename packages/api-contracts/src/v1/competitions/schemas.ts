@@ -78,6 +78,10 @@ export type CompetitionCoverDto = z.infer<typeof competitionCoverSchema>;
 export const competitionExploreListingSchema = z.enum(["listed", "unlisted"]);
 export type CompetitionExploreListingDto = z.infer<typeof competitionExploreListingSchema>;
 
+/** Where results come from. A `manual` competition never syncs with EA nor spends its quota. */
+export const competitionResultSourceSchema = z.enum(["ea-clubs", "manual"]);
+export type CompetitionResultSourceDto = z.infer<typeof competitionResultSourceSchema>;
+
 export const competitionDraftInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   gameEdition: z.string().trim().min(1).max(40),
@@ -89,6 +93,13 @@ export const competitionDraftInputSchema = z.object({
   teams: competitionTeamRangeSchema.optional(),
   schedule: competitionScheduleSchema.optional(),
   cover: competitionCoverSchema.optional(),
+  /** Omit to keep the stored value (create: `ea-clubs`). */
+  resultSource: competitionResultSourceSchema.optional(),
+  /**
+   * Captures goals, assists and cards per player by hand; true needs a `manual` result source.
+   * Omit to keep the stored value (create: false). Changing to `ea-clubs` turns it off.
+   */
+  manualPlayerStatsEnabled: z.boolean().optional(),
 });
 export type CompetitionDraftInputDto = z.infer<typeof competitionDraftInputSchema>;
 
@@ -145,6 +156,8 @@ export const competitionSchema = z.object({
   schedule: competitionScheduleSchema,
   cover: competitionCoverSchema,
   exploreListing: competitionExploreListingSchema,
+  resultSource: competitionResultSourceSchema,
+  manualPlayerStatsEnabled: z.boolean(),
   /** Approved participants count when resolved server-side (optional for compatibility). */
   approvedTeamsCount: z.number().int().nonnegative().optional(),
   /** Pending participants count when resolved server-side (optional for compatibility). */

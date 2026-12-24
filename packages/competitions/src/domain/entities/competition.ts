@@ -1,5 +1,6 @@
 import type { ActorId, CompetitionId, OrganizationId, GamePlatform } from "@futrob/shared-kernel";
 import type { CompetitionCover } from "../value-objects/competition-cover.ts";
+import type { CompetitionResultSource } from "../value-objects/competition-result-source.ts";
 import type { CompetitionSchedule } from "../value-objects/competition-schedule.ts";
 import type { TeamRange } from "../value-objects/team-range.ts";
 
@@ -52,6 +53,8 @@ export interface Competition {
   readonly schedule: CompetitionSchedule;
   readonly cover: CompetitionCover;
   readonly exploreListing: CompetitionExploreListing;
+  readonly resultSource: CompetitionResultSource;
+  readonly manualPlayerStatsEnabled: boolean;
   readonly createdByActorId: ActorId;
   readonly creationKey?: string;
   readonly createdAt: Date;

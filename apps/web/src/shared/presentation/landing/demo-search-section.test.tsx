@@ -63,6 +63,8 @@ function openCompetition(id: string, name: string, platform = "playstation") {
       status: "registration",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "FC 26",
       platform,
       region: "south-america",

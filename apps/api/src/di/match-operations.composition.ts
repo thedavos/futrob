@@ -246,6 +246,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     jobs: providerSyncJobs,
     pool,
     scheduling,
+    competitions: competitions.repository,
     teams,
     results,
     candidates: candidateNotices,

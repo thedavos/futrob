@@ -9,6 +9,7 @@ import {
   type ProviderSyncJobRepository,
 } from "@futrob/game-data";
 import { compareTime } from "@futrob/shared-kernel";
+import type { CompetitionResultSource } from "@futrob/competitions";
 import type { OfficialMatchStatus } from "@futrob/scheduling";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -23,6 +24,7 @@ function isOpenSlotStatus(status: string): status is OfficialMatchStatus {
 
 export interface DueProviderSyncSlot {
   readonly organizationId: string;
+  readonly resultSource: CompetitionResultSource;
   readonly providerKey: string;
   readonly externalClubId: string;
   readonly platform: string;
@@ -41,7 +43,7 @@ export function dueProviderSyncTargetsFromSlots(input: {
     { readonly slot: DueProviderSyncSlot; readonly distanceMs: number }
   >();
   for (const slot of input.slots) {
-    if (slot.providerKey !== "ea-clubs") continue;
+    if (slot.resultSource !== "ea-clubs" || slot.providerKey !== "ea-clubs") continue;
     if (!isOpenSlotStatus(slot.status)) continue;
     const externalClubId = slot.externalClubId.trim();
     const platform = slot.platform.trim();
@@ -99,14 +101,14 @@ const targetRowSchema = z.object({
 });
 
 export function dueProviderSyncTargetFeedFromSlots(
-  readSlots: () => readonly DueProviderSyncSlot[],
+  readSlots: () => Promise<readonly DueProviderSyncSlot[]>,
   jobs: Pick<ProviderSyncJobRepository, "findLatest">,
 ): DueProviderSyncTargetFeed {
   return {
     async list(input) {
       const targets = dueProviderSyncTargetsFromSlots({
         now: input.now,
-        slots: readSlots(),
+        slots: await readSlots(),
         limit: Infinity,
       });
       const excluded = new Set(input.excludeOrganizationIds);
@@ -152,11 +154,15 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
          INNER JOIN encounter_schedule_snapshots AS encounter
            ON encounter.encounter_id = match.encounter_id
           AND encounter.organization_id = match.organization_id
+         INNER JOIN competitions AS competition
+           ON competition.id = match.competition_id
+          AND competition.organization_id = match.organization_id
          INNER JOIN teams AS team
            ON team.organization_id = match.organization_id
           AND (team.id = encounter.home_team_id OR team.id = encounter.away_team_id)
          INNER JOIN team_external_club_connections AS connection ON connection.team_id = team.id
          WHERE match.status IN ('scheduled', 'awaiting_selection')
+           AND competition.result_source = 'ea-clubs'
            AND connection.provider_key = 'ea-clubs'
            AND match.scheduled_start_at >= $2 AND match.scheduled_start_at <= $3
            AND trim(connection.external_club_id) <> ''

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { competitionCoverSchema, updateCompetitionDraftRequestSchema } from "./schemas.ts";
+import {
+  competitionCoverSchema,
+  createCompetitionDraftRequestSchema,
+  updateCompetitionDraftRequestSchema,
+} from "./schemas.ts";
 
 describe("competition profile contracts", () => {
   it("accepts known presets and uploads, rejects unknown presets", () => {
@@ -13,6 +17,25 @@ describe("competition profile contracts", () => {
     expect(competitionCoverSchema.safeParse({ kind: "preset", preset: "unknown" }).success).toBe(
       false,
     );
+  });
+
+  it("leaves an omitted result source for the domain to resolve and rejects unknown ones", () => {
+    const base = {
+      name: "Liga",
+      gameEdition: "FC 26",
+      platform: "pc",
+      region: "america",
+      timeZone: "UTC",
+      format: "league",
+    };
+    const omitted = createCompetitionDraftRequestSchema.parse(base);
+    expect(omitted.resultSource).toBeUndefined();
+    expect(omitted.manualPlayerStatsEnabled).toBeUndefined();
+    const manual = { ...base, resultSource: "manual", manualPlayerStatsEnabled: true };
+    expect(createCompetitionDraftRequestSchema.parse(manual)).toEqual(manual);
+    expect(
+      createCompetitionDraftRequestSchema.safeParse({ ...base, resultSource: "ocr" }).success,
+    ).toBe(false);
   });
 
   it("rejects a non-calendar date string before it reaches the domain", () => {

@@ -112,6 +112,49 @@ suite("enqueue due provider syncs on Postgres", () => {
     expect(index.rows.map((row) => row.indexname)).toEqual(["provider_sync_jobs_dedupe_latest"]);
   });
 
+  it("never enqueues nor charges a manual competition", async () => {
+    const modules = createModules({
+      pool: isolated.pool,
+      clock: { now: () => NOW },
+      fetcher: async () => {
+        throw new Error("Enqueue must not call EA");
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+    });
+    await seedActors(isolated.pool, CREATOR);
+    for (const organizationId of [ORG, PRO_ORG]) {
+      await seedOrganization(modules, organizationId);
+      await assignOrganizationPlanForTest(modules, { organizationId, actorId: CREATOR });
+      await seedClub(
+        modules,
+        asTeamId(`team-${organizationId}`),
+        `club-${organizationId}`,
+        asEncounterId(`encounter-${organizationId}`),
+        NOW,
+        "scheduled",
+        organizationId,
+      );
+    }
+    await isolated.pool.query("UPDATE competitions SET result_source = 'manual' WHERE id = $1", [
+      competitionOf(ORG),
+    ]);
+
+    expect(await modules.gameData.enqueueDueProviderSyncs.execute()).toMatchObject({
+      enqueued: 3,
+      deferred: 0,
+      skippedByPlan: 0,
+    });
+    const rowsPerOrganization = async (table: string) =>
+      (
+        await isolated.pool.query(
+          `SELECT organization_id, COUNT(*)::int AS total FROM ${table} GROUP BY organization_id`,
+        )
+      ).rows;
+    const onlyEa = [{ organization_id: PRO_ORG, total: 3 }];
+    expect(await rowsPerOrganization("provider_sync_jobs")).toEqual(onlyEa);
+    expect(await rowsPerOrganization("billing_quota_consumptions")).toEqual(onlyEa);
+  });
+
   it("defers automatic syncs at the quota limit and resumes without exceeding the available units", async () => {
     const modules = createModules({
       pool: isolated.pool,
@@ -364,6 +407,8 @@ async function seedOrganization(
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "fc26",
       platform: "playstation",
       region: "south-america",

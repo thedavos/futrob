@@ -65,7 +65,8 @@ The productive provider-sync job completes through
 Cron also calls `POST /internal/game-data/sync-jobs/enqueue-due`. That call
 lists connected EA clubs on `scheduled` or `awaiting_selection` slots whose
 start falls inside the candidate window and persists one recent-matches job per
-club and EA match type. An active job, or a finished job newer than the
+club and EA match type. Slots of competitions whose `resultSource` is `manual` (ADR-0035)
+are left out, so they create no job and spend no quota. An active job, or a finished job newer than the
 15-minute cooldown, is excluded before limiting the read to 240 targets. Never-synced
 targets precede the oldest completed syncs, so the 20-job tick cap advances through
 all eligible clubs without a process-local cursor or a raw-slot prefix limit.
@@ -84,7 +85,8 @@ A person syncs one Encounter from the Match Center («Sincronizar con EA», #365
 `encounters.official-selection.propose` on the Encounter (captains, vice-captains, staff,
 organizers). An actor who only reads the Encounter or its organization gets
 `403 game_data.encounter_sync_forbidden`; anyone else gets 404. It resolves both Teams' EA
-clubs on the server (`409 game_data.encounter_clubs_not_connected` with `details.sides`)
+clubs on the server (`409 game_data.encounter_clubs_not_connected` with `details.sides`), after
+refusing a `manual` competition with `409 game_data.encounter_result_source_manual`,
 and asks `RequestProviderSyncUseCase` for both clubs in every mode the cron syncs
 (`PROVIDER_SYNC_MATCH_TYPES`), so manual and automatic syncs share dedupe keys. A target
 with an active job, or one finished within `PROVIDER_SYNC_MANUAL_COOLDOWN_MS` (5 minutes),
