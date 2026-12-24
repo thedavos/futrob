@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { hangingFetcher } from "@/workers/internal-job.test-helper.ts";
-import { InvalidQueueMessageError, registerWorkers } from "./register-workers.ts";
+import {
+  InvalidQueueMessageError,
+  MAX_BATCH_CONCURRENCY,
+  registerWorkers,
+} from "./register-workers.ts";
 import type { WorkerErrorExtras, WorkerErrorReporter } from "@/observability/sentry.ts";
 
 const REQUEST_ID = "b0e3c6fa-fe1e-4866-8573-84ba9e52e437";
@@ -102,6 +106,76 @@ describe("registerWorkers", () => {
       },
     ]);
   });
+
+  it.each([
+    { batchConcurrency: undefined, peakInFlight: MAX_BATCH_CONCURRENCY },
+    { batchConcurrency: 3, peakInFlight: 3 },
+  ])(
+    "keeps at most $peakInFlight of 6 messages in flight and settles each one",
+    async ({ batchConcurrency, peakInFlight }) => {
+      const { report, logger } = observability();
+      const replies = new Map<string, () => Response>([
+        ["job-1", () => Response.json(jobResponse("succeeded", null))],
+        ["job-2", () => new Response(null, { status: 503 })],
+        ["job-3", () => Response.json(jobResponse("retry_scheduled", "2026-08-11T12:00:07.000Z"))],
+        ["job-4", () => Response.json(jobResponse("succeeded", null))],
+        ["job-5", () => Response.json(jobResponse("dead", null))],
+        ["job-6", () => Response.json(jobResponse("succeeded", null))],
+      ]);
+      const inFlight: Array<() => void> = [];
+      let arrived: () => void = () => undefined;
+      const started: string[] = [];
+      const fetcher: typeof fetch = (input) => {
+        const jobId = new URL(String(input)).pathname.split("/").at(-2) ?? "";
+        started.push(jobId);
+        return new Promise((resolve) => {
+          inFlight.push(() => resolve(replies.get(jobId)?.() ?? new Response(null)));
+          arrived();
+        });
+      };
+      const actions: string[] = [];
+      const queued = registerWorkers({
+        fetcher,
+        apiBaseUrl: "https://api.futrob.test/v1",
+        internalJobSecret: "secret",
+        now: () => new Date("2026-08-11T12:00:00.000Z"),
+        batchConcurrency,
+        logger,
+        report,
+      }).queue({
+        messages: [...replies.keys()].map((jobId) => ({
+          body: { jobId, requestId: REQUEST_ID },
+          ack: () => actions.push(`ack:${jobId}`),
+          retry: (options) => actions.push(`retry:${jobId}:${options?.delaySeconds ?? "default"}`),
+        })),
+      });
+
+      let peak = 0;
+      for (let settled = 0; settled < replies.size; settled += 1) {
+        // Wait until every free lane has taken its next message, then answer the oldest one.
+        const expected = Math.min(peakInFlight, replies.size - settled);
+        while (inFlight.length < expected) {
+          await new Promise<void>((resolve) => {
+            arrived = resolve;
+          });
+        }
+        peak = Math.max(peak, inFlight.length);
+        inFlight.shift()?.();
+      }
+      await queued;
+
+      expect(peak).toBe(peakInFlight);
+      expect(started).toEqual([...replies.keys()]);
+      expect(actions.slice().sort()).toEqual([
+        "ack:job-1",
+        "ack:job-4",
+        "ack:job-5",
+        "ack:job-6",
+        "retry:job-2:default",
+        "retry:job-3:7",
+      ]);
+    },
+  );
 
   it("logs and reports a hung runner before retrying once the request times out", async () => {
     const { logs, reports, report, logger } = observability();

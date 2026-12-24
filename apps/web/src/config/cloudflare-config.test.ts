@@ -79,4 +79,14 @@ describe("Worker bindings", () => {
       "futrob-job-dlq-staging",
     ]);
   });
+
+  it.each(["production", "staging", "development", "preview"])(
+    "processes one Queue batch at a time in %s mode",
+    (mode) => {
+      const { triggers } = config({ mode, isPreview: false }).worker;
+      expect(triggers.filter((trigger) => trigger.type === "queue")).toEqual([
+        expect.objectContaining({ maxBatchSize: 10, maxConcurrency: 1, maxRetries: 3 }),
+      ]);
+    },
+  );
 });

@@ -42,15 +42,18 @@ export default defineConfig(({ mode }) => {
     observability: { enabled: true },
     triggers: [
       // Each schedule must have a job list in src/bootstrap/scheduled-jobs.ts, which dispatches
-      // by `controller.cron`: every minute for the operational runners, hourly for account
-      // deletion.
+      // by `controller.cron`: every minute for the operational runners, every 15 minutes for
+      // account deletion. Workers Free allows 5 Cron triggers per account, and production and
+      // staging share it: stagger new jobs there by minute instead of adding a trigger.
       triggers.scheduled({ schedule: "* * * * *" }),
-      triggers.scheduled({ schedule: "7 * * * *" }),
+      triggers.scheduled({ schedule: "7,22,37,52 * * * *" }),
       triggers.queue({
         // Nothing consumes the DLQ: messages wait there for inspection and manual redrive
         // (docs/operations/job-queue-dlq.md); .github/workflows/job-dlq-backlog.yml alerts.
         deadLetterQueue: target.jobDeadLetterQueue,
         maxBatchSize: 10,
+        // One batch at a time; register-workers.ts bounds the messages in flight within it.
+        maxConcurrency: 1,
         maxRetries: 3,
         name: target.jobQueue,
       }),

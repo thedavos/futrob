@@ -5,8 +5,10 @@
  * every handler against a stub product API on 127.0.0.1. It serves a temporary copy of the
  * output whose text bindings point at the stub; bundle, triggers and queues are the built ones.
  *
- * - `fetch`: SSR of `/` and one BFF route that calls the product API.
- * - `scheduled`: each Cron trigger runs only its own jobs (`controller.cron` dispatch).
+ * - `fetch`: SSR of `/`, one BFF route that calls the product API, and the error shell of an
+ *   unknown `/api` path, which a cold isolate must render translated.
+ * - `scheduled`: each Cron trigger runs only its own jobs (`controller.cron` dispatch), and the
+ *   every-minute one only those due in its `scheduledTime`.
  * - `queue`: the enqueue Cron publishes to JOB_QUEUE and the consumer runs the jobs; a job whose
  *   runner keeps answering 500 is retried until `maxRetries`, logged on every attempt and moved
  *   to the DLQ.
@@ -35,7 +37,7 @@ import {
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEADLINE_MS = Number(process.env.SMOKE_DEADLINE_MS ?? 60_000);
 const EVERY_MINUTE = "* * * * *";
-const ACCOUNT_DELETION = "7 * * * *";
+const ACCOUNT_DELETION = "7,22,37,52 * * * *";
 const JOB_SECRET = "smoke-internal-job-secret";
 const OK_JOB = { id: "smoke-ok", requestId: "11111111-1111-4111-8111-111111111111" };
 /** Fail identically, so their events differ only by tags. */
@@ -45,17 +47,34 @@ const FAILING_JOBS = [
 ];
 /** First delivery plus `maxRetries` (3) in cloudflare.config.ts. */
 const FAILING_ATTEMPTS = 4;
-const EVERY_MINUTE_PATHS = [
-  "/v1/internal/scheduling/reschedule-expiry/run",
-  "/v1/internal/results/confirmation-expiry/run",
-  "/v1/internal/results/candidate-recalculation/run",
-  "/v1/internal/notifications/upcoming-matches/run",
+/** Jobs of every `* * * * *` run (src/bootstrap/scheduled-jobs.ts). */
+const EACH_MINUTE_PATHS = [
   "/v1/internal/notifications/email-dispatch/run",
-  "/v1/internal/teams/external-club-crests/run",
-  "/v1/internal/game-data/sync-jobs/enqueue-due",
+  "/v1/internal/notifications/upcoming-matches/run",
   "/v1/internal/game-data/sync-jobs/run-next",
 ];
+/**
+ * Staggered jobs due in each simulated minute. The smoke passes the minute as `scheduledTime`,
+ * so it never depends on the clock, and these three run every staggered job exactly once.
+ */
+const STAGGERED_PATHS_BY_MINUTE = new Map([
+  [2, ["/v1/internal/scheduling/reschedule-expiry/run"]],
+  [
+    3,
+    [
+      "/v1/internal/results/candidate-recalculation/run",
+      "/v1/internal/results/confirmation-expiry/run",
+    ],
+  ],
+  [
+    4,
+    ["/v1/internal/game-data/sync-jobs/enqueue-due", "/v1/internal/teams/external-club-crests/run"],
+  ],
+]);
+const ACCOUNT_DELETION_MINUTE = 7;
 const ACCOUNT_DELETION_PATH = "/v1/internal/identity/account-deletion/run";
+/** Heading the error shell takes from catalog.es.ts, the default locale. */
+const ERROR_SHELL_TITLE = "No pudimos cargar esta sección";
 const FATAL_LOG = /Calling require for|Illegal invocation|Uncaught|scheduled\.job\.failed/;
 
 /** Text, secret, trigger and queue settings the build recorded for the default Worker. */
@@ -251,11 +270,32 @@ async function waitFor(label, check) {
 const seen = (requestPath) => requests.filter((entry) => entry.path === requestPath);
 const okRun = `/v1/internal/game-data/sync-jobs/${OK_JOB.id}/run`;
 const workerOrigin = () => `http://127.0.0.1:${server.httpServer.address().port}`;
-async function runCron(cron) {
-  const url = `${workerOrigin()}/cdn-cgi/local/scheduled?cron=${encodeURIComponent(cron)}`;
-  const response = await fetch(url);
+async function runCron(cron, minute) {
+  const query = new URLSearchParams({ cron, time: String(minute * 60_000) });
+  const response = await fetch(`${workerOrigin()}/cdn-cgi/local/scheduled?${query}`);
   await response.arrayBuffer();
   if (!response.ok) throw new Error(`scheduled(${cron}) answered ${response.status}`);
+}
+const internalPaths = () =>
+  requests
+    .map((entry) => entry.path)
+    // Queue deliveries run on their own schedule; only the Cron POSTs belong to a minute.
+    .filter((p) => p.startsWith("/v1/internal/") && !/\/sync-jobs\/smoke-[^/]+\/run$/.test(p));
+/** Fires the every-minute trigger for each simulated minute and checks exactly what it ran. */
+async function runStaggeredMinutes() {
+  for (const [minute, staggered] of STAGGERED_PATHS_BY_MINUTE) {
+    const before = internalPaths().length;
+    const expected = [...EACH_MINUTE_PATHS, ...staggered].sort();
+    await runCron(EVERY_MINUTE, minute);
+    await waitFor(
+      `the jobs of minute ${minute}`,
+      () => internalPaths().length >= before + expected.length,
+    );
+    const ran = internalPaths().slice(before).sort();
+    if (ran.join() !== expected.join()) {
+      throw new Error(`Minute ${minute} ran ${ran.join(", ")}; expected ${expected.join(", ")}`);
+    }
+  }
 }
 const results = [];
 function pass(label) {
@@ -268,15 +308,16 @@ try {
   if (crons.join() !== [EVERY_MINUTE, ACCOUNT_DELETION].sort().join()) {
     throw new Error(`Unexpected Cron triggers in the build: ${crons.join(", ")}`);
   }
-  if (!consumer?.deadLetterQueue) throw new Error("The build has no Queue consumer with a DLQ");
+  if (consumer?.maxConcurrency !== 1) throw new Error("The Queue consumer is not limited to 1");
+  if (!consumer.deadLetterQueue) throw new Error("The build has no Queue consumer with a DLQ");
   if (artifact.config.observability?.enabled !== true) throw new Error("Workers Logs are off");
   pass(`build: ${artifact.config.name} (mode ${artifact.mode}) declares both Crons, Queue and DLQ`);
 
   server = await startWorker(textBindings);
-  await runCron(EVERY_MINUTE);
-  await runCron(ACCOUNT_DELETION);
+  await runStaggeredMinutes();
+  await runCron(ACCOUNT_DELETION, ACCOUNT_DELETION_MINUTE);
   await waitFor("every job without Sentry", () =>
-    [...EVERY_MINUTE_PATHS, ACCOUNT_DELETION_PATH, okRun].every((p) => seen(p).length > 0),
+    [ACCOUNT_DELETION_PATH, okRun].every((p) => seen(p).length > 0),
   );
   pass("without Sentry: both Crons and the Queue consumer reached the product API");
   await server.close();
@@ -285,6 +326,21 @@ try {
   enqueuedJobs = [OK_JOB, ...FAILING_JOBS];
   server = await startWorker({ ...textBindings, ...sentryBindings });
   const origin = workerOrigin();
+
+  // First request of this isolate, so nothing has loaded a catalog yet. The path has no `/api`
+  // handler and matches the public portal, whose loader fails against the stub.
+  const shell = await waitFor("SSR of an unknown /api path", async () => {
+    try {
+      return await fetch(`${origin}/api/smoke-unknown`, { headers: { accept: "text/html" } });
+    } catch {
+      return null;
+    }
+  });
+  const shellHtml = await shell.text();
+  if (shell.status !== 500 || !shellHtml.includes(`>${ERROR_SHELL_TITLE}</h2>`)) {
+    throw new Error(`Unknown /api path answered ${shell.status} without a translated error shell`);
+  }
+  pass("fetch: an unknown /api path renders the translated error shell on a cold isolate");
 
   const ssr = await waitFor("SSR of /", async () => {
     try {
@@ -305,8 +361,7 @@ try {
   await waitFor("BFF call to the product API", () => seen("/v1/public/plans").length > 0);
   pass(`fetch: BFF /api/v1/public/plans reached the product API (answered ${bff.status})`);
 
-  await runCron(EVERY_MINUTE);
-  await waitFor("every-minute jobs", () => EVERY_MINUTE_PATHS.every((p) => seen(p).length > 0));
+  await runStaggeredMinutes();
   const unauthorized = requests.filter(
     (entry) => entry.path.startsWith("/v1/internal/") && entry.auth !== `Bearer ${JOB_SECRET}`,
   );
@@ -314,9 +369,11 @@ try {
   if (seen(ACCOUNT_DELETION_PATH).length > 0) {
     throw new Error("The every-minute trigger ran account deletion");
   }
-  pass(`scheduled: "${EVERY_MINUTE}" ran its ${EVERY_MINUTE_PATHS.length} jobs only`);
+  pass(
+    `scheduled: "${EVERY_MINUTE}" ran only the jobs due in each of ${STAGGERED_PATHS_BY_MINUTE.size} minutes`,
+  );
 
-  await runCron(ACCOUNT_DELETION);
+  await runCron(ACCOUNT_DELETION, ACCOUNT_DELETION_MINUTE);
   await waitFor("account deletion", () => seen(ACCOUNT_DELETION_PATH).length > 0);
   pass(`scheduled: "${ACCOUNT_DELETION}" ran account_deletion`);
 

@@ -373,7 +373,7 @@ Una acción `confirmation_expired` conserva `confirmationDeadline` y `processedA
 `capacity=system` y las versiones antes/después. El índice único por propuesta impide duplicar el hecho.
 No libera reservas, crea disputa ni publica un evento de aprobación.
 
-El Cron existente de web despierta `POST /api/v1/internal/results/confirmation-expiry/run` cada minuto
+El Cron existente de web despierta `POST /api/v1/internal/results/confirmation-expiry/run` cada 5 minutos
 con `INTERNAL_JOB_SECRET`. El endpoint no usa ActorId ni tiempo del caller. Cada vencimiento tiene su
 propia transacción: tras una caída se descubren los pendientes no confirmados, sin cola ni lease nuevos.
 Una caída posterior al commit converge a `expired: 0` en el siguiente replay. Un error de escritura
