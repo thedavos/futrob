@@ -1,7 +1,8 @@
-import startServer from "@tanstack/react-start/server-entry";
+import { createStartHandler, defaultStreamHandler } from "@tanstack/react-start/server";
 import { createConsoleLogger } from "@futrob/logger";
 import { loadCatalog } from "@/shared/presentation/i18n/catalogs.ts";
 import { registerWorkers, type QueueBatch } from "@/bootstrap/register-workers.ts";
+import { createRequestRenderer, withI18nCatalogs } from "@/bootstrap/render-request.ts";
 import { dispatchScheduledJobs } from "@/bootstrap/scheduled-jobs.ts";
 import { captureWorkerError, withWorkerSentry } from "@/observability/sentry.ts";
 import { serveEdgeCachedPage } from "@/shared/infrastructure/http/edge-page-cache.ts";
@@ -44,15 +45,20 @@ function internalJobDeps(env: WorkerEnv): InternalJobDeps {
   };
 }
 
+async function loadCatalogs(): Promise<void> {
+  await Promise.all([loadCatalog("es"), loadCatalog("en")]);
+}
+
+const startFetch = createStartHandler(withI18nCatalogs(loadCatalogs, defaultStreamHandler));
+const renderRequest = createRequestRenderer({
+  loadCatalogs,
+  serve: (request) => startFetch(request),
+});
+
 const worker = {
   // Cloudflare calls (request, env, context); TanStack Start reads its bindings itself.
   async fetch(request: Request, env?: WorkerEnv, context?: ExecutionContext) {
-    const render = async () => {
-      // SSR renders error/not-found shells even when the root loader never ran (a child
-      // `beforeLoad` threw), so every catalog must be resident before the first render.
-      await Promise.all([loadCatalog("es"), loadCatalog("en")]);
-      return startServer.fetch(request);
-    };
+    const render = () => renderRequest(request);
     // Anonymous portal pages answer from the data center's copy before any loader runs (#407).
     // Development renders every request, so edits show up at once.
     if (env?.NODE_ENV !== "production" || !context) return render();
@@ -87,6 +93,7 @@ const worker = {
     const jobQueue = env.JOB_QUEUE;
     const runs = dispatchScheduledJobs({
       cron: controller.cron,
+      scheduledTime: controller.scheduledTime,
       deps: {
         ...internalJobDeps(env),
         publish: jobQueue ? (message) => jobQueue.send(message) : undefined,

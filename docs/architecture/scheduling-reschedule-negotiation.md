@@ -169,7 +169,7 @@ transacción de la edición, como el avance de llaves.
 el Encounter de cada aplicación y confirma solo después de que converja o si el Encounter ya no
 existe. Un fallo transitorio o una caída dejan la aplicación pendiente para la siguiente ejecución;
 repetir el recálculo converge a las mismas asociaciones. El Cron de web despierta
-`POST /api/v1/internal/results/candidate-recalculation/run` cada minuto con `INTERNAL_JOB_SECRET`.
+`POST /api/v1/internal/results/candidate-recalculation/run` cada 2 minutos con `INTERNAL_JOB_SECRET`.
 El recálculo no aplica horarios, no selecciona ni oficializa.
 
 ### Lectores
@@ -270,7 +270,7 @@ Postgres. El reloj del kickoff no dispara la transición.
 
 `POST /api/v1/internal/scheduling/reschedule-expiry/run`, autenticado con
 `INTERNAL_JOB_SECRET`, recupera hasta 50 casos por barrido, ordenados por deadline y solicitud.
-Cron web lo despierta cada minuto mediante su worker independiente. Una caída o fallo antes
+Cron web lo despierta cada 5 minutos mediante su worker independiente. Una caída o fallo antes
 del commit deja el caso pendiente; una repetición después del commit lo omite.
 `SCHEDULING_SYSTEM_ACTOR_ID` debe referenciar un actor existente provisionado por identidad.
 Si no está configurado o no existe, el endpoint devuelve 503 y no procesa casos.

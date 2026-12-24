@@ -2,4 +2,6 @@ import type { RawProviderObservation } from "../entities/raw-provider-observatio
 
 export interface RawObservationRepository {
   append(observation: RawProviderObservation): Promise<void>;
+  /** Same as `append` for each one, in bounded batches; the first of a repeated key wins. */
+  appendMany(observations: readonly RawProviderObservation[]): Promise<void>;
 }

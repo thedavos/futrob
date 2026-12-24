@@ -21,6 +21,9 @@ const gameDataSyncQueueMessageSchema = z.object({
 
 const QUEUE_JOB = "game_data_sync";
 
+/** Messages of one batch in flight at once; `maxConcurrency` in cloudflare.config.ts bounds batches. */
+export const MAX_BATCH_CONCURRENCY = 2;
+
 /** A queue body failed validation. Carries the schema issues, never the body itself. */
 export class InvalidQueueMessageError extends Error {
   override readonly name = "InvalidQueueMessageError";
@@ -29,6 +32,8 @@ export class InvalidQueueMessageError extends Error {
 export function registerWorkers(
   deps: InternalJobDeps & {
     readonly now?: () => Date;
+    /** Overrides `MAX_BATCH_CONCURRENCY`. */
+    readonly batchConcurrency?: number;
     readonly logger: Pick<AppLogger, "info" | "warn" | "error">;
     readonly report: WorkerErrorReporter;
   },
@@ -40,8 +45,10 @@ export function registerWorkers(
      * `max_retries`, Cloudflare moves the message to the DLQ (see docs/operations/job-queue-dlq.md).
      */
     async queue(batch: QueueBatch): Promise<void> {
-      await Promise.all(
-        batch.messages.map(async (message) => {
+      await forEachWithConcurrency(
+        batch.messages,
+        deps.batchConcurrency ?? MAX_BATCH_CONCURRENCY,
+        async (message) => {
           const parsed = gameDataSyncQueueMessageSchema.safeParse(message.body);
           if (!parsed.success) {
             // Only where and why validation failed: the body may hold anything.
@@ -89,8 +96,22 @@ export function registerWorkers(
             });
             message.retry();
           }
-        }),
+        },
       );
     },
   };
+}
+
+/** Runs `task` over every item in order, with at most `limit` in flight. */
+async function forEachWithConcurrency<T>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T) => Promise<void>,
+): Promise<void> {
+  // The lanes share one iterator, so each takes the next item as soon as it is free.
+  const pending = items.values();
+  const lane = async () => {
+    for (const item of pending) await task(item);
+  };
+  await Promise.all(Array.from({ length: Math.max(1, limit) }, lane));
 }

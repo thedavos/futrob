@@ -10,10 +10,22 @@ runners del API de producto; el estado durable vive en Postgres (`apps/api`).
 de jobs; `scheduled-jobs.test.ts` falla si ambas listas divergen. Un trigger sin jobs se registra
 (`scheduled.cron.unknown`) y se reporta a Sentry.
 
-| Cron        | Jobs (tag `job` en Sentry)                                                                                                                                                                                       |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `* * * * *` | `schedule_change_expiry`, `confirmation_expiry`, `candidate_recalculation`, `upcoming_match_reminders`, `email_dispatch`, `external_club_crests`, `enqueue_due_provider_syncs`, `recover_next_provider_sync_job` |
-| `7 * * * *` | `account_deletion` (el periodo de gracia dura días; una hora de retraso no cambia nada)                                                                                                                          |
+Workers Free admite **5 Cron triggers por cuenta**, y producción y staging comparten la cuenta: 2 por
+Worker, 4 en total. Para añadir un job, escalonarlo por minuto en `scheduled-jobs.ts`; no declarar otro
+trigger.
+
+`* * * * *` reparte sus jobs según el minuto de `controller.scheduledTime`, así que una entrega
+tardía conserva su minuto. En `:00` solo corren los tres jobs de cada minuto y nunca coinciden los ocho.
+
+| Cron                 | Minutos                | Jobs (tag `job` en Sentry)                                                     |
+| -------------------- | ---------------------- | ------------------------------------------------------------------------------ |
+| `* * * * *`          | todos                  | `email_dispatch`, `upcoming_match_reminders`, `recover_next_provider_sync_job` |
+| `* * * * *`          | impares                | `candidate_recalculation`                                                      |
+| `* * * * *`          | `minuto % 3 = 1`       | `enqueue_due_provider_syncs`                                                   |
+| `* * * * *`          | `minuto % 5 = 2`       | `schedule_change_expiry`                                                       |
+| `* * * * *`          | `minuto % 5 = 3`       | `confirmation_expiry`                                                          |
+| `* * * * *`          | `minuto % 5 = 4`       | `external_club_crests`                                                         |
+| `7,22,37,52 * * * *` | cada 15 min, sin `:00` | `account_deletion` (el periodo de gracia dura días; el retraso no cambia nada) |
 
 Cada POST interno (Cron y consumidor de Queue) se cancela con `AbortSignal.timeout` tras
 `INTERNAL_JOB_TIMEOUT_MS` (binding de texto en `cloudflare.config.ts`; 30000 por defecto). Un job fallido o cancelado
@@ -22,7 +34,9 @@ registra `scheduled.job.failed` y se reporta a Sentry con los tags `handler`, `j
 ## Queue `futrob-job-queue`
 
 El consumidor (`apps/web/src/bootstrap/register-workers.ts`) procesa mensajes
-`{ jobId, requestId }` de sincronización de proveedores:
+`{ jobId, requestId }` de sincronización de proveedores. `maxConcurrency: 1` limita el consumidor a
+un lote a la vez y `MAX_BATCH_CONCURRENCY` a 2 mensajes en curso dentro del lote; cada mensaje
+conserva su propio `ack()` o `retry()`:
 
 - **Respuesta del API con reintento programado** (`queued`, `retry_scheduled`, `running`):
   `retry({ delaySeconds })` con el retraso que ordena el API. No es un fallo.
@@ -120,7 +134,8 @@ el backlog de la DLQ a mano en el dashboard hasta configurarlos.
 de Vite de Cloudflare) con un API stub local y un DSN de Sentry apuntando al stub. Comprueba que dos jobs cuyo
 runner responde 500 de forma persistente se reintentan tres veces, registran
 `queue.message.failed` y un evento de Sentry con su `job_id` en cada entrega, y terminan en
-`futrob-job-dlq`. Antes arranca el mismo artefacto sin DSN: con Sentry activo, su envoltorio de `fetch`
+`futrob-job-dlq`. También simula tres minutos fijos (`time=` en `/cdn-cgi/local/scheduled`), sin
+depender del reloj, y comprueba qué jobs ejecuta cada uno. Antes arranca el mismo artefacto sin DSN: con Sentry activo, su envoltorio de `fetch`
 oculta un `Illegal invocation` que sí rompería un Worker sin DSN.
 
 La alerta y el redrive solo se pueden probar contra Cloudflare, en staging. Un `jobId` inexistente
@@ -183,10 +198,10 @@ que no se pudo medir (credenciales, cola o métrica), no que haya backlog.
    ninguna llamada a `run-next` entre la lectura del paso 6 y este paso. Con `status=succeeded`, confirmar (_Acknowledge_)
    solo la copia en `futrob-job-dlq-staging`, repetir la medición con el script y registrar
    `backlog_count=0` y `exit=0`.
-8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7 * * * *`
-   (`npm run deploy:staging -w @futrob/web` los vuelve a declarar) y comprobar que el siguiente
-   `* * * * *` ejecuta sus ocho jobs sin `scheduled.job.failed` contra el API de staging, y que
-   `7 * * * *` ejecuta `account_deletion`.
+8. **Reactivar y verificar los Cron** (paso aparte): restaurar `* * * * *` y `7,22,37,52 * * * *`
+   (`npm run deploy:staging -w @futrob/web` los vuelve a declarar) y comprobar que,
+   en 5 minutos, `* * * * *` ejecuta sus ocho jobs sin `scheduled.job.failed` contra el API de staging, y
+   que `7,22,37,52 * * * *` ejecuta `account_deletion`.
 9. **Verificar el aviso programado, después del merge.** Con los secretos de GitHub configurados y
    `required: "true"` para staging, lanzar `gh workflow run job-dlq-backlog.yml` y comprobar que mide
    ambas colas. Confirmar luego que aparece una ejecución con evento `schedule`

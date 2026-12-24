@@ -20,8 +20,10 @@ import { runExternalClubCrestChecks } from "@/workers/teams-external-club-crests
  * stay in sync.
  */
 export const EVERY_MINUTE_CRON = "* * * * *";
-/** Hourly: an account deletion grace period lasts days, so minutes of delay change nothing. */
-export const ACCOUNT_DELETION_CRON = "7 * * * *";
+/** Every 15 minutes, off `:00`: a deletion grace period lasts days, so the delay changes nothing. */
+export const ACCOUNT_DELETION_CRON = "7,22,37,52 * * * *";
+
+const MS_PER_MINUTE = 60_000;
 
 export type ScheduledJobDeps = InternalJobDeps & {
   readonly publish?: (message: GameDataSyncQueueMessage) => Promise<void>;
@@ -33,18 +35,53 @@ export interface ScheduledJob {
   run(deps: ScheduledJobDeps): Promise<void>;
 }
 
-const JOBS_BY_CRON = new Map<string, readonly ScheduledJob[]>([
+/** Runs in the minutes where `minute % everyMinutes === offset`; omitted, every time. */
+interface JobCadence {
+  readonly everyMinutes: number;
+  readonly offset: number;
+}
+
+interface CronJob extends ScheduledJob {
+  readonly cadence?: JobCadence;
+}
+
+/**
+ * The account allows 5 Cron triggers for production and staging together, so the operational jobs
+ * share the every-minute one and spread themselves over the minutes of its `scheduledTime`. The
+ * periods divide 60, which keeps every offset on the same minutes of each hour.
+ */
+const JOBS_BY_CRON = new Map<string, readonly CronJob[]>([
   [
     EVERY_MINUTE_CRON,
     [
-      { name: "schedule_change_expiry", run: recoverScheduleChangeExpiry },
-      { name: "confirmation_expiry", run: recoverConfirmationExpiry },
-      { name: "candidate_recalculation", run: recoverCandidateRecalculation },
-      { name: "upcoming_match_reminders", run: remindUpcomingMatches },
       { name: "email_dispatch", run: dispatchDueEmails },
-      { name: "external_club_crests", run: runExternalClubCrestChecks },
-      { name: "enqueue_due_provider_syncs", run: enqueueDueProviderSyncs },
+      { name: "upcoming_match_reminders", run: remindUpcomingMatches },
       { name: "recover_next_provider_sync_job", run: recoverNextProviderSyncJob },
+      {
+        name: "candidate_recalculation",
+        run: recoverCandidateRecalculation,
+        cadence: { everyMinutes: 2, offset: 1 },
+      },
+      {
+        name: "enqueue_due_provider_syncs",
+        run: enqueueDueProviderSyncs,
+        cadence: { everyMinutes: 3, offset: 1 },
+      },
+      {
+        name: "schedule_change_expiry",
+        run: recoverScheduleChangeExpiry,
+        cadence: { everyMinutes: 5, offset: 2 },
+      },
+      {
+        name: "confirmation_expiry",
+        run: recoverConfirmationExpiry,
+        cadence: { everyMinutes: 5, offset: 3 },
+      },
+      {
+        name: "external_club_crests",
+        run: runExternalClubCrestChecks,
+        cadence: { everyMinutes: 5, offset: 4 },
+      },
     ],
   ],
   [ACCOUNT_DELETION_CRON, [{ name: "account_deletion", run: runDueAccountDeletions }]],
@@ -52,8 +89,15 @@ const JOBS_BY_CRON = new Map<string, readonly ScheduledJob[]>([
 
 export const SCHEDULED_CRONS: readonly string[] = [...JOBS_BY_CRON.keys()];
 
-export function scheduledJobsFor(cron: string): readonly ScheduledJob[] {
-  return JOBS_BY_CRON.get(cron) ?? [];
+/** Jobs due when `cron` fires at `scheduledTime` (epoch ms); `null` for an unclaimed trigger. */
+export function scheduledJobsFor(
+  cron: string,
+  scheduledTime: number,
+): readonly ScheduledJob[] | null {
+  const jobs = JOBS_BY_CRON.get(cron);
+  if (!jobs) return null;
+  const minute = Math.floor(scheduledTime / MS_PER_MINUTE);
+  return jobs.filter(({ cadence }) => !cadence || minute % cadence.everyMinutes === cadence.offset);
 }
 
 /** Unknown Cron expression: a trigger in cloudflare.config.ts that no job list claims. */
@@ -62,18 +106,20 @@ export class UnknownCronError extends Error {
 }
 
 /**
- * Starts the jobs of the trigger that fired, `controller.cron`. Each job settles on its own and
+ * Starts the jobs of the trigger that fired, `controller.cron`, that are due in the minute it was
+ * scheduled for, `controller.scheduledTime` (a late delivery keeps its minute). Each job settles on its own and
  * its failure is logged and reported with its `job` tag; the returned promises never reject, so
  * they can go straight to `ExecutionContext.waitUntil`.
  */
 export function dispatchScheduledJobs(input: {
   readonly cron: string;
+  readonly scheduledTime: number;
   readonly deps: ScheduledJobDeps;
   readonly logger: Pick<AppLogger, "error">;
   readonly report: WorkerErrorReporter;
 }): readonly Promise<void>[] {
-  const jobs = scheduledJobsFor(input.cron);
-  if (jobs.length === 0) {
+  const jobs = scheduledJobsFor(input.cron, input.scheduledTime);
+  if (!jobs) {
     input.logger.error("scheduled.cron.unknown", { cron: input.cron });
     input.report(new UnknownCronError(`No scheduled jobs for cron "${input.cron}"`), {
       handler: "scheduled",

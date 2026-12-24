@@ -171,6 +171,12 @@ Default port is `8787`. The app boots without a database. Without
 | `EA_CLUBS_BASE_URL`                   | no                 | `https://proclubs.ea.com/api/fc`              | EA Clubs egress base                                                                                              |
 | `DB_POOL_MAX`                         | no                 | `15`                                          | Product Postgres pool size (1..100)                                                                               |
 | `DB_STATEMENT_TIMEOUT_MS`             | no                 | `10000`                                       | Longest one product statement may run, lock waits included (1000..60000)                                          |
+| `HTTP_KEEP_ALIVE_TIMEOUT_MS`          | no                 | Node's own                                    | Opt-in idle keep-alive (1..299000); `65000` is the value to measure in Railway staging first                      |
+| `HTTP_HEADERS_TIMEOUT_MS`             | no                 | keep-alive + 1000 if set, else Node's own     | Opt-in header timeout (1..300000), such as `66000`; at least 1000 above keep-alive                                |
+| `RAW_ARCHIVE_R2_ENDPOINT`             | for the archive    | unset                                         | R2 S3 origin, `https://<account-id>.r2.cloudflarestorage.com`                                                     |
+| `RAW_ARCHIVE_R2_BUCKET`               | for the archive    | unset                                         | Private bucket for raw EA payloads older than 30 days (ADR-0007)                                                  |
+| `RAW_ARCHIVE_R2_ACCESS_KEY_ID`        | for the archive    | unset                                         | R2 API token with object read and write on that bucket only                                                       |
+| `RAW_ARCHIVE_R2_SECRET_ACCESS_KEY`    | for the archive    | unset                                         | Secret of that token; without all four nothing is archived or purged                                              |
 | `SERVER_TIMING_ENABLED`               | no                 | off (on in development)                       | `true` adds `Server-Timing` to responses; staging only                                                            |
 | `SENTRY_TRACES_SAMPLE_RATE`           | no                 | `0.1`                                         | Share of requests traced (0..1); an invalid value keeps the default                                               |
 | `CORS_ORIGINS`                        | no                 | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated browser origins allowed to call the API                                                           |
@@ -304,7 +310,7 @@ empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-cl
   unset locally.
 - Install command: `npm ci` from the repository root (`tsx` is in `dependencies` so `NODE_ENV=production` builds keep it available).
 - Start command: `npm run start -w @futrob/api`. Railway injects `PORT`; the app reads it.
-- Graceful shutdown draining: set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=25` on the Railway `api` service (Railway defaults to `0`). On `SIGTERM`, `src/main.ts` stops timers, closes the HTTP server (up to 10s), drains tracked background tasks such as signed-out deletion emails (up to 10s), stops the rate-limit purge, closes Postgres pools (`pool.end()`, bounded in practice by `DB_STATEMENT_TIMEOUT_MS`), and flushes Sentry (up to 2s).
+- Graceful shutdown draining: set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=25` on the Railway `api` service (Railway defaults to `0`). On `SIGTERM`, `src/main.ts` stops timers, closes the HTTP server (up to 10s), drains tracked background tasks such as signed-out deletion emails (up to 10s), waits up to 2s for the provider-cache purge and raw archive, stops the rate-limit purge, closes Postgres pools (`pool.end()`, bounded in practice by `DB_STATEMENT_TIMEOUT_MS`), and flushes Sentry (up to 2s).
 - Health check path: `/v1/meta/health`.
 - EA egress relies on browser-like headers (`EA_CLUBS_REQUEST_HEADERS`) so Node
   requests are not blocked by EA's edge.

@@ -1,16 +1,17 @@
 import type {
+  ExternalReference,
   ProviderMatch,
   ProviderMatchRepository,
   GameDataProviderKey,
-  RawObservationRepository,
-  RawProviderObservation,
 } from "@futrob/game-data";
+import { externalReferenceKey } from "@futrob/game-data";
 import { gameDataProviderKeyQuerySchema } from "@futrob/api-contracts";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { parseJsonColumn, type PgJsonInput } from "@/adapters/persistence/parse-json-column.ts";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
+import { inBatches, uniqueInKeyOrder } from "@/adapters/persistence/write-batches.ts";
 
 const providerPlayerSchema = z.object({
   externalPlayerId: z.string(),
@@ -57,50 +58,36 @@ const providerMatchMetadataSchema = z.object({
   completeness: z.enum(["complete", "partial", "unknown"]),
 });
 
-export class PostgresRawObservationRepository implements RawObservationRepository {
-  constructor(private readonly pool: Pool) {}
-
-  async append(observation: RawProviderObservation): Promise<void> {
-    await getPgExecutor(this.pool).query(
-      `INSERT INTO raw_provider_observations (
-         id, provider_key, resource_type, external_resource_id, endpoint_key,
-         payload_hash, storage_ref, payload_json, observed_at, http_status, schema_version
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11)
-       ON CONFLICT (provider_key, resource_type, external_resource_id, payload_hash)
-       DO NOTHING`,
-      [
-        observation.id,
-        observation.providerKey,
-        observation.resourceType,
-        observation.externalResourceId,
-        observation.endpointKey,
-        observation.payloadHash,
-        observation.storageRef,
-        JSON.stringify(observation.payload),
-        observation.observedAt.toISOString(),
-        observation.httpStatus,
-        observation.schemaVersion,
-      ],
-    );
-  }
-}
-
 export class PostgresProviderMatchRepository implements ProviderMatchRepository {
   constructor(private readonly pool: Pool) {}
 
   async upsertMany(matches: readonly ProviderMatch[]): Promise<void> {
-    for (const match of matches) {
+    const unique = uniqueInKeyOrder(
+      matches,
+      (match) => externalReferenceKey(providerReference(match)),
+      "last",
+    );
+    for (const batch of inBatches(unique)) {
       await getPgExecutor(this.pool).query(
         `INSERT INTO provider_matches (
            id, provider_key, external_match_id, game_edition, platform, mode, occurred_at,
            home_external_club_id, home_name, home_goals,
            away_external_club_id, away_name, away_goals,
            players, metadata
-         ) VALUES (
-           $1, $2, $3, $4, $5, $6, $7,
-           $8, $9, $10,
-           $11, $12, $13,
-           $14::jsonb, $15::jsonb
+         )
+         SELECT id, provider_key, external_match_id, game_edition, platform, mode, occurred_at,
+                home_external_club_id, home_name, home_goals,
+                away_external_club_id, away_name, away_goals,
+                players::jsonb, metadata::jsonb
+         FROM UNNEST(
+           $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
+           $7::timestamptz[], $8::text[], $9::text[], $10::int[], $11::text[], $12::text[],
+           $13::int[], $14::text[], $15::text[]
+         ) AS input(
+           id, provider_key, external_match_id, game_edition, platform, mode, occurred_at,
+           home_external_club_id, home_name, home_goals,
+           away_external_club_id, away_name, away_goals,
+           players, metadata
          )
          ON CONFLICT (provider_key, external_match_id) DO UPDATE SET
            id = EXCLUDED.id,
@@ -117,21 +104,21 @@ export class PostgresProviderMatchRepository implements ProviderMatchRepository 
            players = EXCLUDED.players,
            metadata = EXCLUDED.metadata`,
         [
-          match.id,
-          match.provider.key,
-          match.provider.externalMatchId,
-          match.game.edition,
-          match.game.platform,
-          match.game.mode,
-          match.occurredAt.toISOString(),
-          match.home.externalClubId,
-          match.home.name,
-          match.home.goals,
-          match.away.externalClubId,
-          match.away.name,
-          match.away.goals,
-          JSON.stringify(match.players),
-          JSON.stringify(match.metadata),
+          batch.map((match) => match.id),
+          batch.map((match) => match.provider.key),
+          batch.map((match) => match.provider.externalMatchId),
+          batch.map((match) => match.game.edition),
+          batch.map((match) => match.game.platform),
+          batch.map((match) => match.game.mode),
+          batch.map((match) => match.occurredAt.toISOString()),
+          batch.map((match) => match.home.externalClubId),
+          batch.map((match) => match.home.name),
+          batch.map((match) => match.home.goals),
+          batch.map((match) => match.away.externalClubId),
+          batch.map((match) => match.away.name),
+          batch.map((match) => match.away.goals),
+          batch.map((match) => JSON.stringify(match.players)),
+          batch.map((match) => JSON.stringify(match.metadata)),
         ],
       );
     }
@@ -185,6 +172,10 @@ export class PostgresProviderMatchRepository implements ProviderMatchRepository 
     );
     return result.rows.map((row) => rehydrateMatch(providerMatchRowSchema.parse(row)));
   }
+}
+
+function providerReference(match: ProviderMatch): ExternalReference {
+  return { providerKey: match.provider.key, externalId: match.provider.externalMatchId };
 }
 
 function rehydrateMatch(row: z.infer<typeof providerMatchRowSchema>): ProviderMatch {

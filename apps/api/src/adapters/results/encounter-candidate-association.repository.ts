@@ -16,6 +16,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { pgTextSchema, pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import { getPgExecutor, runInPgAtomicScope } from "@/adapters/persistence/pg-transaction.ts";
+import { inBatches, uniqueByKey } from "@/adapters/persistence/write-batches.ts";
 
 function encounterSetKey(organizationId: OrganizationId, encounterId: EncounterId): string {
   return `${organizationId}:${encounterId}`;
@@ -184,25 +185,33 @@ export class PostgresEncounterCandidateAssociationRepository implements Encounte
 
         // Upsert rather than delete-and-insert, so a concurrent `writeIfEligible` that
         // holds a share lock on a row waits for the new values instead of losing the row.
-        for (const row of rows) {
+        for (const batch of inBatches(uniqueByKey(rows, (row) => row.id, "last"))) {
           await db.query(
             `INSERT INTO encounter_candidates (
                id, organization_id, encounter_id, provider_key, external_match_id, eligible,
                associated_at, last_evaluated_at
-             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             )
+             SELECT id, $1, $2, provider_key, external_match_id, eligible,
+                    associated_at, last_evaluated_at
+             FROM UNNEST(
+               $3::text[], $4::text[], $5::text[], $6::boolean[], $7::timestamptz[],
+               $8::timestamptz[]
+             ) AS input(
+               id, provider_key, external_match_id, eligible, associated_at, last_evaluated_at
+             )
              ON CONFLICT (id) DO UPDATE SET
                eligible = EXCLUDED.eligible,
                associated_at = EXCLUDED.associated_at,
                last_evaluated_at = EXCLUDED.last_evaluated_at`,
             [
-              row.id,
               organizationId,
               encounterId,
-              row.providerMatchRef.providerKey,
-              row.providerMatchRef.externalId,
-              row.eligible,
-              row.associatedAt.toISOString(),
-              row.lastEvaluatedAt.toISOString(),
+              batch.map((row) => row.id),
+              batch.map((row) => row.providerMatchRef.providerKey),
+              batch.map((row) => row.providerMatchRef.externalId),
+              batch.map((row) => row.eligible),
+              batch.map((row) => row.associatedAt.toISOString()),
+              batch.map((row) => row.lastEvaluatedAt.toISOString()),
             ],
           );
         }

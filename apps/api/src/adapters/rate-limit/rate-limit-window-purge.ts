@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { schedulePeriodicTask, type PeriodicTask } from "@/utils/periodic-task.ts";
 import { longestRateLimitWindowMs, type RateLimitPolicies } from "./rate-limit-policies.ts";
 import type { WithPostgres } from "./postgres-rate-limiter.ts";
 
@@ -88,15 +89,7 @@ export class PostgresRateLimitWindowPurge {
   }
 }
 
-/** A running purge timer; `stop` waits for a run in progress. */
-export interface RateLimitPurgeSchedule {
-  stop(): Promise<void>;
-}
-
-/**
- * Runs the purge every `intervalMs` until stopped. A run still in progress skips the next
- * tick instead of overlapping it. The timer does not keep the process alive.
- */
+/** Runs the purge every `intervalMs` until stopped; see `schedulePeriodicTask`. */
 export function scheduleRateLimitWindowPurge(
   input: Readonly<{
     purge: Pick<PostgresRateLimitWindowPurge, "run">;
@@ -104,23 +97,12 @@ export function scheduleRateLimitWindowPurge(
     onError: (error: Error) => void;
     intervalMs?: number;
   }>,
-): RateLimitPurgeSchedule {
-  let running: Promise<void> | null = null;
-  const tick = () => {
-    if (running) return;
-    running = input.purge
-      .run(input.nowMs())
-      .then(() => undefined, input.onError)
-      .finally(() => {
-        running = null;
-      });
-  };
-  const timer = setInterval(tick, input.intervalMs ?? RATE_LIMIT_PURGE_INTERVAL_MS);
-  timer.unref();
-  return {
-    async stop() {
-      clearInterval(timer);
-      await running;
+): PeriodicTask {
+  return schedulePeriodicTask({
+    intervalMs: input.intervalMs ?? RATE_LIMIT_PURGE_INTERVAL_MS,
+    onError: input.onError,
+    async run() {
+      await input.purge.run(input.nowMs());
     },
-  };
+  });
 }

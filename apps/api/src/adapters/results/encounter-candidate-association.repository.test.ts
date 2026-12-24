@@ -298,6 +298,48 @@ describe.skipIf(!databaseUrl)("postgres encounter candidate associations", () =>
     );
   });
 
+  it("replaces a set larger than one batch, keeping the last of a repeated id", async () => {
+    const repository = new PostgresEncounterCandidateAssociationRepository(pool);
+    const encounterId = asEncounterId(`enc-${randomUUID()}`);
+    const rows = Array.from({ length: 205 }, (_, index) =>
+      candidate(orgA, encounterId, `m-${String(index).padStart(3, "0")}`),
+    );
+    const repeated = candidate(orgA, encounterId, "m-000", false);
+
+    await expect(
+      repository.replaceForEncounter(orgA, encounterId, [...rows, repeated], 0),
+    ).resolves.toMatchObject({ status: "replaced", generation: 1 });
+
+    const stored = await repository.listByEncounter(orgA, encounterId);
+    expect(stored).toEqual([repeated, ...rows.slice(1)]);
+  });
+
+  it("rolls back every batch and the generation when a later batch fails", async () => {
+    const repository = new PostgresEncounterCandidateAssociationRepository(pool);
+    const encounterId = asEncounterId(`enc-${randomUUID()}`);
+    const kept = candidate(orgA, encounterId, "kept");
+    await repository.replaceForEncounter(orgA, encounterId, [kept], 0);
+    const rows = Array.from({ length: 150 }, (_, index) =>
+      candidate(orgA, encounterId, `n-${index}`),
+    );
+    // A second id for a stored match breaks the unique key of the set, in the second batch.
+    const conflicting = { ...candidate(orgA, encounterId, "n-0"), id: `other-${randomUUID()}` };
+
+    await expect(
+      repository.replaceForEncounter(orgA, encounterId, [...rows, conflicting], 1),
+    ).rejects.toMatchObject({ code: "23505" });
+
+    await expect(repository.loadForEncounter(orgA, encounterId)).resolves.toEqual({
+      associations: [kept],
+      generation: 1,
+    });
+    await expect(repository.replaceForEncounter(orgA, encounterId, rows, 0)).resolves.toEqual({
+      status: "conflict",
+      generation: 1,
+    });
+    await expect(repository.listByEncounter(orgA, encounterId)).resolves.toEqual([kept]);
+  });
+
   it("makes a concurrent replace wait for an eligible write in flight", async () => {
     const repository = new PostgresEncounterCandidateAssociationRepository(pool);
     const transaction = new PostgresTransactionPort(pool);
