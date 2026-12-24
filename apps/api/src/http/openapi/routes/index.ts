@@ -10,6 +10,7 @@ import * as identity from "@/http/openapi/routes/identity.ts";
 import * as meta from "@/http/openapi/routes/meta.ts";
 import * as notifications from "@/http/openapi/routes/notifications.ts";
 import * as organizations from "@/http/openapi/routes/organizations.ts";
+import * as playerInsights from "@/http/openapi/routes/player-insights.ts";
 import * as players from "@/http/openapi/routes/players.ts";
 import * as publicPortal from "@/http/openapi/routes/public-portal.ts";
 import * as rateLimits from "@/http/openapi/routes/rate-limits.ts";
@@ -30,6 +31,7 @@ export * from "@/http/openapi/routes/identity.ts";
 export * from "@/http/openapi/routes/meta.ts";
 export * from "@/http/openapi/routes/notifications.ts";
 export * from "@/http/openapi/routes/organizations.ts";
+export * from "@/http/openapi/routes/player-insights.ts";
 export * from "@/http/openapi/routes/players.ts";
 export * from "@/http/openapi/routes/public-portal.ts";
 export * from "@/http/openapi/routes/rate-limits.ts";
@@ -44,6 +46,7 @@ export const openApiRoutes = [
   ...Object.values(meta),
   ...Object.values(gameData),
   ...Object.values(players),
+  ...Object.values(playerInsights),
   ...Object.values(identity),
   ...Object.values(organizations),
   ...Object.values(competitions),

@@ -38,6 +38,12 @@ export const DEFAULT_RATE_LIMIT_POLICIES = {
     actorMaxAttempts: 30,
     ipMaxAttempts: 30,
   },
+  // Switching teammates or periods re-reads the shared club window, rarely EA itself.
+  [RATE_LIMIT_POLICY.playerInsights]: {
+    windowSeconds: 60,
+    actorMaxAttempts: 30,
+    ipMaxAttempts: 60,
+  },
   [RATE_LIMIT_POLICY.playerSearch]: {
     windowSeconds: 60,
     actorMaxAttempts: 30,
@@ -92,6 +98,7 @@ const POLICY_ENV_PREFIX = {
   [RATE_LIMIT_POLICY.invitationAccept]: "RATE_LIMIT_INVITATION_ACCEPT",
   [RATE_LIMIT_POLICY.invitationPreview]: "RATE_LIMIT_INVITATION_PREVIEW",
   [RATE_LIMIT_POLICY.invitationPublicPreview]: "RATE_LIMIT_INVITATION_PUBLIC_PREVIEW",
+  [RATE_LIMIT_POLICY.playerInsights]: "RATE_LIMIT_PLAYER_INSIGHTS",
   [RATE_LIMIT_POLICY.playerSearch]: "RATE_LIMIT_PLAYER_SEARCH",
   [RATE_LIMIT_POLICY.publicAccountDeletion]: "RATE_LIMIT_PUBLIC_ACCOUNT_DELETION",
   [RATE_LIMIT_POLICY.publicClubSearch]: "RATE_LIMIT_PUBLIC_CLUB_SEARCH",
@@ -133,6 +140,7 @@ export function parseRateLimitPolicies(
     [RATE_LIMIT_POLICY.invitationPublicPreview]: policyFromEnv(
       RATE_LIMIT_POLICY.invitationPublicPreview,
     ),
+    [RATE_LIMIT_POLICY.playerInsights]: policyFromEnv(RATE_LIMIT_POLICY.playerInsights),
     [RATE_LIMIT_POLICY.playerSearch]: policyFromEnv(RATE_LIMIT_POLICY.playerSearch),
     [RATE_LIMIT_POLICY.publicAccountDeletion]: policyFromEnv(
       RATE_LIMIT_POLICY.publicAccountDeletion,

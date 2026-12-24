@@ -28,6 +28,16 @@ import {
   type GetMyRecentMatchResponse,
   type GetMyRecentMatchesQueryInput,
   type GetMyRecentMatchesResponse,
+  getMyPlayerCardResponseSchema,
+  getMyPlayerInsightsQuerySchema,
+  getMyPlayerInsightsResponseSchema,
+  getMyTeammateComparisonParamsSchema,
+  getMyTeammateComparisonResponseSchema,
+  type GetMyPlayerCardResponse,
+  type GetMyPlayerInsightsQueryInput,
+  type GetMyPlayerInsightsResponse,
+  type GetMyTeammateComparisonParams,
+  type GetMyTeammateComparisonResponse,
   type GetMyGameProfileQuery,
   type GetMyGameProfileQueryInput,
   type GetMyGameProfileResponse,
@@ -38,6 +48,9 @@ import type { HttpClient, RequestOptions } from "../http.ts";
 import { apiPath } from "../internal/path.ts";
 
 export type GetMyRecentMatchInput = GetMyRecentMatchPath & GetMyRecentMatchQueryInput;
+
+export type GetMyTeammateComparisonInput = GetMyTeammateComparisonParams &
+  GetMyPlayerInsightsQueryInput;
 
 export function createStatisticsResource(http: HttpClient) {
   return {
@@ -139,6 +152,43 @@ export function createStatisticsResource(http: HttpClient) {
         parse: (data) => getMyGameProfileResponseSchema.parse(data),
       });
     },
+    /** Player Plus. Answers 402 `analytics.player_insights_not_in_plan` without access. */
+    async getMyPlayerInsights(
+      query: GetMyPlayerInsightsQueryInput,
+      options: RequestOptions = {},
+    ): Promise<GetMyPlayerInsightsResponse> {
+      return http.request({
+        path: `/players/me/insights?${playerInsightsSearch(query)}`,
+        method: "GET",
+        options,
+        parse: (data) => getMyPlayerInsightsResponseSchema.parse(data),
+      });
+    },
+    /** Player Plus. `teammateId` comes from `chemistry.teammates` of `getMyPlayerInsights`. */
+    async getMyTeammateComparison(
+      input: GetMyTeammateComparisonInput,
+      options: RequestOptions = {},
+    ): Promise<GetMyTeammateComparisonResponse> {
+      const { teammateId } = getMyTeammateComparisonParamsSchema.parse(input);
+      return http.request({
+        path: `${apiPath("players", "me", "insights", "teammates", teammateId)}?${playerInsightsSearch(input)}`,
+        method: "GET",
+        options,
+        parse: (data) => getMyTeammateComparisonResponseSchema.parse(data),
+      });
+    },
+    /** Player Plus. Data for the shareable card; it carries no private fields. */
+    async getMyPlayerCard(
+      query: GetMyPlayerInsightsQueryInput,
+      options: RequestOptions = {},
+    ): Promise<GetMyPlayerCardResponse> {
+      return http.request({
+        path: `/players/me/insights/card?${playerInsightsSearch(query)}`,
+        method: "GET",
+        options,
+        parse: (data) => getMyPlayerCardResponseSchema.parse(data),
+      });
+    },
     async getMyRecentMatch(
       input: GetMyRecentMatchInput,
       options: RequestOptions = {},
@@ -235,6 +285,12 @@ function appendPersonalStatisticsFilters(
     const value = filters[key];
     if (value) search.set(key, value);
   }
+}
+
+function playerInsightsSearch(query: GetMyPlayerInsightsQueryInput): string {
+  const search = new URLSearchParams();
+  appendGameProfileFilters(search, getMyPlayerInsightsQuerySchema.parse(query));
+  return search.toString();
 }
 
 function appendGameProfileFilters(search: URLSearchParams, filters: GetMyGameProfileQuery): void {

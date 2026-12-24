@@ -84,6 +84,24 @@ describe("ea-clubs schemas and mappers", () => {
     expect(parsed[0]?.matchId).toBe("336118610940060");
   });
 
+  it.each([
+    ["both absent", {}, {}, [true, true]],
+    ["one side absent", { goals: "0" }, {}, [undefined, true]],
+    ["null and empty", { goals: null, score: "" }, { goals: "0" }, [true, undefined]],
+    ["an explicit 0-0", { goals: "0" }, { score: "0" }, [undefined, undefined]],
+  ])("keeps a missing score apart from a zero: %s", (_, home, away, missing) => {
+    const [parsed] = eaClubMatchesResponseSchema.parse([
+      { matchId: "1", timestamp: 1, clubs: { "10754": home, "2": away } },
+    ]);
+    const match = mapClubMatchToProviderMatch(parsed!, {
+      ...context,
+      matchType: "leagueMatch",
+      focalExternalClubId: "10754",
+    });
+    expect([match?.home.goalsMissing, match?.away.goalsMissing]).toEqual(missing);
+    expect([match?.home.goals, match?.away.goals]).toEqual([0, 0]);
+  });
+
   it("maps full player stats and preserves zero versus absent fields", () => {
     const parsed = eaClubMatchesResponseSchema.parse(clubMatchesFixture);
     const match = mapClubMatchToProviderMatch(parsed[0]!, {

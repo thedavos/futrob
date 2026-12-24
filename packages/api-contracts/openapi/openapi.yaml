@@ -8802,6 +8802,199 @@ paths:
       tags:
         - players
       summary: Read the authenticated player's provider game profile
+  /players/me/insights:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+          required: true
+          name: externalClubId
+          in: query
+        - schema:
+            type: string
+            format: date-time
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            format: date-time
+          required: false
+          name: to
+          in: query
+      responses:
+        "200":
+          description: Report, findings, teammate chemistry, streaks and consistency, or a
+            missing-club/account state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetMyPlayerInsightsResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a154
+          $ref: "#/components/responses/ApiError"
+        "401": *a154
+        "402":
+          description: Player Plus is not active for the actor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "403":
+          description: The club is not associated with the actor's player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502": *a154
+        "503": *a154
+      operationId: getMyPlayerInsights
+      tags:
+        - players
+      summary: Read the Player Plus analysis of the recent provider window for one club
+  /players/me/insights/card:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+          required: true
+          name: externalClubId
+          in: query
+        - schema:
+            type: string
+            format: date-time
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            format: date-time
+          required: false
+          name: to
+          in: query
+      responses:
+        "200":
+          description: Card data with the Futrob rating formula, or a missing-club/account
+            state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetMyPlayerCardResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a155
+          $ref: "#/components/responses/ApiError"
+        "401": *a155
+        "402":
+          description: Player Plus is not active for the actor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "403":
+          description: The club is not associated with the actor's player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502": *a155
+        "503": *a155
+      operationId: getMyPlayerCard
+      tags:
+        - players
+      summary: Read the data of the shareable player card, without private fields
+  /players/me/insights/teammates/{teammateId}:
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+            minLength: 1
+          required: true
+          name: teammateId
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+          required: true
+          name: externalClubId
+          in: query
+        - schema:
+            type: string
+            format: date-time
+          required: false
+          name: from
+          in: query
+        - schema:
+            type: string
+            format: date-time
+          required: false
+          name: to
+          in: query
+      responses:
+        "200":
+          description: Shared-match comparison, teammate_not_found without shared matches,
+            or a missing-club/account state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetMyTeammateComparisonResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a156
+          $ref: "#/components/responses/ApiError"
+        "401": *a156
+        "402":
+          description: Player Plus is not active for the actor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "403":
+          description: The club is not associated with the actor's player profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "502": *a156
+        "503": *a156
+      operationId: getMyTeammateComparison
+      tags:
+        - players
+      summary: Compare the authenticated player with a teammate over the matches they
+        shared
   /players/me/matches:
     get:
       parameters:
@@ -8863,10 +9056,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a154
+        "400": &a157
           $ref: "#/components/responses/ApiError"
-        "401": *a154
-        "403": *a154
+        "401": *a157
+        "403": *a157
       operationId: getMyMatches
       tags:
         - players
@@ -8925,12 +9118,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a155
+        "400": &a158
           $ref: "#/components/responses/ApiError"
-        "401": *a155
-        "403": *a155
-        "409": *a155
-        "503": *a155
+        "401": *a158
+        "403": *a158
+        "409": *a158
+        "503": *a158
       operationId: managePlayerPayment
       tags:
         - billing
@@ -8954,10 +9147,10 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a156
+        "400": &a159
           $ref: "#/components/responses/ApiError"
-        "401": *a156
-        "403": *a156
+        "401": *a159
+        "403": *a159
       operationId: setPlayerOptIn
       tags:
         - billing
@@ -8992,11 +9185,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a157
+        "400": &a160
           $ref: "#/components/responses/ApiError"
-        "401": *a157
-        "403": *a157
-        "502": *a157
+        "401": *a160
+        "403": *a160
+        "502": *a160
       operationId: getMyRecentMatches
       tags:
         - players
@@ -9038,12 +9231,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a158
+        "400": &a161
           $ref: "#/components/responses/ApiError"
-        "401": *a158
-        "403": *a158
-        "502": *a158
-        "503": *a158
+        "401": *a161
+        "403": *a161
+        "502": *a161
+        "503": *a161
       operationId: getMyRecentMatch
       tags:
         - players
@@ -9221,9 +9414,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a159
+        "401": &a162
           $ref: "#/components/responses/ApiError"
-        "403": *a159
+        "403": *a162
       operationId: getMyStatistics
       tags:
         - players
@@ -9260,9 +9453,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a160
+        "400": &a163
           $ref: "#/components/responses/ApiError"
-        "401": *a160
+        "401": *a163
         "429":
           $ref: "#/components/responses/RateLimited"
         "503":
@@ -9315,9 +9508,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a161
+        "400": &a164
           $ref: "#/components/responses/ApiError"
-        "401": *a161
+        "401": *a164
         "404":
           description: The verification token is invalid/expired
             (`identity.account_deletion_token_invalid`) or the account was
@@ -9716,12 +9909,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a162
+        "400": &a165
           $ref: "#/components/responses/ApiError"
-        "404": *a162
+        "404": *a165
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a162
+        "503": *a165
       operationId: getPublicChampionGraphic
       tags:
         - public-portal
@@ -9825,9 +10018,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a163
+        "400": &a166
           $ref: "#/components/responses/ApiError"
-        "404": *a163
+        "404": *a166
       operationId: getPublicFixture
       tags:
         - public-portal
@@ -9893,12 +10086,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a164
+        "400": &a167
           $ref: "#/components/responses/ApiError"
-        "404": *a164
+        "404": *a167
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a164
+        "503": *a167
       operationId: getPublicFixtureGraphic
       tags:
         - public-portal
@@ -10094,12 +10287,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a165
+        "400": &a168
           $ref: "#/components/responses/ApiError"
-        "404": *a165
+        "404": *a168
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a165
+        "503": *a168
       operationId: getPublicResultGraphic
       tags:
         - public-portal
@@ -10274,12 +10467,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a166
+        "400": &a169
           $ref: "#/components/responses/ApiError"
-        "404": *a166
+        "404": *a169
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a166
+        "503": *a169
       operationId: getPublicStandingsGraphic
       tags:
         - public-portal
@@ -10504,12 +10697,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a167
+        "400": &a170
           $ref: "#/components/responses/ApiError"
-        "401": *a167
-        "403": *a167
-        "404": *a167
-        "409": *a167
+        "401": *a170
+        "403": *a170
+        "404": *a170
+        "409": *a170
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -10543,11 +10736,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a168
+        "400": &a171
           $ref: "#/components/responses/ApiError"
-        "401": *a168
-        "404": *a168
-        "409": *a168
+        "401": *a171
+        "404": *a171
+        "409": *a171
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -11376,6 +11569,7 @@ components:
             - invitation-accept
             - invitation-preview
             - invitation-public-preview
+            - player-insights
             - player-search
             - public-account-deletion
             - public-club-search
@@ -23151,6 +23345,22 @@ components:
                       type: string
                       enum:
                         - partial
+                    reason:
+                      type: string
+                      enum:
+                        - provider_error
+                        - missing_lineup
+                    count:
+                      type: integer
+                      minimum: 0
+                    required:
+                      type: integer
+                      exclusiveMinimum: 0
+                    missing:
+                      type: integer
+                      minimum: 0
+                    periodCovered:
+                      type: boolean
                   required:
                     - status
                 - type: object
@@ -23162,6 +23372,14 @@ components:
                     count:
                       type: integer
                       minimum: 0
+                    required:
+                      type: integer
+                      exclusiveMinimum: 0
+                    missing:
+                      type: integer
+                      minimum: 0
+                    periodCovered:
+                      type: boolean
                   required:
                     - status
                     - count
@@ -23219,6 +23437,30 @@ components:
                         - goals
                         - assists
                         - accuracy
+                    delta:
+                      type: object
+                      properties:
+                        rating:
+                          type:
+                            - number
+                            - "null"
+                        goals:
+                          type:
+                            - number
+                            - "null"
+                        assists:
+                          type:
+                            - number
+                            - "null"
+                        accuracyPoints:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - rating
+                        - goals
+                        - assists
+                        - accuracyPoints
                     roles:
                       type: array
                       items:
@@ -23558,6 +23800,1420 @@ components:
             - away
       required:
         - encounter
+    GetMyPlayerCardResponse:
+      oneOf:
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - needs_club
+          required:
+            - status
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - needs_game_account
+          required:
+            - status
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ready
+            scope:
+              type: object
+              properties:
+                requestedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                observedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                coverage:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - complete
+                        - partial
+                    gaps:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - provider_error
+                          - missing_lineups
+                          - starts_after_period
+                    missingLineups:
+                      type: integer
+                      minimum: 0
+                    windowStartsAt:
+                      type:
+                        - string
+                        - "null"
+                      format: date-time
+                  required:
+                    - status
+                    - gaps
+                    - missingLineups
+                    - windowStartsAt
+              required:
+                - requestedPeriod
+                - observedPeriod
+                - coverage
+            card:
+              type: object
+              properties:
+                gamertag:
+                  type: string
+                  minLength: 1
+                club:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    crestUrl:
+                      type:
+                        - string
+                        - "null"
+                      format: uri
+                    initials:
+                      type: string
+                  required:
+                    - name
+                    - crestUrl
+                    - initials
+                  additionalProperties: false
+                position:
+                  type:
+                    - string
+                    - "null"
+                role:
+                  type: string
+                  enum:
+                    - attack
+                    - midfield
+                    - defense
+                    - goalkeeper
+                    - unknown
+                attributes:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      attribute:
+                        type: string
+                        enum:
+                          - attack
+                          - pass
+                          - defense
+                          - impact
+                          - discipline
+                      score:
+                        type:
+                          - number
+                          - "null"
+                        minimum: 0
+                        maximum: 100
+                    required:
+                      - attribute
+                      - score
+                futrobRating:
+                  oneOf:
+                    - type: object
+                      properties:
+                        status:
+                          type: string
+                          enum:
+                            - ready
+                        value:
+                          type: integer
+                          minimum: 0
+                          maximum: 99
+                        formula:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              enum:
+                                - futrob-rating-v1
+                            source:
+                              type: string
+                              enum:
+                                - futrob
+                            min:
+                              type: number
+                              enum:
+                                - 0
+                            max:
+                              type: number
+                              enum:
+                                - 99
+                            role:
+                              type: string
+                              enum:
+                                - attack
+                                - midfield
+                                - defense
+                                - goalkeeper
+                                - unknown
+                            weights:
+                              type: object
+                              properties:
+                                attack:
+                                  type: number
+                                pass:
+                                  type: number
+                                defense:
+                                  type: number
+                                impact:
+                                  type: number
+                                discipline:
+                                  type: number
+                              required:
+                                - attack
+                                - pass
+                                - defense
+                                - impact
+                                - discipline
+                          required:
+                            - id
+                            - source
+                            - min
+                            - max
+                            - role
+                            - weights
+                      required:
+                        - status
+                        - value
+                        - formula
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        status:
+                          type: string
+                          enum:
+                            - unavailable
+                        missingAttributes:
+                          type: array
+                          items:
+                            type: string
+                            enum:
+                              - attack
+                              - pass
+                              - defense
+                              - impact
+                              - discipline
+                        formula:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              enum:
+                                - futrob-rating-v1
+                            source:
+                              type: string
+                              enum:
+                                - futrob
+                            min:
+                              type: number
+                              enum:
+                                - 0
+                            max:
+                              type: number
+                              enum:
+                                - 99
+                            role:
+                              type: string
+                              enum:
+                                - attack
+                                - midfield
+                                - defense
+                                - goalkeeper
+                                - unknown
+                            weights:
+                              type: object
+                              properties:
+                                attack:
+                                  type: number
+                                pass:
+                                  type: number
+                                defense:
+                                  type: number
+                                impact:
+                                  type: number
+                                discipline:
+                                  type: number
+                              required:
+                                - attack
+                                - pass
+                                - defense
+                                - impact
+                                - discipline
+                          required:
+                            - id
+                            - source
+                            - min
+                            - max
+                            - role
+                            - weights
+                      required:
+                        - status
+                        - missingAttributes
+                        - formula
+                      additionalProperties: false
+                matches:
+                  type: integer
+                  minimum: 0
+                goals:
+                  type: object
+                  properties:
+                    total:
+                      type:
+                        - number
+                        - "null"
+                    perMatch:
+                      type:
+                        - number
+                        - "null"
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - total
+                    - perMatch
+                    - sampleCount
+                assists:
+                  type: object
+                  properties:
+                    total:
+                      type:
+                        - number
+                        - "null"
+                    perMatch:
+                      type:
+                        - number
+                        - "null"
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - total
+                    - perMatch
+                    - sampleCount
+                period:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+              required:
+                - gamertag
+                - club
+                - position
+                - role
+                - attributes
+                - futrobRating
+                - matches
+                - goals
+                - assists
+                - period
+              additionalProperties: false
+          required:
+            - status
+            - scope
+            - card
+    GetMyPlayerInsightsResponse:
+      oneOf:
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - needs_club
+          required:
+            - status
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - needs_game_account
+          required:
+            - status
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ready
+            scope:
+              type: object
+              properties:
+                requestedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                observedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                coverage:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - complete
+                        - partial
+                    gaps:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - provider_error
+                          - missing_lineups
+                          - starts_after_period
+                    missingLineups:
+                      type: integer
+                      minimum: 0
+                    windowStartsAt:
+                      type:
+                        - string
+                        - "null"
+                      format: date-time
+                  required:
+                    - status
+                    - gaps
+                    - missingLineups
+                    - windowStartsAt
+              required:
+                - requestedPeriod
+                - observedPeriod
+                - coverage
+            radar:
+              type: array
+              items:
+                type: object
+                properties:
+                  attribute:
+                    type: string
+                    enum:
+                      - attack
+                      - pass
+                      - defense
+                      - impact
+                      - discipline
+                  score:
+                    type:
+                      - number
+                      - "null"
+                    minimum: 0
+                    maximum: 100
+                required:
+                  - attribute
+                  - score
+            report:
+              type: object
+              properties:
+                matches:
+                  type: integer
+                  minimum: 0
+                record:
+                  type: object
+                  properties:
+                    wins:
+                      type: integer
+                      minimum: 0
+                    draws:
+                      type: integer
+                      minimum: 0
+                    losses:
+                      type: integer
+                      minimum: 0
+                    unknown:
+                      type: integer
+                      minimum: 0
+                    winRate:
+                      type:
+                        - number
+                        - "null"
+                  required:
+                    - wins
+                    - draws
+                    - losses
+                    - unknown
+                    - winRate
+                rating:
+                  type: object
+                  properties:
+                    value:
+                      type:
+                        - number
+                        - "null"
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - value
+                    - sampleCount
+                goals:
+                  type: object
+                  properties:
+                    total:
+                      type:
+                        - number
+                        - "null"
+                    perMatch:
+                      type:
+                        - number
+                        - "null"
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - total
+                    - perMatch
+                    - sampleCount
+                assists:
+                  type: object
+                  properties:
+                    total:
+                      type:
+                        - number
+                        - "null"
+                    perMatch:
+                      type:
+                        - number
+                        - "null"
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - total
+                    - perMatch
+                    - sampleCount
+                mvps:
+                  type: object
+                  properties:
+                    total:
+                      type:
+                        - number
+                        - "null"
+                    perMatch:
+                      type:
+                        - number
+                        - "null"
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                  required:
+                    - total
+                    - perMatch
+                    - sampleCount
+                bestMatch:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    providerKey:
+                      type: string
+                      enum:
+                        - ea-clubs
+                        - manual
+                        - screenshot-ocr
+                    externalMatchId:
+                      type: string
+                      minLength: 1
+                    occurredAt:
+                      type: string
+                      format: date-time
+                    outcome:
+                      type: string
+                      enum:
+                        - win
+                        - draw
+                        - loss
+                        - unknown
+                    opponentName:
+                      type: string
+                    goalsFor:
+                      type:
+                        - number
+                        - "null"
+                    goalsAgainst:
+                      type:
+                        - number
+                        - "null"
+                    rating:
+                      type: number
+                    goals:
+                      type:
+                        - number
+                        - "null"
+                    assists:
+                      type:
+                        - number
+                        - "null"
+                    isMvp:
+                      type:
+                        - boolean
+                        - "null"
+                  required:
+                    - providerKey
+                    - externalMatchId
+                    - occurredAt
+                    - outcome
+                    - opponentName
+                    - goalsFor
+                    - goalsAgainst
+                    - rating
+                    - goals
+                    - assists
+                    - isMvp
+                recommendation:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    code:
+                      type: string
+                      enum:
+                        - raise_average_rating
+                        - improve_pass_accuracy
+                        - improve_shot_conversion
+                        - increase_goal_involvement
+                        - improve_tackle_success
+                        - avoid_red_cards
+                        - maintain_strength
+                    role:
+                      type: string
+                      enum:
+                        - attack
+                        - midfield
+                        - defense
+                        - goalkeeper
+                        - unknown
+                    metric:
+                      type: string
+                      enum:
+                        - averageRating
+                        - passAccuracy
+                        - shotConversion
+                        - goalInvolvementsPerMatch
+                        - tackleSuccess
+                        - redCardsPerMatch
+                    unit:
+                      type: string
+                      enum:
+                        - rating
+                        - ratio
+                        - per_match
+                    current:
+                      type: number
+                    target:
+                      type: number
+                  required:
+                    - code
+                    - role
+                    - metric
+                    - unit
+                    - current
+                    - target
+              required:
+                - matches
+                - record
+                - rating
+                - goals
+                - assists
+                - mvps
+                - bestMatch
+                - recommendation
+            findings:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum:
+                    - attack
+                    - midfield
+                    - defense
+                    - goalkeeper
+                    - unknown
+                strengths:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      attribute:
+                        type: string
+                        enum:
+                          - attack
+                          - pass
+                          - defense
+                          - impact
+                          - discipline
+                      attributeScore:
+                        type:
+                          - number
+                          - "null"
+                        minimum: 0
+                        maximum: 100
+                      metric:
+                        type: string
+                        enum:
+                          - averageRating
+                          - passAccuracy
+                          - shotConversion
+                          - goalInvolvementsPerMatch
+                          - tackleSuccess
+                          - redCardsPerMatch
+                      value:
+                        type: number
+                      unit:
+                        type: string
+                        enum:
+                          - rating
+                          - ratio
+                          - per_match
+                      sampleCount:
+                        type: integer
+                        minimum: 0
+                      attempts:
+                        type:
+                          - number
+                          - "null"
+                      period:
+                        type: object
+                        properties:
+                          from:
+                            type: string
+                            format: date-time
+                          to:
+                            type: string
+                            format: date-time
+                        required:
+                          - from
+                          - to
+                      priority:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      recommendation:
+                        type: object
+                        properties:
+                          code:
+                            type: string
+                            enum:
+                              - raise_average_rating
+                              - improve_pass_accuracy
+                              - improve_shot_conversion
+                              - increase_goal_involvement
+                              - improve_tackle_success
+                              - avoid_red_cards
+                              - maintain_strength
+                          role:
+                            type: string
+                            enum:
+                              - attack
+                              - midfield
+                              - defense
+                              - goalkeeper
+                              - unknown
+                          metric:
+                            type: string
+                            enum:
+                              - averageRating
+                              - passAccuracy
+                              - shotConversion
+                              - goalInvolvementsPerMatch
+                              - tackleSuccess
+                              - redCardsPerMatch
+                          unit:
+                            type: string
+                            enum:
+                              - rating
+                              - ratio
+                              - per_match
+                          current:
+                            type: number
+                          target:
+                            type: number
+                        required:
+                          - code
+                          - role
+                          - metric
+                          - unit
+                          - current
+                          - target
+                    required:
+                      - attribute
+                      - attributeScore
+                      - metric
+                      - value
+                      - unit
+                      - sampleCount
+                      - attempts
+                      - period
+                      - priority
+                      - recommendation
+                opportunities:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      attribute:
+                        type: string
+                        enum:
+                          - attack
+                          - pass
+                          - defense
+                          - impact
+                          - discipline
+                      attributeScore:
+                        type:
+                          - number
+                          - "null"
+                        minimum: 0
+                        maximum: 100
+                      metric:
+                        type: string
+                        enum:
+                          - averageRating
+                          - passAccuracy
+                          - shotConversion
+                          - goalInvolvementsPerMatch
+                          - tackleSuccess
+                          - redCardsPerMatch
+                      value:
+                        type: number
+                      unit:
+                        type: string
+                        enum:
+                          - rating
+                          - ratio
+                          - per_match
+                      sampleCount:
+                        type: integer
+                        minimum: 0
+                      attempts:
+                        type:
+                          - number
+                          - "null"
+                      period:
+                        type: object
+                        properties:
+                          from:
+                            type: string
+                            format: date-time
+                          to:
+                            type: string
+                            format: date-time
+                        required:
+                          - from
+                          - to
+                      priority:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      recommendation:
+                        type: object
+                        properties:
+                          code:
+                            type: string
+                            enum:
+                              - raise_average_rating
+                              - improve_pass_accuracy
+                              - improve_shot_conversion
+                              - increase_goal_involvement
+                              - improve_tackle_success
+                              - avoid_red_cards
+                              - maintain_strength
+                          role:
+                            type: string
+                            enum:
+                              - attack
+                              - midfield
+                              - defense
+                              - goalkeeper
+                              - unknown
+                          metric:
+                            type: string
+                            enum:
+                              - averageRating
+                              - passAccuracy
+                              - shotConversion
+                              - goalInvolvementsPerMatch
+                              - tackleSuccess
+                              - redCardsPerMatch
+                          unit:
+                            type: string
+                            enum:
+                              - rating
+                              - ratio
+                              - per_match
+                          current:
+                            type: number
+                          target:
+                            type: number
+                        required:
+                          - code
+                          - role
+                          - metric
+                          - unit
+                          - current
+                          - target
+                    required:
+                      - attribute
+                      - attributeScore
+                      - metric
+                      - value
+                      - unit
+                      - sampleCount
+                      - attempts
+                      - period
+                      - priority
+                      - recommendation
+                withheld:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      attribute:
+                        type: string
+                        enum:
+                          - attack
+                          - pass
+                          - defense
+                          - impact
+                          - discipline
+                      metric:
+                        type: string
+                        enum:
+                          - averageRating
+                          - passAccuracy
+                          - shotConversion
+                          - goalInvolvementsPerMatch
+                          - tackleSuccess
+                          - redCardsPerMatch
+                      reason:
+                        type: string
+                        enum:
+                          - insufficient_sample
+                          - missing_data
+                          - zero_denominator
+                      observed:
+                        type: number
+                        minimum: 0
+                      required:
+                        type: integer
+                        exclusiveMinimum: 0
+                      requiredUnit:
+                        type: string
+                        enum:
+                          - ratings
+                          - attempts
+                          - matches
+                    required:
+                      - attribute
+                      - metric
+                      - reason
+                      - observed
+                      - required
+                      - requiredUnit
+              required:
+                - role
+                - strengths
+                - opportunities
+                - withheld
+            chemistry:
+              type: object
+              properties:
+                baseline:
+                  type: object
+                  properties:
+                    includesSharedMatches:
+                      type: boolean
+                      enum:
+                        - true
+                    matches:
+                      type: integer
+                      minimum: 0
+                    record:
+                      type: object
+                      properties:
+                        wins:
+                          type: integer
+                          minimum: 0
+                        draws:
+                          type: integer
+                          minimum: 0
+                        losses:
+                          type: integer
+                          minimum: 0
+                        unknown:
+                          type: integer
+                          minimum: 0
+                        winRate:
+                          type:
+                            - number
+                            - "null"
+                      required:
+                        - wins
+                        - draws
+                        - losses
+                        - unknown
+                        - winRate
+                    ownRating:
+                      type: object
+                      properties:
+                        value:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - value
+                        - sampleCount
+                  required:
+                    - includesSharedMatches
+                    - matches
+                    - record
+                    - ownRating
+                teammates:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      teammateId:
+                        type: string
+                        minLength: 1
+                      displayName:
+                        type: string
+                      sharedMatches:
+                        type: integer
+                        exclusiveMinimum: 0
+                      lastSharedAt:
+                        type: string
+                        format: date-time
+                      record:
+                        type: object
+                        properties:
+                          wins:
+                            type: integer
+                            minimum: 0
+                          draws:
+                            type: integer
+                            minimum: 0
+                          losses:
+                            type: integer
+                            minimum: 0
+                          unknown:
+                            type: integer
+                            minimum: 0
+                          winRate:
+                            type:
+                              - number
+                              - "null"
+                        required:
+                          - wins
+                          - draws
+                          - losses
+                          - unknown
+                          - winRate
+                      ownRating:
+                        type: object
+                        properties:
+                          value:
+                            type:
+                              - number
+                              - "null"
+                          sampleCount:
+                            type: integer
+                            minimum: 0
+                        required:
+                          - value
+                          - sampleCount
+                    required:
+                      - teammateId
+                      - displayName
+                      - sharedMatches
+                      - lastSharedAt
+                      - record
+                      - ownRating
+                bestPair:
+                  oneOf:
+                    - type: object
+                      properties:
+                        status:
+                          type: string
+                          enum:
+                            - ready
+                        teammateId:
+                          type: string
+                          minLength: 1
+                        sharedMatches:
+                          type: integer
+                          exclusiveMinimum: 0
+                      required:
+                        - status
+                        - teammateId
+                        - sharedMatches
+                    - type: object
+                      properties:
+                        status:
+                          type: string
+                          enum:
+                            - insufficient_sample
+                        requiredSharedMatches:
+                          type: integer
+                          exclusiveMinimum: 0
+                        mostSharedMatches:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - status
+                        - requiredSharedMatches
+                        - mostSharedMatches
+              required:
+                - baseline
+                - teammates
+                - bestPair
+            streaks:
+              oneOf:
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - unavailable
+                    reason:
+                      type: string
+                      enum:
+                        - no_appearances
+                        - incomplete_window
+                  required:
+                    - status
+                    - reason
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - ready
+                    scope:
+                      type: string
+                      enum:
+                        - recent_window
+                    appearances:
+                      type: integer
+                      minimum: 0
+                    wins:
+                      type: object
+                      properties:
+                        current:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            length:
+                              type: integer
+                              minimum: 0
+                            from:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            to:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            atLeast:
+                              type: boolean
+                          required:
+                            - length
+                            - from
+                            - to
+                            - atLeast
+                        longest:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            length:
+                              type: integer
+                              minimum: 0
+                            from:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            to:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            atLeast:
+                              type: boolean
+                          required:
+                            - length
+                            - from
+                            - to
+                            - atLeast
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - current
+                        - longest
+                        - sampleCount
+                    scoring:
+                      type: object
+                      properties:
+                        current:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            length:
+                              type: integer
+                              minimum: 0
+                            from:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            to:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            atLeast:
+                              type: boolean
+                          required:
+                            - length
+                            - from
+                            - to
+                            - atLeast
+                        longest:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            length:
+                              type: integer
+                              minimum: 0
+                            from:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            to:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            atLeast:
+                              type: boolean
+                          required:
+                            - length
+                            - from
+                            - to
+                            - atLeast
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - current
+                        - longest
+                        - sampleCount
+                    assisting:
+                      type: object
+                      properties:
+                        current:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            length:
+                              type: integer
+                              minimum: 0
+                            from:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            to:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            atLeast:
+                              type: boolean
+                          required:
+                            - length
+                            - from
+                            - to
+                            - atLeast
+                        longest:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            length:
+                              type: integer
+                              minimum: 0
+                            from:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            to:
+                              type:
+                                - string
+                                - "null"
+                              format: date-time
+                            atLeast:
+                              type: boolean
+                          required:
+                            - length
+                            - from
+                            - to
+                            - atLeast
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - current
+                        - longest
+                        - sampleCount
+                  required:
+                    - status
+                    - scope
+                    - appearances
+                    - wins
+                    - scoring
+                    - assisting
+            consistency:
+              oneOf:
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - insufficient_sample
+                        - missing_data
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                    required:
+                      type: integer
+                      exclusiveMinimum: 0
+                  required:
+                    - status
+                    - sampleCount
+                    - required
+                - type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - ready
+                    formula:
+                      type: string
+                      enum:
+                        - population_standard_deviation
+                    deviation:
+                      type: number
+                      minimum: 0
+                    mean:
+                      type: number
+                    lowest:
+                      type: number
+                    highest:
+                      type: number
+                    sampleCount:
+                      type: integer
+                      minimum: 0
+                    required:
+                      type: integer
+                      exclusiveMinimum: 0
+                  required:
+                    - status
+                    - formula
+                    - deviation
+                    - mean
+                    - lowest
+                    - highest
+                    - sampleCount
+                    - required
+          required:
+            - status
+            - scope
+            - radar
+            - report
+            - findings
+            - chemistry
+            - streaks
+            - consistency
     GetMyPlayerProfileResponse:
       type: object
       properties:
@@ -24708,6 +26364,1036 @@ components:
             - updatedAt
       required:
         - statistics
+    GetMyTeammateComparisonResponse:
+      oneOf:
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - needs_club
+          required:
+            - status
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - needs_game_account
+          required:
+            - status
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - teammate_not_found
+            scope:
+              type: object
+              properties:
+                requestedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                observedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                coverage:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - complete
+                        - partial
+                    gaps:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - provider_error
+                          - missing_lineups
+                          - starts_after_period
+                    missingLineups:
+                      type: integer
+                      minimum: 0
+                    windowStartsAt:
+                      type:
+                        - string
+                        - "null"
+                      format: date-time
+                  required:
+                    - status
+                    - gaps
+                    - missingLineups
+                    - windowStartsAt
+              required:
+                - requestedPeriod
+                - observedPeriod
+                - coverage
+          required:
+            - status
+            - scope
+        - type: object
+          properties:
+            status:
+              type: string
+              enum:
+                - ready
+            scope:
+              type: object
+              properties:
+                requestedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                observedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                coverage:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - complete
+                        - partial
+                    gaps:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - provider_error
+                          - missing_lineups
+                          - starts_after_period
+                    missingLineups:
+                      type: integer
+                      minimum: 0
+                    windowStartsAt:
+                      type:
+                        - string
+                        - "null"
+                      format: date-time
+                  required:
+                    - status
+                    - gaps
+                    - missingLineups
+                    - windowStartsAt
+              required:
+                - requestedPeriod
+                - observedPeriod
+                - coverage
+            teammateId:
+              type: string
+              minLength: 1
+            sharedMatches:
+              type: integer
+              exclusiveMinimum: 0
+            sharedPeriod:
+              type: object
+              properties:
+                from:
+                  type: string
+                  format: date-time
+                to:
+                  type: string
+                  format: date-time
+              required:
+                - from
+                - to
+            record:
+              type: object
+              properties:
+                wins:
+                  type: integer
+                  minimum: 0
+                draws:
+                  type: integer
+                  minimum: 0
+                losses:
+                  type: integer
+                  minimum: 0
+                unknown:
+                  type: integer
+                  minimum: 0
+                winRate:
+                  type:
+                    - number
+                    - "null"
+              required:
+                - wins
+                - draws
+                - losses
+                - unknown
+                - winRate
+            roleMetrics:
+              type: array
+              items:
+                type: string
+                enum:
+                  - shots
+                  - passesMade
+                  - tacklesMade
+                  - saves
+                  - tackleSuccess
+            player:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                position:
+                  type:
+                    - string
+                    - "null"
+                role:
+                  type: string
+                  enum:
+                    - attack
+                    - midfield
+                    - defense
+                    - goalkeeper
+                    - unknown
+                stats:
+                  type: object
+                  properties:
+                    rating:
+                      type: object
+                      properties:
+                        value:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - value
+                        - sampleCount
+                    goals:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    assists:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    mvps:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    shots:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    passesMade:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    tacklesMade:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    saves:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    passAccuracy:
+                      oneOf:
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - available
+                            value:
+                              type: number
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - zero_denominator
+                            value:
+                              type: "null"
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                              enum:
+                                - 0
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - missing
+                            value:
+                              type: "null"
+                            made:
+                              type: "null"
+                            attempts:
+                              type: "null"
+                            sampleCount:
+                              type: number
+                              enum:
+                                - 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                    shotConversion:
+                      oneOf:
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - available
+                            value:
+                              type: number
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - zero_denominator
+                            value:
+                              type: "null"
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                              enum:
+                                - 0
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - missing
+                            value:
+                              type: "null"
+                            made:
+                              type: "null"
+                            attempts:
+                              type: "null"
+                            sampleCount:
+                              type: number
+                              enum:
+                                - 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                    tackleSuccess:
+                      oneOf:
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - available
+                            value:
+                              type: number
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - zero_denominator
+                            value:
+                              type: "null"
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                              enum:
+                                - 0
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - missing
+                            value:
+                              type: "null"
+                            made:
+                              type: "null"
+                            attempts:
+                              type: "null"
+                            sampleCount:
+                              type: number
+                              enum:
+                                - 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                  required:
+                    - rating
+                    - goals
+                    - assists
+                    - mvps
+                    - shots
+                    - passesMade
+                    - tacklesMade
+                    - saves
+                    - passAccuracy
+                    - shotConversion
+                    - tackleSuccess
+                radar:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      attribute:
+                        type: string
+                        enum:
+                          - attack
+                          - pass
+                          - defense
+                          - impact
+                          - discipline
+                      score:
+                        type:
+                          - number
+                          - "null"
+                        minimum: 0
+                        maximum: 100
+                    required:
+                      - attribute
+                      - score
+              required:
+                - displayName
+                - position
+                - role
+                - stats
+                - radar
+            teammate:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                position:
+                  type:
+                    - string
+                    - "null"
+                role:
+                  type: string
+                  enum:
+                    - attack
+                    - midfield
+                    - defense
+                    - goalkeeper
+                    - unknown
+                stats:
+                  type: object
+                  properties:
+                    rating:
+                      type: object
+                      properties:
+                        value:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - value
+                        - sampleCount
+                    goals:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    assists:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    mvps:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    shots:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    passesMade:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    tacklesMade:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    saves:
+                      type: object
+                      properties:
+                        total:
+                          type:
+                            - number
+                            - "null"
+                        perMatch:
+                          type:
+                            - number
+                            - "null"
+                        sampleCount:
+                          type: integer
+                          minimum: 0
+                      required:
+                        - total
+                        - perMatch
+                        - sampleCount
+                    passAccuracy:
+                      oneOf:
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - available
+                            value:
+                              type: number
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - zero_denominator
+                            value:
+                              type: "null"
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                              enum:
+                                - 0
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - missing
+                            value:
+                              type: "null"
+                            made:
+                              type: "null"
+                            attempts:
+                              type: "null"
+                            sampleCount:
+                              type: number
+                              enum:
+                                - 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                    shotConversion:
+                      oneOf:
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - available
+                            value:
+                              type: number
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - zero_denominator
+                            value:
+                              type: "null"
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                              enum:
+                                - 0
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - missing
+                            value:
+                              type: "null"
+                            made:
+                              type: "null"
+                            attempts:
+                              type: "null"
+                            sampleCount:
+                              type: number
+                              enum:
+                                - 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                    tackleSuccess:
+                      oneOf:
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - available
+                            value:
+                              type: number
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - zero_denominator
+                            value:
+                              type: "null"
+                            made:
+                              type: number
+                            attempts:
+                              type: number
+                              enum:
+                                - 0
+                            sampleCount:
+                              type: integer
+                              minimum: 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                        - type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - missing
+                            value:
+                              type: "null"
+                            made:
+                              type: "null"
+                            attempts:
+                              type: "null"
+                            sampleCount:
+                              type: number
+                              enum:
+                                - 0
+                          required:
+                            - state
+                            - value
+                            - made
+                            - attempts
+                            - sampleCount
+                  required:
+                    - rating
+                    - goals
+                    - assists
+                    - mvps
+                    - shots
+                    - passesMade
+                    - tacklesMade
+                    - saves
+                    - passAccuracy
+                    - shotConversion
+                    - tackleSuccess
+                radar:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      attribute:
+                        type: string
+                        enum:
+                          - attack
+                          - pass
+                          - defense
+                          - impact
+                          - discipline
+                      score:
+                        type:
+                          - number
+                          - "null"
+                        minimum: 0
+                        maximum: 100
+                    required:
+                      - attribute
+                      - score
+              required:
+                - displayName
+                - position
+                - role
+                - stats
+                - radar
+          required:
+            - status
+            - scope
+            - teammateId
+            - sharedMatches
+            - sharedPeriod
+            - record
+            - roleMetrics
+            - player
+            - teammate
     GetMyTeamsResponse:
       type: object
       properties:
@@ -39129,7 +41815,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a169
+        X-Request-ID: &a172
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -39138,7 +41824,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a169
+        X-Request-ID: *a172
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

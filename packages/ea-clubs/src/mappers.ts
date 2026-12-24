@@ -74,10 +74,12 @@ function toMatchTeam(
   club: EaMatchClub,
   gameEdition: string,
 ): ProviderMatchTeam {
+  const goals = club.goals ?? club.score;
   return {
     externalClubId,
     name: club.details?.name ?? externalClubId,
-    goals: club.goals ?? club.score ?? 0,
+    goals: goals ?? 0,
+    goalsMissing: goals === undefined ? true : undefined,
     imageUrl: buildEaClubCrestUrl(
       gameEdition,
       crestAssetIdFromCustomKit(club.details?.customKit) ?? club.TEAM ?? null,
