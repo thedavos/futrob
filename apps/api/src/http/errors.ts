@@ -213,6 +213,7 @@ function statusForFailureCode(code: string): number {
     code === "scheduling.not_swiss_fixture" ||
     code === "scheduling.swiss_round_not_current" ||
     code === "scheduling.swiss_team_already_withdrawn" ||
+    code === "scheduling.fixture_source_not_published" ||
     code === "scheduling.fixture_tie_not_pending" ||
     code === "scheduling.fixture_tie_not_decided" ||
     code === "competitions.sanctions_closed" ||
