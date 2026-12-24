@@ -66,6 +66,7 @@ wait "$launcher" || { echo "Local stack failed to launch." >&2; exit 1; }
 owns_stack || { echo "Unexpected stack owner." >&2; exit 1; }
 "$verify" doctor
 export FUTROB_E2E_TARGET=isolated FUTROB_E2E_ALLOW_WRITES=1
+export FUTROB_E2E_RUN_ID="$(cat "$run/run-id")"
 export FUTROB_E2E_SERIES=1
 suite=series
 if [[ "${1:-}" == "--onboarding" ]]; then
@@ -74,7 +75,7 @@ if [[ "${1:-}" == "--onboarding" ]]; then
   export FUTROB_E2E_SERIES=0
   unset FUTROB_E2E_LEAGUE
 fi
-export FUTROB_E2E_EVIDENCE="$skill/evidence/$(cat "$run/run-id")/$suite"
+export FUTROB_E2E_EVIDENCE="$skill/evidence/$FUTROB_E2E_RUN_ID/$suite"
 echo "Evidence: $FUTROB_E2E_EVIDENCE"
 # A single local Worker serves both the public and authenticated journeys.
 e2e run --workers 1 "$@"

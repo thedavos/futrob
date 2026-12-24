@@ -1,3 +1,4 @@
+import { requireIsolatedStack } from "../isolated-stack.ts";
 import { z } from "zod";
 import pg from "pg";
 import {
@@ -11,10 +12,9 @@ import { createFutrobClient, FutrobApiError } from "@futrob/sdk";
 
 const origin = "http://localhost:3000";
 export function checkEnvironment(baseUrl: string) {
+  requireIsolatedStack();
   localDatabase();
   assert.equal(baseUrl, origin);
-  assert.equal(process.env.FUTROB_E2E_TARGET, "isolated");
-  assert.equal(process.env.FUTROB_E2E_ALLOW_WRITES, "1");
   assert.ok(process.env.INTERNAL_JOB_SECRET, "Falta el secreto local de trabajos");
 }
 

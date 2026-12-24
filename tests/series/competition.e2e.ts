@@ -97,11 +97,14 @@ test(
       actions: (await admin.results.getOperatorOfficialSelection(orgId, encounter)).actions
         .map((a) => a.id)
         .sort(),
-      audit: (await admin.audit.list(orgId)).entries.map((a) => a.id).sort(),
+      audit: (await admin.audit.list(orgId, { competitionId: id, limit: 100 })).entries,
       activities: (await away.client.activities.listMine()).activities.map((a) => a.id).sort(),
     });
     const beforeReplay = await snapshot();
     assert.ok(beforeReplay.actions.length > 0 && beforeReplay.activities.length > 0);
+    const approvals = beforeReplay.audit.filter((entry) => entry.action === "results.approved");
+    assert.equal(approvals.length, 1);
+    assert.equal(approvals[0].object.id, encounter);
     const second = await confirm();
     assert.deepEqual(await snapshot(), beforeReplay);
     assert.equal(second.replayed, true);

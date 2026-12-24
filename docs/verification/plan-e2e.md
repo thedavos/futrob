@@ -172,15 +172,12 @@ El destino predeterminado es **staging.futrob.com**. La suite pública solo lee 
 
 ### Ejecución local con datos desechables
 
-Para ejecutar las cuatro pruebas públicas y las tres de onboarding sin preparar una base, usar `npm run test:e2e:onboarding`. Emplea el mismo lanzador y los mismos requisitos que E2E-01. La liga pública opcional se prepara solo en la variante manual siguiente.
+Usar `npm run test:e2e:onboarding` para las cuatro pruebas públicas y las tres de onboarding. Emplea el mismo lanzador y los mismos requisitos que E2E-01. El runner exige el identificador de la ejecución activa y el adaptador de correo local antes de permitir escrituras. No admite conectarse a un servidor de desarrollo ya iniciado.
 
-1. Preparar un Postgres vacío exclusivo para esta ejecución. Verificar que `DATABASE_URL` tanto de API como de auth señala a esa base y que la web usa ambas instancias locales. Configurar `AUTH_EMAIL_DELIVERY=log` en auth, sin credenciales de correo real. No usar los valores compartidos que puede heredar un worktree.
-2. Aplicar `npm run migrate -w @futrob/api` únicamente en esa base. Iniciar web, API y auth con `npm run dev` o [verify-futrob](../../.agents/skills/verify-futrob/SKILL.md) en los puertos 3000, 8787 y 8788. El runner no inicia los servicios ni comprueba por sí mismo adónde apunta Postgres.
-3. Ejecutar `FUTROB_E2E_ALLOW_WRITES=1 npm run test:e2e:local`. Incluye las cuatro comprobaciones públicas y tres pruebas de registro. Crea usuarios sintéticos, una organización y un borrador. Descartar la base exclusiva tras verificar los resultados.
-4. Para añadir PRO-05 antes de descartar la base, usar una liga publicada de dos equipos con un único encuentro oficial ganado 3–1 por el local. Se puede preparar con un actor local registrado y la [CLI](../../apps/cli/README.md) mediante `e2e-golden-path`, `fixture-current` y `result-administrative` con `--kind manual_result --slot1 3-1`. Pasar la ruta pública exacta en el entorno del comando. En staging usar únicamente una liga de ensayo ya publicada que cumpla esas condiciones.
+Para añadir PRO-05 en staging, elegir una liga de ensayo publicada de dos equipos con un único resultado oficial 3–1 a favor del local. Solo se lee la ruta indicada.
 
 ```bash
-FUTROB_E2E_ALLOW_WRITES=1 FUTROB_E2E_LEAGUE=/organizacion/competicion npm run test:e2e:local
+FUTROB_E2E_LEAGUE=/organizacion/competicion npm run test:e2e
 ```
 
 Los reportes locales quedan en `.e2e/<destino>/`. Definir `FUTROB_E2E_EVIDENCE` con un directorio propio por ejecución para conservar capturas y árboles de accesibilidad en los puntos indicados. Revisar los artefactos antes de compartirlos. Las credenciales de ensayo se generan por ejecución. Los controles de tipos y las reglas de pruebas incluyen los archivos E2E.

@@ -1,6 +1,7 @@
 /// <reference types="node" />
 
 import { randomUUID } from "node:crypto";
+import { requireIsolatedStack } from "./tests/isolated-stack.ts";
 import { web } from "@e2e-dev/web";
 import type { E2EConfig } from "e2e";
 
@@ -10,11 +11,7 @@ if (target !== "isolated" && target !== "staging") {
 }
 const isolated = target === "isolated";
 
-if (isolated && process.env.FUTROB_E2E_ALLOW_WRITES !== "1") {
-  throw new Error(
-    "Confirma que el stack local usa Postgres desechable y correo simulado con FUTROB_E2E_ALLOW_WRITES=1.",
-  );
-}
+if (isolated) requireIsolatedStack();
 
 export default {
   tests:

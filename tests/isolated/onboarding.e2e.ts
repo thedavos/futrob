@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Screen } from "@e2e-dev/core";
 import { beforeEach, test, type Browser } from "@e2e-dev/web";
 import { expect, secrets } from "e2e";
+import { requireIsolatedStack } from "../isolated-stack.ts";
 import { capture } from "../evidence.ts";
 
 beforeEach(({ app }) => {
-  if (process.env.FUTROB_E2E_TARGET !== "isolated" || app.baseUrl !== "http://localhost:3000") {
+  requireIsolatedStack();
+  if (app.baseUrl !== "http://localhost:3000") {
     throw new Error("Las altas requieren la instalación local aislada de Futrob.");
   }
 });
