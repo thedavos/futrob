@@ -237,5 +237,19 @@ export async function league(
   assert.equal(member.teamId, teams[0].id);
 
   await denied(outsider.client.results.listEncounterCandidates(encounter), [403, 404]);
-  return { admin, staff, home, away, world, orgId, id, encounter, portal, ref, base, kickoff };
+  return {
+    admin,
+    organizerId: (await owner.session()).actorId,
+    staff,
+    home,
+    away,
+    world,
+    orgId,
+    id,
+    encounter,
+    portal,
+    ref,
+    base,
+    kickoff,
+  };
 }

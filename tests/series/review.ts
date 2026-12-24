@@ -49,7 +49,7 @@ export async function correct(
   const review = () => staff.client.results.reviewMatchDispute(orgId, encounter, reviewCommand);
   await checkAccess(false);
   await denied(queue(), [404]);
-  await denied(review(), [403, 404]);
+  await denied(review(), [403], "results.official_result_forbidden");
   const grant = await admin.authorization.upsertGrant({
     ...scope,
     targetActorId,
@@ -69,23 +69,31 @@ export async function correct(
   await checkAccess(false);
   await denied(queue(), [404]);
   // ORG-07: even a previously successful command must recheck the current grant.
-  await denied(review(), [403, 404]);
+  await denied(review(), [403], "results.official_result_forbidden");
   const resolve = {
     expectedVersion: reviewed.selection.version,
     commandKey: randomUUID(),
     reason: "Revisión de ambos horarios",
     decision: { type: "approve_proposal" as const, proposalId: next.proposal.id },
   };
-  await denied(staff.client.results.resolveMatchDispute(orgId, encounter, resolve), [403, 404]);
+  await denied(
+    staff.client.results.resolveMatchDispute(orgId, encounter, resolve),
+    [403],
+    "results.official_result_forbidden",
+  );
   assert.deepEqual(await read(), beforeRevocation);
   const { entries } = await admin.audit.list(orgId, { competitionId: id, limit: 100 });
-  assert.deepEqual(
-    entries
-      .filter((entry) => entry.action.startsWith("authorization.grant."))
-      .map((entry) => entry.action)
-      .sort(),
-    ["authorization.grant.created", "authorization.grant.deleted"],
-  );
+  const changes = entries.filter((entry) => entry.action.startsWith("authorization.grant."));
+  assert.deepEqual(changes.map((entry) => entry.action).sort(), [
+    "authorization.grant.created",
+    "authorization.grant.deleted",
+  ]);
+  for (const entry of changes) {
+    assert.equal(entry.actorId, game.organizerId);
+    assert.equal(entry.competitionId, id);
+    assert.equal(entry.object.type, "actor");
+    assert.equal(entry.object.id, targetActorId);
+  }
   const resolved = await admin.results.resolveMatchDispute(orgId, encounter, resolve);
   assert.equal(resolved.approvedResult?.revision, 2);
   assert.equal(resolved.approvedResult.approvalBasis, "operator_resolution");
