@@ -23,6 +23,7 @@ import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.
 import { parseResponse } from "@/http/parse-response.ts";
 import { signedNotification } from "./transport.ts";
 import { recordNotice } from "./notices.ts";
+import { paddle } from "./paddle.ts";
 import { stripe } from "./stripe.ts";
 
 const pausedStripe = {
@@ -963,5 +964,108 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         )
       ).rows,
     ).toEqual([{ changed_by_actor_id: null }, { changed_by_actor_id: null }]);
+  });
+
+  it("accepts a Paddle renewal settled by credit only after a paid subscription", async () => {
+    let now = new Date("2026-12-01T00:00:00Z");
+    let transaction = {
+      id: "txn_first",
+      origin: "web",
+      ends: "2027-01-01T00:00:00Z",
+      totals: { total: "2900", credit: "2900", grand_total: "0" },
+    };
+    const provider = paddle(
+      async (input) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/subscriptions/sub_credit")
+          return Response.json({
+            data: {
+              id: "sub_credit",
+              customer_id: "ctm_credit",
+              status: "active",
+              scheduled_change: null,
+            },
+          });
+        if (path === "/transactions")
+          return Response.json({
+            data: [
+              {
+                id: transaction.id,
+                subscription_id: "sub_credit",
+                origin: transaction.origin,
+                currency_code: "USD",
+                billing_period: { ends_at: transaction.ends },
+                billed_at: now.toISOString(),
+                items: [{ price: { id: "pri_league" } }],
+                details: { totals: transaction.totals },
+              },
+            ],
+          });
+        throw new Error("Unexpected Paddle request " + path);
+      },
+      { pro: "pri_pro", league: "pri_league" },
+      "key",
+      "hook",
+      true,
+      "test_token",
+    );
+    const { app } = buildAppWithModules(stubFetch, [], {
+      pool: isolated.pool,
+      clock: { now: () => now },
+      payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
+    });
+    const headers = serviceHeaders("outsider");
+    const created = await app.request("/v1/organizations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Paddle Credit League", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+    await isolated.pool.query(
+      `INSERT INTO billing_orders(id,organization_id,provider,country,plan_key,price_id,phase,subscription_id)
+       VALUES('order_paddle_credit',$1,'paddle','PE','league','pri_league','pending','sub_credit')`,
+      [organizationId],
+    );
+    const path = "/v1/organizations/" + organizationId + "/billing/";
+    const post = (body: unknown) =>
+      app.request(path + "payments", { method: "POST", headers, body: JSON.stringify(body) });
+    const refresh = async () =>
+      (await post({ action: "refresh", orderId: "order_paddle_credit" })).status;
+    // The first payment must collect money, even when credit covers it.
+    expect(await refresh()).toBe(409);
+    transaction = { ...transaction, totals: { total: "2900", credit: "0", grand_total: "2900" } };
+    expect(await refresh()).toBe(200);
+    now = new Date("2027-01-01T00:00:00Z");
+    // A zero transaction without credit evidence is not a paid renewal.
+    transaction = {
+      id: "txn_card",
+      origin: "subscription_payment_method_change",
+      ends: "2027-02-01T00:00:00Z",
+      totals: { total: "0", credit: "0", grand_total: "0" },
+    };
+    expect(await refresh()).toBe(409);
+    transaction = {
+      id: "txn_renewal",
+      origin: "subscription_recurring",
+      ends: "2027-02-01T00:00:00Z",
+      totals: { total: "2900", credit: "2900", grand_total: "0" },
+    };
+    expect(await refresh()).toBe(200);
+    expect(await refresh()).toBe(200);
+    const current = await parseResponse(
+      paymentStatusSchema,
+      await post({ action: "status", country: "PE" }),
+    );
+    expect(current.order).toMatchObject({ plan: "league", paidUntil: "2027-02-01T00:00:00.000Z" });
+    expect(current.receipts).toHaveLength(2);
+    expect(current.receipts).toContainEqual(
+      expect.objectContaining({ reference: "txn_renewal", amount: 0 }),
+    );
+    now = new Date("2027-01-10T00:00:00Z");
+    const plan = await parseResponse(
+      getOrganizationPlanResponseSchema,
+      await app.request(path + "plan", { headers }),
+    );
+    expect(plan.plan.key).toBe("league");
   });
 });

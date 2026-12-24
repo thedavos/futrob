@@ -6,11 +6,18 @@ const date = z.iso.datetime({ offset: true }).transform((v) => new Date(v));
 const paid = z.object({
   id: remoteId,
   subscription_id: remoteId,
+  origin: z.string().nullish(),
   currency_code: z.string(),
   billing_period: z.object({ ends_at: date }),
   billed_at: date,
   items: z.array(z.object({ price: z.object({ id: remoteId }) })).length(1),
-  details: z.object({ totals: z.object({ grand_total: z.coerce.number() }) }),
+  details: z.object({
+    totals: z.object({
+      total: z.coerce.number().default(0),
+      credit: z.coerce.number().default(0),
+      grand_total: z.coerce.number(),
+    }),
+  }),
 });
 export function paddle(
   fetcher: typeof fetch,
@@ -105,6 +112,14 @@ export function paddle(
         );
       const transaction = data[0];
       if (!transaction || transaction.subscription_id !== id) return { ...link, phase: "past_due" };
+      // Paddle applies the customer's credit balance automatically. Zero due is not proof of
+      // payment, so require a positive renewal whose full total was covered by that credit.
+      const totals = transaction.details.totals;
+      const settledByCredit =
+        transaction.origin === "subscription_recurring" &&
+        totals.total > 0 &&
+        totals.credit === totals.total &&
+        totals.grand_total === 0;
       return {
         ...link,
         phase: "active",
@@ -112,7 +127,8 @@ export function paddle(
         paidUntil: transaction.billing_period.ends_at,
         receipt: {
           reference: transaction.id,
-          amount: transaction.details.totals.grand_total,
+          settledByCredit,
+          amount: totals.grand_total,
           currency: transaction.currency_code,
           paidAt: transaction.billed_at,
         },
