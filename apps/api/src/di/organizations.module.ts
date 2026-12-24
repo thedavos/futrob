@@ -18,7 +18,8 @@ import {
   type StaffSeatHoldersPort,
   type StaffSeatLimitPort,
 } from "@futrob/organizations";
-import type { AuthorizationPort, ClockPort, TransactionPort } from "@futrob/shared-kernel";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
+import type { ActorId, AuthorizationPort, ClockPort, TransactionPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import {
   CryptoIdGenerator,
@@ -79,7 +80,10 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
   }
 
   const staffSeatHolders = deps.staffSeatHolders(memberships);
+  const pool = deps.pool;
   const ports = {
+    verifiedEmail: (actor: ActorId) =>
+      pool ? verifiedActorEmail(pool, actor) : Promise.resolve(undefined),
     organizations,
     memberships,
     invitations,

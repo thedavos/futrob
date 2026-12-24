@@ -1,5 +1,5 @@
 import { MS_PER_DAY } from "@futrob/shared-kernel";
-import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
 import type { Pool } from "pg";
 import type { EmailSettings } from "./notifications.module.ts";
 import {
@@ -21,7 +21,7 @@ export async function runBillingMaintenance(pool: Pool, sender: EmailSettings["s
     lastPurge = Date.now();
   }
   if (sender && sender !== "memory")
-    await dispatchBillingMail(pool, sender, (actor) => verifiedBillingContact(pool, actor));
+    await dispatchBillingMail(pool, sender, (actor) => verifiedActorEmail(pool, actor));
   if (sender instanceof ResendEmailSender && process.env.BILLING_TRACK_DELIVERY === "true")
     await observeBillingMail(pool, (id) => sender.lastEvent(id));
 }

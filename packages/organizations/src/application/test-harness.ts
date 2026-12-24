@@ -315,6 +315,7 @@ export function createOrgTestHarness() {
     authorization,
     staffSeats: { staffSeatLimit: async () => staffSeatLimit },
     staffSeatHolders,
+    verifiedEmail: async () => undefined,
     transaction: { runInTransaction: async <T>(operation: () => Promise<T>) => operation() },
     /** Staff of one of the organization's competitions, which competitions would own. */
     addCompetitionStaff(organizationId: OrganizationId, actorId: ActorId) {

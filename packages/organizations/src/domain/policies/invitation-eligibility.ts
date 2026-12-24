@@ -20,6 +20,7 @@ export type InvitationEligibilityError =
 export function assessInvitationEligibility(input: {
   readonly invitation: OrganizationInvitation;
   readonly actorId: ActorId;
+  readonly verifiedEmail: string | undefined;
   readonly actorAlreadyRedeemed: boolean;
   readonly now: Date;
   readonly requireCompetition: boolean;
@@ -56,6 +57,12 @@ export function assessInvitationEligibility(input: {
     return invitation.acceptedByActorId === input.actorId ? ok(invitation) : invalidInvitation();
   }
   if (invitation.status !== INVITATION_STATUS.pending) {
+    return invalidInvitation();
+  }
+  if (
+    invitation.email != null &&
+    invitation.email.trim().toLowerCase() !== input.verifiedEmail?.trim().toLowerCase()
+  ) {
     return invalidInvitation();
   }
   if (invitation.redeemPolicy === REDEEM_POLICY.multi) {

@@ -18,7 +18,7 @@ import {
   type FormErrors,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { Link } from "@tanstack/react-router";
+import { Link, useHydrated } from "@tanstack/react-router";
 import {
   EyeIcon,
   EyeSlashIcon,
@@ -174,6 +174,7 @@ export function SignupForm() {
   const [isConfirmationVisible, setIsConfirmationVisible] = useState(false);
   const confirmationValidation = validation.getFieldValidationProps("confirmPassword");
 
+  const hydrated = useHydrated();
   const isSubmitting = state.status === "submitting" || state.status === "success";
   const form = applyStyles(styles.form);
   const toggle = applyStyles(styles.toggle);
@@ -232,6 +233,7 @@ export function SignupForm() {
       aria-busy={isSubmitting}
       className={form.className}
       errors={validation.formErrors}
+      method="post"
       onFormSubmit={handleSubmit}
       style={form.style}
     >
@@ -389,7 +391,7 @@ export function SignupForm() {
         </p>
         <Button
           className={submit.className}
-          disabled={isSubmitting}
+          disabled={!hydrated || isSubmitting}
           style={submit.style}
           type="submit"
           variant="default"

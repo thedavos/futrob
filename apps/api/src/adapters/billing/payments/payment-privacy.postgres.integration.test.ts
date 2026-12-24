@@ -2,7 +2,7 @@ import { CHECKOUT_VERSION } from "@futrob/billing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createOrganizationResponseSchema, paymentStatusSchema } from "@futrob/api-contracts";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
-import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
 import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
@@ -394,7 +394,7 @@ describe.skipIf(!db)("billing privacy", () => {
     await pool.query(
       `INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES('buyer','Buyer','buyer@example.org',true,now())`,
     );
-    const store = new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor));
+    const store = new PostgresPaymentStore(pool, (actor) => verifiedActorEmail(pool, actor));
     const buyer = asActorId("buyer");
     const order = {
       id: "paid",
