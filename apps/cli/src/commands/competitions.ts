@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import {
-  DEFAULT_GAME_EDITION,
   competitionFormatSchema,
   competitionPlatformSchema,
   competitionRegionSchema,
@@ -17,7 +16,7 @@ import { formatGameData, print, printJson } from "../lib/print.ts";
 
 const USAGE = `Uso:
   npm run cli -- statistics-rebuild <orgId> <compId>
-  npm run cli -- comp-create <orgId> <name> [--platform playstation] [--region america] [--tz UTC] [--format league]
+  npm run cli -- comp-create <orgId> <name> [--platform playstation] [--region america] [--tz UTC] [--format league] [--result-source ea-clubs|manual] [--manual-player-stats]
   npm run cli -- comp-list <orgId>
   npm run cli -- comp-show <orgId> <compId>
   npm run cli -- comp-publish <orgId> <compId>
@@ -41,29 +40,6 @@ const USAGE = `Uso:
 
 function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
   return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
-export function compCreate(raw: string[]): Effect.Effect<number, CliError> {
-  return Effect.gen(function* () {
-    const common = parseCommon(raw);
-    const [organizationId, name] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const input = {
-      name,
-      gameEdition: flagString(common.flags, "edition") ?? DEFAULT_GAME_EDITION,
-      platform: competitionPlatformSchema.parse(
-        flagString(common.flags, "platform") ?? "playstation",
-      ),
-      region: competitionRegionSchema.parse(flagString(common.flags, "region") ?? "america"),
-      timeZone: flagString(common.flags, "tz") ?? "UTC",
-      format: competitionFormatSchema.parse(flagString(common.flags, "format") ?? "league"),
-    };
-    const draft = yield* apiCall(configOf(common), (client) =>
-      client.competitions.createDraft(organizationId, input),
-    );
-    if (common.json) printJson(draft);
-    else print("Draft creado: " + formatGameData(draft, 2));
-    return 0;
-  });
 }
 
 export function compList(raw: string[]): Effect.Effect<number, CliError> {

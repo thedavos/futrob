@@ -19,6 +19,7 @@ const now = new Date("2026-10-10T20:00:00.000Z");
 function slot(overrides: Partial<DueProviderSyncSlot> = {}): DueProviderSyncSlot {
   return {
     organizationId: "org-1",
+    resultSource: "ea-clubs",
     providerKey: "ea-clubs",
     externalClubId: "club-home",
     platform: "common-gen5",
@@ -44,6 +45,7 @@ describe("dueProviderSyncTargetsFromSlots", () => {
         }),
         slot({ externalClubId: "club-selected", status: "selected" }),
         slot({ externalClubId: "club-manual", providerKey: "manual" }),
+        slot({ externalClubId: "club-manual-competition", resultSource: "manual" }),
       ],
     });
 
@@ -79,7 +81,7 @@ describe("dueProviderSyncTargetsFromSlots", () => {
 describe("dueProviderSyncTargetFeedFromSlots", () => {
   it("leaves excluded organizations out before applying the limit", async () => {
     const feed = dueProviderSyncTargetFeedFromSlots(
-      () => [
+      async () => [
         slot({ organizationId: "org-free", externalClubId: "club-free" }),
         slot({ organizationId: "org-pro", externalClubId: "club-pro" }),
       ],
@@ -117,7 +119,7 @@ describe("in-memory due sync progress", () => {
     const ids = { generate: () => `progress-${++nextId}` };
     const clock = { now: () => now };
     const useCase = new EnqueueDueProviderSyncsUseCase({
-      targets: dueProviderSyncTargetFeedFromSlots(() => slots, jobs),
+      targets: dueProviderSyncTargetFeedFromSlots(async () => slots, jobs),
       jobs,
       enqueue: new EnqueueProviderSyncJobUseCase({
         jobs,

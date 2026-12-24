@@ -92,6 +92,8 @@ export async function seedComposition(backend: {
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "fc26",
       platform: "playstation",
       region: "south-america",

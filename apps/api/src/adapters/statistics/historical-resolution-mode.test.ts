@@ -225,6 +225,7 @@ function encounterReaderWith(stageId: string): EncounterReaderPort {
     homeExternalClubId: "club-1",
     awayExternalClubId: "club-2",
     providerKey: "ea-clubs",
+    acceptsProviderMatches: true,
   };
   return {
     async getById(encounterId) {

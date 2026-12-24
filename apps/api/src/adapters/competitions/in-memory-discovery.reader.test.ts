@@ -12,6 +12,8 @@ function draft(
     organizationId: asOrganizationId("org-1"),
     modality: "fc-clubs",
     exploreListing: "listed",
+    resultSource: "ea-clubs",
+    manualPlayerStatsEnabled: false,
     gameEdition: "FC 26",
     platform: "playstation",
     region: "america",

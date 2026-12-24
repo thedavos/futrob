@@ -1531,7 +1531,7 @@
             }
           },
           "409": {
-            "description": "A Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
+            "description": "The competition's results are manual (`game_data.encounter_result_source_manual`), or a Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1631,7 +1631,7 @@
             }
           },
           "409": {
-            "description": "A Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
+            "description": "The competition's results are manual (`game_data.encounter_result_source_manual`), or a Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6300,6 +6300,16 @@
                       }
                     ]
                   },
+                  "resultSource": {
+                    "type": "string",
+                    "enum": [
+                      "ea-clubs",
+                      "manual"
+                    ]
+                  },
+                  "manualPlayerStatsEnabled": {
+                    "type": "boolean"
+                  },
                   "creationKey": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{8,120}$"
@@ -6531,6 +6541,16 @@
                               "unlisted"
                             ]
                           },
+                          "resultSource": {
+                            "type": "string",
+                            "enum": [
+                              "ea-clubs",
+                              "manual"
+                            ]
+                          },
+                          "manualPlayerStatsEnabled": {
+                            "type": "boolean"
+                          },
                           "approvedTeamsCount": {
                             "type": "integer",
                             "minimum": 0
@@ -6563,6 +6583,8 @@
                           "schedule",
                           "cover",
                           "exploreListing",
+                          "resultSource",
+                          "manualPlayerStatsEnabled",
                           "createdAt",
                           "updatedAt"
                         ]
@@ -17947,6 +17969,16 @@
               "unlisted"
             ]
           },
+          "resultSource": {
+            "type": "string",
+            "enum": [
+              "ea-clubs",
+              "manual"
+            ]
+          },
+          "manualPlayerStatsEnabled": {
+            "type": "boolean"
+          },
           "approvedTeamsCount": {
             "type": "integer",
             "minimum": 0
@@ -17979,6 +18011,8 @@
           "schedule",
           "cover",
           "exploreListing",
+          "resultSource",
+          "manualPlayerStatsEnabled",
           "createdAt",
           "updatedAt"
         ]
@@ -18249,6 +18283,16 @@
                   "unlisted"
                 ]
               },
+              "resultSource": {
+                "type": "string",
+                "enum": [
+                  "ea-clubs",
+                  "manual"
+                ]
+              },
+              "manualPlayerStatsEnabled": {
+                "type": "boolean"
+              },
               "approvedTeamsCount": {
                 "type": "integer",
                 "minimum": 0
@@ -18281,6 +18325,8 @@
               "schedule",
               "cover",
               "exploreListing",
+              "resultSource",
+              "manualPlayerStatsEnabled",
               "createdAt",
               "updatedAt"
             ]
@@ -18651,6 +18697,16 @@
                 ]
               }
             ]
+          },
+          "resultSource": {
+            "type": "string",
+            "enum": [
+              "ea-clubs",
+              "manual"
+            ]
+          },
+          "manualPlayerStatsEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -23356,6 +23412,16 @@
                   "unlisted"
                 ]
               },
+              "resultSource": {
+                "type": "string",
+                "enum": [
+                  "ea-clubs",
+                  "manual"
+                ]
+              },
+              "manualPlayerStatsEnabled": {
+                "type": "boolean"
+              },
               "approvedTeamsCount": {
                 "type": "integer",
                 "minimum": 0
@@ -23388,6 +23454,8 @@
               "schedule",
               "cover",
               "exploreListing",
+              "resultSource",
+              "manualPlayerStatsEnabled",
               "createdAt",
               "updatedAt"
             ]
@@ -23648,6 +23716,16 @@
                         "unlisted"
                       ]
                     },
+                    "resultSource": {
+                      "type": "string",
+                      "enum": [
+                        "ea-clubs",
+                        "manual"
+                      ]
+                    },
+                    "manualPlayerStatsEnabled": {
+                      "type": "boolean"
+                    },
                     "approvedTeamsCount": {
                       "type": "integer",
                       "minimum": 0
@@ -23680,6 +23758,8 @@
                     "schedule",
                     "cover",
                     "exploreListing",
+                    "resultSource",
+                    "manualPlayerStatsEnabled",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -32476,6 +32556,16 @@
                         "unlisted"
                       ]
                     },
+                    "resultSource": {
+                      "type": "string",
+                      "enum": [
+                        "ea-clubs",
+                        "manual"
+                      ]
+                    },
+                    "manualPlayerStatsEnabled": {
+                      "type": "boolean"
+                    },
                     "approvedTeamsCount": {
                       "type": "integer",
                       "minimum": 0
@@ -32508,6 +32598,8 @@
                     "schedule",
                     "cover",
                     "exploreListing",
+                    "resultSource",
+                    "manualPlayerStatsEnabled",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -32717,6 +32809,16 @@
                           "unlisted"
                         ]
                       },
+                      "resultSource": {
+                        "type": "string",
+                        "enum": [
+                          "ea-clubs",
+                          "manual"
+                        ]
+                      },
+                      "manualPlayerStatsEnabled": {
+                        "type": "boolean"
+                      },
                       "approvedTeamsCount": {
                         "type": "integer",
                         "minimum": 0
@@ -32749,6 +32851,8 @@
                       "schedule",
                       "cover",
                       "exploreListing",
+                      "resultSource",
+                      "manualPlayerStatsEnabled",
                       "createdAt",
                       "updatedAt"
                     ]
@@ -44362,6 +44466,16 @@
                         "unlisted"
                       ]
                     },
+                    "resultSource": {
+                      "type": "string",
+                      "enum": [
+                        "ea-clubs",
+                        "manual"
+                      ]
+                    },
+                    "manualPlayerStatsEnabled": {
+                      "type": "boolean"
+                    },
                     "approvedTeamsCount": {
                       "type": "integer",
                       "minimum": 0
@@ -44394,6 +44508,8 @@
                     "schedule",
                     "cover",
                     "exploreListing",
+                    "resultSource",
+                    "manualPlayerStatsEnabled",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -48807,6 +48923,16 @@
                         "unlisted"
                       ]
                     },
+                    "resultSource": {
+                      "type": "string",
+                      "enum": [
+                        "ea-clubs",
+                        "manual"
+                      ]
+                    },
+                    "manualPlayerStatsEnabled": {
+                      "type": "boolean"
+                    },
                     "approvedTeamsCount": {
                       "type": "integer",
                       "minimum": 0
@@ -48839,6 +48965,8 @@
                     "schedule",
                     "cover",
                     "exploreListing",
+                    "resultSource",
+                    "manualPlayerStatsEnabled",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -59528,6 +59656,16 @@
                 ]
               }
             ]
+          },
+          "resultSource": {
+            "type": "string",
+            "enum": [
+              "ea-clubs",
+              "manual"
+            ]
+          },
+          "manualPlayerStatsEnabled": {
+            "type": "boolean"
           },
           "rules": {
             "type": "object",

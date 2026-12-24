@@ -90,13 +90,14 @@ export async function freshExpiryDatabase(
       const directory = await mkdtemp(join(tmpdir(), "expiry-legacy-"));
       try {
         for (const name of await readdir(MIGRATIONS_DIRECTORY)) {
-          // 0057 and 0070 only add competition columns the current competition adapter reads
+          // 0057, 0070 and 0090 only add competition columns the current competition adapter reads
           // and writes. Expiry rows under test stay on the pre-0055 schema.
           if (
             name.endsWith(".sql") &&
             (name < "0055" ||
               name === "0057_competition_ranking_eligibility.sql" ||
-              name === "0070_competition_explore_listing.sql")
+              name === "0070_competition_explore_listing.sql" ||
+              name === "0090_competition_result_source.sql")
           )
             await cp(join(MIGRATIONS_DIRECTORY, name), join(directory, name));
         }

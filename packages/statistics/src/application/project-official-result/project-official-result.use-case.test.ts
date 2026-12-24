@@ -608,6 +608,7 @@ describe("ProjectOfficialResultUseCase", () => {
         homeExternalClubId: "club-1",
         awayExternalClubId: "club-2",
         providerKey: "ea-clubs",
+        acceptsProviderMatches: true,
       },
     });
 
@@ -1559,6 +1560,7 @@ describe("ProjectOfficialResultUseCase", () => {
                 homeExternalClubId: "club-3",
                 awayExternalClubId: "club-4",
                 providerKey: "ea-clubs",
+                acceptsProviderMatches: true,
               }
             : defaultEncounter(first),
       },
@@ -2576,6 +2578,7 @@ function defaultEncounter(result: OfficialResult): EncounterScheduleSnapshot {
     homeExternalClubId: "club-1",
     awayExternalClubId: "club-2",
     providerKey: "ea-clubs",
+    acceptsProviderMatches: true,
   };
 }
 

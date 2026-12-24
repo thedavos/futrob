@@ -31,6 +31,7 @@ const encounter = {
   homeExternalClubId: null,
   awayExternalClubId: null,
   providerKey: null,
+  acceptsProviderMatches: true,
 };
 
 const providerMatch: ProviderMatch = {

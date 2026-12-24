@@ -110,6 +110,40 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
     expect(selections.selections.size).toBe(0);
   });
 
+  it("refuses a stored eligible candidate when the encounter captures results by hand", async () => {
+    const snapshot = encounterSnapshot();
+    const associations = new MemoryEncounterCandidateAssociations();
+    const selections = new MemoryOfficialSelections();
+    const encounterReader = new MutableEncounterReader(snapshot);
+    await new AssociateEncounterCandidatesUseCase({
+      encounterReader,
+      providerMatches: new WindowedProviderMatchReader([
+        providerMatch("match-t", "2026-09-14T20:00:00.000Z"),
+      ]),
+      associations,
+      clock: fixedClock,
+    }).execute(snapshot);
+    encounterReader.snapshot = { ...snapshot, acceptsProviderMatches: false };
+    const select = new SelectOfficialMatchesUseCase({
+      commandDigest: createTestCommandDigest(),
+      encounterReader,
+      selections,
+      results: new MemoryOfficialResults(),
+      associations,
+      teamRepresentation: representation(),
+      eventPublisher: publisher,
+      authorization: allowAll,
+      ids: counterIds("sel-manual"),
+      clock: fixedClock,
+    });
+
+    const result = await select.execute(proposeInput(snapshot, "match-t"));
+
+    expect(associations.rows.map((row) => row.eligible)).toEqual([true]);
+    expect(result.isErr() && result.error.code).toBe("results.candidate_not_associated");
+    expect(selections.selections.size).toBe(0);
+  });
+
   it("fails select when recalc marks the candidate ineligible before save", async () => {
     const snapshot = encounterSnapshot();
     const inner = new MemoryEncounterCandidateAssociations();

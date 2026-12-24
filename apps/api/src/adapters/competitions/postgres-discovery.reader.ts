@@ -36,6 +36,8 @@ const discoveryRowSchema = z.object({
   cover_kind: z.string().optional(),
   cover_value: z.string().optional(),
   explore_listing: z.string().min(1),
+  result_source: z.string().min(1),
+  manual_player_stats_enabled: z.boolean(),
   cursor_updated_at: z.string(),
 });
 
@@ -149,6 +151,7 @@ export class PostgresCompetitionDiscoveryReader implements CompetitionDiscoveryR
               c.region, c.time_zone, c.format, c.created_by_actor_id, c.creation_key,
               c.created_at, c.updated_at, c.min_teams, c.max_teams,
               c.starts_on, c.ends_on, c.cover_kind, c.cover_value, c.explore_listing,
+              c.result_source, c.manual_player_stats_enabled,
               to_char(c.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
                 AS cursor_updated_at,
               (SELECT COUNT(*)::int FROM competition_entries e

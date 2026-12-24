@@ -4,19 +4,25 @@ import {
   InvalidCompetitionCover,
   InvalidCompetitionSchedule,
   InvalidCompetitionTeamRange,
+  InvalidManualPlayerStats,
   type CompetitionProfileError,
 } from "../domain/errors/competition.errors.ts";
 import {
   parseCompetitionCover,
   type CompetitionCoverInput,
 } from "../domain/value-objects/competition-cover.ts";
+import {
+  resolveResultSettings,
+  type CompetitionResultSettings,
+} from "../domain/value-objects/competition-result-source.ts";
 import { parseSchedule } from "../domain/value-objects/competition-schedule.ts";
 import { parseTeamRange } from "../domain/value-objects/team-range.ts";
 
-export type CompetitionProfile = Pick<Competition, "teams" | "schedule" | "cover">;
+export type CompetitionProfile = Pick<Competition, "teams" | "schedule" | "cover"> &
+  CompetitionResultSettings;
 
 /** Omitted parts keep `current`; create passes the defaults as `current`. */
-export interface CompetitionProfileInput {
+export interface CompetitionProfileInput extends Partial<CompetitionResultSettings> {
   readonly teams?: { readonly min: number; readonly max: number | null };
   readonly schedule?: { readonly startsOn: string | null; readonly endsOn: string | null };
   readonly cover?: CompetitionCoverInput;
@@ -52,5 +58,13 @@ export function resolveCompetitionProfile(
         message: "Cover must be a preset or an upload owned by this organization",
       }),
     );
-  return ok({ teams, schedule, cover });
+  const resultSettings = resolveResultSettings(current, input);
+  if (!resultSettings)
+    return err(
+      new InvalidManualPlayerStats({
+        code: "competitions.invalid_manual_player_stats",
+        message: "Manual player stats need a competition with a manual result source",
+      }),
+    );
+  return ok({ teams, schedule, cover, ...resultSettings });
 }

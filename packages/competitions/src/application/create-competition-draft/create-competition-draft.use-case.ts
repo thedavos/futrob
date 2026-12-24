@@ -37,6 +37,7 @@ import type { CompetitionMatchRules } from "../../domain/value-objects/resolutio
 import { isActiveCompetitionStatus } from "../../domain/policies/competition-lifecycle.ts";
 import { COMPETITION_PERMISSION } from "../../domain/policies/competition-permissions.ts";
 import { DEFAULT_COMPETITION_COVER } from "../../domain/value-objects/competition-cover.ts";
+import { DEFAULT_RESULT_SETTINGS } from "../../domain/value-objects/competition-result-source.ts";
 import { EMPTY_SCHEDULE } from "../../domain/value-objects/competition-schedule.ts";
 import { DEFAULT_TEAM_RANGE } from "../../domain/value-objects/team-range.ts";
 import {
@@ -50,6 +51,7 @@ const DEFAULT_PROFILE: CompetitionProfile = {
   teams: DEFAULT_TEAM_RANGE,
   schedule: EMPTY_SCHEDULE,
   cover: DEFAULT_COMPETITION_COVER,
+  ...DEFAULT_RESULT_SETTINGS,
 };
 
 export interface CreateCompetitionDraftInput extends CompetitionProfileInput {

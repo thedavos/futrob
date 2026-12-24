@@ -932,9 +932,11 @@ paths:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
         "409":
-          description: A Team has no connected EA club
-            (`game_data.encounter_clubs_not_connected`, `details.sides`) or not
-            an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)
+          description: The competition's results are manual
+            (`game_data.encounter_result_source_manual`), or a Team has no
+            connected EA club (`game_data.encounter_clubs_not_connected`,
+            `details.sides`) or not an EA Clubs one
+            (`game_data.encounter_clubs_provider_mismatch`)
           content:
             application/json:
               schema:
@@ -998,9 +1000,11 @@ paths:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
         "409":
-          description: A Team has no connected EA club
-            (`game_data.encounter_clubs_not_connected`, `details.sides`) or not
-            an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)
+          description: The competition's results are manual
+            (`game_data.encounter_result_source_manual`), or a Team has no
+            connected EA club (`game_data.encounter_clubs_not_connected`,
+            `details.sides`) or not an EA Clubs one
+            (`game_data.encounter_clubs_provider_mismatch`)
           content:
             application/json:
               schema:
@@ -4113,6 +4117,13 @@ paths:
                       required:
                         - kind
                         - key
+                resultSource:
+                  type: string
+                  enum:
+                    - ea-clubs
+                    - manual
+                manualPlayerStatsEnabled:
+                  type: boolean
                 creationKey:
                   type: string
                   pattern: ^[A-Za-z0-9_-]{8,120}$
@@ -4280,6 +4291,13 @@ paths:
                           enum:
                             - listed
                             - unlisted
+                        resultSource:
+                          type: string
+                          enum:
+                            - ea-clubs
+                            - manual
+                        manualPlayerStatsEnabled:
+                          type: boolean
                         approvedTeamsCount:
                           type: integer
                           minimum: 0
@@ -4307,6 +4325,8 @@ paths:
                         - schedule
                         - cover
                         - exploreListing
+                        - resultSource
+                        - manualPlayerStatsEnabled
                         - createdAt
                         - updatedAt
                   organizationTeamsCount:
@@ -11739,6 +11759,13 @@ components:
           enum:
             - listed
             - unlisted
+        resultSource:
+          type: string
+          enum:
+            - ea-clubs
+            - manual
+        manualPlayerStatsEnabled:
+          type: boolean
         approvedTeamsCount:
           type: integer
           minimum: 0
@@ -11766,6 +11793,8 @@ components:
         - schedule
         - cover
         - exploreListing
+        - resultSource
+        - manualPlayerStatsEnabled
         - createdAt
         - updatedAt
     CompetitionApplication:
@@ -11961,6 +11990,13 @@ components:
               enum:
                 - listed
                 - unlisted
+            resultSource:
+              type: string
+              enum:
+                - ea-clubs
+                - manual
+            manualPlayerStatsEnabled:
+              type: boolean
             approvedTeamsCount:
               type: integer
               minimum: 0
@@ -11988,6 +12024,8 @@ components:
             - schedule
             - cover
             - exploreListing
+            - resultSource
+            - manualPlayerStatsEnabled
             - createdAt
             - updatedAt
         rules:
@@ -12252,6 +12290,13 @@ components:
               required:
                 - kind
                 - key
+        resultSource:
+          type: string
+          enum:
+            - ea-clubs
+            - manual
+        manualPlayerStatsEnabled:
+          type: boolean
       required:
         - name
         - gameEdition
@@ -15657,6 +15702,13 @@ components:
               enum:
                 - listed
                 - unlisted
+            resultSource:
+              type: string
+              enum:
+                - ea-clubs
+                - manual
+            manualPlayerStatsEnabled:
+              type: boolean
             approvedTeamsCount:
               type: integer
               minimum: 0
@@ -15684,6 +15736,8 @@ components:
             - schedule
             - cover
             - exploreListing
+            - resultSource
+            - manualPlayerStatsEnabled
             - createdAt
             - updatedAt
         organization:
@@ -15870,6 +15924,13 @@ components:
                     enum:
                       - listed
                       - unlisted
+                  resultSource:
+                    type: string
+                    enum:
+                      - ea-clubs
+                      - manual
+                  manualPlayerStatsEnabled:
+                    type: boolean
                   approvedTeamsCount:
                     type: integer
                     minimum: 0
@@ -15897,6 +15958,8 @@ components:
                   - schedule
                   - cover
                   - exploreListing
+                  - resultSource
+                  - manualPlayerStatsEnabled
                   - createdAt
                   - updatedAt
               organization:
@@ -22056,6 +22119,13 @@ components:
                     enum:
                       - listed
                       - unlisted
+                  resultSource:
+                    type: string
+                    enum:
+                      - ea-clubs
+                      - manual
+                  manualPlayerStatsEnabled:
+                    type: boolean
                   approvedTeamsCount:
                     type: integer
                     minimum: 0
@@ -22083,6 +22153,8 @@ components:
                   - schedule
                   - cover
                   - exploreListing
+                  - resultSource
+                  - manualPlayerStatsEnabled
                   - createdAt
                   - updatedAt
               role:
@@ -22236,6 +22308,13 @@ components:
                       enum:
                         - listed
                         - unlisted
+                    resultSource:
+                      type: string
+                      enum:
+                        - ea-clubs
+                        - manual
+                    manualPlayerStatsEnabled:
+                      type: boolean
                     approvedTeamsCount:
                       type: integer
                       minimum: 0
@@ -22263,6 +22342,8 @@ components:
                     - schedule
                     - cover
                     - exploreListing
+                    - resultSource
+                    - manualPlayerStatsEnabled
                     - createdAt
                     - updatedAt
             required:
@@ -30548,6 +30629,13 @@ components:
                     enum:
                       - listed
                       - unlisted
+                  resultSource:
+                    type: string
+                    enum:
+                      - ea-clubs
+                      - manual
+                  manualPlayerStatsEnabled:
+                    type: boolean
                   approvedTeamsCount:
                     type: integer
                     minimum: 0
@@ -30575,6 +30663,8 @@ components:
                   - schedule
                   - cover
                   - exploreListing
+                  - resultSource
+                  - manualPlayerStatsEnabled
                   - createdAt
                   - updatedAt
               role:
@@ -33772,6 +33862,13 @@ components:
                     enum:
                       - listed
                       - unlisted
+                  resultSource:
+                    type: string
+                    enum:
+                      - ea-clubs
+                      - manual
+                  manualPlayerStatsEnabled:
+                    type: boolean
                   approvedTeamsCount:
                     type: integer
                     minimum: 0
@@ -33799,6 +33896,8 @@ components:
                   - schedule
                   - cover
                   - exploreListing
+                  - resultSource
+                  - manualPlayerStatsEnabled
                   - createdAt
                   - updatedAt
               organization:
@@ -41324,6 +41423,13 @@ components:
               required:
                 - kind
                 - key
+        resultSource:
+          type: string
+          enum:
+            - ea-clubs
+            - manual
+        manualPlayerStatsEnabled:
+          type: boolean
         rules:
           type: object
           properties:

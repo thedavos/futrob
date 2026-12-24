@@ -28,6 +28,7 @@ import { createApp } from "@/app.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
+import { competitionDraftFixture } from "@/testing/competition-draft.fixture.ts";
 
 const authorization: AuthorizationPort = {
   async decide(request) {
@@ -88,6 +89,9 @@ describe("GET /v1/encounters/:encounterId/candidates", () => {
     const competitionId = asCompetitionId("competition-candidates-1");
     const homeTeamId = asTeamId("team-home");
     const awayTeamId = asTeamId("team-away");
+    await modules.competitions.repository.saveDraft(
+      competitionDraftFixture({ id: competitionId, organizationId }),
+    );
     await modules.scheduling.encounters.upsert({
       encounterId,
       organizationId,
@@ -147,6 +151,7 @@ describe("GET /v1/encounters/:encounterId/candidates", () => {
         modules.scheduling.encounters,
         modules.scheduling.officialMatches,
         modules.teams.externalClubConnections,
+        modules.competitions.resultSources,
       ),
       providerMatches,
       authorization,

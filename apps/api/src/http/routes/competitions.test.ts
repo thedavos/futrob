@@ -109,6 +109,73 @@ describe("apps/api http competitions", () => {
     expect(await foreignCover.json()).toMatchObject({ code: "competitions.invalid_cover" });
   });
 
+  it("competitions: creates, edits and lists a manual result source, and rejects player stats on EA", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-manual-organizer";
+    const { organizationId, competition } = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        name: "Manual Org",
+        competition: onboardingCompetition,
+        gameAccount: null,
+      }),
+    });
+    expect(competition.competition).toMatchObject({
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
+    });
+    await assignOrganizationPlanForTest(modules, {
+      organizationId: asOrganizationId(organizationId),
+      actorId: asActorId(organizer),
+    });
+    const createPath = `/v1/organizations/${organizationId}/competitions`;
+    const send = (path: string, method: "POST" | "PATCH", body: unknown) =>
+      app.request(path, {
+        method,
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify(body),
+      });
+
+    const refused = await send(createPath, "POST", {
+      ...onboardingCompetition,
+      manualPlayerStatsEnabled: true,
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      code: "competitions.invalid_manual_player_stats",
+    });
+
+    const created = await send(createPath, "POST", {
+      ...onboardingCompetition,
+      name: "Copa Manual",
+      resultSource: "manual",
+      manualPlayerStatsEnabled: true,
+    });
+    expect(created.status).toBe(201);
+    const manual = getCompetitionDraftResponseSchema.parse(await created.json()).competition;
+    expect(manual).toMatchObject({ resultSource: "manual", manualPlayerStatsEnabled: true });
+
+    const listed = await app.request(createPath, { headers: serviceHeaders(organizer) });
+    const { competitions } = listOrganizationCompetitionsResponseSchema.parse(await listed.json());
+    expect(new Map(competitions.map((item) => [item.id, item.resultSource]))).toEqual(
+      new Map([
+        [competition.competition.id, "ea-clubs"],
+        [manual.id, "manual"],
+      ]),
+    );
+
+    const edited = await send(`${createPath}/${manual.id}`, "PATCH", {
+      ...onboardingCompetition,
+      rules: LEAGUE_RULES,
+      resultSource: "ea-clubs",
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({
+      competition: { resultSource: "ea-clubs", manualPlayerStatsEnabled: false },
+    });
+  });
+
   it("competitions: opens registration, freezes structure, lists it in explore and closes back to draft", async () => {
     const app = buildApp(stubFetch);
     const organizer = "actor-registration-organizer";
