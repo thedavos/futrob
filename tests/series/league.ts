@@ -16,6 +16,9 @@ export async function league(
   resolutionMode: CompetitionMatchRulesDto["resolutionMode"],
   { app, browser, screen }: { app: WebApp; browser: Browser; screen: Screen },
 ) {
+  // Load the cold Vite route while the API creates the league. The submit button
+  // stays disabled until the login form itself hydrates.
+  await app.open("/login");
   const run = randomUUID().slice(0, 8);
   const owner = await register("Organizador E2E");
   await verifyMail(owner);
@@ -75,8 +78,6 @@ export async function league(
   });
   const invitation = { token: invite.token };
   await denied(staff.client.identity.inspectCompetitionInvitation(invitation), [400, 409]);
-  await app.open("/login");
-  await expect(screen.getByRole("region", "Notificaciones")).toBeAttached();
   await expect(screen.getByRole("button", "Iniciar sesión")).toBeEnabled();
   await screen.getByLabel("Correo electrónico").fill(staff.email);
   await screen.getByLabel("Contraseña").fill(secrets.get("signupPassword"));

@@ -1,3 +1,4 @@
+import { RESULT_PERMISSION } from "@futrob/results";
 import { parseOrganizationSlug } from "@futrob/organizations";
 import {
   asFixtureRoundId,
@@ -26,6 +27,7 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 import { createModules, type AppModules } from "./create-modules.ts";
 
@@ -121,6 +123,56 @@ suite("competition Encounter list authorization on Postgres", () => {
 
     await grant(CAPTAIN, ownOf(LARGE), "deny");
     expect(await list(CAPTAIN, LARGE)).toEqual([others[0]]);
+  });
+
+  it("limits dispute review to the delegated competition until revocation", async () => {
+    // Two active competitions plus a separate competition staff seat require League.
+    await assignOrganizationPlanForTest(modules, { organizationId: ORG, actorId: ORGANIZER });
+    const delegate = asActorId("competition-staff");
+    await seedActors(isolated.pool, delegate);
+    await modules.organizations.repositories.memberships.add({
+      organizationId: ORG,
+      actorId: delegate,
+      role: "member",
+      createdAt: SEEDED_AT,
+    });
+    const queue = (competitionId: CompetitionId, actorId = delegate) =>
+      modules.listCompetitionDisputes.execute({ actorId, organizationId: ORG, competitionId });
+    for (const id of [SMALL, LARGE]) {
+      const joined = await modules.competitions.join.execute({
+        organizationId: ORG,
+        competitionId: id,
+        actorId: delegate,
+        role: "staff",
+      });
+      if (!joined.isOk()) throw joined.error;
+      expect(joined.value.role).toBe("staff");
+      // Organization staff can already review disputes in both competitions.
+      expect(await queue(id, STAFF)).toMatchObject({ competition: { id }, disputes: [] });
+      expect(await queue(id)).toBeNull();
+    }
+    const scope = { organizationId: ORG, competitionId: SMALL };
+    const saved = await modules.authorization.upsertGrant.execute({
+      actorId: ORGANIZER,
+      targetActorId: delegate,
+      organizationId: ORG,
+      permission: RESULT_PERMISSION.resultApprove,
+      effect: "allow",
+      scopeType: "competition",
+      scopeId: SMALL,
+      scope,
+    });
+    if (!saved.isOk()) throw saved.error;
+    expect(await queue(SMALL)).toMatchObject({ competition: { id: SMALL }, disputes: [] });
+    expect(await queue(LARGE)).toBeNull();
+    const revoked = await modules.authorization.deleteGrant.execute({
+      actorId: ORGANIZER,
+      grantId: saved.value.id,
+      scope,
+    });
+    if (!revoked.isOk()) throw revoked.error;
+    expect(await queue(SMALL)).toBeNull();
+    expect(await queue(LARGE)).toBeNull();
   });
 
   it("sends as many statements for 51 Encounters as for 2", async () => {
