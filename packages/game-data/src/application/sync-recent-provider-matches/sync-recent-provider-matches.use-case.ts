@@ -47,8 +47,8 @@ export class SyncRecentProviderMatchesUseCase {
     }
 
     await this.deps.transaction.runInTransaction(async () => {
-      for (const draft of ingested.value.observations) {
-        const observation: RawProviderObservation = {
+      await this.deps.rawObservations.appendMany(
+        ingested.value.observations.map((draft): RawProviderObservation => ({
           id: this.deps.ids.generate(),
           providerKey: draft.providerKey,
           resourceType: draft.resourceType,
@@ -60,10 +60,8 @@ export class SyncRecentProviderMatchesUseCase {
           observedAt: draft.observedAt,
           httpStatus: draft.httpStatus,
           schemaVersion: draft.schemaVersion,
-        };
-        await this.deps.rawObservations.append(observation);
-      }
-
+        })),
+      );
       await this.deps.matches.upsertMany(ingested.value.matches);
       await afterPersist?.(ingested.value.matches);
     });

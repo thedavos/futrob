@@ -97,6 +97,9 @@ Cualquier plataforma que ejecute Node 24 sobre el monorepo:
 - Arranque: `npm run start -w @futrob/auth`. Escucha en `PORT`.
 - Healthcheck: `GET /meta/health` (200 con Postgres y tablas listas, 503 si no).
 - Apagado: maneja `SIGTERM`.
+- Conexiones inactivas: `HTTP_KEEP_ALIVE_TIMEOUT_MS` (65000 por defecto) y
+  `HTTP_HEADERS_TIMEOUT_MS` (66000, siempre al menos 1000 por encima) superan la espera del proxy.
+  Falta medir su efecto detrás de Railway.
 - Variables: `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `APP_BASE_URL`,
   `BETTER_AUTH_TRUSTED_ORIGINS`, `AUTH_PROXY_SECRET`, `AUTH_INTERNAL_SECRET`,
   `AUTH_TRUSTED_IP_HEADER`, `NODE_ENV=production`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`,

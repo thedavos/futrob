@@ -73,6 +73,17 @@ export type {
 export type { GameDataProviderRegistryPort } from "./domain/ports/game-data-provider-registry.port.ts";
 export type { ProviderMatchRepository } from "./domain/ports/provider-match.repository.ts";
 export type { RawObservationRepository } from "./domain/ports/raw-observation.repository.ts";
+export type { RawObservationRetentionRepository } from "./domain/ports/raw-observation-retention.repository.ts";
+export type {
+  RawObservationArchiveContent,
+  RawObservationArchivePort,
+  RawObservationArchiveReceipt,
+} from "./domain/ports/raw-observation-archive.port.ts";
+export {
+  RawObservationArchiveCorrupted,
+  RawObservationArchiveUnavailable,
+  type RawObservationArchiveError,
+} from "./domain/errors/raw-observation-archive.errors.ts";
 export type { ProviderSyncJobRepository } from "./domain/ports/provider-sync-job.repository.ts";
 export type {
   DueProviderSyncTarget,
@@ -142,6 +153,11 @@ export {
   type PlayerRecentProviderMatchResult,
 } from "./application/get-player-recent-provider-match/get-player-recent-provider-match.use-case.ts";
 export { SyncRecentProviderMatchesUseCase } from "./application/sync-recent-provider-matches/sync-recent-provider-matches.use-case.ts";
+export {
+  ArchiveRawProviderObservationsUseCase,
+  RAW_OBSERVATION_RETENTION_DAYS,
+  type ArchiveRawProviderObservationsResult,
+} from "./application/archive-raw-provider-observations/archive-raw-provider-observations.use-case.ts";
 export {
   EnqueueProviderSyncJobUseCase,
   type EnqueueProviderSyncJobInput,

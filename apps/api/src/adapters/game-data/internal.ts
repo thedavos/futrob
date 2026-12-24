@@ -6,7 +6,5 @@ export {
   InMemoryProviderMatchRepository,
   InMemoryRawObservationRepository,
 } from "./persistence/in-memory.repository.ts";
-export {
-  PostgresProviderMatchRepository,
-  PostgresRawObservationRepository,
-} from "./persistence/postgres.repository.ts";
+export { PostgresProviderMatchRepository } from "./persistence/postgres.repository.ts";
+export { PostgresRawObservationRepository } from "./persistence/postgres-raw-observation.repository.ts";

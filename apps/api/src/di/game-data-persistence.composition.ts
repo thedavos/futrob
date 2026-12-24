@@ -2,10 +2,8 @@ import {
   InMemoryProviderMatchRepository,
   InMemoryRawObservationRepository,
 } from "@/adapters/game-data/persistence/in-memory.repository.ts";
-import {
-  PostgresProviderMatchRepository,
-  PostgresRawObservationRepository,
-} from "@/adapters/game-data/persistence/postgres.repository.ts";
+import { PostgresProviderMatchRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
+import { PostgresRawObservationRepository } from "@/adapters/game-data/persistence/postgres-raw-observation.repository.ts";
 import { InMemoryProviderSyncJobRepository } from "@/adapters/game-data/jobs/in-memory-provider-sync-job.repository.ts";
 import { PostgresProviderSyncJobRepository } from "@/adapters/game-data/jobs/postgres-provider-sync-job.repository.ts";
 import { InMemoryProviderCircuitBreaker } from "@/adapters/game-data/resilience/provider-circuit-breaker.ts";
@@ -18,6 +16,7 @@ import {
   InMemoryProviderHealthRepository,
   PostgresProviderHealthRepository,
 } from "@/adapters/game-data/health/provider-health.repository.ts";
+import { schedulePeriodicTask, type PeriodicTask } from "@/utils/periodic-task.ts";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import type { ClockPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
@@ -56,23 +55,42 @@ export function createGameDataPersistence(
   };
 }
 
-export function startProfileCachePurge(
-  pool: Pool | undefined,
-  clock: ClockPort,
-  onError: (error: Error) => void,
-) {
-  if (!pool) return null;
-  const cache = new PostgresProviderResponseCache(pool);
-  let running = false;
-  const timer = setInterval(() => {
-    if (running) return;
-    running = true;
-    void cache
-      .purgeExpiredProfiles(clock.now())
-      .catch(onError)
-      .finally(() => {
-        running = false;
-      });
-  }, 60_000).unref();
-  return () => clearInterval(timer);
+/** How often the API purges provider responses nothing can serve any more. */
+export const PROVIDER_CACHE_PURGE_INTERVAL_MS = 60_000;
+const PROVIDER_CACHE_PURGE_BATCH_SIZE = 500;
+/** Statements of each kind one run sends at most; whatever is left goes on the next run. */
+const PROVIDER_CACHE_PURGE_MAX_BATCHES = 20;
+
+/**
+ * Purges `provider_response_cache` on a timer: profile windows once they stop being fresh, every
+ * other entry once it is past `stale_until`. `null` without Postgres.
+ */
+export function startProviderCachePurge(
+  input: Readonly<{
+    pool: Pool | undefined;
+    clock: ClockPort;
+    onError: (error: Error) => void;
+    batchSize?: number;
+    intervalMs?: number;
+  }>,
+): PeriodicTask | null {
+  if (!input.pool) return null;
+  const cache = new PostgresProviderResponseCache(input.pool);
+  const batchSize = input.batchSize ?? PROVIDER_CACHE_PURGE_BATCH_SIZE;
+  return schedulePeriodicTask({
+    intervalMs: input.intervalMs ?? PROVIDER_CACHE_PURGE_INTERVAL_MS,
+    onError: input.onError,
+    async run(shouldStop) {
+      const now = input.clock.now();
+      const purges = [
+        () => cache.purgeExpiredProfiles(now, batchSize),
+        () => cache.purgeExpired({ now, batchSize }),
+      ];
+      for (const purge of purges) {
+        for (let batch = 0; batch < PROVIDER_CACHE_PURGE_MAX_BATCHES && !shouldStop(); batch += 1) {
+          if ((await purge()) < batchSize) break;
+        }
+      }
+    },
+  });
 }

@@ -1,5 +1,5 @@
 import "@/http/openapi/zod-openapi-setup.ts";
-import { startProfileCachePurge } from "@/di/game-data-persistence.composition.ts";
+import { startProviderCachePurge } from "@/di/game-data-persistence.composition.ts";
 import { serve } from "@hono/node-server";
 import {
   createPostgresHealth,
@@ -21,6 +21,11 @@ import {
 } from "@/context/styled-console-logger.ts";
 import { paymentSettings, runBillingMaintenance } from "@/di/payment-settings.ts";
 import { createModules } from "@/di/create-modules.ts";
+import {
+  rawArchiveConfigFromEnv,
+  startRawObservationArchive,
+} from "@/di/raw-observation-archive.composition.ts";
+import { httpServerTimeouts } from "@/http-timeouts.ts";
 import {
   rateLimitSettingsFromEnv,
   startRateLimitWindowPurge,
@@ -125,9 +130,32 @@ const paymentTimer = modules.billing.payments
       }
     }, 15000).unref()
   : undefined;
-const stopProfilePurge = startProfileCachePurge(pool, { now: () => new Date() }, (error) =>
-  apiConsoleLogger.error("profile_cache.purge.failed", { errorName: error.name }),
-);
+const providerCachePurge = startProviderCachePurge({
+  pool,
+  clock: { now: () => new Date() },
+  onError: (error) =>
+    apiConsoleLogger.error("provider_cache.purge.failed", { errorName: error.name }),
+});
+
+const rawArchiveConfig = rawArchiveConfigFromEnv(process.env);
+if (env.nodeEnv === "production" && rawArchiveConfig.status === "disabled") {
+  apiConsoleLogger.warn("raw_archive.not_configured", {
+    detail: "Raw provider payloads stay in Postgres until the archive is configured.",
+    variables: rawArchiveConfig.variables.join(","),
+  });
+}
+const rawObservationArchive = startRawObservationArchive({
+  pool,
+  config: rawArchiveConfig,
+  clock: { now: () => new Date() },
+  fetcher: fetch,
+  onArchived: (result) => apiConsoleLogger.info("raw_archive.run.completed", result),
+  onError: (error) =>
+    apiConsoleLogger.error("raw_archive.run.failed", {
+      errorName: error.name,
+      reason: error.message,
+    }),
+});
 
 const rateLimitPurgeSchedule = startRateLimitWindowPurge({
   pool: rateLimitPool,
@@ -176,13 +204,17 @@ const app = createApp({
     : styledConsoleCorrelationLogger,
 });
 
-const server = serve({ fetch: app.fetch, port: env.port }, (info) => {
-  apiConsoleLogger.info("server.listening", {
-    url: `http://localhost:${info.port}/v1`,
-  });
-});
+const server = serve(
+  { fetch: app.fetch, port: env.port, serverOptions: httpServerTimeouts(process.env) },
+  (info) => {
+    apiConsoleLogger.info("server.listening", {
+      url: `http://localhost:${info.port}/v1`,
+    });
+  },
+);
 
 const SHUTDOWN_CLOSE_TIMEOUT_MS = 10_000;
+const SHUTDOWN_PURGE_TIMEOUT_MS = 2_000;
 const SHUTDOWN_FLUSH_MS = 2_000;
 let shuttingDown = false;
 
@@ -190,7 +222,8 @@ async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   clearInterval(paymentTimer);
-  stopProfilePurge?.();
+  // Timers stop here; a run in progress ends at its next batch while HTTP drains.
+  const purges = Promise.allSettled([providerCachePurge?.stop(), rawObservationArchive?.stop()]);
   apiConsoleLogger.info("server.stopping", { signal });
   await Promise.race([
     new Promise<void>((resolve) => server.close(() => resolve())),
@@ -199,6 +232,10 @@ async function shutdown(signal: string): Promise<void> {
   await Promise.race([
     backgroundTasks.drain(),
     new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_CLOSE_TIMEOUT_MS).unref()),
+  ]);
+  await Promise.race([
+    purges,
+    new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_PURGE_TIMEOUT_MS).unref()),
   ]);
   await rateLimitPurgeSchedule?.stop().catch(() => undefined);
   await dbHealth.close().catch(() => undefined);

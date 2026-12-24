@@ -10,6 +10,7 @@ import { buildAuthServerConfig, collectProductionAuthWarnings } from "./auth-env
 import { isAuthSchemaReady } from "./auth-readiness.ts";
 import { createBackgroundTasks } from "./background-tasks.ts";
 import { SystemClock } from "./clock.ts";
+import { httpServerTimeouts } from "./http-timeouts.ts";
 import { CryptoIdGenerator } from "./id-generator.ts";
 import {
   captureAuthError,
@@ -92,9 +93,12 @@ const app = createAuthApp({
   },
 });
 
-const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-  logger.info("auth.server.listening", { port: info.port });
-});
+const server = serve(
+  { fetch: app.fetch, port: config.port, serverOptions: httpServerTimeouts(process.env) },
+  (info) => {
+    logger.info("auth.server.listening", { port: info.port });
+  },
+);
 
 const SHUTDOWN_FLUSH_MS = 2_000;
 let shuttingDown = false;

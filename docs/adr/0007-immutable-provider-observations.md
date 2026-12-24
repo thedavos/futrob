@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-07-17
-- Actualizada: 2026-09-22
+- Actualizada: 2026-12-24
 - Índice: [Registro de decisiones](/docs/adr/README.md)
 
 ## Contexto
@@ -28,15 +28,33 @@ admite reprocesamiento cuando hay datos suficientes, sin afirmar que exista un p
 general de replay completo.
 
 La implementación persiste `payload_json` como JSONB y `storage_ref` en Postgres.
-Mover blobs grandes a R2 es una posible evolución: requiere definir escritura/lectura,
-fallos y retención; el binding R2 por sí solo no demuestra esa integración.
+
+### Retención y archivo (2026-12-24)
+
+Postgres conserva el payload inline durante 30 días. Después, `ArchiveRawProviderObservations`
+lo mueve a un bucket R2 privado, por lotes de hasta 100:
+
+1. escribe un artefacto JSONL, una observación por línea, cuya clave es su SHA-256
+   (`raw-provider-observations/v1/<sha256>.jsonl`);
+2. lo lee de vuelta, recalcula digest y número de registros y los compara con el lote;
+3. solo entonces apunta `storage_ref` al artefacto y deja `payload_json` en `NULL`.
+
+La fila no se borra: conserva identidad y clave única, así que el mismo contenido sigue
+deduplicándose. Si la escritura, la lectura o la verificación fallan, el lote queda intacto y la
+siguiente ejecución lo reintenta. Repetir un lote escribe el mismo artefacto, por lo que dos
+réplicas del API pueden coincidir. Una restricción de la tabla impide dejar una fila sin payload y
+sin artefacto.
+
+El job corre dentro de `apps/api` y usa la API S3 de R2, porque el API no tiene bindings de Workers.
+Sin sus cuatro variables no se ejecuta y **nada se purga**. El bucket no puede ser el de medios, que
+el Worker web sirve en público. Los artefactos no caducan; su borrado queda por decidir.
 
 ## Consecuencias
 
 - Hay trazabilidad entre adquisición y normalización sin depender de reconsultar EA.
 - Raw y telemetría/portal tienen contratos distintos: no se exponen payloads privados.
-- Deben definirse periodos, borrado y ejecución de retención antes de afirmar que existe
-  una política operativa completa. La inmutabilidad durante la retención no exige guardar para siempre.
+- Leer un payload antiguo exige pasar por el archivo; ninguna ruta interactiva lo hace.
+- Falta decidir cuánto viven los artefactos en R2. La inmutabilidad durante la retención no exige guardar para siempre.
 
 ## Alternativas descartadas
 
@@ -45,9 +63,15 @@ de un hash o de R2 como prueba suficiente de replay, retención o control de acc
 
 ## Estado de implementación y evidencia
 
-La tabla Postgres, deduplicación y adapters existen; offload a R2 y una política completa
-de retención no se dan por implementados en este ADR.
+La tabla Postgres, la deduplicación, el archivo verificado y la purga del payload existen, con
+una prueba que reprocesa los partidos desde el archivo (NFR-04). La escritura contra un bucket R2
+real no se ha verificado: requiere credenciales y configurar las variables en Railway.
+Reprocesar necesita además el contexto de la consulta (edición, plataforma, modo y club), que
+no está en la observación. No existe un comando general de replay.
 
 - [Migración](/apps/api/migrations/0019_provider_observations_and_matches.sql).
-- [Adapter Postgres](/apps/api/src/adapters/game-data/persistence/postgres.repository.ts).
+- [Migración de retención](/apps/api/migrations/0086_raw_observation_archive.sql).
+- [Adapter Postgres](/apps/api/src/adapters/game-data/persistence/postgres-raw-observation.repository.ts).
+- [Archivo R2](/apps/api/src/adapters/game-data/archive/r2-raw-observation-archive.ts).
+- [Prueba de reprocesado](/apps/api/src/adapters/game-data/persistence/postgres-batch-writes.integration.test.ts).
 - [Modelo neutral](/docs/adr/0006-game-data-provider-port.md).
