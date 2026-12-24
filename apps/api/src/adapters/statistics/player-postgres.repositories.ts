@@ -18,7 +18,7 @@ import {
 } from "@/adapters/statistics/player-postgres-rows.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
-const CONTRIBUTION_COLUMNS = 30;
+const CONTRIBUTION_COLUMNS = 31;
 
 export class PostgresPlayerMatchContributionRepository implements PlayerMatchContributionRepository {
   constructor(private readonly pool: Pool) {}
@@ -32,7 +32,7 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
       const contribution = contributions[index]!;
       const offset = index * CONTRIBUTION_COLUMNS;
       placeholders.push(
-        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28}, $${offset + 29}, $${offset + 30})`,
+        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28}, $${offset + 29}, $${offset + 30}, $${offset + 31})`,
       );
       values.push(
         contribution.id,
@@ -65,6 +65,7 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
         contribution.redCards,
         contribution.isMvp,
         contribution.rating,
+        contribution.source ?? "provider",
       );
     }
 
@@ -74,7 +75,7 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
          official_slot, player_profile_id, game_account_id, team_id, correlation_status,
          external_player_id, display_name, external_club_id, platform, game_edition,
          position, minutes_played, goals, assists, shots, pass_attempts, passes_made,
-         tackle_attempts, tackles_made, saves, yellow_cards, red_cards, is_mvp, rating
+         tackle_attempts, tackles_made, saves, yellow_cards, red_cards, is_mvp, rating, source
        ) VALUES ${placeholders.join(", ")}
        ON CONFLICT (official_result_id, revision, official_slot, external_player_id)
        DO UPDATE SET
@@ -102,7 +103,8 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
          yellow_cards = EXCLUDED.yellow_cards,
          red_cards = EXCLUDED.red_cards,
          is_mvp = EXCLUDED.is_mvp,
-         rating = EXCLUDED.rating
+         rating = EXCLUDED.rating,
+         source = EXCLUDED.source
        WHERE player_match_contributions.organization_id = EXCLUDED.organization_id`,
       values,
     );

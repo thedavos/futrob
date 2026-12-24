@@ -83,6 +83,7 @@ export {
 export type {
   CandidateMatchQuery,
   CandidateMatchReadResult,
+  CandidateMatchScope,
   ProviderMatchReaderPort,
 } from "./domain/ports/provider-match-reader.port.ts";
 export type { EncounterCandidateAssociation } from "./domain/entities/encounter-candidate-association.ts";

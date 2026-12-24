@@ -4242,6 +4242,23 @@ export const en: Catalog = {
     "Only the encounter's captains and the organization can sync with EA.",
   "errors.game_data.encounter_result_source_manual":
     "This competition's results are entered manually, so it doesn't sync with EA.",
+  "errors.game_data.manual_capture_encounter_not_found":
+    "This match does not exist or you cannot see it.",
+  "errors.game_data.manual_capture_forbidden":
+    "Only the captains of this match and the organizers can enter its result.",
+  "errors.game_data.encounter_result_source_not_manual":
+    "This competition gets its results from EA, so they cannot be entered by hand.",
+  "errors.game_data.manual_player_stats_disabled":
+    "This competition does not record player statistics. Enter only the score.",
+  "errors.game_data.manual_capture_invalid_slots":
+    "Enter one score for each match of this fixture.",
+  "errors.game_data.manual_capture_invalid_score": "Goals must be whole numbers from 0 to 99.",
+  "errors.game_data.manual_capture_invalid_player":
+    "Each player must be on the roster of their team and appear once per match.",
+  "errors.game_data.manual_capture_invalid_stats":
+    "Check the goals, assists and cards: at most 2 yellow cards and 1 red card per player.",
+  "errors.game_data.manual_capture_invalid_totals":
+    "The goals and assists of the players cannot exceed the goals of their team.",
   "errors.game_data.encounter_clubs_not_connected": "Both teams need a connected EA club to sync.",
   "errors.game_data.encounter_clubs_provider_mismatch": "Both teams need an EA Clubs club to sync.",
   "errors.game_data.sync_queue_unavailable":

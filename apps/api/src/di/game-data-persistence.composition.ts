@@ -2,6 +2,10 @@ import {
   InMemoryProviderMatchRepository,
   InMemoryRawObservationRepository,
 } from "@/adapters/game-data/persistence/in-memory.repository.ts";
+import {
+  InMemoryManualMatchCaptureRepository,
+  PostgresManualMatchCaptureRepository,
+} from "@/adapters/game-data/manual/manual-match-capture.repositories.ts";
 import { PostgresProviderMatchRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
 import { PostgresRawObservationRepository } from "@/adapters/game-data/persistence/postgres-raw-observation.repository.ts";
 import { InMemoryProviderSyncJobRepository } from "@/adapters/game-data/jobs/in-memory-provider-sync-job.repository.ts";
@@ -30,6 +34,9 @@ export function createGameDataPersistence(
   const providerMatches =
     providerMatchesOverride ??
     (pool ? new PostgresProviderMatchRepository(pool) : new InMemoryProviderMatchRepository());
+  const manualCaptures = pool
+    ? new PostgresManualMatchCaptureRepository(pool)
+    : new InMemoryManualMatchCaptureRepository();
   const rawObservations = pool
     ? new PostgresRawObservationRepository(pool)
     : new InMemoryRawObservationRepository();
@@ -47,6 +54,7 @@ export function createGameDataPersistence(
     : new InMemoryProviderHealthRepository(providerCircuit, clock);
   return {
     providerMatches,
+    manualCaptures,
     rawObservations,
     providerSyncJobs,
     providerCircuit,

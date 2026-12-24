@@ -44,13 +44,31 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 
 ## Application API
 
-An Encounter of a competition whose `resultSource` is `manual` (ADR-0035) has no candidates, even
-when its two clubs also play an EA competition in the same window. `SchedulingEncounterReader`
-sets `acceptsProviderMatches` on the Encounter snapshot from `CompetitionResultSourceReader`
-(`@futrob/competitions`). When it is false, associate and recalc reconcile to an empty set, the
-list answers `ready` with no candidates, and every command that officializes a provider match
-goes through `writeIfEligibleFor`, which fails with `results.candidate_not_associated` whatever
-the stored rows say. Administrative scores carry no provider reference and still work.
+An Encounter takes candidates from one source, its competition's `resultSource` (ADR-0035).
+`SchedulingEncounterReader` sets `acceptsProviderMatches` on the Encounter snapshot from
+`CompetitionResultSourceReader` (`@futrob/competitions`). When it is false only references with
+`providerKey: "manual"` may be candidates, even when both clubs also play an EA competition in the
+same window; when it is true a manual reference never may. Associate, recalc and the list filter by
+that rule, and every command that officializes a reference goes through `writeIfEligibleFor`, which
+fails with `results.candidate_not_associated` whatever the stored rows say. Administrative scores
+carry no reference and still work.
+
+### Manual captures
+
+Captures live in game-data's `manual_match_captures` (migration 0092), never in the shared
+`provider_matches`: they belong to one organization and Encounter. `ResultSourceMatchReader`
+(`apps/api/src/adapters/results/bridges.ts`) reads them as `ProviderMatch` values whose clubs are
+the Encounter's Teams and whose players are profiles, and only through their own organization and
+Encounter. What nobody records by hand (minutes, rating, passes…) is `null`.
+
+`POST /organizations/{organizationId}/encounters/{encounterId}/manual-candidates` runs
+`CaptureManualCandidatesFlow`: one transaction under the Encounter lock stores the capture and
+associates it. It needs the authority of the selection command that follows: the captain or
+vice-captain of `actingTeamId`, or `encounters.results.approve` without a Team. The same content
+returns the stored capture, so a retry adds nothing and a rival who types an identical result
+confirms the pending proposal when they send it as an alternative. A capture is dated at its slot's
+start, so a reschedule beyond the window withdraws it like any candidate. Capturing records no
+activity; the proposal does.
 
 - `AssociateEncounterCandidatesUseCase` upserts the current window. Idempotent.
 - `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId`. The schedule change handoff (negotiated changes and direct fixture edits) and `EncounterParticipantsChangePort` (advancement, Swiss rounds and fixture pairing edits) call it.

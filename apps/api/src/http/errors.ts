@@ -209,6 +209,8 @@ function statusForFailureCode(code: string): number {
     code === "scheduling.reschedule_notice_not_met" ||
     code === "game_data.encounter_clubs_not_connected" ||
     code === "game_data.encounter_result_source_manual" ||
+    code === "game_data.encounter_result_source_not_manual" ||
+    code === "game_data.manual_player_stats_disabled" ||
     code === "game_data.encounter_clubs_provider_mismatch" ||
     code === "scheduling.advancement_not_reversible" ||
     code === "scheduling.not_swiss_fixture" ||

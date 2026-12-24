@@ -144,6 +144,51 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
     expect(selections.selections.size).toBe(0);
   });
 
+  it.each([
+    { acceptsProviderMatches: false, expected: "awaiting_opponent_confirmation" },
+    { acceptsProviderMatches: true, expected: "results.candidate_not_associated" },
+  ])(
+    "takes a manual capture only when the encounter captures by hand ($expected)",
+    async ({ acceptsProviderMatches, expected }) => {
+      const snapshot = encounterSnapshot({ acceptsProviderMatches });
+      const manual = providerMatch("capture-1", "2026-09-14T20:00:00.000Z");
+      const associations = new MemoryEncounterCandidateAssociations();
+      const encounterReader = new MutableEncounterReader(snapshot);
+      await new AssociateEncounterCandidatesUseCase({
+        encounterReader,
+        providerMatches: new WindowedProviderMatchReader([
+          { ...manual, provider: { key: "manual", externalMatchId: "capture-1" } },
+        ]),
+        associations,
+        clock: fixedClock,
+      }).execute(snapshot);
+      const select = new SelectOfficialMatchesUseCase({
+        commandDigest: createTestCommandDigest(),
+        encounterReader,
+        selections: new MemoryOfficialSelections(),
+        results: new MemoryOfficialResults(),
+        associations,
+        teamRepresentation: representation(),
+        eventPublisher: publisher,
+        authorization: allowAll,
+        ids: counterIds("sel-capture"),
+        clock: fixedClock,
+      });
+
+      const result = await select.execute({
+        ...proposeInput(snapshot, "capture-1"),
+        selections: [
+          {
+            officialSlot: 1,
+            providerMatchRef: { providerKey: "manual", externalId: "capture-1" },
+          },
+        ],
+      });
+
+      expect(result.isOk() ? result.value.selection.status : result.error.code).toBe(expected);
+    },
+  );
+
   it("fails select when recalc marks the candidate ineligible before save", async () => {
     const snapshot = encounterSnapshot();
     const inner = new MemoryEncounterCandidateAssociations();

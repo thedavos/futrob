@@ -1,4 +1,4 @@
-import { comparePlayerForm } from "@futrob/analytics";
+import { comparePlayerForm, unobservedMetrics } from "@futrob/analytics";
 import type { Hono } from "hono";
 import { asCompetitionId, asTeamId, TaggedError } from "@futrob/shared-kernel";
 import {
@@ -103,6 +103,7 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
               averages: stats.averages,
               per90: stats.per90,
               partial: stats.partial,
+              unavailableMetrics: unobservedMetrics(stats),
               sourceRevisionMax: stats.sourceRevisionMax,
               updatedAt: stats.updatedAt.toISOString(),
             }

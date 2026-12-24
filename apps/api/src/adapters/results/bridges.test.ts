@@ -6,11 +6,19 @@ import {
   asTeamId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
+import type { ManualMatchCapture } from "@futrob/game-data";
+import { InMemoryManualMatchCaptureRepository } from "@/adapters/game-data/manual/manual-match-capture.repositories.ts";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
-import { RepositoryProviderMatchReader, RosterTeamRepresentationReader } from "./bridges.ts";
+import {
+  RepositoryProviderMatchReader,
+  ResultSourceMatchReader,
+  RosterTeamRepresentationReader,
+} from "./bridges.ts";
 import { InMemoryExternalClubConnectionRepository } from "@/adapters/teams/external-club-connection.repository.ts";
 
 const query = {
+  organizationId: asOrganizationId("org-1"),
+  acceptsProviderMatches: true,
   encounterId: asEncounterId("encounter-1"),
   homeTeamId: asTeamId("team-home"),
   awayTeamId: asTeamId("team-away"),
@@ -68,6 +76,68 @@ describe("RepositoryProviderMatchReader", () => {
     await expect(reader.listCandidatesForEncounter(query)).resolves.toEqual({
       status: "provider_mismatch",
     });
+  });
+});
+
+describe("ResultSourceMatchReader", () => {
+  const capture: ManualMatchCapture = {
+    id: "capture-1",
+    organizationId: query.organizationId,
+    competitionId: asCompetitionId("comp-1"),
+    encounterId: query.encounterId,
+    officialSlot: 1,
+    home: { teamId: query.homeTeamId, name: "Home", goals: 2 },
+    away: { teamId: query.awayTeamId, name: "Away", goals: 1 },
+    players: [],
+    game: { edition: "fc26", platform: "playstation", mode: "fc-clubs" },
+    occurredAt: new Date("2026-09-14T20:00:00.000Z"),
+    capturedByActorId: asActorId("captain"),
+    capturedByTeamId: query.homeTeamId,
+    createdAt: new Date("2026-09-14T22:00:00.000Z"),
+  };
+
+  async function readerWith(...captures: ManualMatchCapture[]) {
+    const repository = new InMemoryManualMatchCaptureRepository();
+    await repository.addMany(captures);
+    return new ResultSourceMatchReader(
+      new RepositoryProviderMatchReader(
+        new InMemoryProviderMatchRepository(),
+        new InMemoryExternalClubConnectionRepository(),
+      ),
+      repository,
+    );
+  }
+
+  it("lists only captures of the current pairing inside the window of a manual Encounter", async () => {
+    const reader = await readerWith(
+      capture,
+      { ...capture, id: "moved-away", occurredAt: new Date("2026-09-20T20:00:00.000Z") },
+      { ...capture, id: "other-pairing", home: { ...capture.home, teamId: asTeamId("other") } },
+      { ...capture, id: "other-encounter", encounterId: asEncounterId("encounter-2") },
+    );
+
+    const read = await reader.listCandidatesForEncounter({
+      ...query,
+      acceptsProviderMatches: false,
+    });
+
+    expect(read.status === "ready" && read.matches.map((match) => match.provider)).toEqual([
+      { key: "manual", externalMatchId: "capture-1" },
+    ]);
+    expect((await reader.listCandidatesForEncounter(query)).status).toBe("clubs_not_connected");
+  });
+
+  it("never reads a capture through another organization or Encounter", async () => {
+    const reader = await readerWith(capture);
+    const ref = { providerKey: "manual" as const, externalId: capture.id };
+
+    expect(await reader.getByExternalRef(ref, query)).toMatchObject({ id: capture.id });
+    expect(
+      await reader.getByExternalRef(ref, { ...query, organizationId: asOrganizationId("org-2") }),
+    ).toBeNull();
+    expect(
+      await reader.getByExternalRef(ref, { ...query, encounterId: asEncounterId("encounter-2") }),
+    ).toBeNull();
   });
 });
 

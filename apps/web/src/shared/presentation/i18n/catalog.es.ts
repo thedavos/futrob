@@ -4371,6 +4371,23 @@ export const es = {
     "Solo los capitanes del enfrentamiento y la organización pueden sincronizar con EA.",
   "errors.game_data.encounter_result_source_manual":
     "Los resultados de esta competición se cargan a mano, así que no se sincroniza con EA.",
+  "errors.game_data.manual_capture_encounter_not_found":
+    "Este partido no existe o no puedes verlo.",
+  "errors.game_data.manual_capture_forbidden":
+    "Solo los capitanes de este partido y los organizadores pueden cargar su resultado.",
+  "errors.game_data.encounter_result_source_not_manual":
+    "Esta competición toma sus resultados de EA, así que no se pueden cargar a mano.",
+  "errors.game_data.manual_player_stats_disabled":
+    "Esta competición no registra estadísticas por jugador. Carga solo el marcador.",
+  "errors.game_data.manual_capture_invalid_slots":
+    "Carga un marcador por cada partido del enfrentamiento.",
+  "errors.game_data.manual_capture_invalid_score": "Los goles deben ser números enteros de 0 a 99.",
+  "errors.game_data.manual_capture_invalid_player":
+    "Cada jugador debe estar en la plantilla de su equipo y aparecer una vez por partido.",
+  "errors.game_data.manual_capture_invalid_stats":
+    "Revisa los goles, asistencias y tarjetas: como máximo 2 amarillas y 1 roja por jugador.",
+  "errors.game_data.manual_capture_invalid_totals":
+    "Los goles y asistencias de los jugadores no pueden superar los goles de su equipo.",
   "errors.game_data.encounter_clubs_not_connected":
     "Ambos equipos necesitan un club EA conectado para sincronizar.",
   "errors.game_data.encounter_clubs_provider_mismatch":

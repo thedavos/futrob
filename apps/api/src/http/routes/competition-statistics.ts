@@ -6,8 +6,20 @@ import {
   type CompetitionStandingSnapshotDto,
   type RankingSnapshotDto,
 } from "@futrob/api-contracts";
+import {
+  competitionDataSource,
+  unavailableRankingKinds,
+  type StatisticsDataSource,
+} from "@futrob/analytics";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
-import { asCompetitionId, asOrganizationId, asTeamId, TaggedError } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  TaggedError,
+  type CompetitionId,
+  type OrganizationId,
+} from "@futrob/shared-kernel";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import {
   COMPETITION_STANDING_FORMULA_VERSION,
@@ -41,15 +53,18 @@ export function registerCompetitionStatisticsRoutes(
 ): void {
   secured.openapi(getTeamPerformanceRankingRoute, async (c) => {
     const params = c.req.valid("param");
+    const organizationId = asOrganizationId(params.organizationId);
+    const competitionId = asCompetitionId(params.competitionId);
     try {
       const ranking = await deps.modules.statistics.useCases.getTeamPerformanceRanking.execute({
         actorId: c.get("actorId"),
-        organizationId: asOrganizationId(params.organizationId),
-        competitionId: asCompetitionId(params.competitionId),
+        organizationId,
+        competitionId,
       });
       return jsonResponse(
         getTeamPerformanceRankingResponseSchema.parse({
           ranking: ranking ? { ...ranking, updatedAt: ranking.updatedAt.toISOString() } : null,
+          dataSource: await readDataSource(deps, organizationId, competitionId),
         }),
       );
     } catch (error) {
@@ -175,6 +190,7 @@ export function registerCompetitionStatisticsRoutes(
           sourceRevisionMax: stats.sourceRevisionMax,
           updatedAt: stats.updatedAt.toISOString(),
         })),
+        dataSource: await readDataSource(deps, organizationId, competitionId),
       }),
     );
   });
@@ -268,14 +284,27 @@ export function registerCompetitionStatisticsRoutes(
       },
     );
 
+    const dataSource = await readDataSource(deps, organizationId, competitionId);
     return jsonResponse(
-      getCompetitionRankingsResponseSchema.parse(
-        topNextCursor !== undefined
-          ? { rankings: wireRankings, nextCursor: topNextCursor }
-          : { rankings: wireRankings },
-      ),
+      getCompetitionRankingsResponseSchema.parse({
+        rankings: wireRankings,
+        ...(topNextCursor !== undefined && { nextCursor: topNextCursor }),
+        ...(dataSource && {
+          dataSource: { ...dataSource, unavailableKinds: unavailableRankingKinds(dataSource) },
+        }),
+      }),
     );
   });
+}
+
+/** What the competition's source can measure; callers authorized the read already. */
+async function readDataSource(
+  deps: AppDeps,
+  organizationId: OrganizationId,
+  competitionId: CompetitionId,
+): Promise<StatisticsDataSource | undefined> {
+  const draft = await deps.modules.competitions.repository.findById(organizationId, competitionId);
+  return draft ? competitionDataSource(draft.competition) : undefined;
 }
 
 /**

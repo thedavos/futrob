@@ -33,6 +33,7 @@ export interface ContributionRow {
   readonly game_account_id: string | null;
   readonly team_id: string | null;
   readonly correlation_status: string;
+  readonly source: string;
   readonly external_player_id: string;
   readonly display_name: string;
   readonly external_club_id: string;
@@ -84,6 +85,7 @@ export function rehydrateContribution(row: ContributionRow): PlayerMatchContribu
     gameAccountId: row.game_account_id,
     teamId: row.team_id === null ? null : asTeamId(row.team_id),
     correlationStatus: parseCorrelationStatus(row.correlation_status),
+    source: row.source === "manual" ? "manual" : "provider",
     externalPlayerId: row.external_player_id,
     displayName: row.display_name,
     externalClubId: row.external_club_id,

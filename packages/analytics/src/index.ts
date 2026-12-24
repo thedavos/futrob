@@ -6,3 +6,11 @@ export type {
 export { PremiumAnalyticsNotInPlan } from "./domain/errors/premium-analytics.errors.ts";
 export { RequirePremiumAnalyticsUseCase } from "./application/require-premium-analytics/require-premium-analytics.use-case.ts";
 export { comparePlayerForm } from "./domain/policies/player-comparison.ts";
+export {
+  competitionDataSource,
+  unavailableRankingKinds,
+  unobservedMetrics,
+  type CompetitionDataSettings,
+  type StatisticsDataMetric,
+  type StatisticsDataSource,
+} from "./domain/policies/statistics-data-source.ts";

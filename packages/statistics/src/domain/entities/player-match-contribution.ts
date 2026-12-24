@@ -2,6 +2,9 @@ import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob
 
 export type PlayerCorrelationStatus = "matched" | "unmatched" | "ambiguous";
 
+/** Who observed the player's statistics: a synced provider or a person (ADR-0035). */
+export type PlayerContributionSource = "provider" | "manual";
+
 export interface PlayerMatchContribution {
   readonly id: string;
   readonly officialResultId: string;
@@ -14,6 +17,11 @@ export interface PlayerMatchContribution {
   readonly gameAccountId: string | null;
   readonly teamId: TeamId | null;
   readonly correlationStatus: PlayerCorrelationStatus;
+  /**
+   * Absent on rows that predate manual captures; read as `provider`. A manual line names the
+   * player's profile, so it has no game account and `displayName` is not a name to show.
+   */
+  readonly source?: PlayerContributionSource;
   readonly externalPlayerId: string;
   readonly displayName: string;
   readonly externalClubId: string;
