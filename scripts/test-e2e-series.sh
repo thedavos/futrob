@@ -84,8 +84,8 @@ e2e run --workers 1 "$@"
 if [[ "${FUTROB_E2E_INTEGRATIONS:-0}" == "1" ]]; then
   TEST_DATABASE_URL="$DATABASE_URL" npm run test -- --run \
     apps/api/src/http/contract/route-coverage.test.ts \
-    apps/api/src/http/routes/{meta,authorization,void-official-result,billing.contract}.test.ts \
-    apps/api/src/di/{official-selection.composition,provider-sync-candidate-association}.integration.test.ts \
+    apps/api/src/http/routes/{meta,authorization,competition-disputes,void-official-result,billing.contract}.test.ts \
+    apps/api/src/di/{competition-encounters-authorization,official-selection.composition,provider-sync-candidate-association}.integration.test.ts \
     apps/api/src/adapters/billing/payments \
     apps/auth/src/adapters/auth/auth-postgres.integration.test.ts
 fi
