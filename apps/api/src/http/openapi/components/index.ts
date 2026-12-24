@@ -2,6 +2,7 @@ export { ApiError } from "@/http/openapi/responses.ts";
 export * from "./meta.ts";
 export * from "./game-data.ts";
 export * from "./players.ts";
+export * from "./player-insights.ts";
 export * from "./identity.ts";
 export * from "./organizations.ts";
 export * from "./competitions.ts";

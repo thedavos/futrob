@@ -44,6 +44,11 @@ const TEST_POLICIES: RateLimitPolicies = {
     actorMaxAttempts: 1,
     ipMaxAttempts: 2,
   },
+  [RATE_LIMIT_POLICY.playerInsights]: {
+    windowSeconds: 60,
+    actorMaxAttempts: 1,
+    ipMaxAttempts: 1,
+  },
   [RATE_LIMIT_POLICY.playerSearch]: {
     windowSeconds: 60,
     actorMaxAttempts: 1,

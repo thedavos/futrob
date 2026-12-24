@@ -161,6 +161,7 @@ const PLAN_GATED_FAILURE_CODES: ReadonlySet<string> = new Set([
   "game_data.sync_quota_exhausted",
   "statistics.performance_ranking_not_in_plan",
   "analytics.premium_not_in_plan",
+  "analytics.player_insights_not_in_plan",
 ]);
 
 export function isPlanGatedFailureCode(code: string): boolean {

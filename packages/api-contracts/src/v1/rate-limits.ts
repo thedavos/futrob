@@ -6,6 +6,8 @@ export const RATE_LIMIT_POLICY = {
   invitationAccept: "invitation-accept",
   invitationPreview: "invitation-preview",
   invitationPublicPreview: "invitation-public-preview",
+  /** Player Plus analysis; apart from `ea-club-search` so it cannot block the free profile. */
+  playerInsights: "player-insights",
   playerSearch: "player-search",
   publicAccountDeletion: "public-account-deletion",
   publicClubSearch: "public-club-search",
@@ -18,6 +20,7 @@ export const rateLimitPolicySchema = z.enum([
   RATE_LIMIT_POLICY.invitationAccept,
   RATE_LIMIT_POLICY.invitationPreview,
   RATE_LIMIT_POLICY.invitationPublicPreview,
+  RATE_LIMIT_POLICY.playerInsights,
   RATE_LIMIT_POLICY.playerSearch,
   RATE_LIMIT_POLICY.publicAccountDeletion,
   RATE_LIMIT_POLICY.publicClubSearch,

@@ -92,6 +92,55 @@ describe("GetPlayerGameProfileUseCase", () => {
     ).toMatchObject({ value: { appearancesBeforeGap: null } });
   });
 
+  it("lists same-club teammates, never opponents or the player's other accounts", async () => {
+    const provider = recordingProvider({
+      leagueMatch: [
+        match({
+          externalMatchId: "played",
+          occurredAt: new Date("2026-08-03T00:00:00Z"),
+          players: [
+            playerStats({ displayName: "Davos282", externalPlayerId: "player-1" }),
+            playerStats({ displayName: "DavosAlt", externalPlayerId: "player-2" }),
+            playerStats({ displayName: "Mate", externalPlayerId: "mate" }),
+            playerStats({ displayName: "Rival", externalPlayerId: "rival", externalClubId: "2" }),
+          ],
+        }),
+        match({
+          externalMatchId: "absent",
+          occurredAt: new Date("2026-08-02T00:00:00Z"),
+          players: [playerStats({ displayName: "Mate", externalPlayerId: "mate" })],
+        }),
+        match({ externalMatchId: "gap", players: [] }),
+      ],
+    });
+    const result = await new GetPlayerGameProfileUseCase(registryOf(provider)).execute({
+      accounts: [
+        account(),
+        {
+          identifier: "DavosAlt",
+          normalizedIdentifier: "davosalt",
+          providerExternalPlayerId: null,
+        },
+      ],
+      clubs: [club()],
+      period: { from: new Date("2026-08-02T00:00:00Z"), to: new Date("2026-08-04T00:00:00Z") },
+    });
+    expect(result).toMatchObject({
+      value: {
+        // The window starts before the period and keeps saying so.
+        windowStartsAt: new Date("2026-08-01T00:00:00Z"),
+        matches: [
+          {
+            sample: { appearance: { externalPlayerId: "player-1" } },
+            lineupMissing: false,
+            teammates: [{ externalPlayerId: "mate" }],
+          },
+          { sample: null, lineupMissing: false, teammates: [{ externalPlayerId: "mate" }] },
+        ],
+      },
+    });
+  });
+
   it("keeps a match on the inclusive from bound and drops the exclusive to bound", async () => {
     const provider = recordingProvider({
       leagueMatch: [

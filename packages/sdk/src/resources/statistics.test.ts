@@ -151,6 +151,36 @@ describe("statistics SDK resource", () => {
     expect(requestedUrl).toBe("https://app.example.com/api/v1/players/me/game-profile");
   });
 
+  it("reads every Player Plus analysis for one club and period", async () => {
+    const requested: string[] = [];
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input) => {
+        requested.push(requestUrl(input).replace("https://app.example.com/api/v1", ""));
+        return Response.json({ status: "needs_club" });
+      }),
+    });
+    const query = {
+      externalClubId: "10754",
+      from: "2026-08-25T05:00:00.000Z",
+      to: "2026-09-01T05:00:00.000Z",
+    };
+
+    await expect(client.statistics.getMyPlayerInsights(query)).resolves.toEqual({
+      status: "needs_club",
+    });
+    await client.statistics.getMyTeammateComparison({ ...query, teammateId: "a/b" });
+    await client.statistics.getMyPlayerCard({ externalClubId: "10754" });
+    await expect(client.statistics.getMyPlayerInsights({ externalClubId: " " })).rejects.toThrow();
+
+    const period = "&from=2026-08-25T05%3A00%3A00.000Z&to=2026-09-01T05%3A00%3A00.000Z";
+    expect(requested).toEqual([
+      `/players/me/insights?externalClubId=10754${period}`,
+      `/players/me/insights/teammates/a%2Fb?externalClubId=10754${period}`,
+      "/players/me/insights/card?externalClubId=10754",
+    ]);
+  });
+
   it("forwards the selected club and period on the personal game profile", async () => {
     let requestedUrl = "";
     const client = createFutrobClient({
