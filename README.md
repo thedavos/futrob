@@ -151,8 +151,12 @@ Los valores y ajustes opcionales de rate limits están documentados en `apps/api
 | `npm run web` / `npm run api`                                         | Iniciar solo web o API.                                          |
 | `npm run dev -w @futrob/auth`                                         | Iniciar solo auth.                                               |
 | `npm run check`                                                       | Formato, lint y análisis de tipos de Vite+, más reglas de tests. |
-| `npm run typecheck`                                                   | Typechecks de los workspaces.                                    |
+| `npm run typecheck`                                                   | Typechecks de los workspaces y E2E.                              |
 | `npm run test`                                                        | Tests con Vitest.                                                |
+| `npm run e2e:install`                                                 | Instalar Chromium para las pruebas E2E.                          |
+| `npm run test:e2e`                                                    | Pruebas P0 de lectura en staging.                                |
+| `npm run test:e2e:onboarding`                                         | Registro, acceso y borrador con Postgres desechable.             |
+| `npm run test:e2e:series`                                             | E2E-01 con Postgres desechable, dos capitanes y EA simulado.     |
 | `npm run test:coverage`                                               | Tests con cobertura.                                             |
 | `npm run build`                                                       | Build de web.                                                    |
 | `npm run preview`                                                     | Recompila y sirve la web con `apps/web/.dev.vars` local.         |
@@ -184,6 +188,7 @@ Antes de cambiar código, consulta [AGENTS.md](AGENTS.md) para conocer las regla
 - [PRD y visión de producto](product/prd.md)
 - [Requisitos del MVP](product/mvp-requirements.md) y [glosario del dominio](product/domain-glossary.md)
 - [Criterios de aceptación](product/acceptance-criteria.md)
+- [Plan de pruebas E2E](docs/verification/plan-e2e.md) y [matriz de casos](docs/verification/casos-e2e.csv)
 - [Arquitectura](docs/architecture/overview.md) y [ADRs](docs/adr/README.md)
 - [Sistema de diseño](design.md)
 - [API de producto](apps/api/README.md), [paquetes y SDK](docs/architecture/packages-and-sdk.md)

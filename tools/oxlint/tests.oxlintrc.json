@@ -15,7 +15,7 @@
   "ignorePatterns": ["**/node_modules/**", "**/dist/**"],
   "overrides": [
     {
-      "files": ["**/*.{test,spec}.{ts,tsx}"],
+      "files": ["**/*.{test,spec,e2e}.{ts,tsx}"],
       "rules": {
         "vitest/no-focused-tests": "error",
         "futrob/no-test-timeout": "error",
