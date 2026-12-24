@@ -132,26 +132,32 @@ describe("ResetPasswordForm", () => {
   });
 });
 
-describe("accessible names before hydration", () => {
+describe("auth forms before hydration", () => {
   it.each([
     ["/login", ["Correo electrónico", "Contraseña"]],
     ["/signup", ["Nombre completo", "Correo electrónico", "Contraseña", "Repetir contraseña"]],
     ["/forgot-password", ["Correo electrónico"]],
     ["/reset-password?token=fixture", ["Contraseña nueva", "Repetir contraseña"]],
-  ] as const)("associates labels on %s", async (path, labels) => {
-    const router = createAuthStoryRouter(path);
-    await router.load();
-    const html = renderToString(
-      <I18nProvider initialLocale="es">
-        <RouterProvider router={router} />
-      </I18nProvider>,
-    );
-    const body = document.createElement("div");
-    body.innerHTML = html;
-    for (const label of labels) {
-      const field = within(body).getByLabelText(label);
-      expect(field).toHaveAccessibleName(label);
-      expect(field).toBeRequired();
-    }
-  });
+  ] as const)(
+    "labels fields and prevents native credential submission on %s",
+    async (path, labels) => {
+      const router = createAuthStoryRouter(path);
+      await router.load();
+      const html = renderToString(
+        <I18nProvider initialLocale="es">
+          <RouterProvider router={router} />
+        </I18nProvider>,
+      );
+      const body = document.createElement("div");
+      body.innerHTML = html;
+      const form = body.querySelector("form");
+      expect(form?.method).toBe("post");
+      expect(form?.querySelector('button[type="submit"]')).toBeDisabled();
+      for (const label of labels) {
+        const field = within(body).getByLabelText(label);
+        expect(field).toHaveAccessibleName(label);
+        expect(field).toBeRequired();
+      }
+    },
+  );
 });
