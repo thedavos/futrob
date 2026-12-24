@@ -7253,6 +7253,7 @@ paths:
         outcome with `replayed: true`. Failures carry a stable `code`: 400
         `api.validation_error`, `results.reason_required`,
         `results.administrative_result_invalid`,
+        `results.captured_slot_mismatch`,
         `results.administrative_confirmation_required`; 403
         `results.official_result_forbidden`; 404 `results.encounter_not_found`;
         409 `results.administrative_origin_mismatch`,
@@ -7352,8 +7353,7 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.captured_slot_mismatch`, `results.reason_required`; 403
-        `results.official_selection_forbidden`,
+        `results.reason_required`; 403 `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7485,8 +7485,8 @@ paths:
         `results.proposal_not_found`; 409
         `results.integrity_flags_not_acknowledged`. Failures carry a stable
         `code`: 400 `api.validation_error`, `results.invalid_selection`,
-        `results.duplicate_provider_match`, `results.captured_slot_mismatch`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.duplicate_provider_match`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7736,8 +7736,7 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.captured_slot_mismatch`, `results.reason_required`; 403
-        `results.official_selection_forbidden`,
+        `results.reason_required`; 403 `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
