@@ -2,6 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-11-17
+- Actualizada: 2026-12-23 (despliegue y certificación en vivo en Railway, #381)
 - Relacionado: [ADR-0001](/docs/adr/0001-monorepo-and-tanstack-start-deployable.md),
   [ADR-0005](/docs/adr/0005-typed-private-api.md)
 - Ampliado por: [ADR-0036](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)
@@ -89,14 +90,14 @@ Drizzle y el dominio vive en `@futrob/identity`.
 
 ## Estado de implementación y evidencia
 
-Implementado en el checkout; no desplegado. Proveedor de hosting sin decidir.
+Implementado y desplegado en Railway (staging y producción).
 
 - [Arranque](/apps/auth/src/main.ts), [app Hono](/apps/auth/src/app.ts),
   [IP del cliente](/apps/auth/src/client-ip.ts), [pool](/apps/auth/src/adapters/auth/database.ts),
   [configuración](/apps/auth/src/auth-env.ts).
 - [Proxy web por HTTP](/apps/web/src/modules/identity/server/auth-proxy.ts).
 
-Comprobado contra un Postgres 17 local con las 73 migraciones aplicadas:
+Comprobado inicialmente contra un Postgres 17 local con las 73 migraciones aplicadas:
 
 - Suite de auth completa, incluidas las pruebas de integración (`TEST_DATABASE_URL`).
 - Servidor real: health 200, registro, `get-session` por cookie y por Bearer con
@@ -106,5 +107,15 @@ Comprobado contra un Postgres 17 local con las 73 migraciones aplicadas:
   de web, llamada BFF autenticada hasta la API (200; anónima 401) y cabeceras
   `x-futrob-*` falsificadas descartadas por web.
 
-No comprobado: el recorrido en navegador, despliegue en Railway o AWS, latencia de
-`get-session` y la cabecera de IP del balanceador del proveedor elegido.
+**Certificación en vivo (2026-12-23, #381):**
+
+- Despliegue en Railway de `apps/auth` en `https://auth.staging.futrob.com` y
+  `https://auth.futrob.com`, en la misma región `us-east4` que `apps/api` y Postgres, con acceso
+  interno por red privada en `http://auth.railway.internal:8788`.
+- Latencia de extremo a extremo medida en `GET /api/auth/get-session` desde un cliente remoto a
+  través de Cloudflare Edge → Railway:
+  - `staging`: p50 `286 ms`, p95 `334 ms`.
+  - `production`: p50 `311 ms`, p95 `832 ms`.
+- Cabecera de balanceador configurada y verificada: `AUTH_TRUSTED_IP_HEADER=x-real-ip`.
+- Flujo completo verificado con cuenta real: alta de usuario, entrega de correo de verificación
+  e ingesta en Sentry en el proyecto `futrob-auth` (`firstTransactionEvent: true`).

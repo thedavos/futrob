@@ -1,0 +1,111 @@
+name: Deploy Web
+
+# Manual Cloudflare Workers deploy for @futrob/web.
+# Cloudflare's `Workers Scripts Write` permission is account-scoped (`com.cloudflare.api.account`),
+# not per-Worker. To ensure unmerged branches can never receive any Cloudflare deploy token, BOTH
+# `staging` and `production` GitHub Environments (branch policies locked to `main`) and BOTH
+# deploy jobs are strictly restricted to protected `refs/heads/main`, with distinct per-environment
+# secrets (`CLOUDFLARE_STAGING_API_TOKEN` and `CLOUDFLARE_PRODUCTION_API_TOKEN`).
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Deployment environment
+        type: choice
+        required: true
+        default: staging
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  reject-unprotected-ref:
+    name: Guard main ref
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject non-main web deploy
+        run: |
+          echo "::error::Web deploys must run from refs/heads/main (got ${GITHUB_REF})."
+          exit 1
+
+  deploy-staging:
+    name: Deploy @futrob/web (staging)
+    if: inputs.target == 'staging' && github.ref == 'refs/heads/main'
+    environment: staging
+    concurrency:
+      group: deploy-web-staging
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_STAGING_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required in the staging environment to deploy @futrob/web."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Build @futrob/web (staging)
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN || vars.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: staging
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+        run: npm run build -w @futrob/web -- --mode staging
+
+      - name: Deploy @futrob/web (staging)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm exec -w @futrob/web -- cf deploy --prebuilt --mode staging
+
+  deploy-production:
+    name: Deploy @futrob/web (production)
+    if: inputs.target == 'production' && github.ref == 'refs/heads/main'
+    environment: production
+    concurrency:
+      group: deploy-web-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_PRODUCTION_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are required in the production environment to deploy @futrob/web."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Build @futrob/web (production)
+        env:
+          VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN || vars.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: production
+          VITE_SENTRY_RELEASE: ${{ github.sha }}
+        run: npm run build -w @futrob/web
+
+      - name: Deploy @futrob/web (production)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm exec -w @futrob/web -- cf deploy --prebuilt

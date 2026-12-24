@@ -35,6 +35,19 @@ describe("browser Sentry", () => {
     expect(Sentry.getClient()).toBeUndefined();
   });
 
+  it("forwards release when provided and omits it when unset", () => {
+    initBrowserSentry(
+      { dsn, production: true, release: "9c1498a8" },
+      { defaultIntegrations: false },
+    );
+    expect(Sentry.getClient()?.getOptions().release).toBe("9c1498a8");
+  });
+
+  it("omits release when config.release is unset", () => {
+    initBrowserSentry({ dsn, production: true }, { defaultIntegrations: false });
+    expect(Sentry.getClient()?.getOptions().release).toBeUndefined();
+  });
+
   it("sends a client-only route failure with context scoped to that event", async () => {
     const events = recordEvents();
     captureBrowserError(new Error("render crashed in the browser"), { handler: "route-error" });

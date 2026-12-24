@@ -103,73 +103,77 @@ describe("apps/api http meta", () => {
     expect(doc.openapi).toBe("3.1.0");
   });
 
-  describe("dual-prefix rollout compatibility (/v1 and /api/v1)", () => {
-    const prefixes = ["/v1", "/api/v1"] as const;
-
-    it.each(prefixes)("serves GET %s/meta/health with 200", async (prefix) => {
+  describe("canonical /v1 mount and retired /api/v1 alias", () => {
+    it("serves GET /v1/meta/health with 200, CORS, and X-Request-ID", async () => {
       const app = buildApp(stubFetch);
 
-      const res = await app.request(`${prefix}/meta/health`);
+      const res = await app.request("/v1/meta/health", {
+        headers: { Origin: "http://localhost:3000" },
+      });
 
       expect(res.status).toBe(200);
+      expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+      expect(res.headers.get("x-request-id")).toBeTruthy();
       expect(await res.json()).toMatchObject({ ok: true, db: "skipped" });
     });
 
-    it("applies CORS, correlation, ETag/304, and service auth identically on /v1 and /api/v1", async () => {
+    it("applies CORS, correlation, ETag/304, and service auth on /v1", async () => {
       const app = buildApp(stubFetch);
-      const publicBodies: unknown[] = [];
-      const etags: string[] = [];
 
-      for (const prefix of prefixes) {
-        const res = await app.request(`${prefix}/public/plans`, {
-          headers: { Origin: "http://localhost:3000" },
-        });
-        expect(res.status).toBe(200);
-        expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
-        expect(res.headers.get("x-request-id")).toBeTruthy();
-        const etag = res.headers.get("etag");
-        expect(etag).toBeTruthy();
-        etags.push(etag ?? "");
-        publicBodies.push(await res.json());
+      const res = await app.request("/v1/public/plans", {
+        headers: { Origin: "http://localhost:3000" },
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
+      expect(res.headers.get("x-request-id")).toBeTruthy();
+      const etag = res.headers.get("etag");
+      expect(etag).toBeTruthy();
 
-        const revalidated = await app.request(`${prefix}/public/plans`, {
-          headers: { "If-None-Match": etag ?? "" },
-        });
-        expect(revalidated.status).toBe(304);
+      const revalidated = await app.request("/v1/public/plans", {
+        headers: { "If-None-Match": etag ?? "" },
+      });
+      expect(revalidated.status).toBe(304);
 
-        const unauth = await app.request(`${prefix}/organizations/mine`);
-        expect(unauth.status).toBe(401);
+      const unauth = await app.request("/v1/organizations/mine");
+      expect(unauth.status).toBe(401);
 
-        const authed = await app.request(`${prefix}/organizations/mine`, {
-          headers: serviceHeaders("actor-dual-mount"),
-        });
-        expect(authed.status).toBe(200);
-        expect(authed.headers.get("x-request-id")).toBeTruthy();
-        expect(await authed.json()).toEqual({ memberships: [] });
-      }
-
-      expect(publicBodies[1]).toEqual(publicBodies[0]);
-      expect(etags[1]).toBe(etags[0]);
+      const authed = await app.request("/v1/organizations/mine", {
+        headers: serviceHeaders("actor-canonical-v1"),
+      });
+      expect(authed.status).toBe(200);
+      expect(authed.headers.get("x-request-id")).toBeTruthy();
+      expect(await authed.json()).toEqual({ memberships: [] });
     });
 
-    it.each(prefixes)(
-      "routes POST %s/notifications/webhooks/resend to the Resend webhook handler",
-      async (prefix) => {
-        const app = buildApp(stubFetch);
+    it("routes POST /v1/notifications/webhooks/resend to the Resend webhook handler", async () => {
+      const app = buildApp(stubFetch);
 
-        const res = await app.request(`${prefix}/notifications/webhooks/resend`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: "email.bounced" }),
-        });
+      const res = await app.request("/v1/notifications/webhooks/resend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "email.bounced" }),
+      });
 
-        // Without RESEND_WEBHOOK_SECRET configured, the webhook handler fails closed with 503 (never 404).
-        expect(res.status).toBe(503);
-        expect(res.headers.get("x-request-id")).toBeTruthy();
-        expect(await res.json()).toMatchObject({
-          code: "notifications.email_webhook_not_configured",
-        });
-      },
-    );
+      // Without RESEND_WEBHOOK_SECRET configured, the webhook handler fails closed with 503 (never 404).
+      expect(res.status).toBe(503);
+      expect(res.headers.get("x-request-id")).toBeTruthy();
+      expect(await res.json()).toMatchObject({
+        code: "notifications.email_webhook_not_configured",
+      });
+    });
+
+    it("returns 404 for retired /api/v1 paths", async () => {
+      const app = buildApp(stubFetch);
+
+      const healthRes = await app.request("/api/v1/meta/health");
+      expect(healthRes.status).toBe(404);
+
+      const webhookRes = await app.request("/api/v1/notifications/webhooks/resend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "email.bounced" }),
+      });
+      expect(webhookRes.status).toBe(404);
+    });
   });
 });

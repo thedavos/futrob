@@ -22,6 +22,7 @@ declare module "cloudflare:workers" {
     /** Sentry reports only when this is set and NODE_ENV is `production`. */
     SENTRY_DSN?: string;
     SENTRY_ENVIRONMENT?: string;
+    SENTRY_RELEASE?: string;
   };
   /** Keeps the invocation alive for `promise` after the response is returned. */
   export function waitUntil(promise: Promise<unknown>): void;

@@ -1,6 +1,6 @@
 # Registro de decisiones de arquitectura
 
-Actualizado: 2026-12-15.
+Actualizado: 2026-12-23.
 
 Este índice distingue la **vigencia de una decisión** del **estado de su implementación**.
 Aceptada no significa desplegada ni verificada de extremo a extremo. Las referencias
@@ -52,10 +52,10 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 | [ADR-0028: Sanciones de competición](/docs/adr/0028-competition-sanctions.md)                                                                       | Aceptada    | Registro y revocación auditados, deducción en tabla, API y web; correo y vista móvil pendientes    |
 | [ADR-0029: Lectura unificada de auditoría de organización](/docs/adr/0029-unified-organization-audit.md)                                            | Aceptada    | Lectura por fuentes existentes y hechos operativos nuevos; API y visor de organización/competición |
 | [ADR-0030: Eliminación de cuenta por anonimización](/docs/adr/0030-account-deletion-by-anonymization.md)                                            | Aceptada    | Plazo de 30 días, limpieza por contexto en la transacción del job; correos pendientes de MAIL-01   |
-| [ADR-0031: Email transaccional con Resend detrás de un outbox](/docs/adr/0031-transactional-email-provider-and-outbox.md)                           | Propuesta   | Outbox, plantillas ES/EN, preferencias y baja; sin envío real verificado                           |
-| [ADR-0032: Auth como servidor Node (Hono) fuera de Cloudflare](/docs/adr/0032-auth-node-runtime.md)                                                 | Aceptada    | Implementado en el checkout; hosting sin decidir y sin desplegar                                   |
+| [ADR-0031: Email transaccional con Resend detrás de un outbox](/docs/adr/0031-transactional-email-provider-and-outbox.md)                           | Aceptada    | Outbox, plantillas ES/EN, preferencias, webhook HMAC y supresión; envío real en Resend (#381)      |
+| [ADR-0032: Auth como servidor Node (Hono) fuera de Cloudflare](/docs/adr/0032-auth-node-runtime.md)                                                 | Aceptada    | Desplegado en Railway (staging/prod, `us-east4`); latencia, email y Sentry verificados (#381)      |
 | [ADR-0033: Inscripciones abiertas en la landing y competiciones no listadas](/docs/adr/0033-public-open-registrations-and-unlisted-competitions.md) | Aceptada    | Lista anónima de `registration` en la landing y `exploreListing`; móvil sin ajuste                 |
-| [ADR-0034: Los rate limits del BFF se cuentan en el API de producto](/docs/adr/0034-bff-rate-limits-in-api.md)                                      | Aceptada    | Web sin Hyperdrive ni `pg`; sin medir latencia ni probar contra Railway                            |
+| [ADR-0034: Los rate limits del BFF se cuentan en el API de producto](/docs/adr/0034-bff-rate-limits-in-api.md)                                      | Aceptada    | Web sin Hyperdrive ni `pg`; latencia y aislamiento por IP medidos en Railway (#381)                |
 | [ADR-0035: Competiciones de fútbol con fuentes de resultados más allá de EA](/docs/adr/0035-competition-result-sources-beyond-ea.md)                | Aceptada    | Visión y roadmap post-MVP; solo documentación, sin código                                          |
 | [ADR-0036: Lecturas condicionales, caché de borde y caché de sesión](/docs/adr/0036-conditional-reads-edge-cache-and-session-cache.md)              | Aceptada    | `ETag`/`304`, HTML del portal en `caches.default` y sesión con feed; sin probar en Cloudflare      |
 | [ADR-0037: Observabilidad, singleflight por proceso y frescura en clientes](/docs/adr/0037-api-observability-single-flight-and-client-freshness.md) | Aceptada    | Métricas por réplica; sin medir en Railway ni Neon                                                 |
@@ -70,7 +70,7 @@ al código describen el checkout revisado, no certifican infraestructura de prod
 - ADR-0032 (noviembre) reemplaza el runtime Worker de auth: Hono sobre Node, web por HTTP con secreto de proxy.
 - ADR-0034 (noviembre) mueve los rate limits del BFF al API: web deja Hyperdrive y `pg`.
 
-Quedan **29 decisiones vigentes y 3 registros reemplazados**. Los IDs y nombres de
+Quedan **33 decisiones aceptadas, 1 propuesta y 3 registros reemplazados**. Los IDs y nombres de
 archivo antiguos se conservan para no romper referencias. Para implementación nueva,
 seguir el sucesor indicado, aunque un enlace histórico aún apunte al documento anterior.
 

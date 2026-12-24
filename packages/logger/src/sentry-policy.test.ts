@@ -72,6 +72,33 @@ describe("Sentry init gating", () => {
       })?.tracesSampleRate,
     ).toBe(expected);
   });
+
+  it("forwards a trimmed release when provided and omits it when unset or blank", () => {
+    const withRelease = sentrySdkOptions({
+      dsn: "https://public@o0.ingest.sentry.io/1",
+      nodeEnv: "production",
+      service: "api",
+      release: " 9c1498a8 ",
+    });
+    expect(withRelease?.release).toBe("9c1498a8");
+
+    const withoutRelease = sentrySdkOptions({
+      dsn: "https://public@o0.ingest.sentry.io/1",
+      nodeEnv: "production",
+      service: "api",
+    });
+    expect(withoutRelease?.release).toBeUndefined();
+    expect(withoutRelease && "release" in withoutRelease).toBe(false);
+
+    const blankRelease = sentrySdkOptions({
+      dsn: "https://public@o0.ingest.sentry.io/1",
+      nodeEnv: "production",
+      service: "api",
+      release: "   ",
+    });
+    expect(blankRelease?.release).toBeUndefined();
+    expect(blankRelease && "release" in blankRelease).toBe(false);
+  });
 });
 
 describe("expected-failure filter", () => {
