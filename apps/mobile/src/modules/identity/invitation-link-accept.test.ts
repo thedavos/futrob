@@ -105,7 +105,7 @@ describe("startInvitationLinkAccept", () => {
     [new Error("gate"), { status: "error" }],
     [futrobApiError(400, "organizations.invitation_expired"), { status: "error" }],
     [
-      futrobApiError(400, "organizations.invitation_invalid"),
+      futrobApiError(409, "organizations.invitation_invalid"),
       { status: "error", reason: "invalid" },
     ],
   ] as const)("preserves the link for explicit retry after %s", async (failure, expected) => {

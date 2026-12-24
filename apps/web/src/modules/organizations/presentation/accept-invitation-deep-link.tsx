@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
@@ -17,10 +17,7 @@ import {
   useEmailVerificationNotice,
   VerificationBanner,
 } from "@/modules/identity/presentation/email-verification.tsx";
-import {
-  SupportErrorAlert,
-  type SupportError,
-} from "@/shared/presentation/support-error-alert.tsx";
+import { SupportErrorAlert } from "@/shared/presentation/support-error-alert.tsx";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
 import {
   localizeInvitationAcceptFailure,
@@ -60,18 +57,6 @@ const styles = stylex.create({
 
 const logo = applyStyles(styles.logo);
 
-function InvalidInvitationAlert({ error }: { readonly error: SupportError }) {
-  const { t } = useI18n();
-  const { verification } = useEmailVerificationNotice();
-  if (!verification) return <SupportErrorAlert error={error} />;
-  return (
-    <>
-      <SupportErrorAlert error={{ ...error, message: t("invitations.accept.verifyAndRetry") }} />
-      <VerificationBanner verification={verification} />
-    </>
-  );
-}
-
 export function AcceptInvitationDeepLink({
   error,
   onRetry,
@@ -82,14 +67,6 @@ export function AcceptInvitationDeepLink({
   retrying?: boolean;
 }>) {
   const { t } = useI18n();
-  const retry = useRetryAfterCountdown();
-  const startedForError = useRef<InvitationAcceptFailure | null>(null);
-  if (error?.retryAfterSeconds && error !== startedForError.current) {
-    startedForError.current = error;
-    retry.start(error.retryAfterSeconds);
-  }
-  const localizedError = error ? localizeInvitationAcceptFailure(error, t) : null;
-
   return (
     <main {...applyStyles(styles.main)}>
       <header {...applyStyles(styles.brand)}>
@@ -102,28 +79,75 @@ export function AcceptInvitationDeepLink({
           {error ? t("invitations.accept.deepLinkFailed") : t("invitations.accept.deepLinkPending")}
         </PageHeaderDescription>
       </PageHeader>
-      {localizedError ? (
-        <div {...applyStyles(styles.errorStack)}>
-          {error?.kind === "catalog" && error.messageKey === "invitations.accept.error.invalid" ? (
-            <InvalidInvitationAlert error={localizedError} />
-          ) : (
-            <SupportErrorAlert
-              error={{ ...localizedError, retryAfterSeconds: retry.remainingSeconds || undefined }}
-            />
-          )}
-          {onRetry ? (
-            <Button disabled={retrying || retry.blocked} onClick={onRetry} type="button">
-              {retrying
-                ? t("invitations.accept.submitting")
-                : retry.blocked
-                  ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
-                  : t("invitations.accept.retryAction")}
-            </Button>
-          ) : null}
-        </div>
+      {error ? (
+        <InvitationFailure error={error} onRetry={onRetry} retrying={retrying} />
       ) : (
         <Caption>{t("invitations.accept.oneMoment")}</Caption>
       )}
     </main>
+  );
+}
+
+function InvitationFailure({
+  error,
+  onRetry,
+  retrying,
+}: Readonly<{
+  error: InvitationAcceptFailure;
+  onRetry?: () => void;
+  retrying: boolean;
+}>) {
+  const { t } = useI18n();
+  const { verification, refetchSession } = useEmailVerificationNotice();
+  const [refreshing, setRefreshing] = useState(false);
+  const notice =
+    error.kind === "catalog" && error.messageKey === "invitations.accept.error.invalid"
+      ? verification
+      : undefined;
+  const retry = useRetryAfterCountdown();
+  const startedForError = useRef<InvitationAcceptFailure | null>(null);
+  if (error.retryAfterSeconds && error !== startedForError.current) {
+    startedForError.current = error;
+    retry.start(error.retryAfterSeconds);
+  }
+  const localizedError = localizeInvitationAcceptFailure(error, t);
+
+  async function retryInvitation() {
+    if (notice) {
+      setRefreshing(true);
+      try {
+        await refetchSession();
+      } catch {
+        // The accept endpoint still checks the current account if the session refresh fails.
+      } finally {
+        setRefreshing(false);
+      }
+    }
+    onRetry?.();
+  }
+  return (
+    <div {...applyStyles(styles.errorStack)}>
+      <SupportErrorAlert
+        error={{
+          ...localizedError,
+          message: notice ? t("invitations.accept.verifyAndRetry") : localizedError.message,
+          retryAfterSeconds: retry.remainingSeconds || undefined,
+        }}
+      />
+      {notice ? <VerificationBanner verification={notice} /> : null}
+      {onRetry ? (
+        <Button
+          disabled={refreshing || retrying || retry.blocked}
+          onClick={() => void retryInvitation()}
+          type="button"
+        >
+          {refreshing || retrying
+            ? t("invitations.accept.submitting")
+            : retry.blocked
+              ? t("invitations.accept.retryIn", { seconds: retry.remainingSeconds })
+              : t("invitations.accept.retryAction")}
+        </Button>
+      ) : null}
+    </div>
   );
 }

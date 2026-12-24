@@ -1,4 +1,5 @@
-import { screen, waitFor } from "@testing-library/react";
+import { mockAppState } from "../../../test/app-state";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
@@ -26,6 +27,7 @@ afterEach(async () => {
   await clearPendingInvitation();
   await clearSession();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /** A finished player account whose deletion state lives in `state.deletion`. */
@@ -244,13 +246,15 @@ describe("sessions on mobile", () => {
 
 describe("email verification on mobile", () => {
   it("resends verification from a rejected invitation without redeeming it again", async () => {
+    const changeAppState = mockAppState();
+    let emailVerified = false;
     const accept = vi.fn(() =>
       Response.json(
         {
           code: "organizations.invitation_invalid",
           messageKey: "errors.organizations.invitation_invalid",
         },
-        { status: 400 },
+        { status: 409 },
       ),
     );
     const resends: unknown[] = [];
@@ -259,7 +263,7 @@ describe("email verification on mobile", () => {
       {
         "/competitions/invitations/accept": accept,
         "/api/auth/get-session": () =>
-          Response.json({ user: { email: ANA.user.email, emailVerified: false } }),
+          Response.json({ user: { email: ANA.user.email, emailVerified } }),
         "/api/auth/send-verification-email": (_url, init) => {
           resends.push(JSON.parse(String(init?.body)));
           return Response.json({ status: true });
@@ -268,11 +272,17 @@ describe("email verification on mobile", () => {
     );
     await saveSession(ANA);
     const user = userEvent.setup();
-    renderApp("/invitations/accept/directed-test");
+    renderApp("/invitations/accept/directed-test", { queryClient: createMobileQueryClient() });
     expect(await screen.findByText(/vuelve a la app para reintentar/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
     expect(await screen.findByText(/Te enviamos otro enlace/)).toBeInTheDocument();
     expect(resends).toEqual([{ email: ANA.user.email, callbackURL: "/verify-email" }]);
+    act(() => changeAppState("background"));
+    emailVerified = true;
+    act(() => changeAppState("active"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Enviar otro enlace" })).toBeNull(),
+    );
     expect(accept).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeEnabled();
   });
