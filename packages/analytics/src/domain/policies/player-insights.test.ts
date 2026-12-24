@@ -45,6 +45,24 @@ describe("buildPlayerInsights", () => {
     expect(bestOf({ rating: null, goals: 5 })).toBeUndefined();
   });
 
+  it("counts an explicit 0-0 as a draw but never a missing score", () => {
+    const unscored = { outcome: "unknown", goalsFor: null, goalsAgainst: null } as const;
+    const { report, chemistry, streaks } = insightsOf([
+      match(0, { teammates: [mate("7")] }),
+      match(1, { ...unscored, own: line({ rating: 9 }), teammates: [mate("7")] }),
+      match(2, { outcome: "draw", goalsFor: 0, goalsAgainst: 0, teammates: [mate("7")] }),
+      match(3),
+    ]);
+    const record = { wins: 1, draws: 1, losses: 0, unknown: 1, winRate: 0.5 };
+    expect(report.record).toEqual({ ...record, wins: 2, winRate: 2 / 3 });
+    expect(chemistry.teammates[0]?.record).toEqual(record);
+    expect(report.bestMatch).toMatchObject({ rating: 9, ...unscored });
+    // The unknown result breaks the winning streak instead of ending it as a draw would.
+    expect(streaks).toMatchObject({
+      wins: { longest: { length: 1 }, current: { length: 1, from: day(3) }, sampleCount: 3 },
+    });
+  });
+
   it("recommends the top opportunity, else a strength, else nothing", () => {
     const codeFor = (count: number, own: Parameters<typeof line>[0]) =>
       insightsOf(season(count, () => ({ own: line(own) }))).report.recommendation?.code;

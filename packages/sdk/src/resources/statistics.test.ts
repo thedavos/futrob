@@ -181,6 +181,29 @@ describe("statistics SDK resource", () => {
     ]);
   });
 
+  it("keeps the coverage of a teammate that was not found", async () => {
+    const answer = {
+      status: "teammate_not_found",
+      scope: {
+        requestedPeriod: null,
+        observedPeriod: null,
+        coverage: {
+          status: "partial",
+          gaps: ["provider_error"],
+          missingLineups: 0,
+          windowStartsAt: null,
+        },
+      },
+    };
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async () => Response.json(answer)),
+    });
+    await expect(
+      client.statistics.getMyTeammateComparison({ externalClubId: "10754", teammateId: "7" }),
+    ).resolves.toEqual(answer);
+  });
+
   it("forwards the selected club and period on the personal game profile", async () => {
     let requestedUrl = "";
     const client = createFutrobClient({

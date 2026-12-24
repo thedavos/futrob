@@ -50,18 +50,32 @@ function clubMatches(clubId: string, count: number, teammate = "mate") {
   }));
 }
 
-async function setup(options: { readonly matches?: number } = {}) {
+interface SetupOptions {
+  readonly matches?: number;
+  readonly failedMatchType?: string;
+  /** Replaces the score of every league match. */
+  readonly score?: Readonly<Record<string, string | null>>;
+}
+
+async function setup(options: SetupOptions = {}) {
   const egress: string[] = [];
   const { app, modules } = buildAppWithModules(
     createFetch((url) => {
       if (!url.includes("/clubs/matches")) return Response.json([]);
       const query = new URL(url).searchParams;
       egress.push(query.get("matchType") ?? "");
+      if (query.get("matchType") === options.failedMatchType) {
+        return new Response("upstream unavailable", { status: 502 });
+      }
       if (query.get("matchType") !== "leagueMatch") return Response.json([]);
       return Response.json(
         query.get("clubIds") === OTHER_CLUB
           ? clubMatches(OTHER_CLUB, 3, "other-mate")
-          : clubMatches(CLUB, options.matches ?? 10),
+          : clubMatches(CLUB, options.matches ?? 10).map((match) =>
+              options.score
+                ? { ...match, clubs: { [CLUB]: options.score, "999": options.score } }
+                : match,
+            ),
       );
     }),
   );
@@ -311,18 +325,49 @@ describe("Player Plus analysis content", () => {
     expect(body).toMatchObject({
       status: "ready",
       sharedMatches: 10,
-      player: { displayName: "Vcaliari", stats: { passAccuracy: { value: 0.9 } } },
+      player: { displayName: "Vcaliari", stats: { rating: { value: 8 } } },
       teammate: {
         displayName: "Name mate",
-        // EA sent no passes for the teammate: missing, not 0 %.
+        // EA sent no passes for the teammate, so neither side has a comparable value.
         stats: { rating: { value: 7 }, passAccuracy: { state: "missing", value: null } },
       },
     });
     for (const id of ["rival", "922546779", "nobody"]) {
-      expect(await (await read(`/teammates/${id}`)).json()).toEqual({
+      expect(await (await read(`/teammates/${id}`)).json()).toMatchObject({
         status: "teammate_not_found",
+        scope: { observedPeriod: null, coverage: { status: "complete", gaps: [] } },
       });
     }
+  });
+
+  it("keeps the coverage when an incomplete window could hide the teammate", async () => {
+    const { read } = await setupPlus({ failedMatchType: "playoffMatch" });
+    const response = await read("/teammates/playoff-mate");
+    await expectMatchesOpenApi(
+      response.clone(),
+      "get",
+      "/players/me/insights/teammates/{teammateId}",
+    );
+    expect(await parseResponse(getMyTeammateComparisonResponseSchema, response)).toMatchObject({
+      status: "teammate_not_found",
+      scope: { coverage: { status: "partial", gaps: ["provider_error"] } },
+    });
+  });
+
+  it.each([
+    ["missing", {}, { draws: 0, unknown: 10, winRate: null }, null],
+    ["null", { goals: null }, { draws: 0, unknown: 10, winRate: null }, null],
+    ["0-0", { goals: "0" }, { draws: 10, unknown: 0, winRate: 0 }, 0],
+  ])("reads a %s EA score, also from the cached window", async (_, score, record, goals) => {
+    const { read, egress } = await setupPlus({ score });
+    for (let reads = 0; reads < 2; reads += 1) {
+      const body = await parseResponse(getMyPlayerInsightsResponseSchema, await read(""));
+      expect(body).toMatchObject({
+        report: { record, bestMatch: { goalsFor: goals, goalsAgainst: goals } },
+        chemistry: { teammates: [{ record }] },
+      });
+    }
+    expect(egress).toHaveLength(3);
   });
 
   it("builds a card without ids, contact data or teammates", async () => {

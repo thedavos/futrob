@@ -3,6 +3,17 @@ import { z } from "zod";
 /** EA often serializes numbers as strings; coerce when present. */
 export const eaNumeric = z.coerce.number().optional().catch(undefined);
 
+/** Like `eaNumeric`, but `null` and `""` are an absent score, not the 0 they coerce to. */
+export const eaScore = z.union([
+  z.null().transform(() => undefined),
+  z
+    .string()
+    .trim()
+    .length(0)
+    .transform(() => undefined),
+  eaNumeric,
+]);
+
 export const eaNumericRequired = z.coerce.number();
 
 export const eaIdAsString = z.union([z.string(), z.number()]).transform((value) => String(value));
@@ -54,8 +65,8 @@ export const eaMatchClubDetailsSchema = z
 
 export const eaMatchClubSchema = z
   .object({
-    goals: eaNumeric,
-    score: eaNumeric,
+    goals: eaScore,
+    score: eaScore,
     goalsAgainst: eaNumeric,
     winnerByDnf: eaNumeric,
     TEAM: eaIdAsString.optional(),

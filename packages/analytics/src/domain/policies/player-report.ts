@@ -17,8 +17,8 @@ export interface BestMatch {
   readonly occurredAt: Date;
   readonly outcome: PlayedMatch["outcome"];
   readonly opponentName: string;
-  readonly goalsFor: number;
-  readonly goalsAgainst: number;
+  readonly goalsFor: number | null;
+  readonly goalsAgainst: number | null;
   readonly rating: number;
   readonly goals: number | null;
   readonly assists: number | null;

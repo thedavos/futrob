@@ -25,7 +25,11 @@ function scopeDto({ requestedPeriod, coverage }: PlayerInsightsScope, observed: 
   return {
     requestedPeriod: requestedPeriod && periodDto(requestedPeriod),
     observedPeriod: observed && periodDto(observed),
-    coverage: { ...coverage, windowStartsAt: coverage.windowStartsAt?.toISOString() ?? null },
+    coverage: {
+      ...coverage,
+      gaps: [...coverage.gaps],
+      windowStartsAt: coverage.windowStartsAt?.toISOString() ?? null,
+    },
   };
 }
 
@@ -105,7 +109,9 @@ export function toTeammateComparisonDto(
 ): GetMyTeammateComparisonResponse {
   if (outcome.status !== "compared") return outcome;
   const { comparison, scope } = outcome;
-  if (comparison.status !== "ready") return comparison;
+  if (comparison.status !== "ready") {
+    return { status: comparison.status, scope: scopeDto(scope, null) };
+  }
   return getMyTeammateComparisonResponseSchema.parse({
     ...comparison,
     scope: scopeDto(scope, comparison.sharedPeriod),

@@ -92,6 +92,27 @@ describe("GetPlayerGameProfileUseCase", () => {
     ).toMatchObject({ value: { appearancesBeforeGap: null } });
   });
 
+  it("counts a reported 0-0 as a draw, and a missing score as unknown", async () => {
+    const players = [playerStats({ displayName: "Davos282", externalPlayerId: "player-1" })];
+    const scoreless = match({ externalMatchId: "draw", players });
+    const goalless = { ...scoreless, home: { ...scoreless.home, goals: 0 } };
+    const withId = (externalMatchId: string, side: "home" | "away") => ({
+      ...goalless,
+      provider: { ...goalless.provider, externalMatchId },
+      [side]: { ...goalless[side], goalsMissing: true as const },
+    });
+    const provider = recordingProvider({
+      leagueMatch: [goalless, withId("no-home", "home"), withId("no-away", "away")],
+    });
+    const result = await new GetPlayerGameProfileUseCase(registryOf(provider)).execute({
+      accounts: [account()],
+      clubs: [club()],
+    });
+    expect(result).toMatchObject({
+      value: { profile: { summary: { matchesPlayed: 3, wins: 0, draws: 1, losses: 0 } } },
+    });
+  });
+
   it("lists same-club teammates, never opponents or the player's other accounts", async () => {
     const provider = recordingProvider({
       leagueMatch: [

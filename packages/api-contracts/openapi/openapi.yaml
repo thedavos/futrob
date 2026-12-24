@@ -24312,9 +24312,13 @@ components:
                     opponentName:
                       type: string
                     goalsFor:
-                      type: number
+                      type:
+                        - number
+                        - "null"
                     goalsAgainst:
-                      type: number
+                      type:
+                        - number
+                        - "null"
                     rating:
                       type: number
                     goals:
@@ -26303,8 +26307,73 @@ components:
               type: string
               enum:
                 - teammate_not_found
+            scope:
+              type: object
+              properties:
+                requestedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                observedPeriod:
+                  type:
+                    - object
+                    - "null"
+                  properties:
+                    from:
+                      type: string
+                      format: date-time
+                    to:
+                      type: string
+                      format: date-time
+                  required:
+                    - from
+                    - to
+                coverage:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                        - complete
+                        - partial
+                    gaps:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - provider_error
+                          - missing_lineups
+                          - starts_after_period
+                    missingLineups:
+                      type: integer
+                      minimum: 0
+                    windowStartsAt:
+                      type:
+                        - string
+                        - "null"
+                      format: date-time
+                  required:
+                    - status
+                    - gaps
+                    - missingLineups
+                    - windowStartsAt
+              required:
+                - requestedPeriod
+                - observedPeriod
+                - coverage
           required:
             - status
+            - scope
         - type: object
           properties:
             status:

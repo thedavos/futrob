@@ -33,6 +33,11 @@ Todos son `GET`, exigen `externalClubId` y aceptan `from` y `to` juntos.
 ## Muestras y datos ausentes
 
 - `null` es un dato que EA no envió. Un cero real es `0`. Un 0/0 es `zero_denominator`.
+- Un partido sin marcador de EA en alguno de los lados tiene resultado `unknown`: no suma empates
+  y corta la racha de victorias. Un 0-0 informado sí es un empate.
+- En la comparación con un compañero, cada métrica y atributo usa solo los partidos en que ambos
+  tienen el dato. Su `sampleCount` puede ser menor que `sharedMatches`.
+- `teammate_not_found` incluye `scope`: con cobertura parcial no confirma que no jugaran juntos.
 - Los porcentajes se ponderan por intentos y viajan como fracción de 0 a 1.
 - `scope.coverage` indica si falló una modalidad (`provider_error`), si faltan plantillas
   (`missing_lineups`) o si la ventana empieza después del periodo (`starts_after_period`).

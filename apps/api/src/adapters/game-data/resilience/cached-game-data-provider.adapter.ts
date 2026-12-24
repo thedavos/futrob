@@ -3,6 +3,7 @@ import { err, ok, type ClockPort, type IdGeneratorPort, type Result } from "@fut
 import {
   externalClubSchema as externalClubWireSchema,
   providerMatchSchema,
+  providerMatchTeamSchema,
 } from "@futrob/api-contracts";
 import { z } from "zod";
 import {
@@ -36,8 +37,16 @@ const FOLLOWER_POLL_MS = 50;
 // Up to 5.25 seconds for a concurrent profile refresh, with fewer reads as the wait grows.
 const PROFILE_POLL_DELAYS_MS = [50, 100, 200, 400, 500, 500, 500, 500, 500, 500, 500, 500, 500];
 const PROFILE_MATCH_TTL_MS = 30_000;
+/** The wire team plus the missing-score mark, which never goes on the wire. */
+const cachedTeamSchema = providerMatchTeamSchema.extend({
+  goalsMissing: z.literal(true).optional(),
+});
 const profileMatchesSchema: z.ZodType<ProviderMatch[]> = z.array(
-  providerMatchSchema.extend({ occurredAt: z.coerce.date() }),
+  providerMatchSchema.extend({
+    occurredAt: z.coerce.date(),
+    home: cachedTeamSchema,
+    away: cachedTeamSchema,
+  }),
 );
 
 /**

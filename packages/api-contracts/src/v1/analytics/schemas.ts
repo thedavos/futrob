@@ -152,8 +152,9 @@ export const performanceReportSchema = z.object({
       occurredAt: z.string().datetime(),
       outcome,
       opponentName: z.string(),
-      goalsFor: z.number(),
-      goalsAgainst: z.number(),
+      /** `null` when EA sent no score; `outcome` is then `unknown`, not a 0–0 draw. */
+      goalsFor: z.number().nullable(),
+      goalsAgainst: z.number().nullable(),
       rating: z.number(),
       goals: z.number().nullable(),
       assists: z.number().nullable(),
@@ -284,8 +285,11 @@ export const comparedPlayerSchema = z.object({
 export const getMyTeammateComparisonResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("needs_club") }),
   z.object({ status: z.literal("needs_game_account") }),
-  /** Nobody with that id shared a match with the actor in the selected club and period. */
-  z.object({ status: z.literal("teammate_not_found") }),
+  /**
+   * Nobody with that id shared an observed match with the actor in the selected club and
+   * period. With `scope.coverage` partial, a shared match may be missing from the window.
+   */
+  z.object({ status: z.literal("teammate_not_found"), scope: playerInsightsScopeSchema }),
   z.object({
     status: z.literal("ready"),
     scope: playerInsightsScopeSchema,

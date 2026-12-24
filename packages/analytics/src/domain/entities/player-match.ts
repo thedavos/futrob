@@ -29,8 +29,9 @@ export interface PlayerWindowMatch {
   readonly occurredAt: Date;
   readonly outcome: MatchOutcome;
   readonly opponentName: string;
-  readonly goalsFor: number;
-  readonly goalsAgainst: number;
+  /** `null` when the provider sent no score; `outcome` is then `unknown`. */
+  readonly goalsFor: number | null;
+  readonly goalsAgainst: number | null;
   /** `null` when the player did not appear, or when `lineupMissing` hides whether they did. */
   readonly own: PlayerMatchLine | null;
   /** The club's lineup is absent, so the player's participation cannot be known. */

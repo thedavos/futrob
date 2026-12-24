@@ -8,6 +8,7 @@ import {
   line,
   mate,
   match,
+  radarOf,
   season,
   UNREPORTED,
 } from "./player-match.fixtures.ts";
@@ -55,9 +56,69 @@ describe("compareWithTeammate", () => {
     });
   });
 
+  it("never sets values from different matches side by side", () => {
+    const passes = { passesMade: 9, passAttempts: 10 };
+    const comparison = compareWithTeammate(
+      [
+        match(0, { own: line(passes), teammates: [mate("7", UNREPORTED)] }),
+        match(1, { own: line(UNREPORTED), teammates: [mate("7", passes)] }),
+      ],
+      "7",
+      (appearances) =>
+        radarOf(appearances.some(({ line: { passesMade } }) => passesMade !== null) ? 90 : null),
+    );
+    const nothingComparable = {
+      stats: {
+        rating: { value: null, sampleCount: 0 },
+        passesMade: { total: null, sampleCount: 0 },
+        mvps: { total: null, sampleCount: 0 },
+        passAccuracy: { state: "missing", sampleCount: 0 },
+      },
+      radar: radarOf(null),
+    };
+    expect(comparison).toMatchObject({
+      sharedMatches: 2,
+      player: nothingComparable,
+      teammate: nothingComparable,
+    });
+  });
+
+  it("samples each metric over the matches where both reported it", () => {
+    const comparison = compareWithTeammate(
+      [
+        match(0, {
+          own: line({ rating: 8, goals: 1, shots: 2 }),
+          teammates: [mate("7", { rating: 6, goals: 0, shots: 4 })],
+        }),
+        match(1, {
+          own: line({ rating: 10, goals: 5, shots: 5 }),
+          teammates: [mate("7", { rating: null, goals: 1, shots: null })],
+        }),
+      ],
+      "7",
+      countingRadar,
+    );
+    expect(comparison).toMatchObject({
+      player: {
+        stats: {
+          rating: { value: 8, sampleCount: 1 },
+          goals: { total: 6, sampleCount: 2 },
+          shotConversion: { value: 0.5, attempts: 2, sampleCount: 1 },
+        },
+      },
+      teammate: {
+        stats: {
+          rating: { value: 6, sampleCount: 1 },
+          goals: { total: 1, sampleCount: 2 },
+          shotConversion: { value: 0, attempts: 4, sampleCount: 1 },
+        },
+      },
+    });
+  });
+
   it("tells a reported 0/0 and a zero apart from missing data", () => {
     const comparison = compareWithTeammate(
-      [match(0, { own: line(), teammates: [mate("7", UNREPORTED)] })],
+      [match(0, { own: line(), teammates: [mate("7", { rating: null, tacklesMade: null })] })],
       "7",
       countingRadar,
     );
@@ -71,9 +132,8 @@ describe("compareWithTeammate", () => {
       teammate: {
         stats: {
           rating: { value: null, sampleCount: 0 },
-          goals: { total: null, perMatch: null, sampleCount: 0 },
-          mvps: { total: null },
-          passAccuracy: { state: "missing", value: null, attempts: null, sampleCount: 0 },
+          tacklesMade: { total: null, perMatch: null, sampleCount: 0 },
+          tackleSuccess: { state: "missing", value: null, attempts: null, sampleCount: 0 },
         },
       },
     });

@@ -146,6 +146,7 @@ function outcomeFrom(
   side: "home" | "away" | null,
 ): PlayerGameOutcome {
   if (side === null) return "unknown";
+  if (row.match.home.goalsMissing || row.match.away.goalsMissing) return "unknown";
   const scored = side === "home" ? row.match.home.goals : row.match.away.goals;
   const conceded = side === "home" ? row.match.away.goals : row.match.home.goals;
   if (scored > conceded) return "win";

@@ -90,13 +90,47 @@ export function sharedMatchesWith(
   });
 }
 
-/** Compares two players over the matches they shared, and only those. */
+const COMPARED_STATS = [
+  "goals",
+  "assists",
+  "shots",
+  "passAttempts",
+  "passesMade",
+  "tackleAttempts",
+  "tacklesMade",
+  "saves",
+  "yellowCards",
+  "redCards",
+  "isMvp",
+  "rating",
+] as const satisfies readonly (keyof PlayerMatchLine)[];
+
+/**
+ * Drops from both lines each statistic that either player lacks in the match, so every metric
+ * and radar attribute rests on the same matches for both.
+ */
+function comparableMatch({ match, teammate }: SharedMatch): SharedMatch {
+  const hidden = Object.fromEntries(
+    COMPARED_STATS.filter((stat) => match.own[stat] === null || teammate[stat] === null).map(
+      (stat) => [stat, null],
+    ),
+  );
+  return {
+    match: { ...match, own: { ...match.own, ...hidden } },
+    teammate: { ...teammate, ...hidden },
+  };
+}
+
+/**
+ * Compares two players over the matches they shared, and only those. A metric's `sampleCount`
+ * is the number of shared matches where both players reported it.
+ */
 export function compareWithTeammate(
   matches: readonly PlayerWindowMatch[],
   teammateId: string,
   scoreRadar: RadarScorer,
 ): TeammateComparison {
-  const shared = sharedMatchesWith(matches, teammateId);
+  const shared = sharedMatchesWith(matches, teammateId).map(comparableMatch);
   const sharedPeriod = observedPeriod(shared.map(({ match }) => match));
   if (!sharedPeriod) return { status: "teammate_not_found" };
 
