@@ -1,7 +1,9 @@
 import {
   ArchiveRawProviderObservationsUseCase,
   type ProviderMatch,
+  SyncRecentProviderMatchesUseCase,
   type RawObservationArchivePort,
+  type RawProviderObservation,
 } from "@futrob/game-data";
 import { eaClubMatchesResponseSchema, mapClubMatchToProviderMatch } from "@futrob/ea-clubs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,6 +17,7 @@ import { InMemoryRawObservationArchive } from "../archive/in-memory-raw-observat
 import { rawObservation } from "../archive/raw-observation-archive.fixtures.ts";
 import { EaClubsGameDataAdapter } from "../ea-clubs/ea-clubs-game-data.adapter.ts";
 import clubMatches from "../ea-clubs/fixtures/club-matches.json" with { type: "json" };
+import { PostgresProviderResponseCache } from "../resilience/provider-response-cache.ts";
 import { PostgresProviderMatchRepository } from "./postgres.repository.ts";
 import { PostgresRawObservationRepository } from "./postgres-raw-observation.repository.ts";
 
@@ -53,7 +56,9 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
 
   beforeEach(async () => {
     vi.restoreAllMocks();
-    await isolated.pool.query("TRUNCATE raw_provider_observations, provider_matches");
+    await isolated.pool.query(
+      "TRUNCATE raw_provider_observations, provider_matches, provider_response_cache",
+    );
   });
 
   afterAll(async () => {
@@ -146,59 +151,98 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
     });
   }
 
-  it("reprocesses archived observations into the same matches without asking EA again (NFR-04)", async () => {
-    const context = {
-      externalClubId: "10754",
-      platform: "common-gen5",
-      gameEdition: "fc26",
-      matchType: "friendlyMatch",
-      maxResultCount: 10,
+  /** Interprets an artifact with nothing but what it stores. */
+  function reprocess(observations: readonly RawProviderObservation[]): ProviderMatch[] {
+    return observations.flatMap(({ payload, ingestionContext }) => {
+      const [parsed] = eaClubMatchesResponseSchema.parse([payload]);
+      if (!parsed || !ingestionContext) throw new Error("the artifact is not self-contained");
+      const match = mapClubMatchToProviderMatch(parsed, {
+        platform: ingestionContext.platform,
+        gameEdition: ingestionContext.gameEdition,
+        matchType: ingestionContext.matchType,
+        focalExternalClubId: ingestionContext.externalClubId,
+      });
+      return match ? [match] : [];
+    });
+  }
+
+  it("reprocesses matches from the archive alone, after the other club's sync overwrote them (NFR-04)", async () => {
+    let nextId = 0;
+    const sync = new SyncRecentProviderMatchesUseCase({
+      ingestions: {
+        get: () =>
+          new EaClubsGameDataAdapter({
+            fetcher: async () => Response.json(clubMatches),
+            baseUrl: "https://example.test",
+            timeoutMs: 1_000,
+          }),
+      },
+      rawObservations: raw,
+      matches,
+      ids: { generate: () => `ea-${(nextId += 1)}` },
+      transaction: new PostgresTransactionPort(isolated.pool),
+    });
+    const syncAs = async (externalClubId: string) => {
+      const result = await sync.execute("ea-clubs", {
+        externalClubId,
+        platform: "common-gen5",
+        gameEdition: "fc26",
+        matchType: "friendlyMatch",
+        maxResultCount: 10,
+      });
+      if (!result.isOk()) throw result.error;
+      return result.value;
     };
-    const ingested = await new EaClubsGameDataAdapter({
-      fetcher: async () => Response.json(clubMatches),
-      baseUrl: "https://example.test",
-      timeoutMs: 1_000,
-    }).ingestRecentMatches(context);
-    if (!ingested.isOk()) throw ingested.error;
-    const observed = ingested.value.observations.map((draft, index) => ({
-      ...draft,
-      id: `ea-${index}`,
-      observedAt: new Date("2026-10-01T00:00:00.000Z"),
-    }));
-    expect(ingested.value.matches.length).toBeGreaterThan(0);
-    await raw.appendMany(observed);
+    const original = await syncAs("10754");
+    const [first] = original;
+    if (!first) throw new Error("the fixture has no matches");
+    await syncAs(first.away.externalClubId);
+    // The projection now shows the first match from the other club's side.
+    await expect(
+      matches.findByExternalId({
+        providerKey: "ea-clubs",
+        externalMatchId: first.provider.externalMatchId,
+      }),
+    ).resolves.toMatchObject({
+      home: { externalClubId: first.away.externalClubId },
+      away: { externalClubId: first.home.externalClubId },
+    });
+    const observed = await count("raw_provider_observations");
+    await isolated.pool.query("UPDATE raw_provider_observations SET observed_at = $1", [
+      "2026-10-01T00:00:00.000Z",
+    ]);
     const archive = new InMemoryRawObservationArchive();
 
     const result = await archiveUseCase(archive).execute();
 
-    expect(result.isOk() && result.value.archived).toBe(observed.length);
+    expect(result.isOk() && result.value.archived).toBe(observed);
     const rows = await storedRows();
     expect(rows.every((row) => row.purged)).toBe(true);
+    await isolated.pool.query("TRUNCATE provider_matches");
     const reprocessed: ProviderMatch[] = [];
-    for (const storageRef of new Set(rows.map((row) => String(row.storage_ref)))) {
+    for (const storageRef of archive.artifacts.keys()) {
       const content = await archive.read(storageRef);
       if (!content.isOk()) throw content.error;
-      for (const observation of content.value.observations) {
-        const original = observed.find((row) => row.id === observation.id);
-        expect(observation).toEqual({ ...original, storageRef });
-        const [parsed] = eaClubMatchesResponseSchema.parse([observation.payload]);
-        const match =
-          parsed &&
-          mapClubMatchToProviderMatch(parsed, {
-            platform: context.platform,
-            gameEdition: context.gameEdition,
-            matchType: context.matchType,
-            focalExternalClubId: context.externalClubId,
-          });
-        if (match) reprocessed.push(match);
-      }
+      reprocessed.push(...reprocess(content.value.observations));
     }
     const byId = (left: ProviderMatch, right: ProviderMatch) => left.id.localeCompare(right.id);
-    expect(reprocessed.sort(byId)).toEqual([...ingested.value.matches].sort(byId));
+    expect(reprocessed.sort(byId)).toEqual([...original].sort(byId));
 
-    // The purged row still rejects the same content when EA repeats it.
-    await raw.appendMany([{ ...observed[0]!, id: "observed-again" }]);
-    expect(await count("raw_provider_observations")).toBe(observed.length);
+    // The purged rows still reject the same content when EA repeats it.
+    await syncAs("10754");
+    expect(await count("raw_provider_observations")).toBe(observed);
+  });
+
+  it("archives an observation stored before its query was recorded", async () => {
+    const legacy = rawObservation("legacy", { ingestionContext: null });
+    await raw.append(legacy);
+    const archive = new InMemoryRawObservationArchive();
+
+    await archiveUseCase(archive).execute();
+
+    const [storageRef = ""] = archive.artifacts.keys();
+    const content = await archive.read(storageRef);
+    expect(content.isOk() && content.value.observations).toEqual([{ ...legacy, storageRef }]);
   });
 
   it("archives only observations older than 30 days", async () => {
@@ -232,6 +276,36 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
     expect(lost.isErr() && lost.error.code).toBe("game_data.raw_archive_unavailable");
     expect(damaged.isErr() && damaged.error.code).toBe("game_data.raw_archive_corrupted");
     expect(await storedRows()).toEqual(before);
+  });
+
+  it("reads only expired cache entries through the purge index", async () => {
+    await isolated.pool.query(
+      `INSERT INTO provider_response_cache (
+         cache_key, provider_key, operation, value_json, fresh_until, stale_until,
+         refresh_token, refresh_lease_expires_at, updated_at
+       )
+       SELECT 'key-' || n, 'ea-clubs', 'club-info', '{}', $1::timestamptz,
+              $1::timestamptz + CASE WHEN n % 20 = 0 THEN -1 ELSE 1 END * interval '1 hour',
+              CASE WHEN n % 40 = 0 THEN 'live' END,
+              CASE WHEN n % 40 = 0 THEN $1::timestamptz + interval '1 minute' END,
+              $1::timestamptz
+       FROM generate_series(1, 20000) AS n`,
+      [NOW.toISOString()],
+    );
+    await isolated.pool.query("ANALYZE provider_response_cache");
+    const cache = new PostgresProviderResponseCache(isolated.pool);
+    const query = vi.spyOn(isolated.pool, "query");
+    expect(await cache.purgeExpired({ now: NOW, batchSize: 100 })).toBe(100);
+    const sql = String(query.mock.calls[0]?.[0]);
+
+    const explained = await isolated.pool.query(`EXPLAIN ${sql}`, [NOW.toISOString(), 100]);
+    const plan = explained.rows.map((row) => String(row["QUERY PLAN"])).join("\n");
+
+    expect(plan).toContain("Index Scan using provider_response_cache_purge_index");
+    expect(plan).not.toMatch(/Seq Scan|Sort/);
+    // 1,000 expired, 500 of them under a live refresh lease and 100 already deleted.
+    expect(await cache.purgeExpired({ now: NOW, batchSize: 1_000 })).toBe(400);
+    expect(await count("provider_response_cache")).toBe(19_500);
   });
 
   it("refuses to drop a payload whose row does not name an artifact", async () => {

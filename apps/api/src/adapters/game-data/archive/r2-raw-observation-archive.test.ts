@@ -10,7 +10,10 @@ const settings = {
   accessKeyId: "access-id",
   secretAccessKey: "very-secret",
 };
-const BATCH = [rawObservation("a"), rawObservation("b", { payload: "text", httpStatus: null })];
+const BATCH = [
+  rawObservation("a"),
+  rawObservation("b", { payload: "text", httpStatus: null, ingestionContext: null }),
+];
 
 /** Private bucket behind the S3 API: refuses unsigned requests and altered bodies. */
 function fakeBucket() {

@@ -27,6 +27,7 @@ function observation(id: string, observedAt: string): RawProviderObservation {
     observedAt: new Date(observedAt),
     httpStatus: 200,
     schemaVersion: "ea-clubs.match.v1",
+    ingestionContext: null,
   };
 }
 

@@ -11,6 +11,13 @@ export const providerResourceTypeSchema = z.enum([
   "player_stats",
 ]);
 
+export const ingestionContextSchema = z.object({
+  externalClubId: z.string(),
+  platform: z.string(),
+  gameEdition: z.string(),
+  matchType: z.string(),
+});
+
 /** JSON read as text, so a payload that is itself a string is not parsed twice. */
 const jsonTextSchema = z.string().transform((text, ctx) => {
   try {
@@ -34,6 +41,7 @@ export const rawObservationRowSchema = z
     observed_at: pgTimestampSchema,
     http_status: z.number().int().nullable(),
     schema_version: pgTextSchema,
+    ingestion_context: ingestionContextSchema.nullable(),
   })
   .transform((row): RawProviderObservation => ({
     id: row.id,
@@ -47,4 +55,5 @@ export const rawObservationRowSchema = z
     observedAt: row.observed_at,
     httpStatus: row.http_status,
     schemaVersion: row.schema_version,
+    ingestionContext: row.ingestion_context,
   }));

@@ -60,6 +60,12 @@ export class SyncRecentProviderMatchesUseCase {
           observedAt: draft.observedAt,
           httpStatus: draft.httpStatus,
           schemaVersion: draft.schemaVersion,
+          ingestionContext: {
+            externalClubId: input.externalClubId,
+            platform: input.platform,
+            gameEdition: input.gameEdition,
+            matchType: input.matchType,
+          },
         })),
       );
       await this.deps.matches.upsertMany(ingested.value.matches);

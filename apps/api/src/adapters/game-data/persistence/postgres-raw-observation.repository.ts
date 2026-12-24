@@ -24,17 +24,19 @@ export class PostgresRawObservationRepository
       await getPgExecutor(this.pool).query(
         `INSERT INTO raw_provider_observations (
            id, provider_key, resource_type, external_resource_id, endpoint_key,
-           payload_hash, storage_ref, payload_json, observed_at, http_status, schema_version
+           payload_hash, storage_ref, payload_json, observed_at, http_status, schema_version,
+           ingestion_context
          )
          SELECT id, provider_key, resource_type, external_resource_id, endpoint_key,
                 payload_hash, storage_ref, payload_json::jsonb, observed_at, http_status,
-                schema_version
+                schema_version, ingestion_context::jsonb
          FROM UNNEST(
            $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[],
-           $8::text[], $9::timestamptz[], $10::int[], $11::text[]
+           $8::text[], $9::timestamptz[], $10::int[], $11::text[], $12::text[]
          ) AS input(
            id, provider_key, resource_type, external_resource_id, endpoint_key,
-           payload_hash, storage_ref, payload_json, observed_at, http_status, schema_version
+           payload_hash, storage_ref, payload_json, observed_at, http_status, schema_version,
+           ingestion_context
          )
          ON CONFLICT (provider_key, resource_type, external_resource_id, payload_hash)
          DO NOTHING`,
@@ -50,6 +52,7 @@ export class PostgresRawObservationRepository
           batch.map((row) => row.observedAt.toISOString()),
           batch.map((row) => row.httpStatus),
           batch.map((row) => row.schemaVersion),
+          batch.map((row) => row.ingestionContext && JSON.stringify(row.ingestionContext)),
         ],
       );
     }
@@ -62,7 +65,7 @@ export class PostgresRawObservationRepository
     const result = await getPgExecutor(this.pool).query(
       `SELECT id, provider_key, resource_type, external_resource_id, endpoint_key, payload_hash,
               storage_ref, payload_json::text AS payload_text, observed_at, http_status,
-              schema_version
+              schema_version, ingestion_context
        FROM raw_provider_observations
        WHERE payload_json IS NOT NULL AND observed_at < $1
        ORDER BY observed_at, id

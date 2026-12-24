@@ -93,19 +93,20 @@ export class PostgresProviderResponseCache implements ProviderResponseCache {
   /**
    * Deletes one bounded batch of entries nothing can serve any more: past `stale_until`, or left
    * without a value by a refresh that never finished. A live refresh lease protects its row, and
-   * `SKIP LOCKED` leaves the ones another session holds for a later run.
+   * `SKIP LOCKED` leaves the ones another session holds for a later run. The expression matches
+   * `provider_response_cache_purge_index`, so a batch reads expired rows and not the whole cache.
    */
   async purgeExpired(input: { readonly now: Date; readonly batchSize: number }): Promise<number> {
     const result = await this.pool.query(
       `WITH expired AS (
          SELECT cache_key FROM provider_response_cache
-         WHERE (stale_until <= $1 OR value_json IS NULL)
+         WHERE COALESCE(stale_until, '-infinity'::timestamptz) <= $1
            AND (refresh_token IS NULL OR refresh_lease_expires_at <= $1)
-         ORDER BY stale_until NULLS FIRST
+         ORDER BY COALESCE(stale_until, '-infinity'::timestamptz)
          LIMIT $2 FOR UPDATE SKIP LOCKED
        )
-       DELETE FROM provider_response_cache AS cache
-       USING expired WHERE cache.cache_key = expired.cache_key`,
+       DELETE FROM provider_response_cache
+       WHERE cache_key = ANY (ARRAY(SELECT cache_key FROM expired))`,
       [input.now.toISOString(), input.batchSize],
     );
     return result.rowCount ?? 0;

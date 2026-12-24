@@ -98,6 +98,7 @@ describe("background purges", () => {
           observed_at: new Date("2026-10-01T00:00:00.000Z"),
           http_status: 200,
           schema_version: "v1",
+          ingestion_context: null,
         },
       ],
     }));

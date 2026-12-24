@@ -16,6 +16,12 @@ export function rawObservation(
     observedAt: new Date("2026-10-01T00:00:00.123Z"),
     httpStatus: 200,
     schemaVersion: "ea-clubs.match.v1",
+    ingestionContext: {
+      externalClubId: "10754",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      matchType: "friendlyMatch",
+    },
     ...overrides,
   };
 }

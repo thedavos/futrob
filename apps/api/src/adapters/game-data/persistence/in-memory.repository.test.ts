@@ -36,6 +36,7 @@ describe("InMemoryRawObservationRepository", () => {
       observedAt: new Date("2026-08-10T12:01:00.000Z"),
       httpStatus: 200,
       schemaVersion: "ea-clubs.match.v1",
+      ingestionContext: null,
     };
 
     await repository.append(observation);

@@ -5,6 +5,7 @@ export type {
   ProviderPlayerMatchStats,
 } from "./domain/entities/provider-match.ts";
 export type {
+  RawObservationIngestionContext,
   RawProviderObservation,
   ProviderResourceType,
 } from "./domain/entities/raw-provider-observation.ts";

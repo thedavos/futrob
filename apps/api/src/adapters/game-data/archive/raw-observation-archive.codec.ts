@@ -8,7 +8,10 @@ import {
 import { gameDataProviderKeyQuerySchema } from "@futrob/api-contracts";
 import { err, ok, type Result } from "@futrob/shared-kernel";
 import { z } from "zod";
-import { providerResourceTypeSchema } from "../persistence/raw-observation-row.ts";
+import {
+  ingestionContextSchema,
+  providerResourceTypeSchema,
+} from "../persistence/raw-observation-row.ts";
 
 /** Changes with the record shape, so a reader can tell formats apart by key. */
 const KEY_PREFIX = "raw-provider-observations/v1";
@@ -23,6 +26,7 @@ const archivedRecordSchema = z.strictObject({
   observedAt: z.iso.datetime(),
   httpStatus: z.number().int().nullable(),
   schemaVersion: z.string(),
+  ingestionContext: ingestionContextSchema.nullable(),
   payload: z.json(),
 });
 
@@ -50,6 +54,12 @@ export function encodeRawObservations(
           observedAt: observation.observedAt.toISOString(),
           httpStatus: observation.httpStatus,
           schemaVersion: observation.schemaVersion,
+          ingestionContext: observation.ingestionContext && {
+            externalClubId: observation.ingestionContext.externalClubId,
+            platform: observation.ingestionContext.platform,
+            gameEdition: observation.ingestionContext.gameEdition,
+            matchType: observation.ingestionContext.matchType,
+          },
           payload: observation.payload,
         })}\n`,
     )

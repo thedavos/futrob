@@ -17,6 +17,13 @@ const INPUT = {
   maxResultCount: 10,
 } as const;
 
+const INGESTION_CONTEXT = {
+  externalClubId: INPUT.externalClubId,
+  platform: INPUT.platform,
+  gameEdition: INPUT.gameEdition,
+  matchType: INPUT.matchType,
+};
+
 function draft(externalResourceId: string): ProviderMatchObservationDraft {
   return {
     providerKey: "ea-clubs",
@@ -96,7 +103,7 @@ describe("SyncRecentProviderMatchesUseCase", () => {
       matches: [providerMatch("m-1"), providerMatch("m-2")],
     });
 
-  it("appends every observation in one call and runs the checkpoint with the matches", async () => {
+  it("appends every observation with its query in one call and runs the checkpoint with the matches", async () => {
     const { useCase, committed } = harness(ingested);
     const checkpoints: string[][] = [];
 
@@ -107,8 +114,8 @@ describe("SyncRecentProviderMatchesUseCase", () => {
     expect(result.isOk()).toBe(true);
     expect(committed.appendCalls).toBe(1);
     expect(committed.observations).toEqual([
-      { id: "observation-1", ...draft("m-1") },
-      { id: "observation-2", ...draft("m-2") },
+      { id: "observation-1", ...draft("m-1"), ingestionContext: INGESTION_CONTEXT },
+      { id: "observation-2", ...draft("m-2"), ingestionContext: INGESTION_CONTEXT },
     ]);
     expect(committed.matches).toEqual([providerMatch("m-1"), providerMatch("m-2")]);
     expect(checkpoints).toEqual([["m-1", "m-2"]]);

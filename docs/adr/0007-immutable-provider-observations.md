@@ -39,6 +39,12 @@ lo mueve a un bucket R2 privado, por lotes de hasta 100:
 2. lo lee de vuelta, recalcula digest y número de registros y los compara con el lote;
 3. solo entonces apunta `storage_ref` al artefacto y deja `payload_json` en `NULL`.
 
+Cada observación guarda en `ingestion_context` la consulta que la obtuvo (club, plataforma, edición y
+tipo de partido), y el artefacto la incluye. El payload no dice qué club es local, y
+`provider_matches` se sobrescribe cuando sincroniza el rival, así que sin ese contexto no se podría
+repetir la interpretación original. Si ambos clubes reciben el mismo payload, queda el contexto de
+la primera observación. Las filas anteriores a la columna lo tienen en `NULL`.
+
 La fila no se borra: conserva identidad y clave única, así que el mismo contenido sigue
 deduplicándose. Si la escritura, la lectura o la verificación fallan, el lote queda intacto y la
 siguiente ejecución lo reintenta. Repetir un lote escribe el mismo artefacto, por lo que dos
@@ -66,8 +72,7 @@ de un hash o de R2 como prueba suficiente de replay, retención o control de acc
 La tabla Postgres, la deduplicación, el archivo verificado y la purga del payload existen, con
 una prueba que reprocesa los partidos desde el archivo (NFR-04). La escritura contra un bucket R2
 real no se ha verificado: requiere credenciales y configurar las variables en Railway.
-Reprocesar necesita además el contexto de la consulta (edición, plataforma, modo y club), que
-no está en la observación. No existe un comando general de replay.
+No existe un comando general de replay.
 
 - [Migración](/apps/api/migrations/0019_provider_observations_and_matches.sql).
 - [Migración de retención](/apps/api/migrations/0086_raw_observation_archive.sql).
