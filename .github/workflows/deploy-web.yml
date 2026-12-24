@@ -1,9 +1,11 @@
 name: Deploy Web
 
 # Manual Cloudflare Workers deploy for @futrob/web.
-# Distinct per-environment secrets (`CLOUDFLARE_STAGING_API_TOKEN` in `staging`,
-# `CLOUDFLARE_PRODUCTION_API_TOKEN` in `production`) prevent cross-environment token reuse,
-# and the `production` GitHub Environment branch policy is restricted strictly to `main`.
+# Cloudflare's `Workers Scripts Write` permission is account-scoped (`com.cloudflare.api.account`),
+# not per-Worker. To ensure unmerged branches can never receive any Cloudflare deploy token, BOTH
+# `staging` and `production` GitHub Environments (branch policies locked to `main`) and BOTH
+# deploy jobs are strictly restricted to protected `refs/heads/main`, with distinct per-environment
+# secrets (`CLOUDFLARE_STAGING_API_TOKEN` and `CLOUDFLARE_PRODUCTION_API_TOKEN`).
 on:
   workflow_dispatch:
     inputs:
@@ -20,19 +22,19 @@ permissions:
   contents: read
 
 jobs:
-  reject-unprotected-production:
-    name: Guard production ref
-    if: inputs.target == 'production' && github.ref != 'refs/heads/main'
+  reject-unprotected-ref:
+    name: Guard main ref
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Reject non-main production deploy
+      - name: Reject non-main web deploy
         run: |
-          echo "::error::Production web deploys must run from refs/heads/main (got ${GITHUB_REF})."
+          echo "::error::Web deploys must run from refs/heads/main (got ${GITHUB_REF})."
           exit 1
 
   deploy-staging:
     name: Deploy @futrob/web (staging)
-    if: inputs.target == 'staging'
+    if: inputs.target == 'staging' && github.ref == 'refs/heads/main'
     environment: staging
     concurrency:
       group: deploy-web-staging
