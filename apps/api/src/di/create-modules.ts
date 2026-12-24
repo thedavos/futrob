@@ -40,6 +40,7 @@ import { createAuthorizationModule, type AuthorizationModule } from "./authoriza
 import { DeferredAuthorizationPort } from "./deferred-authorization.port.ts";
 import { createTeamManagement } from "./team-management.composition.ts";
 import { createMatchOperations } from "./match-operations.composition.ts";
+import { PlayerInsightsFlow } from "@/application/analytics/player-insights.flow.ts";
 import { OnboardingCompletionFlow } from "@/application/identity/onboarding-completion.flow.ts";
 
 /**
@@ -187,6 +188,14 @@ export function createModules(input: CreateModulesInput): AppModules {
     teams,
   });
 
+  const billingWithUsage = withPlanUsage(
+    billing,
+    pool
+      ? new PostgresActiveCompetitionCount(pool)
+      : new RepositoryActiveCompetitionCount(competitionRepository),
+    organizations.repositories,
+  );
+
   const modules = {
     rateLimits: createRateLimitCheck({
       pool: input.rateLimitPool ?? pool,
@@ -206,13 +215,12 @@ export function createModules(input: CreateModulesInput): AppModules {
     }),
     activityCommands: matchOps.activityFeed.commands,
     authorization,
-    billing: withPlanUsage(
-      billing,
-      pool
-        ? new PostgresActiveCompetitionCount(pool)
-        : new RepositoryActiveCompetitionCount(competitionRepository),
-      organizations.repositories,
-    ),
+    billing: billingWithUsage,
+    playerInsights: new PlayerInsightsFlow({
+      playerPlus: billingWithUsage.playerPlus,
+      playerProfile: teams.getPlayerProfile,
+      gameProfile: matchOps.gameData.getPlayerGameProfile,
+    }),
     competitionApplications,
     competitions,
     entryInvitations,

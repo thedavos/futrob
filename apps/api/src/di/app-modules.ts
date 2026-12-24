@@ -30,6 +30,7 @@ import type { SanctionsComposition } from "./sanctions.composition.ts";
 import type { SchedulingModule } from "./scheduling.module.ts";
 import type { GameDataModule } from "./game-data.module.ts";
 import type { OnboardingCompletionFlow } from "@/application/identity/onboarding-completion.flow.ts";
+import type { PlayerInsightsFlow } from "@/application/analytics/player-insights.flow.ts";
 import type { IdentityModule } from "./identity.module.ts";
 import type { AccountDeletionComposition } from "./account-deletion.composition.ts";
 import type { ListOrganizationMembersUseCase } from "@futrob/organizations";
@@ -92,6 +93,8 @@ export interface AppModules {
   /** Operator queue of selections in `disputed` or `organizer_review`. */
   readonly listCompetitionDisputes: ListCompetitionDisputesQuery;
   readonly gameData: GameDataModule;
+  /** Player Plus analysis over the recent provider window (#473). */
+  readonly playerInsights: PlayerInsightsFlow;
   readonly identity: IdentityModule;
   readonly notifications: NotificationsModule;
   /** Finishes each onboarding path in one transaction that serializes per actor. */

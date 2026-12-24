@@ -151,6 +151,8 @@ describe("toPlayerGameProfileDto", () => {
       samples: [],
       partial: false,
       appearancesBeforeGap: null,
+      matches: [],
+      windowStartsAt: null,
       status: "ready",
       profile: buildPlayerGameProfile([
         appearanceSample({

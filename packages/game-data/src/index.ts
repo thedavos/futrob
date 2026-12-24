@@ -129,6 +129,7 @@ export {
   type GetPlayerGameProfileInput,
   type PlayerGameProfilePeriod,
   type PlayerGameProfileResult,
+  type PlayerProfileMatch,
 } from "./application/get-player-game-profile/get-player-game-profile.use-case.ts";
 export type {
   AttributeCategory,
@@ -138,7 +139,8 @@ export type {
   PlayerGameAppearanceSample,
   PlayerGameOutcome,
 } from "./domain/policies/player-attribute-overview.ts";
-export type { PlayerPitchRole } from "./domain/policies/player-pitch-role.ts";
+export { computePlayerAttributeOverview } from "./domain/policies/player-attribute-overview.ts";
+export { playerPitchRole, type PlayerPitchRole } from "./domain/policies/player-pitch-role.ts";
 export type {
   PlayerEvolutionPoint,
   PlayerGameProfile,

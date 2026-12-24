@@ -4,6 +4,8 @@ export interface ProviderMatchTeam {
   readonly externalClubId: string;
   readonly name: string;
   readonly goals: number;
+  /** Set when the provider sent no score: `goals` is then a placeholder 0 (DEC-040). */
+  readonly goalsMissing?: true | undefined;
   readonly imageUrl: string | null;
 }
 

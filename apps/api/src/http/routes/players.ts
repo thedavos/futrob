@@ -1,4 +1,4 @@
-import { comparePlayerForm, unobservedMetrics } from "@futrob/analytics";
+import { assessWindowCoverage, comparePlayerForm, unobservedMetrics } from "@futrob/analytics";
 import type { Hono } from "hono";
 import { asCompetitionId, asTeamId, TaggedError } from "@futrob/shared-kernel";
 import {
@@ -11,7 +11,6 @@ import {
   getMyStatisticsResponseSchema,
   getMyTeamsResponseSchema,
   setActiveTeamResponseSchema,
-  type GetMyGameProfileQuery,
   type GetMyStatisticsQuery,
 } from "@futrob/api-contracts";
 import type { AppDeps } from "@/app.ts";
@@ -39,6 +38,8 @@ import {
   getMyStatisticsRoute,
 } from "@/http/openapi/routes/players.ts";
 import { getMyTeamsRoute, setMyActiveTeamRoute } from "@/http/openapi/routes/teams.ts";
+import { gameProfilePeriod } from "@/http/routes/game-profile-period.ts";
+import { registerPlayerInsightsRoutes } from "@/http/routes/players-insights.ts";
 import { registerPersonalGameAccountRoutes } from "@/http/routes/players-personal-accounts.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 
@@ -77,6 +78,7 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
   });
 
   registerPersonalGameAccountRoutes(secured, teams);
+  registerPlayerInsightsRoutes(secured, deps.modules.playerInsights);
 
   secured.openapi(getMyStatisticsRoute, async (c) => {
     const parsed = c.req.valid("query");
@@ -187,10 +189,18 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
       profile.value.status === "ready" &&
       (await deps.modules.billing.playerPlus.read(c.get("actorId"))).active
     ) {
+      const { samples, partial, appearancesBeforeGap, windowStartsAt } = profile.value;
+      const { gaps } = assessWindowCoverage({
+        periodStart: gameProfilePeriod(parsed)?.from ?? null,
+        windowStartsAt,
+        providerFailed: partial,
+        missingLineups: 0,
+      });
       const insights = comparePlayerForm(
-        profile.value.samples,
-        profile.value.partial,
-        profile.value.appearancesBeforeGap,
+        samples,
+        partial,
+        appearancesBeforeGap,
+        !gaps.includes("starts_after_period"),
       );
       return jsonResponse(getMyGameProfileResponseSchema.parse({ ...dto, insights }));
     }
@@ -342,13 +352,6 @@ function recentMatchAccounts(details: {
     normalizedIdentifier: account.normalizedIdentifier,
     providerExternalPlayerId: account.providerExternalPlayerId,
   }));
-}
-
-function gameProfilePeriod(
-  query: GetMyGameProfileQuery,
-): { readonly from: Date; readonly to: Date } | undefined {
-  if (query.from === undefined || query.to === undefined) return undefined;
-  return { from: new Date(query.from), to: new Date(query.to) };
 }
 
 function toRecentMatchClub(club: {

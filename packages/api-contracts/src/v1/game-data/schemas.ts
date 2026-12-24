@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 import { EA_SEARCH_PLATFORM } from "./ea-search-platform.ts";
+import { playerFormComparisonSchema } from "./form-comparison.ts";
+import { gameProfilePeriodFields, refineGameProfilePeriod } from "./profile-period.ts";
 
 export const DEFAULT_GAME_EDITION = "fc27";
 
@@ -326,59 +328,20 @@ export const getMyGameProfileQuerySchema = z
   .object({
     includeInsights: z.literal("true").optional(),
     externalClubId: z.string().trim().min(1).optional(),
-    from: z.string().datetime().optional(),
-    to: z.string().datetime().optional(),
+    ...gameProfilePeriodFields,
   })
-  .superRefine((value, ctx) => {
-    if ((value.from === undefined) !== (value.to === undefined)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: value.from === undefined ? ["from"] : ["to"],
-        message: "from and to must be provided together",
-      });
-      return;
-    }
-    if (value.from !== undefined && value.to !== undefined && value.from >= value.to) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["to"],
-        message: "to must be after from",
-      });
-    }
-  });
+  .superRefine(refineGameProfilePeriod);
 
 export type GetMyGameProfileQuery = z.infer<typeof getMyGameProfileQuerySchema>;
 export type GetMyGameProfileQueryInput = z.input<typeof getMyGameProfileQuerySchema>;
 
-const comparedBlock = z.object({
-  rating: z.number().nullable(),
-  goals: z.number().nullable(),
-  assists: z.number().nullable(),
-  accuracy: z.number().nullable(),
-});
-const playerInsightsSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("partial") }),
-  z.object({ status: z.literal("insufficient"), count: z.number().int().nonnegative() }),
-  z.object({
-    status: z.literal("ready"),
-    current: comparedBlock,
-    previous: comparedBlock,
-    roles: z.array(
-      z.object({
-        role: z.enum(["attack", "midfield", "defense", "goalkeeper", "unknown"]),
-        count: z.number().int(),
-        rating: z.number().nullable(),
-      }),
-    ),
-  }),
-]);
 export const getMyGameProfileResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("needs_club") }),
   z.object({ status: z.literal("needs_game_account") }),
   z.object({
     status: z.literal("ready"),
     profile: playerGameProfileSchema,
-    insights: playerInsightsSchema.optional(),
+    insights: playerFormComparisonSchema.optional(),
   }),
 ]);
 

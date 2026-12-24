@@ -63,6 +63,19 @@ Player Plus compara dos bloques de cinco apariciones en la ventana reciente de E
 el rating por posición. Se conservan gratis los gráficos de evolución, forma y atributos.
 La comparación no oficializa partidos ni genera trabajos de sincronización adicionales.
 
+### Análisis personal · fase 1 (#473)
+
+La API ya calcula estos análisis sobre la misma ventana reciente de EA. Las pantallas web y móvil
+llegan después; hasta entonces no se anuncian como beneficio disponible. Fórmulas, umbrales y
+estados: [análisis personal de Player Plus](/docs/architecture/player-plus-analytics.md).
+
+- Comparación con un compañero, solo en los partidos compartidos.
+- Química: resultados y rating propio con cada compañero. La mejor pareja exige 5 partidos
+  compartidos y es una asociación descriptiva, no una causa.
+- Fortalezas y oportunidades: exigen 5 ratings válidos, o 10 intentos en los porcentajes.
+- Informe del periodo, rachas observadas y consistencia del rating.
+- Datos de la tarjeta compartible con la Valoración Futrob (0–99), sin datos privados.
+
 ## Reglas
 
 1. **Nunca se cobra por la integridad competitiva.** Selección oficial, confirmación, disputas,
