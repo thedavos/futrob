@@ -152,16 +152,23 @@ function PostVerificationAction({
   signedIn: boolean;
   destinationQuery: {
     readonly isPending: boolean;
+    readonly isFetching: boolean;
+    readonly isFetchedAfterMount: boolean;
+    readonly isError: boolean;
     readonly data: ResolvePostAuthDestinationResponse | undefined;
   };
 }>) {
   const { t } = useI18n();
-  if (sessionPending || (signedIn && destinationQuery.isPending)) {
+  // Returning with a stale destination waits for the new one; later refreshes keep the link.
+  const awaitingDestination =
+    destinationQuery.isPending ||
+    (destinationQuery.isFetching && !destinationQuery.isFetchedAfterMount);
+  if (sessionPending || (signedIn && awaitingDestination)) {
     return <p role="status">{t("auth.session.checking")}</p>;
   }
   const target: ContinueTarget = !signedIn
     ? { to: "/login" }
-    : destinationQuery.data
+    : destinationQuery.data && !destinationQuery.isError
       ? toPostAuthRouteTarget(destinationQuery.data.destination)
       : { to: "/onboarding" };
   return <ContinueLink label={label} target={target} />;

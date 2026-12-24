@@ -226,12 +226,16 @@ export function createAuthStoryRouter(initialPath: AuthStoryPath) {
 export function AuthRouterDecorator({
   initialPath,
   locale = "es",
+  queryClient: sharedQueryClient,
 }: {
   initialPath: AuthStoryPath;
   locale?: Locale;
+  /** Share one client across two renders to simulate returning in the same tab. */
+  queryClient?: QueryClient;
 }) {
   const [queryClient] = useState(
     () =>
+      sharedQueryClient ??
       new QueryClient({
         defaultOptions: {
           queries: { retry: false },

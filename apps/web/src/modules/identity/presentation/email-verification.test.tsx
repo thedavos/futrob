@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 
 import type { ResolvePostAuthDestinationResponse } from "@futrob/api-contracts";
+import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { AuthRouterDecorator } from "./auth-story-router.tsx";
 import { EmailVerificationNotice } from "./email-verification.tsx";
 
@@ -37,6 +39,16 @@ function resolveDestination(destination: ResolvePostAuthDestinationResponse["des
     destination,
     memberships: [],
   });
+}
+
+function deferredDestination() {
+  let resolve!: (response: ResolvePostAuthDestinationResponse) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<ResolvePostAuthDestinationResponse>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
 }
 
 function answer(error: { status: number; code?: string } | null) {
@@ -184,6 +196,68 @@ describe("VerifyEmailResult", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("Verificando tu sesión…");
     expect(screen.queryByRole("link", { name: "Ir a Futrob" })).toBeNull();
+  });
+
+  describe("returning in the same tab after the destination was invalidated", () => {
+    async function returnAfterInvalidation() {
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+      });
+      signedIn(true);
+      resolveDestination({ kind: "onboarding" });
+      const firstVisit = render(
+        <AuthRouterDecorator initialPath="/verify-email" queryClient={queryClient} />,
+      );
+      expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute(
+        "href",
+        "/onboarding",
+      );
+      firstVisit.unmount();
+
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.postAuthDestination(),
+      });
+      const response = deferredDestination();
+      organizations.resolvePostAuthDestination.mockReturnValue(response.promise);
+      render(<AuthRouterDecorator initialPath="/verify-email" queryClient={queryClient} />);
+
+      expect(await screen.findByRole("status")).toHaveTextContent("Verificando tu sesión…");
+      expect(screen.queryByRole("link", { name: "Ir a Futrob" })).toBeNull();
+      return { queryClient, response };
+    }
+
+    it("waits for the fresh destination and keeps its link while refreshing later", async () => {
+      const { queryClient, response } = await returnAfterInvalidation();
+      response.resolve({
+        destination: { kind: "organization", organizationId: "org-1" },
+        memberships: [],
+      });
+      const link = await screen.findByRole("link", { name: "Ir a Futrob" });
+      expect(link).toHaveAttribute("href", "/orgs/org-1");
+
+      const refresh = deferredDestination();
+      organizations.resolvePostAuthDestination.mockReturnValue(refresh.promise);
+      const refreshed = queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.postAuthDestination(),
+      });
+      await vi.waitFor(() =>
+        expect(organizations.resolvePostAuthDestination).toHaveBeenCalledTimes(3),
+      );
+      expect(screen.getByRole("link", { name: "Ir a Futrob" })).toBe(link);
+      refresh.resolve({ destination: { kind: "personal" }, memberships: [] });
+      await refreshed;
+      await vi.waitFor(() => expect(link).toHaveAttribute("href", "/player"));
+    });
+
+    it("falls back to /onboarding when the refresh fails", async () => {
+      const { response } = await returnAfterInvalidation();
+      response.reject(new Error("boom"));
+
+      expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute(
+        "href",
+        "/onboarding",
+      );
+    });
   });
 
   it("sends a signed-out verified visitor to /login without a /player redirect override", async () => {

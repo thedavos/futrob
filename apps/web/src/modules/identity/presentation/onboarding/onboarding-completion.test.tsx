@@ -21,6 +21,10 @@ import { OnboardingReview } from "./steps/review-step.tsx";
 
 const workspaceReads = [
   { queryKey: queryKeys.organizations.mine(), updated: "Membresía de Liga Norte" },
+  {
+    queryKey: queryKeys.organizations.postAuthDestination("user-story"),
+    updated: "Destino de Liga Norte",
+  },
   { queryKey: queryKeys.players.me(), updated: "Cuenta de juego actualizada" },
   { queryKey: queryKeys.players.meTeams(), updated: "Equipo de la invitación" },
   { queryKey: queryKeys.competitions.mine(), updated: "Competición de la invitación" },
@@ -200,7 +204,9 @@ describe("leaving onboarding", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Crear organización" }));
 
     expect(await screen.findByRole("heading", { name: "Panel del espacio" })).toBeTruthy();
-    expect(await screen.findAllByText("No se pudo cargar el espacio")).toHaveLength(5);
+    expect(await screen.findAllByText("No se pudo cargar el espacio")).toHaveLength(
+      workspaceReads.length,
+    );
     expect(screen.queryByRole("button", { name: "Crear organización" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });

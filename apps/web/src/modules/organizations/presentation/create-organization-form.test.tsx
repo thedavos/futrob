@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -10,6 +11,7 @@ import type {
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { CreateOrganizationForm } from "./create-organization-form.tsx";
 
@@ -185,6 +187,7 @@ describe("CreateOrganizationForm", () => {
   });
 
   it("creates the organization and opens its competitions", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     mocks.checkNameAvailability.mockResolvedValueOnce({ available: true });
     mocks.create.mockResolvedValueOnce(created);
     renderForm();
@@ -198,6 +201,9 @@ describe("CreateOrganizationForm", () => {
       }),
     );
     expect(mocks.create).toHaveBeenCalledWith({ name: "Liga Norte", timeZone: "America/Lima" });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.organizations.postAuthDestination(),
+    });
   });
 
   it("hands the created organization to onCreated instead of navigating", async () => {
