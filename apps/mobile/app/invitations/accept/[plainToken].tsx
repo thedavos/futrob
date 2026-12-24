@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { Button, EmptyState, Screen, Text } from "@/ui";
 import { theme } from "@/theme/theme";
+import { EmailVerificationNotice } from "@/modules/account/email-verification-notice";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { retryInvitationLinkAccept } from "@/modules/identity/invitation-link-accept";
@@ -18,8 +19,11 @@ export default function InvitationLinkRoute() {
   }
 
   return (
-    <Screen>
-      <View style={{ flex: 1, justifyContent: "center", gap: theme.spacing[4] }}>
+    <Screen scroll>
+      <View style={{ gap: theme.spacing[4] }}>
+        {state.status === "error" && state.reason === "invalid" ? (
+          <EmailVerificationNotice hint={t("verifyInvitationLink")} />
+        ) : null}
         {state.status === "error" || token.length === 0 ? (
           <EmptyState
             title={t("invitationErrorTitle")}

@@ -85,6 +85,7 @@ export function useEmailVerificationNotice() {
   const feedback = state === "idle" || state === "sending" ? null : t(RESEND_FEEDBACK[state]);
   return {
     name: user?.name,
+    refetchSession: session.refetch,
     verification:
       user && !user.emailVerified
         ? { email: user.email, feedback, sending: state === "sending", resend }

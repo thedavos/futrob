@@ -39,7 +39,13 @@ const accepted: AcceptCompetitionInvitationResponse = {
 };
 
 const mocks = vi.hoisted(() => ({
+  useSession: vi.fn().mockReturnValue({ data: null }),
+  resend: vi.fn(),
   accept: vi.fn<(input: AcceptInvitationRequest) => Promise<AcceptCompetitionInvitationResponse>>(),
+}));
+
+vi.mock("@/modules/identity/auth-client.ts", () => ({
+  authClient: { useSession: mocks.useSession, sendVerificationEmail: mocks.resend },
 }));
 
 vi.mock("./organizations-browser-client.ts", async (importOriginal) => {
@@ -56,6 +62,8 @@ vi.mock("./organizations-browser-client.ts", async (importOriginal) => {
 afterEach(() => {
   cleanup();
   mocks.accept.mockReset();
+  mocks.resend.mockReset();
+  mocks.useSession.mockReturnValue({ data: null });
   resetInvitationAcceptOnceForTests();
   vi.useRealTimers();
 });
@@ -157,6 +165,55 @@ describe("loadCompetitionInvitationAccept", () => {
 });
 
 describe("AcceptInvitationDeepLink", () => {
+  it("offers verification without sharing or automatically redeeming the invitation", async () => {
+    const email = "recipient@example.test";
+    mocks.useSession.mockReturnValue({
+      data: { user: { email, emailVerified: false } },
+      refetch: vi.fn().mockResolvedValue(undefined),
+    });
+    mocks.resend.mockResolvedValue({ error: null });
+    mocks.accept
+      .mockRejectedValueOnce(futrobApiError(409, "organizations.invitation_invalid"))
+      .mockResolvedValueOnce(accepted);
+    render(<InvitationAcceptHarness token="directed-test" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reenviar enlace" }));
+    expect(await screen.findByText(/Te enviamos otro enlace/)).toBeTruthy();
+    expect(screen.getByText(/vuelve a esta pestaña para reintentar/)).toBeTruthy();
+    expect(screen.queryByText("La invitación ya no es válida.")).toBeNull();
+    expect(mocks.resend).toHaveBeenCalledWith({ email, callbackURL: "/verify-email" });
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar invitación" }));
+    expect(await screen.findByText("Copa (destino)")).toBeTruthy();
+    expect(mocks.accept).toHaveBeenCalledTimes(2);
+    expect(mocks.accept).toHaveBeenLastCalledWith({ token: "directed-test" });
+  });
+
+  it("refreshes the email status before showing another rejection after verification elsewhere", async () => {
+    const email = "other@example.test";
+    const refetch = vi.fn(async () => {
+      mocks.useSession.mockReturnValue({ data: { user: { email, emailVerified: true } } });
+    });
+    mocks.useSession.mockReturnValue({ data: { user: { email, emailVerified: false } }, refetch });
+    mocks.accept.mockRejectedValue(futrobApiError(409, "organizations.invitation_invalid"));
+    render(<InvitationAcceptHarness token="other-recipient" />);
+    await screen.findByRole("button", { name: "Reenviar enlace" });
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar invitación" }));
+    await waitFor(() => expect(mocks.accept).toHaveBeenCalledTimes(2));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("La invitación ya no es válida.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reenviar enlace" })).toBeNull();
+  });
+
+  it("keeps invalid links generic for verified accounts", async () => {
+    mocks.useSession.mockReturnValue({
+      data: { user: { email: "recipient@example.test", emailVerified: true } },
+    });
+    mocks.accept.mockRejectedValueOnce(futrobApiError(409, "organizations.invitation_invalid"));
+    render(<InvitationAcceptHarness token="invalid-test" />);
+    expect(await screen.findByText("La invitación ya no es válida.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reenviar enlace" })).toBeNull();
+  });
+
   it("keeps the token available for manual retry after rate limiting", async () => {
     mocks.accept
       .mockRejectedValueOnce(
