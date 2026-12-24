@@ -18,6 +18,7 @@ import { createApp } from "@/app.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import { serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
+import { competitionDraftFixture } from "@/testing/competition-draft.fixture.ts";
 
 const PATH = "/encounters/{encounterId}/candidates";
 const authorization: AuthorizationPort = {
@@ -63,6 +64,9 @@ async function seedEncounter(mode: "allowed" | "default" | "unavailable") {
   const competitionId = asCompetitionId("competition-contract-candidates");
   const homeTeamId = asTeamId("team-home");
   const awayTeamId = asTeamId("team-away");
+  await modules.competitions.repository.saveDraft(
+    competitionDraftFixture({ id: competitionId, organizationId }),
+  );
   await modules.scheduling.encounters.upsert({
     encounterId,
     organizationId,
@@ -95,6 +99,7 @@ async function seedEncounter(mode: "allowed" | "default" | "unavailable") {
     modules.scheduling.encounters,
     modules.scheduling.officialMatches,
     modules.teams.externalClubConnections,
+    modules.competitions.resultSources,
   );
   const providerMatches =
     mode === "unavailable"

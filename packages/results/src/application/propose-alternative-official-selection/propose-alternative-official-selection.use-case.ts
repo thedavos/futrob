@@ -48,7 +48,12 @@ import {
   protectOfficialSelectionCommandOutput,
   type OfficialSelectionCommandOutput,
 } from "../official-selection-output.ts";
-import { buildAction, normalizeReason, requireReason } from "../selection-command-support.ts";
+import {
+  buildAction,
+  normalizeReason,
+  requireReason,
+  writeIfEligibleFor,
+} from "../selection-command-support.ts";
 import { conflictOrReplay } from "../selection-replay.ts";
 import { prepareTeamResponse } from "../team-response-support.ts";
 
@@ -220,19 +225,15 @@ export class ProposeAlternativeOfficialSelectionUseCase {
     });
 
     const refs = selectionReferences(normalized.slots);
-    const persisted = await this.deps.associations.writeIfEligible(
-      encounter.organizationId,
-      encounter.encounterId,
-      refs,
-      () =>
-        this.deps.selections.commitTransition({
-          expectedVersion: selection.version,
-          selection: nextSelection,
-          newProposals: [alternative],
-          actions: [action],
-          dispute: { kind: "open", dispute },
-          references: { acquire: refs, release: "none" },
-        }),
+    const persisted = await writeIfEligibleFor(this.deps.associations, encounter, refs, () =>
+      this.deps.selections.commitTransition({
+        expectedVersion: selection.version,
+        selection: nextSelection,
+        newProposals: [alternative],
+        actions: [action],
+        dispute: { kind: "open", dispute },
+        references: { acquire: refs, release: "none" },
+      }),
     );
     if (persisted.status === "ineligible") {
       return err(

@@ -8,8 +8,12 @@ import {
   type DueProviderSyncTargetFeed,
   type ProviderSyncJobRepository,
 } from "@futrob/game-data";
-import { compareTime } from "@futrob/shared-kernel";
-import type { CompetitionResultSource } from "@futrob/competitions";
+import { asCompetitionId, asOrganizationId, compareTime } from "@futrob/shared-kernel";
+import type {
+  CompetitionRef,
+  CompetitionResultSource,
+  CompetitionResultSourceReader,
+} from "@futrob/competitions";
 import type { OfficialMatchStatus } from "@futrob/scheduling";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -92,6 +96,11 @@ export function dueProviderSyncTargetsFromSlots(input: {
   return targets;
 }
 
+const competitionRowSchema = z.object({
+  organization_id: pgTextSchema,
+  competition_id: pgTextSchema,
+});
+
 const targetRowSchema = z.object({
   organization_id: pgTextSchema,
   external_club_id: pgTextSchema,
@@ -137,13 +146,27 @@ export function dueProviderSyncTargetFeedFromSlots(
 }
 
 export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetFeed {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly resultSources: CompetitionResultSourceReader,
+  ) {}
 
   async list(
     input: Parameters<DueProviderSyncTargetFeed["list"]>[0],
   ): Promise<readonly DueProviderSyncTarget[]> {
     const from = new Date(input.now.getTime() - HALF_WINDOW_MS);
     const to = new Date(input.now.getTime() + HALF_WINDOW_MS);
+    // Only EA competitions reach the target query, so manual ones never use up its LIMIT.
+    const competitions = await this.openCompetitions({
+      from,
+      to,
+      excludeOrganizationIds: input.excludeOrganizationIds,
+    });
+    const sources = await this.resultSources.findResultSources(competitions);
+    const competitionIds = competitions
+      .map((ref) => ref.competitionId)
+      .filter((competitionId) => sources.get(competitionId) === "ea-clubs");
+    if (competitionIds.length === 0) return [];
     const result = await getPgExecutor(this.pool).query(
       `WITH clubs AS (
          SELECT match.organization_id, trim(connection.external_club_id) AS external_club_id,
@@ -154,15 +177,12 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
          INNER JOIN encounter_schedule_snapshots AS encounter
            ON encounter.encounter_id = match.encounter_id
           AND encounter.organization_id = match.organization_id
-         INNER JOIN competitions AS competition
-           ON competition.id = match.competition_id
-          AND competition.organization_id = match.organization_id
          INNER JOIN teams AS team
            ON team.organization_id = match.organization_id
           AND (team.id = encounter.home_team_id OR team.id = encounter.away_team_id)
          INNER JOIN team_external_club_connections AS connection ON connection.team_id = team.id
          WHERE match.status IN ('scheduled', 'awaiting_selection')
-           AND competition.result_source = 'ea-clubs'
+           AND match.competition_id = ANY($9::text[])
            AND connection.provider_key = 'ea-clubs'
            AND match.scheduled_start_at >= $2 AND match.scheduled_start_at <= $3
            AND trim(connection.external_club_id) <> ''
@@ -195,6 +215,7 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
         new Date(input.now.getTime() - input.cooldownMs).toISOString(),
         input.limit,
         [...input.excludeOrganizationIds],
+        competitionIds,
       ],
     );
     return result.rows.map((row) => {
@@ -207,6 +228,29 @@ export class PostgresDueProviderSyncTargetFeed implements DueProviderSyncTargetF
         gameEdition: parsed.game_edition,
         matchType: parsed.match_type,
         maxResultCount: PROVIDER_SYNC_MAX_RESULT_COUNT,
+      };
+    });
+  }
+
+  /** Competitions with an open slot inside the window. */
+  private async openCompetitions(input: {
+    readonly from: Date;
+    readonly to: Date;
+    readonly excludeOrganizationIds: readonly string[];
+  }): Promise<readonly CompetitionRef[]> {
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT DISTINCT organization_id, competition_id
+       FROM official_matches
+       WHERE status IN ('scheduled', 'awaiting_selection')
+         AND scheduled_start_at >= $1 AND scheduled_start_at <= $2
+         AND NOT (organization_id = ANY($3::text[]))`,
+      [input.from.toISOString(), input.to.toISOString(), [...input.excludeOrganizationIds]],
+    );
+    return result.rows.map((row) => {
+      const parsed = competitionRowSchema.parse(row);
+      return {
+        organizationId: asOrganizationId(parsed.organization_id),
+        competitionId: asCompetitionId(parsed.competition_id),
       };
     });
   }

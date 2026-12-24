@@ -185,6 +185,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     scheduling.encounters,
     scheduling.officialMatches,
     teams.externalClubConnections,
+    competitions.resultSources,
   );
   const results = createResultsModule({
     pool,
@@ -247,6 +248,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     pool,
     scheduling,
     competitions: competitions.repository,
+    resultSources: competitions.resultSources,
     teams,
     results,
     candidates: candidateNotices,

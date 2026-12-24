@@ -507,6 +507,7 @@ describe("RecordAdministrativeOfficialResultUseCase", () => {
       homeExternalClubId: null,
       awayExternalClubId: null,
       providerKey: null,
+      acceptsProviderMatches: true,
     });
     expect((await h.useCases.administrative.execute(input(h))).isOk()).toBe(true);
   });

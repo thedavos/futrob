@@ -101,6 +101,7 @@ const encounterReader: EncounterReaderPort = {
             homeExternalClubId: "1001",
             awayExternalClubId: "1002",
             providerKey: "ea-clubs",
+            acceptsProviderMatches: true,
           }
         : null,
     ),

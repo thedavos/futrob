@@ -97,6 +97,10 @@ export {
 } from "./domain/policies/select-stage-match-rules.ts";
 
 export type {
+  CompetitionRef,
+  CompetitionResultSourceReader,
+} from "./domain/ports/competition-result-source.reader.ts";
+export type {
   CompetitionDraft,
   CompetitionRepository,
 } from "./domain/ports/competition.repository.ts";

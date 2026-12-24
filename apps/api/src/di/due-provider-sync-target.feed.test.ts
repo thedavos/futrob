@@ -9,6 +9,7 @@ import {
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { InMemoryCompetitionRepository } from "@/adapters/competitions/in-memory.repository.ts";
+import { RepositoryCompetitionResultSourceReader } from "@/adapters/competitions/result-source.readers.ts";
 import { InMemoryProviderSyncJobRepository } from "@/adapters/game-data/jobs/in-memory-provider-sync-job.repository.ts";
 import { InMemoryEncounterScheduleRepository } from "@/adapters/scheduling/encounter-schedule.repository.ts";
 import { InMemoryOfficialMatchRepository } from "@/adapters/scheduling/official-match.repository.ts";
@@ -75,7 +76,7 @@ describe("createDueProviderSyncTargetFeed", () => {
       encounters,
       matches,
       connections,
-      competitions,
+      resultSources: new RepositoryCompetitionResultSourceReader(competitions),
     }).list({ now, limit: 10, cooldownMs: 900_000, excludeOrganizationIds: [] });
 
     expect(targets.map((target) => target.matchType)).toEqual(due);

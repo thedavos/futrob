@@ -40,6 +40,10 @@ import {
   SelectionVersionConflict,
 } from "../domain/errors/official-selection.errors.ts";
 import { ProviderMatchSnapshotMissing } from "../domain/errors/official-result.errors.ts";
+import type {
+  EncounterCandidateAssociationRepository,
+  WriteIfEligibleResult,
+} from "../domain/ports/encounter-candidate-association.repository.ts";
 import type { EncounterScheduleSnapshot } from "../domain/ports/encounter-reader.port.ts";
 import type { ProviderMatchReaderPort } from "../domain/ports/provider-match-reader.port.ts";
 import type { TeamRepresentationPort } from "../domain/ports/team-representation.port.ts";
@@ -74,6 +78,23 @@ export function requireReason(
       message: `A reason is required (${field})`,
     }),
   );
+}
+
+/**
+ * Writes only while every provider match is an eligible candidate of the Encounter. An
+ * Encounter that captures results by hand has none, whatever its stored associations say.
+ */
+export async function writeIfEligibleFor<T>(
+  associations: EncounterCandidateAssociationRepository,
+  encounter: EncounterScheduleSnapshot,
+  refs: readonly ExternalReference[],
+  write: () => Promise<T>,
+): Promise<WriteIfEligibleResult<T>> {
+  const [firstRef] = refs;
+  if (firstRef && !encounter.acceptsProviderMatches) {
+    return { status: "ineligible", providerMatchRef: firstRef };
+  }
+  return associations.writeIfEligible(encounter.organizationId, encounter.encounterId, refs, write);
 }
 
 /** The Team must play the Encounter, be represented by the actor and be allowed by policy. */

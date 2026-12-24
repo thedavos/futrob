@@ -70,6 +70,10 @@ import { InMemoryCompetitionRepository } from "@/adapters/competitions/in-memory
 import { PostgresCompetitionDiscoveryReader } from "@/adapters/competitions/postgres-discovery.reader.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import {
+  PostgresCompetitionResultSourceReader,
+  RepositoryCompetitionResultSourceReader,
+} from "@/adapters/competitions/result-source.readers.ts";
+import {
   InMemoryCompetitionQuotaLock,
   PostgresCompetitionQuotaLock,
 } from "@/adapters/competitions/competition-quota-lock.ts";
@@ -131,6 +135,10 @@ export function createCompetitionsModule(input: {
     : new InMemoryCompetitionSanctionRepository();
   return {
     repository: competitions,
+    /** What other contexts may know about where a competition takes its results from. */
+    resultSources: input.pool
+      ? new PostgresCompetitionResultSourceReader(input.pool)
+      : new RepositoryCompetitionResultSourceReader(competitions),
     /** Append-only sanctions (ADR-0028); commands are composed in `sanctions.composition.ts`. */
     sanctionRepository: sanctions,
     discovery,

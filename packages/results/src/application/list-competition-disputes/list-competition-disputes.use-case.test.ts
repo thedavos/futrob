@@ -38,6 +38,7 @@ function encounter(id: string, overrides: Partial<EncounterScheduleSnapshot> = {
     homeExternalClubId: null,
     awayExternalClubId: null,
     providerKey: null,
+    acceptsProviderMatches: true,
     ...overrides,
   } satisfies EncounterScheduleSnapshot;
 }

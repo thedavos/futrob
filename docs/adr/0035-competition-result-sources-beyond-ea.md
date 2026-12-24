@@ -101,6 +101,9 @@ Fuente por competición ([#483](https://github.com/thedavos/futrob/issues/483), 
   devuelven con la competición.
 - Una competición `manual` no entra en el feed del Cron de EA y su sincronización por
   enfrentamiento responde `409 game_data.encounter_result_source_manual` antes de reservar cuota.
+  Tampoco admite partidos de EA como candidatos: aunque sus dos clubes jueguen también una
+  competición `ea-clubs`, no se asocian ni se listan, y proponerlos responde
+  `409 results.candidate_not_associated`.
 - Pendiente: captura y confirmación de marcadores manuales, su proyección de estadísticas y la UI.
   Edición, plataforma y modalidad siguen siendo obligatorias también con fuente `manual`; su
   generalización sigue en las cuestiones pendientes.

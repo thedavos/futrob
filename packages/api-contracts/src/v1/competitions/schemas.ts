@@ -141,7 +141,7 @@ export const updateCompetitionDraftRequestSchema = competitionDraftInputSchema.e
 });
 export type UpdateCompetitionDraftRequest = z.infer<typeof updateCompetitionDraftRequestSchema>;
 
-export const competitionSchema = z.object({
+const competitionResponseSchema = z.object({
   id: z.string().min(1),
   organizationId: z.string().min(1),
   name: z.string().min(1),
@@ -165,6 +165,16 @@ export const competitionSchema = z.object({
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
+
+/**
+ * Reads a competition of an API that predates `resultSource`, because clients can deploy
+ * first. Both fields stay required in the type and in OpenAPI: this API always sends them.
+ */
+export const competitionSchema = z.preprocess(
+  (value: z.input<typeof competitionResponseSchema>) =>
+    Object.assign({ resultSource: "ea-clubs", manualPlayerStatsEnabled: false }, value),
+  competitionResponseSchema,
+);
 export type CompetitionDto = z.infer<typeof competitionSchema>;
 
 export const competitionDraftSchema = z.object({

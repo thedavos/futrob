@@ -6,7 +6,7 @@ import {
 import { InMemoryEncounterScheduleRepository } from "@/adapters/scheduling/encounter-schedule.repository.ts";
 import { InMemoryOfficialMatchRepository } from "@/adapters/scheduling/official-match.repository.ts";
 import { InMemoryExternalClubConnectionRepository } from "@/adapters/teams/external-club-connection.repository.ts";
-import type { CompetitionRepository } from "@futrob/competitions";
+import type { CompetitionResultSourceReader } from "@futrob/competitions";
 import type { DueProviderSyncTargetFeed, ProviderSyncJobRepository } from "@futrob/game-data";
 import type { EncounterScheduleRepository, OfficialMatchRepository } from "@futrob/scheduling";
 import { Panic } from "@futrob/shared-kernel";
@@ -19,9 +19,9 @@ export function createDueProviderSyncTargetFeed(input: {
   readonly encounters: EncounterScheduleRepository;
   readonly matches: OfficialMatchRepository;
   readonly connections: ExternalClubConnectionRepository;
-  readonly competitions: Pick<CompetitionRepository, "findById">;
+  readonly resultSources: CompetitionResultSourceReader;
 }): DueProviderSyncTargetFeed {
-  if (input.pool) return new PostgresDueProviderSyncTargetFeed(input.pool);
+  if (input.pool) return new PostgresDueProviderSyncTargetFeed(input.pool, input.resultSources);
   if (
     input.encounters instanceof InMemoryEncounterScheduleRepository &&
     input.matches instanceof InMemoryOfficialMatchRepository &&
@@ -31,7 +31,7 @@ export function createDueProviderSyncTargetFeed(input: {
     const matches = input.matches;
     const connections = input.connections;
     return dueProviderSyncTargetFeedFromSlots(
-      () => slotsFromMemory(encounters, matches, connections, input.competitions),
+      () => slotsFromMemory(encounters, matches, connections, input.resultSources),
       input.jobs,
     );
   }
@@ -42,20 +42,21 @@ async function slotsFromMemory(
   encounters: InMemoryEncounterScheduleRepository,
   matches: InMemoryOfficialMatchRepository,
   connections: InMemoryExternalClubConnectionRepository,
-  competitions: Pick<CompetitionRepository, "findById">,
+  resultSources: CompetitionResultSourceReader,
 ): Promise<readonly DueProviderSyncSlot[]> {
   const slots: DueProviderSyncSlot[] = [];
+  const sources = await resultSources.findResultSources([...matches.rows.values()]);
   for (const match of matches.rows.values()) {
     const encounter = encounters.rows.get(match.encounterId);
     if (!encounter || encounter.organizationId !== match.organizationId) continue;
-    const draft = await competitions.findById(match.organizationId, match.competitionId);
-    if (!draft) continue;
+    const resultSource = sources.get(match.competitionId);
+    if (!resultSource) continue;
     for (const teamId of [encounter.homeTeamId, encounter.awayTeamId]) {
       const connection = connections.rows.get(teamId);
       if (!connection) continue;
       slots.push({
         organizationId: match.organizationId,
-        resultSource: draft.competition.resultSource,
+        resultSource,
         providerKey: connection.providerKey,
         externalClubId: connection.externalClubId,
         platform: connection.platform,

@@ -44,6 +44,14 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 
 ## Application API
 
+An Encounter of a competition whose `resultSource` is `manual` (ADR-0035) has no candidates, even
+when its two clubs also play an EA competition in the same window. `SchedulingEncounterReader`
+sets `acceptsProviderMatches` on the Encounter snapshot from `CompetitionResultSourceReader`
+(`@futrob/competitions`). When it is false, associate and recalc reconcile to an empty set, the
+list answers `ready` with no candidates, and every command that officializes a provider match
+goes through `writeIfEligibleFor`, which fails with `results.candidate_not_associated` whatever
+the stored rows say. Administrative scores carry no provider reference and still work.
+
 - `AssociateEncounterCandidatesUseCase` upserts the current window. Idempotent.
 - `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId`. The schedule change handoff (negotiated changes and direct fixture edits) and `EncounterParticipantsChangePort` (advancement, Swiss rounds and fixture pairing edits) call it.
 - `InvalidateEncounterCandidatesUseCase` withdraws every candidate's eligibility and keeps the rows. `EncounterParticipantsChangePort` calls it before recalculating. `EncounterStartChangePort` calls it alone when a direct fixture edit moves the start (#360) and when an accepted or organizer-resolved reschedule moves any slot, slot 2 alone included (#378). It runs in the same transaction and Encounter lock as the new schedule, so a match of the previous start cannot be officialized before the handoff recalculates the new window, and a failure rolls the schedule change back.
@@ -66,7 +74,7 @@ Cron also calls `POST /internal/game-data/sync-jobs/enqueue-due`. That call
 lists connected EA clubs on `scheduled` or `awaiting_selection` slots whose
 start falls inside the candidate window and persists one recent-matches job per
 club and EA match type. Slots of competitions whose `resultSource` is `manual` (ADR-0035)
-are left out, so they create no job and spend no quota. An active job, or a finished job newer than the
+are left out before the limit, through `CompetitionResultSourceReader`, so they create no job, spend no quota and take no room from EA ones. An active job, or a finished job newer than the
 15-minute cooldown, is excluded before limiting the read to 240 targets. Never-synced
 targets precede the oldest completed syncs, so the 20-job tick cap advances through
 all eligible clubs without a process-local cursor or a raw-slot prefix limit.

@@ -51,6 +51,7 @@ import {
   buildAction,
   statusConflict,
   versionConflict,
+  writeIfEligibleFor,
 } from "../selection-command-support.ts";
 import { conflictOrReplay, lookupReplay, replayOutput } from "../selection-replay.ts";
 
@@ -220,19 +221,15 @@ export class SelectOfficialMatchesUseCase {
     });
 
     const refs = selectionReferences(normalized.slots);
-    const persisted = await this.deps.associations.writeIfEligible(
-      encounter.organizationId,
-      encounter.encounterId,
-      refs,
-      () =>
-        this.deps.selections.commitTransition({
-          expectedVersion: currentVersion,
-          selection,
-          newProposals: [proposal],
-          actions: [action],
-          dispute: null,
-          references: { acquire: refs, release: "none" },
-        }),
+    const persisted = await writeIfEligibleFor(this.deps.associations, encounter, refs, () =>
+      this.deps.selections.commitTransition({
+        expectedVersion: currentVersion,
+        selection,
+        newProposals: [proposal],
+        actions: [action],
+        dispute: null,
+        references: { acquire: refs, release: "none" },
+      }),
     );
     if (persisted.status === "ineligible") {
       return err(
