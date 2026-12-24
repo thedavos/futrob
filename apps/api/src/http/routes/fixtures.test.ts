@@ -67,18 +67,6 @@ describe("apps/api http fixtures", () => {
         },
       );
     }
-    await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/publish`, {
-      method: "POST",
-      headers: serviceHeaders(organizer),
-    });
-    const readCurrent = (actor: string) =>
-      app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`, {
-        headers: serviceHeaders(actor),
-      });
-    expect(
-      await parseResponse(getCurrentCompetitionFixtureResponseSchema, await readCurrent(organizer)),
-    ).toEqual({ fixture: null, teams: [] });
-
     const generationBody = {
       generationVersion: 1,
       startsAt: "2026-09-01T01:00:00.000Z",
@@ -103,6 +91,26 @@ describe("apps/api http fixtures", () => {
           body: JSON.stringify(generationBody),
         },
       );
+    for (const request of [() => preview(organizer), generate]) {
+      const blocked = await request();
+      expect(blocked.status).toBe(409);
+      expect(await blocked.json()).toMatchObject({
+        code: "scheduling.fixture_source_not_published",
+      });
+    }
+
+    await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/publish`, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+    });
+    const readCurrent = (actor: string) =>
+      app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`, {
+        headers: serviceHeaders(actor),
+      });
+    expect(
+      await parseResponse(getCurrentCompetitionFixtureResponseSchema, await readCurrent(organizer)),
+    ).toEqual({ fixture: null, teams: [] });
+
     const previewed = await parseResponse(
       previewCompetitionFixtureResponseSchema,
       await preview(organizer),

@@ -148,6 +148,17 @@ describe("OpenAPIHono HTTPException mapping", () => {
   });
 });
 
+describe("fixture publication HTTP failures", () => {
+  it("returns a state conflict while the competition is unpublished", async () => {
+    const response = failureToHttp({ code: "scheduling.fixture_source_not_published" });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "scheduling.fixture_source_not_published",
+      messageKey: "errors.scheduling.fixture_source_not_published",
+    });
+  });
+});
+
 describe("fixture tie HTTP failures (#357)", () => {
   it("answers 422 for a Team outside the tie and 409 for a slot with nothing to decide", () => {
     const encounterId = asEncounterId("final");
