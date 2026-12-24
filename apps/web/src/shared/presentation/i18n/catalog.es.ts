@@ -5919,6 +5919,8 @@ export const es = {
     "Busca el mensaje de quien organiza la competición. Si tu invitación caducó, pídele otra.",
   "invitations.accept.submitting": "Procesando…",
   "invitations.accept.retryIn": ({ seconds }) => `Reintentar en ${seconds} s`,
+  "invitations.accept.verifyAndRetry":
+    "Si recibiste la invitación por correo, verifica esa dirección y vuelve a esta pestaña para reintentar.",
   "invitations.accept.retryAction": "Reintentar invitación",
   "invitations.accept.deepLinkFailed": "No se pudo completar la invitación.",
   "invitations.accept.deepLinkPending": "Estamos validando tu invitación…",

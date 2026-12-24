@@ -5813,6 +5813,8 @@ export const en: Catalog = {
     "Look for the message from the competition organizer. If your invitation expired, ask for a new one.",
   "invitations.accept.submitting": "Processing…",
   "invitations.accept.retryIn": ({ seconds }) => `Retry in ${seconds}s`,
+  "invitations.accept.verifyAndRetry":
+    "If you received the invitation by email, verify that address and return to this tab to try again.",
   "invitations.accept.retryAction": "Retry invitation",
   "invitations.accept.deepLinkFailed": "We couldn't complete the invitation.",
   "invitations.accept.deepLinkPending": "Validating your invitation…",

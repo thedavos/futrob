@@ -2,6 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
+import { clearPendingInvitation } from "@/modules/identity/onboarding-draft";
+import { resetInvitationLinkAcceptForTests } from "@/modules/identity/invitation-link-accept";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { currentLocation } from "../../../test/expo-router";
@@ -20,6 +22,8 @@ const SCHEDULED = {
 
 afterEach(async () => {
   cleanupApp();
+  resetInvitationLinkAcceptForTests();
+  await clearPendingInvitation();
   await clearSession();
   vi.unstubAllGlobals();
 });
@@ -239,6 +243,40 @@ describe("sessions on mobile", () => {
 });
 
 describe("email verification on mobile", () => {
+  it("resends verification from a rejected invitation without redeeming it again", async () => {
+    const accept = vi.fn(() =>
+      Response.json(
+        {
+          code: "organizations.invitation_invalid",
+          messageKey: "errors.organizations.invitation_invalid",
+        },
+        { status: 400 },
+      ),
+    );
+    const resends: unknown[] = [];
+    accountApi(
+      { deletion: ACTIVE },
+      {
+        "/competitions/invitations/accept": accept,
+        "/api/auth/get-session": () =>
+          Response.json({ user: { email: ANA.user.email, emailVerified: false } }),
+        "/api/auth/send-verification-email": (_url, init) => {
+          resends.push(JSON.parse(String(init?.body)));
+          return Response.json({ status: true });
+        },
+      },
+    );
+    await saveSession(ANA);
+    const user = userEvent.setup();
+    renderApp("/invitations/accept/directed-test");
+    expect(await screen.findByText(/vuelve a la app para reintentar/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
+    expect(await screen.findByText(/Te enviamos otro enlace/)).toBeInTheDocument();
+    expect(resends).toEqual([{ email: ANA.user.email, callbackURL: "/verify-email" }]);
+    expect(accept).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeEnabled();
+  });
+
   it("reminds an unverified account and sends another link to the web landing page", async () => {
     const resends: unknown[] = [];
     accountApi(

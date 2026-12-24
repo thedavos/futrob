@@ -1,3 +1,4 @@
+import { futrobApiError } from "@futrob/sdk/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { AcceptCompetitionInvitationResponse } from "@futrob/api-contracts";
 import {
@@ -100,15 +101,23 @@ describe("startInvitationLinkAccept", () => {
     expect(mocks.accept).toHaveBeenCalledWith({ token: "link-token" });
   });
 
-  it("POSTs again only after an explicit retry", async () => {
-    mocks.accept.mockRejectedValueOnce(new Error("gate")).mockResolvedValueOnce(accepted);
+  it.each([
+    [new Error("gate"), { status: "error" }],
+    [futrobApiError(400, "organizations.invitation_expired"), { status: "error" }],
+    [
+      futrobApiError(400, "organizations.invitation_invalid"),
+      { status: "error", reason: "invalid" },
+    ],
+  ] as const)("preserves the link for explicit retry after %s", async (failure, expected) => {
+    mocks.accept.mockRejectedValueOnce(failure).mockResolvedValueOnce(accepted);
     startInvitationLinkAccept("link-token");
     await vi.waitFor(() => {
-      expect(getInvitationLinkAccept("link-token").status).toBe("error");
+      expect(getInvitationLinkAccept("link-token")).toEqual(expected);
     });
     startInvitationLinkAccept("link-token");
     expect(mocks.accept).toHaveBeenCalledTimes(1);
 
+    expect(await peekPendingInvitation()).toBe("link-token");
     retryInvitationLinkAccept("link-token");
     await vi.waitFor(() => {
       expect(getInvitationLinkAccept("link-token")).toEqual({
@@ -116,6 +125,8 @@ describe("startInvitationLinkAccept", () => {
         route: "/orgs/org-1/competitions/comp-1",
       });
     });
+    expect(mocks.accept).toHaveBeenLastCalledWith({ token: "link-token" });
+    expect(await peekPendingInvitation()).toBeNull();
     expect(mocks.accept).toHaveBeenCalledTimes(2);
   });
 

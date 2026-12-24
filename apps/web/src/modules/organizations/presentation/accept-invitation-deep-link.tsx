@@ -13,7 +13,14 @@ import {
 } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { SupportErrorAlert } from "@/shared/presentation/support-error-alert.tsx";
+import {
+  useEmailVerificationNotice,
+  VerificationBanner,
+} from "@/modules/identity/presentation/email-verification.tsx";
+import {
+  SupportErrorAlert,
+  type SupportError,
+} from "@/shared/presentation/support-error-alert.tsx";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
 import {
   localizeInvitationAcceptFailure,
@@ -53,6 +60,18 @@ const styles = stylex.create({
 
 const logo = applyStyles(styles.logo);
 
+function InvalidInvitationAlert({ error }: { readonly error: SupportError }) {
+  const { t } = useI18n();
+  const { verification } = useEmailVerificationNotice();
+  if (!verification) return <SupportErrorAlert error={error} />;
+  return (
+    <>
+      <SupportErrorAlert error={{ ...error, message: t("invitations.accept.verifyAndRetry") }} />
+      <VerificationBanner verification={verification} />
+    </>
+  );
+}
+
 export function AcceptInvitationDeepLink({
   error,
   onRetry,
@@ -85,9 +104,13 @@ export function AcceptInvitationDeepLink({
       </PageHeader>
       {localizedError ? (
         <div {...applyStyles(styles.errorStack)}>
-          <SupportErrorAlert
-            error={{ ...localizedError, retryAfterSeconds: retry.remainingSeconds || undefined }}
-          />
+          {error?.kind === "catalog" && error.messageKey === "invitations.accept.error.invalid" ? (
+            <InvalidInvitationAlert error={localizedError} />
+          ) : (
+            <SupportErrorAlert
+              error={{ ...localizedError, retryAfterSeconds: retry.remainingSeconds || undefined }}
+            />
+          )}
           {onRetry ? (
             <Button disabled={retrying || retry.blocked} onClick={onRetry} type="button">
               {retrying

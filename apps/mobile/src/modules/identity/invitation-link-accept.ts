@@ -1,3 +1,4 @@
+import { FutrobApiError } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { createRunOnceByKey } from "@/modules/query/run-once-by-key";
 import { clearPendingInvitation, savePendingInvitation } from "./onboarding-draft";
@@ -8,7 +9,7 @@ export type InvitationLinkAcceptState =
   | { readonly status: "idle" }
   | { readonly status: "pending" }
   | { readonly status: "ready"; readonly route: string }
-  | { readonly status: "error" };
+  | { readonly status: "error"; readonly reason?: "invalid" };
 
 const IDLE: InvitationLinkAcceptState = { status: "idle" };
 const once = createRunOnceByKey<{ readonly route: string }>();
@@ -68,8 +69,13 @@ export function startInvitationLinkAccept(token: string): void {
         snapshots.set(key, { status: "ready", route: result.route });
         emit(token);
       },
-      () => {
-        snapshots.set(key, { status: "error" });
+      (error: Error) => {
+        snapshots.set(
+          key,
+          error instanceof FutrobApiError && error.code === "organizations.invitation_invalid"
+            ? { status: "error", reason: "invalid" }
+            : { status: "error" },
+        );
         emit(token);
       },
     );
