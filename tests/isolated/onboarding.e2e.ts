@@ -99,6 +99,23 @@ test("AUT-01 ONB-01 AUT-05 AUT-03 · Alta de jugador, acceso protegido, salida y
   await expect(browser).toHaveURL("/player");
   await expect(screen.getByRole("heading", "Inicio")).toBeVisible();
   await checkCompletion(browser, "player");
+  // AUT-05: only the browser session read fails. The server still knows the actor.
+  const sessionRoute = /\/api\/auth\/get-session(?:\?.*)?$/;
+  await browser.route(sessionRoute, (route) =>
+    route.fulfill({
+      status: 503,
+      json: { code: "SERVICE_UNAVAILABLE", message: "Temporalmente no disponible" },
+    }),
+  );
+  await browser.reload();
+  await expect(screen.getByText("No se pudo verificar tu acceso")).toBeVisible();
+  await expect(screen.getByRole("button", /Abrir menú de cuenta/)).toBeHidden();
+  await expect(screen.getByRole("heading", "Inicio")).toBeHidden();
+  await capture(app, screen, "AUT-05-auth-no-disponible");
+  await browser.unroute(sessionRoute);
+  await screen.getByRole("button", "Reintentar").tap();
+  await expect(screen.getByRole("heading", "Inicio")).toBeVisible();
+  await checkCompletion(browser, "player");
   await signOut(screen, browser);
   await app.open("/player");
   await expect(screen.getByRole("heading", "Inicia sesión")).toBeVisible();

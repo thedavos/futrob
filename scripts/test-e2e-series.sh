@@ -37,9 +37,11 @@ export AUTH_INTERNAL_SECRET="$(uuid)"
 export FUTROB_AUTH_BASE_URL=http://localhost:8788
 export EA_CLUBS_BASE_URL=http://127.0.0.1:8790/api/fc
 export AUTH_EMAIL_DELIVERY=log RESEND_API_KEY="" BILLING_ROUTES=""
-# The SDK uses this service credential only on the local Node transport.
-export FUTROB_INTERNAL_JOB_SECRET="$(node --env-file=apps/api/.env -p 'process.env.INTERNAL_JOB_SECRET || ""')"
-: "${FUTROB_INTERNAL_JOB_SECRET:?Missing local INTERNAL_JOB_SECRET}"
+# Keep the Worker's effective BFF credential even on a legacy setup. Only
+# this isolated API and the local sync client run jobs during the scenario.
+export BFF_SERVICE_SECRET="$(node --env-file=apps/api/.env -p 'process.env.BFF_SERVICE_SECRET?.trim() || process.env.INTERNAL_JOB_SECRET || ""')"
+: "${BFF_SERVICE_SECRET:?Missing local BFF service credential}"
+export INTERNAL_JOB_SECRET="$(uuid)"
 launcher=""
 owns_stack() {
   [[ -n "$launcher" && -f "$run/run-id" && "$(cat "$run/run-id")" == *-"$launcher" ]]

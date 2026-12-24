@@ -43,12 +43,20 @@ test(
       commandKey: randomUUID(),
     };
     const propose = () => home.client.results.proposeOfficialSelection(orgId, encounter, input);
+    // RES-08: drop the successful BFF response before the SDK can read it.
+    await assert.rejects(
+      home.losingClient().results.proposeOfficialSelection(orgId, encounter, input),
+      /response lost after commit/,
+    );
+    const readSelection = () => admin.results.getOperatorOfficialSelection(orgId, encounter);
+    const saved = await readSelection();
+    assert.equal(saved.proposals.length, 1);
     const proposal = await propose();
+    assert.equal(proposal.replayed, true);
+    assert.equal(proposal.proposal?.id, saved.proposals[0].id);
     assert.ok(proposal.proposal);
     assert.equal(proposal.selection.status, "awaiting_opponent_confirmation");
-    const replay = await propose();
-    assert.equal(replay.replayed, true);
-    assert.equal(replay.proposal?.id, proposal.proposal.id);
+    assert.deepEqual(await readSelection(), saved);
     await denied(
       home.client.results.proposeOfficialSelection(orgId, encounter, {
         ...input,

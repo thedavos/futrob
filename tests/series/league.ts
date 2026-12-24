@@ -25,14 +25,8 @@ export async function league(
   });
   await owner.checkTransports();
   const orgId = org.organizationId;
-  // Setup uses the CLI transport. The web BFF lists teams but doesn't expose POST /teams.
-  const { actorId } = await owner.session();
-  assert.ok(actorId);
-  const admin = createFutrobClient({
-    baseUrl: "http://localhost:8787/v1",
-    getAccessToken: () => process.env.FUTROB_INTERNAL_JOB_SECRET,
-    getExtraHeaders: () => ({ "X-Futrob-Actor-Id": actorId }),
-  });
+  // The BFF lists teams but does not expose POST /teams. Use the organizer's own session.
+  const admin = owner.direct;
   assert.equal(org.role, "organizer");
   const draft = {
     name: "Liga " + run,
@@ -47,6 +41,7 @@ export async function league(
   const ref = { organizationSlug: org.slug, competitionKey: id };
   const portal = createFutrobClient({ baseUrl: "http://localhost:8787/v1" }).publicPortal;
   await denied(portal.getCalendar(ref), [404]);
+  await denied(admin.competitions.publish(orgId, id), [400, 409]);
   const regularStage = {
     officialMatchesPerEncounter: 2,
     resolutionMode,
@@ -60,13 +55,14 @@ export async function league(
     rescheduleRequiresOpponentApproval: true,
     rescheduleRequiresOrganizerApproval: false,
   } as const;
-  await admin.competitions.updateDraft(orgId, id, {
+  const configured = {
     ...draft,
     rules: { regularStage, knockoutStage: null, maxRosterSize: 12 },
-  });
+  };
+  await admin.competitions.updateDraft(orgId, id, configured);
   const rules = await admin.competitions.getDraft(orgId, id);
   assert.equal(rules.rules.regularStage?.resolutionMode, resolutionMode);
-  await denied(admin.competitions.publish(orgId, id), [400, 409, 422]);
+  await denied(admin.competitions.publish(orgId, id), [409], "competitions.publish_blocked");
 
   const password = process.env.FUTROB_E2E_STAFF_PASSWORD;
   assert.ok(password);
@@ -107,24 +103,37 @@ export async function league(
   const accepted = await staff.client.identity.getOnboardingStatus();
   assert.equal(accepted.path, "invitation");
   assert.equal(accepted.completed, true);
-  // Keep the staff SDK session for the later grant test. The browser becomes a spectator.
+  // AUT-05: revoke the browser from the other session, then revisit the private page.
+  await staff.revokeOtherSessions();
+  await browser.reload();
+  await expect(browser).toHaveURL(/\/login\?redirectTo=/);
+  await expect(screen.getByRole("heading", "Inicia sesión")).toBeVisible();
+  await expect(screen.getByRole("button", /Abrir menú de cuenta/)).toBeHidden();
   assert.equal(
-    await browser.evaluate(async () => {
-      const result = await fetch("/api/auth/sign-out", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      return result.ok && (await (await fetch("/api/auth/get-session")).json()) === null;
-    }),
+    await browser.evaluate(
+      async () => (await (await fetch("/api/auth/get-session")).json()) === null,
+    ),
     true,
   );
-  await outsider.client.identity.completeOrganizationOnboarding({
+  assert.equal((await staff.session()).verified, true);
+  const other = await outsider.client.identity.completeOrganizationOnboarding({
     name: "Otra " + run,
     timeZone: "UTC",
   });
   await denied(outsider.client.competitions.getDraft(orgId, id), [403, 404]);
 
+  const otherOrg = other.organizationId;
+  const otherDraft = await outsider.direct.competitions.createDraft(otherOrg, {
+    ...draft,
+    name: "Otra liga " + run,
+  });
+  const otherId = otherDraft.competition.id;
+  const readOther = () => outsider.direct.competitions.getDraft(otherOrg, otherId);
+  const before = await readOther();
+  await denied(admin.competitions.getDraft(otherOrg, otherId), [403, 404]);
+  await denied(admin.competitions.updateDraft(otherOrg, otherId, configured), [403, 404]);
+  await denied(admin.competitions.updateDraft(orgId, otherId, configured), [403, 404]);
+  assert.deepEqual(await readOther(), before);
   const world = new DemoEaWorld();
   const base = randomInt(100000, 900000);
   async function enroll(index: number) {
@@ -153,13 +162,31 @@ export async function league(
       externalClubId: club.clubId,
       externalClubName: name,
     });
-    return { id: team.id, name, clubId: club.clubId, client: captain.client };
+    return {
+      id: team.id,
+      name,
+      clubId: club.clubId,
+      client: captain.client,
+      losingClient: captain.losingClient,
+    };
   }
-  const teams = [await enroll(1), await enroll(2)];
+  const first = await enroll(1);
+  await denied(admin.competitions.publish(orgId, id), [409], "competitions.publish_blocked");
+  const teams = [first, await enroll(2)];
   await admin.competitions.openRegistration(orgId, id);
   await denied(portal.getCalendar(ref), [404]);
   await admin.competitions.closeRegistration(orgId, id);
   await admin.competitions.publish(orgId, id);
+  await denied(admin.competitions.publish(orgId, id), [409], "competitions.not_editable");
+  await denied(
+    admin.competitions.updateDraft(orgId, id, { ...configured, name: "Cambio" }),
+    [409],
+    "competitions.not_editable",
+  );
+  const published = await admin.competitions.getDraft(orgId, id);
+  assert.equal(published.competition.name, draft.name);
+  assert.equal(published.competition.status, "published");
+  assert.deepEqual(published.rules, rules.rules);
   const kickoff = new Date();
   kickoff.setUTCHours(kickoff.getUTCHours() - 3, 0, 0, 0);
   const params = {
@@ -169,10 +196,21 @@ export async function league(
     homeAndAway: false,
     seed: teams.map((t) => t.id),
   };
+  const alternate = { ...params, homeAndAway: true };
+  const roundTrip = await admin.encounters.previewFixture(orgId, id, alternate);
+  assert.equal(roundTrip.fixture.stages[0].rounds.length, 2);
   const preview = await admin.encounters.previewFixture(orgId, id, params);
+  assert.equal(preview.fixture.stages[0].rounds.length, 1);
   assert.equal(preview.teams.length, 2);
   assert.equal((await admin.encounters.getCurrentFixture(orgId, id)).fixture, null);
   const plan = await admin.encounters.generateFixture(orgId, id, params);
+  assert.deepEqual(await admin.encounters.generateFixture(orgId, id, params), plan);
+  await denied(
+    admin.encounters.generateFixture(orgId, id, alternate),
+    [409],
+    "scheduling.fixture_generation_conflict",
+  );
+  assert.deepEqual((await admin.encounters.getCurrentFixture(orgId, id)).fixture, plan);
   const rounds = plan.stages.flatMap((s) => s.rounds);
   assert.equal(rounds.length, 1);
   assert.equal(rounds[0].encounters.length, 1);

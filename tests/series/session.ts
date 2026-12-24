@@ -15,7 +15,7 @@ export function checkEnvironment(baseUrl: string) {
   assert.equal(baseUrl, origin);
   assert.equal(process.env.FUTROB_E2E_TARGET, "isolated");
   assert.equal(process.env.FUTROB_E2E_ALLOW_WRITES, "1");
-  assert.ok(process.env.FUTROB_INTERNAL_JOB_SECRET, "Falta el secreto local de trabajos");
+  assert.ok(process.env.INTERNAL_JOB_SECRET, "Falta el secreto local de trabajos");
 }
 
 // The local Better Auth instance allows three signups per window. For supporting
@@ -75,17 +75,32 @@ async function authenticate(
     .map((s) => s.split(";")[0])
     .join("; ");
   assert.ok(cookie, "El registro debe iniciar sesión");
-  const client = createFutrobClient({
-    baseUrl: origin + "/api/v1",
-    getExtraHeaders: () => ({ cookie, origin }),
-    fetchImpl: async (input, init) => {
-      const response = await fetch(input, { ...init, redirect: "error" });
-      if (!response.ok && !response.headers.get("content-type")?.includes("json")) {
-        throw new Error("BFF " + response.status + " " + new URL(response.url).pathname);
-      }
-      return response;
-    },
-  });
+  const browserClient = (loseResponse = false) =>
+    createFutrobClient({
+      baseUrl: origin + "/api/v1",
+      getExtraHeaders: () => ({ cookie, origin }),
+      fetchImpl: async (input, init) => {
+        const response = await fetch(input, { ...init, redirect: "error" });
+        if (loseResponse && response.ok && init?.method === "POST") {
+          await response.body?.cancel();
+          throw new TypeError("E2E: response lost after commit");
+        }
+        if (!response.ok && !response.headers.get("content-type")?.includes("json")) {
+          throw new Error("BFF " + response.status + " " + new URL(response.url).pathname);
+        }
+        return response;
+      },
+    });
+  const client = browserClient();
+  async function revokeOtherSessions() {
+    const result = await fetch(origin + "/api/auth/revoke-other-sessions", {
+      method: "POST",
+      headers: { cookie, origin, "content-type": "application/json" },
+      body: "{}",
+      redirect: "error",
+    });
+    assert.equal(result.status, 200);
+  }
   const session = async () => {
     const sessionResponse = await fetch(origin + "/api/auth/get-session", {
       headers: { cookie },
@@ -120,7 +135,19 @@ async function authenticate(
       assert.ok(spec.paths["/identity/onboarding"].get);
     }
   }
-  return { email, client, session, checkTransports };
+  const direct = createFutrobClient({
+    baseUrl: "http://localhost:8787/v1",
+    getAccessToken: () => token,
+  });
+  return {
+    email,
+    client,
+    direct,
+    session,
+    checkTransports,
+    revokeOtherSessions,
+    losingClient: () => browserClient(true),
+  };
 }
 
 // Only inspect the local log adapter for the synthetic address created by this test.
@@ -150,10 +177,11 @@ export async function verifyMail(
   assert.equal(await open(), "TOKEN_USED");
 }
 
-export async function denied<T>(action: Promise<T>, statuses: number[]) {
+export async function denied<T>(action: Promise<T>, statuses: number[], code?: string) {
   await assert.rejects(action, (error) => {
     if (!(error instanceof FutrobApiError)) throw error;
     assert.ok(statuses.includes(error.status), error.code + " " + error.status);
+    if (code) assert.equal(error.code, code);
     return true;
   });
 }

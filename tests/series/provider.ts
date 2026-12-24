@@ -3,11 +3,12 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { DemoEaWorld } from "../../apps/api/scripts/seed-demo/fake-ea.ts";
+import { createFutrobClient } from "@futrob/sdk";
 import type { league } from "./league.ts";
 
 export type League = Awaited<ReturnType<typeof league>>;
 
-export async function sync({ home, away, world, base, kickoff, admin, orgId, encounter }: League) {
+export async function sync({ home, away, world, base, kickoff, orgId, encounter }: League) {
   const other = world.addClub({
     number: base + 3,
     name: "Otro rival",
@@ -44,7 +45,10 @@ export async function sync({ home, away, world, base, kickoff, admin, orgId, enc
       platform: "common-gen5",
     });
     assert.equal(search.clubs[0]?.externalClubId, a);
-    const jobs = admin.gameData.syncJobs;
+    const jobs = createFutrobClient({
+      baseUrl: "http://localhost:8787/v1",
+      getAccessToken: () => process.env.INTERNAL_JOB_SECRET,
+    }).gameData.syncJobs;
     const job = await jobs.enqueue({
       organizationId: orgId,
       providerKey: "ea-clubs",
