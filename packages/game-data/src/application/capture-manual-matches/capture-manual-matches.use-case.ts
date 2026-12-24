@@ -64,11 +64,13 @@ export class CaptureManualMatchesUseCase {
     if (access.isErr()) return err(access.error);
     const encounter = access.value;
 
+    const now = this.deps.clock.now();
     const rosters = await this.rostersFor(encounter, input.slots);
     const normalized = normalizeManualCapture(
       input.slots,
       encounter,
       (teamId) => rosters.get(teamId) ?? new Set(),
+      now,
     );
     if (normalized.isErr()) return err(normalized.error);
 
@@ -76,7 +78,6 @@ export class CaptureManualMatchesUseCase {
       input.organizationId,
       input.encounterId,
     );
-    const now = this.deps.clock.now();
     const fresh: ManualMatchCapture[] = [];
     const captures = normalized.value.map((score) => {
       const existing = stored.find((capture) => sameManualScore(capture, score));

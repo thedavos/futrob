@@ -7016,7 +7016,9 @@ paths:
         "409":
           description: The competition takes its results from EA
             (`game_data.encounter_result_source_not_manual`) or does not capture
-            individual statistics (`game_data.manual_player_stats_disabled`)
+            individual statistics (`game_data.manual_player_stats_disabled`), or
+            a match has not reached its scheduled start
+            (`game_data.manual_capture_slot_not_started`)
           content:
             application/json:
               schema:
@@ -7350,7 +7352,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7416,8 +7419,8 @@ paths:
         `results.proposal_not_found`; 409
         `results.integrity_flags_not_acknowledged`. Failures carry a stable
         `code`: 400 `api.validation_error`, `results.invalid_selection`,
-        `results.duplicate_provider_match`, `results.reason_required`; 403
-        `results.official_selection_forbidden`,
+        `results.duplicate_provider_match`, `results.captured_slot_mismatch`,
+        `results.reason_required`; 403 `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7482,8 +7485,8 @@ paths:
         `results.proposal_not_found`; 409
         `results.integrity_flags_not_acknowledged`. Failures carry a stable
         `code`: 400 `api.validation_error`, `results.invalid_selection`,
-        `results.duplicate_provider_match`, `results.reason_required`; 403
-        `results.official_selection_forbidden`,
+        `results.duplicate_provider_match`, `results.captured_slot_mismatch`,
+        `results.reason_required`; 403 `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7541,7 +7544,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7604,7 +7608,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7667,7 +7672,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7730,7 +7736,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409

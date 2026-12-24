@@ -6,6 +6,7 @@ import {
   ManualCaptureInvalidSlots,
   ManualCaptureInvalidStats,
   ManualCaptureInvalidTotals,
+  ManualCaptureSlotNotStarted,
   ManualPlayerStatsDisabled,
   type ManualCaptureInputError,
 } from "../errors/manual-capture.errors.ts";
@@ -30,7 +31,8 @@ export type ManualMatchScore = Pick<
 >;
 
 /**
- * Validates what a person typed against the Encounter: one score per official slot, players
+ * Validates what a person typed against the Encounter: one score per official slot, all of
+ * them past their scheduled start (`now`), players
  * from the right roster listed once, possible counts, and goals and assists that fit the
  * Team's score. A Team may score more goals than its players do (own goals, or a scorer
  * nobody recorded), never fewer. An assist needs a goal by somebody else.
@@ -39,6 +41,7 @@ export function normalizeManualCapture(
   slots: readonly ManualSlotInput[],
   encounter: ManualCaptureEncounter,
   rosterOf: (teamId: TeamId) => ReadonlySet<string>,
+  now: Date,
 ): Result<readonly ManualMatchScore[], ManualCaptureInputError> {
   const inputs = new Map(slots.map((slot) => [slot.officialSlot, slot]));
   if (
@@ -50,6 +53,16 @@ export function normalizeManualCapture(
         code: "game_data.manual_capture_invalid_slots",
         message: "A manual capture needs exactly one score per official slot",
         expected: encounter.slots.length,
+      }),
+    );
+  }
+  const upcoming = encounter.slots.find((slot) => compareTime(now, slot.scheduledStartAt) < 0);
+  if (upcoming) {
+    return err(
+      new ManualCaptureSlotNotStarted({
+        code: "game_data.manual_capture_slot_not_started",
+        message: "Every match must have reached its scheduled start to capture the result",
+        officialSlot: upcoming.officialSlot,
       }),
     );
   }

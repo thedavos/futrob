@@ -22,6 +22,7 @@ const MANUAL_CANDIDATE_ERROR_STATUS = {
   "game_data.manual_capture_forbidden": 403,
   "game_data.encounter_result_source_not_manual": 409,
   "game_data.manual_player_stats_disabled": 409,
+  "game_data.manual_capture_slot_not_started": 409,
   "game_data.manual_capture_invalid_slots": 400,
   "game_data.manual_capture_invalid_score": 400,
   "game_data.manual_capture_invalid_player": 400,

@@ -31,6 +31,7 @@ import {
 import type { EncounterCandidateAssociationRepository } from "../../domain/ports/encounter-candidate-association.repository.ts";
 import type { EncounterReaderPort } from "../../domain/ports/encounter-reader.port.ts";
 import type { SelectionCommandDigestPort } from "../../domain/ports/selection-command-digest.port.ts";
+import { findCapturedSlotIssue } from "../captured-slot.ts";
 import { commandFingerprint } from "../command-fingerprint.ts";
 import type {
   OfficialMatchSelectionRepository,
@@ -138,6 +139,13 @@ export class ProposeAlternativeOfficialSelectionUseCase {
         }),
       );
     }
+
+    const slotIssue = await findCapturedSlotIssue(
+      this.deps.providerMatches,
+      normalized.slots,
+      encounter,
+    );
+    if (slotIssue) return err(slotIssue);
 
     if (equivalentSlotSelections(normalized.slots, proposal.slots)) {
       return confirmProposal(this.deps, {

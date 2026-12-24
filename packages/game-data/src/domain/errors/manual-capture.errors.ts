@@ -27,6 +27,13 @@ export class ManualCaptureInvalidSlots extends TaggedError("ManualCaptureInvalid
   expected: number;
 }> {}
 
+/** Nobody can report a match that has not reached its scheduled start. */
+export class ManualCaptureSlotNotStarted extends TaggedError("ManualCaptureSlotNotStarted")<{
+  code: "game_data.manual_capture_slot_not_started";
+  message: string;
+  officialSlot: number;
+}> {}
+
 export class ManualCaptureInvalidScore extends TaggedError("ManualCaptureInvalidScore")<{
   code: "game_data.manual_capture_invalid_score";
   message: string;
@@ -60,6 +67,7 @@ export class ManualCaptureInvalidTotals extends TaggedError("ManualCaptureInvali
 export type ManualCaptureInputError =
   | ManualPlayerStatsDisabled
   | ManualCaptureInvalidSlots
+  | ManualCaptureSlotNotStarted
   | ManualCaptureInvalidScore
   | ManualCaptureInvalidPlayer
   | ManualCaptureInvalidStats

@@ -65,7 +65,7 @@ export const captureManualCandidatesRoute = defineRoute({
   errorDescriptions: {
     ...MANUAL_CANDIDATE_ERRORS,
     400: "Malformed body (`api.validation_error`), wrong slots (`game_data.manual_capture_invalid_slots`), an impossible score (`game_data.manual_capture_invalid_score`), a player outside the Team's roster or repeated (`game_data.manual_capture_invalid_player`), impossible counts (`game_data.manual_capture_invalid_stats`), or goals and assists that exceed the Team's score (`game_data.manual_capture_invalid_totals`)",
-    409: "The competition takes its results from EA (`game_data.encounter_result_source_not_manual`) or does not capture individual statistics (`game_data.manual_player_stats_disabled`)",
+    409: "The competition takes its results from EA (`game_data.encounter_result_source_not_manual`) or does not capture individual statistics (`game_data.manual_player_stats_disabled`), or a match has not reached its scheduled start (`game_data.manual_capture_slot_not_started`)",
     503: "The candidates could not be stored; nothing was saved (`results.candidate_data_unavailable`)",
   },
 });

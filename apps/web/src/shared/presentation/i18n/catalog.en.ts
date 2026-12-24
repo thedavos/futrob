@@ -4250,6 +4250,8 @@ export const en: Catalog = {
     "This competition gets its results from EA, so they cannot be entered by hand.",
   "errors.game_data.manual_player_stats_disabled":
     "This competition does not record player statistics. Enter only the score.",
+  "errors.game_data.manual_capture_slot_not_started":
+    "You can enter the result once every match of this fixture has reached its start time.",
   "errors.game_data.manual_capture_invalid_slots":
     "Enter one score for each match of this fixture.",
   "errors.game_data.manual_capture_invalid_score": "Goals must be whole numbers from 0 to 99.",
@@ -4497,6 +4499,8 @@ export const en: Catalog = {
     "We don't know whether it was saved because the connection failed. Trying again sends the same request without duplicating it.",
   "errors.results.reason_required": "Write a reason to continue.",
   "errors.results.invalid_selection": "The selection isn't valid. Check the assigned EA matches.",
+  "errors.results.captured_slot_mismatch":
+    "Each result can only be used for the match it was entered for.",
   "errors.results.duplicate_provider_match": "You used the same EA match in two official matches.",
   "encounter.selection.proposal.approved": "Approved",
   "encounter.selection.proposal.closedRound": "Closed round",

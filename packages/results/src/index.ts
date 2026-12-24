@@ -121,6 +121,7 @@ export {
   OfficialSelectionForbidden,
   DuplicateProviderMatch,
   CandidateNotAssociated,
+  CapturedSlotMismatch,
   type SelectOfficialMatchesError,
 } from "./domain/errors/select-official-matches.errors.ts";
 export {

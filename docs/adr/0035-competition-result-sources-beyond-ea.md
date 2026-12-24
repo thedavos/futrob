@@ -111,16 +111,19 @@ Captura, confirmación y estadísticas manuales
 
 - `game-data` guarda cada captura en `manual_match_captures` (`0092`): inmutable, con ámbito de
   organización y Encounter, sin nombres de jugadores. La cargan el capitán o vicecapitán de
-  cualquiera de los dos Teams, o quien tenga `encounters.results.approve`. Exige un marcador por slot
-  oficial y, si la competición captura estadísticas, admite goles, asistencias y tarjetas de
+  cualquiera de los dos Teams, o quien tenga `encounters.results.approve`. Exige que cada
+  slot haya llegado a su inicio programado, un marcador por slot oficial y, si la competición captura estadísticas, admite goles, asistencias y tarjetas de
   jugadores del roster que cuadren con el marcador.
 - La captura solo crea candidatos. La propuesta, confirmación, disputa, resolución, resultado
   administrativo, anulación, auditoría y avisos son los comandos existentes de `results`, con
   referencias `providerKey: "manual"`. Un rival que carga el mismo contenido obtiene la misma
-  referencia y puede confirmar.
+  referencia y puede confirmar. Una captura solo puede ocupar el slot para el que se cargó
+  (`results.captured_slot_mismatch`).
 - `statistics` atribuye cada línea manual al perfil capturado, sin cuenta de juego
   (`player_match_contributions.source`, `0093` y `0094`). Una aparición manual cuenta como partido
   completo para la elegibilidad de DEC-043, porque nadie registra minutos.
+- Los goles de un equipo salen del marcador oficial, no de los goleadores registrados: siempre están
+  disponibles y pueden superar la suma de sus jugadores.
 - `analytics` declara la fuente: rankings, estadísticas de equipo y rendimiento de equipo devuelven
   `dataSource` con `unavailableMetrics` (y `unavailableKinds` en rankings), y las estadísticas
   personales `unavailableMetrics`. Los totales de una métrica no medida siguen llegando como `0`

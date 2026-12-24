@@ -62,6 +62,7 @@ export function manualCaptureToProviderMatch(capture: ManualMatchCapture): Provi
   });
   return {
     id: capture.id,
+    officialSlot: capture.officialSlot,
     provider: { key: "manual", externalMatchId: capture.id },
     game: capture.game,
     occurredAt: capture.occurredAt,

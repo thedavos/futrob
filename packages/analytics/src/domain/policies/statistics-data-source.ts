@@ -37,15 +37,25 @@ export interface StatisticsDataSource {
   readonly unavailableMetrics: readonly StatisticsDataMetric[];
 }
 
-/** Declares what a competition's statistics can and cannot tell, before any match is played. */
-export function competitionDataSource(settings: CompetitionDataSettings): StatisticsDataSource {
+/**
+ * Declares what a competition's statistics can and cannot tell, before any match is played.
+ * A Team's goals come from the official score, so they never depend on recorded scorers.
+ */
+export function competitionDataSource(
+  settings: CompetitionDataSettings,
+  subject: "player" | "team",
+): StatisticsDataSource {
   const { resultSource, manualPlayerStatsEnabled } = settings;
   return {
     resultSource,
     unavailableMetrics:
       resultSource === "ea-clubs"
         ? []
-        : DATA_METRICS.filter((metric) => !manualPlayerStatsEnabled || !MANUAL_METRICS.has(metric)),
+        : DATA_METRICS.filter(
+            (metric) =>
+              !(subject === "team" && metric === "goals") &&
+              (!manualPlayerStatsEnabled || !MANUAL_METRICS.has(metric)),
+          ),
   };
 }
 

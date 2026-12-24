@@ -64,7 +64,7 @@ export function registerCompetitionStatisticsRoutes(
       return jsonResponse(
         getTeamPerformanceRankingResponseSchema.parse({
           ranking: ranking ? { ...ranking, updatedAt: ranking.updatedAt.toISOString() } : null,
-          dataSource: await readDataSource(deps, organizationId, competitionId),
+          dataSource: await readDataSource(deps, organizationId, competitionId, "team"),
         }),
       );
     } catch (error) {
@@ -190,7 +190,7 @@ export function registerCompetitionStatisticsRoutes(
           sourceRevisionMax: stats.sourceRevisionMax,
           updatedAt: stats.updatedAt.toISOString(),
         })),
-        dataSource: await readDataSource(deps, organizationId, competitionId),
+        dataSource: await readDataSource(deps, organizationId, competitionId, "team"),
       }),
     );
   });
@@ -284,7 +284,7 @@ export function registerCompetitionStatisticsRoutes(
       },
     );
 
-    const dataSource = await readDataSource(deps, organizationId, competitionId);
+    const dataSource = await readDataSource(deps, organizationId, competitionId, "player");
     return jsonResponse(
       getCompetitionRankingsResponseSchema.parse({
         rankings: wireRankings,
@@ -302,9 +302,10 @@ async function readDataSource(
   deps: AppDeps,
   organizationId: OrganizationId,
   competitionId: CompetitionId,
+  subject: "player" | "team",
 ): Promise<StatisticsDataSource | undefined> {
   const draft = await deps.modules.competitions.repository.findById(organizationId, competitionId);
-  return draft ? competitionDataSource(draft.competition) : undefined;
+  return draft ? competitionDataSource(draft.competition, subject) : undefined;
 }
 
 /**

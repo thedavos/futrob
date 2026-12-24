@@ -191,6 +191,7 @@ export {
   ManualCaptureInvalidSlots,
   ManualCaptureInvalidStats,
   ManualCaptureInvalidTotals,
+  ManualCaptureSlotNotStarted,
   ManualPlayerStatsDisabled,
   type CaptureManualMatchesError,
   type ManualCaptureAccessError,

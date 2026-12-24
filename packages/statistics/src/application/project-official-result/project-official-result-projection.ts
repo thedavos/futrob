@@ -329,6 +329,8 @@ function buildTeamContributions(
         platform: slot.platform,
         gameEdition: slot.gameEdition,
         ...rolled,
+        // Nobody has to record every scorer by hand, so the official score is the Team's goals.
+        ...(isManualSlot(slot) && { goals: goalsFor }),
       });
     }
   }

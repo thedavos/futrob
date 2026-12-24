@@ -91,7 +91,7 @@ const slot = (input: Partial<ManualSlotInput> = {}): ManualSlotInput => ({
 
 describe("CaptureManualMatchesUseCase", () => {
   it("stores one candidate per official slot, dated at the slot's start", async () => {
-    const second = new Date("2026-09-16T20:00:00.000Z");
+    const second = new Date("2026-09-14T21:00:00.000Z");
     const { capture, rows } = setup({
       slots: [...encounter.slots, { officialSlot: 2, scheduledStartAt: second }],
     });
@@ -102,6 +102,27 @@ describe("CaptureManualMatchesUseCase", () => {
       { id: "capture-1", officialSlot: 1, home: { goals: 2 }, capturedByTeamId: HOME },
       { id: "capture-2", officialSlot: 2, home: { goals: 0 }, occurredAt: second },
     ]);
+  });
+
+  it("accepts a match from its scheduled start on", async () => {
+    const startingNow = setup({ slots: [{ officialSlot: 1, scheduledStartAt: NOW }] });
+    expect(await startingNow.capture([slot()])).toHaveLength(1);
+  });
+
+  it.each([
+    ["a future encounter", [1]],
+    ["an encounter whose second match has not started", [-1, 1]],
+  ] as const)("refuses %s and stores nothing", async (_case, hoursFromNow) => {
+    const slots = hoursFromNow.map((hours, index) => ({
+      officialSlot: index === 0 ? (1 as const) : (2 as const),
+      scheduledStartAt: new Date(NOW.getTime() + hours * 3_600_000),
+    }));
+    const { capture, rows } = setup({ slots });
+
+    expect(await capture(slots.map(({ officialSlot }) => slot({ officialSlot })))).toBe(
+      "game_data.manual_capture_slot_not_started",
+    );
+    expect(rows).toEqual([]);
   });
 
   it("returns the stored candidate when the same content is captured again", async () => {

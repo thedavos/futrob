@@ -66,7 +66,10 @@ Encounter. What nobody records by hand (minutes, rating, passes…) is `null`.
 associates it. It needs the authority of the selection command that follows: the captain or
 vice-captain of `actingTeamId`, or `encounters.results.approve` without a Team. The same content
 returns the stored capture, so a retry adds nothing and a rival who types an identical result
-confirms the pending proposal when they send it as an alternative. A capture is dated at its slot's
+confirms the pending proposal when they send it as an alternative. A capture is refused until every slot has
+reached its scheduled start (`game_data.manual_capture_slot_not_started`), and it can only fill the
+slot it was typed in for: every selection command rejects another one with
+`results.captured_slot_mismatch`. It is dated at its slot's
 start, so a reschedule beyond the window withdraws it like any candidate. Capturing records no
 activity; the proposal does.
 

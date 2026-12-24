@@ -4379,6 +4379,8 @@ export const es = {
     "Esta competición toma sus resultados de EA, así que no se pueden cargar a mano.",
   "errors.game_data.manual_player_stats_disabled":
     "Esta competición no registra estadísticas por jugador. Carga solo el marcador.",
+  "errors.game_data.manual_capture_slot_not_started":
+    "Podrás cargar el resultado cuando haya llegado la hora de inicio de todos los partidos del enfrentamiento.",
   "errors.game_data.manual_capture_invalid_slots":
     "Carga un marcador por cada partido del enfrentamiento.",
   "errors.game_data.manual_capture_invalid_score": "Los goles deben ser números enteros de 0 a 99.",
@@ -4572,6 +4574,8 @@ export const es = {
   "errors.results.reason_required": "Escribe un motivo para continuar.",
   "errors.results.invalid_selection":
     "La selección no es válida. Revisa los partidos EA asignados.",
+  "errors.results.captured_slot_mismatch":
+    "Cada resultado solo puede usarse en el partido para el que se cargó.",
   "errors.results.duplicate_provider_match":
     "Usaste el mismo partido EA en dos partidos oficiales.",
   "encounter.selection.proposal.approved": "Aprobada",

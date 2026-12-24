@@ -3,6 +3,7 @@ import type { AdministrativeResultIssue } from "../policies/administrative-resul
 import type {
   EncounterNotFound,
   CandidateNotAssociated,
+  CapturedSlotMismatch,
 } from "./select-official-matches.errors.ts";
 import type {
   OfficialResultForbidden,
@@ -54,6 +55,7 @@ export type RecordAdministrativeOfficialResultError =
   | SelectionStateConflict
   | SelectionAlreadyApproved
   | CommandKeyReused
+  | CapturedSlotMismatch
   | CandidateNotAssociated
   | ProviderMatchSnapshotMissing
   | IntegrityFlagsNotAcknowledged

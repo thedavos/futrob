@@ -102,9 +102,10 @@ async function seedManual(
 ) {
   const { source = "manual", playerStats = true, slots = 1 } = options;
   if (backend.pool) await seedActors(backend.pool, STAFF);
+  const clock = { value: NOW, now: () => clock.value };
   const { modules, project } = await seedComposition({
     ...backend,
-    clock: { now: () => NOW },
+    clock,
     ...(source === "manual" && { manualResults: { playerStats } }),
   });
   const draft = await modules.competitions.repository.findById(ORG, COMPETITION);
@@ -216,6 +217,7 @@ async function seedManual(
     as(OPERATOR).results.voidOfficialResult(officialResultId, { reason: "Wrong score" });
 
   return {
+    clock,
     modules,
     project,
     as,
@@ -346,6 +348,114 @@ function suite(backend: () => Promise<Backend>, durable: boolean) {
     });
   });
 
+  it("counts every goal of the score for the Team, whoever scored it", async () => {
+    const scope = { organizationId: ORG, competitionId: COMPETITION };
+    const scoreOnly = await seedManual(await backend(), { playerStats: false });
+    const first = await scoreOnly.proposeAsHome([score(1, 2, 1)]);
+    await scoreOnly.confirmAsAway(first.proposalId);
+
+    expect(await scoreOnly.projections()).toMatchObject({
+      teamGoals: { [HOME]: 2, [AWAY]: 1 },
+      scorers: [],
+    });
+    const teams = await scoreOnly.as(OPERATOR).statistics.getCompetitionTeamStatistics(scope);
+    expect(teams.dataSource?.unavailableMetrics).not.toContain("goals");
+    expect(teams.teams.map((team) => team.partial.goals)).toEqual([false, false]);
+
+    // One of the two home goals is an own goal, or nobody recorded who scored it.
+    const attributed = await seedManual(await backend());
+    const second = await attributed.proposeAsHome([
+      {
+        ...score(1, 2, 1),
+        players: [{ ...NO_STATS, playerProfileId: HOME_SCORER, teamId: HOME, goals: 1 }],
+      },
+    ]);
+    await attributed.confirmAsAway(second.proposalId);
+
+    expect(await attributed.projections()).toMatchObject({
+      teamGoals: { [HOME]: 2, [AWAY]: 1 },
+      scorers: [[HOME_SCORER, 1, 1]],
+    });
+    const withStats = await attributed.as(OPERATOR).statistics.getCompetitionTeamStatistics(scope);
+    expect(withStats.dataSource?.unavailableMetrics).not.toContain("goals");
+  });
+
+  it("keeps each typed-in result in the match it was captured for", async () => {
+    const ctx = await seedManual(await backend(), { slots: 2 });
+    const mismatch = [400, "results.captured_slot_mismatch"];
+    const { candidates } = await ctx.capture(HOME_CAPTAIN, HOME, [score(1, 1, 0), score(2, 0, 3)]);
+    const corrected = await ctx.capture(HOME_CAPTAIN, HOME, [score(1, 2, 0), score(2, 0, 3)]);
+    const place = (first: ManualCandidateDto, second: ManualCandidateDto) => [
+      { officialSlot: 1 as const, providerMatchRef: first.reference },
+      { officialSlot: 2 as const, providerMatchRef: second.reference },
+    ];
+    const swapped = place(candidates[1]!, candidates[0]!);
+    const slotOneTwice = place(candidates[0]!, corrected.candidates[0]!);
+    const home = ctx.as(HOME_CAPTAIN).results;
+
+    for (const selections of [swapped, slotOneTwice]) {
+      expect(
+        await codeOf(
+          home.proposeOfficialSelection(ORG, ENCOUNTER, {
+            actingTeamId: HOME,
+            selections,
+            expectedVersion: 0,
+            commandKey: "misplaced",
+          }),
+        ),
+      ).toEqual(mismatch);
+      expect(
+        await codeOf(
+          ctx.as(OPERATOR).results.recordAdministrativeResult(ORG, ENCOUNTER, {
+            kind: "manual_result",
+            winningTeamId: null,
+            slots: selections.map((entry) => ({ ...entry, source: "provider" as const })),
+            reason: "Match sheet",
+            confirmed: true,
+            expectedVersion: 0,
+            commandKey: "misplaced-admin",
+          }),
+        ),
+      ).toEqual(mismatch);
+    }
+    const proposed = await home.proposeOfficialSelection(ORG, ENCOUNTER, {
+      actingTeamId: HOME,
+      selections: selectionsOf(candidates),
+      expectedVersion: 0,
+      commandKey: "right",
+    });
+    for (const selections of [swapped, slotOneTwice]) {
+      expect(
+        await codeOf(
+          ctx
+            .as(AWAY_CAPTAIN)
+            .results.proposeAlternativeOfficialSelection(ORG, ENCOUNTER, proposed.proposal!.id, {
+              actingTeamId: AWAY,
+              selections,
+              reason: "Other order",
+              expectedVersion: 1,
+              commandKey: "misplaced-alternative",
+            }),
+        ),
+      ).toEqual(mismatch);
+    }
+    expect(await ctx.projections()).toEqual(EMPTY);
+  });
+
+  it("refuses a result before the encounter's scheduled start", async () => {
+    const ctx = await seedManual(await backend());
+    ctx.clock.value = new Date("2026-09-14T19:59:59.000Z");
+    const early = [409, "game_data.manual_capture_slot_not_started"];
+
+    expect(await codeOf(ctx.capture(HOME_CAPTAIN, HOME, [TWO_ONE]))).toEqual(early);
+    expect(await codeOf(ctx.capture(OPERATOR, null, [TWO_ONE]))).toEqual(early);
+    const listed = await ctx.as(HOME_CAPTAIN).encounters.listManualCandidates(ORG, ENCOUNTER);
+    expect(listed.candidates).toEqual([]);
+
+    ctx.clock.value = new Date("2026-09-14T20:00:00.000Z");
+    expect(await codeOf(ctx.capture(HOME_CAPTAIN, HOME, [TWO_ONE]))).toEqual([200, "ok"]);
+  });
+
   it("settles a two-match encounter that records only scores", async () => {
     const ctx = await seedManual(await backend(), { playerStats: false, slots: 2 });
 
@@ -372,7 +482,7 @@ function suite(backend: () => Promise<Backend>, durable: boolean) {
     const scope = { organizationId: ORG, competitionId: COMPETITION };
     const teams = await ctx.as(OPERATOR).statistics.getCompetitionTeamStatistics(scope);
     expect(teams.dataSource?.unavailableMetrics).toEqual(
-      expect.arrayContaining(["goals", "assists", "yellowCards", "rating"]),
+      expect.arrayContaining(["assists", "yellowCards", "rating"]),
     );
     const review = await ctx.as(AWAY_CAPTAIN).encounters.listManualCandidates(ORG, ENCOUNTER);
     expect(review.home.roster).toEqual([]);
@@ -503,6 +613,7 @@ function suite(backend: () => Promise<Backend>, durable: boolean) {
       expectedVersion: 0,
       commandKey: "second-semifinal",
     });
+    ctx.clock.value = new Date("2026-09-21T21:00:00.000Z");
     const final = await ctx.as(HOME_CAPTAIN).encounters.captureManualCandidates(ORG, FINAL, {
       actingTeamId: HOME,
       slots: [score(1, 1, 0)],

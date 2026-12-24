@@ -40,6 +40,8 @@ import {
   SelectionVersionConflict,
 } from "../domain/errors/official-selection.errors.ts";
 import { ProviderMatchSnapshotMissing } from "../domain/errors/official-result.errors.ts";
+import type { CapturedSlotMismatch } from "../domain/errors/select-official-matches.errors.ts";
+import { capturedSlotIssue } from "./captured-slot.ts";
 import type {
   EncounterCandidateAssociationRepository,
   WriteIfEligibleResult,
@@ -281,7 +283,10 @@ export type ProposalSnapshots =
       readonly slots: readonly ProviderOfficialResultSlot[];
       readonly flags: readonly IntegrityFlag[];
     }
-  | { readonly ok: false; readonly error: ProviderMatchSnapshotMissing };
+  | {
+      readonly ok: false;
+      readonly error: ProviderMatchSnapshotMissing | CapturedSlotMismatch;
+    };
 
 /** Reads every selected match from the provider and derives the integrity flags. */
 export async function snapshotProposal(
@@ -311,6 +316,8 @@ export async function snapshotProviderSlots(
         }),
       };
     }
+    const mismatch = capturedSlotIssue(slot, match);
+    if (mismatch) return { ok: false, error: mismatch };
     entries.push({ providerMatchRef: slot.providerMatchRef, match });
     slots.push({
       officialSlot: slot.officialSlot,

@@ -74,6 +74,7 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
     const associate = new AssociateEncounterCandidatesUseCase(persistDeps);
     const recalc = new RecalculateEncounterCandidatesUseCase(persistDeps);
     const select = new SelectOfficialMatchesUseCase({
+      providerMatches: new WindowedProviderMatchReader([]),
       commandDigest: createTestCommandDigest(),
       encounterReader,
       selections,
@@ -125,6 +126,7 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
     }).execute(snapshot);
     encounterReader.snapshot = { ...snapshot, acceptsProviderMatches: false };
     const select = new SelectOfficialMatchesUseCase({
+      providerMatches: new WindowedProviderMatchReader([]),
       commandDigest: createTestCommandDigest(),
       encounterReader,
       selections,
@@ -163,6 +165,7 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
         clock: fixedClock,
       }).execute(snapshot);
       const select = new SelectOfficialMatchesUseCase({
+        providerMatches: new WindowedProviderMatchReader([]),
         commandDigest: createTestCommandDigest(),
         encounterReader,
         selections: new MemoryOfficialSelections(),
@@ -217,6 +220,7 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
       });
     };
     const select = new SelectOfficialMatchesUseCase({
+      providerMatches: new WindowedProviderMatchReader([]),
       commandDigest: createTestCommandDigest(),
       encounterReader,
       selections,
