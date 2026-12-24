@@ -136,6 +136,41 @@ describe.skipIf(!databaseUrl)("competition lifecycle on Postgres", () => {
     expect(stored.rows[0]).toEqual({ total: 0 });
   });
 
+  it("stores the result source through creation and edits, and refuses player stats on EA rows", async () => {
+    const actorId = asActorId("lifecycle-pg-manual");
+    const { modules, organizationId } = await freeOrganization(actorId, "Lifecycle manual");
+    const created = await createDraft(modules, organizationId, actorId, "Liga manual");
+    if (created.isErr()) throw created.error;
+    const { competition } = created.value;
+    expect(competition).toMatchObject({
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
+    });
+
+    const manual = { resultSource: "manual", manualPlayerStatsEnabled: true } as const;
+    await modules.competitions.repository.updateDraft({
+      ...created.value,
+      competition: { ...competition, ...manual },
+    });
+
+    expect(
+      (await modules.competitions.repository.findById(organizationId, competition.id))?.competition,
+    ).toMatchObject(manual);
+    expect(await modules.competitions.repository.listByOrganization(organizationId)).toMatchObject([
+      manual,
+    ]);
+    await expect(
+      isolated.pool.query("UPDATE competitions SET result_source = 'ea-clubs' WHERE id = $1", [
+        competition.id,
+      ]),
+    ).rejects.toMatchObject({ constraint: "competitions_manual_player_stats_check" });
+    await expect(
+      isolated.pool.query("UPDATE competitions SET result_source = 'ocr' WHERE id = $1", [
+        competition.id,
+      ]),
+    ).rejects.toMatchObject({ code: "23514" });
+  });
+
   it("lets only one of two concurrent creations take the last Free slot", async () => {
     const actorId = asActorId("lifecycle-pg-racer");
     const { modules, organizationId } = await freeOrganization(actorId, "Lifecycle race");

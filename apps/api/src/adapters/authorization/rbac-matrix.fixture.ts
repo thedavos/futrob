@@ -29,6 +29,7 @@ import {
 } from "@/adapters/teams/team-roster.repositories.ts";
 import { InMemoryPlayerProfileRepository } from "@/adapters/teams/in-memory.repository.ts";
 import { InMemoryEncounterScheduleRepository } from "@/adapters/scheduling/encounter-schedule.repository.ts";
+import { competitionDraftFixture } from "@/testing/competition-draft.fixture.ts";
 import { createInMemoryAuthorizationStore } from "./in-memory.repository.ts";
 import { ContextualAuthorizationAdapter } from "./contextual-authorization.adapter.ts";
 
@@ -155,37 +156,9 @@ export async function createRbacMatrixFixture(): Promise<RbacMatrixFixture> {
   }
 
   const saveCompetition = async (id: CompetitionId, organizationId: OrganizationId, name: string) =>
-    competitionRepository.saveDraft({
-      competition: {
-        id,
-        organizationId,
-        name,
-        status: "draft",
-        modality: "fc-clubs",
-        exploreListing: "listed",
-        gameEdition: "fc26",
-        platform: "playstation",
-        region: "south-america",
-        timeZone: "America/Lima",
-        format: "league",
-        teams: { min: 2, max: null },
-        schedule: { startsOn: null, endsOn: null },
-        cover: { kind: "preset", preset: "cup" },
-        createdByActorId: actors.organizer,
-        createdAt: RBAC_MATRIX_NOW,
-        updatedAt: RBAC_MATRIX_NOW,
-      },
-      rules: {
-        competitionId: id,
-        version: 1,
-        regularStage: null,
-        knockoutStage: null,
-        awayGoalsEnabled: false,
-        maxRosterSize: 11,
-        rankingEligibility: null,
-        createdAt: RBAC_MATRIX_NOW,
-      },
-    });
+    competitionRepository.saveDraft(
+      competitionDraftFixture({ id, organizationId, name, createdByActorId: actors.organizer }),
+    );
 
   await saveCompetition(ids.compA, ids.orgA, "Comp A");
   await saveCompetition(ids.compSibling, ids.orgA, "Sibling");

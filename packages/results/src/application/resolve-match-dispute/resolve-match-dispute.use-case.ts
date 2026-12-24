@@ -54,6 +54,7 @@ import {
   snapshotProposal,
   statusConflict,
   versionConflict,
+  writeIfEligibleFor,
 } from "../selection-command-support.ts";
 import { conflictOrReplay, lookupReplay, replayOutput } from "../selection-replay.ts";
 
@@ -320,9 +321,9 @@ export class ResolveMatchDisputeUseCase {
       dispute: dispute ? { kind: "update", dispute } : null,
       references: { acquire: refs, release: { keep: refs } },
     };
-    const persisted = await this.deps.associations.writeIfEligible(
-      encounter.organizationId,
-      encounter.encounterId,
+    const persisted = await writeIfEligibleFor(
+      this.deps.associations,
+      encounter,
       refs,
       async () => {
         const committed = await this.deps.selections.commitTransition(transition);

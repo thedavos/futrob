@@ -192,6 +192,39 @@ async function harness() {
   return { competitions, entries, clock, ids, draft: created.value };
 }
 
+describe("competition result source", () => {
+  it("keeps the source when omitted, and drops player stats when the draft returns to EA", async () => {
+    const { competitions, entries, clock, draft } = await harness();
+    const update = new UpdateCompetitionDraftUseCase({
+      planLimits: fixedPlanLimits(),
+      competitions,
+      entries,
+      clock,
+      authorization: allowAllAuthorization,
+    });
+    const settingsAfter = async (input: {
+      readonly resultSource?: "ea-clubs" | "manual";
+      readonly manualPlayerStatsEnabled?: boolean;
+    }) => {
+      const result = await update.execute({ ...updateInput(draft), ...input });
+      if (!result.isOk()) return result.error.code;
+      const { resultSource, manualPlayerStatsEnabled } = result.value.competition;
+      return [resultSource, manualPlayerStatsEnabled];
+    };
+
+    expect(await settingsAfter({ manualPlayerStatsEnabled: true })).toBe(
+      "competitions.invalid_manual_player_stats",
+    );
+    expect(await settingsAfter({ resultSource: "manual" })).toEqual(["manual", false]);
+    expect(await settingsAfter({ manualPlayerStatsEnabled: true })).toEqual(["manual", true]);
+    expect(await settingsAfter({})).toEqual(["manual", true]);
+    expect(await settingsAfter({ resultSource: "ea-clubs", manualPlayerStatsEnabled: true })).toBe(
+      "competitions.invalid_manual_player_stats",
+    );
+    expect(await settingsAfter({ resultSource: "ea-clubs" })).toEqual(["ea-clubs", false]);
+  });
+});
+
 describe("competition setup", () => {
   it.each([1, 6, 12, 72])(
     "stores a %i hour proposal response window independently of minimum notice",

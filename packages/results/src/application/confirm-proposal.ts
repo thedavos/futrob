@@ -33,7 +33,12 @@ import {
   protectOfficialSelectionCommandOutput,
   type OfficialSelectionCommandOutput,
 } from "./official-selection-output.ts";
-import { buildAction, buildApprovedResult, snapshotProposal } from "./selection-command-support.ts";
+import {
+  buildAction,
+  buildApprovedResult,
+  snapshotProposal,
+  writeIfEligibleFor,
+} from "./selection-command-support.ts";
 import { conflictOrReplay } from "./selection-replay.ts";
 import type { CommandFingerprint } from "./command-fingerprint.ts";
 
@@ -156,16 +161,11 @@ export async function confirmProposal(
   };
 
   const refs = selectionReferences(proposal.slots);
-  const persisted = await deps.associations.writeIfEligible(
-    encounter.organizationId,
-    encounter.encounterId,
-    refs,
-    async () => {
-      const committed = await deps.selections.commitTransition(transition);
-      if (committed.status === "committed" && result) await deps.results.append(result);
-      return committed;
-    },
-  );
+  const persisted = await writeIfEligibleFor(deps.associations, encounter, refs, async () => {
+    const committed = await deps.selections.commitTransition(transition);
+    if (committed.status === "committed" && result) await deps.results.append(result);
+    return committed;
+  });
   if (persisted.status === "ineligible") {
     return err(
       new CandidateNotAssociated({

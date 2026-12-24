@@ -208,6 +208,7 @@ function statusForFailureCode(code: string): number {
     code.includes("rescheduling_disabled") ||
     code === "scheduling.reschedule_notice_not_met" ||
     code === "game_data.encounter_clubs_not_connected" ||
+    code === "game_data.encounter_result_source_manual" ||
     code === "game_data.encounter_clubs_provider_mismatch" ||
     code === "scheduling.advancement_not_reversible" ||
     code === "scheduling.not_swiss_fixture" ||

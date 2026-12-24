@@ -152,6 +152,8 @@ suite("Team official-selection routes over HTTP on Postgres", () => {
         status: "draft",
         modality: "fc-clubs",
         exploreListing: "listed",
+        resultSource: "ea-clubs",
+        manualPlayerStatsEnabled: false,
         gameEdition: "fc26",
         platform: "playstation",
         region: "south-america",

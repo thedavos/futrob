@@ -73,7 +73,7 @@ export async function persistEncounterCandidateAssociations(
 
       const windows = candidateWindowsFor(encounter);
       const inWindowRefs: ExternalReference[] = [];
-      for (const window of windows) {
+      for (const window of encounter.acceptsProviderMatches ? windows : []) {
         const read = await deps.providerMatches.listCandidatesForEncounter({
           encounterId: encounter.encounterId,
           homeTeamId: encounter.homeTeamId,
@@ -148,6 +148,7 @@ function candidateBasis(encounter: EncounterScheduleSnapshot): string {
     encounter.homeExternalClubId,
     encounter.awayExternalClubId,
     encounter.providerKey,
+    encounter.acceptsProviderMatches,
     candidateWindowsFor(encounter),
   ]);
 }

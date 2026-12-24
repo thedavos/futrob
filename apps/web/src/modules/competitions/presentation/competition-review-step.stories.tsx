@@ -45,6 +45,8 @@ function draft(
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "FC 26",
       platform: "nintendo-switch-2",
       region: "south-america",

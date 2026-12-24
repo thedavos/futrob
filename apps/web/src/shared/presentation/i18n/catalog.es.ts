@@ -1538,6 +1538,8 @@ export const es = {
   "sanctions.revoke.description": ({ type, target }) =>
     `${type} a ${target}. Seguirá en la lista como revocada, con tu nombre y el motivo.`,
   "sanctions.revoke.confirm": "Revocar sanción",
+  "errors.competitions.invalid_manual_player_stats":
+    "Solo las competiciones con resultados manuales pueden registrar estadísticas de jugadores a mano.",
   "errors.competitions.invalid_sanction": "Revisa los datos de la sanción.",
   "errors.competitions.sanction_target_not_found":
     "El equipo, jugador o partido ya no está en esta competición.",
@@ -4367,6 +4369,8 @@ export const es = {
     "vuelve a leer los partidos guardados en Futrob sin gastar cupo. La sincronización no aprueba resultados.",
   "errors.game_data.encounter_sync_forbidden":
     "Solo los capitanes del enfrentamiento y la organización pueden sincronizar con EA.",
+  "errors.game_data.encounter_result_source_manual":
+    "Los resultados de esta competición se cargan a mano, así que no se sincroniza con EA.",
   "errors.game_data.encounter_clubs_not_connected":
     "Ambos equipos necesitan un club EA conectado para sincronizar.",
   "errors.game_data.encounter_clubs_provider_mismatch":

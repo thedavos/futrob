@@ -41,7 +41,7 @@ export const listEncounterCandidatesRoute = defineRoute({
 const ENCOUNTER_SYNC_ERRORS = {
   403: "The actor sees the Encounter or its organization but cannot propose its official selection (`game_data.encounter_sync_forbidden`)",
   404: "Encounter not found, or not visible to the actor (`scheduling.encounter_not_found`)",
-  409: "A Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
+  409: "The competition's results are manual (`game_data.encounter_result_source_manual`), or a Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
 } as const;
 
 export const requestEncounterProviderSyncRoute = defineRoute({

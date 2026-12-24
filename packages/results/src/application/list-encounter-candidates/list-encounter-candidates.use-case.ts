@@ -122,7 +122,7 @@ export class ListEncounterCandidatesUseCase {
     const windows = candidateSearchWindowsFor(encounter);
     try {
       const matches = new Map<string, ProviderMatch>();
-      for (const window of windows) {
+      for (const window of encounter.acceptsProviderMatches ? windows : []) {
         const read = await this.deps.providerMatches.listCandidatesForEncounter({
           encounterId: encounter.encounterId,
           homeTeamId: encounter.homeTeamId,

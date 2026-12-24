@@ -112,6 +112,97 @@ suite("enqueue due provider syncs on Postgres", () => {
     expect(index.rows.map((row) => row.indexname)).toEqual(["provider_sync_jobs_dedupe_latest"]);
   });
 
+  it("never enqueues nor charges a manual competition", async () => {
+    const modules = createModules({
+      pool: isolated.pool,
+      clock: { now: () => NOW },
+      fetcher: async () => {
+        throw new Error("Enqueue must not call EA");
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+    });
+    await seedActors(isolated.pool, CREATOR);
+    for (const organizationId of [ORG, PRO_ORG]) {
+      await seedOrganization(modules, organizationId);
+      await assignOrganizationPlanForTest(modules, { organizationId, actorId: CREATOR });
+      await seedClub(
+        modules,
+        asTeamId(`team-${organizationId}`),
+        `club-${organizationId}`,
+        asEncounterId(`encounter-${organizationId}`),
+        NOW,
+        "scheduled",
+        organizationId,
+      );
+    }
+    await isolated.pool.query("UPDATE competitions SET result_source = 'manual' WHERE id = $1", [
+      competitionOf(ORG),
+    ]);
+
+    expect(await modules.gameData.enqueueDueProviderSyncs.execute()).toMatchObject({
+      enqueued: 3,
+      deferred: 0,
+      skippedByPlan: 0,
+    });
+    const rowsPerOrganization = async (table: string) =>
+      (
+        await isolated.pool.query(
+          `SELECT organization_id, COUNT(*)::int AS total FROM ${table} GROUP BY organization_id`,
+        )
+      ).rows;
+    const onlyEa = [{ organization_id: PRO_ORG, total: 3 }];
+    expect(await rowsPerOrganization("provider_sync_jobs")).toEqual(onlyEa);
+    expect(await rowsPerOrganization("billing_quota_consumptions")).toEqual(onlyEa);
+  });
+
+  it("leaves the whole scan to EA competitions when manual ones would fill it", async () => {
+    const modules = createModules({
+      pool: isolated.pool,
+      clock: { now: () => NOW },
+      fetcher: async () => {
+        throw new Error("Enqueue must not call EA");
+      },
+      eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
+    });
+    await seedActors(isolated.pool, CREATOR);
+    for (const organizationId of [ORG, PRO_ORG]) {
+      await seedOrganization(modules, organizationId);
+      await assignOrganizationPlanForTest(modules, { organizationId, actorId: CREATOR });
+    }
+    // 81 manual clubs would give 243 targets, more than one 240-row scan, all sorted first.
+    for (let index = 0; index < 81; index += 1) {
+      const suffix = String(index).padStart(3, "0");
+      await seedClub(
+        modules,
+        asTeamId(`manual-team-${suffix}`),
+        `manual-club-${suffix}`,
+        asEncounterId(`manual-encounter-${suffix}`),
+        NOW,
+        "scheduled",
+      );
+    }
+    await seedClub(
+      modules,
+      asTeamId("ea-team"),
+      "ea-club",
+      asEncounterId("ea-encounter"),
+      new Date(NOW.getTime() + 60 * 60 * 1000),
+      "scheduled",
+      PRO_ORG,
+    );
+    await isolated.pool.query("UPDATE competitions SET result_source = 'manual' WHERE id = $1", [
+      competitionOf(ORG),
+    ]);
+
+    const result = await modules.gameData.enqueueDueProviderSyncs.execute();
+
+    expect(result).toMatchObject({ enqueued: 3, skippedByPlan: 0, deferred: 0 });
+    const stored = await isolated.pool.query(
+      "SELECT DISTINCT organization_id FROM provider_sync_jobs",
+    );
+    expect(stored.rows).toEqual([{ organization_id: PRO_ORG }]);
+  });
+
   it("defers automatic syncs at the quota limit and resumes without exceeding the available units", async () => {
     const modules = createModules({
       pool: isolated.pool,
@@ -364,6 +455,8 @@ async function seedOrganization(
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "fc26",
       platform: "playstation",
       region: "south-america",

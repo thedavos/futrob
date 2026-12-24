@@ -29,9 +29,9 @@ import {
   accountDeletionRequest,
   accountDeletionStatus,
 } from "./commands/account-deletion.ts";
+import { compCreate } from "./commands/competition-create.ts";
 import {
   statisticsRebuild,
-  compCreate,
   compExplore,
   compExploreShow,
   compList,

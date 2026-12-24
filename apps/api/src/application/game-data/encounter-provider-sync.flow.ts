@@ -1,3 +1,4 @@
+import type { CompetitionRepository } from "@futrob/competitions";
 import {
   PROVIDER_SYNC_MATCH_TYPES,
   PROVIDER_SYNC_MAX_RESULT_COUNT,
@@ -37,6 +38,12 @@ export class EncounterProviderSyncForbidden extends TaggedError("EncounterProvid
   readonly message: string;
 }> {}
 
+/** The competition takes its results by hand, so nothing of it may sync with EA (ADR-0035). */
+export class EncounterResultSourceManual extends TaggedError("EncounterResultSourceManual")<{
+  readonly code: "game_data.encounter_result_source_manual";
+  readonly message: string;
+}> {}
+
 export class EncounterClubsNotConnected extends TaggedError("EncounterClubsNotConnected")<{
   readonly code: "game_data.encounter_clubs_not_connected";
   readonly message: string;
@@ -51,6 +58,7 @@ export class EncounterClubsProviderMismatch extends TaggedError("EncounterClubsP
 export type EncounterProviderSyncError =
   | EncounterProviderSyncNotFound
   | EncounterProviderSyncForbidden
+  | EncounterResultSourceManual
   | EncounterClubsNotConnected
   | EncounterClubsProviderMismatch;
 
@@ -68,6 +76,7 @@ export class EncounterProviderSyncFlow {
   constructor(
     private readonly deps: {
       readonly encounters: Pick<EncounterScheduleRepository, "findById">;
+      readonly competitions: Pick<CompetitionRepository, "findById">;
       readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
       readonly authorization: Pick<AuthorizationPort, "decide">;
       readonly requestSync: Pick<RequestProviderSyncUseCase, "execute">;
@@ -104,6 +113,20 @@ export class EncounterProviderSyncFlow {
     if (!encounter) return err(notFound());
     const refusal = await this.refusalFor(actorId, encounter);
     if (refusal) return err(refusal);
+
+    const draft = await this.deps.competitions.findById(
+      encounter.organizationId,
+      encounter.competitionId,
+    );
+    if (!draft) return err(notFound());
+    if (draft.competition.resultSource === "manual") {
+      return err(
+        new EncounterResultSourceManual({
+          code: "game_data.encounter_result_source_manual",
+          message: "The competition's results are manual, so its Encounters do not sync with EA",
+        }),
+      );
+    }
 
     const [home, away] = await Promise.all([
       this.deps.connections.findByTeam(encounter.homeTeamId),

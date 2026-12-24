@@ -73,6 +73,7 @@ export function encounterSnapshot(
     homeExternalClubId: "club-home",
     awayExternalClubId: "club-away",
     providerKey: "ea-clubs",
+    acceptsProviderMatches: true,
     ...overrides,
   };
 }

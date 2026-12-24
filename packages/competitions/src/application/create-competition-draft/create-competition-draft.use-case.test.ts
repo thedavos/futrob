@@ -49,6 +49,8 @@ describe("CreateCompetitionDraftUseCase", () => {
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       format: "league",
       teams: { min: 2, max: null },
       schedule: { startsOn: null, endsOn: null },
@@ -72,6 +74,43 @@ describe("CreateCompetitionDraftUseCase", () => {
       },
     });
   });
+
+  it("creates a manual competition with player stats and keeps both on a retry that omits them", async () => {
+    const { useCase } = createHarness();
+    const created = await useCase.execute({
+      ...baseInput,
+      resultSource: "manual",
+      manualPlayerStatsEnabled: true,
+    });
+    const retried = await useCase.execute(baseInput);
+
+    for (const result of [created, retried]) {
+      if (!result.isOk()) throw result.error;
+      expect(result.value.competition).toMatchObject({
+        resultSource: "manual",
+        manualPlayerStatsEnabled: true,
+      });
+    }
+  });
+
+  it.each([undefined, "ea-clubs"] as const)(
+    "rejects manual player stats when the result source is %s",
+    async (resultSource) => {
+      const { competitions, useCase } = createHarness();
+
+      const result = await useCase.execute({
+        ...baseInput,
+        resultSource,
+        manualPlayerStatsEnabled: true,
+      });
+
+      expect(!result.isOk() && result.error).toMatchObject({
+        _tag: "InvalidManualPlayerStats",
+        code: "competitions.invalid_manual_player_stats",
+      });
+      expect(competitions.rows.size).toBe(0);
+    },
+  );
 
   it("updates the same draft on retry without creating a duplicate", async () => {
     const { competitions, useCase } = createHarness();
