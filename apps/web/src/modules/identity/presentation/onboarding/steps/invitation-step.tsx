@@ -12,6 +12,7 @@ import {
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
+import { useEmailVerificationNotice, VerificationBanner } from "../../email-verification.tsx";
 import { OnboardingActions } from "../onboarding-actions.tsx";
 import { useOnboardingFlow } from "../onboarding-flow.tsx";
 import { OnboardingShell } from "../onboarding-shell.tsx";
@@ -24,6 +25,7 @@ import {
 
 export function InvitationStep() {
   const flow = useOnboardingFlow();
+  const { verification } = useEmailVerificationNotice();
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const retry = useRetryAfterCountdown();
@@ -68,13 +70,16 @@ export function InvitationStep() {
   return (
     <OnboardingShell
       currentStepId="invitation"
-      description={t("onboarding.invitation.description")}
+      description={t(
+        verification ? "onboarding.invitation.verify" : "onboarding.invitation.description",
+      )}
       onBack={() => void flow.goTo("intention", "invitation")}
       saving={flow.saving}
       error={flow.error}
       steps={stepsForPath(t, "invitation")}
       title={t("onboarding.invitation.title")}
     >
+      {verification ? <VerificationBanner verification={verification} /> : null}
       <Field invalid={Boolean(validationError || previewError)}>
         <FieldLabel>{t("onboarding.invitation.token.label")}</FieldLabel>
         <InputWithIcon

@@ -30,6 +30,8 @@ const messages = {
     format: "Formato",
     identifier: "Identificador de juego",
     optionalAccount: "La cuenta de juego es opcional.",
+    verifyInvitation:
+      "Si recibiste la invitación por correo, verifica esa dirección y vuelve a la app para revisar el código.",
     invitationToken: "Código de invitación",
     inspect: "Comprobar invitación",
     expires: "Caduca",
@@ -118,6 +120,8 @@ const messages = {
     format: "Format",
     identifier: "Game identifier",
     optionalAccount: "A game account is optional.",
+    verifyInvitation:
+      "If you received the invitation by email, verify that address and return to the app to review the code.",
     invitationToken: "Invitation code",
     inspect: "Check invitation",
     expires: "Expires",

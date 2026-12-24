@@ -2211,6 +2211,8 @@ export const es = {
   "onboarding.account.saveContinue": "Guardar y continuar",
   "onboarding.account.saveReview": "Guardar y revisar",
   "onboarding.invitation.title": "¿Tienes una invitación?",
+  "onboarding.invitation.verify":
+    "Si recibiste la invitación por correo, verifica esa dirección y vuelve a esta pestaña para revisar el código.",
   "onboarding.invitation.description":
     "Pega el código para ver a qué competición te invitaron. Tú decides si te unes.",
   "onboarding.invitation.token.label": "Código de invitación",

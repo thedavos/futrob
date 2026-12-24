@@ -178,8 +178,10 @@ describe("apps/api http organizations", () => {
       });
 
     const organizationId = await createOrg(organizer, "Liga Invitaciones");
-    const accepted = await invite(organizer, organizationId, { email: "member@example.test" });
-    const single = await invite(organizer, organizationId, {});
+    const accepted = await invite(organizer, organizationId, {});
+    const single = await invite(organizer, organizationId, { email: "member@example.test" });
+    const missingContact = await accept(member, single.token);
+    expect(await missingContact.json()).toMatchObject({ code: "organizations.invitation_invalid" });
     const multi = await invite(organizer, organizationId, {
       redeemPolicy: "multi",
       maxRedemptions: 2,

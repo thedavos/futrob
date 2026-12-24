@@ -15,7 +15,7 @@ import { Problem, Status, useAccountCopy } from "./account-frame.tsx";
  * Persistent notice while the signed-in account has not confirmed its email (AUTH-02). It never
  * blocks the app; the link opens the web landing page and the notice goes once it is used.
  */
-export function EmailVerificationNotice() {
+export function EmailVerificationNotice({ hint }: { readonly hint?: string }) {
   const { copy } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
@@ -49,6 +49,7 @@ export function EmailVerificationNotice() {
     >
       <Text role="label">{copy.verifyTitle}</Text>
       <Text color="muted-foreground">{copy.verifyBody(account.email)}</Text>
+      {hint ? <Text color="muted-foreground">{hint}</Text> : null}
       <Button
         variant="outline"
         label={resend.isPending ? copy.verifySending : copy.verifyResend}

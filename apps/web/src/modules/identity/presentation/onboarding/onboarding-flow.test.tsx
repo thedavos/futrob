@@ -17,7 +17,11 @@ import { memoryOnboardingDraftStore } from "./onboarding-draft-storage.ts";
 
 import { renderWithFeedback as render } from "@/shared/presentation/presentation-test-provider.tsx";
 
+const auth = vi.hoisted(() => ({ useSession: vi.fn(), sendVerificationEmail: vi.fn() }));
+vi.mock("@/modules/identity/auth-client.ts", () => ({ authClient: auth }));
+
 beforeEach(() => {
+  auth.useSession.mockReturnValue({ data: null });
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
 });
 
@@ -276,6 +280,35 @@ describe("OnboardingFlowProvider initialization", () => {
     expect(
       await screen.findByRole("textbox", { name: "Nombre de la organización" }),
     ).toHaveProperty("value", "Liga Norte");
+  });
+
+  it("keeps the invitation while a new recipient resends and verifies their email", async () => {
+    const email = "recipient@example.test";
+    auth.useSession.mockReturnValue({ data: { user: { email, emailVerified: false } } });
+    auth.sendVerificationEmail.mockResolvedValue({ error: null });
+    const gateway = createFakeOnboardingGateway();
+    const accept = vi.spyOn(gateway, "acceptInvitation");
+    render(
+      <OnboardingStoryRouter
+        gateway={gateway}
+        handoff={{ kind: "invitation", code: "invite-token" }}
+        initialPath="/onboarding/invitation"
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Reenviar enlace" }));
+    expect(await screen.findByText(/Te enviamos otro enlace/)).toBeTruthy();
+    expect(auth.sendVerificationEmail).toHaveBeenCalledWith({
+      email,
+      callbackURL: "/verify-email",
+    });
+    expect(screen.getByLabelText("Código de invitación")).toHaveProperty("value", "invite-token");
+    auth.useSession.mockReturnValue({ data: { user: { email, emailVerified: true } } });
+    fireEvent.click(screen.getByRole("button", { name: "Revisar invitación" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Omitir por ahora" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Aceptar invitación" }));
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith(expect.objectContaining({ token: "invite-token" })),
+    );
   });
 
   it("opens the invitation path with the code from an invitation link", async () => {

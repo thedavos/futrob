@@ -1,4 +1,4 @@
-import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
 import { evidencePdf } from "@/adapters/billing/payments/report-pdf.ts";
 import { PostgresCases } from "@/adapters/billing/payments/cases.ts";
 import { billingActivity } from "@/adapters/notifications/billing-activity.ts";
@@ -108,7 +108,7 @@ export function createBillingModule(
   const premiumAnalyticsAccess = new BillingPremiumAnalyticsAccess(resolve);
 
   const store = pool
-    ? new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor))
+    ? new PostgresPaymentStore(pool, (actor) => verifiedActorEmail(pool, actor))
     : undefined;
   return {
     disputes: pool
