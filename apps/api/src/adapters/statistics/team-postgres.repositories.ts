@@ -12,7 +12,7 @@ import type {
   TeamMatchContributionRepository,
 } from "@futrob/statistics";
 import { RANKING_KINDS } from "@futrob/statistics";
-import type { EncounterReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort } from "@futrob/results";
 import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { historicalResolutionModeByEncounter } from "@/adapters/statistics/historical-resolution-mode.ts";
@@ -34,7 +34,7 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
   constructor(
     private readonly pool: Pool,
     private readonly historicalResolution: {
-      readonly encounterReader?: EncounterReaderPort;
+      readonly encounterReader?: EncounterIdentityReaderPort;
       /** Stages of every historical row's Encounter in one read (#403). */
       readonly encounterStages?: EncounterStageReaderPort;
       readonly matchRules: CompetitionMatchRulesReaderPort;

@@ -1,4 +1,4 @@
-import type { EncounterReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort } from "@futrob/results";
 import type { CompetitionId, EncounterId } from "@futrob/shared-kernel";
 import type { TeamMatchContribution } from "../domain/entities/team-match-contribution.ts";
 import type {
@@ -17,7 +17,7 @@ export async function loadPointsRulesByEncounter(input: {
   readonly competitionId: CompetitionId;
   readonly contributions: readonly TeamMatchContribution[];
   readonly matchRules: CompetitionMatchRulesReaderPort;
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   readonly encounterStages?: EncounterStageReaderPort;
 }): Promise<ReadonlyMap<string, CompetitionMatchPointsRules>> {
   const encounterIds = [
@@ -47,7 +47,7 @@ export async function loadPointsRulesByEncounter(input: {
 async function stageIdsOf(
   encounterIds: readonly EncounterId[],
   input: {
-    readonly encounterReader?: EncounterReaderPort;
+    readonly encounterReader?: EncounterIdentityReaderPort;
     readonly encounterStages?: EncounterStageReaderPort;
   },
 ): Promise<ReadonlyMap<EncounterId, string | undefined>> {
