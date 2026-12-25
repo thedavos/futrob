@@ -5,6 +5,9 @@ import fileSeconds from "./file-seconds.json" with { type: "json" };
 /** Weight of a file that has no recorded time yet, close to the median file. */
 const UNRECORDED_SECONDS = 1.5;
 
+/** Times are recorded to 0.1 s, so the fastest files read 0. The split needs every file to weigh. */
+const MIN_SECONDS = 0.1;
+
 /**
  * Projects with a later `sequence.groupOrder` run after every other file, alone on the machine.
  * A shard gets through about 3 s of recorded file time per second on the 4-core `ubuntu-latest`;
@@ -34,7 +37,7 @@ export class WeightedShardSequencer extends BaseSequencer {
       .map((spec) => {
         const file = path.relative(root, spec.moduleId).replaceAll("\\", "/");
         const key = `${spec.project.name}:${file}`;
-        const seconds = recordedSeconds.get(key) ?? UNRECORDED_SECONDS;
+        const seconds = Math.max(recordedSeconds.get(key) ?? UNRECORDED_SECONDS, MIN_SECONDS);
         const exclusive = spec.project.config.sequence.groupOrder > 0;
         return { key, spec, cost: exclusive ? seconds * EXCLUSIVE_FILE_COST : seconds };
       })
