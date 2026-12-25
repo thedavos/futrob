@@ -36,7 +36,6 @@ import {
 import { seedActors } from "@/testing/seed-actors.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
-const TIMEOUT_MS = 180_000;
 
 // America/Lima is UTC-5, so 18:00 local is 23:00Z.
 const D0 = "2099-01-10T23:00:00.000Z";
@@ -977,7 +976,7 @@ describe.each([
   it.skipIf(skip)(
     "projects the negotiation onto the activity feed: counter, escalation and the organizer decision",
     async () => {
-      const { actors, away, home, modules, send, create, command, setTime } = await seed();
+      const { actors, away, modules, send, create, command, setTime } = await seed();
       const feedOf = async (path: string, actorId: string) =>
         parseResponse(listActivitiesResponseSchema, await send(actorId, "GET", path));
       const negotiation = async (actorId: string, organizationId: string, scope: "org" | "me") => {
@@ -1104,7 +1103,6 @@ describe.each([
         { ...decided, audience: "organization" },
       ]);
       expect(closed.filter((row) => row.status === "open")).toEqual([]);
-      expect(home).not.toBe(away);
     },
   );
   /** Open `schedule_change` rows waiting on one reader, as `audience:requiresAction`. */

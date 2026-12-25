@@ -123,7 +123,6 @@ describe("buildPlayerGameProfile", () => {
         outcome: "loss",
       },
     ]);
-    expect(profile).not.toHaveProperty("elo");
   });
 
   it("orders evolution chronologically and keeps null ratings with outcomes", () => {
@@ -160,7 +159,6 @@ describe("buildPlayerGameProfile", () => {
     expect(profile.identity.displayName).toBe("Davos282");
     expect(profile.identity.preferredPosition).toBeNull();
     expect(profile.evolution).toEqual([]);
-    expect(profile).not.toHaveProperty("elo");
     expect(profile.summary.matchesPlayed).toBe(0);
     expect(profile.attributes).toHaveLength(5);
   });

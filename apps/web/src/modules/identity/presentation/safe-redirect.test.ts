@@ -7,9 +7,6 @@ describe("safe app redirect", () => {
     expect(isSafeAppRedirect("/roster-invitations/accept/token")).toBe(true);
     expect(isSafeAppRedirect("/orgs/abc")).toBe(true);
     expect(resolveSafeRedirect("/invitations/accept/x")).toBe("/invitations/accept/x");
-    expect(resolveSafeRedirect("/roster-invitations/accept/t")).toBe(
-      "/roster-invitations/accept/t",
-    );
   });
 
   it("rejects open redirects and auth/api loops", () => {

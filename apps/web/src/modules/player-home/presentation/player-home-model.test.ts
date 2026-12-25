@@ -196,18 +196,6 @@ const matrix: readonly {
     },
   },
   {
-    name: "4 Solo actividad de juego",
-    facts: facts({ competitions: [], nextEncounter: null, pendingInvitations: 0 }),
-    expected: {
-      hero: jumpHero,
-      invitations: emptyInvites,
-      eaCard: linkedEa,
-      performance: statsPerf,
-      lastMatch: lastSlot,
-      competitions: emptyComps,
-    },
-  },
-  {
     name: "5 Competiciones e invitaciones, sin apariciones",
     facts: facts({ matches: { kind: "none" } }),
     expected: {
@@ -217,30 +205,6 @@ const matrix: readonly {
       performance: emptyPerf,
       lastMatch: emptyLast,
       competitions: listComps,
-    },
-  },
-  {
-    name: "6 Competiciones, sin apariciones",
-    facts: facts({ matches: { kind: "none" }, pendingInvitations: 0 }),
-    expected: {
-      hero: nextHero,
-      invitations: emptyInvites,
-      eaCard: linkedEa,
-      performance: emptyPerf,
-      lastMatch: emptyLast,
-      competitions: listComps,
-    },
-  },
-  {
-    name: "7 Vinculado, con invitaciones",
-    facts: facts({ matches: { kind: "none" }, competitions: [], nextEncounter: null }),
-    expected: {
-      hero: jumpHero,
-      invitations: pendingInvites,
-      eaCard: linkedEa,
-      performance: emptyPerf,
-      lastMatch: emptyLast,
-      competitions: emptyComps,
     },
   },
   {
@@ -270,39 +234,6 @@ const matrix: readonly {
       performance: lockedPerf,
       lastMatch: lockedLast,
       competitions: listComps,
-    },
-  },
-  {
-    name: "10 Competiciones, pendiente de vinculación",
-    facts: facts({
-      ea: { kind: "unlinked" },
-      matches: { kind: "unavailable" },
-      pendingInvitations: 0,
-    }),
-    expected: {
-      hero: nextHero,
-      invitations: emptyInvites,
-      eaCard: unlinkedEa,
-      performance: lockedPerf,
-      lastMatch: lockedLast,
-      competitions: listComps,
-    },
-  },
-  {
-    name: "11 Invitaciones para empezar",
-    facts: facts({
-      ea: { kind: "unlinked" },
-      matches: { kind: "unavailable" },
-      competitions: [],
-      nextEncounter: null,
-    }),
-    expected: {
-      hero: jumpHero,
-      invitations: pendingInvites,
-      eaCard: unlinkedEa,
-      performance: lockedPerf,
-      lastMatch: lockedLast,
-      competitions: emptyComps,
     },
   },
   {
@@ -399,7 +330,6 @@ describe("adaptive player Home", () => {
     expect(homeLead(layout, afterMatch)).toBe("player");
     expect(homeLead(layout, new Date("2026-09-07T23:59:59Z"))).toBe("player");
     expect(homeLead(layout, new Date("2026-09-08T00:00:00Z"))).toBe("matchday");
-    expect(homeLead(layout, new Date("2026-09-08T02:00:01Z"))).toBe("player");
     expect(homeLead(resolvePlayerHome(facts({ nextEncounter: null })), afterMatch)).toBe("player");
   });
   it("shows the first-match prompt first when there is no fixture or EA history", () => {

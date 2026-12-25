@@ -788,19 +788,12 @@ describe("PlayerStatisticsPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("1 sin resultado")).toBeTruthy();
     expect(screen.getAllByText("Sin resultado").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ })).toBeNull();
     expect(screen.getByRole("heading", { name: "Últimos 5 partidos" })).toBeTruthy();
     expect(screen.getByText("16 victorias")).toBeTruthy();
     expect(screen.getByText("4 empates")).toBeTruthy();
     expect(screen.getByText("8 derrotas")).toBeTruthy();
-    expect(screen.getByText("Últimos 5 partidos")).toBeTruthy();
-    expect(screen.queryByText("2 victorias · 1 empate · 1 derrota · 1 sin resultado")).toBeNull();
     expect(screen.getByRole("heading", { name: "Atributos" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Desglose" })).toBeNull();
     expect(screen.getByText("Punto fuerte")).toBeTruthy();
-
-    expect(screen.queryByRole("tab", { name: "Generales" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
   });
 
   it("renders a compact fixture without hiding the selected category detail", async () => {

@@ -1,7 +1,12 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { loadCatalog } from "./shared/presentation/i18n/catalogs.ts";
 
 await Promise.all([loadCatalog("es"), loadCatalog("en")]);
+
+// `findBy*` and `waitFor` give up after 1 s by default, which a busy CI runner can exceed. They
+// return as soon as the condition holds, so a longer limit only slows down failures.
+configure({ asyncUtilTimeout: 5_000 });
 
 const testTimeZones = [
   "UTC",

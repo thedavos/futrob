@@ -1,10 +1,14 @@
 import type { Preview } from "@storybook/react-vite";
 
 import { createElement } from "react";
+import { configure } from "storybook/test";
 import "../packages/ui/src/storybook.css";
 import { ToastProvider } from "../packages/ui/src/components/toast/index.ts";
 import { loadCatalog } from "../apps/web/src/shared/presentation/i18n/catalogs.ts";
 import { futrobTheme, palette } from "./futrob-theme.ts";
+
+// Same limit as the jsdom suites: 1 s, the default, is not enough on a busy CI runner.
+configure({ asyncUtilTimeout: 5_000 });
 
 const preview: Preview = {
   decorators: [

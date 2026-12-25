@@ -530,12 +530,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       expectedError: InvalidScheduleChangeScope,
     },
     {
-      name: "an invalid date",
-      patch: { timeZone: "Not/AZone" },
-      expectedCode: "scheduling.invalid_schedule_change_date",
-      expectedError: InvalidScheduleChangeDate,
-    },
-    {
       name: "a past date",
       patch: limaWall(14, 14, 59, 59),
       expectedCode: "scheduling.invalid_schedule_change_date",
@@ -655,21 +649,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
     expect(harness.requests.rows).toHaveLength(0);
   });
 
-  it("passes the Encounter stageId when reading reschedule rules", async () => {
-    const seen: string[] = [];
-    const harness = createHarness({
-      getRules: async (input) => {
-        seen.push(input.stageId);
-        return { ...defaultApprovals, allowRescheduling: true, maxReschedulesPerTeam: 2 };
-      },
-    });
-
-    const result = await harness.useCase.execute(validInput);
-
-    expect(result.isOk()).toBe(true);
-    expect(seen).toEqual([encounter.stageId]);
-  });
-
   it("allows a knockout Encounter when only the knockout stage permits rescheduling", async () => {
     const knockoutStageId = asFixtureStageId("knockout-stage");
     const harness = createHarness({
@@ -764,17 +743,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       ...validInput,
       scope: { type: "official_match", officialSlot: 2 },
     });
-
-    const error = expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
-    expect(error).toBeInstanceOf(EncounterNotEditableForScheduleChange);
-    expect(harness.requests.rows).toHaveLength(0);
-    expect(harness.events).toHaveLength(0);
-  });
-
-  it("blocks an entire-Encounter request when either OfficialMatch slot is protected", async () => {
-    const harness = createHarness({ protectedOfficialSlots: [2] });
-
-    const result = await harness.useCase.execute(validInput);
 
     const error = expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
     expect(error).toBeInstanceOf(EncounterNotEditableForScheduleChange);

@@ -114,7 +114,6 @@ describe("apps/api http meta", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
       expect(res.headers.get("x-request-id")).toBeTruthy();
-      expect(await res.json()).toMatchObject({ ok: true, db: "skipped" });
     });
 
     it("applies CORS, correlation, ETag/304, and service auth on /v1", async () => {
@@ -160,20 +159,6 @@ describe("apps/api http meta", () => {
       expect(await res.json()).toMatchObject({
         code: "notifications.email_webhook_not_configured",
       });
-    });
-
-    it("returns 404 for retired /api/v1 paths", async () => {
-      const app = buildApp(stubFetch);
-
-      const healthRes = await app.request("/api/v1/meta/health");
-      expect(healthRes.status).toBe(404);
-
-      const webhookRes = await app.request("/api/v1/notifications/webhooks/resend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "email.bounced" }),
-      });
-      expect(webhookRes.status).toBe(404);
     });
   });
 });

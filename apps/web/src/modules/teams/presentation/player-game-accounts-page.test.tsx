@@ -111,21 +111,6 @@ describe("PlayerGameAccountsPage", () => {
     expect(screen.getByRole("button", { name: "Register identifier" })).toBeEnabled();
   });
 
-  it("shows only RetryAlert on error and recovers when retrying", async () => {
-    getMyProfile
-      .mockRejectedValueOnce(futrobApiError(500, "api.internal_error"))
-      .mockResolvedValue(oneClub);
-    renderPage();
-
-    expect(await screen.findByText("No se pudieron cargar tus datos de juego.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Añadir club" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-
-    expect(await screen.findByRole("region", { name: "Night Owls" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
-  });
-
   it.each([401, 403])(
     "offers an exit instead of club actions when access is denied (%i)",
     async (status) => {

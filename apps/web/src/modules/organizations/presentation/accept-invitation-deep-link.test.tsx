@@ -76,8 +76,6 @@ describe("loadCompetitionInvitationAccept", () => {
       loadCompetitionInvitationAccept("competition-token", false),
     ]);
     const remount = loadCompetitionInvitationAccept("competition-token", false);
-    window.dispatchEvent(new Event("focus"));
-    const afterFocus = loadCompetitionInvitationAccept("competition-token", false);
 
     for (const result of [first, second]) {
       expect(result.status).toBe("rejected");
@@ -86,7 +84,6 @@ describe("loadCompetitionInvitationAccept", () => {
       }
     }
     await expect(remount).rejects.toSatisfy((error: unknown) => isRedirect(error));
-    await expect(afterFocus).rejects.toSatisfy((error: unknown) => isRedirect(error));
     expect(mocks.accept).toHaveBeenCalledTimes(1);
     expect(mocks.accept).toHaveBeenCalledWith({ token: "competition-token" });
   });

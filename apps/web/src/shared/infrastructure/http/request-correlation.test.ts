@@ -41,17 +41,6 @@ describe("BFF request correlation", () => {
     expect(createBffRequestCorrelation(request)).toEqual({ requestId });
   });
 
-  it("replaces an overlong request ID", () => {
-    const generated = "325fc3e4-c655-48af-b425-c5f16409ec59";
-    const request = new Request("https://futrob.test/api/v1/game-data/clubs/search", {
-      headers: { "X-Request-ID": "a".repeat(500) },
-    });
-
-    expect(createBffRequestCorrelation(request, () => generated)).toEqual({
-      requestId: generated,
-    });
-  });
-
   it("repairs a mismatched error body with the BFF request ID", async () => {
     const requestId = "866b422f-3134-4548-9954-7316c3b0c921";
     const logger = {

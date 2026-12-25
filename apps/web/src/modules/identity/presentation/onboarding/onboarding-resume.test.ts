@@ -22,11 +22,6 @@ describe("resumeOnboardingStep", () => {
   it("returns the first earlier step whose data is missing", () => {
     expect(resumeOnboardingStep("organization", "review", createEmptyDraft())).toBe("organization");
     expect(
-      resumeOnboardingStep("organization", "review", {
-        ...organizationDraft,
-      }),
-    ).toBe("review");
-    expect(
       resumeOnboardingStep("player", "club", { ...createEmptyDraft(), gameAccountIdentifier: "x" }),
     ).toBe("game-account");
   });

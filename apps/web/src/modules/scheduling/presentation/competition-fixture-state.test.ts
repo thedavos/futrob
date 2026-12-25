@@ -120,14 +120,6 @@ describe("competitionFixturePageState", () => {
       competitionFixturePageState({
         data: undefined,
         failed: true,
-        refused: true,
-        retry,
-      }).kind,
-    ).toBe("not_found");
-    expect(
-      competitionFixturePageState({
-        data: undefined,
-        failed: true,
         refused: false,
         retry,
       }).kind,

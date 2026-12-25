@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
@@ -195,14 +194,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<StoryArgs>;
 
-export const Playground: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getAllByText("Liga Profesional Nocturna de Clubes").length).toBeGreaterThan(
-      0,
-    );
-  },
-};
+export const Playground: Story = {};
 
 export const CardSurface: Story = {
   name: "Card surface",

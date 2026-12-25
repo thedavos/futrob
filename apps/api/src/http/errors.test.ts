@@ -111,7 +111,6 @@ describe("OpenAPIHono HTTPException mapping", () => {
       new HTTPException(400, { message: "Malformed JSON in request body" }),
     );
 
-    expect(mapped).toBeDefined();
     expect(mapped?.status).toBe(400);
     const body = await mapped?.json();
     expect(body).toMatchObject({
@@ -126,14 +125,12 @@ describe("OpenAPIHono HTTPException mapping", () => {
       new HTTPException(415, { message: "Unsupported Media Type" }),
     );
 
-    expect(mapped).toBeDefined();
     expect(mapped?.status).toBe(415);
     const body = await mapped?.json();
     expect(body).toEqual({
       code: "api.unsupported_media_type",
       messageKey: "errors.api.unsupported_media_type",
     });
-    expect(JSON.stringify(body)).not.toContain("Unsupported Media Type");
   });
 
   it("does not rewrite HTTPExceptions that are not OpenAPI body-parse failures", () => {

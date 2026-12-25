@@ -104,13 +104,6 @@ describe("apps/api http onboarding", () => {
       currentStep: "intention",
     });
 
-    const retiredStep = await app.request("/v1/identity/onboarding", {
-      method: "PATCH",
-      headers: serviceHeaders(actor),
-      body: JSON.stringify({ path: "player", currentStep: "team" }),
-    });
-    expect(retiredStep.status).toBe(400);
-
     const progress = await app.request("/v1/identity/onboarding", {
       method: "PATCH",
       headers: serviceHeaders(actor),

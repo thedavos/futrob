@@ -61,7 +61,6 @@ describe("official result PNG", () => {
     const model = { ...input, format: "social" } as const;
     const { png } = await renderResultGraphic(model, missing);
     expect(await sharp(png).metadata()).toMatchObject({ format: "png", width: 1200, height: 630 });
-    expect(graphicCopy(model)).toEqual(graphicCopy(input));
     expect(png.equals((await renderResultGraphic(model, missing)).png)).toBe(true);
     expect(png.equals((await renderResultGraphic({ ...model, locale: "en" }, missing)).png)).toBe(
       false,

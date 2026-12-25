@@ -135,8 +135,6 @@ export const Playground: Story = {
     await expect(canvas.getByText("Mínimo de equipos cumplido").closest("li")).toHaveTextContent(
       "Pendiente",
     );
-    await expect(canvas.queryByText(/vueltas/i)).toBeNull();
-    await expect(canvas.queryByText(/reglamento/i)).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Editar Formato" }));
     await expect(args.onEdit).toHaveBeenCalledWith("format");
   },

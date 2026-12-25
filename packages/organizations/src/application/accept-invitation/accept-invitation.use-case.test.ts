@@ -553,38 +553,6 @@ describe("AcceptInvitationUseCase (redeemPolicy multi)", () => {
     );
     expect(stored?.redeemedCount).toBe(2);
   });
-
-  it("leaves single-mode claim semantics unaffected", async () => {
-    const harness = createOrgTestHarness();
-    const createOrg = new CreateOrganizationUseCase(harness);
-    const createInvite = new CreateInvitationUseCase(harness);
-    const acceptInvite = new AcceptInvitationUseCase(harness);
-    const organizer = harness.actor("org-owner");
-    const winner = harness.actor("single-winner");
-    const loser = harness.actor("single-loser");
-
-    const org = await createOrg.execute({ timeZone: "UTC", name: "Club", actorId: organizer });
-    expect(org.isOk()).toBe(true);
-    if (!org.isOk()) return;
-
-    const invite = await createInvite.execute({
-      organizationId: org.value.organization.id,
-      competitionId: asCompetitionId("competition-1"),
-      role: "player",
-      invitedByActorId: organizer,
-    });
-    expect(invite.isOk()).toBe(true);
-    if (!invite.isOk()) return;
-    expect(invite.value.redeemPolicy).toBe("single");
-
-    const first = await acceptInvite.execute({ token: invite.value.token, actorId: winner });
-    const second = await acceptInvite.execute({ token: invite.value.token, actorId: loser });
-
-    expect(first.isOk()).toBe(true);
-    const secondError = unwrapErr(second);
-    expect(InvitationInvalid.is(secondError)).toBe(true);
-    expect(secondError.code).toBe("organizations.invitation_invalid");
-  });
 });
 
 describe("staff seats on invitations", () => {

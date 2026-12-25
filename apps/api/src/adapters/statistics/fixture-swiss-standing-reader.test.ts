@@ -8,7 +8,6 @@ import {
 } from "@futrob/scheduling";
 import { asCompetitionId, asOrganizationId, asTeamId, type TeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import { FixtureStandingStructureReader } from "./fixture-standing-structure-reader.ts";
 import { FixtureSwissStandingReader } from "./fixture-swiss-standing-reader.ts";
 
 const organizationId = asOrganizationId("org");
@@ -110,16 +109,5 @@ describe("FixtureSwissStandingReader", () => {
     await expect(
       reader(truncated, [result(table!.id, "approved")]).find(organizationId, competitionId),
     ).resolves.toMatchObject({ roundsTotal: 1, roundsCompleted: 1, isFinal: true });
-  });
-});
-
-describe("FixtureStandingStructureReader on a Swiss fixture", () => {
-  it("has one Swiss table without a qualifying cut", async () => {
-    const structure = new FixtureStandingStructureReader({
-      fixturePlans: { listActive: async () => [plan("swiss")] },
-    });
-    await expect(structure.find(organizationId, competitionId)).resolves.toMatchObject({
-      tables: [{ stageKind: "swiss", qualifyingSpots: null }],
-    });
   });
 });

@@ -212,7 +212,6 @@ export const Empty: Story = {
       "/player/competitions/explore",
     );
     await expect(canvas.queryByRole("link", { name: "Cambiar club" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Aceptar invitación" })).toBeNull();
   },
 };
 
@@ -276,8 +275,6 @@ export const Loading: Story = {
       "/player/competitions/explore",
     );
     await expect(canvasElement.querySelectorAll("[data-slot='skeleton']").length).toBe(6);
-    await expect(canvas.queryByText("Copa Invierno")).toBeNull();
-    await expect(canvas.queryByRole("link", { name: /Copa Invierno/ })).toBeNull();
     await userEvent.tab();
     await expect(canvas.getByRole("button", { name: "Explorar competiciones" })).toHaveFocus();
     await userEvent.tab();

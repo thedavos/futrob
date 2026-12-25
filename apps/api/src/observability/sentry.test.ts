@@ -10,6 +10,8 @@ vi.mock("@sentry/node", () => ({
   getClient,
 }));
 
+// Test files share modules here, so load a copy of sentry.ts that sees the mock.
+vi.resetModules();
 const { captureUnexpectedError, initSentry, isSentryEnabled } = await import("./sentry.ts");
 
 describe("API Sentry", () => {

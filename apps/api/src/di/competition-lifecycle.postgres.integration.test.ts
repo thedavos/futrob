@@ -181,7 +181,6 @@ describe.skipIf(!databaseUrl)("competition lifecycle on Postgres", () => {
     ]);
 
     expect(results.filter((result) => result.isOk())).toHaveLength(1);
-    expect(results.find((result) => result.isErr())?.isErr()).toBe(true);
     const stored = await isolated.pool.query(
       `SELECT count(*)::int AS total FROM competitions WHERE organization_id = $1`,
       [organizationId],

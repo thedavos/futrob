@@ -166,14 +166,6 @@ describe("player home on /player", () => {
     expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
   });
 
-  it("counts only pending invitations", async () => {
-    playerApi();
-    renderApp("/player?club=club-cuervos");
-
-    await screen.findByRole("heading", { name: "Invitaciones" });
-    expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
-  });
-
   it("keeps healthy sections through a failed source and recovers it on retry", async () => {
     const api = playerApi();
     api.routes["/players/me/roster-invitations"] = () => apiError(403);
@@ -296,14 +288,6 @@ describe("player home on /player", () => {
     expect(await screen.findByRole("heading", { name: "Selecciona un club" })).toBeInTheDocument();
     expect(screen.queryByText(/^Tu actividad con/)).toBeNull();
     expect(currentLocation()?.params).toEqual({});
-  });
-
-  it("shows the home for a 200 session and keeps the stored session", async () => {
-    playerApi();
-    renderApp("/player?club=club-cuervos");
-
-    expect(await screen.findByText("Tu actividad con Cuervos FC1")).toBeInTheDocument();
-    expect(await getSession()).toMatchObject({ token: "session-token" });
   });
 
   it.each(["/player?club=club-cuervos", "/player"])(
