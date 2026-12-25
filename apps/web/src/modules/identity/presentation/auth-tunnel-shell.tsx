@@ -19,6 +19,11 @@ const teamFade = stylex.keyframes({
   "100%": { opacity: 0 },
 });
 
+// Browsers download eager images inside display: none, so below `media.lg`, where
+// the panel is hidden, the hero resolves to an inline blank pixel. Keep in sync with `media.lg`.
+const belowLg = "(max-width: 63.999rem)";
+const blankImage = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+
 const styles = stylex.create({
   main: {
     display: "grid",
@@ -161,12 +166,15 @@ export function AuthTunnelShell({ children }: Readonly<{ children: ReactNode }>)
       </section>
 
       <section {...applyStyles(styles.visual)}>
-        <img
-          alt=""
-          aria-hidden="true"
-          src="/auth/tunnel-hero.webp"
-          {...applyStyles(styles.image)}
-        />
+        <picture>
+          <source media={belowLg} srcSet={blankImage} />
+          <img
+            alt=""
+            aria-hidden="true"
+            src="/auth/tunnel-hero.webp"
+            {...applyStyles(styles.image)}
+          />
+        </picture>
         <img
           alt=""
           aria-hidden="true"
