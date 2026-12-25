@@ -33,6 +33,7 @@ export type { PlayerProfileRepository } from "./domain/ports/player-profile.repo
 export type { PlayerGameAccountRepository } from "./domain/ports/player-game-account.repository.ts";
 export type {
   CompetitionRosterBatchReader,
+  CompetitionRosterStateBatchReader,
   PlayerGameAccountBatchReader,
   PlayerProfileBatchReader,
 } from "./domain/ports/batch-readers.port.ts";

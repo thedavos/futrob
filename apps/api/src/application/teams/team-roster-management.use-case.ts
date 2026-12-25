@@ -47,6 +47,11 @@ export type TeamRosterManagementDependencies = {
       competitionId: CompetitionId,
       teamId: TeamId,
     ): Promise<readonly CompetitionRosterMembership[]>;
+    countByTeams(
+      organizationId: OrganizationId,
+      competitionId: CompetitionId,
+      teamIds: readonly TeamId[],
+    ): Promise<ReadonlyMap<TeamId, number>>;
   };
   readonly rosterStates: {
     get(
@@ -54,15 +59,25 @@ export type TeamRosterManagementDependencies = {
       competitionId: CompetitionId,
       teamId: TeamId,
     ): Promise<CompetitionRosterState | null>;
+    findByTeams(
+      organizationId: OrganizationId,
+      competitionId: CompetitionId,
+      teamIds: readonly TeamId[],
+    ): Promise<ReadonlyMap<TeamId, CompetitionRosterState>>;
   };
   readonly externalClubs: {
     get(teamId: TeamId): Promise<ExternalClubConnection | null>;
+    findByTeams(
+      organizationId: OrganizationId,
+      teamIds: readonly TeamId[],
+    ): Promise<ReadonlyMap<TeamId, ExternalClubConnection>>;
   };
   readonly capacity: {
     getMaxRosterSize(competitionId: CompetitionId): Promise<number>;
   };
   readonly accounts: {
-    listByProfile(playerProfileId: string): Promise<readonly PlayerGameAccount[]>;
+    /** Oldest account first within each profile. */
+    listByProfiles(playerProfileIds: readonly string[]): Promise<readonly PlayerGameAccount[]>;
   };
 };
 
@@ -107,17 +122,13 @@ export class ListTeamRosterManagementUseCase {
 
   /**
    * Access filters the whole competition before the cursor, so pages and cursors only ever
-   * span teams the actor may read. Roster details load for the resulting page alone.
+   * span teams the actor may read. Roster details load together, for the resulting page alone.
    */
   async execute(input: Scope & PageRequest): Promise<Page<TeamRosterManagementSummary>> {
     const visible = await this.visibleTeams(input);
     const start = findCursorStart(visible, input.cursor);
     const page = visible.slice(start, start + input.limit);
-    const maxSize =
-      page.length > 0 ? await this.deps.capacity.getMaxRosterSize(input.competitionId) : 0;
-    const items = await Promise.all(
-      page.map(({ team, entry }) => this.buildSummary(input, team, entry, maxSize)),
-    );
+    const items = page.length > 0 ? await this.buildSummaries(input, page) : [];
     const hasNext = start + page.length < visible.length;
 
     return {
@@ -159,18 +170,27 @@ export class ListTeamRosterManagementUseCase {
       .sort(compareVisibleTeams);
   }
 
-  private async buildSummary(
+  private async buildSummaries(
     input: Scope,
-    team: Team,
-    entry: CompetitionEntry,
-    maxSize: number,
-  ): Promise<TeamRosterManagementSummary> {
-    const [memberships, state, externalClub] = await Promise.all([
-      this.deps.rosters.list(input.organizationId, input.competitionId, team.id),
-      this.deps.rosterStates.get(input.organizationId, input.competitionId, team.id),
-      this.deps.externalClubs.get(team.id),
+    page: readonly VisibleTeam[],
+  ): Promise<readonly TeamRosterManagementSummary[]> {
+    const teamIds = page.map(({ team }) => team.id);
+    const [maxSize, memberCounts, states, externalClubs] = await Promise.all([
+      this.deps.capacity.getMaxRosterSize(input.competitionId),
+      this.deps.rosters.countByTeams(input.organizationId, input.competitionId, teamIds),
+      this.deps.rosterStates.findByTeams(input.organizationId, input.competitionId, teamIds),
+      this.deps.externalClubs.findByTeams(input.organizationId, teamIds),
     ]);
-    return summary(team, entry, memberships.length, maxSize, state, externalClub);
+    return page.map(({ team, entry }) =>
+      summary(
+        team,
+        entry,
+        memberCounts.get(team.id) ?? 0,
+        maxSize,
+        states.get(team.id) ?? null,
+        externalClubs.get(team.id) ?? null,
+      ),
+    );
   }
 }
 
@@ -213,24 +233,27 @@ export class GetTeamRosterManagementUseCase {
       this.deps.externalClubs.get(input.teamId),
       this.deps.capacity.getMaxRosterSize(input.competitionId),
     ]);
-    const members = await Promise.all(
-      memberships.map(async (membership) => {
-        const accounts = await this.deps.accounts.listByProfile(membership.playerProfileId);
-        const account = membership.gameAccountId
-          ? accounts.find((candidate) => candidate.id === membership.gameAccountId)
-          : accounts[0];
-        return {
-          membership,
-          presentation: {
-            displayName: account?.identifier ?? null,
-            avatarUrl: null,
-            gameAccount: account
-              ? { platform: account.platform, gameEdition: account.gameEdition }
-              : null,
-          },
-        };
-      }),
+    const accounts = await this.deps.accounts.listByProfiles(
+      memberships.map((membership) => membership.playerProfileId),
     );
+    const members = memberships.map((membership) => {
+      // Without a chosen account, the player's oldest one. Never another player's account.
+      const account = accounts.find(
+        (candidate) =>
+          candidate.playerProfileId === membership.playerProfileId &&
+          (!membership.gameAccountId || candidate.id === membership.gameAccountId),
+      );
+      return {
+        membership,
+        presentation: {
+          displayName: account?.identifier ?? null,
+          avatarUrl: null,
+          gameAccount: account
+            ? { platform: account.platform, gameEdition: account.gameEdition }
+            : null,
+        },
+      };
+    });
 
     return ok({
       ...summary(team, entry, memberships.length, maxSize, state, externalClub),
