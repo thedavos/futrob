@@ -46,6 +46,7 @@ export class InMemoryActivityEntryRepository
         query.audiences.every((ref) =>
           this.rows.some(
             (row) =>
+              row.organizationId === query.organizationId &&
               row.sourceName === query.sourceName &&
               row.sourceId === sourceId &&
               row.audience === ref.audience &&

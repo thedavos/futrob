@@ -36,6 +36,7 @@ export interface CloseActivityCommand {
 }
 
 export interface RecordedSourcesQuery {
+  readonly organizationId: OrganizationId;
   readonly sourceName: ActivitySourceName;
   readonly sourceIds: readonly string[];
   /** Distinct audiences the fact is for. */
@@ -47,7 +48,10 @@ export interface RecordedSourcesQuery {
  * decides, since another run can record the same fact after this read.
  */
 export interface RecordedActivityReader {
-  /** The source ids that every one of the audiences already has a row for. */
+  /**
+   * The source ids that every one of the audiences already has a row for in the organization;
+   * all of them when there is no audience to tell.
+   */
   findRecordedSourceIds(query: RecordedSourcesQuery): Promise<ReadonlySet<string>>;
 }
 

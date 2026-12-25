@@ -180,10 +180,13 @@ export class PostgresActivityEntryRepository
   }
 
   async findRecordedSourceIds(query: RecordedSourcesQuery): Promise<ReadonlySet<string>> {
+    // Without audiences no row can group, yet nobody is left to tell.
+    if (query.audiences.length === 0) return new Set(query.sourceIds);
     // The unique key allows one row per source and audience, so the count is of audiences.
     const result = await getPgExecutor(this.pool).query(
       `SELECT source_id FROM activity_entries
        WHERE source_name = $1 AND source_id = ANY($2::text[])
+         AND organization_id = $5
          AND (audience, audience_id) IN (SELECT * FROM UNNEST($3::text[], $4::text[]))
        GROUP BY source_id
        HAVING COUNT(*) = cardinality($3::text[])`,
@@ -192,6 +195,7 @@ export class PostgresActivityEntryRepository
         query.sourceIds,
         query.audiences.map((ref) => ref.audience),
         query.audiences.map((ref) => ref.audienceId),
+        query.organizationId,
       ],
     );
     return new Set(result.rows.map((row) => sourceIdRowSchema.parse(row).source_id));

@@ -80,6 +80,7 @@ export class RunUpcomingMatchReminders {
         sourceId: `${encounter.encounterId}:${slot.slot}:${slot.scheduledStartAt.toISOString()}`,
       }));
       const recordedIds = await this.deps.recorded.findRecordedSourceIds({
+        organizationId: encounter.organizationId,
         sourceName: "upcoming_match",
         sourceIds: reminders.map((reminder) => reminder.sourceId),
         audiences: teams,
