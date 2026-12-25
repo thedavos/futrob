@@ -23,6 +23,10 @@ permissions:
 jobs:
   pullfrog:
     runs-on: ubuntu-latest
+    env:
+      # Runs named "Label #N" and "Enrich issue #N" only read and edit an issue: they need the
+      # checkout, not the installed packages or a product build.
+      ISSUE_ONLY: ${{ startsWith(inputs.name, 'Label ') || startsWith(inputs.name, 'Enrich issue ') }}
     permissions:
       id-token: write
       contents: read
@@ -38,14 +42,18 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: ${{ env.ISSUE_ONLY != 'true' && 'npm' || '' }}
+          package-manager-cache: false
       - name: Install dependencies
+        if: env.ISSUE_ONLY != 'true'
         run: npm ci
       - name: Build product client
+        if: env.ISSUE_ONLY != 'true'
         run: npm run build
         env:
           NODE_ENV: production
       - name: Enforce product client bundle budget
+        if: env.ISSUE_ONLY != 'true'
         run: npm run bundle:budget
         env:
           BUNDLE_ENTRY_GZIP_KIB: "250"
