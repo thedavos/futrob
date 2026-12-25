@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Runs named "Label #N" and "Enrich issue #N" only read and edit an issue: they need the
-      # checkout, not the installed packages or a product build.
-      ISSUE_ONLY: ${{ startsWith(inputs.name, 'Label ') || startsWith(inputs.name, 'Enrich issue ') }}
+      # checkout, not the installed packages or a product build. PR audits always get both.
+      ISSUE_ONLY: ${{ inputs.pr_number == '' && (startsWith(inputs.name, 'Label ') || startsWith(inputs.name, 'Enrich issue ')) }}
     permissions:
       id-token: write
       contents: read
