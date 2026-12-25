@@ -14,16 +14,16 @@ jobs:
       max-parallel: 8
       matrix:
         include:
-          - { run: after-1, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-2, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-3, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-4, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-5, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-6, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-7, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-8, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-9, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
-          - { run: after-10, ref: b3214e5f07e793359cecb3fc3c15eba15f9c895b }
+          - { run: after-1, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-2, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-3, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-4, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-5, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-6, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-7, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-8, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-9, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
+          - { run: after-10, ref: 43dcd9aeff01514f970dcb56302734af2038e9d4 }
     env:
       TEST_DATABASE_URL: postgresql://postgres:futrob_test@localhost:5432/futrob_test
     services:
