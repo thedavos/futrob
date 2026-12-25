@@ -9,6 +9,7 @@ import {
   rankingRowSchema,
   rankingSnapshotSchema,
   getCompetitionRankingsResponseSchema,
+  statisticsDataSourceSchema,
   teamPerformanceRankingSnapshotSchema,
   getTeamPerformanceRankingResponseSchema,
 } from "@futrob/api-contracts";
@@ -30,6 +31,7 @@ export const GetCompetitionStandingsResponse = namedSchema(
   "GetCompetitionStandingsResponse",
   getCompetitionStandingsResponseSchema,
 );
+export const StatisticsDataSource = namedSchema("StatisticsDataSource", statisticsDataSourceSchema);
 export const TeamCompetitionStats = namedSchema("TeamCompetitionStats", teamCompetitionStatsSchema);
 export const GetCompetitionTeamStatisticsResponse = namedSchema(
   "GetCompetitionTeamStatisticsResponse",

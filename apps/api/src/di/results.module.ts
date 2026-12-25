@@ -144,7 +144,11 @@ export function createResultsModule(input: {
       associations,
       clock,
     }),
-    selectOfficialMatches: new SelectOfficialMatchesUseCase({ ...selectionDeps, ...partyDeps }),
+    selectOfficialMatches: new SelectOfficialMatchesUseCase({
+      ...selectionDeps,
+      ...partyDeps,
+      providerMatches: input.providerMatches,
+    }),
     confirmOfficialSelection: new ConfirmOfficialSelectionUseCase({
       ...selectionDeps,
       ...partyDeps,

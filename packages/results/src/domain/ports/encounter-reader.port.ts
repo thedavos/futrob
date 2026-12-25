@@ -41,8 +41,9 @@ export interface EncounterScheduleSnapshot {
   readonly awayExternalClubId: string | null;
   readonly providerKey: string | null;
   /**
-   * False when the competition captures its results by hand (ADR-0035): no provider match
-   * may become its candidate, even when both clubs also play elsewhere.
+   * False when the competition captures its results by hand (ADR-0035): only manual captures
+   * may become its candidates, even when both clubs also play elsewhere. When true, a manual
+   * capture never may.
    */
   readonly acceptsProviderMatches: boolean;
 }

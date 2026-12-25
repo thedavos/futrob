@@ -1,6 +1,5 @@
-import type { FixtureEncounter, FixturePlan } from "@futrob/scheduling";
-import { asFixtureRoundId, asFixtureStageId } from "@futrob/scheduling";
-import { asEncounterId, asOfficialMatchSlotId, asTeamId } from "@futrob/shared-kernel";
+import type { FixturePlan } from "@futrob/scheduling";
+import { asEncounterId, asTeamId } from "@futrob/shared-kernel";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -11,6 +10,7 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { bracket, encounter, FINAL, stageRules } from "./bracket.fixture.ts";
 import {
   AWAY,
   AWAY_CAPTAIN,
@@ -25,106 +25,6 @@ import {
   seedComposition,
   slot,
 } from "./official-selection.composition.fixture.ts";
-
-const STAGE = asFixtureStageId("bracket:stage:1");
-const FINAL = asEncounterId("bracket:final");
-
-function encounter(
-  id: FixtureEncounter["id"],
-  round: number,
-  home: FixtureEncounter["home"],
-  away: FixtureEncounter["away"],
-): FixtureEncounter {
-  const concrete = home.kind === "team" && away.kind === "team";
-  return {
-    id,
-    stageId: STAGE,
-    roundId: asFixtureRoundId(`${STAGE}:round:${round}`),
-    order: 1,
-    home,
-    away,
-    scheduledStartAt: new Date("2026-09-14T20:00:00.000Z"),
-    officialMatchCount: 1,
-    series: concrete
-      ? {
-          id: `${id}:series`,
-          resolutionMode: "independent_matches",
-          officialMatches: [{ id: asOfficialMatchSlotId(`${id}:official-match:1`), slot: 1 }],
-        }
-      : null,
-  };
-}
-
-const bracket: FixturePlan = {
-  id: "bracket",
-  revision: 1,
-  status: "active",
-  generationKey: "bracket",
-  generationFingerprint: "bracket",
-  organizationId: ORG,
-  competitionId: COMPETITION,
-  rulesVersion: 1,
-  generationVersion: 1,
-  format: "knockout",
-  timeZone: "America/Lima",
-  homeAndAway: false,
-  seed: [HOME, AWAY],
-  stages: [
-    {
-      id: STAGE,
-      kind: "knockout",
-      order: 1,
-      rounds: [
-        {
-          id: asFixtureRoundId(`${STAGE}:round:1`),
-          stageId: STAGE,
-          number: 1,
-          scheduledStartAt: new Date("2026-09-14T20:00:00.000Z"),
-          encounters: [
-            encounter(ENCOUNTER, 1, { kind: "team", teamId: HOME }, { kind: "team", teamId: AWAY }),
-            {
-              ...encounter(
-                SECOND_ENCOUNTER,
-                1,
-                { kind: "team", teamId: HOME },
-                { kind: "team", teamId: AWAY },
-              ),
-              order: 2,
-            },
-          ],
-        },
-        {
-          id: asFixtureRoundId(`${STAGE}:round:2`),
-          stageId: STAGE,
-          number: 2,
-          scheduledStartAt: new Date("2026-09-21T20:00:00.000Z"),
-          encounters: [
-            encounter(
-              FINAL,
-              2,
-              { kind: "winner", encounterId: SECOND_ENCOUNTER },
-              { kind: "winner", encounterId: ENCOUNTER },
-            ),
-          ],
-        },
-      ],
-    },
-  ],
-};
-
-const stageRules = {
-  officialMatchesPerEncounter: 1 as const,
-  resolutionMode: "independent_matches" as const,
-  winPoints: 3,
-  drawPoints: 1,
-  lossPoints: 0,
-  allowRescheduling: false,
-  maxReschedulesPerTeam: 0,
-  minimumRescheduleNoticeHours: 0,
-  rescheduleProposalExpiryHours: 12,
-  rescheduleRequiresOpponentApproval: false,
-  rescheduleRequiresOrganizerApproval: false,
-};
 
 const NEW = asTeamId("team-new");
 const BYE_SEMIFINAL = asEncounterId("bracket:bye-semifinal");

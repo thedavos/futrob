@@ -6951,6 +6951,169 @@ paths:
         - encounters
       summary: Get an Encounter with both Teams, its competition time zone and every
         slot start
+  /organizations/{organizationId}/encounters/{encounterId}/manual-candidates:
+    post:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: encounterId
+          in: path
+      responses:
+        "200":
+          description: The candidates, in slot order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureManualCandidatesResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          description: Malformed body (`api.validation_error`), wrong slots
+            (`game_data.manual_capture_invalid_slots`), an impossible score
+            (`game_data.manual_capture_invalid_score`), a player outside the
+            Team's roster or repeated
+            (`game_data.manual_capture_invalid_player`), impossible counts
+            (`game_data.manual_capture_invalid_stats`), or goals and assists
+            that exceed the Team's score
+            (`game_data.manual_capture_invalid_totals`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "403":
+          description: The actor neither speaks for the Team nor approves results
+            (`game_data.manual_capture_forbidden`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "404":
+          description: Encounter not found in this organization
+            (`game_data.manual_capture_encounter_not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "409":
+          description: The competition takes its results from EA
+            (`game_data.encounter_result_source_not_manual`) or does not capture
+            individual statistics (`game_data.manual_player_stats_disabled`), or
+            a match has not reached its scheduled start
+            (`game_data.manual_capture_slot_not_started`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "503":
+          description: The candidates could not be stored; nothing was saved
+            (`results.candidate_data_unavailable`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: captureManualCandidates
+      tags:
+        - encounters
+      summary: Type in the result of every official slot as candidates
+      description: "Only for competitions whose `resultSource` is `manual`. Nothing
+        competitive changes: the returned references must still be proposed and
+        confirmed through the official selection, or approved by an operator.
+        Repeating the same content returns the stored candidates, so a rival who
+        types the same result can confirm the pending proposal."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptureManualCandidatesRequest"
+    get:
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - schema:
+            type: string
+          required: true
+          name: organizationId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: encounterId
+          in: path
+      responses:
+        "200":
+          description: Slots, Teams with their rosters, and candidates, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListManualCandidatesResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/ApiError"
+        "403":
+          description: The actor neither speaks for the Team nor approves results
+            (`game_data.manual_capture_forbidden`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "404":
+          description: Encounter not found in this organization
+            (`game_data.manual_capture_encounter_not_found`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "409":
+          description: The competition takes its results from EA
+            (`game_data.encounter_result_source_not_manual`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+      operationId: listManualCandidates
+      tags:
+        - encounters
+      summary: Read an Encounter's typed-in candidates and what a capture needs
+      description: For the Encounter's captains, vice-captains, staff and organizers.
+        When the competition captures individual statistics it includes both
+        rosters, so either captain can record both Teams and review what the
+        rival recorded.
   /organizations/{organizationId}/encounters/{encounterId}/match-center:
     get:
       parameters:
@@ -7090,6 +7253,7 @@ paths:
         outcome with `replayed: true`. Failures carry a stable `code`: 400
         `api.validation_error`, `results.reason_required`,
         `results.administrative_result_invalid`,
+        `results.captured_slot_mismatch`,
         `results.administrative_confirmation_required`; 403
         `results.official_result_forbidden`; 404 `results.encounter_not_found`;
         409 `results.administrative_origin_mismatch`,
@@ -7255,8 +7419,8 @@ paths:
         `results.proposal_not_found`; 409
         `results.integrity_flags_not_acknowledged`. Failures carry a stable
         `code`: 400 `api.validation_error`, `results.invalid_selection`,
-        `results.duplicate_provider_match`, `results.reason_required`; 403
-        `results.official_selection_forbidden`,
+        `results.duplicate_provider_match`, `results.captured_slot_mismatch`,
+        `results.reason_required`; 403 `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7380,7 +7544,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7443,7 +7608,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -7506,7 +7672,8 @@ paths:
         same payload replays the original outcome with `replayed: true`.
         Failures carry a stable `code`: 400 `api.validation_error`,
         `results.invalid_selection`, `results.duplicate_provider_match`,
-        `results.reason_required`; 403 `results.official_selection_forbidden`,
+        `results.captured_slot_mismatch`, `results.reason_required`; 403
+        `results.official_selection_forbidden`,
         `results.official_result_forbidden`,
         `results.self_confirmation_forbidden`; 404
         `results.encounter_not_found`, `results.selection_not_found`; 409
@@ -11518,6 +11685,201 @@ components:
       required:
         - profile
         - externalClub
+    CaptureManualCandidatesRequest:
+      type: object
+      properties:
+        actingTeamId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              officialSlot:
+                anyOf:
+                  - type: number
+                    enum:
+                      - 1
+                  - type: number
+                    enum:
+                      - 2
+              homeGoals:
+                type: integer
+                minimum: 0
+                maximum: 99
+              awayGoals:
+                type: integer
+                minimum: 0
+                maximum: 99
+              players:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    playerProfileId:
+                      type: string
+                      minLength: 1
+                    teamId:
+                      type: string
+                      minLength: 1
+                    goals:
+                      type: integer
+                      minimum: 0
+                      maximum: 99
+                    assists:
+                      type: integer
+                      minimum: 0
+                      maximum: 99
+                    yellowCards:
+                      type: integer
+                      minimum: 0
+                      maximum: 2
+                    redCards:
+                      type: integer
+                      minimum: 0
+                      maximum: 1
+                  required:
+                    - playerProfileId
+                    - teamId
+                    - goals
+                    - assists
+                    - yellowCards
+                    - redCards
+                maxItems: 100
+            required:
+              - officialSlot
+              - homeGoals
+              - awayGoals
+          minItems: 1
+          maxItems: 2
+      required:
+        - slots
+    CaptureManualCandidatesResponse:
+      type: object
+      properties:
+        candidates:
+          type: array
+          items:
+            type: object
+            properties:
+              reference:
+                type: object
+                properties:
+                  providerKey:
+                    type: string
+                    enum:
+                      - manual
+                  externalId:
+                    type: string
+                    minLength: 1
+                required:
+                  - providerKey
+                  - externalId
+              officialSlot:
+                anyOf:
+                  - type: number
+                    enum:
+                      - 1
+                  - type: number
+                    enum:
+                      - 2
+              home:
+                type: object
+                properties:
+                  teamId:
+                    type: string
+                    minLength: 1
+                  name:
+                    type: string
+                    minLength: 1
+                  goals:
+                    type: integer
+                    minimum: 0
+                required:
+                  - teamId
+                  - name
+                  - goals
+              away:
+                type: object
+                properties:
+                  teamId:
+                    type: string
+                    minLength: 1
+                  name:
+                    type: string
+                    minLength: 1
+                  goals:
+                    type: integer
+                    minimum: 0
+                required:
+                  - teamId
+                  - name
+                  - goals
+              players:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    playerProfileId:
+                      type: string
+                      minLength: 1
+                    teamId:
+                      type: string
+                      minLength: 1
+                    goals:
+                      type: integer
+                      minimum: 0
+                      maximum: 99
+                    assists:
+                      type: integer
+                      minimum: 0
+                      maximum: 99
+                    yellowCards:
+                      type: integer
+                      minimum: 0
+                      maximum: 2
+                    redCards:
+                      type: integer
+                      minimum: 0
+                      maximum: 1
+                  required:
+                    - playerProfileId
+                    - teamId
+                    - goals
+                    - assists
+                    - yellowCards
+                    - redCards
+              occurredAt:
+                type: string
+                format: date-time
+              capturedByActorId:
+                type: string
+                minLength: 1
+              capturedByTeamId:
+                type:
+                  - string
+                  - "null"
+                minLength: 1
+              capturedAt:
+                type: string
+                format: date-time
+            required:
+              - reference
+              - officialSlot
+              - home
+              - away
+              - players
+              - occurredAt
+              - capturedByActorId
+              - capturedByTeamId
+              - capturedAt
+          minItems: 1
+          maxItems: 2
+      required:
+        - candidates
     ChangeCompetitionRoleRequest:
       type: object
       properties:
@@ -17955,6 +18317,46 @@ components:
             - string
             - "null"
           minLength: 1
+        dataSource:
+          type: object
+          properties:
+            resultSource:
+              type: string
+              enum:
+                - ea-clubs
+                - manual
+            unavailableMetrics:
+              type: array
+              items:
+                type: string
+                enum:
+                  - minutes
+                  - goals
+                  - assists
+                  - shots
+                  - passAttempts
+                  - passesMade
+                  - tackleAttempts
+                  - tacklesMade
+                  - saves
+                  - yellowCards
+                  - redCards
+                  - mvpAwards
+                  - rating
+            unavailableKinds:
+              type: array
+              items:
+                type: string
+                enum:
+                  - scorer
+                  - assister
+                  - rating
+                  - mvp
+                  - goalkeeper
+          required:
+            - resultSource
+            - unavailableMetrics
+            - unavailableKinds
       required:
         - rankings
     GetCompetitionStandingsResponse:
@@ -18393,6 +18795,35 @@ components:
               - partial
               - sourceRevisionMax
               - updatedAt
+        dataSource:
+          type: object
+          properties:
+            resultSource:
+              type: string
+              enum:
+                - ea-clubs
+                - manual
+            unavailableMetrics:
+              type: array
+              items:
+                type: string
+                enum:
+                  - minutes
+                  - goals
+                  - assists
+                  - shots
+                  - passAttempts
+                  - passesMade
+                  - tackleAttempts
+                  - tacklesMade
+                  - saves
+                  - yellowCards
+                  - redCards
+                  - mvpAwards
+                  - rating
+          required:
+            - resultSource
+            - unavailableMetrics
       required:
         - teams
     GetCurrentCompetitionFixtureResponse:
@@ -19887,6 +20318,13 @@ components:
             - homeCanPropose
             - awayCanPropose
             - canApproveResults
+        resultSource:
+          type: string
+          enum:
+            - ea-clubs
+            - manual
+        manualPlayerStatsEnabled:
+          type: boolean
         teamSelections:
           type: object
           properties:
@@ -23537,6 +23975,11 @@ components:
                   - matched
                   - unmatched
                   - ambiguous
+              source:
+                type: string
+                enum:
+                  - provider
+                  - manual
               externalPlayerId:
                 type: string
                 minLength: 1
@@ -26346,6 +26789,24 @@ components:
               type: object
               additionalProperties:
                 type: boolean
+            unavailableMetrics:
+              type: array
+              items:
+                type: string
+                enum:
+                  - minutes
+                  - goals
+                  - assists
+                  - shots
+                  - passAttempts
+                  - passesMade
+                  - tackleAttempts
+                  - tacklesMade
+                  - saves
+                  - yellowCards
+                  - redCards
+                  - mvpAwards
+                  - rating
             sourceRevisionMax:
               type: integer
               minimum: 0
@@ -30349,6 +30810,35 @@ components:
             - unmatchedContributions
             - rows
             - updatedAt
+        dataSource:
+          type: object
+          properties:
+            resultSource:
+              type: string
+              enum:
+                - ea-clubs
+                - manual
+            unavailableMetrics:
+              type: array
+              items:
+                type: string
+                enum:
+                  - minutes
+                  - goals
+                  - assists
+                  - shots
+                  - passAttempts
+                  - passesMade
+                  - tackleAttempts
+                  - tacklesMade
+                  - saves
+                  - yellowCards
+                  - redCards
+                  - mvpAwards
+                  - rating
+          required:
+            - resultSource
+            - unavailableMetrics
       required:
         - ranking
     HealthResponse:
@@ -31364,6 +31854,216 @@ components:
                 - provider_mismatch
           required:
             - status
+    ListManualCandidatesResponse:
+      type: object
+      properties:
+        encounterId:
+          type: string
+          minLength: 1
+        playerStatsEnabled:
+          type: boolean
+        slots:
+          type: array
+          items:
+            type: object
+            properties:
+              officialSlot:
+                anyOf:
+                  - type: number
+                    enum:
+                      - 1
+                  - type: number
+                    enum:
+                      - 2
+              scheduledStartAt:
+                type: string
+                format: date-time
+            required:
+              - officialSlot
+              - scheduledStartAt
+          minItems: 1
+          maxItems: 2
+        home:
+          type: object
+          properties:
+            teamId:
+              type: string
+              minLength: 1
+            name:
+              type: string
+              minLength: 1
+            roster:
+              type: array
+              items:
+                type: object
+                properties:
+                  playerProfileId:
+                    type: string
+                    minLength: 1
+                  displayName:
+                    type:
+                      - string
+                      - "null"
+                    minLength: 1
+                required:
+                  - playerProfileId
+                  - displayName
+          required:
+            - teamId
+            - name
+            - roster
+        away:
+          type: object
+          properties:
+            teamId:
+              type: string
+              minLength: 1
+            name:
+              type: string
+              minLength: 1
+            roster:
+              type: array
+              items:
+                type: object
+                properties:
+                  playerProfileId:
+                    type: string
+                    minLength: 1
+                  displayName:
+                    type:
+                      - string
+                      - "null"
+                    minLength: 1
+                required:
+                  - playerProfileId
+                  - displayName
+          required:
+            - teamId
+            - name
+            - roster
+        candidates:
+          type: array
+          items:
+            type: object
+            properties:
+              reference:
+                type: object
+                properties:
+                  providerKey:
+                    type: string
+                    enum:
+                      - manual
+                  externalId:
+                    type: string
+                    minLength: 1
+                required:
+                  - providerKey
+                  - externalId
+              officialSlot:
+                anyOf:
+                  - type: number
+                    enum:
+                      - 1
+                  - type: number
+                    enum:
+                      - 2
+              home:
+                type: object
+                properties:
+                  teamId:
+                    type: string
+                    minLength: 1
+                  name:
+                    type: string
+                    minLength: 1
+                  goals:
+                    type: integer
+                    minimum: 0
+                required:
+                  - teamId
+                  - name
+                  - goals
+              away:
+                type: object
+                properties:
+                  teamId:
+                    type: string
+                    minLength: 1
+                  name:
+                    type: string
+                    minLength: 1
+                  goals:
+                    type: integer
+                    minimum: 0
+                required:
+                  - teamId
+                  - name
+                  - goals
+              players:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    playerProfileId:
+                      type: string
+                      minLength: 1
+                    teamId:
+                      type: string
+                      minLength: 1
+                    goals:
+                      type: integer
+                      minimum: 0
+                      maximum: 99
+                    assists:
+                      type: integer
+                      minimum: 0
+                      maximum: 99
+                    yellowCards:
+                      type: integer
+                      minimum: 0
+                      maximum: 2
+                    redCards:
+                      type: integer
+                      minimum: 0
+                      maximum: 1
+                  required:
+                    - playerProfileId
+                    - teamId
+                    - goals
+                    - assists
+                    - yellowCards
+                    - redCards
+              occurredAt:
+                type: string
+                format: date-time
+              capturedByActorId:
+                type: string
+                minLength: 1
+              capturedByTeamId:
+                type:
+                  - string
+                  - "null"
+                minLength: 1
+              capturedAt:
+                type: string
+                format: date-time
+            required:
+              - reference
+              - officialSlot
+              - home
+              - away
+              - players
+              - occurredAt
+              - capturedByActorId
+              - capturedByTeamId
+              - capturedAt
+      required:
+        - encounterId
+        - playerStatsEnabled
+        - slots
+        - home
+        - away
+        - candidates
     ListMyEntryInvitationsResponse:
       type: object
       properties:
@@ -32356,6 +33056,120 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+    ManualCandidate:
+      type: object
+      properties:
+        reference:
+          type: object
+          properties:
+            providerKey:
+              type: string
+              enum:
+                - manual
+            externalId:
+              type: string
+              minLength: 1
+          required:
+            - providerKey
+            - externalId
+        officialSlot:
+          anyOf:
+            - type: number
+              enum:
+                - 1
+            - type: number
+              enum:
+                - 2
+        home:
+          type: object
+          properties:
+            teamId:
+              type: string
+              minLength: 1
+            name:
+              type: string
+              minLength: 1
+            goals:
+              type: integer
+              minimum: 0
+          required:
+            - teamId
+            - name
+            - goals
+        away:
+          type: object
+          properties:
+            teamId:
+              type: string
+              minLength: 1
+            name:
+              type: string
+              minLength: 1
+            goals:
+              type: integer
+              minimum: 0
+          required:
+            - teamId
+            - name
+            - goals
+        players:
+          type: array
+          items:
+            type: object
+            properties:
+              playerProfileId:
+                type: string
+                minLength: 1
+              teamId:
+                type: string
+                minLength: 1
+              goals:
+                type: integer
+                minimum: 0
+                maximum: 99
+              assists:
+                type: integer
+                minimum: 0
+                maximum: 99
+              yellowCards:
+                type: integer
+                minimum: 0
+                maximum: 2
+              redCards:
+                type: integer
+                minimum: 0
+                maximum: 1
+            required:
+              - playerProfileId
+              - teamId
+              - goals
+              - assists
+              - yellowCards
+              - redCards
+        occurredAt:
+          type: string
+          format: date-time
+        capturedByActorId:
+          type: string
+          minLength: 1
+        capturedByTeamId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+        capturedAt:
+          type: string
+          format: date-time
+      required:
+        - reference
+        - officialSlot
+        - home
+        - away
+        - players
+        - occurredAt
+        - capturedByActorId
+        - capturedByTeamId
+        - capturedAt
     NextEncounter:
       type: object
       properties:
@@ -34699,6 +35513,11 @@ components:
             - matched
             - unmatched
             - ambiguous
+        source:
+          type: string
+          enum:
+            - provider
+            - manual
         externalPlayerId:
           type: string
           minLength: 1
@@ -35200,6 +36019,24 @@ components:
           type: object
           additionalProperties:
             type: boolean
+        unavailableMetrics:
+          type: array
+          items:
+            type: string
+            enum:
+              - minutes
+              - goals
+              - assists
+              - shots
+              - passAttempts
+              - passesMade
+              - tackleAttempts
+              - tacklesMade
+              - saves
+              - yellowCards
+              - redCards
+              - mvpAwards
+              - rating
         sourceRevisionMax:
           type: integer
           minimum: 0
@@ -40803,6 +41640,35 @@ components:
         - actorId
         - rosterMembershipId
         - updatedAt
+    StatisticsDataSource:
+      type: object
+      properties:
+        resultSource:
+          type: string
+          enum:
+            - ea-clubs
+            - manual
+        unavailableMetrics:
+          type: array
+          items:
+            type: string
+            enum:
+              - minutes
+              - goals
+              - assists
+              - shots
+              - passAttempts
+              - passesMade
+              - tackleAttempts
+              - tacklesMade
+              - saves
+              - yellowCards
+              - redCards
+              - mvpAwards
+              - rating
+      required:
+        - resultSource
+        - unavailableMetrics
     Team:
       type: object
       properties:

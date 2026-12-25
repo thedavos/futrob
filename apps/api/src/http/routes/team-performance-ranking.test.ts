@@ -77,7 +77,10 @@ describe("private team performance HTTP", () => {
           headers: serviceHeaders("actor-1"),
         })
       ).json(),
-    ).toEqual({ ranking: null });
+    ).toEqual({
+      ranking: null,
+      dataSource: { resultSource: "ea-clubs", unavailableMetrics: [] },
+    });
     await modules.statistics.useCases.rebuildCompetitionStatistics.execute(performanceScope);
     const empty = getTeamPerformanceRankingResponseSchema.parse(
       await (
