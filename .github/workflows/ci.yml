@@ -68,7 +68,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           chromium: "true"
-          save-cache: ${{ matrix.shard == 1 }}
+          # A pull request's cache is readable by that pull request alone, yet it fills the quota
+          # that every branch shares. Only main saves.
+          save-cache: ${{ github.event_name == 'push' && matrix.shard == 1 }}
       - run: npm run generate:routes
       - run: npm run fetch:fonts
       - name: Test
