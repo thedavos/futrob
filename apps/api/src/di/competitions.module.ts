@@ -37,7 +37,6 @@ import {
   type CompetitionPlanLimitsPort,
   type CompetitionSanctionRepository,
   type EntryInvitationRepository,
-  type CompetitionEntryRepository,
   type CompetitionMembershipRepository,
   type CompetitionRepository,
 } from "@futrob/competitions";
@@ -100,7 +99,7 @@ export function createCompetitionsModule(input: {
       ? new PostgresCompetitionRepository(input.pool)
       : new InMemoryCompetitionRepository());
   const memberships = input.memberships;
-  const entries: CompetitionEntryRepository = input.pool
+  const entries = input.pool
     ? new PostgresCompetitionEntryRepository(input.pool)
     : new InMemoryCompetitionEntryRepository();
   const discovery: CompetitionDiscoveryReader = input.pool
