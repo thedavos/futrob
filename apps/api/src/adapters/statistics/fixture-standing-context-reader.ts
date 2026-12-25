@@ -10,17 +10,22 @@ import {
   type FixturePlanRepository,
 } from "@futrob/scheduling";
 import type {
+  CompetitionStandingContext,
+  CompetitionStandingContextReaderPort,
   CompetitionSwissStandingContext,
-  CompetitionSwissStandingReaderPort,
 } from "@futrob/statistics";
 import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
+import { currentPlanOf, standingStructureOf } from "./fixture-standing-structure-reader.ts";
 
-/** Reads the current plan and the approved results; nothing here is persisted (ADR-0027). */
-export class FixtureSwissStandingReader implements CompetitionSwissStandingReaderPort {
+/**
+ * Table structure and Swiss context from one read of the current plan, plus the approved results
+ * for a Swiss one; nothing here is persisted (ADR-0027).
+ */
+export class FixtureStandingContextReader implements CompetitionStandingContextReaderPort {
   constructor(
     private readonly deps: {
       readonly fixturePlans: Pick<FixturePlanRepository, "listActive">;
-      readonly results: Pick<OfficialResultReaderPort, "listByCompetition">;
+      readonly results: Pick<OfficialResultReaderPort, "listScoresByCompetition">;
       readonly source: CompetitionFixtureSourcePort;
     },
   ) {}
@@ -28,20 +33,27 @@ export class FixtureSwissStandingReader implements CompetitionSwissStandingReade
   async find(
     organizationId: OrganizationId,
     competitionId: CompetitionId,
-  ): Promise<CompetitionSwissStandingContext | null> {
+  ): Promise<CompetitionStandingContext> {
     const plans = await this.deps.fixturePlans.listActive(organizationId, competitionId);
-    const current = plans.reduce<FixturePlan | null>(
-      (latest, plan) =>
-        latest && latest.generationVersion >= plan.generationVersion ? latest : plan,
-      null,
-    );
-    if (current?.format !== "swiss") return null;
+    const current = currentPlanOf(plans);
+    if (!current) return { structure: null, swiss: null };
+    return {
+      structure: standingStructureOf(current),
+      swiss: await this.swissContextOf(current, organizationId, competitionId),
+    };
+  }
+
+  private async swissContextOf(
+    current: FixturePlan,
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+  ): Promise<CompetitionSwissStandingContext | null> {
+    if (current.format !== "swiss") return null;
     const source = await this.deps.source.load({ organizationId, competitionId });
     if (!source) return null;
-    const results = await this.deps.results.listByCompetition(competitionId, organizationId);
-    const approved = new Set<EncounterId>(
-      results.filter((result) => result.status === "approved").map((result) => result.encounterId),
-    );
+    // Only approved results come back by default.
+    const results = await this.deps.results.listScoresByCompetition(competitionId, organizationId);
+    const approved = new Set<EncounterId>(results.map((result) => result.encounterId));
 
     const opponentsByTeam = new Map<TeamId, TeamId[]>();
     const byesByTeam = new Map<TeamId, number>();

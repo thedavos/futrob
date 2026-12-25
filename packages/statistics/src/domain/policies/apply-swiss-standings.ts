@@ -1,6 +1,6 @@
 import type { TeamId } from "@futrob/shared-kernel";
 import type { CompetitionStandingRow } from "../entities/competition-standing-snapshot.ts";
-import type { CompetitionSwissStandingContext } from "../ports/competition-swiss-standing-reader.port.ts";
+import type { CompetitionSwissStandingContext } from "../ports/competition-standing-context-reader.port.ts";
 
 /**
  * The Swiss table over the official rows, computed on each read (ADR-0027, section 4): byes
