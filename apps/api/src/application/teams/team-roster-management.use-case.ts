@@ -236,13 +236,19 @@ export class GetTeamRosterManagementUseCase {
     const accounts = await this.deps.accounts.listByProfiles(
       memberships.map((membership) => membership.playerProfileId),
     );
+    const accountsByProfile = new Map<string, PlayerGameAccount[]>();
+    for (const account of accounts) {
+      const owned = accountsByProfile.get(account.playerProfileId);
+      if (owned) owned.push(account);
+      else accountsByProfile.set(account.playerProfileId, [account]);
+    }
     const members = memberships.map((membership) => {
       // Without a chosen account, the player's oldest one. Never another player's account.
-      const account = accounts.find(
-        (candidate) =>
-          candidate.playerProfileId === membership.playerProfileId &&
-          (!membership.gameAccountId || candidate.id === membership.gameAccountId),
-      );
+      const account = accountsByProfile
+        .get(membership.playerProfileId)
+        ?.find(
+          (candidate) => !membership.gameAccountId || candidate.id === membership.gameAccountId,
+        );
       return {
         membership,
         presentation: {
