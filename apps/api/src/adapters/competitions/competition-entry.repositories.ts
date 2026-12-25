@@ -93,14 +93,16 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
   }
 
   async listByCompetitionTeams(refs: readonly CompetitionTeamRef[]) {
-    return [...this.rows.values()].filter((entry) =>
-      refs.some(
-        (ref) =>
-          ref.organizationId === entry.organizationId &&
-          ref.competitionId === entry.competitionId &&
-          ref.teamId === entry.teamId,
-      ),
-    );
+    const found = new Set<CompetitionEntry>();
+    for (const ref of refs) {
+      const entry = await this.findByCompetitionAndTeam(
+        ref.organizationId,
+        ref.competitionId,
+        ref.teamId,
+      );
+      if (entry) found.add(entry);
+    }
+    return [...found];
   }
 
   async listApprovedTeamIdsByCompetition(

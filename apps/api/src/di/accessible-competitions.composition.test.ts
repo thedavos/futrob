@@ -224,14 +224,17 @@ const CASES: readonly {
   },
 ];
 
+async function seedAccess(modules: Modules) {
+  await seedEntries(modules);
+  for (const { actor, given } of CASES) await seedActor(modules, actor, given);
+}
+
 function contract(name: string, createWorld: () => Promise<Modules>) {
   describe(name, () => {
     let modules: Modules;
 
     beforeAll(async () => {
       modules = await createWorld();
-      await seedEntries(modules);
-      for (const { actor, given } of CASES) await seedActor(modules, actor, given);
     });
 
     it.each(CASES)("lists what the actor can discover: $actor", async ({ actor, expected }) => {
@@ -257,6 +260,7 @@ contract("accessible competitions in memory", async () => {
     pool: undefined,
   });
   await seedCompetitions(modules, ["cmp-pending", "cmp-rejected"]);
+  await seedAccess(modules);
   return modules;
 });
 
@@ -266,21 +270,6 @@ describe.skipIf(!databaseUrl)("on Postgres", () => {
   beforeAll(async () => {
     isolated = await createIsolatedSchema(databaseUrl ?? "", "accessible_competitions");
     await migrateIsolatedSchema(isolated.pool);
-  });
-
-  afterAll(async () => {
-    await isolated?.drop();
-  });
-
-  function postgresModules() {
-    return createModules({
-      fetcher: stubFetch,
-      eaClubsBaseUrl: "https://example.test",
-      pool: isolated.pool,
-    });
-  }
-
-  contract("accessible competitions", async () => {
     const { pool } = isolated;
     await seedActors(pool, "actor-1", ...CASES.map(({ actor }) => actor));
     await pool.query(
@@ -298,8 +287,22 @@ describe.skipIf(!databaseUrl)("on Postgres", () => {
     await seedCompetitions(modules, ["cmp-pending", "cmp-rejected", UNREADABLE]);
     // Without its first rules version `findById` does not return a competition.
     await pool.query(`DELETE FROM competition_rules WHERE competition_id = $1`, [UNREADABLE]);
-    return modules;
+    await seedAccess(modules);
   });
+
+  afterAll(async () => {
+    await isolated?.drop();
+  });
+
+  function postgresModules() {
+    return createModules({
+      fetcher: stubFetch,
+      eaClubsBaseUrl: "https://example.test",
+      pool: isolated.pool,
+    });
+  }
+
+  contract("accessible competitions", async () => postgresModules());
 
   it("reads once per kind, however many competitions the actor plays", async () => {
     const { listAccessibleCompetitions } = postgresModules().authorization;
