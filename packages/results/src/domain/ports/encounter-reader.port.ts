@@ -64,6 +64,10 @@ export type EncounterSummary = Pick<
 >;
 
 export interface EncounterSummaryReaderPort {
-  /** Reads across tenants and in no given order; an Encounter that does not exist is absent. */
-  findByIds(encounterIds: readonly EncounterId[]): Promise<readonly EncounterSummary[]>;
+  /** In no given order; an Encounter missing or outside this competition is absent. */
+  findInCompetition(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterIds: readonly EncounterId[];
+  }): Promise<readonly EncounterSummary[]>;
 }

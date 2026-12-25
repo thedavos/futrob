@@ -44,7 +44,11 @@ import type {
   EventPublisherPort,
   TransactionPort,
 } from "@futrob/shared-kernel";
-import type { OfficialMatchSelectionRepository, OfficialResultRepository } from "@futrob/results";
+import type {
+  EncounterSummaryReaderPort,
+  OfficialMatchSelectionRepository,
+  OfficialResultRepository,
+} from "@futrob/results";
 import type { Pool } from "pg";
 import {
   InMemoryScheduleChangeApplicationFeed,
@@ -114,6 +118,7 @@ export function createSchedulingModule(input: {
   const encounters: EncounterScheduleRepository = encounterStore;
   const encounterWindow: EncounterWindowReaderPort = encounterStore;
   const encounterAuthorization: EncounterAuthorizationReader = encounterStore;
+  const encounterSummaries: EncounterSummaryReaderPort = encounterStore;
   const fixturePlans: FixturePlanRepository & PairedEncounterReader = input.pool
     ? new PostgresFixturePlanRepository(input.pool)
     : new InMemoryFixturePlanRepository();
@@ -179,6 +184,7 @@ export function createSchedulingModule(input: {
     encounters,
     encounterWindow,
     encounterAuthorization,
+    encounterSummaries,
     officialMatches,
     fixturePlans,
     scheduleChangeRequests,

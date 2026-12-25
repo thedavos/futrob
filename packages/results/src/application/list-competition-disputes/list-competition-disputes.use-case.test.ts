@@ -14,6 +14,7 @@ import type { OfficialMatchSelection } from "../../domain/entities/official-matc
 import {
   asEncounterStageId,
   type EncounterScheduleSnapshot,
+  type EncounterSummaryReaderPort,
 } from "../../domain/ports/encounter-reader.port.ts";
 import type { SelectionUnderDispute } from "../../domain/ports/selection-dispute-reader.port.ts";
 import { RESULT_PERMISSION } from "../../domain/policies/result-permissions.ts";
@@ -90,7 +91,7 @@ function setup(input: {
   readonly allow: (request: AuthorizationRequest) => boolean;
 }) {
   const requests: AuthorizationRequest[] = [];
-  const reads: (readonly EncounterId[])[] = [];
+  const reads: Parameters<EncounterSummaryReaderPort["findInCompetition"]>[0][] = [];
   const decide = (request: AuthorizationRequest): AuthorizationDecision => {
     requests.push(request);
     const allowed = input.allow(request);
@@ -104,9 +105,10 @@ function setup(input: {
   const useCase = new ListCompetitionDisputesUseCase({
     disputes: { listUnderDispute: async () => input.cases },
     encounters: {
-      findByIds: async (ids) => {
-        reads.push(ids);
-        return input.encounters.filter((row) => ids.includes(row.encounterId));
+      findInCompetition: async (read) => {
+        reads.push(read);
+        // Ignores the tenant, so the use case's own check is what drops a foreign Encounter.
+        return input.encounters.filter((row) => read.encounterIds.includes(row.encounterId));
       },
     },
     authorization: {
@@ -240,7 +242,13 @@ describe("ListCompetitionDisputesUseCase", () => {
       "e-denied",
       "e-last",
     ]);
-    expect(reads).toEqual([queued.map((row) => row.selection.encounterId)]);
+    expect(reads).toEqual([
+      {
+        organizationId,
+        competitionId,
+        encounterIds: queued.map((row) => row.selection.encounterId),
+      },
+    ]);
   });
 
   it("returns an empty queue to an operator of a competition without disputes", async () => {

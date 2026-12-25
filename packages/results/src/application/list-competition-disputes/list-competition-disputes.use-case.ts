@@ -102,9 +102,11 @@ export class ListCompetitionDisputesUseCase {
     entries: readonly SelectionUnderDispute[],
   ): Promise<readonly LocatedCase[]> {
     if (entries.length === 0) return [];
-    const encounters = await this.deps.encounters.findByIds(
-      entries.map((entry) => entry.selection.encounterId),
-    );
+    const encounters = await this.deps.encounters.findInCompetition({
+      organizationId: input.organizationId,
+      competitionId: input.competitionId,
+      encounterIds: entries.map((entry) => entry.selection.encounterId),
+    });
     const byId = new Map(encounters.map((encounter) => [encounter.encounterId, encounter]));
     return entries.flatMap((entry) => {
       const encounter = byId.get(entry.selection.encounterId);
