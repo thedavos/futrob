@@ -50,35 +50,42 @@ export type LayerSources = ReturnType<typeof layerSources>;
  * The reads authorization needs, memoized for one request so scopes that share an
  * organization, competition, profile or Team entry do not repeat the same query.
  *
- * With `siblingTeamIds` (see `siblingTeamsOf`), the first Team, entry or roster asked for loads
- * those of every sibling, so the reads do not grow with the number of Teams.
+ * With `siblingTeamIds` (see `siblingTeamsOf`), the first Team or entry asked for loads those of
+ * every sibling, and the actor's one roster in the competition answers for all of them, so the
+ * reads do not grow with the number of Teams. A Team outside the siblings is read alone.
  */
 export function layerSources(
   deps: AuthorizationSources,
   snapshots: ReadonlyMap<EncounterId, EncounterAuthorizationSnapshot> | null,
   siblingTeamIds: readonly TeamId[] | null,
 ) {
+  const siblings = new Set(siblingTeamIds);
   const siblingTeams = once(
     async (organizationId: OrganizationId) =>
       new Map(
-        (await deps.teams.findByIds(organizationId, siblingTeamIds ?? [])).map(
+        (await deps.teams.findByIds(organizationId, [...siblings])).map(
           (team) => [team.id, team] as const,
         ),
       ),
   );
   /** Every status: a rejected or pending entry still shapes the role. Null when not listable. */
-  const competitionEntries = once(
+  const siblingEntries = once(
     async (
       organizationId: OrganizationId,
       competitionId: Parameters<CompetitionEntryRepository["findByCompetitionAndTeam"]>[1],
     ) => {
-      const entries = await deps.entries.listByCompetition?.(organizationId, competitionId);
+      const entries = await deps.entries.listByCompetitionAndTeams?.(
+        organizationId,
+        competitionId,
+        [...siblings],
+      );
       return entries ? new Map(entries.map((entry) => [entry.teamId, entry] as const)) : null;
     },
   );
-  const rostersOfProfile = once(
-    (...args: Parameters<CompetitionRosterMembershipRepository["listByPlayerProfile"]>) =>
-      deps.rosters.listByPlayerProfile(...args),
+  /** A profile has at most one roster per competition (unique index). */
+  const rosterInCompetition = once(
+    (...args: Parameters<CompetitionRosterMembershipRepository["findByPlayerAndCompetition"]>) =>
+      deps.rosters.findByPlayerAndCompetition(...args),
   );
   return {
     superuser: once((actorId: ActorId) => deps.platformRoles.findSuperuser(actorId)),
@@ -107,7 +114,7 @@ export function layerSources(
           : ((await deps.encounters?.findById(encounterId)) ?? null),
     ),
     team: once(async (organizationId: OrganizationId, teamId: TeamId) =>
-      siblingTeamIds
+      siblings.has(teamId)
         ? ((await siblingTeams(organizationId)).get(teamId) ?? null)
         : deps.teams.findById(organizationId, teamId),
     ),
@@ -117,7 +124,9 @@ export function layerSources(
           CompetitionEntryRepository["findByCompetitionAndTeam"]
         >
       ) => {
-        const entries = siblingTeamIds && (await competitionEntries(organizationId, competitionId));
+        const entries = siblings.has(teamId)
+          ? await siblingEntries(organizationId, competitionId)
+          : null;
         return entries
           ? (entries.get(teamId) ?? null)
           : deps.entries.findByCompetitionAndTeam(organizationId, competitionId, teamId);
@@ -129,14 +138,17 @@ export function layerSources(
         ...[teamId, playerProfileId, competitionId]: Parameters<
           CompetitionRosterMembershipRepository["findByTeamPlayerCompetition"]
         >
-      ) =>
-        siblingTeamIds
-          ? ((await rostersOfProfile(playerProfileId)).find(
-              (roster) => roster.teamId === teamId && roster.competitionId === competitionId,
-            ) ?? null)
-          : deps.rosters.findByTeamPlayerCompetition(teamId, playerProfileId, competitionId),
+      ) => {
+        if (!siblings.has(teamId))
+          return deps.rosters.findByTeamPlayerCompetition(teamId, playerProfileId, competitionId);
+        const roster = await rosterInCompetition(playerProfileId, competitionId);
+        return roster?.teamId === teamId ? roster : null;
+      },
     ),
-    rostersOfProfile,
+    rostersOfProfile: once(
+      (...args: Parameters<CompetitionRosterMembershipRepository["listByPlayerProfile"]>) =>
+        deps.rosters.listByPlayerProfile(...args),
+    ),
   };
 }
 

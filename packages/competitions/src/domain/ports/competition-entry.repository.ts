@@ -17,6 +17,12 @@ export interface CompetitionEntryRepository {
     organizationId: OrganizationId,
     competitionId: CompetitionId,
   ): Promise<readonly CompetitionEntry[]>;
+  /** Entries of the given Teams alone, in every status and in no particular order. */
+  listByCompetitionAndTeams?(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ): Promise<readonly CompetitionEntry[]>;
   listByCompetitions?(
     organizationId: OrganizationId,
     competitionIds: readonly CompetitionId[],

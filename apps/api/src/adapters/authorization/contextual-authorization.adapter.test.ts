@@ -440,18 +440,20 @@ describe("ContextualAuthorizationAdapter reads", () => {
   }
 
   it.each([
-    ["listing the competition's entries", true],
+    ["listing their entries", true],
     ["without an entry listing", false],
   ])("decides sibling Teams together exactly as one by one, %s", async (_name, listable) => {
     const fixture = await createRbacMatrixFixture();
     const teams = await siblingTeamScopes(fixture);
-    if (!listable) Object.assign(fixture.entries, { listByCompetition: undefined });
+    if (!listable) Object.assign(fixture.entries, { listByCompetitionAndTeams: undefined });
     const { orgA, orgB, compA, compSibling, teamA, teamRival, encounterId } = fixture.ids;
     const batches = [
       teams,
       [fixture.scope("orgA.compA"), ...teams, ...teams],
       [...teams, fixture.scope("orgA.compA.encounter")],
       teams.map((scope) => ({ ...scope, encounterId })),
+      // The Encounter's roster Team is outside the Teams asked about: its entry is read alone.
+      [...teams.slice(2), fixture.scope("orgA.compA.encounter")],
       // No shared competition: Teams of two competitions, of two organizations, or of none.
       [...teams, { organizationId: orgA, competitionId: compSibling, teamId: teamA }],
       [...teams, { organizationId: orgB, competitionId: compA, teamId: teamA }],
@@ -506,6 +508,44 @@ describe("ContextualAuthorizationAdapter reads", () => {
     ]);
   });
 
+  it("reads one roster of a player of several competitions, whose other role stays there", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const scopes = (await siblingTeamScopes(fixture)).slice(0, 2);
+    const { orgA, compA, compSibling, teamA, teamRival } = fixture.ids;
+    const actorId = asActorId("two-competitions");
+    const { id: playerProfileId } = await fixture.profiles.saveIfAbsent({
+      id: "profile-two-competitions",
+      actorId,
+      createdAt: RBAC_MATRIX_NOW,
+    });
+    for (const [competitionId, teamId, role] of [
+      [compSibling, teamRival, "captain"],
+      [compA, teamA, "player"],
+    ] as const) {
+      await fixture.rosters.add({
+        id: `roster-${competitionId}`,
+        organizationId: orgA,
+        competitionId,
+        teamId,
+        playerProfileId,
+        gameAccountId: null,
+        role,
+        createdAt: RBAC_MATRIX_NOW,
+      });
+    }
+    const one = vi.spyOn(fixture.rosters, "findByPlayerAndCompetition");
+    const all = vi.spyOn(fixture.rosters, "listByPlayerProfile");
+    const allowed = async (permission: (typeof TEAM_PERMISSIONS)[number]) =>
+      (await fixture.authorization.decideEach({ actorId, permission, scopes })).map(
+        (decision) => decision.allowed,
+      );
+
+    expect(await allowed(TEAM_PERMISSION.rosterRead)).toEqual([true, false]);
+    expect(one.mock.calls).toEqual([[playerProfileId, compA]]);
+    expect(all).not.toHaveBeenCalled();
+    expect(await allowed(TEAM_PERMISSION.rosterManage)).toEqual([false, false]);
+  });
+
   it("reads the sources of sibling Teams once, however many there are", async () => {
     const fixture = await createRbacMatrixFixture();
     const scopes = await siblingTeamScopes(fixture);
@@ -513,9 +553,9 @@ describe("ContextualAuthorizationAdapter reads", () => {
     const reads = {
       teams: vi.spyOn(teams, "findByIds"),
       team: vi.spyOn(teams, "findById"),
-      entries: vi.spyOn(fixture.entries, "listByCompetition"),
+      entries: vi.spyOn(fixture.entries, "listByCompetitionAndTeams"),
       entry: vi.spyOn(entries, "findByCompetitionAndTeam"),
-      rosters: vi.spyOn(rosters, "listByPlayerProfile"),
+      rosters: vi.spyOn(rosters, "findByPlayerAndCompetition"),
       roster: vi.spyOn(rosters, "findByTeamPlayerCompetition"),
     };
     const countReads = async (batch: typeof scopes) => {
@@ -532,6 +572,9 @@ describe("ContextualAuthorizationAdapter reads", () => {
 
     const once = { teams: 1, team: 0, entries: 1, entry: 0, rosters: 1, roster: 0 };
     expect(await countReads(scopes.slice(0, 2))).toEqual(once);
+    expect(reads.entries.mock.calls[0]?.[2]).toEqual(
+      scopes.slice(0, 2).map((scope) => scope.teamId),
+    );
     expect(await countReads(scopes)).toEqual(once);
     // One Team alone keeps its indexed point reads.
     expect(await countReads(scopes.slice(0, 1))).toMatchObject({
