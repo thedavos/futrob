@@ -15,11 +15,13 @@ import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 import type { PairedEncounterReader } from "@/application/scheduling/paired-encounters.ts";
 import {
+  activeEncounterPlacementRowSchema,
   idRowSchema,
   planRowSchema,
   rehydratePlan,
   pairedEncounterRowSchema,
 } from "./fixture-plan-rows.ts";
+import { readActiveStageKind } from "./fixture-plan.read.ts";
 import {
   bumpFixturePlanRevision,
   insertFixtureEncounters,
@@ -27,11 +29,6 @@ import {
 } from "./fixture-plan.writes.ts";
 
 const activeTeamIdRowSchema = z.object({ team_id: z.string() });
-const activeEncounterPlacementRowSchema = z.object({
-  round_number: z.coerce.number().int(),
-  total_rounds: z.coerce.number().int(),
-  resolution_mode: z.enum(["independent_matches", "aggregate_score"]).nullable(),
-});
 
 export class PostgresFixturePlanRepository implements FixturePlanRepository, PairedEncounterReader {
   constructor(private readonly pool: Pool) {}
@@ -208,6 +205,10 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository, Pai
       totalRounds: parsed.total_rounds > 0 ? parsed.total_rounds : null,
       resolutionMode: parsed.resolution_mode,
     };
+  }
+
+  async findActiveStageKind(input: Parameters<FixturePlanRepository["findActiveStageKind"]>[0]) {
+    return readActiveStageKind(getPgExecutor(this.pool), input);
   }
 
   async containsEncounter(
