@@ -23,6 +23,11 @@ export class InMemoryPlayerProfileRepository
     });
   }
 
+  async findByActors(actorIds: readonly ActorId[]): Promise<readonly PlayerProfile[]> {
+    const wanted = new Set(actorIds);
+    return [...this.rows.values()].filter((row) => wanted.has(row.actorId));
+  }
+
   async findById(playerProfileId: string): Promise<PlayerProfile | null> {
     return this.rows.get(playerProfileId) ?? null;
   }
