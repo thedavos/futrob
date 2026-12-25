@@ -199,6 +199,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     authorization,
     eventPublisher,
     encounterReader,
+    encounterSummaries: scheduling.encounterAuthorization,
     providerMatches: new ResultSourceMatchReader(
       new RepositoryProviderMatchReader(providerMatches, teams.externalClubConnections),
       manualCaptures,

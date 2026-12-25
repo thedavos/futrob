@@ -51,3 +51,19 @@ export interface EncounterScheduleSnapshot {
 export interface EncounterReaderPort {
   getById(encounterId: EncounterId): Promise<EncounterScheduleSnapshot | null>;
 }
+
+/** Tenant, Teams and start of an Encounter, without its slots, clubs or result source. */
+export type EncounterSummary = Pick<
+  EncounterScheduleSnapshot,
+  | "encounterId"
+  | "organizationId"
+  | "competitionId"
+  | "homeTeamId"
+  | "awayTeamId"
+  | "scheduledStartAt"
+>;
+
+export interface EncounterSummaryReaderPort {
+  /** Reads across tenants and in no given order; an Encounter that does not exist is absent. */
+  findByIds(encounterIds: readonly EncounterId[]): Promise<readonly EncounterSummary[]>;
+}
