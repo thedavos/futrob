@@ -33,6 +33,8 @@ no puede usarlo.
 **Portadas subidas.** La web es dueña de los medios:
 
 1. El formulario muestra una vista previa local y no sube nada hasta enviar.
+   Al enviar, el navegador reduce la imagen (portada a 1600 px, escudo a 1200 px) y la
+   pasa a WebP; sube el original si no logra un archivo más ligero.
 2. `PUT /api/v1/organizations/:orgId/competitions/covers/:creationKey` (BFF)
    confirma `competitions.update` contra la API, detecta el tipo por la firma
    del archivo (PNG, JPEG o WebP, hasta 2 MB) y guarda en
