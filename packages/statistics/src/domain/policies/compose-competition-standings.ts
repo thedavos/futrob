@@ -11,7 +11,7 @@ import type { CompetitionStandingStructure } from "../ports/competition-standing
 import type {
   CompetitionSwissProgress,
   CompetitionSwissStandingContext,
-} from "../ports/competition-swiss-standing-reader.port.ts";
+} from "../ports/competition-standing-context-reader.port.ts";
 import { applySwissStandings } from "./apply-swiss-standings.ts";
 
 export interface CompetitionStandingsTable extends CompetitionStandingTable {

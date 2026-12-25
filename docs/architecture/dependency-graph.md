@@ -30,7 +30,7 @@ flowchart TD
   Scheduling --> Competitions
   Scheduling --> Teams
   Scheduling -.->|"EncounterOpenSelectionPort"| Results
-  Statistics -.->|"CompetitionSwissStandingReaderPort"| Scheduling
+  Statistics -.->|"CompetitionStandingContextReaderPort"| Scheduling
   Notifications["notifications"] --> SharedEvents["shared/contracts/events"]
   PublicPortal["public-portal"] --> Statistics
   PublicPortal --> Competitions

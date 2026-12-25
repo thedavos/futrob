@@ -1,4 +1,5 @@
 import type { CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
+import type { CompetitionStandingStructure } from "./competition-standing-structure-reader.port.ts";
 
 export interface CompetitionSwissProgress {
   readonly roundsTotal: number;
@@ -18,10 +19,17 @@ export interface CompetitionSwissStandingContext extends CompetitionSwissProgres
   readonly pointsPerBye: number;
 }
 
-export interface CompetitionSwissStandingReaderPort {
-  /** Null unless the competition's current fixture is Swiss. */
+/** What reading the standings needs from the current fixture, both parts from the same plan. */
+export interface CompetitionStandingContext {
+  /** Null when the competition has no active fixture. */
+  readonly structure: CompetitionStandingStructure | null;
+  /** Null unless the current fixture is Swiss. */
+  readonly swiss: CompetitionSwissStandingContext | null;
+}
+
+export interface CompetitionStandingContextReaderPort {
   find(
     organizationId: OrganizationId,
     competitionId: CompetitionId,
-  ): Promise<CompetitionSwissStandingContext | null>;
+  ): Promise<CompetitionStandingContext>;
 }

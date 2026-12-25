@@ -295,7 +295,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     competitions: competitions.repository,
     entries: competitions.entryRepository,
     standings: statistics.ports.standings,
-    swissStandings: statistics.ports.swissStandings,
+    standingContext: statistics.ports.standingContext,
     rankings: statistics.ports.rankings,
     fixturePlans: scheduling.fixturePlans,
     officialResults: results.officialResultReader,

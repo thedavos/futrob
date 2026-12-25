@@ -65,9 +65,9 @@ scheduling (retirar o cerrar una ronda suiza)
   → DeferredEncounterOpenSelectionPort (apps/api; rompe el ciclo de composición)
   → CancelOpenSelectionUseCase (results public API)
 
-statistics (clasificación suiza al leer)
-  → CompetitionSwissStandingReaderPort
-  → FixtureSwissStandingReader (apps/api)
+statistics (clasificación al leer)
+  → CompetitionStandingContextReaderPort
+  → FixtureStandingContextReader (apps/api)
   → FixturePlanRepository + resultados aprobados
 
 competition discovery (apps/api)
