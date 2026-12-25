@@ -1,0 +1,61 @@
+# Temporary: 10 full-suite runs after the purge and 5 of main at the same time. Lives only on bench/* branches.
+name: Suite baseline
+on:
+  push:
+    branches: ["bench/**"]
+permissions:
+  contents: read
+jobs:
+  suite:
+    name: ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - { run: after-1, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: main-1, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
+          - { run: after-2, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: main-2, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
+          - { run: after-3, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: main-3, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
+          - { run: after-4, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: main-4, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
+          - { run: after-5, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: main-5, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
+          - { run: after-6, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-7, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-8, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-9, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-10, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:futrob_test@localhost:5432/futrob_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: futrob_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: futrob_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run generate:routes
+      - run: npm run fetch:fonts
+      - run: npx playwright install --with-deps chromium
+      - name: Suite
+        run: npm run test:coverage
