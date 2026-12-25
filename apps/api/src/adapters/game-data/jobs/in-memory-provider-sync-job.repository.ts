@@ -77,6 +77,13 @@ export class InMemoryProviderSyncJobRepository implements ProviderSyncJobReposit
     return Promise.resolve(latest ?? null);
   }
 
+  findLatestMany(input: Parameters<ProviderSyncJobRepository["findLatestMany"]>[0]) {
+    const { organizationId, dedupeKeys } = input;
+    return Promise.all(
+      dedupeKeys.map((dedupeKey) => this.findLatest({ organizationId, dedupeKey })),
+    );
+  }
+
   recordIngestion(input: Parameters<ProviderSyncJobRepository["recordIngestion"]>[0]) {
     const running = this.runningWithLease(input.id, input.leaseToken);
     if (!running || running.ingestedMatches !== undefined) return Promise.resolve(false);
