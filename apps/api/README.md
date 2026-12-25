@@ -135,7 +135,7 @@ default to EA Clubs.
 
 ```bash
 npm run api            # api only (tsx watch), from repo root
-npm run api:start      # run once (tsx)
+npm run api:start      # run once (node --import tsx; needs a POSIX shell)
 npm run dev            # web + api + auth together
 npm run api:typecheck
 npm run api:test       # vitest smoke via Vite+ (mocks EA fetch)
@@ -309,7 +309,7 @@ empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-cl
   service. Events send when `NODE_ENV=production` and the DSN is present. Leave both
   unset locally.
 - Install command: `npm ci` from the repository root (`tsx` is in `dependencies` so `NODE_ENV=production` builds keep it available).
-- Start command: `npm run start -w @futrob/api`. Railway injects `PORT`; the app reads it.
+- Start command: `npm run start -w @futrob/api`. Railway injects `PORT`; the app reads it. The script uses `exec` so the `SIGTERM` that npm receives reaches Node; without it npm's shell dies and the drain below never runs.
 - Graceful shutdown draining: set `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=25` on the Railway `api` service (Railway defaults to `0`). On `SIGTERM`, `src/main.ts` stops timers, closes the HTTP server (up to 10s), drains tracked background tasks such as signed-out deletion emails (up to 10s), waits up to 2s for the provider-cache purge and raw archive, stops the rate-limit purge, closes Postgres pools (`pool.end()`, bounded in practice by `DB_STATEMENT_TIMEOUT_MS`), and flushes Sentry (up to 2s).
 - Health check path: `/v1/meta/health`.
 - EA egress relies on browser-like headers (`EA_CLUBS_REQUEST_HEADERS`) so Node

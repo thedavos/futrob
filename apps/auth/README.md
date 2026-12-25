@@ -96,7 +96,9 @@ Cualquier plataforma que ejecute Node 24 sobre el monorepo:
   `dependencies` para que arranque incluso si la plataforma instala con `NODE_ENV=production`).
 - Arranque: `npm run start -w @futrob/auth`. Escucha en `PORT`.
 - Healthcheck: `GET /meta/health` (200 con Postgres y tablas listas, 503 si no).
-- Apagado: maneja `SIGTERM`.
+- Apagado: maneja `SIGTERM`. El script `start` usa `exec` para que la señal que recibe npm llegue a
+  Node (requiere un shell POSIX). En Railway, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` debe ser mayor
+  que `0` (su valor por defecto) para que el cierre tenga tiempo de terminar.
 - Conexiones inactivas: `HTTP_KEEP_ALIVE_TIMEOUT_MS` y `HTTP_HEADERS_TIMEOUT_MS` son opcionales; sin
   ellas se conservan los valores de Node. Probar `65000` y `66000` en staging y medir reutilización
   de conexiones, resets y `502` entre el proxy de Railway y Node antes de usarlas en producción.
