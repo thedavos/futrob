@@ -21,6 +21,11 @@ export interface ProviderSyncJobRepository {
     readonly organizationId: string;
     readonly dedupeKey: string;
   }): Promise<ProviderSyncJob | null>;
+  /** `findLatest` of several keys in one read: an entry per key, in order, null when it has none. */
+  findLatestMany(input: {
+    readonly organizationId: string;
+    readonly dedupeKeys: readonly string[];
+  }): Promise<readonly (ProviderSyncJob | null)[]>;
   /** Must commit in the same transaction as the ingested ProviderMatches. */
   recordIngestion(input: {
     readonly id: string;

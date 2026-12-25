@@ -113,6 +113,28 @@ export class PostgresProviderSyncJobRepository implements ProviderSyncJobReposit
     return result.rows[0] ? rehydrateJob(providerSyncJobRowSchema.parse(result.rows[0])) : null;
   }
 
+  async findLatestMany(input: Parameters<ProviderSyncJobRepository["findLatestMany"]>[0]) {
+    if (input.dedupeKeys.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT latest.*
+       FROM unnest($2::text[]) AS requested(dedupe_key)
+       CROSS JOIN LATERAL (
+         SELECT * FROM provider_sync_jobs AS job
+         WHERE job.organization_id = $1 AND job.dedupe_key = requested.dedupe_key
+         ORDER BY job.created_at DESC, job.id DESC
+         LIMIT 1
+       ) AS latest`,
+      [input.organizationId, [...new Set(input.dedupeKeys)]],
+    );
+    const latestByKey = new Map(
+      result.rows.map((row) => {
+        const job = rehydrateJob(providerSyncJobRowSchema.parse(row));
+        return [job.dedupeKey, job] as const;
+      }),
+    );
+    return input.dedupeKeys.map((dedupeKey) => latestByKey.get(dedupeKey) ?? null);
+  }
+
   async recordIngestion(input: Parameters<ProviderSyncJobRepository["recordIngestion"]>[0]) {
     const result = await getPgExecutor(this.pool).query(
       `UPDATE provider_sync_jobs SET ingested_matches_json = $3::jsonb

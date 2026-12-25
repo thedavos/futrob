@@ -269,6 +269,45 @@ describe.skipIf(!databaseUrl)("provider reliability Postgres", () => {
     ).toBe(false);
   });
 
+  it("finds the latest job of several dedupe keys, in order and within the organization", async () => {
+    const jobs = new PostgresProviderSyncJobRepository(pool);
+    const at = (minute: number) => new Date(Date.UTC(2026, 7, 11, 21, minute));
+    const store = async (
+      id: string,
+      dedupeKey: string,
+      createdAt: Date,
+      organizationId: string,
+    ) => {
+      await jobs.enqueue({ ...queuedJob(), id, dedupeKey, createdAt, organizationId });
+      const leaseToken = `lease-${id}`;
+      await jobs.claimNext({ jobId: id, now: at(30), leaseToken, leaseExpiresAt: at(31) });
+      await jobs.succeed({ id, leaseToken, completedAt: at(30) });
+    };
+    await store("many-a-new", "many-a", at(2), "org-many");
+    await store("many-a-old", "many-a", at(1), "org-many");
+    await store("many-b-tie-2", "many-b", at(1), "org-many");
+    await store("many-b-tie-1", "many-b", at(1), "org-many");
+    await store("many-a-foreign", "many-a", at(3), "org-many-other");
+    await store("many-c-foreign", "many-c", at(3), "org-many-other");
+
+    const organizationId = "org-many";
+    const dedupeKeys = ["many-b", "many-c", "many-a", "many-b"];
+    const latest = await jobs.findLatestMany({ organizationId, dedupeKeys });
+
+    expect(latest.map((job) => job?.id ?? null)).toEqual([
+      "many-b-tie-2",
+      null,
+      "many-a-new",
+      "many-b-tie-2",
+    ]);
+    expect(latest).toEqual(
+      await Promise.all(
+        dedupeKeys.map((dedupeKey) => jobs.findLatest({ organizationId, dedupeKey })),
+      ),
+    );
+    expect(await jobs.findLatestMany({ organizationId, dedupeKeys: [] })).toEqual([]);
+  });
+
   it("claims one attempt and rejects a stale half-open completion", async () => {
     const jobs = new PostgresProviderSyncJobRepository(pool);
     await jobs.enqueue(queuedJob());
