@@ -30,6 +30,8 @@ import type {
   ExternalClubConnectionRepository,
   PlayerProfileRepository,
 } from "@futrob/teams";
+import { isInPgTransaction } from "@/adapters/persistence/pg-transaction.ts";
+import { currentEncounterReadMemo } from "@/context/encounter-read-memo.ts";
 
 export class SchedulingEncounterReader implements EncounterReaderPort {
   constructor(
@@ -39,7 +41,22 @@ export class SchedulingEncounterReader implements EncounterReaderPort {
     private readonly resultSources: CompetitionResultSourceReader,
   ) {}
 
-  async getById(encounterId: EncounterId): Promise<ResultsEncounterSnapshot | null> {
+  /**
+   * Shares one read per Encounter within a read-only request. A transaction always reads for
+   * itself, and a failed read leaves the memo so the next caller tries again.
+   */
+  getById(encounterId: EncounterId): Promise<ResultsEncounterSnapshot | null> {
+    const memo = isInPgTransaction() ? undefined : currentEncounterReadMemo();
+    if (!memo) return this.read(encounterId);
+    const memoized = memo.get(encounterId);
+    if (memoized) return memoized;
+    const reading = this.read(encounterId);
+    memo.set(encounterId, reading);
+    reading.catch(() => memo.delete(encounterId));
+    return reading;
+  }
+
+  private async read(encounterId: EncounterId): Promise<ResultsEncounterSnapshot | null> {
     const snapshot = await this.schedules.findById(encounterId);
     if (!snapshot) return null;
 
