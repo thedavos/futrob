@@ -1,5 +1,6 @@
 import {
   AdvanceFixtureFromOfficialResultUseCase,
+  asFixtureStageId,
   GenerateCompetitionFixtureUseCase,
   generateFixturePlan,
   ResolveFixtureTieUseCase,
@@ -132,6 +133,24 @@ suite("fixture advancement on Postgres", () => {
     ).rejects.toThrow("projection failed after the advance");
 
     expect(await reload(pool, plan)).toEqual(plan);
+  });
+
+  it("reads a stage kind only within its tenant, competition and active plan", async () => {
+    const { pool, plan } = await setup();
+    const fixtures = new PostgresFixturePlanRepository(pool);
+    const target = { organizationId, competitionId, stageId: plan.stages[0]!.id };
+
+    expect(await fixtures.findActiveStageKind(target)).toBe("knockout");
+    for (const miss of [
+      { organizationId: asOrganizationId("org-other") },
+      { competitionId: asCompetitionId("comp-other") },
+      { stageId: asFixtureStageId("missing") },
+    ]) {
+      expect(await fixtures.findActiveStageKind({ ...target, ...miss })).toBeNull();
+    }
+
+    await fixtures.markSuperseded(organizationId, competitionId, "other-plan");
+    expect(await fixtures.findActiveStageKind(target)).toBeNull();
   });
 });
 
