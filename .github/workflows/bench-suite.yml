@@ -14,21 +14,21 @@ jobs:
       max-parallel: 8
       matrix:
         include:
-          - { run: after-1, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-1, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
           - { run: main-1, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
-          - { run: after-2, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-2, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
           - { run: main-2, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
-          - { run: after-3, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-3, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
           - { run: main-3, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
-          - { run: after-4, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-4, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
           - { run: main-4, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
-          - { run: after-5, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-5, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
           - { run: main-5, ref: 4a4364bfbc355d7d8fae6ae9fe527f15f47fb70d }
-          - { run: after-6, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
-          - { run: after-7, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
-          - { run: after-8, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
-          - { run: after-9, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
-          - { run: after-10, ref: c27ed7997946394f24bbb53c5c7af82a74e97172 }
+          - { run: after-6, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
+          - { run: after-7, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
+          - { run: after-8, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
+          - { run: after-9, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
+          - { run: after-10, ref: 602836d7c8350ddd22456fa00438fd6c38d7bdde }
     env:
       TEST_DATABASE_URL: postgresql://postgres:futrob_test@localhost:5432/futrob_test
     services:
