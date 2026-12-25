@@ -374,7 +374,12 @@ try {
     if (status && response.status !== status) {
       throw new Error(`${assetPath} answered ${response.status}; expected ${status}`);
     }
-    return response.headers.get("cache-control")?.includes("immutable") ?? false;
+    const cacheControl = response.headers.get("cache-control") ?? "";
+    // A short max-age would bring the revalidations back even with `immutable`.
+    if (cacheControl.includes("immutable") && !cacheControl.includes("max-age=31536000")) {
+      throw new Error(`${assetPath} is immutable for less than a year: ${cacheControl}`);
+    }
+    return cacheControl.includes("immutable");
   };
   if (!(await isImmutable(`/assets/${stylesheet}`, 200))) {
     throw new Error("The hashed stylesheet is not immutable");
