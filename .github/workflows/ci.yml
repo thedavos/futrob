@@ -126,9 +126,12 @@ jobs:
       - name: Merge reports and enforce coverage thresholds
         env:
           FILE_SECONDS_PATH: ${{ runner.temp }}/file-seconds.json
-        run: >-
-          npm run test:coverage -- --merge-reports=blob-reports
-          --reporter=default --reporter=./tools/vitest/file-seconds-reporter.ts
+        run: |
+          npm run test:coverage -- --merge-reports=blob-reports \
+            --reporter=default --reporter=./tools/vitest/file-seconds-reporter.ts
+          echo "::group::Seconds per test file"
+          cat "$FILE_SECONDS_PATH"
+          echo "::endgroup::"
       # Copy over tools/vitest/file-seconds.json when the shards drift apart.
       - uses: actions/upload-artifact@v4
         with:

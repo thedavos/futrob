@@ -11,14 +11,14 @@ const UNRECORDED_SECONDS = 1.5;
  */
 const EXCLUSIVE_FILE_COST = 4;
 
-const recordedSeconds = new Map(Object.entries(fileSeconds));
+const recordedSeconds = new Map<string, number>(Object.entries(fileSeconds));
 
 /**
  * Splits `--shard` runs by recorded time instead of by file count.
  *
  * Every shard computes the whole split from the same committed file, so each test file lands in
  * exactly one shard whatever the recorded times say. Stale or missing times only unbalance it.
- * Refresh: download the `test-file-seconds` artifact of a CI run over `file-seconds.json`.
+ * Refresh: copy the `test-file-seconds` artifact of a green CI run over `file-seconds.json`.
  */
 export class WeightedShardSequencer extends BaseSequencer {
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
