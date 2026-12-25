@@ -1,6 +1,12 @@
 import { assessWindowCoverage, comparePlayerForm, unobservedMetrics } from "@futrob/analytics";
 import type { Hono } from "hono";
-import { asCompetitionId, asTeamId, TaggedError } from "@futrob/shared-kernel";
+import {
+  asCompetitionId,
+  asTeamId,
+  TaggedError,
+  type OrganizationId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 import {
   getMyGameProfileResponseSchema,
   getMyMatchesResponseSchema,
@@ -267,7 +273,13 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
     const memberships = await teams.listRostersForPlayer.execute({
       playerProfileId: details.profile.id,
     });
-    const [active, competitionNames] = await Promise.all([
+    const teamIdsByOrg = new Map<OrganizationId, TeamId[]>();
+    for (const membership of memberships) {
+      const list = teamIdsByOrg.get(membership.organizationId);
+      if (list) list.push(membership.teamId);
+      else teamIdsByOrg.set(membership.organizationId, [membership.teamId]);
+    }
+    const [active, competitionNames, teamLists] = await Promise.all([
       teams.getActiveTeam.execute({ actorId }),
       competitions.repository.findNamesByIds(
         memberships.map((membership) => ({
@@ -275,13 +287,18 @@ export function registerPlayerRoutes(app: Hono, deps: AppDeps): void {
           competitionId: membership.competitionId,
         })),
       ),
+      Promise.all(
+        [...teamIdsByOrg].map(([organizationId, teamIds]) =>
+          teams.repositories.teams.findByIds(organizationId, teamIds),
+        ),
+      ),
     ]);
+    const teamByKey = new Map(
+      teamLists.flat().map((team) => [`${team.organizationId}:${team.id}`, team]),
+    );
     const teamsList = [];
     for (const membership of memberships) {
-      const team = await teams.getTeam.execute({
-        organizationId: membership.organizationId,
-        teamId: membership.teamId,
-      });
+      const team = teamByKey.get(`${membership.organizationId}:${membership.teamId}`);
       if (!team) continue;
       teamsList.push(
         playerTeamMembershipDto({
