@@ -2,10 +2,18 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { z } from "zod";
 
 const appsDir = resolve(import.meta.dirname, "../..");
+// Both servers read `.env` from their own folder; a developer's file must not change this boot.
+const hideDotEnv = `--import=data:text/javascript,${encodeURIComponent(`
+  import fs from "node:fs";
+  import { syncBuiltinESMExports } from "node:module";
+  const { existsSync } = fs;
+  fs.existsSync = (path) => !String(path).endsWith(".env") && existsSync(path);
+  syncBuiltinESMExports();
+`)}`;
 
 async function freePort(): Promise<string> {
   const probe = createServer().listen(0);
@@ -18,7 +26,8 @@ async function freePort(): Promise<string> {
 
 // The host sends SIGTERM to npm, not to Node. npm forwards it to its shell, so the
 // server only hears it when the `start` script replaces that shell with `exec`.
-describe("npm run start on SIGTERM", () => {
+// Windows has no such signal to forward.
+describe.skipIf(process.platform === "win32")("npm run start on SIGTERM", () => {
   it.each([
     { app: "api", listening: "server.listening", stopping: "server.stopping" },
     { app: "auth", listening: "auth.server.listening", stopping: "auth.server.stopping" },
@@ -30,6 +39,7 @@ describe("npm run start on SIGTERM", () => {
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
+        NODE_OPTIONS: hideDotEnv,
         NODE_ENV: "development",
         PORT: await freePort(),
         // Nothing listens here; auth needs a URL to boot and both connect lazily.
@@ -39,6 +49,13 @@ describe("npm run start on SIGTERM", () => {
         BETTER_AUTH_TRUSTED_ORIGINS: "http://localhost:3000",
       },
       stdio: ["ignore", "pipe", "pipe"],
+    });
+    onTestFinished(() => {
+      try {
+        process.kill(-npm.pid!, "SIGKILL");
+      } catch {
+        // The whole group already exited.
+      }
     });
     let output = "";
     const exited = once(npm, "exit");
@@ -51,24 +68,16 @@ describe("npm run start on SIGTERM", () => {
       npm.stdout.on("data", append);
       npm.stderr.on("data", append);
     });
-    try {
-      await Promise.race([
-        ready,
-        exited.then(() => {
-          throw new Error(`${app} exited before listening: ${output}`);
-        }),
-      ]);
-      npm.kill("SIGTERM");
-      const [code] = await exited;
-      expect(code, output).toBe(0);
-      await closed;
-      expect(output).toContain(stopping);
-    } finally {
-      try {
-        process.kill(-npm.pid!, "SIGKILL");
-      } catch {
-        // The whole group already exited.
-      }
-    }
+    await Promise.race([
+      ready,
+      exited.then(() => {
+        throw new Error(`${app} exited before listening: ${output}`);
+      }),
+    ]);
+    npm.kill("SIGTERM");
+    const [code] = await exited;
+    expect(code, output).toBe(0);
+    await closed;
+    expect(output).toContain(stopping);
   });
 });
