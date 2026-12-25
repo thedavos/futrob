@@ -90,12 +90,12 @@ jobs:
           --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
           --coverage.reporter=json-summary
           --reporter=default --reporter=github-actions --reporter=blob
-          --outputFile.blob=blob-reports/shard-${{ matrix.shard }}.json
+          --outputFile.blob=blob-reports/shard-${{ matrix.shard }}-of-${{ strategy.job-total }}.json
       - uses: actions/upload-artifact@v4
         with:
           name: test-blob-${{ matrix.shard }}
           path: blob-reports/
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
 
   # Required check. `always()` matters: a skipped job counts as passed for a required check, so this
@@ -123,6 +123,18 @@ jobs:
           pattern: test-blob-*
           path: blob-reports
           merge-multiple: true
+      # Re-running only failed jobs keeps the passed shards, but their reports may have expired.
+      - name: Require one report per shard
+        run: |
+          shopt -s nullglob
+          reports=(blob-reports/shard-*-of-*.json)
+          total="${reports[0]##*-of-}"
+          total="${total%.json}"
+          echo "Reports: ${#reports[@]} of ${total:-unknown}"
+          if [ "${#reports[@]}" -eq 0 ] || [ "${#reports[@]}" -ne "$total" ]; then
+            echo "::error::A shard report is missing. Re-run all jobs, not only the failed ones."
+            exit 1
+          fi
       - name: Merge reports and enforce coverage thresholds
         env:
           FILE_SECONDS_PATH: ${{ runner.temp }}/file-seconds.json
