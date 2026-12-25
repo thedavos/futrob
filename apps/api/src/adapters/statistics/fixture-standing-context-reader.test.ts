@@ -1,4 +1,4 @@
-import type { OfficialResult } from "@futrob/results";
+import type { OfficialResultScoreSummary } from "@futrob/results";
 import {
   generateFixturePlan,
   swissRounds,
@@ -8,7 +8,7 @@ import {
 } from "@futrob/scheduling";
 import { asCompetitionId, asOrganizationId, asTeamId, type TeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import { FixtureSwissStandingReader } from "./fixture-swiss-standing-reader.ts";
+import { FixtureStandingContextReader } from "./fixture-standing-context-reader.ts";
 
 const organizationId = asOrganizationId("org");
 const competitionId = asCompetitionId("comp");
@@ -46,23 +46,58 @@ const source: CompetitionFixtureSourceSnapshot = {
   approvedParticipants: [a, b, c],
 };
 
-function result(encounterId: string, status: OfficialResult["status"]) {
-  return { encounterId, status, revision: 1 } as OfficialResult;
+function result(encounterId: string, status: OfficialResultScoreSummary["status"]) {
+  return { encounterId, status, revision: 1 } as OfficialResultScoreSummary;
 }
 
-function reader(current: FixturePlan, results: readonly OfficialResult[]) {
-  return new FixtureSwissStandingReader({
+function reader(current: FixturePlan, results: readonly OfficialResultScoreSummary[]) {
+  const contexts = new FixtureStandingContextReader({
     fixturePlans: { listActive: async () => [current] },
-    results: { listByCompetition: async () => [...results] },
+    results: {
+      listScoresByCompetition: async (_competitionId, _organizationId, options) =>
+        results.filter((item) => options?.includeVoided || item.status === "approved"),
+    },
     source: { load: async () => source },
   });
+  return {
+    find: async (...scope: Parameters<typeof contexts.find>) =>
+      (await contexts.find(...scope)).swiss,
+  };
 }
 
-describe("FixtureSwissStandingReader", () => {
+describe("FixtureStandingContextReader", () => {
   it("is null for any other format", async () => {
     await expect(
       reader(plan("league"), []).find(organizationId, competitionId),
     ).resolves.toBeNull();
+  });
+
+  it("takes both parts from one read of the latest generation", async () => {
+    const swiss = { ...plan("swiss"), generationVersion: 2 };
+    let reads = 0;
+    const contexts = (plans: FixturePlan[]) =>
+      new FixtureStandingContextReader({
+        fixturePlans: {
+          listActive: async () => {
+            reads += 1;
+            return plans;
+          },
+        },
+        results: { listScoresByCompetition: async () => [] },
+        source: { load: async () => source },
+      });
+
+    await expect(
+      contexts([swiss, plan("league")]).find(organizationId, competitionId),
+    ).resolves.toMatchObject({
+      structure: { tables: [{ stageKind: "swiss" }] },
+      swiss: { roundsTotal: 2 },
+    });
+    expect(reads).toBe(1);
+    await expect(contexts([]).find(organizationId, competitionId)).resolves.toEqual({
+      structure: null,
+      swiss: null,
+    });
   });
 
   it("reads rivals only from approved encounters, byes and the bye credit", async () => {

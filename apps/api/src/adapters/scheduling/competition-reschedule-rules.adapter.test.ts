@@ -254,6 +254,27 @@ describe("CompetitionRescheduleRulesAdapter", () => {
     });
   });
 
+  it("fails closed for a stage that is unknown or belongs to a superseded plan", async () => {
+    const mixed = draft({
+      mixed: {
+        regular: { allowRescheduling: true, maxReschedulesPerTeam: 1 },
+        knockout: { allowRescheduling: true, maxReschedulesPerTeam: 4 },
+      },
+    });
+    const active = await adapterWith({ draft: mixed, plan: mixedFixturePlan() });
+    const superseded = await adapterWith({
+      draft: mixed,
+      plan: { ...mixedFixturePlan(), status: "superseded" },
+    });
+
+    await expect(
+      active.getRules({ organizationId, competitionId, stageId: asFixtureStageId("missing") }),
+    ).resolves.toEqual(closedRules);
+    await expect(
+      superseded.getRules({ organizationId, competitionId, stageId: knockoutStageId }),
+    ).resolves.toEqual(closedRules);
+  });
+
   it("fails closed when the competition is missing or has no stage rules", async () => {
     const adapter = await adapterWith();
 

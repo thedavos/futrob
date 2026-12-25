@@ -5,6 +5,7 @@ import {
   type ActiveEncounterPlacement,
   type FixturePlan,
   type FixturePlanRepository,
+  type FixtureStage,
 } from "@futrob/scheduling";
 import type { CompetitionId, EncounterId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import {
@@ -101,6 +102,14 @@ export class InMemoryFixturePlanRepository implements FixturePlanRepository, Pai
       }
     }
     return null;
+  }
+
+  async findActiveStageKind(
+    input: Parameters<FixturePlanRepository["findActiveStageKind"]>[0],
+  ): Promise<FixtureStage["kind"] | null> {
+    const plans = await this.listActive(input.organizationId, input.competitionId);
+    const stages = plans.flatMap((plan) => plan.stages);
+    return stages.find((stage) => stage.id === input.stageId)?.kind ?? null;
   }
 
   async containsEncounter(

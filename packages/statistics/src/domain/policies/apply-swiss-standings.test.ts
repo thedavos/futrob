@@ -1,7 +1,7 @@
 import { asTeamId, type TeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import type { CompetitionStandingRow } from "../entities/competition-standing-snapshot.ts";
-import type { CompetitionSwissStandingContext } from "../ports/competition-swiss-standing-reader.port.ts";
+import type { CompetitionSwissStandingContext } from "../ports/competition-standing-context-reader.port.ts";
 import { applySwissStandings } from "./apply-swiss-standings.ts";
 
 const [a, b, c, d] = ["a", "b", "c", "d"].map(asTeamId) as [TeamId, TeamId, TeamId, TeamId];

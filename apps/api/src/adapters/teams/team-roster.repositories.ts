@@ -1,4 +1,10 @@
-import type { ActorId, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
+import {
+  asTeamId,
+  type ActorId,
+  type CompetitionId,
+  type OrganizationId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 import type {
   ActiveTeamPreference,
   ActiveTeamPreferenceRepository,
@@ -21,6 +27,24 @@ export class InMemoryCompetitionRosterMembershipRepository
     competitionIds: readonly CompetitionId[],
   ): Promise<readonly CompetitionRosterMembership[]> {
     return [...this.rows.values()].filter((row) => competitionIds.includes(row.competitionId));
+  }
+
+  async countByTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ): Promise<ReadonlyMap<TeamId, number>> {
+    const counts = new Map<TeamId, number>();
+    for (const row of this.rows.values()) {
+      if (
+        row.organizationId === organizationId &&
+        row.competitionId === competitionId &&
+        teamIds.includes(row.teamId)
+      ) {
+        counts.set(row.teamId, (counts.get(row.teamId) ?? 0) + 1);
+      }
+    }
+    return counts;
   }
 
   async findById(id: string): Promise<CompetitionRosterMembership | null> {
@@ -149,6 +173,22 @@ export class PostgresCompetitionRosterMembershipRepository
       [[...new Set(competitionIds)]],
     );
     return result.rows.map(rehydrateRoster);
+  }
+
+  async countByTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ): Promise<ReadonlyMap<TeamId, number>> {
+    if (teamIds.length === 0) return new Map();
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT team_id, COUNT(*)::int AS member_count
+       FROM competition_roster_memberships
+       WHERE organization_id = $1 AND competition_id = $2 AND team_id = ANY($3::text[])
+       GROUP BY team_id`,
+      [organizationId, competitionId, teamIds],
+    );
+    return new Map(result.rows.map((row) => [asTeamId(row.team_id), Number(row.member_count)]));
   }
 
   async findById(id: string): Promise<CompetitionRosterMembership | null> {

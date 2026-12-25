@@ -125,6 +125,7 @@ function createUseCase(input: {
         listActive: async () => [stored],
         listActiveTeamIds: async () => [],
         findActiveEncounterPlacement: async () => null,
+        findActiveStageKind: async () => null,
         save: async (plan) => ({ plan, created: true }),
         updateEncounter: async ({ revision, encounter }) => {
           if (revision !== stored.revision) return null;
@@ -632,6 +633,7 @@ describe("EditFixtureEncounterUseCase", () => {
         listActive: async () => [plan],
         listActiveTeamIds: async () => [],
         findActiveEncounterPlacement: async () => null,
+        findActiveStageKind: async () => null,
         save: async () => ({ plan, created: false }),
         updateEncounter: async () => plan,
         replaceRoundEncounters: async () => plan,

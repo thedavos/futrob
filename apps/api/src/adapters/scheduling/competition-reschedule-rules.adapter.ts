@@ -4,7 +4,6 @@ import {
   type CompetitionRescheduleRules,
   type CompetitionRescheduleRulesPort,
   type FixturePlanRepository,
-  type FixtureStage,
   type FixtureStageId,
 } from "@futrob/scheduling";
 import type { CompetitionId, OrganizationId } from "@futrob/shared-kernel";
@@ -16,7 +15,7 @@ export class CompetitionRescheduleRulesAdapter implements CompetitionRescheduleR
   constructor(
     private readonly deps: {
       readonly competitions: Pick<CompetitionRepository, "findById">;
-      readonly fixtures: Pick<FixturePlanRepository, "listActive">;
+      readonly fixtures: Pick<FixturePlanRepository, "findActiveStageKind">;
       readonly requests: {
         countAppliedByTeam(input: CountAppliedReschedulesInput): Promise<number>;
       };
@@ -32,7 +31,7 @@ export class CompetitionRescheduleRulesAdapter implements CompetitionRescheduleR
     const stage = selectRescheduleStageRules({
       regularStage: draft?.rules.regularStage ?? null,
       knockoutStage: draft?.rules.knockoutStage ?? null,
-      stageKind: await this.stageKind(input.organizationId, input.competitionId, input.stageId),
+      stageKind: await this.deps.fixtures.findActiveStageKind(input),
     });
     if (!stage) {
       return {
@@ -59,18 +58,5 @@ export class CompetitionRescheduleRulesAdapter implements CompetitionRescheduleR
 
   countAppliedReschedules(input: CountAppliedReschedulesInput): Promise<number> {
     return this.deps.requests.countAppliedByTeam(input);
-  }
-
-  private async stageKind(
-    organizationId: OrganizationId,
-    competitionId: CompetitionId,
-    stageId: FixtureStageId,
-  ): Promise<FixtureStage["kind"] | null> {
-    const plans = await this.deps.fixtures.listActive(organizationId, competitionId);
-    for (const plan of plans) {
-      const stage = plan.stages.find((entry) => entry.id === stageId);
-      if (stage) return stage.kind;
-    }
-    return null;
   }
 }

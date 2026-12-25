@@ -7,8 +7,7 @@ import type {
 } from "@futrob/shared-kernel";
 import { StatisticsAuthorizationForbidden } from "../../domain/errors/statistics.errors.ts";
 import type { CompetitionStandingSnapshotRepository } from "../../domain/ports/competition-standing-snapshot.repository.ts";
-import type { CompetitionStandingStructureReaderPort } from "../../domain/ports/competition-standing-structure-reader.port.ts";
-import type { CompetitionSwissStandingReaderPort } from "../../domain/ports/competition-swiss-standing-reader.port.ts";
+import type { CompetitionStandingContextReaderPort } from "../../domain/ports/competition-standing-context-reader.port.ts";
 import {
   composeCompetitionStandings,
   type CompetitionStandings,
@@ -25,8 +24,7 @@ export interface GetCompetitionStandingsInput {
 
 export interface GetCompetitionStandingsDependencies {
   readonly standings: CompetitionStandingSnapshotRepository;
-  readonly structure: CompetitionStandingStructureReaderPort;
-  readonly swissStandings: CompetitionSwissStandingReaderPort;
+  readonly standingContext: CompetitionStandingContextReaderPort;
   readonly authorization: AuthorizationPort;
   readonly clock: ClockPort;
 }
@@ -49,10 +47,9 @@ export class GetCompetitionStandingsUseCase {
         message: "The actor cannot read competition statistics",
       });
     }
-    const [snapshot, structure, swiss] = await Promise.all([
+    const [snapshot, { structure, swiss }] = await Promise.all([
       this.deps.standings.findByCompetition(input.competitionId, input.organizationId),
-      this.deps.structure.find(input.organizationId, input.competitionId),
-      this.deps.swissStandings.find(input.organizationId, input.competitionId),
+      this.deps.standingContext.find(input.organizationId, input.competitionId),
     ]);
     return composeCompetitionStandings({
       competitionId: input.competitionId,
