@@ -66,6 +66,8 @@ export class EaCandidatesActivity implements CandidateNotices {
     if (!actorId) return;
     const encounter = await this.deps.encounterReader.getById(input.encounterId);
     if (!encounter || encounter.organizationId !== input.organizationId) return;
+    // A manual capture is announced when a Team proposes it, not as EA evidence.
+    if (!encounter.acceptsProviderMatches) return;
     const subject = await encounterSubject(this.deps.readers, encounter);
     await this.deps.transaction.runInTransaction(async () => {
       const fresh = await this.deps.announcements.markAnnounced({

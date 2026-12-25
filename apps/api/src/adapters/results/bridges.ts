@@ -1,7 +1,14 @@
-import type { ExternalReference, ProviderMatch, ProviderMatchRepository } from "@futrob/game-data";
+import {
+  manualCaptureToProviderMatch,
+  type ExternalReference,
+  type ManualMatchCaptureRepository,
+  type ProviderMatch,
+  type ProviderMatchRepository,
+} from "@futrob/game-data";
 import type {
   CandidateMatchReadResult,
   CandidateMatchQuery,
+  CandidateMatchScope,
   EncounterReaderPort,
   EncounterScheduleSnapshot as ResultsEncounterSnapshot,
   ProviderMatchReaderPort,
@@ -17,7 +24,7 @@ import {
   type EncounterScheduleRepository,
   type OfficialMatchRepository,
 } from "@futrob/scheduling";
-import type { EncounterId } from "@futrob/shared-kernel";
+import { compareTime, type EncounterId } from "@futrob/shared-kernel";
 import type {
   CompetitionRosterMembershipRepository,
   ExternalClubConnectionRepository,
@@ -100,6 +107,47 @@ export class RepositoryProviderMatchReader implements ProviderMatchReaderPort {
       to: input.window.to,
     });
     return { status: "ready", matches };
+  }
+}
+
+/**
+ * Reads each candidate from where its competition takes results: manual captures of the
+ * Encounter, or synced provider matches between its clubs (ADR-0035).
+ */
+export class ResultSourceMatchReader implements ProviderMatchReaderPort {
+  constructor(
+    private readonly synced: ProviderMatchReaderPort,
+    private readonly captures: ManualMatchCaptureRepository,
+  ) {}
+
+  async getByExternalRef(
+    ref: ExternalReference,
+    scope: CandidateMatchScope,
+  ): Promise<ProviderMatch | null> {
+    if (ref.providerKey !== "manual") return this.synced.getByExternalRef(ref, scope);
+    const capture = await this.captures.findById(
+      scope.organizationId,
+      scope.encounterId,
+      ref.externalId,
+    );
+    return capture && manualCaptureToProviderMatch(capture);
+  }
+
+  async listCandidatesForEncounter(input: CandidateMatchQuery): Promise<CandidateMatchReadResult> {
+    if (input.acceptsProviderMatches) return this.synced.listCandidatesForEncounter(input);
+    const captures = await this.captures.listByEncounter(input.organizationId, input.encounterId);
+    return {
+      status: "ready",
+      matches: captures
+        .filter(
+          ({ home, away, occurredAt }) =>
+            home.teamId === input.homeTeamId &&
+            away.teamId === input.awayTeamId &&
+            compareTime(occurredAt, input.window.from) >= 0 &&
+            compareTime(occurredAt, input.window.to) <= 0,
+        )
+        .map(manualCaptureToProviderMatch),
+    };
   }
 }
 

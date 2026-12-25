@@ -52,6 +52,7 @@ import { registerPlayerRoutes } from "@/http/routes/players.ts";
 import { registerTeamRoutes } from "@/http/routes/teams.ts";
 import { registerAuthorizationRoutes } from "@/http/routes/authorization.ts";
 import { registerEncounterRoutes } from "@/http/routes/encounters.ts";
+import { registerManualCandidateRoutes } from "@/http/routes/manual-candidates.ts";
 import { registerMatchCenterRoutes } from "@/http/routes/match-center.ts";
 import { registerMeBootstrapRoutes } from "@/http/routes/me-bootstrap.ts";
 import { registerOfficialSelectionRoutes } from "@/http/routes/official-selection.ts";
@@ -225,6 +226,7 @@ export function createApp(deps: AppDeps): Hono {
   registerTeamRoutes(v1, deps);
   registerAuthorizationRoutes(v1, deps);
   registerEncounterRoutes(v1, deps);
+  registerManualCandidateRoutes(v1, deps);
   registerMatchCenterRoutes(v1, deps);
   registerScheduleChangeRequestRoutes(v1, deps);
   registerOfficialSelectionRoutes(v1, deps);

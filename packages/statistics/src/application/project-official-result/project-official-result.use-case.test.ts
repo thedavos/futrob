@@ -626,6 +626,41 @@ describe("ProjectOfficialResultUseCase", () => {
     ]);
   });
 
+  it("attributes a manual line to the profile it names, without a game account", async () => {
+    const base = officialResult({
+      homeExternalClubId: "home-team",
+      awayExternalClubId: "away-team",
+      players: [
+        player({ externalPlayerId: "profile-1", externalClubId: "home-team", minutesPlayed: null }),
+      ],
+    });
+    const result: OfficialResult = {
+      ...base,
+      slots: [
+        {
+          ...base.slots[0],
+          providerMatchRef: { providerKey: "manual", externalId: "capture-1" },
+          homeTeamId: asTeamId("home-team"),
+          awayTeamId: asTeamId("away-team"),
+        },
+      ],
+    };
+    const harness = makeHarness({ results: [result], resolutions: {} });
+
+    expect((await harness.project.execute({ officialResultId: result.id })).isOk()).toBe(true);
+
+    expect(harness.identityInputs).toEqual([]);
+    expect(await harness.contributions.listByOfficialResult(result.id)).toMatchObject([
+      {
+        source: "manual",
+        correlationStatus: "matched",
+        playerProfileId: "profile-1",
+        gameAccountId: null,
+        teamId: "home-team",
+      },
+    ]);
+  });
+
   it("keeps matched, unmatched, and ambiguous correlations while preserving zero and null", async () => {
     const result = officialResult({
       players: [

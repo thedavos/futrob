@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { asEncounterId, asTeamId, type Result } from "@futrob/shared-kernel";
 import { RESULT_PERMISSION } from "../domain/policies/result-permissions.ts";
 import {
@@ -63,6 +63,46 @@ async function toReview(h: SelectionHarness) {
   );
   return { ...disputed, review };
 }
+
+describe("manual captures keep their official slot (ADR-0035)", () => {
+  /** A proposal stored before the rule existed: its match turns out to belong to slot 2. */
+  function captureBelongsToSlotTwo(h: SelectionHarness) {
+    const read = h.providerMatches.getByExternalRef.bind(h.providerMatches);
+    vi.spyOn(h.providerMatches, "getByExternalRef").mockImplementation(async (reference) => {
+      const match = await read(reference);
+      return match && { ...match, officialSlot: 2 };
+    });
+  }
+
+  it("does not confirm a stored proposal that moved a capture to another slot", async () => {
+    const h = await setup();
+    const first = unwrap(await h.propose(["m-1"]));
+    captureBelongsToSlotTwo(h);
+
+    const confirmed = await h.useCases.confirm.execute(rivalInput(h, 1, first.proposal!.id));
+
+    expect(codeOf(confirmed)).toBe("results.captured_slot_mismatch");
+    expect(await h.results.findLatestByEncounter(ENCOUNTER)).toBeNull();
+  });
+
+  it("does not let an operator approve that proposal either", async () => {
+    const h = await setup();
+    const { first, review } = await toReview(h);
+    captureBelongsToSlotTwo(h);
+
+    const resolved = await h.useCases.resolve.execute({
+      ...h.base(),
+      actorId: ACTORS.operator,
+      expectedVersion: review.selection.version,
+      commandKey: h.nextKey(),
+      decision: { type: "approve_proposal", proposalId: first.proposal!.id },
+      reason: "Checked",
+    });
+
+    expect(codeOf(resolved)).toBe("results.captured_slot_mismatch");
+    expect(await h.results.findLatestByEncounter(ENCOUNTER)).toBeNull();
+  });
+});
 
 describe("propose (CA-01)", () => {
   it("records the proposing team's consent without officializing anything", async () => {

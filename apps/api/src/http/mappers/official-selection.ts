@@ -53,6 +53,7 @@ export const TEAM_OFFICIAL_SELECTION_ERROR_STATUS = {
   "results.self_confirmation_forbidden": 403,
   "results.invalid_selection": 400,
   "results.duplicate_provider_match": 400,
+  "results.captured_slot_mismatch": 400,
   "results.reason_required": 400,
   "results.candidate_not_associated": 409,
   "results.provider_match_snapshot_missing": 409,

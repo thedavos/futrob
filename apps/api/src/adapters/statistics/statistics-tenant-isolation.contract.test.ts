@@ -200,6 +200,7 @@ const playerContributionA: PlayerMatchContribution = {
   gameAccountId: GAME_ACCOUNT_A,
   teamId: TEAM_A,
   correlationStatus: "matched",
+  source: "provider",
   externalPlayerId: "ext-player-a",
   displayName: "Player A",
   externalClubId: "club-a",

@@ -5,6 +5,27 @@ import type { TeamMatchContribution } from "../entities/team-match-contribution.
 import { buildCompetitionRankings } from "./build-competition-rankings.ts";
 
 describe("buildCompetitionRankings", () => {
+  it("ranks a manual scorer by appearances, because nobody records minutes by hand", () => {
+    const scorersOf = (source: "manual" | "provider") =>
+      buildCompetitionRankings({
+        competitionId: asCompetitionId("competition-1"),
+        organizationId: asOrganizationId("organization-1"),
+        playerContributions: [
+          {
+            ...player({ id: "m1", playerProfileId: "scorer", goals: 2, minutesPlayed: 0 }),
+            minutesPlayed: null,
+            source,
+          },
+        ],
+        teamContributions: [],
+        updatedAt: new Date("2026-08-10T20:00:00.000Z"),
+      }).find((snapshot) => snapshot.kind === "scorer")?.rows;
+
+    expect(scorersOf("manual")).toMatchObject([{ playerProfileId: "scorer", minutes: 0 }]);
+    // An EA line without minutes keeps its earlier rule.
+    expect(scorersOf("provider")).toEqual([]);
+  });
+
   it("builds closed ranking kinds with eligibility encoded on each snapshot", () => {
     const snapshots = buildCompetitionRankings({
       competitionId: asCompetitionId("competition-1"),
