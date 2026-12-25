@@ -7,9 +7,9 @@ const UNRECORDED_SECONDS = 1.5;
 
 /**
  * Projects with a later `sequence.groupOrder` run after every other file, alone on the machine.
- * One second of theirs costs a second of every core of the runner (4 on `ubuntu-latest`).
+ * A shard gets through about 3 s of recorded file time per second on the 4-core `ubuntu-latest`.
  */
-const EXCLUSIVE_FILE_COST = 4;
+const EXCLUSIVE_FILE_COST = 3;
 
 const recordedSeconds = new Map<string, number>(Object.entries(fileSeconds));
 
