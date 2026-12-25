@@ -7,6 +7,8 @@ import {
   type ActivityEntryRepository,
   type ActivityQuery,
   type CloseActivityCommand,
+  type RecordedActivityReader,
+  type RecordedSourcesQuery,
 } from "@futrob/notifications";
 import { Panic, asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
@@ -61,6 +63,8 @@ const activityRowSchema = z.object({
   source_id: pgTextSchema,
 });
 
+const sourceIdRowSchema = z.object({ source_id: pgTextSchema });
+
 type ActivityRow = z.infer<typeof activityRowSchema>;
 type QueryValue = string | number | boolean | Date | readonly string[];
 
@@ -93,7 +97,9 @@ function activityKey(entry: ActivityEntry): string {
   return JSON.stringify([entry.sourceName, entry.sourceId, entry.audience, entry.audienceId]);
 }
 
-export class PostgresActivityEntryRepository implements ActivityEntryRepository {
+export class PostgresActivityEntryRepository
+  implements ActivityEntryRepository, RecordedActivityReader
+{
   constructor(private readonly pool: Pool) {}
 
   async insertIfAbsent(entries: readonly ActivityEntry[]): Promise<readonly ActivityEntry[]> {
@@ -171,6 +177,24 @@ export class PostgresActivityEntryRepository implements ActivityEntryRepository 
         throw new Panic(`Activity entry ${entry.sourceId} was neither inserted nor found`);
       return found;
     });
+  }
+
+  async findRecordedSourceIds(query: RecordedSourcesQuery): Promise<ReadonlySet<string>> {
+    // The unique key allows one row per source and audience, so the count is of audiences.
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT source_id FROM activity_entries
+       WHERE source_name = $1 AND source_id = ANY($2::text[])
+         AND (audience, audience_id) IN (SELECT * FROM UNNEST($3::text[], $4::text[]))
+       GROUP BY source_id
+       HAVING COUNT(*) = cardinality($3::text[])`,
+      [
+        query.sourceName,
+        query.sourceIds,
+        query.audiences.map((ref) => ref.audience),
+        query.audiences.map((ref) => ref.audienceId),
+      ],
+    );
+    return new Set(result.rows.map((row) => sourceIdRowSchema.parse(row).source_id));
   }
 
   async close(command: CloseActivityCommand): Promise<number> {

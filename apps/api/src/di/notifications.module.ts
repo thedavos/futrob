@@ -15,6 +15,7 @@ import {
   type EmailOutboxRepository,
   type EmailSenderPort,
   type EmailSuppressionRepository,
+  type RecordedActivityReader,
 } from "@futrob/notifications";
 import type { MembershipRepository } from "@futrob/organizations";
 import type { EncounterReaderPort } from "@futrob/results";
@@ -75,7 +76,7 @@ import type { SchedulingModule } from "./scheduling.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
 
 export interface NotificationsModule {
-  readonly activities: ActivityEntryRepository;
+  readonly activities: ActivityEntryRepository & RecordedActivityReader;
   readonly recordActivity: RecordActivityUseCase;
   readonly closeActivity: CloseActivityUseCase;
   readonly listActivities: ListActivitiesUseCase;

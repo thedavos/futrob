@@ -4,6 +4,8 @@ import {
   type ActivityEntryRepository,
   type ActivityQuery,
   type CloseActivityCommand,
+  type RecordedActivityReader,
+  type RecordedSourcesQuery,
 } from "@futrob/notifications";
 
 function sameKey(left: ActivityEntry, right: ActivityEntry): boolean {
@@ -24,7 +26,9 @@ function compareFeed(left: ActivityEntry, right: ActivityEntry): number {
 }
 
 /** Process-local store with the same contract as the Postgres adapter. */
-export class InMemoryActivityEntryRepository implements ActivityEntryRepository {
+export class InMemoryActivityEntryRepository
+  implements ActivityEntryRepository, RecordedActivityReader
+{
   private readonly rows: ActivityEntry[] = [];
 
   async insertIfAbsent(entries: readonly ActivityEntry[]): Promise<readonly ActivityEntry[]> {
@@ -34,6 +38,22 @@ export class InMemoryActivityEntryRepository implements ActivityEntryRepository 
       this.rows.push(entry);
       return entry;
     });
+  }
+
+  async findRecordedSourceIds(query: RecordedSourcesQuery): Promise<ReadonlySet<string>> {
+    return new Set(
+      query.sourceIds.filter((sourceId) =>
+        query.audiences.every((ref) =>
+          this.rows.some(
+            (row) =>
+              row.sourceName === query.sourceName &&
+              row.sourceId === sourceId &&
+              row.audience === ref.audience &&
+              row.audienceId === ref.audienceId,
+          ),
+        ),
+      ),
+    );
   }
 
   async close(command: CloseActivityCommand): Promise<number> {
