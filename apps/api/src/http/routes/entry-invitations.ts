@@ -10,7 +10,6 @@ import {
 } from "@futrob/api-contracts";
 import {
   COMPETITION_PERMISSION,
-  ENTRY_INVITATION_STATUS,
   type EntryInvitation,
   type EntryInvitationReference,
 } from "@futrob/competitions";
@@ -161,12 +160,13 @@ export function registerEntryInvitationRoutes(app: Hono, deps: AppDeps): void {
     const actorIds = found.value.map((player) => player.actorId);
     const [entered, pending] = await Promise.all([
       actorsInCompetition(organizationId, competitionId, actorIds),
-      actorsWithPendingInvitation(organizationId, competitionId, actorIds),
+      useCases.repository.listActorsWithPendingDirected(organizationId, competitionId, actorIds),
     ]);
+    const invited = new Set(pending);
     const players = found.value.map((player) => ({
       ...player,
       inCompetition: entered.has(player.actorId),
-      invitationPending: pending.has(player.actorId),
+      invitationPending: invited.has(player.actorId),
     }));
     return jsonResponse(searchEntryInviteesResponseSchema.parse({ players }));
   });
@@ -186,20 +186,6 @@ export function registerEntryInvitationRoutes(app: Hono, deps: AppDeps): void {
     const entered = new Set(memberships.map((membership) => membership.playerProfileId));
     return new Set(
       found.filter((profile) => entered.has(profile.id)).map((profile) => profile.actorId),
-    );
-  }
-
-  async function actorsWithPendingInvitation(
-    organizationId: OrganizationId,
-    competitionId: CompetitionId,
-    actorIds: readonly ActorId[],
-  ): Promise<ReadonlySet<ActorId | null>> {
-    if (actorIds.length === 0) return new Set();
-    const sent = await useCases.repository.listDirectedByCompetition(organizationId, competitionId);
-    return new Set(
-      sent
-        .filter((invitation) => invitation.status === ENTRY_INVITATION_STATUS.pending)
-        .map((invitation) => invitation.inviteeActorId),
     );
   }
 
