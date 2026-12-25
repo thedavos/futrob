@@ -34,6 +34,7 @@ import {
 } from "./contextual-resolution.ts";
 import {
   layerSources,
+  siblingTeamsOf,
   startScopeReads,
   type AuthorizationSources,
   type LayerSources,
@@ -191,7 +192,7 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
     });
   }
 
-  /** Request-scoped reads: scopes sharing ancestors load them, and their Encounters, once. */
+  /** Request-scoped reads: scopes sharing ancestors load them, their Encounters and their Teams once. */
   private async sourcesFor(scopes: readonly AuthorizationScope[]): Promise<LayerSources> {
     const encounterIds = [
       ...new Set(scopes.flatMap((scope) => (scope.encounterId ? [scope.encounterId] : []))),
@@ -204,7 +205,7 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
             ),
           )
         : null;
-    return layerSources(this.deps, snapshots);
+    return layerSources(this.deps, snapshots, siblingTeamsOf(scopes));
   }
 
   /** One grants read per organization, covering every layer of every resolved scope. */

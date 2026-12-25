@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
+import { asActorId, asCompetitionId, asTeamId } from "@futrob/shared-kernel";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import type { Pool } from "pg";
 import { runInPgReadSnapshot } from "@/adapters/persistence/pg-transaction.ts";
@@ -380,6 +381,166 @@ describe("ContextualAuthorizationAdapter reads", () => {
     releaseProfile();
 
     await expect(decision).resolves.toMatchObject({ allowed: true });
+  });
+
+  const TEAM_PERMISSIONS = [
+    TEAM_PERMISSION.read,
+    TEAM_PERMISSION.rosterRead,
+    TEAM_PERMISSION.rosterManage,
+    TEAM_PERMISSION.rosterRolesManage,
+  ];
+
+  /** One competition with a Team per case: approved, rejected, without entry, foreign, missing. */
+  async function siblingTeamScopes(fixture: Awaited<ReturnType<typeof createRbacMatrixFixture>>) {
+    const { orgA, compA, teamA, teamRival, teamB } = fixture.ids;
+    const teamIds = ["rejected", "pending", "no-entry"].map((name) => asTeamId(`team-${name}`));
+    for (const id of teamIds) {
+      await fixture.sources.teams.save({
+        id,
+        organizationId: orgA,
+        name: id,
+        createdAt: RBAC_MATRIX_NOW,
+        createdByActorId: fixture.actors.organizer,
+        creationKey: null,
+      });
+    }
+    for (const status of ["rejected", "pending"] as const) {
+      const teamId = asTeamId(`team-${status}`);
+      const actorId = asActorId(`captain-${status}`);
+      await fixture.entries.save({
+        id: `entry-${status}`,
+        organizationId: orgA,
+        competitionId: compA,
+        teamId,
+        status,
+        createdAt: RBAC_MATRIX_NOW,
+        creationKey: null,
+      });
+      await fixture.profiles.saveIfAbsent({
+        id: `profile-${status}`,
+        actorId,
+        createdAt: RBAC_MATRIX_NOW,
+      });
+      await fixture.rosters.add({
+        id: `roster-${status}`,
+        organizationId: orgA,
+        competitionId: compA,
+        teamId,
+        playerProfileId: `profile-${status}`,
+        gameAccountId: null,
+        role: "captain",
+        createdAt: RBAC_MATRIX_NOW,
+      });
+    }
+    return [teamA, teamRival, ...teamIds, teamB, asTeamId("team-missing")].map((teamId) => ({
+      organizationId: orgA,
+      competitionId: compA,
+      teamId,
+    }));
+  }
+
+  it.each([
+    ["listing the competition's entries", true],
+    ["without an entry listing", false],
+  ])("decides sibling Teams together exactly as one by one, %s", async (_name, listable) => {
+    const fixture = await createRbacMatrixFixture();
+    const teams = await siblingTeamScopes(fixture);
+    if (!listable) Object.assign(fixture.entries, { listByCompetition: undefined });
+    const { orgA, orgB, compA, compSibling, teamA, teamRival, encounterId } = fixture.ids;
+    const batches = [
+      teams,
+      [fixture.scope("orgA.compA"), ...teams, ...teams],
+      [...teams, fixture.scope("orgA.compA.encounter")],
+      teams.map((scope) => ({ ...scope, encounterId })),
+      // No shared competition: Teams of two competitions, of two organizations, or of none.
+      [...teams, { organizationId: orgA, competitionId: compSibling, teamId: teamA }],
+      [...teams, { organizationId: orgB, competitionId: compA, teamId: teamA }],
+      [teamA, teamRival].map((teamId) => ({ organizationId: orgA, teamId })),
+      [teamA, teamRival].map((teamId) => ({ competitionId: compA, teamId })),
+      [teamA, teamRival].map((teamId) => ({
+        organizationId: orgA,
+        competitionId: asCompetitionId("comp-missing"),
+        teamId,
+      })),
+    ];
+    const actorIds = [
+      ...Object.values(fixture.actors),
+      asActorId("captain-rejected"),
+      asActorId("captain-pending"),
+    ];
+
+    for (const actorId of actorIds) {
+      for (const scopes of batches) {
+        for (const permission of TEAM_PERMISSIONS) {
+          const together = await fixture.authorization.decideEach({ actorId, permission, scopes });
+          const alone = await Promise.all(
+            scopes.map((scope) => fixture.authorization.decide({ actorId, permission, scope })),
+          );
+          expect(together).toEqual(alone);
+        }
+        const accesses = await fixture.authorization.getEffectiveAccessBatch({
+          actorId,
+          requests: scopes.map((scope) => ({ scope })),
+        });
+        expect(accesses).toEqual(
+          await Promise.all(
+            scopes.map((scope) => fixture.authorization.getEffectiveAccess({ actorId, scope })),
+          ),
+        );
+      }
+    }
+
+    const reasons = await fixture.authorization.decideEach({
+      actorId: asActorId("captain-rejected"),
+      permission: TEAM_PERMISSION.rosterRead,
+      scopes: teams,
+    });
+    expect(reasons.map((decision) => decision.reason)).toEqual([
+      "no-assignment",
+      "no-assignment",
+      "allowed",
+      "no-assignment",
+      "scope-mismatch",
+      "scope-not-found",
+      "scope-not-found",
+    ]);
+  });
+
+  it("reads the sources of sibling Teams once, however many there are", async () => {
+    const fixture = await createRbacMatrixFixture();
+    const scopes = await siblingTeamScopes(fixture);
+    const { teams, entries, rosters } = fixture.sources;
+    const reads = {
+      teams: vi.spyOn(teams, "findByIds"),
+      team: vi.spyOn(teams, "findById"),
+      entries: vi.spyOn(fixture.entries, "listByCompetition"),
+      entry: vi.spyOn(entries, "findByCompetitionAndTeam"),
+      rosters: vi.spyOn(rosters, "listByPlayerProfile"),
+      roster: vi.spyOn(rosters, "findByTeamPlayerCompetition"),
+    };
+    const countReads = async (batch: typeof scopes) => {
+      for (const read of Object.values(reads)) read.mockClear();
+      await fixture.authorization.decideEach({
+        actorId: fixture.actors.rosterCaptain,
+        permission: TEAM_PERMISSION.rosterRead,
+        scopes: batch,
+      });
+      return Object.fromEntries(
+        Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]),
+      );
+    };
+
+    const once = { teams: 1, team: 0, entries: 1, entry: 0, rosters: 1, roster: 0 };
+    expect(await countReads(scopes.slice(0, 2))).toEqual(once);
+    expect(await countReads(scopes)).toEqual(once);
+    // One Team alone keeps its indexed point reads.
+    expect(await countReads(scopes.slice(0, 1))).toMatchObject({
+      teams: 0,
+      team: 1,
+      entries: 0,
+      entry: 1,
+      roster: 1,
+    });
   });
 
   it("resolves an (actor, scope) once per request memo and again in the next request", async () => {
