@@ -16,6 +16,10 @@ const recordedSeconds = new Map<string, number>(Object.entries(fileSeconds));
 /**
  * Splits `--shard` runs by recorded time instead of by file count.
  *
+ * Files are laid end to end, project by project and folder by folder, and the line is cut into
+ * equal stretches of time. Keeping neighbours together matters: each project a shard touches costs
+ * it 10 to 30 s to start, and files of one folder share the modules they transform.
+ *
  * Every shard computes the whole split from the same committed file, so each test file lands in
  * exactly one shard whatever the recorded times say. Stale or missing times only unbalance it.
  * Refresh: copy the `test-file-seconds` artifact of a green CI run over `file-seconds.json`.
@@ -25,22 +29,24 @@ export class WeightedShardSequencer extends BaseSequencer {
     const { shard, root } = this.ctx.config;
     if (!shard) return files;
 
-    const weighted = files
+    const line = files
       .map((spec) => {
-        const key = `${spec.project.name}:${path.relative(root, spec.moduleId).replaceAll("\\", "/")}`;
+        const file = path.relative(root, spec.moduleId).replaceAll("\\", "/");
+        const key = `${spec.project.name}:${file}`;
         const seconds = recordedSeconds.get(key) ?? UNRECORDED_SECONDS;
         const exclusive = spec.project.config.sequence.groupOrder > 0;
         return { key, spec, cost: exclusive ? seconds * EXCLUSIVE_FILE_COST : seconds };
       })
-      .sort((a, b) => b.cost - a.cost || (a.key < b.key ? -1 : 1));
+      .sort((a, b) => (a.key < b.key ? -1 : 1));
 
-    const loads = Array.from({ length: shard.count }, () => 0);
-    const own: TestSpecification[] = [];
-    for (const { spec, cost } of weighted) {
-      const lightest = loads.indexOf(Math.min(...loads));
-      loads[lightest] = (loads[lightest] ?? 0) + cost;
-      if (lightest === shard.index - 1) own.push(spec);
-    }
-    return own;
+    const stretch = line.reduce((sum, { cost }) => sum + cost, 0) / shard.count;
+    let start = 0;
+    return line
+      .filter(({ cost }) => {
+        const middle = start + cost / 2;
+        start += cost;
+        return Math.min(Math.floor(middle / stretch), shard.count - 1) === shard.index - 1;
+      })
+      .map(({ spec }) => spec);
   }
 }
