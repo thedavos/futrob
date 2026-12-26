@@ -17,6 +17,7 @@ import {
   RepositoryProviderMatchReader,
   ResultSourceMatchReader,
   RosterTeamRepresentationReader,
+  SchedulingEncounterIdentityReader,
   SchedulingEncounterReader,
 } from "@/adapters/results/bridges.ts";
 import {
@@ -189,6 +190,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     teams.externalClubConnections,
     competitions.resultSources,
   );
+  const encounterIdentity = new SchedulingEncounterIdentityReader(scheduling.encounters);
   const teamRepresentation = new RosterTeamRepresentationReader({
     profiles: teams.repositories.profiles,
     rosters: teams.repositories.rosters,
@@ -224,7 +226,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     sources: activityEmailSources({ organizations, identity, billing, competitions, teams }),
     transaction,
     authorization: boundAuthorization,
-    encounterReader,
+    encounterReader: encounterIdentity,
     competitions,
     teams,
     scheduling,
@@ -280,7 +282,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     fixtureSource,
     authorization: boundAuthorization,
     performanceRankingAccess: billing.planLimits.performanceRanking,
-    encounterReader,
+    encounterReader: encounterIdentity,
     encounterStages: new SchedulingEncounterStageReader(scheduling.encounterAuthorization),
     pointDeductions: new SanctionPointDeductionReader(competitions.sanctionRepository),
     transaction,
@@ -313,7 +315,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     statistics,
     transaction,
     encounterLock: encounterMutationLock,
-    encounterReader,
+    encounterReader: encounterIdentity,
     clock,
     activity: activityFeed.selection,
   });

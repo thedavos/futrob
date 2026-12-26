@@ -51,3 +51,17 @@ export interface EncounterScheduleSnapshot {
 export interface EncounterReaderPort {
   getById(encounterId: EncounterId): Promise<EncounterScheduleSnapshot | null>;
 }
+
+/** What stays with an Encounter's own row: who plays it, and where it belongs. */
+export type EncounterIdentity = Pick<
+  EncounterScheduleSnapshot,
+  "encounterId" | "organizationId" | "competitionId" | "stageId" | "homeTeamId" | "awayTeamId"
+>;
+
+/**
+ * The narrow side of `EncounterReaderPort`, for readers that need neither slot starts, linked
+ * clubs nor the result source. Any `EncounterReaderPort` satisfies it.
+ */
+export interface EncounterIdentityReaderPort {
+  getById(encounterId: EncounterId): Promise<EncounterIdentity | null>;
+}

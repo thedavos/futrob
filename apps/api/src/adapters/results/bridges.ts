@@ -9,6 +9,8 @@ import type {
   CandidateMatchReadResult,
   CandidateMatchQuery,
   CandidateMatchScope,
+  EncounterIdentity,
+  EncounterIdentityReaderPort,
   EncounterReaderPort,
   EncounterScheduleSnapshot as ResultsEncounterSnapshot,
   ProviderMatchReaderPort,
@@ -69,6 +71,15 @@ export class SchedulingEncounterReader implements EncounterReaderPort {
       providerKey: home?.providerKey ?? "ea-clubs",
       acceptsProviderMatches: sources.get(snapshot.competitionId) === "ea-clubs",
     };
+  }
+}
+
+/** One read of the Encounter's schedule row, without its slots, clubs or result source. */
+export class SchedulingEncounterIdentityReader implements EncounterIdentityReaderPort {
+  constructor(private readonly schedules: Pick<EncounterScheduleRepository, "findById">) {}
+
+  getById(encounterId: EncounterId): Promise<EncounterIdentity | null> {
+    return this.schedules.findById(encounterId);
   }
 }
 

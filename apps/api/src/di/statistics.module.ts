@@ -23,7 +23,7 @@ import {
   type EncounterStageReaderPort,
 } from "@futrob/statistics";
 import type { CompetitionEntryRepository, CompetitionRepository } from "@futrob/competitions";
-import type { EncounterReaderPort, OfficialResultReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort, OfficialResultReaderPort } from "@futrob/results";
 import type { CompetitionFixtureSourcePort, FixturePlanRepository } from "@futrob/scheduling";
 import type {
   CompetitionRosterBatchReader,
@@ -108,7 +108,7 @@ export function createStatisticsModule(deps: {
   fixtureSource: CompetitionFixtureSourcePort;
   authorization: AuthorizationPort;
   performanceRankingAccess: PerformanceRankingAccessPort;
-  encounterReader?: EncounterReaderPort;
+  encounterReader?: EncounterIdentityReaderPort;
   /** Stages of many Encounters in one read, for the points rules of each (#403). */
   encounterStages?: EncounterStageReaderPort;
   /** Active sanction deductions, applied by projection and rebuild alike (ADR-0028). */
