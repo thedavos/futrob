@@ -57,6 +57,8 @@ export async function seedComposition(backend: {
   /** Matches already synced before the test; `m-1` and `m-2` by default. */
   readonly priorMatches?: readonly ProviderMatch[];
   readonly schedulingSystemActorId?: string;
+  /** Results typed in by hand: the Teams get no EA club. EA is the default source. */
+  readonly manualResults?: { readonly playerStats: boolean };
 }) {
   if (backend.pool) {
     await seedActors(backend.pool, OPERATOR, HOME_CAPTAIN, AWAY_CAPTAIN, AWAY_PLAYER, STAFF);
@@ -92,6 +94,8 @@ export async function seedComposition(backend: {
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: backend.manualResults ? "manual" : "ea-clubs",
+      manualPlayerStatsEnabled: backend.manualResults?.playerStats ?? false,
       gameEdition: "fc26",
       platform: "playstation",
       region: "south-america",
@@ -136,6 +140,7 @@ export async function seedComposition(backend: {
       createdAt: NOW,
       creationKey: null,
     });
+    if (backend.manualResults) continue;
     await modules.teams.externalClubConnections.upsert({
       teamId,
       providerKey: "ea-clubs",

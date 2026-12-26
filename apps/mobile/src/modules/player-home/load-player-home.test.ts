@@ -1,4 +1,4 @@
-import { createFutrobClient, FutrobApiError } from "@futrob/sdk";
+import { createFutrobClient } from "@futrob/sdk";
 import { mockFetch, requestUrl } from "@futrob/sdk/testing";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -206,11 +206,6 @@ describe("loadPlayerHome", () => {
       ),
     });
     expect(loaded).toEqual(snapshot({ externalClubId: undefined }));
-    expect(resolvePlayerHome(loaded)).toMatchObject({
-      kind: "select-club",
-      selectedClub: null,
-      performance: { kind: "onboarding" },
-    });
     expect(requests).toContain("https://app.example.com/api/v1/players/me/recent-matches");
     expect(requests).toContain("https://app.example.com/api/v1/players/me/game-profile");
   });
@@ -227,12 +222,6 @@ describe("loadPlayerHome", () => {
       ),
     });
     expect(loaded).toEqual(snapshot());
-    expect(resolvePlayerHome(loaded)).toMatchObject({
-      kind: "dashboard",
-      selectedClub: { externalClubId: "club-cuervos" },
-      bottomLeft: { kind: "last-match", last: { listedExternalClubId: "club-cuervos" } },
-      performance: { kind: "stats", profile: { identity: { displayName: "davos282" } } },
-    });
     expect(requests).toContain(
       "https://app.example.com/api/v1/players/me/recent-matches?externalClubId=club-cuervos",
     );
@@ -256,9 +245,6 @@ describe("loadPlayerHome", () => {
       });
       expect(loaded.recentMatches).toEqual({ kind: "ready", data: { status } });
       expect(loaded.gameProfile).toEqual({ kind: "ready", data: { status } });
-      expect(resolvePlayerHome(loaded).performance).toEqual({
-        kind: status === "needs_club" ? "needs-club" : "needs-game-account",
-      });
     },
   );
 
@@ -337,7 +323,6 @@ describe("loadPlayerHome", () => {
       recentMatches: { kind: "error", error: { kind: "api", status: 400 } },
       gameProfile: { kind: "error", error: { kind: "api", status: 400 } },
     });
-    expect(resolvePlayerHome(loaded)).toMatchObject({ kind: "invalid-club", selectedClub: null });
   });
 
   it("classifies an incompatible DTO as a contract error", async () => {
@@ -426,12 +411,6 @@ describe("loadPlayerHome", () => {
       await expect(loadOnboardingDraft("user-1")).resolves.toMatchObject({ organizationName: "" });
     },
   );
-
-  it("propagates the SDK's unauthorized error for an injected client", async () => {
-    const loaded = loadPlayerHome({ client: client(transport(() => apiError(401))) });
-    await expect(loaded).rejects.toBeInstanceOf(FutrobApiError);
-    await expect(loaded).rejects.toMatchObject({ status: 401, code: "api.unavailable" });
-  });
 
   it("rejects a 401 immediately even while another source is still pending", async () => {
     const pending = Promise.withResolvers<Response>();

@@ -2,7 +2,7 @@ import { CHECKOUT_VERSION } from "@futrob/billing";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createOrganizationResponseSchema, paymentStatusSchema } from "@futrob/api-contracts";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
-import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
 import { buildAppWithModules, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
@@ -83,7 +83,7 @@ describe.skipIf(!db)("billing privacy", () => {
         },
       },
     });
-    const path = "/api/v1/players/me/plan";
+    const path = "/v1/players/me/plan";
     const post = (body: unknown, actor = "plus-buyer") =>
       app.request(path, {
         method: "POST",
@@ -97,7 +97,7 @@ describe.skipIf(!db)("billing privacy", () => {
     const blockers = async () =>
       (
         await (
-          await app.request("/api/v1/identity/account/deletion", {
+          await app.request("/v1/identity/account/deletion", {
             headers: serviceHeaders("plus-buyer"),
           })
         ).json()
@@ -214,7 +214,7 @@ describe.skipIf(!db)("billing privacy", () => {
       payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
     });
     const setup = async (actor: string) => {
-      const response = await app.request("/api/v1/organizations", {
+      const response = await app.request("/v1/organizations", {
         method: "POST",
         headers: serviceHeaders(actor),
         body: JSON.stringify({ name: "League " + actor, timeZone: "UTC" }),
@@ -226,7 +226,7 @@ describe.skipIf(!db)("billing privacy", () => {
         [actor, organizationId, "sub_" + actor],
       );
       return (body: unknown) =>
-        app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
+        app.request("/v1/organizations/" + organizationId + "/billing/payments", {
           method: "POST",
           headers: serviceHeaders("first"),
           body: JSON.stringify(body),
@@ -295,7 +295,7 @@ describe.skipIf(!db)("billing privacy", () => {
         pool: isolated.pool,
         payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
       });
-      const response = await app.request("/api/v1/organizations", {
+      const response = await app.request("/v1/organizations", {
         method: "POST",
         headers: serviceHeaders("first"),
         body: JSON.stringify({ name: "Overdue league " + suffix, timeZone: "UTC" }),
@@ -307,7 +307,7 @@ describe.skipIf(!db)("billing privacy", () => {
         [organizationId, suffix, "sub_" + suffix, phase, phase === "past_due"],
       );
       const post = (body: unknown) =>
-        app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
+        app.request("/v1/organizations/" + organizationId + "/billing/payments", {
           method: "POST",
           headers: serviceHeaders("first"),
           body: JSON.stringify(body),
@@ -351,7 +351,7 @@ describe.skipIf(!db)("billing privacy", () => {
       pool: isolated.pool,
       payments: { routes: { PE: "paddle" }, providers: { paddle: provider } },
     });
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("second"),
       body: JSON.stringify({ name: "Recovered league", timeZone: "UTC" }),
@@ -363,7 +363,7 @@ describe.skipIf(!db)("billing privacy", () => {
       [organizationId],
     );
     const post = (body: unknown) =>
-      app.request("/api/v1/organizations/" + organizationId + "/billing/payments", {
+      app.request("/v1/organizations/" + organizationId + "/billing/payments", {
         method: "POST",
         headers: serviceHeaders("second"),
         body: JSON.stringify(body),
@@ -385,7 +385,7 @@ describe.skipIf(!db)("billing privacy", () => {
   it("suppresses queued and renewal receipts after erasure and preserves the original consent", async () => {
     const { pool } = isolated;
     const { app } = buildAppWithModules(stubFetch, [], { pool });
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("buyer"),
       body: JSON.stringify({ name: "Active league", timeZone: "UTC" }),
@@ -394,7 +394,7 @@ describe.skipIf(!db)("billing privacy", () => {
     await pool.query(
       `INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES('buyer','Buyer','buyer@example.org',true,now())`,
     );
-    const store = new PostgresPaymentStore(pool, (actor) => verifiedBillingContact(pool, actor));
+    const store = new PostgresPaymentStore(pool, (actor) => verifiedActorEmail(pool, actor));
     const buyer = asActorId("buyer");
     const order = {
       id: "paid",

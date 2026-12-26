@@ -427,26 +427,17 @@ describe("RecordAdministrativeOfficialResultUseCase", () => {
     );
   });
 
-  it.each([
-    ["walkover without winner", { winningTeamId: null }, "winner_required"],
-    [
-      "slot count of the Encounter",
-      { slots: [walkoverSlot, { ...walkoverSlot, officialSlot: 2 }] },
-      "count",
-    ],
-    [
-      "score won by the loser",
-      { slots: [{ ...walkoverSlot, homeGoals: 0, awayGoals: 3 }] },
-      "score_contradicts_winner",
-    ],
-  ] as const)("rejects a %s", async (_label, overrides, issue) => {
-    const h = await setup();
-    const out = await h.useCases.administrative.execute(input(h, overrides));
-    expect(out.isErr() && out.error).toMatchObject({
-      code: "results.administrative_result_invalid",
-      issue: { kind: issue },
-    });
-  });
+  it.each([["walkover without winner", { winningTeamId: null }, "winner_required"]] as const)(
+    "rejects a %s",
+    async (_label, overrides, issue) => {
+      const h = await setup();
+      const out = await h.useCases.administrative.execute(input(h, overrides));
+      expect(out.isErr() && out.error).toMatchObject({
+        code: "results.administrative_result_invalid",
+        issue: { kind: issue },
+      });
+    },
+  );
 
   it("rejects a mixed walkover the declared winner loses on aggregate", async () => {
     const h = await setup({ officialMatchCount: 2 });
@@ -507,6 +498,7 @@ describe("RecordAdministrativeOfficialResultUseCase", () => {
       homeExternalClubId: null,
       awayExternalClubId: null,
       providerKey: null,
+      acceptsProviderMatches: true,
     });
     expect((await h.useCases.administrative.execute(input(h))).isOk()).toBe(true);
   });

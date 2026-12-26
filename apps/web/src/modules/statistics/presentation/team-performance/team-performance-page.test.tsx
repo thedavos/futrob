@@ -12,6 +12,10 @@ import {
   TEAM_PERFORMANCE_TEAMS,
   teamPerformanceRankingFixture,
 } from "./team-performance.fixtures.ts";
+import {
+  manualDataSource,
+  manualPerformanceRankingFixture,
+} from "../manual-data-source.fixtures.ts";
 import { TeamPerformanceRoute } from "./team-performance-page.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -108,6 +112,25 @@ afterEach(() => {
 const rankingTable = () => screen.findByRole("table");
 
 describe("team performance page", () => {
+  it("explains why a competition without shots has no index", async () => {
+    renderWith({
+      ranking: [
+        () =>
+          Response.json({
+            ranking: manualPerformanceRankingFixture,
+            dataSource: manualDataSource,
+          }),
+      ],
+    });
+
+    await rankingTable();
+    expect(
+      screen.getByText(
+        "El índice necesita los tiros para calcular la eficiencia: sin ellos ningún equipo recibe uno.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("announces loading outside aria-busy, hides placeholder rows, and reveals the real table once resolved", async () => {
     let resolveRanking!: (response: Response) => void;
     const pendingRanking = new Promise<Response>((resolve) => {

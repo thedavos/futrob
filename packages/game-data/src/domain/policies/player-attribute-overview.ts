@@ -13,6 +13,24 @@ export interface PlayerGameAppearanceSample {
   readonly appearance: ProviderPlayerMatchStats;
 }
 
+/** The part of an appearance the attribute formula reads. */
+export interface AttributeSample {
+  readonly role: PlayerPitchRole;
+  readonly outcome: PlayerGameOutcome;
+  readonly appearance: Pick<
+    ProviderPlayerMatchStats,
+    | "goals"
+    | "assists"
+    | "shots"
+    | "passAttempts"
+    | "passesMade"
+    | "tackleAttempts"
+    | "tacklesMade"
+    | "redCards"
+    | "rating"
+  >;
+}
+
 export type AttributeCategory = "attack" | "pass" | "defense" | "impact" | "discipline";
 
 export type AttributeComponentKey =
@@ -150,7 +168,7 @@ function categoryScore(
 }
 
 export function computePlayerAttributeOverview(
-  samples: readonly PlayerGameAppearanceSample[],
+  samples: readonly AttributeSample[],
 ): readonly AttributeCategoryScore[] {
   const played = samples.length;
   let goals = 0;

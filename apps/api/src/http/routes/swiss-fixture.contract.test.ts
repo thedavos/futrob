@@ -61,7 +61,7 @@ async function setup() {
   });
   const { organizationId } = created;
   const competitionId = created.competition.competition.id;
-  const base = `/api/v1/organizations/${organizationId}/competitions/${competitionId}`;
+  const base = `/v1/organizations/${organizationId}/competitions/${competitionId}`;
   const setFormat = () =>
     app.request(base, {
       method: "PATCH",
@@ -81,7 +81,7 @@ type Setup = Awaited<ReturnType<typeof setup>>;
 
 async function publishedSwiss(context: Setup, teamCount = 4): Promise<FixturePlanDto> {
   const assigned = await context.app.request(
-    `/api/v1/organizations/${context.organizationId}/billing/plan`,
+    `/v1/organizations/${context.organizationId}/billing/plan`,
     {
       method: "PUT",
       headers: serviceHeaders(SUPERUSER),
@@ -283,7 +283,7 @@ describe("Swiss fixture HTTP contract", () => {
     );
     if (!organization) throw new Error("organization fixture missing");
     const publicResponse = await context.app.request(
-      `/api/v1/public/organizations/${organization.slug}/competitions/${context.competitionId}/standings`,
+      `/v1/public/organizations/${organization.slug}/competitions/${context.competitionId}/standings`,
     );
     expect(publicResponse.status).toBe(200);
     const publicTable = await parseResponse(getPublicStandingsResponseSchema, publicResponse);

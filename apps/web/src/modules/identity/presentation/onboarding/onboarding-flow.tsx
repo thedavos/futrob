@@ -273,6 +273,7 @@ export function OnboardingFlowProvider({
         }
         for (const queryKey of [
           queryKeys.organizations.mine(),
+          queryKeys.organizations.postAuthDestination(),
           queryKeys.players.me(),
           queryKeys.competitions.all,
           queryKeys.authorization.all,

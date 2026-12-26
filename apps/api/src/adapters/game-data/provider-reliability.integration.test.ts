@@ -70,6 +70,78 @@ describe.skipIf(!databaseUrl)("provider reliability Postgres", () => {
     expect(await cache.purgeExpiredProfiles(fresh)).toBe(2);
   });
 
+  describe("purge of responses past stale_until", () => {
+    const now = new Date("2026-08-12T00:00:00.000Z");
+    const later = new Date("2026-08-12T00:01:00.000Z");
+
+    async function store(
+      cache: PostgresProviderResponseCache,
+      key: string,
+      staleUntil: Date | null,
+      leaseExpiresAt: Date | null,
+    ) {
+      const claim = { key, providerKey: "ea-clubs", operation: "club-info", now };
+      if (staleUntil) {
+        await cache.tryAcquireRefresh({ ...claim, token: "write", leaseExpiresAt: later });
+        const window = { freshUntil: now, staleUntil };
+        await cache.write({ ...claim, ...window, token: "write", value: { key } });
+      }
+      if (leaseExpiresAt) {
+        await cache.tryAcquireRefresh({ ...claim, token: "refresh", leaseExpiresAt });
+      }
+    }
+
+    async function keys(): Promise<string[]> {
+      const result = await pool.query(
+        "SELECT cache_key FROM provider_response_cache ORDER BY cache_key",
+      );
+      return result.rows.map((row) => String(row.cache_key));
+    }
+
+    beforeEach(async () => {
+      await pool.query("TRUNCATE provider_response_cache");
+    });
+
+    it("deletes in bounded batches and keeps servable or refreshing entries", async () => {
+      const cache = new PostgresProviderResponseCache(pool);
+      await store(cache, "expired-a", now, null);
+      await store(cache, "expired-b", now, null);
+      await store(cache, "expired-lease-over", now, now);
+      await store(cache, "expired-refreshing", now, later);
+      await store(cache, "first-refresh-abandoned", null, now);
+      await store(cache, "first-refresh-live", null, later);
+      await store(cache, "stale-but-servable", later, null);
+
+      expect(await cache.purgeExpired({ now, batchSize: 3 })).toBe(3);
+      expect(await cache.purgeExpired({ now, batchSize: 3 })).toBe(1);
+      expect(await cache.purgeExpired({ now, batchSize: 3 })).toBe(0);
+      expect(await keys()).toEqual([
+        "expired-refreshing",
+        "first-refresh-live",
+        "stale-but-servable",
+      ]);
+    });
+
+    it("skips a row another session holds instead of waiting for it", async () => {
+      const cache = new PostgresProviderResponseCache(pool);
+      await store(cache, "held", now, null);
+      await store(cache, "free", now, null);
+      const holder = await pool.connect();
+      try {
+        await holder.query("BEGIN");
+        await holder.query(
+          "SELECT 1 FROM provider_response_cache WHERE cache_key = 'held' FOR UPDATE",
+        );
+        expect(await cache.purgeExpired({ now, batchSize: 10 })).toBe(1);
+        expect(await keys()).toEqual(["held"]);
+      } finally {
+        await holder.query("ROLLBACK");
+        holder.release();
+      }
+      expect(await cache.purgeExpired({ now, batchSize: 10 })).toBe(1);
+    });
+  });
+
   describe("provider health snapshot", () => {
     const now = new Date("2026-08-11T20:00:00.000Z");
     const windowStart = new Date("2026-08-10T20:00:00.000Z");
@@ -195,6 +267,45 @@ describe.skipIf(!databaseUrl)("provider reliability Postgres", () => {
         matches: [],
       }),
     ).toBe(false);
+  });
+
+  it("finds the latest job of several dedupe keys, in order and within the organization", async () => {
+    const jobs = new PostgresProviderSyncJobRepository(pool);
+    const at = (minute: number) => new Date(Date.UTC(2026, 7, 11, 21, minute));
+    const store = async (
+      id: string,
+      dedupeKey: string,
+      createdAt: Date,
+      organizationId: string,
+    ) => {
+      await jobs.enqueue({ ...queuedJob(), id, dedupeKey, createdAt, organizationId });
+      const leaseToken = `lease-${id}`;
+      await jobs.claimNext({ jobId: id, now: at(30), leaseToken, leaseExpiresAt: at(31) });
+      await jobs.succeed({ id, leaseToken, completedAt: at(30) });
+    };
+    await store("many-a-new", "many-a", at(2), "org-many");
+    await store("many-a-old", "many-a", at(1), "org-many");
+    await store("many-b-tie-2", "many-b", at(1), "org-many");
+    await store("many-b-tie-1", "many-b", at(1), "org-many");
+    await store("many-a-foreign", "many-a", at(3), "org-many-other");
+    await store("many-c-foreign", "many-c", at(3), "org-many-other");
+
+    const organizationId = "org-many";
+    const dedupeKeys = ["many-b", "many-c", "many-a", "many-b"];
+    const latest = await jobs.findLatestMany({ organizationId, dedupeKeys });
+
+    expect(latest.map((job) => job?.id ?? null)).toEqual([
+      "many-b-tie-2",
+      null,
+      "many-a-new",
+      "many-b-tie-2",
+    ]);
+    expect(latest).toEqual(
+      await Promise.all(
+        dedupeKeys.map((dedupeKey) => jobs.findLatest({ organizationId, dedupeKey })),
+      ),
+    );
+    expect(await jobs.findLatestMany({ organizationId, dedupeKeys: [] })).toEqual([]);
   });
 
   it("claims one attempt and rejects a stale half-open completion", async () => {

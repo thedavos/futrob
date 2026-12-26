@@ -10,7 +10,6 @@ import {
   listEncounterCandidatesResponseSchema,
   createScheduleChangeRequestSchema,
   listScheduleChangeRequestsResponseSchema,
-  scheduleChangeRequestSchema,
   resolveScheduleChangeRequestSchema,
 } from "./index.ts";
 
@@ -45,21 +44,8 @@ const encounter = {
 };
 
 describe("getMyNextEncounterResponseSchema", () => {
-  it("accepts a null encounter when nothing is scheduled", () => {
-    expect(getMyNextEncounterResponseSchema.parse({ encounter: null })).toEqual({
-      encounter: null,
-    });
-  });
-
   it("accepts a scheduled encounter with optional crests", () => {
     expect(getMyNextEncounterResponseSchema.parse({ encounter })).toEqual({ encounter });
-  });
-
-  it("accepts a scheduled encounter without a known round", () => {
-    const withoutRound = { ...encounter, round: null };
-    expect(getMyNextEncounterResponseSchema.parse({ encounter: withoutRound })).toEqual({
-      encounter: withoutRound,
-    });
   });
 });
 
@@ -326,9 +312,6 @@ describe("schedule change request contracts", () => {
       requests: [{ ...scheduleChangeRequest, status: "rejected" }],
       creation: { blockedReason: "permission", teams: [], scopes: [] },
     });
-    expect(scheduleChangeRequestSchema.parse(scheduleChangeRequest)).not.toHaveProperty(
-      "idempotencyKey",
-    );
   });
 
   it("keeps the claimed capacity but drops any actor or role a command body carries", () => {

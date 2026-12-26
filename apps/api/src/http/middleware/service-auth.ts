@@ -41,7 +41,7 @@ function extractBearerToken(authorization: string | undefined): string | null {
 }
 
 /**
- * Trust boundary for actor-scoped `/api/v1/*` calls:
+ * Trust boundary for actor-scoped `/v1/*` calls:
  * 1. Web BFF: `Authorization: Bearer <BFF_SERVICE_SECRET>` + `X-Futrob-Actor-Id`.
  * 2. Direct native client (when configured): `Authorization: Bearer <sessionToken>`
  *    verified against `apps/auth` (`X-Futrob-Actor-Id` ignored).

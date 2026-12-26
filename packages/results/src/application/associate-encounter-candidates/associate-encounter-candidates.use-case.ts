@@ -12,6 +12,7 @@ import type {
   EncounterScheduleSnapshot,
 } from "../../domain/ports/encounter-reader.port.ts";
 import type { ProviderMatchReaderPort } from "../../domain/ports/provider-match-reader.port.ts";
+import { acceptsCandidateFrom } from "../../domain/policies/candidate-source.ts";
 import {
   candidateWindowsFor,
   type CandidateWindow,
@@ -75,13 +76,16 @@ export async function persistEncounterCandidateAssociations(
       const inWindowRefs: ExternalReference[] = [];
       for (const window of windows) {
         const read = await deps.providerMatches.listCandidatesForEncounter({
+          organizationId: encounter.organizationId,
           encounterId: encounter.encounterId,
           homeTeamId: encounter.homeTeamId,
           awayTeamId: encounter.awayTeamId,
           window,
+          acceptsProviderMatches: encounter.acceptsProviderMatches,
         });
         if (read.status !== "ready") return ok(read);
         for (const match of read.matches) {
+          if (!acceptsCandidateFrom(encounter, match.provider.key)) continue;
           inWindowRefs.push({
             providerKey: match.provider.key,
             externalId: match.provider.externalMatchId,
@@ -148,6 +152,7 @@ function candidateBasis(encounter: EncounterScheduleSnapshot): string {
     encounter.homeExternalClubId,
     encounter.awayExternalClubId,
     encounter.providerKey,
+    encounter.acceptsProviderMatches,
     candidateWindowsFor(encounter),
   ]);
 }

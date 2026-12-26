@@ -1,5 +1,5 @@
 import { CHECKOUT_VERSION } from "@futrob/billing";
-import { verifiedBillingContact } from "@/adapters/identity/actor-contact.reader.ts";
+import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
 import { asActorId } from "@futrob/shared-kernel";
 import { observeBillingMail, dispatchBillingMail, purgeOldEvidence } from "./communications.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
@@ -127,7 +127,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         },
       },
     });
-    const response = await app.request("/api/v1/billing/webhooks/stripe", {
+    const response = await app.request("/v1/billing/webhooks/stripe", {
       method: "POST",
       body,
       headers: {
@@ -136,7 +136,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     });
     expect(response.status).toBe(204);
     await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
-    const queue = await app.request("/api/v1/billing/disputes", {
+    const queue = await app.request("/v1/billing/disputes", {
       method: "POST",
       headers: serviceHeaders("admin"),
       body: JSON.stringify({ action: "list" }),
@@ -144,6 +144,71 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(await parseResponse(disputeResultSchema, queue)).toMatchObject({
       cases: [{ externalId: "dp_plus", status: "open", reference: "in_plus" }],
     });
+  });
+
+  it("PAG-03 releases a declined order but preserves an ambiguous checkout across restarts", async ({
+    onTestFinished,
+  }) => {
+    const batch = await createIsolatedSchema(db!, "ambiguous_checkout");
+    onTestFinished(() => batch.drop());
+    const { pool } = batch;
+    await migrateIsolatedSchema(pool);
+    await seedActors(pool, "buyer");
+    await pool.query(
+      "INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES ('buyer','Buyer','buyer@example.test',true,now())",
+    );
+    const attempts: string[] = [];
+    const payments = paymentSettings(
+      { ...pausedStripe, BILLING_ROUTES: '{"PE":"stripe"}' },
+      "https://futrob.test",
+      async (input, init) => {
+        expect(new URL(String(input)).pathname).toBe("/v1/checkout/sessions");
+        attempts.push(new Headers(init?.headers).get("Idempotency-Key") ?? "");
+        if (attempts.length === 1) return Response.json({}, { status: 402 });
+        // The provider received a second checkout, but its reply never reached the API.
+        throw new TypeError("Connection closed");
+      },
+    );
+    const boot = () => buildAppWithModules(stubFetch, [], { pool, payments }).app;
+    let app = boot();
+    const headers = serviceHeaders("buyer");
+    const created = await app.request("/v1/organizations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Copa Checkout", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+    const path = "/v1/organizations/" + organizationId + "/billing/";
+    const post = (body: object) =>
+      app.request(path + "payments", { method: "POST", headers, body: JSON.stringify(body) });
+    const checkout = () =>
+      post({
+        action: "checkout",
+        accepted: true,
+        locale: "es",
+        version: CHECKOUT_VERSION,
+        country: "PE",
+        plan: "pro",
+      });
+    const status = async () =>
+      parseResponse(paymentStatusSchema, await post({ action: "status", country: "PE" }));
+    const declined = await checkout();
+    expect(declined.status).toBe(400);
+    expect(await declined.json()).toMatchObject({ code: "billing.checkout_declined" });
+    expect((await status()).order).toBeNull();
+    expect((await checkout()).status).toBe(503);
+    app = boot();
+    expect((await checkout()).status).toBe(409);
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]).not.toEqual(attempts[0]);
+    expect((await status()).order).toMatchObject({ id: attempts[1], phase: "creating", url: null });
+    expect((await post({ action: "refresh", orderId: attempts[1] })).status).toBe(200);
+    expect((await status()).receipts).toEqual([]);
+    const plan = await parseResponse(
+      getOrganizationPlanResponseSchema,
+      await app.request(path + "plan", { headers }),
+    );
+    expect(plan.plan.key).toBe("free");
   });
 
   it("serializes checkout, authenticates notifications and grants only a paid period", async () => {
@@ -255,13 +320,13 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       clock: { now: () => now },
       payments: { routes: { PE: "stripe" }, providers: { stripe: processor } },
     });
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("organizer"),
       body: JSON.stringify({ name: "Liga Online", timeZone: "UTC" }),
     });
     const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
-    const path = "/api/v1/organizations/" + organizationId + "/billing/";
+    const path = "/v1/organizations/" + organizationId + "/billing/";
     const post = (body: unknown, actor = "organizer") =>
       app.request(path + "payments", {
         method: "POST",
@@ -314,7 +379,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const time = now.getTime() / 1000;
     const signature = stripeSignature(body, time, "secret");
     const hook = (value: string) =>
-      app.request("/api/v1/billing/webhooks/stripe", {
+      app.request("/v1/billing/webhooks/stripe", {
         method: "POST",
         body: value,
         headers: { "stripe-signature": signature },
@@ -344,7 +409,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const sender = new InMemoryEmailSender();
     const dispatch = () =>
       dispatchBillingMail(isolated.pool, sender, (actor) =>
-        verifiedBillingContact(isolated.pool, actor),
+        verifiedActorEmail(isolated.pool, actor),
       );
     await dispatch();
     await dispatch();
@@ -413,7 +478,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     await dispatchBillingMail(isolated.pool, sender, async (actor) => {
       cancelAt = null;
       await refresh();
-      return verifiedBillingContact(isolated.pool, actor);
+      return verifiedActorEmail(isolated.pool, actor);
     });
     expect((await read()).order?.ending).toBe(false);
     expect(cancellations()).toHaveLength(0);
@@ -502,7 +567,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(sender.outbox).toHaveLength(9);
     await modules.authorization.bootstrapInitialSuperuser(asActorId("admin"));
     const admin = (command: unknown, actor = "admin") =>
-      app.request("/api/v1/billing/disputes", {
+      app.request("/v1/billing/disputes", {
         method: "POST",
         headers: serviceHeaders(actor),
         body: JSON.stringify(command),
@@ -529,7 +594,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     const sendNotice = async (event: typeof notice) => {
       const payload = JSON.stringify(event);
       const when = now.getTime() / 1000;
-      const response = await app.request("/api/v1/billing/webhooks/stripe", {
+      const response = await app.request("/v1/billing/webhooks/stripe", {
         method: "POST",
         body: payload,
         headers: { "stripe-signature": stripeSignature(payload, when, "secret") },
@@ -749,7 +814,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
 
   it("preserves aged evidence during an open case, then removes identifying data while keeping receipts", async () => {
     const { app } = buildAppWithModules(stubFetch, [], { pool: isolated.pool });
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("organizer"),
       body: JSON.stringify({ name: "Archived league", timeZone: "UTC" }),
@@ -842,7 +907,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
       payments: { routes: { PE: "stripe" }, providers: { stripe: provider } },
     });
     const headers = serviceHeaders("outsider");
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers,
       body: JSON.stringify({ name: "Credit League", timeZone: "UTC" }),
@@ -853,7 +918,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
        VALUES('order_credit',$1,'stripe','PE','league','price_league','pending','sub_credit')`,
       [organizationId],
     );
-    const path = "/api/v1/organizations/" + organizationId + "/billing/";
+    const path = "/v1/organizations/" + organizationId + "/billing/";
     const post = (body: unknown) =>
       app.request(path + "payments", { method: "POST", headers, body: JSON.stringify(body) });
     const refresh = async () => (await post({ action: "refresh", orderId: "order_credit" })).status;

@@ -19,6 +19,7 @@ import {
 export interface BrowserSentryConfig {
   readonly dsn?: string;
   readonly environment?: string;
+  readonly release?: string;
   readonly production: boolean;
 }
 
@@ -26,6 +27,7 @@ export function browserSentryConfigFromEnv(): BrowserSentryConfig {
   return {
     dsn: import.meta.env.VITE_SENTRY_DSN,
     environment: import.meta.env.VITE_SENTRY_ENVIRONMENT,
+    release: import.meta.env.VITE_SENTRY_RELEASE,
     production: import.meta.env.PROD,
   };
 }
@@ -36,7 +38,8 @@ export function initBrowserSentry(
 ): void {
   if (!config.dsn || !config.production) return;
   const { beforeSend, beforeSendTransaction, ...options } = overrides ?? {};
-  Sentry.init({
+  const release = config.release?.trim() || undefined;
+  const browserOptions: Sentry.BrowserOptions = {
     dsn: config.dsn,
     environment: config.environment ?? "production",
     ...options,
@@ -50,7 +53,9 @@ export function initBrowserSentry(
       const scrubbed = applySentryTransactionPolicy(event);
       return beforeSendTransaction ? beforeSendTransaction(scrubbed, hint) : scrubbed;
     },
-  });
+  };
+  if (release && !options.release) browserOptions.release = release;
+  Sentry.init(browserOptions);
 }
 
 /** No-op unless the SDK was initialized (dev stays console-only). */

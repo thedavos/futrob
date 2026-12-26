@@ -44,6 +44,35 @@ Do not copy score, clubs, players, or raw payload into this table. Join `provide
 
 ## Application API
 
+An Encounter takes candidates from one source, its competition's `resultSource` (ADR-0035).
+`SchedulingEncounterReader` sets `acceptsProviderMatches` on the Encounter snapshot from
+`CompetitionResultSourceReader` (`@futrob/competitions`). When it is false only references with
+`providerKey: "manual"` may be candidates, even when both clubs also play an EA competition in the
+same window; when it is true a manual reference never may. Associate, recalc and the list filter by
+that rule, and every command that officializes a reference goes through `writeIfEligibleFor`, which
+fails with `results.candidate_not_associated` whatever the stored rows say. Administrative scores
+carry no reference and still work.
+
+### Manual captures
+
+Captures live in game-data's `manual_match_captures` (migration 0092), never in the shared
+`provider_matches`: they belong to one organization and Encounter. `ResultSourceMatchReader`
+(`apps/api/src/adapters/results/bridges.ts`) reads them as `ProviderMatch` values whose clubs are
+the Encounter's Teams and whose players are profiles, and only through their own organization and
+Encounter. What nobody records by hand (minutes, rating, passes…) is `null`.
+
+`POST /organizations/{organizationId}/encounters/{encounterId}/manual-candidates` runs
+`CaptureManualCandidatesFlow`: one transaction under the Encounter lock stores the capture and
+associates it. It needs the authority of the selection command that follows: the captain or
+vice-captain of `actingTeamId`, or `encounters.results.approve` without a Team. The same content
+returns the stored capture, so a retry adds nothing and a rival who types an identical result
+confirms the pending proposal when they send it as an alternative. A capture is refused until every slot has
+reached its scheduled start (`game_data.manual_capture_slot_not_started`), and it can only fill the
+slot it was typed in for: every selection command rejects another one with
+`results.captured_slot_mismatch`. It is dated at its slot's
+start, so a reschedule beyond the window withdraws it like any candidate. Capturing records no
+activity; the proposal does.
+
 - `AssociateEncounterCandidatesUseCase` upserts the current window. Idempotent.
 - `RecalculateEncounterCandidatesUseCase` is the same reconcile keyed by `encounterId`. The schedule change handoff (negotiated changes and direct fixture edits) and `EncounterParticipantsChangePort` (advancement, Swiss rounds and fixture pairing edits) call it.
 - `InvalidateEncounterCandidatesUseCase` withdraws every candidate's eligibility and keeps the rows. `EncounterParticipantsChangePort` calls it before recalculating. `EncounterStartChangePort` calls it alone when a direct fixture edit moves the start (#360) and when an accepted or organizer-resolved reschedule moves any slot, slot 2 alone included (#378). It runs in the same transaction and Encounter lock as the new schedule, so a match of the previous start cannot be officialized before the handoff recalculates the new window, and a failure rolls the schedule change back.
@@ -65,7 +94,8 @@ The productive provider-sync job completes through
 Cron also calls `POST /internal/game-data/sync-jobs/enqueue-due`. That call
 lists connected EA clubs on `scheduled` or `awaiting_selection` slots whose
 start falls inside the candidate window and persists one recent-matches job per
-club and EA match type. An active job, or a finished job newer than the
+club and EA match type. Slots of competitions whose `resultSource` is `manual` (ADR-0035)
+are left out before the limit, through `CompetitionResultSourceReader`, so they create no job, spend no quota and take no room from EA ones. An active job, or a finished job newer than the
 15-minute cooldown, is excluded before limiting the read to 240 targets. Never-synced
 targets precede the oldest completed syncs, so the 20-job tick cap advances through
 all eligible clubs without a process-local cursor or a raw-slot prefix limit.
@@ -84,7 +114,8 @@ A person syncs one Encounter from the Match Center («Sincronizar con EA», #365
 `encounters.official-selection.propose` on the Encounter (captains, vice-captains, staff,
 organizers). An actor who only reads the Encounter or its organization gets
 `403 game_data.encounter_sync_forbidden`; anyone else gets 404. It resolves both Teams' EA
-clubs on the server (`409 game_data.encounter_clubs_not_connected` with `details.sides`)
+clubs on the server (`409 game_data.encounter_clubs_not_connected` with `details.sides`), after
+refusing a `manual` competition with `409 game_data.encounter_result_source_manual`,
 and asks `RequestProviderSyncUseCase` for both clubs in every mode the cron syncs
 (`PROVIDER_SYNC_MATCH_TYPES`), so manual and automatic syncs share dedupe keys. A target
 with an active job, or one finished within `PROVIDER_SYNC_MANUAL_COOLDOWN_MS` (5 minutes),

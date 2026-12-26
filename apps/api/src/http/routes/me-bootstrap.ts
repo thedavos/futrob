@@ -36,15 +36,8 @@ export function registerMeBootstrapRoutes(app: Hono, deps: AppDeps): void {
   secured.openapi(getMeBootstrapRoute, async (c) => {
     const actorId = c.get("actorId");
     const query = c.req.valid("query");
-    const {
-      accountDeletion,
-      authorization,
-      competitions,
-      gameData,
-      identity,
-      organizations,
-      teams,
-    } = deps.modules;
+    const { accountDeletion, authorization, competitions, identity, organizations, teams } =
+      deps.modules;
 
     const [deletionResult, onboarding, preferences, memberships, playerDetails] = await Promise.all(
       [
@@ -89,48 +82,25 @@ export function registerMeBootstrapRoutes(app: Hono, deps: AppDeps): void {
       query.competitionId !== undefined ||
       query.teamId !== undefined;
 
-    const [
-      accessibleCompetitions,
-      rosterMemberships,
-      activeTeam,
-      orgCompetitionDecisions,
-      externalClubs,
-    ] = await Promise.all([
-      isScheduledForDeletion
-        ? Promise.resolve([])
-        : authorization.listAccessibleCompetitions.execute({ actorId }),
-      isScheduledForDeletion || !playerDetails.profile
-        ? Promise.resolve([])
-        : teams.listRostersForPlayer.execute({ playerProfileId: playerDetails.profile.id }),
-      isScheduledForDeletion || !playerDetails.profile
-        ? Promise.resolve(null)
-        : teams.getActiveTeam.execute({ actorId }),
-      staffOrgIds.length > 0
-        ? authorization.port.decideEach({
-            actorId,
-            permission: COMPETITION_PERMISSION.read,
-            scopes: staffOrgIds.map((organizationId) => ({ organizationId })),
-          })
-        : Promise.resolve([]),
-      isScheduledForDeletion
-        ? Promise.resolve(playerDetails.externalClubs)
-        : Promise.all(
-            playerDetails.externalClubs.map(async (club) => {
-              if (club.imageUrl) return club;
-              const resolved = await gameData.getExternalClub.execute(club.providerKey, {
-                externalClubId: club.externalClubId,
-                platform: club.platform,
-                gameEdition: club.gameEdition,
-              });
-              if (!resolved.isOk() || !resolved.value.imageUrl) return club;
-              const associated = await teams.associatePlayerExternalClub.execute({
-                playerProfileId: club.playerProfileId,
-                club: resolved.value,
-              });
-              return associated.isOk() ? associated.value : club;
-            }),
-          ),
-    ]);
+    const [accessibleCompetitions, rosterMemberships, activeTeam, orgCompetitionDecisions] =
+      await Promise.all([
+        isScheduledForDeletion
+          ? Promise.resolve([])
+          : authorization.listAccessibleCompetitions.execute({ actorId }),
+        isScheduledForDeletion || !playerDetails.profile
+          ? Promise.resolve([])
+          : teams.listRostersForPlayer.execute({ playerProfileId: playerDetails.profile.id }),
+        isScheduledForDeletion || !playerDetails.profile
+          ? Promise.resolve(null)
+          : teams.getActiveTeam.execute({ actorId }),
+        staffOrgIds.length > 0
+          ? authorization.port.decideEach({
+              actorId,
+              permission: COMPETITION_PERMISSION.read,
+              scopes: staffOrgIds.map((organizationId) => ({ organizationId })),
+            })
+          : Promise.resolve([]),
+      ]);
 
     const resolvedInitialTeamId =
       query.teamId !== undefined
@@ -237,7 +207,7 @@ export function registerMeBootstrapRoutes(app: Hono, deps: AppDeps): void {
       player: {
         profile: playerDetails.profile ? playerProfileDto(playerDetails.profile) : null,
         gameAccounts: playerDetails.gameAccounts.map(playerGameAccountDto),
-        externalClubs: externalClubs.map(playerExternalClubAssociationDto),
+        externalClubs: playerDetails.externalClubs.map(playerExternalClubAssociationDto),
       },
       teams: {
         teams: myTeamsList,

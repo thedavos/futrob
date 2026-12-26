@@ -48,9 +48,8 @@ describe("competition statistics read use cases", () => {
     ]);
     const useCase = new GetCompetitionStandingsUseCase({
       standings,
-      structure: structureReader(null),
+      standingContext: contextReader(null),
       clock,
-      swissStandings: { find: async () => null },
       authorization: denyAll,
     });
 
@@ -81,12 +80,11 @@ describe("competition statistics read use cases", () => {
         },
       ],
     });
-    const reader = structureReader(LEAGUE);
+    const reader = contextReader(LEAGUE);
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([expected]),
-      structure: reader,
+      standingContext: reader,
       clock,
-      swissStandings: { find: async () => null },
       authorization: allowRead,
     });
 
@@ -111,9 +109,8 @@ describe("competition statistics read use cases", () => {
   it("returns no standings before a snapshot exists", async () => {
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([]),
-      structure: structureReader(LEAGUE),
+      standingContext: contextReader(LEAGUE),
       clock,
-      swissStandings: { find: async () => null },
       authorization: allowRead,
     });
 
@@ -394,21 +391,18 @@ describe("competition standings of a Swiss fixture", () => {
     });
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([stored]),
-      structure: structureReader(null),
+      standingContext: contextReader(null, {
+        seed: [asTeamId("team-1"), asTeamId("team-2")],
+        opponentsByTeam: new Map(),
+        byesByTeam: new Map([[asTeamId("team-2"), 1]]),
+        withdrawnTeamIds: [],
+        pointsPerBye: 3,
+        roundsTotal: 2,
+        roundsCompleted: 1,
+        currentRound: 2,
+        isFinal: false,
+      }),
       clock,
-      swissStandings: {
-        find: async () => ({
-          seed: [asTeamId("team-1"), asTeamId("team-2")],
-          opponentsByTeam: new Map(),
-          byesByTeam: new Map([[asTeamId("team-2"), 1]]),
-          withdrawnTeamIds: [],
-          pointsPerBye: 3,
-          roundsTotal: 2,
-          roundsCompleted: 1,
-          currentRound: 2,
-          isFinal: false,
-        }),
-      },
       authorization: allowAll,
     });
 
@@ -437,23 +431,23 @@ describe("competition standings of a Swiss fixture", () => {
   it("lists the rested Team when round 1 settled with a bye and closures only (#359)", async () => {
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([]),
-      structure: structureReader({
-        tables: [
-          {
-            stageId: "plan-1:stage:1",
-            stageKind: "swiss",
-            stageOrder: 1,
-            groupId: null,
-            groupLabel: null,
-            teamIds: ["A", "B", "C", "D", "E"].map(asTeamId),
-            encounterIds: [],
-            qualifyingSpots: null,
-          },
-        ],
-      }),
-      swissStandings: {
-        find: async () => swissContext({ byesByTeam: new Map([[asTeamId("E"), 1]]) }),
-      },
+      standingContext: contextReader(
+        {
+          tables: [
+            {
+              stageId: "plan-1:stage:1",
+              stageKind: "swiss",
+              stageOrder: 1,
+              groupId: null,
+              groupLabel: null,
+              teamIds: ["A", "B", "C", "D", "E"].map(asTeamId),
+              encounterIds: [],
+              qualifyingSpots: null,
+            },
+          ],
+        },
+        swissContext({ byesByTeam: new Map([[asTeamId("E"), 1]]) }),
+      ),
       authorization: allowAll,
       clock,
     });
@@ -484,8 +478,7 @@ describe("competition standings of a Swiss fixture", () => {
   it("has no Swiss table before any official result or credited bye", async () => {
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([]),
-      structure: structureReader(null),
-      swissStandings: { find: async () => swissContext({}) },
+      standingContext: contextReader(null, swissContext({})),
       authorization: allowAll,
       clock,
     });
@@ -530,7 +523,7 @@ describe("competition standings by group (#359)", () => {
     };
     const useCase = new GetCompetitionStandingsUseCase({
       standings: new StandingRepo([stored]),
-      structure: structureReader({
+      standingContext: contextReader({
         tables: stored.tables.map((table) => ({
           stageId: "plan-1:stage:1",
           stageKind: "groups",
@@ -542,7 +535,6 @@ describe("competition standings by group (#359)", () => {
           qualifyingSpots: 2,
         })),
       }),
-      swissStandings: { find: async () => null },
       authorization: allowRead,
       clock,
     });
@@ -576,8 +568,7 @@ describe("competition standings by group (#359)", () => {
     const read = (tables: ReturnType<typeof stage>[]) =>
       new GetCompetitionStandingsUseCase({
         standings: new StandingRepo([stored]),
-        structure: structureReader({ tables }),
-        swissStandings: { find: async () => null },
+        standingContext: contextReader({ tables }),
         authorization: allowRead,
         clock,
       }).execute({
@@ -625,13 +616,16 @@ const LEAGUE: CompetitionStandingStructure = {
   ],
 };
 
-function structureReader(structure: CompetitionStandingStructure | null) {
+function contextReader(
+  structure: CompetitionStandingStructure | null,
+  swiss: CompetitionSwissStandingContext | null = null,
+) {
   const queries: [string, string][] = [];
   return {
     queries,
     async find(organizationId: string, competitionId: string) {
       queries.push([organizationId, competitionId]);
-      return structure;
+      return { structure, swiss };
     },
   };
 }

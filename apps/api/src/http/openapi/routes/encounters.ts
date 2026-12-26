@@ -2,6 +2,8 @@ import { defineRoute, PLAN_GATED_DESCRIPTION } from "@/http/openapi/define-route
 import { pathParams } from "@/http/openapi/path-params.ts";
 import {
   AcceptScheduleChangeProposalRequest,
+  CaptureManualCandidatesRequest,
+  CaptureManualCandidatesResponse,
   CounterScheduleChangeProposalRequest,
   CreateScheduleChangeRequest,
   EncounterProviderSync,
@@ -10,6 +12,7 @@ import {
   GetMatchCenterResponse,
   ListCompetitionEncountersResponse,
   ListEncounterCandidatesResponse,
+  ListManualCandidatesResponse,
   ListScheduleChangeRequestsResponse,
   RequestEncounterProviderSyncResponse,
   RejectScheduleChangeProposalRequest,
@@ -38,10 +41,60 @@ export const listEncounterCandidatesRoute = defineRoute({
   errors: [401, 404, 503],
 });
 
+const MANUAL_CANDIDATE_ERRORS = {
+  403: "The actor neither speaks for the Team nor approves results (`game_data.manual_capture_forbidden`)",
+  404: "Encounter not found in this organization (`game_data.manual_capture_encounter_not_found`)",
+} as const;
+
+export const captureManualCandidatesRoute = defineRoute({
+  method: "post",
+  path: "/organizations/{organizationId}/encounters/{encounterId}/manual-candidates",
+  operationId: "captureManualCandidates",
+  tags: ["encounters"],
+  summary: "Type in the result of every official slot as candidates",
+  description:
+    "Only for competitions whose `resultSource` is `manual`. Nothing competitive changes: the returned references must still be proposed and confirmed through the official selection, or approved by an operator. Repeating the same content returns the stored candidates, so a rival who types the same result can confirm the pending proposal.",
+  params: pathParams(["organizationId", "encounterId"]),
+  body: CaptureManualCandidatesRequest,
+  success: {
+    status: 200,
+    description: "The candidates, in slot order",
+    schema: CaptureManualCandidatesResponse,
+  },
+  errors: [400, 401, 403, 404, 409, 503],
+  errorDescriptions: {
+    ...MANUAL_CANDIDATE_ERRORS,
+    400: "Malformed body (`api.validation_error`), wrong slots (`game_data.manual_capture_invalid_slots`), an impossible score (`game_data.manual_capture_invalid_score`), a player outside the Team's roster or repeated (`game_data.manual_capture_invalid_player`), impossible counts (`game_data.manual_capture_invalid_stats`), or goals and assists that exceed the Team's score (`game_data.manual_capture_invalid_totals`)",
+    409: "The competition takes its results from EA (`game_data.encounter_result_source_not_manual`) or does not capture individual statistics (`game_data.manual_player_stats_disabled`), or a match has not reached its scheduled start (`game_data.manual_capture_slot_not_started`)",
+    503: "The candidates could not be stored; nothing was saved (`results.candidate_data_unavailable`)",
+  },
+});
+
+export const listManualCandidatesRoute = defineRoute({
+  method: "get",
+  path: "/organizations/{organizationId}/encounters/{encounterId}/manual-candidates",
+  operationId: "listManualCandidates",
+  tags: ["encounters"],
+  summary: "Read an Encounter's typed-in candidates and what a capture needs",
+  description:
+    "For the Encounter's captains, vice-captains, staff and organizers. When the competition captures individual statistics it includes both rosters, so either captain can record both Teams and review what the rival recorded.",
+  params: pathParams(["organizationId", "encounterId"]),
+  success: {
+    status: 200,
+    description: "Slots, Teams with their rosters, and candidates, newest first",
+    schema: ListManualCandidatesResponse,
+  },
+  errors: [401, 403, 404, 409],
+  errorDescriptions: {
+    ...MANUAL_CANDIDATE_ERRORS,
+    409: "The competition takes its results from EA (`game_data.encounter_result_source_not_manual`)",
+  },
+});
+
 const ENCOUNTER_SYNC_ERRORS = {
   403: "The actor sees the Encounter or its organization but cannot propose its official selection (`game_data.encounter_sync_forbidden`)",
   404: "Encounter not found, or not visible to the actor (`scheduling.encounter_not_found`)",
-  409: "A Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
+  409: "The competition's results are manual (`game_data.encounter_result_source_manual`), or a Team has no connected EA club (`game_data.encounter_clubs_not_connected`, `details.sides`) or not an EA Clubs one (`game_data.encounter_clubs_provider_mismatch`)",
 } as const;
 
 export const requestEncounterProviderSyncRoute = defineRoute({

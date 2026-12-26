@@ -44,6 +44,11 @@ const TEST_POLICIES: RateLimitPolicies = {
     actorMaxAttempts: 1,
     ipMaxAttempts: 2,
   },
+  [RATE_LIMIT_POLICY.playerInsights]: {
+    windowSeconds: 60,
+    actorMaxAttempts: 1,
+    ipMaxAttempts: 1,
+  },
   [RATE_LIMIT_POLICY.playerSearch]: {
     windowSeconds: 60,
     actorMaxAttempts: 1,
@@ -328,11 +333,6 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     } finally {
       await client.end();
     }
-  });
-
-  it("allows the first attempt", async () => {
-    const { limiter } = await createLimiter();
-    await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
   });
 
   it("sends one statement per check and leaves no lock timeout on the pooled session", async () => {

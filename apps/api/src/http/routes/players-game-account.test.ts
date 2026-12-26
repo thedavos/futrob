@@ -7,7 +7,7 @@ describe("apps/api personal game account routes", () => {
     const actor = "actor-update-game-account";
     const headers = serviceHeaders(actor);
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -19,7 +19,7 @@ describe("apps/api personal game account routes", () => {
       }),
     });
 
-    const profileResponse = await app.request("/api/v1/players/me", { headers });
+    const profileResponse = await app.request("/v1/players/me", { headers });
     expect(profileResponse.status).toBe(200);
     const profile = (await profileResponse.json()) as {
       gameAccounts: readonly { readonly id: string }[];
@@ -27,7 +27,7 @@ describe("apps/api personal game account routes", () => {
     const accountId = profile.gameAccounts[0]?.id;
     expect(accountId).toBeTruthy();
 
-    const response = await app.request(`/api/v1/players/me/game-accounts/${accountId}`, {
+    const response = await app.request(`/v1/players/me/game-accounts/${accountId}`, {
       method: "PATCH",
       headers,
       body: JSON.stringify({
@@ -54,7 +54,7 @@ describe("apps/api personal game account routes", () => {
     const actor = "actor-update-game-account-conflict";
     const headers = serviceHeaders(actor);
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -65,7 +65,7 @@ describe("apps/api personal game account routes", () => {
         },
       }),
     });
-    await app.request("/api/v1/players/me/game-accounts", {
+    await app.request("/v1/players/me/game-accounts", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -75,14 +75,14 @@ describe("apps/api personal game account routes", () => {
       }),
     });
 
-    const profileResponse = await app.request("/api/v1/players/me", { headers });
+    const profileResponse = await app.request("/v1/players/me", { headers });
     const profile = (await profileResponse.json()) as {
       gameAccounts: readonly { readonly id: string; readonly identifier: string }[];
     };
     const firstId = profile.gameAccounts.find((item) => item.identifier === "davos282")?.id;
     expect(firstId).toBeTruthy();
 
-    const response = await app.request(`/api/v1/players/me/game-accounts/${firstId}`, {
+    const response = await app.request(`/v1/players/me/game-accounts/${firstId}`, {
       method: "PATCH",
       headers,
       body: JSON.stringify({
@@ -101,7 +101,7 @@ describe("apps/api personal game account routes", () => {
     const actor = "actor-update-game-account-missing";
     const headers = serviceHeaders(actor);
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -113,7 +113,7 @@ describe("apps/api personal game account routes", () => {
       }),
     });
 
-    const response = await app.request("/api/v1/players/me/game-accounts/missing-account", {
+    const response = await app.request("/v1/players/me/game-accounts/missing-account", {
       method: "PATCH",
       headers,
       body: JSON.stringify({

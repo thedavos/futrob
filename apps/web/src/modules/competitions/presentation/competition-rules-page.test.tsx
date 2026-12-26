@@ -238,7 +238,6 @@ describe("Competition rules page", () => {
 
     expect(await screen.findByText("4 to 16 teams")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Rules" })).toBeTruthy();
-    expect(screen.getByText("4 to 16 teams")).toBeTruthy();
     expect(screen.getByText("Goal difference")).toBeTruthy();
   });
 

@@ -12,7 +12,7 @@ const PATH = "/encounters/{encounterId}/schedule-snapshot";
 describe("schedule-snapshot OpenAPI contract", () => {
   it("matches GET 200 and PUT 409 on a fixture-managed encounter", async () => {
     const { app, encounter, organizationId, competitionId } = await publishLeagueWithFixture();
-    const url = `/api/v1/encounters/${encounter.id}/schedule-snapshot`;
+    const url = `/v1/encounters/${encounter.id}/schedule-snapshot`;
 
     const snapshot = await app.request(url, { headers: serviceHeaders(LEAGUE_ORGANIZER) });
     expect(snapshot.status).toBe(200);

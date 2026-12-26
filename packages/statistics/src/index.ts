@@ -1,4 +1,5 @@
 export type {
+  PlayerContributionSource,
   PlayerCorrelationStatus,
   PlayerMatchContribution,
 } from "./domain/entities/player-match-contribution.ts";
@@ -78,10 +79,11 @@ export type {
   CompetitionStandingTableStructure,
 } from "./domain/ports/competition-standing-structure-reader.port.ts";
 export type {
+  CompetitionStandingContext,
+  CompetitionStandingContextReaderPort,
   CompetitionSwissProgress,
   CompetitionSwissStandingContext,
-  CompetitionSwissStandingReaderPort,
-} from "./domain/ports/competition-swiss-standing-reader.port.ts";
+} from "./domain/ports/competition-standing-context-reader.port.ts";
 export { applySwissStandings } from "./domain/policies/apply-swiss-standings.ts";
 export {
   composeCompetitionStandings,

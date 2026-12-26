@@ -69,6 +69,7 @@ import {
   snapshotProviderSlots,
   statusConflict,
   versionConflict,
+  writeIfEligibleFor,
 } from "../selection-command-support.ts";
 import { conflictOrReplay, lookupReplay, replayOutput } from "../selection-replay.ts";
 
@@ -200,7 +201,11 @@ export class RecordAdministrativeOfficialResultUseCase {
         });
       }
     }
-    const snapshots = await snapshotProviderSlots(this.deps.providerMatches, providerSlots);
+    const snapshots = await snapshotProviderSlots(
+      this.deps.providerMatches,
+      providerSlots,
+      encounter,
+    );
     if (!snapshots.ok) return err(snapshots.error);
     if (snapshots.flags.length > 0 && input.acknowledgeIntegrityFlags !== true) {
       return err(
@@ -334,12 +339,7 @@ export class RecordAdministrativeOfficialResultUseCase {
     if (refs.length === 0) {
       committed = await commit();
     } else {
-      const persisted = await this.deps.associations.writeIfEligible(
-        encounter.organizationId,
-        encounter.encounterId,
-        refs,
-        commit,
-      );
+      const persisted = await writeIfEligibleFor(this.deps.associations, encounter, refs, commit);
       if (persisted.status === "ineligible") {
         return err(
           new CandidateNotAssociated({

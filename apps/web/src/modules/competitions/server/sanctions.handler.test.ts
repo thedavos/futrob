@@ -9,7 +9,7 @@ import {
   type ConnectProductApi,
 } from "./sanctions.handler.ts";
 
-const API = "https://api.futrob.test/api/v1";
+const API = "https://api.futrob.test/v1";
 const COMPETITION = `${API}/organizations/org-1/competitions/cmp-1`;
 const params = { organizationId: "org-1", competitionId: "cmp-1" };
 

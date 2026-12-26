@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "start": "tsx src/main.ts",
+    "start": "exec node --import tsx src/main.ts",
     "migrate": "tsx src/migrate.ts",
     "format": "vp fmt",
     "lint": "vp lint",
@@ -39,6 +39,7 @@
     "@futrob/ui-tokens": "0.1.0",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.4",
+    "aws4fetch": "^1.0.20",
     "hono": "^5.0.0",
     "opentype.js": "2.0.2",
     "pdf-lib": "^1.17.1",

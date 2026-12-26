@@ -28,6 +28,10 @@ export class InMemoryRawObservationRepository implements RawObservationRepositor
     }
     return Promise.resolve();
   }
+
+  async appendMany(observations: readonly RawProviderObservation[]): Promise<void> {
+    for (const observation of observations) await this.append(observation);
+  }
 }
 
 export class InMemoryProviderMatchRepository implements ProviderMatchRepository {

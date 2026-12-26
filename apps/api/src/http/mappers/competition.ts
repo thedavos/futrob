@@ -26,6 +26,8 @@ export function competitionDto(competition: Competition): CompetitionDto {
     schedule: competition.schedule,
     cover: competition.cover,
     exploreListing: competition.exploreListing,
+    resultSource: competition.resultSource,
+    manualPlayerStatsEnabled: competition.manualPlayerStatsEnabled,
     createdAt: competition.createdAt.toISOString(),
     updatedAt: competition.updatedAt.toISOString(),
   };

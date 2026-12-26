@@ -5,6 +5,7 @@ export type {
   ProviderPlayerMatchStats,
 } from "./domain/entities/provider-match.ts";
 export type {
+  RawObservationIngestionContext,
   RawProviderObservation,
   ProviderResourceType,
 } from "./domain/entities/raw-provider-observation.ts";
@@ -73,6 +74,17 @@ export type {
 export type { GameDataProviderRegistryPort } from "./domain/ports/game-data-provider-registry.port.ts";
 export type { ProviderMatchRepository } from "./domain/ports/provider-match.repository.ts";
 export type { RawObservationRepository } from "./domain/ports/raw-observation.repository.ts";
+export type { RawObservationRetentionRepository } from "./domain/ports/raw-observation-retention.repository.ts";
+export type {
+  RawObservationArchiveContent,
+  RawObservationArchivePort,
+  RawObservationArchiveReceipt,
+} from "./domain/ports/raw-observation-archive.port.ts";
+export {
+  RawObservationArchiveCorrupted,
+  RawObservationArchiveUnavailable,
+  type RawObservationArchiveError,
+} from "./domain/errors/raw-observation-archive.errors.ts";
 export type { ProviderSyncJobRepository } from "./domain/ports/provider-sync-job.repository.ts";
 export type {
   DueProviderSyncTarget,
@@ -117,6 +129,7 @@ export {
   type GetPlayerGameProfileInput,
   type PlayerGameProfilePeriod,
   type PlayerGameProfileResult,
+  type PlayerProfileMatch,
 } from "./application/get-player-game-profile/get-player-game-profile.use-case.ts";
 export type {
   AttributeCategory,
@@ -126,7 +139,8 @@ export type {
   PlayerGameAppearanceSample,
   PlayerGameOutcome,
 } from "./domain/policies/player-attribute-overview.ts";
-export type { PlayerPitchRole } from "./domain/policies/player-pitch-role.ts";
+export { computePlayerAttributeOverview } from "./domain/policies/player-attribute-overview.ts";
+export { playerPitchRole, type PlayerPitchRole } from "./domain/policies/player-pitch-role.ts";
 export type {
   PlayerEvolutionPoint,
   PlayerGameProfile,
@@ -142,6 +156,11 @@ export {
   type PlayerRecentProviderMatchResult,
 } from "./application/get-player-recent-provider-match/get-player-recent-provider-match.use-case.ts";
 export { SyncRecentProviderMatchesUseCase } from "./application/sync-recent-provider-matches/sync-recent-provider-matches.use-case.ts";
+export {
+  ArchiveRawProviderObservationsUseCase,
+  RAW_OBSERVATION_RETENTION_DAYS,
+  type ArchiveRawProviderObservationsResult,
+} from "./application/archive-raw-provider-observations/archive-raw-provider-observations.use-case.ts";
 export {
   EnqueueProviderSyncJobUseCase,
   type EnqueueProviderSyncJobInput,
@@ -159,3 +178,44 @@ export {
 export { GetProviderSyncStatusUseCase } from "./application/get-provider-sync-status/get-provider-sync-status.use-case.ts";
 export { ExecuteProviderSyncJobUseCase } from "./application/execute-provider-sync-job/execute-provider-sync-job.use-case.ts";
 export { GetProviderHealthUseCase } from "./application/get-provider-health/get-provider-health.use-case.ts";
+export {
+  manualCaptureToProviderMatch,
+  type ManualMatchCapture,
+  type ManualMatchTeam,
+  type ManualPlayerLine,
+} from "./domain/entities/manual-match-capture.ts";
+export {
+  EncounterResultSourceNotManual,
+  ManualCaptureEncounterNotFound,
+  ManualCaptureForbidden,
+  ManualCaptureInvalidPlayer,
+  ManualCaptureInvalidScore,
+  ManualCaptureInvalidSlots,
+  ManualCaptureInvalidStats,
+  ManualCaptureInvalidTotals,
+  ManualCaptureSlotNotStarted,
+  ManualPlayerStatsDisabled,
+  type CaptureManualMatchesError,
+  type ManualCaptureAccessError,
+  type ManualCaptureInputError,
+} from "./domain/errors/manual-capture.errors.ts";
+export {
+  MANUAL_CAPTURE_MAX_GOALS,
+  type ManualSlotInput,
+} from "./domain/policies/manual-capture.ts";
+export type { ManualMatchCaptureRepository } from "./domain/ports/manual-match-capture.repository.ts";
+export type {
+  ManualCaptureAuthorityPort,
+  ManualCaptureEncounter,
+  ManualCaptureEncounterReader,
+  ManualCapturePlayer,
+  ManualCaptureRosterReader,
+} from "./domain/ports/manual-capture-context.port.ts";
+export {
+  CaptureManualMatchesUseCase,
+  type CaptureManualMatchesInput,
+} from "./application/capture-manual-matches/capture-manual-matches.use-case.ts";
+export {
+  ListManualCapturesUseCase,
+  type ManualCapturesView,
+} from "./application/list-manual-captures/list-manual-captures.use-case.ts";

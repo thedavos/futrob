@@ -300,6 +300,14 @@ function Rankings({
       </ScrollView>
       <ReadState query={query} copy={copy.rankings} forbidden={forbidden}>
         {(response) => {
+          if (response.dataSource?.unavailableKinds.includes(kind)) {
+            return (
+              <EmptyState
+                title={copy.rankings.unavailableTitle(copy.rankings.kind[kind])}
+                description={copy.rankings.unavailableDescription}
+              />
+            );
+          }
           const selected = selectRankingSnapshot(response, kind);
           if (!selected) {
             return (

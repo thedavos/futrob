@@ -22,7 +22,7 @@ export async function createOrganizationCompetitionFixture(
   const input = inputSchema.parse(JSON.parse(init.body));
   const organization = await parseResponse(
     completeOrganizationOnboardingResponseSchema,
-    await app.request("/api/v1/identity/onboarding/organization", {
+    await app.request("/v1/identity/onboarding/organization", {
       ...init,
       body: JSON.stringify({
         name: input.name,
@@ -33,7 +33,7 @@ export async function createOrganizationCompetitionFixture(
   );
   const competition = await parseResponse(
     competitionDraftSchema,
-    await app.request(`/api/v1/organizations/${organization.organizationId}/competitions`, {
+    await app.request(`/v1/organizations/${organization.organizationId}/competitions`, {
       ...init,
       body: JSON.stringify(input.competition),
     }),

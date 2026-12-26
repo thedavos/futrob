@@ -117,7 +117,7 @@ El portal publica solo el escudo que el servidor leyó de EA para el club conect
   misma escritura. Cada guardado es una nueva `crest_revision` con `crest_pending` activo y
   `crest_checked_at` a `null`: la consulta queda pendiente para ese guardado.
 - **Cuándo se consulta.** Solo en lote, fuera de cualquier petición: vincular o cambiar de club
-  guarda la conexión y responde sin esperar a EA. El Cron del Worker llama cada minuto a
+  guarda la conexión y responde sin esperar a EA. El Cron del Worker llama cada 5 minutos a
   `POST /api/v1/internal/teams/external-club-crests/run` (secreto interno), que consulta hasta 5
   conexiones EA pendientes o sin escudo, primero las nunca consultadas desde su guardado. Solo una
   respuesta de EA resuelve la consulta pendiente; un fallo deja el escudo almacenado (la ficha

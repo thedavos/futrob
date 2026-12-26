@@ -1,3 +1,4 @@
+import type { ResolvePostAuthDestinationResponse } from "@futrob/api-contracts";
 import type { NavigateOptions, RegisteredRouter } from "@tanstack/react-router";
 import { organizationsBrowserClient } from "@/modules/organizations/presentation/organizations-browser-client.ts";
 import { resolveSafeRedirect } from "@/modules/identity/presentation/safe-redirect.ts";
@@ -11,6 +12,28 @@ type HistoryLike = {
 };
 
 export type AfterAuthKind = "login" | "signup";
+
+export type PostAuthRouteTarget =
+  | { readonly to: "/orgs/$orgId"; readonly params: { readonly orgId: string } }
+  | { readonly to: "/orgs" }
+  | { readonly to: "/player" }
+  | { readonly to: "/onboarding" };
+
+/** Maps the server post-auth destination to a typed TanStack Router target. */
+export function toPostAuthRouteTarget(
+  destination: ResolvePostAuthDestinationResponse["destination"],
+): PostAuthRouteTarget {
+  switch (destination.kind) {
+    case "organization":
+      return { to: "/orgs/$orgId", params: { orgId: destination.organizationId } };
+    case "organizationPicker":
+      return { to: "/orgs" };
+    case "personal":
+      return { to: "/player" };
+    case "onboarding":
+      return { to: "/onboarding" };
+  }
+}
 
 /** Post-auth navigation policy for the auth tunnel. Forms stay unaware of invite paths. */
 export async function navigateAfterAuth(input: {
@@ -32,22 +55,7 @@ export async function navigateAfterAuth(input: {
 
   try {
     const { destination } = await organizationsBrowserClient.resolvePostAuthDestination();
-    if (destination.kind === "organization") {
-      await input.navigate({
-        to: "/orgs/$orgId",
-        params: { orgId: destination.organizationId },
-      });
-      return;
-    }
-    if (destination.kind === "organizationPicker") {
-      await input.navigate({ to: "/orgs" });
-      return;
-    }
-    if (destination.kind === "personal") {
-      await input.navigate({ to: "/player" });
-      return;
-    }
-    await input.navigate({ to: "/onboarding" });
+    await input.navigate(toPostAuthRouteTarget(destination));
   } catch {
     await input.navigate({ to: "/onboarding" });
   }

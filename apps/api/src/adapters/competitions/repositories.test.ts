@@ -6,11 +6,8 @@ import { asPgPool } from "@/adapters/persistence/pg-test-double.ts";
 import { pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import { PostgresTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import { InMemoryCompetitionRepository } from "./in-memory.repository.ts";
-import {
-  PostgresCompetitionRepository,
-  type CompetitionRow,
-  type CompetitionRulesRow,
-} from "./postgres.repository.ts";
+import type { CompetitionRulesRow } from "./competition-rules-row.ts";
+import { PostgresCompetitionRepository, type CompetitionRow } from "./postgres.repository.ts";
 
 const draft: CompetitionDraft = {
   competition: {
@@ -20,6 +17,8 @@ const draft: CompetitionDraft = {
     status: "draft",
     modality: "fc-clubs",
     exploreListing: "listed",
+    resultSource: "ea-clubs",
+    manualPlayerStatsEnabled: false,
     gameEdition: "FC 26",
     platform: "playstation",
     region: "south-america",
@@ -91,6 +90,15 @@ describe.each(repositoryCases())("competition %s repository", (_name, createRepo
     await expect(
       repository.findRulesByCompetitionId(asCompetitionId("competition-1")),
     ).resolves.toMatchObject({ rankingEligibility });
+  });
+
+  it("round-trips the result source and manual player stats", async () => {
+    const repository = createRepository();
+    const settings = { resultSource: "manual", manualPlayerStatsEnabled: true } as const;
+    await repository.saveDraft({ ...draft, competition: { ...draft.competition, ...settings } });
+    await expect(
+      repository.findById(asOrganizationId("org-1"), asCompetitionId("competition-1")),
+    ).resolves.toMatchObject({ competition: settings });
   });
 
   it("lists competitions for an organization newest-first", async () => {
@@ -275,6 +283,8 @@ class FakeCompetitionPool {
         created_at: pgTimestampSchema.parse(values[12]),
         updated_at: pgTimestampSchema.parse(values[13]),
         explore_listing: "listed",
+        result_source: z.string().parse(values[20]),
+        manual_player_stats_enabled: z.boolean().parse(values[21]),
       };
       this.competitions.set(row.id, row);
       return { rows: [row] };

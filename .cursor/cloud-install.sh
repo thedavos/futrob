@@ -134,7 +134,7 @@ if ! grep -q '^ENVIRONMENT=' apps/web/.dev.vars; then
 fi
 
 if ! grep -q '^FUTROB_API_BASE_URL=' apps/web/.dev.vars; then
-  printf '\nFUTROB_API_BASE_URL=http://localhost:8787/api/v1\n' >> apps/web/.dev.vars
+  printf '\nFUTROB_API_BASE_URL=http://localhost:8787/v1\n' >> apps/web/.dev.vars
 fi
 # Auth, actors and BFF rate limits live in the product Postgres (ADR-0021, ADR-0034).
 # apps/auth (Node) reads DATABASE_URL; the web Worker never connects to it.

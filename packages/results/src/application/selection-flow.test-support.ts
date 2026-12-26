@@ -248,6 +248,7 @@ export function createSelectionHarness(options: HarnessOptions = {}) {
     homeExternalClubId: "club-home",
     awayExternalClubId: "club-away",
     providerKey: "ea-clubs",
+    acceptsProviderMatches: true,
   });
   reader.encounters.set(ENCOUNTER, snapshot(ENCOUNTER));
 

@@ -88,15 +88,24 @@ export const EmptyRoster: Story = {
   args: {
     detail: { ...detail, roster: { ...detail.roster, memberCount: 0 }, members: [] },
   },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Sin jugadores registrados")).toBeVisible();
-  },
 };
 
 export const MissingExternalClub: Story = {
   args: {
     detail: missingClubTeam,
     selectedTeamId: missingClubTeam.team.id,
+  },
+};
+
+export const ManualResults: Story = {
+  name: "Manual results, no EA club",
+  args: {
+    detail: missingClubTeam,
+    manualResults: true,
+    selectedTeamId: missingClubTeam.team.id,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).not.toHaveTextContent(/\bEA\b/);
   },
 };
 

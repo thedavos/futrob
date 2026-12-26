@@ -18,6 +18,14 @@ export class DuplicateProviderMatch extends TaggedError("DuplicateProviderMatch"
   message: string;
 }> {}
 
+/** A manual capture can only fill the official slot it was typed in for. */
+export class CapturedSlotMismatch extends TaggedError("CapturedSlotMismatch")<{
+  code: "results.captured_slot_mismatch";
+  message: string;
+  officialSlot: number;
+  capturedSlot: number;
+}> {}
+
 export class CandidateNotAssociated extends TaggedError("CandidateNotAssociated")<{
   code: "results.candidate_not_associated";
   message: string;
@@ -35,4 +43,5 @@ export type SelectOfficialMatchesError =
   | OfficialSelectionForbidden
   | InvalidSelection
   | DuplicateProviderMatch
+  | CapturedSlotMismatch
   | CandidateNotAssociated;

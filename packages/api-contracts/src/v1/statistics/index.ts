@@ -61,4 +61,5 @@ export {
   type GetTeamPerformanceRankingResponse,
 } from "./team-performance.schemas.ts";
 
+export * from "./data-source.schemas.ts";
 export { rebuildCompetitionStatisticsResponseSchema } from "./schemas.ts";

@@ -13,6 +13,8 @@ import type { CompetitionEntry, CompetitionEntryRepository } from "@futrob/compe
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
+type CompetitionTeamRef = Pick<CompetitionEntry, "organizationId" | "competitionId" | "teamId">;
+
 export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepository {
   readonly rows = new Map<string, CompetitionEntry>();
 
@@ -74,6 +76,19 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
       );
   }
 
+  async listByCompetitionAndTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ) {
+    return [...this.rows.values()].filter(
+      (entry) =>
+        entry.organizationId === organizationId &&
+        entry.competitionId === competitionId &&
+        teamIds.includes(entry.teamId),
+    );
+  }
+
   async listByCompetitions(
     organizationId: OrganizationId,
     competitionIds: readonly CompetitionId[],
@@ -88,6 +103,19 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
       .sort(
         (a, b) => compareTime(a.createdAt, b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       );
+  }
+
+  async listByCompetitionTeams(refs: readonly CompetitionTeamRef[]) {
+    const found = new Set<CompetitionEntry>();
+    for (const ref of refs) {
+      const entry = await this.findByCompetitionAndTeam(
+        ref.organizationId,
+        ref.competitionId,
+        ref.teamId,
+      );
+      if (entry) found.add(entry);
+    }
+    return [...found];
   }
 
   async listApprovedTeamIdsByCompetition(
@@ -198,6 +226,22 @@ export class PostgresCompetitionEntryRepository implements CompetitionEntryRepos
     return result.rows.map(rehydrateEntry);
   }
 
+  async listByCompetitionAndTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ) {
+    const unique = [...new Set(teamIds)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, status, created_at, creation_key
+       FROM competition_entries
+       WHERE organization_id = $1 AND competition_id = $2 AND team_id = ANY($3::text[])`,
+      [organizationId, competitionId, unique],
+    );
+    return result.rows.map(rehydrateEntry);
+  }
+
   async listByCompetitions(
     organizationId: OrganizationId,
     competitionIds: readonly CompetitionId[],
@@ -210,6 +254,23 @@ export class PostgresCompetitionEntryRepository implements CompetitionEntryRepos
        WHERE organization_id = $1 AND competition_id = ANY($2::text[])
        ORDER BY date_trunc('milliseconds', created_at) ASC, id ASC`,
       [organizationId, unique],
+    );
+    return result.rows.map(rehydrateEntry);
+  }
+
+  async listByCompetitionTeams(refs: readonly CompetitionTeamRef[]) {
+    if (refs.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, status, created_at, creation_key
+       FROM competition_entries
+       WHERE (organization_id, competition_id, team_id) IN (
+         SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
+       )`,
+      [
+        refs.map((ref) => ref.organizationId),
+        refs.map((ref) => ref.competitionId),
+        refs.map((ref) => ref.teamId),
+      ],
     );
     return result.rows.map(rehydrateEntry);
   }

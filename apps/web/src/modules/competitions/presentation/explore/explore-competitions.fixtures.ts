@@ -25,6 +25,8 @@ export function exploreCompetitionFixture(
       status: "published",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "FC 26",
       platform: "playstation",
       region: "south-america",

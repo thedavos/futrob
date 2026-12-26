@@ -20,6 +20,7 @@ import {
   type SeriesResolutionReaderPort,
   type EncounterCandidateAssociationRepository,
   type EncounterReaderPort,
+  type EncounterSummaryReaderPort,
   type OfficialMatchSelectionRepository,
   type OfficialResultReaderPort,
   type OfficialResultRepository,
@@ -54,6 +55,7 @@ export function createResultsModule(input: {
   readonly authorization: AuthorizationPort & AuthorizationBatchPort;
   readonly eventPublisher: EventPublisherPort;
   readonly encounterReader: EncounterReaderPort;
+  readonly encounterSummaries: EncounterSummaryReaderPort;
   readonly providerMatches: ProviderMatchReaderPort;
   readonly teamRepresentation: TeamRepresentationPort;
   /** Reschedules and sanctions an administrative result may carry out (#356). */
@@ -144,7 +146,11 @@ export function createResultsModule(input: {
       associations,
       clock,
     }),
-    selectOfficialMatches: new SelectOfficialMatchesUseCase({ ...selectionDeps, ...partyDeps }),
+    selectOfficialMatches: new SelectOfficialMatchesUseCase({
+      ...selectionDeps,
+      ...partyDeps,
+      providerMatches: input.providerMatches,
+    }),
     confirmOfficialSelection: new ConfirmOfficialSelectionUseCase({
       ...selectionDeps,
       ...partyDeps,
@@ -171,7 +177,7 @@ export function createResultsModule(input: {
     getOfficialSelection: new GetOfficialSelectionUseCase({ ...selectionDeps, ...partyDeps }),
     listCompetitionDisputes: new ListCompetitionDisputesUseCase({
       disputes: selections,
-      encounterReader: input.encounterReader,
+      encounters: input.encounterSummaries,
       authorization: input.authorization,
     }),
     cancelOpenSelection: new CancelOpenSelectionUseCase({

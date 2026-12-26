@@ -116,6 +116,12 @@ export class FixturePlans implements FixturePlanRepository {
     return null;
   }
 
+  async findActiveStageKind(input: Parameters<FixturePlanRepository["findActiveStageKind"]>[0]) {
+    const plans = await this.listActive(input.organizationId, input.competitionId);
+    const stages = plans.flatMap((plan) => plan.stages);
+    return stages.find((stage) => stage.id === input.stageId)?.kind ?? null;
+  }
+
   async save(plan: FixturePlan) {
     const existing = await this.findByGenerationVersion(
       plan.organizationId,
@@ -190,6 +196,9 @@ export class Snapshots implements EncounterScheduleRepository {
   async upsert(snapshot: EncounterScheduleSnapshot) {
     this.rows.set(snapshot.encounterId, snapshot);
     return snapshot;
+  }
+  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]) {
+    for (const snapshot of snapshots) this.rows.set(snapshot.encounterId, snapshot);
   }
   async deleteByEncounterIds(encounterIds: readonly EncounterId[]) {
     for (const encounterId of encounterIds) this.rows.delete(encounterId);

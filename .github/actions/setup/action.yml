@@ -1,0 +1,86 @@
+name: Setup Node and dependencies
+description: Node 24 plus the locked dependencies, restored from cache when nothing about them changed.
+inputs:
+  save-cache:
+    description: Save the installed tree on a miss. Set it in one job per run; the others would race it.
+    default: "false"
+  chromium:
+    description: Also install the headless Chromium that Playwright pins.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Resolve runner image
+      id: image
+      shell: bash
+      run: echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+
+    # The key covers everything that decides what `npm ci` writes: the lockfile, the manifests with
+    # their install scripts, the StyleX patch that `prepare` applies, .npmrc and this file.
+    - name: Restore node_modules
+      id: modules
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+        key: node-modules-${{ runner.arch }}-${{ steps.image.outputs.os }}-${{ hashFiles('package-lock.json', '.npmrc', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'tools/stylex/guard-unplugin-css.cjs', '.github/actions/setup/action.yml') }}
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: ${{ steps.modules.outputs.cache-hit != 'true' && 'npm' || '' }}
+        package-manager-cache: false
+
+    - name: Install dependencies
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+
+    - name: Save node_modules
+      if: inputs.save-cache == 'true' && steps.modules.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+          packages/*/node_modules
+        key: ${{ steps.modules.outputs.cache-primary-key }}
+
+    - name: Resolve Playwright version
+      id: playwright
+      if: inputs.chromium == 'true'
+      shell: bash
+      run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Chromium
+      id: chromium
+      if: inputs.chromium == 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: chromium-headless-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+    - name: Install Chromium
+      if: inputs.chromium == 'true' && steps.chromium.outputs.cache-hit != 'true'
+      shell: bash
+      run: npx playwright install --only-shell chromium
+
+    - name: Save Chromium
+      if: inputs.chromium == 'true' && inputs.save-cache == 'true' && steps.chromium.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ steps.chromium.outputs.cache-primary-key }}
+
+    # The runner image already ships Chrome's shared libraries. Pay for apt only if one is missing.
+    - name: Install missing Chromium libraries
+      if: inputs.chromium == 'true'
+      shell: bash
+      run: |
+        browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+        test -n "$browser"
+        if ldd "$browser" | grep 'not found'; then
+          npx playwright install-deps chromium
+        fi

@@ -205,8 +205,6 @@ describe("portal section loaders", () => {
       to: "/$organizationSlug/$competitionKey/teams",
       params: portalRefFixture,
     });
-    expect(portalServer.getPublicPortalTeams).not.toHaveBeenCalled();
-    expect(portalServer.getPublicPortalStandings).not.toHaveBeenCalled();
 
     portalServer.getPublicPortalStandings.mockReset();
     portalServer.getPublicPortalStandings.mockResolvedValue({

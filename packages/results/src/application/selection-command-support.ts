@@ -40,9 +40,19 @@ import {
   SelectionVersionConflict,
 } from "../domain/errors/official-selection.errors.ts";
 import { ProviderMatchSnapshotMissing } from "../domain/errors/official-result.errors.ts";
+import type { CapturedSlotMismatch } from "../domain/errors/select-official-matches.errors.ts";
+import { capturedSlotIssue } from "./captured-slot.ts";
+import type {
+  EncounterCandidateAssociationRepository,
+  WriteIfEligibleResult,
+} from "../domain/ports/encounter-candidate-association.repository.ts";
 import type { EncounterScheduleSnapshot } from "../domain/ports/encounter-reader.port.ts";
-import type { ProviderMatchReaderPort } from "../domain/ports/provider-match-reader.port.ts";
+import type {
+  CandidateMatchScope,
+  ProviderMatchReaderPort,
+} from "../domain/ports/provider-match-reader.port.ts";
 import type { TeamRepresentationPort } from "../domain/ports/team-representation.port.ts";
+import { acceptsCandidateFrom } from "../domain/policies/candidate-source.ts";
 import { integrityFlagsFor, type IntegrityFlag } from "../domain/policies/integrity-flags.ts";
 import { redactOptionalAuditReason } from "../domain/policies/audit-reason.ts";
 import { RESULT_PERMISSION } from "../domain/policies/result-permissions.ts";
@@ -74,6 +84,21 @@ export function requireReason(
       message: `A reason is required (${field})`,
     }),
   );
+}
+
+/**
+ * Writes only while every reference is an eligible candidate of the Encounter and comes from
+ * its competition's result source, whatever the stored associations say.
+ */
+export async function writeIfEligibleFor<T>(
+  associations: EncounterCandidateAssociationRepository,
+  encounter: EncounterScheduleSnapshot,
+  refs: readonly ExternalReference[],
+  write: () => Promise<T>,
+): Promise<WriteIfEligibleResult<T>> {
+  const foreign = refs.find((ref) => !acceptsCandidateFrom(encounter, ref.providerKey));
+  if (foreign) return { status: "ineligible", providerMatchRef: foreign };
+  return associations.writeIfEligible(encounter.organizationId, encounter.encounterId, refs, write);
 }
 
 /** The Team must play the Encounter, be represented by the actor and be allowed by policy. */
@@ -258,25 +283,29 @@ export type ProposalSnapshots =
       readonly slots: readonly ProviderOfficialResultSlot[];
       readonly flags: readonly IntegrityFlag[];
     }
-  | { readonly ok: false; readonly error: ProviderMatchSnapshotMissing };
+  | {
+      readonly ok: false;
+      readonly error: ProviderMatchSnapshotMissing | CapturedSlotMismatch;
+    };
 
 /** Reads every selected match from the provider and derives the integrity flags. */
 export async function snapshotProposal(
   providerMatches: ProviderMatchReaderPort,
-  proposal: Pick<OfficialSelectionProposal, "slots">,
+  proposal: Pick<OfficialSelectionProposal, "slots" | "organizationId" | "encounterId">,
 ): Promise<ProposalSnapshots> {
-  return snapshotProviderSlots(providerMatches, proposal.slots);
+  return snapshotProviderSlots(providerMatches, proposal.slots, proposal);
 }
 
 /** Snapshots the provider matches chosen for some official slots. */
 export async function snapshotProviderSlots(
   providerMatches: ProviderMatchReaderPort,
   selected: readonly OfficialSlotSelection[],
+  scope: CandidateMatchScope,
 ): Promise<ProposalSnapshots> {
   const slots: ProviderOfficialResultSlot[] = [];
   const entries: Array<{ providerMatchRef: ExternalReference; match: ProviderMatch }> = [];
   for (const slot of selected) {
-    const match = await providerMatches.getByExternalRef(slot.providerMatchRef);
+    const match = await providerMatches.getByExternalRef(slot.providerMatchRef, scope);
     if (!match) {
       return {
         ok: false,
@@ -287,6 +316,8 @@ export async function snapshotProviderSlots(
         }),
       };
     }
+    const mismatch = capturedSlotIssue(slot, match);
+    if (mismatch) return { ok: false, error: mismatch };
     entries.push({ providerMatchRef: slot.providerMatchRef, match });
     slots.push({
       officialSlot: slot.officialSlot,
@@ -359,17 +390,21 @@ export function buildApprovedResult(input: {
 
 /**
  * Freezes which Encounter team each provider side's club stood for at approval. An
- * administrative slot already names the Encounter's Teams.
+ * administrative slot already names the Encounter's Teams, and a manual capture names them as
+ * its clubs.
  */
 function attributeSlot(
   slot: OfficialResultSlotSnapshot,
   encounter: EncounterScheduleSnapshot,
 ): OfficialResultSlotSnapshot {
   if (isAdministrativeSlot(slot)) return slot;
+  const isManual = slot.providerMatchRef.providerKey === "manual";
+  const homeClubId = isManual ? encounter.homeTeamId : encounter.homeExternalClubId;
+  const awayClubId = isManual ? encounter.awayTeamId : encounter.awayExternalClubId;
   const teamOf = (externalClubId: string): TeamId | null =>
-    externalClubId === encounter.homeExternalClubId
+    externalClubId === homeClubId
       ? encounter.homeTeamId
-      : externalClubId === encounter.awayExternalClubId
+      : externalClubId === awayClubId
         ? encounter.awayTeamId
         : null;
   return {

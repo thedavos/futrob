@@ -14,7 +14,10 @@ import type {
 } from "../domain/entities/official-match-selection.ts";
 import type { OfficialResult } from "../domain/entities/official-result.ts";
 import type { ProviderMatchSnapshotMissing } from "../domain/errors/official-result.errors.ts";
-import { CandidateNotAssociated } from "../domain/errors/select-official-matches.errors.ts";
+import {
+  CandidateNotAssociated,
+  type CapturedSlotMismatch,
+} from "../domain/errors/select-official-matches.errors.ts";
 import {
   ReferenceAlreadyClaimed,
   type CommandKeyReused,
@@ -33,7 +36,12 @@ import {
   protectOfficialSelectionCommandOutput,
   type OfficialSelectionCommandOutput,
 } from "./official-selection-output.ts";
-import { buildAction, buildApprovedResult, snapshotProposal } from "./selection-command-support.ts";
+import {
+  buildAction,
+  buildApprovedResult,
+  snapshotProposal,
+  writeIfEligibleFor,
+} from "./selection-command-support.ts";
 import { conflictOrReplay } from "./selection-replay.ts";
 import type { CommandFingerprint } from "./command-fingerprint.ts";
 
@@ -49,6 +57,7 @@ export interface ConfirmProposalDeps {
 
 export type ConfirmProposalError =
   | ProviderMatchSnapshotMissing
+  | CapturedSlotMismatch
   | CandidateNotAssociated
   | SelectionVersionConflict
   | CommandKeyReused
@@ -156,16 +165,11 @@ export async function confirmProposal(
   };
 
   const refs = selectionReferences(proposal.slots);
-  const persisted = await deps.associations.writeIfEligible(
-    encounter.organizationId,
-    encounter.encounterId,
-    refs,
-    async () => {
-      const committed = await deps.selections.commitTransition(transition);
-      if (committed.status === "committed" && result) await deps.results.append(result);
-      return committed;
-    },
-  );
+  const persisted = await writeIfEligibleFor(deps.associations, encounter, refs, async () => {
+    const committed = await deps.selections.commitTransition(transition);
+    if (committed.status === "committed" && result) await deps.results.append(result);
+    return committed;
+  });
   if (persisted.status === "ineligible") {
     return err(
       new CandidateNotAssociated({

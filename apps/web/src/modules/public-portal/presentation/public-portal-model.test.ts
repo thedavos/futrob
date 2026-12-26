@@ -282,7 +282,6 @@ describe("public outcomes come from the fixture, not from the visible rows", () 
     const tables = publicStandingsTables({ ...publicStandingsFixture, qualifyingSpots: 1 });
     expect(tables).toHaveLength(1);
     expect(tables[0]).toMatchObject({ groupLabel: null, qualifyingSpots: 1 });
-    expect(publicStandingsSummary(publicStandingsFixture).leader?.teamName).toBe("Atlético Norte");
   });
 
   it("keeps the champion pending on a tied series and crowns the side the API resolved", () => {

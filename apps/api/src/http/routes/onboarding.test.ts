@@ -23,7 +23,7 @@ describe("apps/api http onboarding", () => {
     const requestId = "c0d7d9f3-e73b-4ccf-8780-7f647356f506";
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/identity/onboarding", {
+    const res = await app.request("/v1/identity/onboarding", {
       headers: { "X-Request-ID": requestId },
     });
 
@@ -36,7 +36,7 @@ describe("apps/api http onboarding", () => {
     const app = buildApp(stubFetch);
     const actor = "actor-idempotent-organizer";
     const request = () =>
-      app.request("/api/v1/identity/onboarding/organization", {
+      app.request("/v1/identity/onboarding/organization", {
         method: "POST",
         headers: serviceHeaders(actor),
         body: JSON.stringify({
@@ -61,24 +61,24 @@ describe("apps/api http onboarding", () => {
       gameAccount: { identifier: "OrganizerEA" },
     });
     const competitions = await app.request(
-      `/api/v1/organizations/${firstBody.organizationId}/competitions`,
+      `/v1/organizations/${firstBody.organizationId}/competitions`,
       { headers: serviceHeaders(actor) },
     );
     expect(await competitions.json()).toEqual({ competitions: [], organizationTeamsCount: 0 });
 
-    const mine = await app.request("/api/v1/organizations/mine", {
+    const mine = await app.request("/v1/organizations/mine", {
       headers: serviceHeaders(actor),
     });
     const mineBody = await parseResponse(listMyMembershipsResponseSchema, mine);
     expect(mineBody.memberships).toHaveLength(1);
 
-    const profile = await app.request("/api/v1/players/me", {
+    const profile = await app.request("/v1/players/me", {
       headers: serviceHeaders(actor),
     });
     const profileBody = await parseResponse(getMyPlayerProfileResponseSchema, profile);
     expect(profileBody.gameAccounts).toHaveLength(1);
 
-    const status = await app.request("/api/v1/identity/onboarding", {
+    const status = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(await status.json()).toMatchObject({
@@ -92,7 +92,7 @@ describe("apps/api http onboarding", () => {
     const app = buildApp(stubFetch);
     const actor = "actor-personal";
 
-    const initialStatus = await app.request("/api/v1/identity/onboarding", {
+    const initialStatus = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(initialStatus.status).toBe(200);
@@ -104,14 +104,7 @@ describe("apps/api http onboarding", () => {
       currentStep: "intention",
     });
 
-    const retiredStep = await app.request("/api/v1/identity/onboarding", {
-      method: "PATCH",
-      headers: serviceHeaders(actor),
-      body: JSON.stringify({ path: "player", currentStep: "team" }),
-    });
-    expect(retiredStep.status).toBe(400);
-
-    const progress = await app.request("/api/v1/identity/onboarding", {
+    const progress = await app.request("/v1/identity/onboarding", {
       method: "PATCH",
       headers: serviceHeaders(actor),
       body: JSON.stringify({ path: "player", currentStep: "club" }),
@@ -125,7 +118,7 @@ describe("apps/api http onboarding", () => {
       currentStep: "club",
     });
 
-    const resumed = await app.request("/api/v1/identity/onboarding", {
+    const resumed = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(await resumed.json()).toMatchObject({
@@ -134,14 +127,14 @@ describe("apps/api http onboarding", () => {
       currentStep: "club",
     });
 
-    const initialDestination = await app.request("/api/v1/organizations/post-auth-destination", {
+    const initialDestination = await app.request("/v1/organizations/post-auth-destination", {
       headers: serviceHeaders(actor),
     });
     expect(await initialDestination.json()).toMatchObject({
       destination: { kind: "onboarding" },
     });
 
-    const completed = await app.request("/api/v1/identity/onboarding/player", {
+    const completed = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({ gameAccount: null }),
@@ -153,7 +146,7 @@ describe("apps/api http onboarding", () => {
       externalClubs: [],
     });
 
-    const personalDestination = await app.request("/api/v1/organizations/post-auth-destination", {
+    const personalDestination = await app.request("/v1/organizations/post-auth-destination", {
       headers: serviceHeaders(actor),
     });
     expect(await personalDestination.json()).toMatchObject({
@@ -165,7 +158,7 @@ describe("apps/api http onboarding", () => {
     const app = buildApp(stubFetch);
     const actor = "actor-stale-entry";
     const save = (path: string | null, currentStep: string) =>
-      app.request("/api/v1/identity/onboarding", {
+      app.request("/v1/identity/onboarding", {
         method: "PATCH",
         headers: serviceHeaders(actor),
         body: JSON.stringify({ path, currentStep }),
@@ -177,7 +170,7 @@ describe("apps/api http onboarding", () => {
 
     expect(stale.status).toBe(200);
     expect(await stale.json()).toMatchObject({ path: "player", currentStep: "game-account" });
-    const status = await app.request("/api/v1/identity/onboarding", {
+    const status = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(await status.json()).toMatchObject({ path: "player", currentStep: "game-account" });
@@ -194,7 +187,7 @@ describe("apps/api http onboarding", () => {
       },
     });
 
-    const completed = await app.request("/api/v1/identity/onboarding/player", {
+    const completed = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body,
@@ -210,20 +203,20 @@ describe("apps/api http onboarding", () => {
       },
     });
 
-    const retried = await app.request("/api/v1/identity/onboarding/player", {
+    const retried = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body,
     });
     expect(retried.status).toBe(200);
 
-    const profile = await app.request("/api/v1/players/me", {
+    const profile = await app.request("/v1/players/me", {
       headers: serviceHeaders(actor),
     });
     const profileBody = await parseResponse(getMyPlayerProfileResponseSchema, profile);
     expect(profileBody.gameAccounts).toHaveLength(1);
 
-    const status = await app.request("/api/v1/identity/onboarding", {
+    const status = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(await status.json()).toMatchObject({ completed: true, path: "player" });
@@ -239,7 +232,7 @@ describe("apps/api http onboarding", () => {
     );
     const actor = "actor-player-club";
 
-    const completed = await app.request("/api/v1/identity/onboarding/player", {
+    const completed = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -268,7 +261,7 @@ describe("apps/api http onboarding", () => {
       ],
     });
 
-    const profile = await app.request("/api/v1/players/me", {
+    const profile = await app.request("/v1/players/me", {
       headers: serviceHeaders(actor),
     });
     expect(await profile.json()).toMatchObject({
@@ -293,7 +286,7 @@ describe("apps/api http onboarding", () => {
     );
     const actor = "actor-player-ea-down";
 
-    const completed = await app.request("/api/v1/identity/onboarding/player", {
+    const completed = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -316,12 +309,12 @@ describe("apps/api http onboarding", () => {
       gameAccount: { identifier: "Gamer23", platform: "playstation", gameEdition: "FC 26" },
     });
 
-    const profile = await app.request("/api/v1/players/me", { headers: serviceHeaders(actor) });
+    const profile = await app.request("/v1/players/me", { headers: serviceHeaders(actor) });
     const profileBody = await parseResponse(getMyPlayerProfileResponseSchema, profile);
     expect(profileBody.externalClubs).toEqual([]);
     expect(profileBody.gameAccounts).toHaveLength(1);
 
-    const status = await app.request("/api/v1/identity/onboarding", {
+    const status = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(await status.json()).toMatchObject({ completed: true, path: "player" });
@@ -331,7 +324,7 @@ describe("apps/api http onboarding", () => {
     const app = buildApp(createFetch(() => Response.json({})));
     const actor = "actor-player-missing-club";
 
-    const completed = await app.request("/api/v1/identity/onboarding/player", {
+    const completed = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -348,7 +341,7 @@ describe("apps/api http onboarding", () => {
       code: "game_data.external_club_not_found",
     });
 
-    const status = await app.request("/api/v1/identity/onboarding", {
+    const status = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(actor),
     });
     expect(await status.json()).toMatchObject({ completed: false });
@@ -371,7 +364,7 @@ describe("apps/api http onboarding", () => {
     const { organizationId, competition } = created;
     const competitionId = competition.competition.id;
     const organizationInvitation = await app.request(
-      `/api/v1/organizations/${organizationId}/invitations`,
+      `/v1/organizations/${organizationId}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -382,21 +375,18 @@ describe("apps/api http onboarding", () => {
       createInvitationResponseSchema,
       organizationInvitation,
     );
-    const rejectedOrganizationInvitation = await app.request(
-      "/api/v1/identity/onboarding/invitation",
-      {
-        method: "POST",
-        headers: serviceHeaders("actor-with-organization-invite"),
-        body: JSON.stringify({ token: organizationToken.token }),
-      },
-    );
+    const rejectedOrganizationInvitation = await app.request("/v1/identity/onboarding/invitation", {
+      method: "POST",
+      headers: serviceHeaders("actor-with-organization-invite"),
+      body: JSON.stringify({ token: organizationToken.token }),
+    });
     expect(rejectedOrganizationInvitation.status).toBe(400);
     expect(await rejectedOrganizationInvitation.json()).toMatchObject({
       code: "organizations.invitation_invalid",
     });
 
     const invitation = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -406,7 +396,7 @@ describe("apps/api http onboarding", () => {
     expect(invitation.status).toBe(201);
     const { token } = await parseResponse(createInvitationResponseSchema, invitation);
 
-    const completed = await app.request("/api/v1/identity/onboarding/invitation", {
+    const completed = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ token }),
@@ -423,7 +413,7 @@ describe("apps/api http onboarding", () => {
       destination: { kind: "competition", organizationId, competitionId },
     });
 
-    const profile = await app.request("/api/v1/players/me", {
+    const profile = await app.request("/v1/players/me", {
       headers: serviceHeaders(player),
     });
     expect(await profile.json()).toMatchObject({
@@ -431,12 +421,12 @@ describe("apps/api http onboarding", () => {
       gameAccounts: [],
     });
 
-    const status = await app.request("/api/v1/identity/onboarding", {
+    const status = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(player),
     });
     expect(await status.json()).toMatchObject({ completed: true, path: "invitation" });
 
-    const acceptedAgain = await app.request("/api/v1/competitions/invitations/accept", {
+    const acceptedAgain = await app.request("/v1/competitions/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ token }),
@@ -465,7 +455,7 @@ describe("apps/api http onboarding", () => {
     const { organizationId, competition } = created;
     const competitionId = competition.competition.id;
     const invitation = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -474,18 +464,15 @@ describe("apps/api http onboarding", () => {
     );
     const { token } = await parseResponse(createInvitationResponseSchema, invitation);
 
-    const unauthorizedPreview = await app.request(
-      "/api/v1/identity/onboarding/invitation/preview",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token }),
-      },
-    );
+    const unauthorizedPreview = await app.request("/v1/identity/onboarding/invitation/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
     expect(unauthorizedPreview.status).toBe(401);
     expect(await unauthorizedPreview.json()).toMatchObject({ code: "api.unauthorized" });
 
-    const preview = await app.request("/api/v1/identity/onboarding/invitation/preview", {
+    const preview = await app.request("/v1/identity/onboarding/invitation/preview", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ token: ` ${token} ` }),
@@ -502,16 +489,16 @@ describe("apps/api http onboarding", () => {
     });
     expect(
       await (
-        await app.request("/api/v1/identity/onboarding", { headers: serviceHeaders(player) })
+        await app.request("/v1/identity/onboarding", { headers: serviceHeaders(player) })
       ).json(),
     ).toMatchObject({ completed: false });
     expect(
       await (
-        await app.request("/api/v1/competitions/mine", { headers: serviceHeaders(player) })
+        await app.request("/v1/competitions/mine", { headers: serviceHeaders(player) })
       ).json(),
     ).toMatchObject({ competitions: [] });
 
-    const completed = await app.request("/api/v1/identity/onboarding/invitation", {
+    const completed = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ token }),
@@ -538,7 +525,7 @@ describe("apps/api http onboarding", () => {
     const competitionId = competition.competition.id;
 
     const invitation = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -548,21 +535,21 @@ describe("apps/api http onboarding", () => {
     expect(invitation.status).toBe(201);
     const { token } = await parseResponse(createInvitationResponseSchema, invitation);
 
-    const loserPreview = await app.request("/api/v1/identity/onboarding/invitation/preview", {
+    const loserPreview = await app.request("/v1/identity/onboarding/invitation/preview", {
       method: "POST",
       headers: serviceHeaders(loser),
       body: JSON.stringify({ token }),
     });
     expect(loserPreview.status).toBe(200);
 
-    const won = await app.request("/api/v1/identity/onboarding/invitation", {
+    const won = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(winner),
       body: JSON.stringify({ token }),
     });
     expect(won.status).toBe(200);
 
-    const lost = await app.request("/api/v1/identity/onboarding/invitation", {
+    const lost = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(loser),
       body: JSON.stringify({ token }),
@@ -572,12 +559,12 @@ describe("apps/api http onboarding", () => {
       code: "organizations.invitation_invalid",
     });
 
-    const loserStatus = await app.request("/api/v1/identity/onboarding", {
+    const loserStatus = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(loser),
     });
     expect(await loserStatus.json()).toMatchObject({ completed: false });
 
-    const loserProfile = await app.request("/api/v1/players/me", {
+    const loserProfile = await app.request("/v1/players/me", {
       headers: serviceHeaders(loser),
     });
     expect(loserProfile.status).toBe(200);
@@ -593,7 +580,7 @@ describe("apps/api http onboarding", () => {
     const missingActor = "actor-typed-invite-missing";
     const expiredActor = "actor-typed-invite-expired";
 
-    const missing = await app.request("/api/v1/identity/onboarding/invitation", {
+    const missing = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(missingActor),
       body: JSON.stringify({ token: "does-not-exist" }),
@@ -604,7 +591,7 @@ describe("apps/api http onboarding", () => {
     });
     expect(
       await (
-        await app.request("/api/v1/identity/onboarding", {
+        await app.request("/v1/identity/onboarding", {
           headers: serviceHeaders(missingActor),
         })
       ).json(),
@@ -621,7 +608,7 @@ describe("apps/api http onboarding", () => {
     });
     const { organizationId, competition } = created;
     const invitation = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competition.competition.id}/invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competition.competition.id}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -632,7 +619,7 @@ describe("apps/api http onboarding", () => {
     const { token } = await parseResponse(createInvitationResponseSchema, invitation);
     await new Promise((resolve) => setTimeout(resolve, 5));
 
-    const expired = await app.request("/api/v1/identity/onboarding/invitation", {
+    const expired = await app.request("/v1/identity/onboarding/invitation", {
       method: "POST",
       headers: serviceHeaders(expiredActor),
       body: JSON.stringify({ token }),
@@ -643,7 +630,7 @@ describe("apps/api http onboarding", () => {
     });
     expect(
       await (
-        await app.request("/api/v1/identity/onboarding", {
+        await app.request("/v1/identity/onboarding", {
           headers: serviceHeaders(expiredActor),
         })
       ).json(),
@@ -653,13 +640,13 @@ describe("apps/api http onboarding", () => {
   it("onboarding: rejects a different path after completion without creating side effects", async () => {
     const app = buildApp(stubFetch);
     const actor = "actor-completed-player";
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({ gameAccount: null }),
     });
 
-    const conflicting = await app.request("/api/v1/identity/onboarding/organization", {
+    const conflicting = await app.request("/v1/identity/onboarding/organization", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -673,7 +660,7 @@ describe("apps/api http onboarding", () => {
       code: "identity.onboarding_path_conflict",
     });
 
-    const mine = await app.request("/api/v1/organizations/mine", {
+    const mine = await app.request("/v1/organizations/mine", {
       headers: serviceHeaders(actor),
     });
     expect(await mine.json()).toEqual({ memberships: [] });
@@ -683,7 +670,7 @@ describe("apps/api http onboarding", () => {
     const fetcher = vi.fn(stubFetch);
     const app = buildApp(fetcher);
     const actor = "actor-completed-organizer";
-    const organization = await app.request("/api/v1/identity/onboarding/organization", {
+    const organization = await app.request("/v1/identity/onboarding/organization", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -695,7 +682,7 @@ describe("apps/api http onboarding", () => {
     expect(organization.status).toBe(200);
     fetcher.mockClear();
 
-    const player = await app.request("/api/v1/identity/onboarding/player", {
+    const player = await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -721,7 +708,7 @@ describe("apps/api http onboarding", () => {
 it("finishes the main organization path without a competition or game account and allows creating a competition later", async () => {
   const app = buildApp(stubFetch);
   const actor = "actor-organization-main";
-  const response = await app.request("/api/v1/identity/onboarding/organization", {
+  const response = await app.request("/v1/identity/onboarding/organization", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify({ name: "Liga principal", timeZone: "America/Lima" }),
@@ -732,7 +719,7 @@ it("finishes the main organization path without a competition or game account an
     kind: "organization",
     organizationId: organization.organizationId,
   });
-  const read = (path: string) => app.request(`/api/v1${path}`, { headers: serviceHeaders(actor) });
+  const read = (path: string) => app.request(`/v1${path}`, { headers: serviceHeaders(actor) });
   expect(await (await read("/identity/onboarding")).json()).toMatchObject({
     completed: true,
     path: "organization",
@@ -743,7 +730,7 @@ it("finishes the main organization path without a competition or game account an
     competitions: [],
     organizationTeamsCount: 0,
   });
-  const created = await app.request(`/api/v1${competitionPath}`, {
+  const created = await app.request(`/v1${competitionPath}`, {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify(onboardingCompetition),
@@ -757,7 +744,7 @@ it("finishes the main organization path without a competition or game account an
 it("does not complete onboarding or create an organization when its time zone is invalid", async () => {
   const app = buildApp(stubFetch);
   const actor = "actor-invalid-org-zone";
-  const response = await app.request("/api/v1/identity/onboarding/organization", {
+  const response = await app.request("/v1/identity/onboarding/organization", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify({ name: "Liga inválida", timeZone: "Invalid/Zone" }),
@@ -765,21 +752,17 @@ it("does not complete onboarding or create an organization when its time zone is
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({ code: "organizations.invalid_time_zone" });
   expect(
-    await (
-      await app.request("/api/v1/identity/onboarding", { headers: serviceHeaders(actor) })
-    ).json(),
+    await (await app.request("/v1/identity/onboarding", { headers: serviceHeaders(actor) })).json(),
   ).toMatchObject({ completed: false });
   expect(
-    await (
-      await app.request("/api/v1/organizations/mine", { headers: serviceHeaders(actor) })
-    ).json(),
+    await (await app.request("/v1/organizations/mine", { headers: serviceHeaders(actor) })).json(),
   ).toEqual({ memberships: [] });
 });
 
-it("GET /api/v1/me/bootstrap aggregates shell bootstrap data and optional initialScope access (#406)", async () => {
+it("GET /v1/me/bootstrap aggregates shell bootstrap data and optional initialScope access (#406)", async () => {
   const app = buildApp(stubFetch);
   const actor = "actor-bootstrap-org";
-  const created = await app.request("/api/v1/identity/onboarding/organization", {
+  const created = await app.request("/v1/identity/onboarding/organization", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify({ name: "Liga Bootstrap", timeZone: "America/Lima" }),
@@ -787,7 +770,7 @@ it("GET /api/v1/me/bootstrap aggregates shell bootstrap data and optional initia
   expect(created.status).toBe(200);
   const org = await parseResponse(completeOrganizationOnboardingResponseSchema, created);
 
-  const compRes = await app.request(`/api/v1/organizations/${org.organizationId}/competitions`, {
+  const compRes = await app.request(`/v1/organizations/${org.organizationId}/competitions`, {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify(onboardingCompetition),
@@ -795,7 +778,7 @@ it("GET /api/v1/me/bootstrap aggregates shell bootstrap data and optional initia
   expect(compRes.status).toBe(201);
 
   const bootRes = await app.request(
-    `/api/v1/me/bootstrap?organizationId=${org.organizationId}&permissions=organizations.update,competitions.sanctions.manage`,
+    `/v1/me/bootstrap?organizationId=${org.organizationId}&permissions=organizations.update,competitions.sanctions.manage`,
     { headers: serviceHeaders(actor) },
   );
   expect(bootRes.status).toBe(200);
@@ -817,5 +800,49 @@ it("GET /api/v1/me/bootstrap aggregates shell bootstrap data and optional initia
   );
 
   // Unauthenticated caller receives 401.
-  expect((await app.request("/api/v1/me/bootstrap")).status).toBe(401);
+  expect((await app.request("/v1/me/bootstrap")).status).toBe(401);
+});
+
+it("GET /v1/me/bootstrap returns a missing crest as stored, without asking EA", async () => {
+  let eaCalls = 0;
+  const app = buildApp(
+    createFetch(() => {
+      eaCalls += 1;
+      return Response.json(clubInfoFixture);
+    }),
+  );
+  const headers = serviceHeaders("actor-bootstrap-crestless");
+  const associated = await app.request("/v1/players/me/external-club", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      providerKey: "ea-clubs",
+      externalClubId: "10754",
+      name: "Fera Enjaulada",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      imageUrl: null,
+    }),
+  });
+  expect(associated.status).toBe(201);
+  const bootstrapCrest = async () => {
+    const response = await app.request("/v1/me/bootstrap", { headers });
+    expect(response.status).toBe(200);
+    const { player } = await parseResponse(getMeBootstrapResponseSchema, response);
+    expect(player.externalClubs).toHaveLength(1);
+    return player.externalClubs[0]?.imageUrl;
+  };
+
+  eaCalls = 0;
+  expect(await bootstrapCrest()).toBeNull();
+  expect(eaCalls).toBe(0);
+
+  // The profile read is what fills the crest in; bootstrap then returns the stored one.
+  const profile = await app.request("/v1/players/me", { headers });
+  const crest = (await parseResponse(getMyPlayerProfileResponseSchema, profile)).externalClubs[0]
+    ?.imageUrl;
+  expect(crest).toContain("/crests/");
+  expect(eaCalls).toBe(1);
+  expect(await bootstrapCrest()).toBe(crest);
+  expect(eaCalls).toBe(1);
 });

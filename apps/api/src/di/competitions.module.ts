@@ -37,7 +37,6 @@ import {
   type CompetitionPlanLimitsPort,
   type CompetitionSanctionRepository,
   type EntryInvitationRepository,
-  type CompetitionEntryRepository,
   type CompetitionMembershipRepository,
   type CompetitionRepository,
 } from "@futrob/competitions";
@@ -70,6 +69,10 @@ import { InMemoryCompetitionRepository } from "@/adapters/competitions/in-memory
 import { PostgresCompetitionDiscoveryReader } from "@/adapters/competitions/postgres-discovery.reader.ts";
 import { PostgresCompetitionRepository } from "@/adapters/competitions/postgres.repository.ts";
 import {
+  PostgresCompetitionResultSourceReader,
+  RepositoryCompetitionResultSourceReader,
+} from "@/adapters/competitions/result-source.readers.ts";
+import {
   InMemoryCompetitionQuotaLock,
   PostgresCompetitionQuotaLock,
 } from "@/adapters/competitions/competition-quota-lock.ts";
@@ -96,7 +99,7 @@ export function createCompetitionsModule(input: {
       ? new PostgresCompetitionRepository(input.pool)
       : new InMemoryCompetitionRepository());
   const memberships = input.memberships;
-  const entries: CompetitionEntryRepository = input.pool
+  const entries = input.pool
     ? new PostgresCompetitionEntryRepository(input.pool)
     : new InMemoryCompetitionEntryRepository();
   const discovery: CompetitionDiscoveryReader = input.pool
@@ -131,6 +134,10 @@ export function createCompetitionsModule(input: {
     : new InMemoryCompetitionSanctionRepository();
   return {
     repository: competitions,
+    /** What other contexts may know about where a competition takes its results from. */
+    resultSources: input.pool
+      ? new PostgresCompetitionResultSourceReader(input.pool)
+      : new RepositoryCompetitionResultSourceReader(competitions),
     /** Append-only sanctions (ADR-0028); commands are composed in `sanctions.composition.ts`. */
     sanctionRepository: sanctions,
     discovery,

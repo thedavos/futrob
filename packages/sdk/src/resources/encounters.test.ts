@@ -514,23 +514,53 @@ describe("encounter EA sync", () => {
     ]);
   });
 
-  it("surfaces the exhausted quota as a 402 with its plan limit", async () => {
+  it("captures and lists typed-in candidates of a manual competition", async () => {
+    const candidate = {
+      reference: { providerKey: "manual", externalId: "capture-1" },
+      officialSlot: 1,
+      home: { teamId: "home", name: "Home", goals: 2 },
+      away: { teamId: "away", name: "Away", goals: 1 },
+      players: [],
+      occurredAt: "2026-09-14T20:00:00.000Z",
+      capturedByActorId: "captain",
+      capturedByTeamId: "home",
+      capturedAt: "2026-09-14T22:00:00.000Z",
+    };
+    const calls: string[] = [];
     const client = createFutrobClient({
       baseUrl: "https://api.example.com/api/v1",
-      fetchImpl: mockFetch(async () =>
-        Response.json(
-          {
-            code: "game_data.sync_quota_exhausted",
-            messageKey: "errors.game_data.sync_quota_exhausted",
-            details: { planLimit: "provider_sync_jobs", max: 60, used: 60 },
-          },
-          { status: 402 },
-        ),
-      ),
+      fetchImpl: mockFetch(async (input, init) => {
+        calls.push(`${init?.method} ${String(input)}`);
+        return Response.json(
+          init?.method === "POST"
+            ? { candidates: [candidate] }
+            : {
+                encounterId: "enc/1",
+                playerStatsEnabled: false,
+                slots: [{ officialSlot: 1, scheduledStartAt: "2026-09-14T20:00:00.000Z" }],
+                home: { teamId: "home", name: "Home", roster: [] },
+                away: { teamId: "away", name: "Away", roster: [] },
+                candidates: [candidate],
+              },
+        );
+      }),
     });
 
-    const failure = await client.encounters.requestProviderSync("encounter-1").catch((e) => e);
-    expect(failure).toBeInstanceOf(FutrobApiError);
-    expect(failure).toMatchObject({ status: 402, code: "game_data.sync_quota_exhausted" });
+    const captured = await client.encounters.captureManualCandidates("org", "enc/1", {
+      actingTeamId: "home",
+      slots: [{ officialSlot: 1, homeGoals: 2, awayGoals: 1 }],
+    });
+    const listed = await client.encounters.listManualCandidates("org", "enc/1");
+
+    expect(captured.candidates).toEqual(listed.candidates);
+    const url =
+      "https://api.example.com/api/v1/organizations/org/encounters/enc%2F1/manual-candidates";
+    expect(calls).toEqual([`POST ${url}`, `GET ${url}`]);
+    await expect(
+      client.encounters.captureManualCandidates("org", "enc/1", {
+        slots: [{ officialSlot: 1, homeGoals: -1, awayGoals: 0 }],
+      }),
+    ).rejects.toThrow();
+    expect(calls).toHaveLength(2);
   });
 });

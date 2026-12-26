@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, defineProject } from "vite-plus";
 import { clientsWithoutPostgres } from "./tools/oxlint/clients-without-postgres.ts";
+import { WeightedShardSequencer } from "./tools/vitest/weighted-shard-sequencer.ts";
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -210,14 +211,8 @@ export default defineConfig({
             "error",
             {
               paths: [
-                {
-                  name: "react",
-                  message: "Domain/application must not import React.",
-                },
-                {
-                  name: "react-dom",
-                  message: "Domain/application must not import React DOM.",
-                },
+                { name: "react", message: "Domain/application must not import React." },
+                { name: "react-dom", message: "Domain/application must not import React DOM." },
                 {
                   name: "zod",
                   message: "Domain/application must not import Zod — parse in adapters or server.",
@@ -246,22 +241,13 @@ export default defineConfig({
                   name: "@sentry/react-native",
                   message: "Domain/application must not import Sentry React Native bindings.",
                 },
-                {
-                  name: "pg",
-                  message: "Domain/application must not import Postgres clients.",
-                },
+                { name: "pg", message: "Domain/application must not import Postgres clients." },
                 {
                   name: "postgres",
                   message: "Domain/application must not import Postgres clients.",
                 },
-                {
-                  name: "hono",
-                  message: "Domain/application must not import Hono.",
-                },
-                {
-                  name: "wrangler",
-                  message: "Domain/application must not import Wrangler.",
-                },
+                { name: "hono", message: "Domain/application must not import Hono." },
+                { name: "wrangler", message: "Domain/application must not import Wrangler." },
                 {
                   name: "@futrob/sdk",
                   message: "Domain/application must not import the product SDK.",
@@ -375,6 +361,8 @@ export default defineConfig({
     // https://viteplus.dev/guide/vitest-v5#remove-unneeded-compatibility-settings
     // https://vitest.dev/guide/migration/#inline-projects-share-the-vite-server-by-default
     sharedViteServer: false,
+    // CI splits the suite with `--shard`; balance the shards by recorded file time.
+    sequence: { sequencer: WeightedShardSequencer },
     // Per-workspace Vite configs own aliases (e.g. apps/web `@/` → src).
     projects: [
       "apps/web",

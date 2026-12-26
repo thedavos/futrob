@@ -81,6 +81,19 @@ export class InMemoryEntryInvitationRepository implements EntryInvitationReposit
     );
   }
 
+  async listActorsWithPendingDirected(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    inviteeActorIds: readonly ActorId[],
+  ): Promise<readonly ActorId[]> {
+    const pending = await Promise.all(
+      [...new Set(inviteeActorIds)].map((actorId) =>
+        this.findPendingDirected(organizationId, competitionId, actorId),
+      ),
+    );
+    return pending.flatMap((row) => row?.inviteeActorId ?? []);
+  }
+
   async listDirectedByCompetition(
     organizationId: OrganizationId,
     competitionId: CompetitionId,
@@ -198,6 +211,21 @@ export class PostgresEntryInvitationRepository implements EntryInvitationReposit
          AND channel = 'directed' AND status = 'pending'`,
       [organizationId, competitionId, inviteeActorId],
     );
+  }
+
+  async listActorsWithPendingDirected(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    inviteeActorIds: readonly ActorId[],
+  ): Promise<readonly ActorId[]> {
+    if (inviteeActorIds.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query<{ invitee_actor_id: string }>(
+      `SELECT invitee_actor_id FROM competition_entry_invitations
+       WHERE organization_id = $1 AND competition_id = $2 AND invitee_actor_id = ANY($3::text[])
+         AND channel = 'directed' AND status = 'pending'`,
+      [organizationId, competitionId, [...new Set(inviteeActorIds)]],
+    );
+    return result.rows.map((row) => asActorId(row.invitee_actor_id));
   }
 
   async listDirectedByCompetition(

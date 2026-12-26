@@ -21,6 +21,7 @@ import {
 } from "./competition-team-stats-model.ts";
 import { CompetitionTeamStatsRoute } from "./competition-team-stats-page.tsx";
 import { completeTeamStatsFixture } from "./competition-team-stats.fixtures.ts";
+import { manualDataSource } from "../manual-data-source.fixtures.ts";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -126,6 +127,32 @@ describe("CompetitionTeamStatsRoute", () => {
     expect(await within(table).findByRole("rowheader", { name: "Cuervos FC" })).toBeTruthy();
     expect(screen.getByText(/Resultados oficiales.*equipos/)).toBeTruthy();
     expect(paths(fetch)).toEqual(expect.arrayContaining([ACCESS_PATH, STATS_PATH, TEAMS_PATH]));
+  });
+
+  it("shows what a manual competition does not record as missing, not as zero", async () => {
+    serve({
+      [ACCESS_PATH]: () => Response.json(access(true)),
+      [STATS_PATH]: () =>
+        Response.json({
+          teams: completeTeamStatsFixture.map((stats) => ({
+            ...stats,
+            totals: { ...stats.totals, shots: 0 },
+          })),
+          dataSource: manualDataSource,
+        }),
+      [TEAMS_PATH]: () => Response.json(teamList),
+    });
+    renderPage();
+
+    const table = await screen.findByRole("table");
+    const shots = within(table)
+      .getAllByRole("columnheader")
+      .findIndex((header) => header.textContent?.startsWith("Tiros"));
+    const cells = [...within(table).getAllByRole("row")[1]!.children];
+    expect(shots).toBeGreaterThan(0);
+    expect(cells[shots]!.textContent).toBe("—Sin datos");
+    expect(screen.getByText("Los resultados de esta competición se cargan a mano.")).toBeTruthy();
+    expect(screen.getByText(/^Sin registro de: .*tiros/)).toBeTruthy();
   });
 
   it("does not request statistics when EffectiveAccess denies statistics.read", async () => {

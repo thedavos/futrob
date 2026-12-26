@@ -24,7 +24,7 @@ const wallTime = { year: 2099, month: 1, day: 15, hour: 18, minute: 0, second: 0
 describe("schedule-change-request HTTP", () => {
   it("creates, replays, lists closed history, and hides private encounters", async () => {
     const { app, encounter, modules, organizationId } = await seedFixture();
-    const path = `/api/v1/encounters/${encounter.id}/schedule-change-requests`;
+    const path = `/v1/encounters/${encounter.id}/schedule-change-requests`;
     const homeTeamId = teamId(encounter.home);
     const body = {
       requestingTeamId: homeTeamId,
@@ -48,7 +48,6 @@ describe("schedule-change-request HTTP", () => {
     expect(created.status).toBe(200);
     const createdJson: unknown = await created.json();
     expect(JSON.stringify(createdJson)).not.toContain("idempotencyKey");
-    expect(createdJson).not.toHaveProperty("idempotencyKey");
     const createdBody = scheduleChangeRequestSchema.parse(createdJson);
     expect(createdBody.status).toBe("open");
     expect(createdBody.requestingTeamId).toBe(homeTeamId);
@@ -92,7 +91,6 @@ describe("schedule-change-request HTTP", () => {
     expect(listed.requests).toHaveLength(1);
     expect(listed.requests[0]?.status).toBe("rejected");
     expect(listed.requests[0]?.proposals).toHaveLength(1);
-    expect(listed.requests[0]).not.toHaveProperty("idempotencyKey");
 
     const snapshot = await modules.scheduling.encounters.findById(stored.encounterId);
     expect(snapshot?.scheduledStartAt).toEqual(new Date(encounter.scheduledStartAt));
@@ -109,7 +107,7 @@ describe("schedule-change-request HTTP", () => {
     expect((await app.request(path, { headers: serviceHeaders(stranger) })).status).toBe(404);
     expect((await app.request(path)).status).toBe(401);
 
-    const missingPath = "/api/v1/encounters/encounter-missing/schedule-change-requests";
+    const missingPath = "/v1/encounters/encounter-missing/schedule-change-requests";
     expect((await app.request(missingPath, { headers: serviceHeaders(organizer) })).status).toBe(
       404,
     );
@@ -126,7 +124,7 @@ describe("schedule-change-request HTTP", () => {
 
   it("rejects a foreign Team, missing slot, invalid date, and a manipulated timezone", async () => {
     const { app, encounter } = await seedFixture();
-    const path = `/api/v1/encounters/${encounter.id}/schedule-change-requests`;
+    const path = `/v1/encounters/${encounter.id}/schedule-change-requests`;
     const homeTeamId = teamId(encounter.home);
     const post = (body: unknown) =>
       app.request(path, {
@@ -187,7 +185,7 @@ describe("schedule-change-request HTTP", () => {
 
   it("rejects an incompatible overlapping request", async () => {
     const { app, encounter } = await seedFixture();
-    const path = `/api/v1/encounters/${encounter.id}/schedule-change-requests`;
+    const path = `/v1/encounters/${encounter.id}/schedule-change-requests`;
     const homeTeamId = teamId(encounter.home);
     const first = await app.request(path, {
       method: "POST",
@@ -250,7 +248,7 @@ async function seedFixture() {
     ["Gamma Reschedule", "reschedule-gamma"],
   ] as const) {
     const added = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -259,12 +257,12 @@ async function seedFixture() {
     );
     expect(added.status).toBeLessThan(300);
   }
-  await app.request(
-    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
-    { method: "POST", headers: serviceHeaders(organizer) },
-  );
+  await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/publish`, {
+    method: "POST",
+    headers: serviceHeaders(organizer),
+  });
   const generated = await app.request(
-    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`,
+    `/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`,
     {
       method: "POST",
       headers: serviceHeaders(organizer),

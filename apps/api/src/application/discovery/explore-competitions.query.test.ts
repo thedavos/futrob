@@ -19,6 +19,8 @@ function record(id: string, organizationId: string): DiscoverableCompetitionReco
       status: "published",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "fc26",
       platform: "pc",
       region: "america",

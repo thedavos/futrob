@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-11-20
-- Actualizada: 2026-12-09 (check en una sentencia y purga periódica, #404)
+- Actualizada: 2026-12-09 (check en una sentencia y purga periódica, #404); 2026-12-23 (medición en vivo en Railway Postgres y aislamiento por IP, #381)
 - Relacionado: [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) ·
   [ADR-0032](/docs/adr/0032-auth-node-runtime.md)
 - Reemplaza en parte: [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md),
@@ -133,5 +133,13 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
 - Tests del BFF: 429, falla cerrada sin IP, sin secreto y con error del API, y la llamada
   HTTP al API con el secreto y la IP.
 
-No comprobado: el limitador contra Railway en producción y contra Neon (directo o pooler),
-la latencia añadida y la mejora de p95 tras pasar a una sentencia.
+- **Verificación en vivo sobre Railway Postgres (2026-12-23, #381):**
+  - Medido en `https://api.staging.futrob.com/v1/internal/rate-limits/check` (`n=20`):
+    `Server-Timing` `total` p50 `7.0 ms` / p95 `12.9 ms`; consulta Postgres de una sola sentencia
+    `db` p50 `3.9 ms` / p95 `7.9 ms` (`1 queries`, `pool` `0.0–0.1 ms`).
+  - Prueba en vivo de aislamiento entre 2 IPs con la política `public-account-deletion`: la IP 1
+    alcanzó `outcome: "limited"`, `limitedBy: "ip"`, `retryAfterSeconds: 142` en el 6.º intento,
+    mientras la IP 2 siguió recibiendo `outcome: "allowed"`.
+
+No comprobado: comparativa contra Neon (directo o pooler), ya que producción corre sobre Railway
+Postgres.

@@ -1,9 +1,9 @@
 import { runUpcomingMatchRemindersResponseSchema } from "@futrob/api-contracts";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import { asFixtureStageId } from "@futrob/scheduling";
-import { asEncounterId, asOfficialMatchSlotId, type TeamId } from "@futrob/shared-kernel";
+import { asEncounterId, asOfficialMatchSlotId, asTeamId, type TeamId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
 import { PostgresProviderMatchRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
 import { createApp } from "@/app.ts";
@@ -22,6 +22,7 @@ import {
   HOME,
   HOME_CAPTAIN,
   NOW,
+  OPERATOR,
   ORG,
   seedComposition,
 } from "./official-selection.composition.fixture.ts";
@@ -105,7 +106,7 @@ function suite(backend: () => Promise<Backend>) {
       internalJobSecret: INTERNAL_JOB_SECRET,
       correlationLogger: { info: () => {}, error: () => {} },
     });
-    const path = "/api/v1/internal/notifications/upcoming-matches/run";
+    const path = "/v1/internal/notifications/upcoming-matches/run";
 
     expect((await app.request(path, { method: "POST" })).status).toBe(401);
     const ran = await app.request(path, {
@@ -136,7 +137,43 @@ function suite(backend: () => Promise<Backend>) {
     const inWindow = new Date(KICKOFF.getTime() - 90 * MINUTE);
 
     expect(await run(inWindow)).toEqual({ reminded: 202 });
+    // Every later run of the window skips them before opening a transaction.
+    const record = vi.spyOn(modules.notifications.writer, "record");
     expect(await run(inWindow)).toEqual({ reminded: 0 });
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("reminds the Team that replaces another in an Encounter already reminded", async () => {
+    const { modules, run, reminders } = await seed(await backend());
+    const inWindow = new Date(KICKOFF.getTime() - 90 * MINUTE);
+    expect(await run(inWindow)).toEqual({ reminded: 1 });
+
+    const replacement = asTeamId("team-replacement");
+    await modules.teams.repositories.teams.save({
+      id: replacement,
+      organizationId: ORG,
+      name: "Replacement",
+      createdAt: NOW,
+      createdByActorId: OPERATOR,
+      creationKey: null,
+    });
+    await modules.scheduling.encounters.upsert({
+      encounterId: ENCOUNTER,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      homeTeamId: HOME,
+      awayTeamId: replacement,
+      scheduledStartAt: KICKOFF,
+      officialMatchCount: 2,
+      stageId: asFixtureStageId("stage-1"),
+    });
+
+    expect(await run(inWindow)).toEqual({ reminded: 1 });
+    expect(await run(inWindow)).toEqual({ reminded: 0 });
+    expect((await reminders(replacement)).rows).toMatchObject([
+      { subject: { competitionName: "Copa", encounterLabel: "Home vs Replacement" } },
+    ]);
+    expect((await reminders(HOME)).rows).toHaveLength(1);
   });
 
   it("reminds both Teams of each slot once, inside the 2 h before its current start", async () => {

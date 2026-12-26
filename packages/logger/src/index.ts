@@ -23,6 +23,7 @@ export type {
   SentryInitConfig,
   SentryInitInput,
   SentryPrimitive,
+  SentrySdkOptions,
   SentryTransactionLike,
 } from "./sentry-policy.ts";
 export { logLevelEnabled } from "./types.ts";

@@ -31,7 +31,7 @@ export function resolveBffServiceSecret(
 /**
  * Scopes auth (and optional direct-Bearer rate limit) middleware to the exact
  * `(method, path)` of routes registered on this router instead of `router.use("*", ...)`,
- * so mounting multiple routers at `/` on `/api/v1` never leaks one router's middleware
+ * so mounting multiple routers at `/` on `/v1` never leaks one router's middleware
  * onto sibling routers.
  */
 function withRouteScopedMiddleware<E extends Env>(

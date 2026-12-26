@@ -4,6 +4,7 @@ import {
   entryInvitationLinkResponseSchema,
   listActivitiesResponseSchema,
   publicEntryInvitationLinkSchema,
+  searchEntryInviteesResponseSchema,
   sentEntryInvitationSchema,
 } from "@futrob/api-contracts";
 import {
@@ -33,12 +34,12 @@ async function competition(app: App, organizer: string, teams = { min: 2, max: 8
   return {
     organizationId,
     competitionId,
-    base: `/api/v1/organizations/${organizationId}/competitions/${competitionId}/entry-invitations`,
+    base: `/v1/organizations/${organizationId}/competitions/${competitionId}/entry-invitations`,
   };
 }
 
 async function player(app: App, actorId: string, gamertag: string) {
-  const response = await app.request("/api/v1/players/me/game-accounts", {
+  const response = await app.request("/v1/players/me/game-accounts", {
     method: "POST",
     headers: serviceHeaders(actorId),
     body: JSON.stringify({ identifier: gamertag, platform: "playstation", gameEdition: "FC 26" }),
@@ -91,7 +92,7 @@ describe("apps/api http entry invitations", () => {
     const invitation = await parseResponse(sentEntryInvitationSchema, sent);
 
     const pendingFeed = await app.request(
-      "/api/v1/players/me/activities?status=open&requiresAction=true",
+      "/v1/players/me/activities?status=open&requiresAction=true",
       { headers: serviceHeaders(condor) },
     );
     expect(await parseResponse(listActivitiesResponseSchema, pendingFeed)).toMatchObject({
@@ -104,7 +105,7 @@ describe("apps/api http entry invitations", () => {
         },
       ],
     });
-    const inbox = await app.request("/api/v1/players/me/entry-invitations", {
+    const inbox = await app.request("/v1/players/me/entry-invitations", {
       headers: serviceHeaders(condor),
     });
     expect(await inbox.json()).toMatchObject({
@@ -118,12 +119,12 @@ describe("apps/api http entry invitations", () => {
       ],
     });
 
-    const strangerPreview = await app.request(`/api/v1/entry-invitations/${invitation.id}`, {
+    const strangerPreview = await app.request(`/v1/entry-invitations/${invitation.id}`, {
       headers: serviceHeaders("actor-entry-ricardo"),
     });
     expect(strangerPreview.status).toBe(403);
 
-    const acceptPath = `/api/v1/entry-invitations/${invitation.id}/accept`;
+    const acceptPath = `/v1/entry-invitations/${invitation.id}/accept`;
     const acceptBody = { teamName: "Cóndor FC", creationKey: "entry-accept-0001" };
     const accepted = await post(app, acceptPath, condor, acceptBody);
     expect(accepted.status).toBe(201);
@@ -136,20 +137,20 @@ describe("apps/api http entry invitations", () => {
     expect(retried.status).toBe(201);
 
     const participants = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       { headers: serviceHeaders(organizer) },
     );
     expect(await participants.json()).toMatchObject({
       participants: [{ status: "approved" }],
     });
-    const mine = await app.request("/api/v1/competitions/mine", {
+    const mine = await app.request("/v1/competitions/mine", {
       headers: serviceHeaders(condor),
     });
     expect(await mine.json()).toMatchObject({
       competitions: [{ competition: { id: competitionId }, role: "captain" }],
     });
     const closedFeed = await app.request(
-      "/api/v1/players/me/activities?status=open&requiresAction=true",
+      "/v1/players/me/activities?status=open&requiresAction=true",
       { headers: serviceHeaders(condor) },
     );
     expect(await closedFeed.json()).toMatchObject({ activities: [] });
@@ -180,13 +181,13 @@ describe("apps/api http entry invitations", () => {
     );
     const decline = await post(
       app,
-      `/api/v1/entry-invitations/${declined.id}/decline`,
+      `/v1/entry-invitations/${declined.id}/decline`,
       "actor-entry-decliner",
     );
     expect(decline.status).toBe(204);
     const acceptDeclined = await post(
       app,
-      `/api/v1/entry-invitations/${declined.id}/accept`,
+      `/v1/entry-invitations/${declined.id}/accept`,
       "actor-entry-decliner",
       { teamName: "Tarde", creationKey: "entry-declined-0001" },
     );
@@ -207,11 +208,71 @@ describe("apps/api http entry invitations", () => {
       headers: serviceHeaders(organizer),
     });
     expect(revoke.status).toBe(204);
-    const preview = await app.request(`/api/v1/entry-invitations/${revoked.id}`, {
+    const preview = await app.request(`/v1/entry-invitations/${revoked.id}`, {
       headers: serviceHeaders("actor-entry-revoked"),
     });
     expect(preview.status).toBe(400);
     expect(await preview.json()).toMatchObject({ code: "competitions.entry_invitation_revoked" });
+  });
+
+  it("marks each candidate as entered, invited or free in one search", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-entry-organizer-states";
+    const { base } = await competition(app, organizer);
+    const otherOrganizer = "actor-entry-organizer-elsewhere";
+    const other = await competition(app, otherOrganizer);
+    const invite = async (state: string, path = base, inviter = organizer) =>
+      parseResponse(
+        sentEntryInvitationSchema,
+        await post(app, path, inviter, {
+          inviteeActorId: `actor-${state}`,
+          inviteeLabel: state,
+        }),
+      );
+    for (const state of ["declined", "elsewhere", "entered", "free", "pending", "revoked"]) {
+      await player(app, `actor-${state}`, `cand_${state}`);
+    }
+
+    const entered = await invite("entered");
+    const accepted = await post(
+      app,
+      `/v1/entry-invitations/${entered.id}/accept`,
+      "actor-entered",
+      { teamName: "Cóndor FC", creationKey: "entry-states-0001" },
+    );
+    expect(accepted.status).toBe(201);
+    const declined = await invite("declined");
+    await post(app, `/v1/entry-invitations/${declined.id}/decline`, "actor-declined");
+    const revoked = await invite("revoked");
+    await app.request(`${base}/${revoked.id}`, {
+      method: "DELETE",
+      headers: serviceHeaders(organizer),
+    });
+    await invite("pending");
+    await invite("elsewhere", other.base, otherOrganizer);
+
+    const search = await app.request(`${base}/candidates?q=cand`, {
+      headers: serviceHeaders(organizer),
+    });
+    const { players } = await parseResponse(searchEntryInviteesResponseSchema, search);
+    expect(
+      players.map(({ gamertag, inCompetition, invitationPending }) => [
+        gamertag,
+        inCompetition,
+        invitationPending,
+      ]),
+    ).toEqual([
+      ["cand_declined", false, false],
+      ["cand_elsewhere", false, false],
+      ["cand_entered", true, false],
+      ["cand_free", false, false],
+      ["cand_pending", false, true],
+      ["cand_revoked", false, false],
+    ]);
+    const nobody = await app.request(`${base}/candidates?q=nobody`, {
+      headers: serviceHeaders(organizer),
+    });
+    expect(await nobody.json()).toEqual({ players: [] });
   });
 
   it("rejects inviting someone without a player profile", async () => {
@@ -244,7 +305,7 @@ describe("apps/api http entry invitations", () => {
     expect(again.link.code).toBe(link.link.code);
     expect(link.link.code).toMatch(/^[A-Za-z0-9_-]{12}$/);
 
-    const linkPath = `/api/v1/entry-invitations/links/${link.link.code}`;
+    const linkPath = `/v1/entry-invitations/links/${link.link.code}`;
     const preview = await app.request(linkPath, { headers: serviceHeaders("actor-link-a") });
     expect(await preview.json()).toMatchObject({
       invitation: { channel: "link", status: "pending" },
@@ -291,7 +352,7 @@ describe("apps/api http entry invitations", () => {
       await post(app, `${base}/link`, organizer),
     );
     const visit = (code: string) =>
-      app.request(`/api/v1/internal/entry-invitations/links/${code}/public`, {
+      app.request(`/v1/internal/entry-invitations/links/${code}/public`, {
         headers: { Authorization: `Bearer ${INTERNAL_JOB_SECRET}` },
       });
 
@@ -310,7 +371,7 @@ describe("apps/api http entry invitations", () => {
       await parseResponse(publicEntryInvitationLinkSchema, await visit("unknown-code")),
     ).toEqual({ state: "unavailable", reason: "invalid" });
     const anonymous = await app.request(
-      `/api/v1/internal/entry-invitations/links/${link.link.code}/public`,
+      `/v1/internal/entry-invitations/links/${link.link.code}/public`,
     );
     expect(anonymous.status).toBe(401);
 
@@ -320,7 +381,7 @@ describe("apps/api http entry invitations", () => {
     ] as const) {
       const joined = await post(
         app,
-        `/api/v1/entry-invitations/links/${link.link.code}/accept`,
+        `/v1/entry-invitations/links/${link.link.code}/accept`,
         actor,
         {
           teamName: team,
@@ -331,7 +392,7 @@ describe("apps/api http entry invitations", () => {
     }
     const published = await post(
       app,
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
       organizer,
     );
     expect(published.status).toBe(200);
@@ -351,7 +412,7 @@ describe("apps/api http entry invitations", () => {
     await post(app, `${base}/link/regenerate`, organizer);
 
     const visit = await app.request(
-      `/api/v1/internal/entry-invitations/links/${link.link.code}/public`,
+      `/v1/internal/entry-invitations/links/${link.link.code}/public`,
       { headers: { Authorization: `Bearer ${INTERNAL_JOB_SECRET}` } },
     );
 
@@ -366,7 +427,7 @@ describe("apps/api http entry invitations", () => {
     const organizer = "actor-entry-organizer-8";
     const captain = "actor-entry-two-clubs";
     const { base } = await competition(app, organizer);
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(captain),
       body: JSON.stringify({ gameAccount: null }),
@@ -375,7 +436,7 @@ describe("apps/api http entry invitations", () => {
       ["10754", "Fera Enjaulada"],
       ["20001", "Cóndor FC"],
     ] as const) {
-      const declared = await post(app, "/api/v1/players/me/external-club", captain, {
+      const declared = await post(app, "/v1/players/me/external-club", captain, {
         providerKey: "ea-clubs",
         externalClubId,
         platform: "common-gen5",
@@ -390,7 +451,7 @@ describe("apps/api http entry invitations", () => {
       await post(app, `${base}/link`, organizer),
     );
 
-    const preview = await app.request(`/api/v1/entry-invitations/links/${link.link.code}`, {
+    const preview = await app.request(`/v1/entry-invitations/links/${link.link.code}`, {
       headers: serviceHeaders(captain),
     });
 

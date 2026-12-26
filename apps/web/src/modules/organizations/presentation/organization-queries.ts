@@ -46,6 +46,7 @@ export function useCreateOrganizationMutation() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.postAuthDestination() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
       ]);
@@ -119,6 +120,7 @@ export function useAcceptInvitationMutation() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.organizations.mine() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.organizations.postAuthDestination() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.competitions.mine() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all }),
       ]);

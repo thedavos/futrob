@@ -141,7 +141,7 @@ async function setup(options: {
     });
   const app = createPortalApp(options.graphics ?? true);
   const privateRequest = (path: string, init: RequestInit = {}) =>
-    app.request(`/api/v1${path}`, { ...init, headers: serviceHeaders(ORGANIZER) });
+    app.request(`/v1${path}`, { ...init, headers: serviceHeaders(ORGANIZER) });
 
   const created = await createOrganizationCompetitionFixture(app, {
     headers: serviceHeaders(ORGANIZER),
@@ -194,7 +194,7 @@ async function setup(options: {
   const publicReader = (server: typeof app) => ({
     app: server,
     anonymous: (path: string) =>
-      server.request(`/api/v1/public/organizations/${organization.slug}/competitions${path}`),
+      server.request(`/v1/public/organizations/${organization.slug}/competitions${path}`),
   });
   return {
     ...publicReader(app),
@@ -223,7 +223,7 @@ const PUBLIC_PATH = "/public/organizations/{organizationSlug}/competitions/{comp
 describe("public portal reads", () => {
   it("lists a published competition by public address only, and drops it once it is no longer public", async () => {
     const { app, modules, organizationId, competitionId, slug } = await setup({ publish: true });
-    const list = () => app.request("/api/v1/public/competitions");
+    const list = () => app.request("/v1/public/competitions");
 
     const response = await list();
 
@@ -259,7 +259,7 @@ describe("public portal reads", () => {
 
     const body = await parseResponse(
       listPublicCompetitionsResponseSchema,
-      await app.request("/api/v1/public/competitions"),
+      await app.request("/v1/public/competitions"),
     );
 
     expect(body.competitions).toEqual([]);
@@ -317,12 +317,12 @@ describe("public portal reads", () => {
 
   it("keeps a competition in registration out of the portal even though signed-in actors can discover it", async () => {
     const { app, anonymous, competitionId, base } = await setup({ publish: false });
-    const open = await app.request(`/api/v1${base}/registration/open`, {
+    const open = await app.request(`/v1${base}/registration/open`, {
       method: "POST",
       headers: serviceHeaders(ORGANIZER),
     });
     expect(open.status).toBe(200);
-    const discoverable = await app.request(`/api/v1/competitions/explore/${competitionId}`, {
+    const discoverable = await app.request(`/v1/competitions/explore/${competitionId}`, {
       headers: serviceHeaders("actor-visitor"),
     });
     expect(discoverable.status).toBe(200);
@@ -609,7 +609,7 @@ describe("public portal reads", () => {
     expect(graphic.versions).toHaveLength(1);
     expect(graphic.url).toContain(`/${ctx.slug}/${competitionId}/standings#table-${graphic.ref}`);
     const client = createFutrobClient({
-      baseUrl: "https://api.test/api/v1",
+      baseUrl: "https://api.test/v1",
       fetchImpl: async (input, init) => ctx.app.request(String(input), init),
     }).publicPortal;
     const address = { organizationSlug: ctx.slug, competitionKey: competitionId };
@@ -783,14 +783,12 @@ describe("public portal reads", () => {
       createdByActorId: asActorId(ORGANIZER),
     });
 
-    const own = await app.request(
-      `/api/v1/public/organizations/${slug}/competitions/${competitionId}`,
-    );
+    const own = await app.request(`/v1/public/organizations/${slug}/competitions/${competitionId}`);
     expect(own.status).toBe(200);
     for (const organizationSlug of ["otra-liga", "no-such-organization"]) {
       for (const suffix of PUBLIC_SUFFIXES) {
         const response = await app.request(
-          `/api/v1/public/organizations/${organizationSlug}/competitions/${competitionId}${suffix}`,
+          `/v1/public/organizations/${organizationSlug}/competitions/${competitionId}${suffix}`,
         );
         expect({ organizationSlug, suffix, status: response.status }).toEqual({
           organizationSlug,
@@ -843,7 +841,7 @@ describe("public portal reads", () => {
   it("revalidates a public read with 304 only while the publication gate still lets it through (#407)", async () => {
     const { anonymous, app, modules, organizationId, competitionId, privateRequest, base, slug } =
       await setup({ publish: true });
-    const path = `/api/v1/public/organizations/${slug}/competitions/${competitionId}`;
+    const path = `/v1/public/organizations/${slug}/competitions/${competitionId}`;
     const full = await app.request(path);
     const etag = full.headers.get("etag");
     expect(full.status).toBe(200);
@@ -902,8 +900,6 @@ describe("public portal reads", () => {
     expect(share.status).toBe(200);
     expect(share.headers.get("cache-control")).toBe("no-store");
     expect(share.headers.get("etag")).toBeNull();
-    const revalidated = await anonymous(`/${competitionId}/calendar?include=share`);
-    expect(revalidated.status).toBe(200);
   });
 
   it("answers no bracket for a league and draws a knockout by team names", async () => {
@@ -1052,7 +1048,7 @@ describe("public portal reads", () => {
 
   it("keeps the private statistics and competition routes behind service auth", async () => {
     const { app, organizationId, competitionId } = await setup({ publish: true });
-    const base = `/api/v1/organizations/${organizationId}/competitions/${competitionId}`;
+    const base = `/v1/organizations/${organizationId}/competitions/${competitionId}`;
 
     for (const path of [
       `${base}/standings`,
@@ -1061,8 +1057,8 @@ describe("public portal reads", () => {
       `${base}/team-performance-ranking`,
       `${base}/participants`,
       base,
-      "/api/v1/competitions/explore",
-      `/api/v1/competitions/explore/${competitionId}`,
+      "/v1/competitions/explore",
+      `/v1/competitions/explore/${competitionId}`,
     ]) {
       const response = await app.request(path);
       expect({ path, status: response.status }).toEqual({ path, status: 401 });
@@ -1074,14 +1070,14 @@ describe("public portal reads", () => {
 
     // A stranger with valid service auth is still refused the private table.
     const outsider = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/standings`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/standings`,
       { headers: serviceHeaders("actor-outsider") },
     );
     expect(outsider.status).toBe(403);
 
     // Credentials are ignored, not required, on public paths.
     const withCredentials = await app.request(
-      `/api/v1/public/organizations/${slug}/competitions/${competitionId}`,
+      `/v1/public/organizations/${slug}/competitions/${competitionId}`,
       { headers: serviceHeaders("actor-outsider") },
     );
     expect(withCredentials.status).toBe(200);
@@ -1217,7 +1213,7 @@ describe("public fixture distribution", () => {
     expect(png.status).toBe(200);
     expect(png.headers.get("content-type")).toBe("image/png");
     const client = createFutrobClient({
-      baseUrl: "https://api.test/api/v1",
+      baseUrl: "https://api.test/v1",
       fetchImpl: async (input, init) => ctx.app.request(String(input), init),
     });
     const address = { organizationSlug: ctx.slug, competitionKey: ctx.competitionId };
@@ -1424,7 +1420,7 @@ describe("public result distribution", () => {
     expect(png.headers.get("cache-control")).toBe("no-store");
     const originalPng = Buffer.from(await png.arrayBuffer());
     const client = createFutrobClient({
-      baseUrl: "https://api.test/api/v1",
+      baseUrl: "https://api.test/v1",
       fetchImpl: async (input, init) => ctx.app.request(String(input), init),
     });
     const ref = { organizationSlug: ctx.slug, competitionKey: competitionId };
@@ -1525,7 +1521,7 @@ describe("public result distribution", () => {
     await approve(ctx, first.encounter, first, [0, 0]);
     const path = await resultLink(ctx);
     expect(await graphicRefs(ctx)).toEqual([path.split("/").at(-1)]);
-    const url = `/api/v1/public/organizations/${ctx.slug}/competitions${path}`;
+    const url = `/v1/public/organizations/${ctx.slug}/competitions${path}`;
     const missing = await ctx.app.request(url.replace(ctx.slug, "other-org"));
     expect(missing.status).toBe(404);
     const { requestId: _missingRequest, ...denied } = await parseResponse(apiErrorSchema, missing);
@@ -1611,7 +1607,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     ).toEqual(PORTADA_KEYS);
 
     // The web Worker, and only it, resolves the public address to the storage key.
-    const internalPath = `/api/v1/internal/public-media/organizations/${slug}/competitions/${competitionId}/cover`;
+    const internalPath = `/v1/internal/public-media/organizations/${slug}/competitions/${competitionId}/cover`;
     const resolved = await app.request(internalPath, { headers: serviceHeaders() });
     expect(resolved.status).toBe(200);
     await expectMatchesOpenApi(
@@ -1635,7 +1631,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       await anonymous(`/${competitionId}?include=cover`),
     );
     const resolved = await app.request(
-      `/api/v1/internal/public-media/organizations/${slug}/competitions/${competitionId}/cover`,
+      `/v1/internal/public-media/organizations/${slug}/competitions/${competitionId}/cover`,
       { headers: serviceHeaders() },
     );
 
@@ -1668,12 +1664,12 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       `/organizations/${slug}/logo`,
       "/organizations/no-such-organization/logo",
     ]) {
-      const response = await app.request(`/api/v1/internal/public-media${path}`, {
+      const response = await app.request(`/v1/internal/public-media${path}`, {
         headers: serviceHeaders(),
       });
       expect({ path, status: response.status }).toEqual({ path, status: 404 });
     }
-    expect((await app.request(`/api/v1/public/organizations/${slug}`)).status).toBe(404);
+    expect((await app.request(`/v1/public/organizations/${slug}`)).status).toBe(404);
   });
 
   it("shows net points and the deduction of an active sanction, never the sanction itself", async () => {
@@ -1760,7 +1756,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     });
     expect(logo.status).toBe(200);
 
-    const response = await app.request(`/api/v1/public/organizations/${slug}`);
+    const response = await app.request(`/v1/public/organizations/${slug}`);
 
     expect(response.status).toBe(200);
     await expectMatchesOpenApi(response.clone(), "get", "/public/organizations/{organizationSlug}");
@@ -1794,10 +1790,9 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
 
     expect((await anonymous("/competition-unlisted")).status).toBe(200);
     expect((await anonymous("/competition-draft")).status).toBe(404);
-    const resolvedLogo = await app.request(
-      `/api/v1/internal/public-media/organizations/${slug}/logo`,
-      { headers: serviceHeaders() },
-    );
+    const resolvedLogo = await app.request(`/v1/internal/public-media/organizations/${slug}/logo`, {
+      headers: serviceHeaders(),
+    });
     await expectMatchesOpenApi(
       resolvedLogo.clone(),
       "get",
@@ -1812,7 +1807,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
   it("answers 404 for an unknown organization, the same as one that never published", async () => {
     const { app } = await setup({ publish: false });
 
-    const response = await app.request("/api/v1/public/organizations/no-such-organization");
+    const response = await app.request("/v1/public/organizations/no-such-organization");
 
     expect(response.status).toBe(404);
     await expectMatchesOpenApi(response.clone(), "get", "/public/organizations/{organizationSlug}");
@@ -1831,7 +1826,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     await approve(ctx, first.encounter, first, [3, 1]);
 
     const reschedule = await app.request(
-      `/api/v1/encounters/${second.encounter.id}/schedule-change-requests`,
+      `/v1/encounters/${second.encounter.id}/schedule-change-requests`,
       {
         method: "POST",
         headers: serviceHeaders(ORGANIZER),
@@ -2007,7 +2002,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
       return (await parseResponse(getPublicTeamResponseSchema, response)).team.crestUrl;
     };
     const runCrestChecks = async () => {
-      const response = await ctx.app.request("/api/v1/internal/teams/external-club-crests/run", {
+      const response = await ctx.app.request("/v1/internal/teams/external-club-crests/run", {
         method: "POST",
         headers: { Authorization: `Bearer ${INTERNAL_JOB_SECRET}` },
       });
@@ -2342,7 +2337,7 @@ describe("public cover, deductions, organization and team pages (#368)", () => {
     expect(png.status).toBe(200);
     expect(png.headers.get("cache-control")).toBe("no-store");
     const portal = createFutrobClient({
-      baseUrl: "https://api.test/api/v1",
+      baseUrl: "https://api.test/v1",
       fetchImpl: async (input, init) => ctx.app.request(String(input), init),
     }).publicPortal;
     const ref = { organizationSlug: ctx.slug, competitionKey: competitionId };

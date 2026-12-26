@@ -12,7 +12,7 @@ it("calls the SDK endpoint with the trusted CLI actor and reason", async () => {
     "fetch",
     vi.fn(async (url, init) => {
       expect(String(url)).toBe(
-        "https://api.test/api/v1/official-results/result-1/void?include=administrative",
+        "https://api.test/v1/official-results/result-1/void?include=administrative",
       );
       expect(new Headers(init.headers).get("X-Futrob-Actor-Id")).toBe("operator");
       expect(JSON.parse(init.body)).toEqual({ reason: "Correction" });
@@ -35,7 +35,7 @@ it("calls the SDK endpoint with the trusted CLI actor and reason", async () => {
         "--reason",
         "Correction",
         "--base-url",
-        "https://api.test/api/v1",
+        "https://api.test/v1",
       ]),
     ),
   ).toBe(0);

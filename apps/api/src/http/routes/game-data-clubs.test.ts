@@ -20,28 +20,28 @@ describe("apps/api http game-data clubs", () => {
       headers?: Record<string, string>;
     }> = [
       {
-        path: "/api/v1/game-data/clubs/search?query=Fera",
+        path: "/v1/game-data/clubs/search?query=Fera",
         requestId: "2c574fb9-091d-433f-b9f4-cc6e1b86f860",
         code: "api.unauthorized",
       },
       {
-        path: "/api/v1/game-data/clubs/10754",
+        path: "/v1/game-data/clubs/10754",
         requestId: "2c574fb9-091d-433f-b9f4-cc6e1b86f860",
         code: "api.unauthorized",
       },
       {
-        path: "/api/v1/game-data/clubs/10754/matches",
+        path: "/v1/game-data/clubs/10754/matches",
         requestId: "2c574fb9-091d-433f-b9f4-cc6e1b86f860",
         code: "api.unauthorized",
       },
       {
-        path: "/api/v1/game-data/clubs/search?query=Fera",
+        path: "/v1/game-data/clubs/search?query=Fera",
         requestId: "47565055-641b-4e30-b5cf-0978fc9b3647",
         headers: { ...serviceHeaders(), Authorization: "Bearer incorrect-secret" },
         code: "api.unauthorized",
       },
       {
-        path: "/api/v1/game-data/clubs/search?query=Fera",
+        path: "/v1/game-data/clubs/search?query=Fera",
         requestId: "4e22bf7a-59bd-4732-9b09-4c634cfab65a",
         headers: { Authorization: `Bearer ${INTERNAL_JOB_SECRET}` },
         code: "api.missing_actor",
@@ -70,7 +70,7 @@ describe("apps/api http game-data clubs", () => {
     expect(providerCalls).toBe(0);
   });
 
-  it("GET /api/v1/game-data/clubs/search maps EA results to DTOs", async () => {
+  it("GET /v1/game-data/clubs/search maps EA results to DTOs", async () => {
     const requestId = "2d81f9de-55a8-4f4b-9962-86f63145def0";
     const correlationLogEntries: CorrelationLogEntry[] = [];
     const app = buildApp(
@@ -82,7 +82,7 @@ describe("apps/api http game-data clubs", () => {
       correlationLogEntries,
     );
 
-    const res = await app.request("/api/v1/game-data/clubs/search?query=Fera", {
+    const res = await app.request("/v1/game-data/clubs/search?query=Fera", {
       headers: { ...serviceHeaders(), "X-Request-ID": requestId },
     });
 
@@ -102,7 +102,7 @@ describe("apps/api http game-data clubs", () => {
     );
   });
 
-  it("GET /api/v1/internal/game-data/clubs/search serves a signed-out visitor through the service secret", async () => {
+  it("GET /v1/internal/game-data/clubs/search serves a signed-out visitor through the service secret", async () => {
     let providerCalls = 0;
     const app = buildApp(
       createFetch((url) => {
@@ -111,7 +111,7 @@ describe("apps/api http game-data clubs", () => {
         return Response.json(searchClubsFixture);
       }),
     );
-    const path = "/api/v1/internal/game-data/clubs/search?query=Fera";
+    const path = "/v1/internal/game-data/clubs/search?query=Fera";
 
     const anonymous = await app.request(path);
     expect(anonymous.status).toBe(401);
@@ -125,10 +125,10 @@ describe("apps/api http game-data clubs", () => {
     expect(body.clubs[0]).toMatchObject({ externalClubId: "10754", name: "Fera Enjaulada" });
   });
 
-  it("GET /api/v1/game-data/clubs/search rejects a missing query with 400", async () => {
+  it("GET /v1/game-data/clubs/search rejects a missing query with 400", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/game-data/clubs/search", {
+    const res = await app.request("/v1/game-data/clubs/search", {
       headers: { ...serviceHeaders(), "X-Request-ID": "not-a-safe-request-id" },
     });
 
@@ -142,7 +142,7 @@ describe("apps/api http game-data clubs", () => {
     expect(body.requestId).not.toBe("not-a-safe-request-id");
   });
 
-  it("GET /api/v1/game-data/clubs/search rejects an over-long query with 400 before EA", async () => {
+  it("GET /v1/game-data/clubs/search rejects an over-long query with 400 before EA", async () => {
     let providerCalls = 0;
     const app = buildApp(
       createFetch(() => {
@@ -152,8 +152,8 @@ describe("apps/api http game-data clubs", () => {
     );
 
     for (const path of [
-      `/api/v1/game-data/clubs/search?query=${"z".repeat(260)}`,
-      `/api/v1/internal/game-data/clubs/search?query=${"z".repeat(260)}`,
+      `/v1/game-data/clubs/search?query=${"z".repeat(260)}`,
+      `/v1/internal/game-data/clubs/search?query=${"z".repeat(260)}`,
     ]) {
       const res = await app.request(path, { headers: serviceHeaders() });
       expect(res.status).toBe(400);
@@ -164,11 +164,11 @@ describe("apps/api http game-data clubs", () => {
     expect(providerCalls).toBe(0);
   });
 
-  it("GET /api/v1/game-data/clubs/search surfaces EA HTTP failures as 502", async () => {
+  it("GET /v1/game-data/clubs/search surfaces EA HTTP failures as 502", async () => {
     const requestId = "2f0bb3a7-a7fb-446a-a6c7-81747db676b6";
     const app = buildApp(createFetch(() => new Response("nope", { status: 503 })));
 
-    const res = await app.request("/api/v1/game-data/clubs/search?query=Fera", {
+    const res = await app.request("/v1/game-data/clubs/search?query=Fera", {
       headers: { ...serviceHeaders(), "X-Request-ID": requestId },
     });
 

@@ -71,7 +71,7 @@ export class CreateScheduleChangeRequestUseCase {
     private readonly deps: {
       readonly authorization: AuthorizationPort;
       readonly clock: ClockPort;
-      readonly editGuard: ScheduleChangeRequestEditGuardPort;
+      readonly editGuard: Pick<ScheduleChangeRequestEditGuardPort, "canRequestScheduleChange">;
       readonly encounters: EncounterScheduleRepository;
       readonly eventPublisher: EventPublisherPort;
       readonly ids: IdGeneratorPort;

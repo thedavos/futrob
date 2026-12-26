@@ -1,4 +1,5 @@
 import type { CheckRateLimitRequest, CheckRateLimitResponse } from "@futrob/api-contracts";
+import type { PeriodicTask } from "@/utils/periodic-task.ts";
 import { asActorId, type ClockPort } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { InMemoryRateLimiter } from "@/adapters/rate-limit/in-memory-rate-limiter.ts";
@@ -10,7 +11,6 @@ import { fingerprintRateLimitSubject } from "@/adapters/rate-limit/rate-limit-fi
 import {
   PostgresRateLimitWindowPurge,
   scheduleRateLimitWindowPurge,
-  type RateLimitPurgeSchedule,
 } from "@/adapters/rate-limit/rate-limit-window-purge.ts";
 import {
   DEFAULT_RATE_LIMIT_POLICIES,
@@ -85,7 +85,7 @@ export function startRateLimitWindowPurge(
     settings: RateLimitSettings | undefined;
     onError: (error: Error) => void;
   }>,
-): RateLimitPurgeSchedule | null {
+): PeriodicTask | null {
   if (!input.pool || !input.settings?.fingerprintSecret) return null;
   return scheduleRateLimitWindowPurge({
     purge: new PostgresRateLimitWindowPurge({

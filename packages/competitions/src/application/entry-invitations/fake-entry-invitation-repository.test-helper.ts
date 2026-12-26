@@ -61,6 +61,19 @@ export class FakeEntryInvitationRepository implements EntryInvitationRepository 
     );
   }
 
+  async listActorsWithPendingDirected(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    inviteeActorIds: readonly ActorId[],
+  ) {
+    const pending = await Promise.all(
+      [...new Set(inviteeActorIds)].map((actorId) =>
+        this.findPendingDirected(organizationId, competitionId, actorId),
+      ),
+    );
+    return pending.flatMap((row) => row?.inviteeActorId ?? []);
+  }
+
   async listDirectedByCompetition(organizationId: OrganizationId, competitionId: CompetitionId) {
     return [...this.rows.values()]
       .filter(

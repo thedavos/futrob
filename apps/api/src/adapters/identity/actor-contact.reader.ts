@@ -44,8 +44,8 @@ export class InMemoryActorContactReader implements ActorContactReader {
   }
 }
 
-/** Evidence and transactional receipts must use the verified account, never a checkout field. */
-export async function verifiedBillingContact(pool: Pool, actorId: ActorId) {
+/** Only a verified address on an active account can receive directed access or billing evidence. */
+export async function verifiedActorEmail(pool: Pool, actorId: ActorId) {
   const result = await getPgExecutor(pool).query(
     `SELECT c.email FROM actor_contact_profiles c JOIN actors a ON a.id=c.actor_id
      WHERE c.actor_id=$1 AND c.email_verified AND a.deleted_at IS NULL AND a.deletion_erasure_started_at IS NULL`,

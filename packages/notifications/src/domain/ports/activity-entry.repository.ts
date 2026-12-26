@@ -4,6 +4,7 @@ import type {
   ActivityAudienceScope,
   ActivityEntry,
   ActivitySource,
+  ActivitySourceName,
   ActivityStatus,
 } from "../entities/activity-entry.ts";
 
@@ -32,6 +33,26 @@ export interface CloseActivityCommand {
   readonly audience?: ActivityAudienceRef;
   readonly closedAt: Date;
   readonly closedByActorId: ActorId | null;
+}
+
+export interface RecordedSourcesQuery {
+  readonly organizationId: OrganizationId;
+  readonly sourceName: ActivitySourceName;
+  readonly sourceIds: readonly string[];
+  /** Distinct audiences the fact is for. */
+  readonly audiences: readonly ActivityAudienceRef[];
+}
+
+/**
+ * Lets a periodic writer skip facts it already told. Only a filter: `insertIfAbsent` still
+ * decides, since another run can record the same fact after this read.
+ */
+export interface RecordedActivityReader {
+  /**
+   * The source ids that every one of the audiences already has a row for in the organization;
+   * all of them when there is no audience to tell.
+   */
+  findRecordedSourceIds(query: RecordedSourcesQuery): Promise<ReadonlySet<string>>;
 }
 
 /**

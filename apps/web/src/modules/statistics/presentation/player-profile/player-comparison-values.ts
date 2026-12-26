@@ -24,10 +24,13 @@ export function metricValues(insights: Ready, key: Metric, locale: string) {
   const scale = percent ? 1 : key === "rating" ? 10 : Math.max(1, before ?? 0, now ?? 0);
   const format = (v: number | null) =>
     v === null ? "—" : number.format(v * (percent ? 100 : 1)) + (percent ? " %" : "");
-  const change =
-    before === null || now === null
+  // The API sends the change, already in percentage points for accuracy; an older one does not.
+  const difference = insights.delta
+    ? insights.delta[percent ? "accuracyPoints" : key]
+    : before === null || now === null
       ? null
-      : Number(((now - before) * (percent ? 100 : 1)).toFixed(2));
+      : (now - before) * (percent ? 100 : 1);
+  const change = difference === null ? null : Number(difference.toFixed(2));
   const height = (v: number | null) => (v === null ? null : Math.min(1, Math.max(0, v / scale)));
   return {
     key,

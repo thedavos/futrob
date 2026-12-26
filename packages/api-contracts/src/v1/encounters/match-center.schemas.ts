@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { competitionResultSourceSchema } from "../competitions/schemas.ts";
 import { officialSelectionViewSchema } from "../results/schemas.ts";
 import { encounterProviderSyncSchema } from "./provider-sync.ts";
 import { listScheduleChangeRequestsResponseSchema } from "./schedule-change-requests.ts";
@@ -53,6 +54,13 @@ export const getMatchCenterResponseSchema = z.object({
   scheduleChanges: matchCenterScheduleChangesSectionSchema,
   providerSync: encounterProviderSyncSchema.nullable(),
   access: matchCenterAccessSchema,
+  /**
+   * How the competition gets its results (ADR-0035). `manual` ones never sync with EA and take
+   * candidates from `/manual-candidates`. Absent from an API that predates it: read `ea-clubs`.
+   */
+  resultSource: competitionResultSourceSchema.optional(),
+  /** Whether a manual capture may include goals, assists and cards per player. */
+  manualPlayerStatsEnabled: z.boolean().optional(),
   teamSelections: z.object({
     home: matchCenterSelectionSectionSchema,
     away: matchCenterSelectionSectionSchema,

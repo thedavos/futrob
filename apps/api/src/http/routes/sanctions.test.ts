@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import {
   acceptEntryInvitationResponseSchema,
@@ -31,7 +31,7 @@ async function captainOf(
   app: App,
   input: { organizer: string; base: string; captain: string; gamertag: string; team: string },
 ): Promise<string> {
-  const account = await post(app, "/api/v1/players/me/game-accounts", input.captain, {
+  const account = await post(app, "/v1/players/me/game-accounts", input.captain, {
     identifier: input.gamertag,
     platform: "playstation",
     gameEdition: "FC 26",
@@ -44,12 +44,10 @@ async function captainOf(
       inviteeLabel: input.gamertag,
     }),
   );
-  const accepted = await post(
-    app,
-    `/api/v1/entry-invitations/${invitation.id}/accept`,
-    input.captain,
-    { teamName: input.team, creationKey: `sanction-${input.captain}-0001` },
-  );
+  const accepted = await post(app, `/v1/entry-invitations/${invitation.id}/accept`, input.captain, {
+    teamName: input.team,
+    creationKey: `sanction-${input.captain}-0001`,
+  });
   expect(accepted.status).toBe(201);
   return (await parseResponse(acceptEntryInvitationResponseSchema, accepted)).application.teamId;
 }
@@ -67,7 +65,7 @@ async function sanctionableCompetition(app: App, organizer: string) {
   });
   const organizationId = created.organizationId;
   const competitionId = created.competition.competition.id;
-  const base = `/api/v1/organizations/${organizationId}/competitions/${competitionId}`;
+  const base = `/v1/organizations/${organizationId}/competitions/${competitionId}`;
   const condor = `${organizer}-condor`;
   const puma = `${organizer}-puma`;
   const condorTeamId = await captainOf(app, {
@@ -170,7 +168,7 @@ describe("apps/api http competition sanctions", () => {
       }),
     );
 
-    const feed = await app.request("/api/v1/players/me/activities", {
+    const feed = await app.request("/v1/players/me/activities", {
       headers: serviceHeaders(player),
     });
     expect((await parseResponse(listActivitiesResponseSchema, feed)).activities).toEqual([
@@ -195,6 +193,72 @@ describe("apps/api http competition sanctions", () => {
       headers: serviceHeaders(player),
     });
     expect(view.status).toBe(200);
+  });
+
+  it("names each sanction's Team and player from one batch read, and nulls what is gone", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-sanction-names-organizer";
+    const { base, organizationId, competitionId, condor, puma, condorTeamId } =
+      await sanctionableCompetition(app, organizer);
+    const { teams, accounts, profiles, rosters } = modules.teams.repositories;
+    const profileOf = async (actor: string) => (await profiles.findByActor(asActorId(actor)))!.id;
+    const nameless = await profiles.saveIfAbsent({
+      id: "profile-sanction-nameless",
+      actorId: asActorId("actor-sanction-nameless"),
+      createdAt: new Date("2026-11-10T12:00:00Z"),
+    });
+    await rosters.add({
+      id: "roster-sanction-nameless",
+      organizationId: asOrganizationId(organizationId),
+      competitionId: asCompetitionId(competitionId),
+      teamId: asTeamId(condorTeamId),
+      playerProfileId: nameless.id,
+      gameAccountId: null,
+      role: "player",
+      createdAt: new Date("2026-11-10T12:00:00Z"),
+    });
+    const second = await post(app, "/v1/players/me/game-accounts", condor, {
+      identifier: "CondorAlt",
+      platform: "playstation",
+      gameEdition: "FC 26",
+    });
+    expect(second.status).toBe(201);
+    const targets = [
+      { type: "team", teamId: condorTeamId },
+      { type: "player", playerProfileId: await profileOf(condor) },
+      { type: "player", playerProfileId: await profileOf(puma) },
+      { type: "player", playerProfileId: nameless.id },
+    ];
+    for (const [index, target] of targets.entries()) {
+      const imposed = await post(app, `${base}/sanctions`, organizer, {
+        target,
+        type: "warning",
+        reason: `Falta ${index}`,
+      });
+      expect(imposed.status, await imposed.clone().text()).toBe(201);
+    }
+    const names = async () => {
+      const list = await parseResponse(
+        listCompetitionSanctionsResponseSchema,
+        await app.request(`${base}/sanctions`, { headers: serviceHeaders(organizer) }),
+      );
+      return Object.fromEntries(
+        list.sanctions.map(({ reason, teamName, playerName }) => [reason, [teamName, playerName]]),
+      );
+    };
+    const teamReads = vi.spyOn(teams, "findByIds");
+    const accountReads = vi.spyOn(accounts, "listByProfiles");
+    expect(await names()).toEqual({
+      "Falta 0": ["Cóndor FC", null],
+      "Falta 1": ["Cóndor FC", "Condor10"],
+      "Falta 2": ["Puma FC", "Puma7"],
+      "Falta 3": ["Cóndor FC", null],
+    });
+    expect(teamReads).toHaveBeenCalledTimes(1);
+    expect(accountReads).toHaveBeenCalledTimes(1);
+
+    teamReads.mockResolvedValueOnce([]);
+    expect(await names()).toMatchObject({ "Falta 1": [null, "Condor10"] });
   });
 
   it.each(["organization", "competition"] as const)(
@@ -244,7 +308,7 @@ describe("apps/api http competition sanctions", () => {
         competitionSanctionSchema,
         await post(app, `${base}/sanctions`, staff, body),
       );
-      const denied = await app.request("/api/v1/authorization/grants", {
+      const denied = await app.request("/v1/authorization/grants", {
         method: "PUT",
         headers: serviceHeaders(organizer),
         body: JSON.stringify({
@@ -260,7 +324,7 @@ describe("apps/api http competition sanctions", () => {
       });
       expect(denied.status, await denied.clone().text()).toBe(200);
       const access = await app.request(
-        `/api/v1/authorization/effective-access?organizationId=${organizationId}&competitionId=${competitionId}&permissions=competitions.sanctions.manage`,
+        `/v1/authorization/effective-access?organizationId=${organizationId}&competitionId=${competitionId}&permissions=competitions.sanctions.manage`,
         { headers: serviceHeaders(staff) },
       );
       expect(await access.json()).toMatchObject({
@@ -300,7 +364,7 @@ describe("apps/api http competition sanctions", () => {
     );
     // A foreign id inside the reader's own organization is indistinguishable from a missing
     // id. Accessing the foreign organization directly is still forbidden, as are all writes.
-    const mismatched = `/api/v1/organizations/${foreign.organizationId}/competitions/${own.competitionId}`;
+    const mismatched = `/v1/organizations/${foreign.organizationId}/competitions/${own.competitionId}`;
     for (const [base, readStatus] of [
       [own.base, 403],
       [mismatched, 404],
@@ -371,7 +435,7 @@ describe("apps/api http competition sanctions", () => {
     expect(await parseResponse(listCompetitionSanctionsResponseSchema, teamView)).toMatchObject({
       sanctions: [{ id: sanction.id }],
     });
-    const feed = await app.request("/api/v1/players/me/activities", {
+    const feed = await app.request("/v1/players/me/activities", {
       headers: serviceHeaders(condor),
     });
     expect(await parseResponse(listActivitiesResponseSchema, feed)).toMatchObject({
@@ -419,7 +483,7 @@ describe("apps/api http competition sanctions", () => {
     const app = buildApp(stubFetch);
     const organizer = "actor-sanction-organizer-missing";
     const { organizationId, condor } = await sanctionableCompetition(app, organizer);
-    const path = `/api/v1/organizations/${organizationId}/competitions/missing/sanctions`;
+    const path = `/v1/organizations/${organizationId}/competitions/missing/sanctions`;
 
     const missing = await app.request(path, { headers: serviceHeaders(organizer) });
     expect(missing.status).toBe(404);

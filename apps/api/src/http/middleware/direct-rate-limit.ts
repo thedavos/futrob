@@ -34,6 +34,9 @@ export const DIRECT_BEARER_ROUTE_RATE_LIMITS: ReadonlyMap<string, RateLimitPolic
   ],
   ["post /organizations/invitations/accept", RATE_LIMIT_POLICY.invitationAccept],
   ["get /players/me/game-profile", RATE_LIMIT_POLICY.eaClubSearch],
+  ["get /players/me/insights", RATE_LIMIT_POLICY.playerInsights],
+  ["get /players/me/insights/card", RATE_LIMIT_POLICY.playerInsights],
+  ["get /players/me/insights/teammates/{teammateId}", RATE_LIMIT_POLICY.playerInsights],
   ["get /players/me/recent-matches", RATE_LIMIT_POLICY.eaClubSearch],
   [
     "get /players/me/recent-matches/{providerKey}/{externalMatchId}",

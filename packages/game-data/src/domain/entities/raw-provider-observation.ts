@@ -7,6 +7,14 @@ export type ProviderResourceType =
   | "leaderboard"
   | "player_stats";
 
+/** Query that returned a payload. The payload alone does not say which club is at home. */
+export interface RawObservationIngestionContext {
+  readonly externalClubId: string;
+  readonly platform: string;
+  readonly gameEdition: string;
+  readonly matchType: string;
+}
+
 export interface RawProviderObservation {
   readonly id: string;
   readonly providerKey: GameDataProviderKey;
@@ -19,4 +27,6 @@ export interface RawProviderObservation {
   readonly observedAt: Date;
   readonly httpStatus: number | null;
   readonly schemaVersion: string;
+  /** `null` only for observations stored before it was recorded. */
+  readonly ingestionContext: RawObservationIngestionContext | null;
 }

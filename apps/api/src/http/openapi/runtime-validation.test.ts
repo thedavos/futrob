@@ -19,7 +19,7 @@ function serviceAuthHeaders(actorId = "actor-validation") {
 describe("OpenAPIHono runtime validation", () => {
   it("returns 415 api.unsupported_media_type for a non-JSON content type", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: { ...serviceAuthHeaders(), "Content-Type": "text/plain" },
       body: "name=Liga",
@@ -37,7 +37,7 @@ describe("OpenAPIHono runtime validation", () => {
 
   it("returns 415 when a JSON route receives a body without Content-Type", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceAuthHeaders(),
       body: JSON.stringify({ name: "Liga", timeZone: "UTC" }),
@@ -53,7 +53,7 @@ describe("OpenAPIHono runtime validation", () => {
 
   it("maps malformed JSON through onError with requestId and no Hono message", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: { ...serviceAuthHeaders(), "Content-Type": "application/json" },
       body: "{",
@@ -71,7 +71,7 @@ describe("OpenAPIHono runtime validation", () => {
 
   it("includes requestId on defaultHook Zod validation failures", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/organizations", {
+    const response = await app.request("/v1/organizations", {
       method: "POST",
       headers: { ...serviceHeaders("actor-validation"), "X-Request-ID": REQUEST_ID },
       body: JSON.stringify({}),
@@ -89,10 +89,9 @@ describe("OpenAPIHono runtime validation", () => {
 
   it("rejects an enum path param that previously matched the route as 400", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request(
-      "/api/v1/internal/game-data/providers/not-a-provider/health",
-      { headers: serviceAuthHeaders() },
-    );
+    const response = await app.request("/v1/internal/game-data/providers/not-a-provider/health", {
+      headers: serviceAuthHeaders(),
+    });
     const body = await response.json();
 
     expect(response.status).toBe(400);
@@ -105,7 +104,7 @@ describe("OpenAPIHono runtime validation", () => {
 
   it("still 404s unconstrained path params for a missing resource", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/encounters/missing/schedule-snapshot", {
+    const response = await app.request("/v1/encounters/missing/schedule-snapshot", {
       headers: serviceAuthHeaders(),
     });
 
@@ -118,7 +117,7 @@ describe("OpenAPIHono runtime validation", () => {
 
   it("keeps the schedule-snapshot per-route hook as api.validation_failed", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/encounters/encounter-1/schedule-snapshot", {
+    const response = await app.request("/v1/encounters/encounter-1/schedule-snapshot", {
       method: "PUT",
       headers: { ...serviceHeaders("actor-validation"), "X-Request-ID": REQUEST_ID },
       body: JSON.stringify({}),

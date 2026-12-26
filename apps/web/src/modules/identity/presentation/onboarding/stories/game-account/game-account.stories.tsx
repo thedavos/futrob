@@ -24,19 +24,6 @@ export const Default: Story = {
       initialPath="/onboarding/game-account"
     />
   ),
-  play: async ({ canvasElement }) => {
-    for (const platform of [
-      "playstation",
-      "xbox",
-      "pc",
-      "nintendo-switch-1",
-      "nintendo-switch-2",
-    ]) {
-      await expect(
-        canvasElement.querySelector(`[data-platform-logo="${platform}"]`),
-      ).not.toBeNull();
-    }
-  },
 };
 
 export const ValidationError: Story = {

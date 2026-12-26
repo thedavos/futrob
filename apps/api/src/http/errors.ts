@@ -161,6 +161,7 @@ const PLAN_GATED_FAILURE_CODES: ReadonlySet<string> = new Set([
   "game_data.sync_quota_exhausted",
   "statistics.performance_ranking_not_in_plan",
   "analytics.premium_not_in_plan",
+  "analytics.player_insights_not_in_plan",
 ]);
 
 export function isPlanGatedFailureCode(code: string): boolean {
@@ -208,11 +209,15 @@ function statusForFailureCode(code: string): number {
     code.includes("rescheduling_disabled") ||
     code === "scheduling.reschedule_notice_not_met" ||
     code === "game_data.encounter_clubs_not_connected" ||
+    code === "game_data.encounter_result_source_manual" ||
+    code === "game_data.encounter_result_source_not_manual" ||
+    code === "game_data.manual_player_stats_disabled" ||
     code === "game_data.encounter_clubs_provider_mismatch" ||
     code === "scheduling.advancement_not_reversible" ||
     code === "scheduling.not_swiss_fixture" ||
     code === "scheduling.swiss_round_not_current" ||
     code === "scheduling.swiss_team_already_withdrawn" ||
+    code === "scheduling.fixture_source_not_published" ||
     code === "scheduling.fixture_tie_not_pending" ||
     code === "scheduling.fixture_tie_not_decided" ||
     code === "competitions.sanctions_closed" ||

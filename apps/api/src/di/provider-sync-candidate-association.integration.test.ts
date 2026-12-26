@@ -289,9 +289,10 @@ suite("provider sync candidate association on Postgres", () => {
     ]);
     expect(await persistedExternalMatchIds()).toEqual(["m-1", "m-2"]);
     expect(await candidateRows(ORG, ENCOUNTER)).toEqual([]);
-    await isolated.pool.query("UPDATE provider_sync_jobs SET available_at = NOW() WHERE id = $1", [
-      queued.id,
-    ]);
+    await isolated.pool.query(
+      "UPDATE provider_sync_jobs SET available_at = NOW() - INTERVAL '1 second' WHERE id = $1",
+      [queued.id],
+    );
     const restarted = createModules({
       fetcher: async () => {
         throw new Error("EA must not be needed for association recovery");
@@ -337,7 +338,7 @@ suite("provider sync candidate association on Postgres", () => {
     );
     expect(pending.rows).toEqual([{ status: "running", ingested_matches_json: null }]);
     await isolated.pool.query(
-      "UPDATE provider_sync_jobs SET lease_expires_at = NOW() WHERE id = $1",
+      "UPDATE provider_sync_jobs SET lease_expires_at = NOW() - INTERVAL '1 second' WHERE id = $1",
       [queued.id],
     );
     expect(await modules.gameData.executeProviderSyncJob.execute(queued.id)).toMatchObject({
@@ -547,6 +548,8 @@ async function seedTenant(
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "fc26",
       platform: "playstation",
       region: "south-america",

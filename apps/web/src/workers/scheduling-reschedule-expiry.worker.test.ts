@@ -5,7 +5,7 @@ describe("Cron schedule-change expiry wake-up", () => {
   it("calls Scheduling's durable runner with service auth and no caller clock or actor", async () => {
     const sent: Array<{ url: string; init: RequestInit | undefined }> = [];
     await recoverScheduleChangeExpiry({
-      apiBaseUrl: "https://api.futrob.test/api/v1/",
+      apiBaseUrl: "https://api.futrob.test/v1/",
       internalJobSecret: "reschedule-expiry-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
@@ -14,7 +14,7 @@ describe("Cron schedule-change expiry wake-up", () => {
     });
     expect(sent).toEqual([
       {
-        url: "https://api.futrob.test/api/v1/internal/scheduling/reschedule-expiry/run",
+        url: "https://api.futrob.test/v1/internal/scheduling/reschedule-expiry/run",
         init: {
           method: "POST",
           headers: { Authorization: "Bearer reschedule-expiry-secret" },
@@ -27,7 +27,7 @@ describe("Cron schedule-change expiry wake-up", () => {
   it.each([401, 409, 503])("surfaces HTTP %i to the Cron error boundary", async (status) => {
     await expect(
       recoverScheduleChangeExpiry({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "reschedule-expiry-secret",
         fetcher: async () => new Response(null, { status }),
       }),
@@ -37,7 +37,7 @@ describe("Cron schedule-change expiry wake-up", () => {
   it("propagates a network failure so the next durable sweep can retry", async () => {
     await expect(
       recoverScheduleChangeExpiry({
-        apiBaseUrl: "https://api.futrob.test/api/v1",
+        apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "reschedule-expiry-secret",
         fetcher: async () => {
           throw new TypeError("API unreachable");

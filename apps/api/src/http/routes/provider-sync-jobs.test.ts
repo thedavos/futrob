@@ -17,6 +17,7 @@ import { createFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
+import { competitionDraftFixture } from "@/testing/competition-draft.fixture.ts";
 
 const secret = "provider-job-secret";
 const requestId = "032141c9-0574-4129-86d4-7192bdbbcadd";
@@ -61,12 +62,12 @@ describe("provider sync job routes", () => {
       maxResultCount: 10,
     });
 
-    const first = await app.request("/api/v1/internal/game-data/sync-jobs", {
+    const first = await app.request("/v1/internal/game-data/sync-jobs", {
       method: "POST",
       headers: headers(),
       body,
     });
-    const duplicate = await app.request("/api/v1/internal/game-data/sync-jobs", {
+    const duplicate = await app.request("/v1/internal/game-data/sync-jobs", {
       method: "POST",
       headers: headers(),
       body,
@@ -76,7 +77,7 @@ describe("provider sync job routes", () => {
     expect(first.status).toBe(202);
     expect(duplicateJob.id).toBe(firstJob.id);
 
-    const path = `/api/v1/internal/game-data/sync-jobs/${firstJob.id}/run`;
+    const path = `/v1/internal/game-data/sync-jobs/${firstJob.id}/run`;
     const run = await app.request(path, { method: "POST", headers: headers() });
     const replay = await app.request(path, { method: "POST", headers: headers() });
 
@@ -91,7 +92,7 @@ describe("provider sync job routes", () => {
       providerCalls += 1;
     });
 
-    const response = await app.request("/api/v1/internal/game-data/sync-jobs/job-1/run", {
+    const response = await app.request("/v1/internal/game-data/sync-jobs/job-1/run", {
       method: "POST",
       headers: { "X-Request-ID": requestId },
     });
@@ -105,7 +106,7 @@ describe("provider sync job routes", () => {
     const app = buildApp(() => {
       providerCalls += 1;
     });
-    await app.request("/api/v1/internal/game-data/sync-jobs", {
+    await app.request("/v1/internal/game-data/sync-jobs", {
       method: "POST",
       headers: headers(),
       body: JSON.stringify({
@@ -119,11 +120,11 @@ describe("provider sync job routes", () => {
       }),
     });
 
-    const run = await app.request("/api/v1/internal/game-data/sync-jobs/run-next", {
+    const run = await app.request("/v1/internal/game-data/sync-jobs/run-next", {
       method: "POST",
       headers: headers(),
     });
-    const empty = await app.request("/api/v1/internal/game-data/sync-jobs/run-next", {
+    const empty = await app.request("/v1/internal/game-data/sync-jobs/run-next", {
       method: "POST",
       headers: headers(),
     });
@@ -153,6 +154,9 @@ describe("provider sync job routes", () => {
     if (!organization.isOk()) throw organization.error;
     const organizationId = organization.value.organization.id;
     const competitionId = asCompetitionId("competition-due");
+    await modules.competitions.repository.saveDraft(
+      competitionDraftFixture({ id: competitionId, organizationId }),
+    );
     const homeTeamId = asTeamId("team-due-home");
     const awayTeamId = asTeamId("team-due-away");
     const encounterId = asEncounterId("encounter-due");
@@ -227,7 +231,7 @@ describe("provider sync job routes", () => {
     });
 
     const enqueueDue = () =>
-      app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
+      app.request("/v1/internal/game-data/sync-jobs/enqueue-due", {
         method: "POST",
         headers: headers(),
       });
@@ -235,7 +239,7 @@ describe("provider sync job routes", () => {
       (await modules.billing.useCases.resolveOrganizationEntitlements.execute(organizationId)).plan
         .key;
 
-    const denied = await app.request("/api/v1/internal/game-data/sync-jobs/enqueue-due", {
+    const denied = await app.request("/v1/internal/game-data/sync-jobs/enqueue-due", {
       method: "POST",
     });
     const onFree = await enqueueDue();

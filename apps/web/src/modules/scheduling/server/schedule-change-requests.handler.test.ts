@@ -9,7 +9,7 @@ import {
   type ConnectProductApi,
 } from "./schedule-change-requests.handler.ts";
 
-const API = "https://api.futrob.test/api/v1";
+const API = "https://api.futrob.test/v1";
 const REQUEST_PATH = `${API}/encounters/encounter-1/schedule-change-requests/req-1`;
 
 const accepted = {

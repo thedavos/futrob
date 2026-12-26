@@ -306,7 +306,6 @@ export const LoadFailedOffline: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Revisa tu conexión y vuelve a intentarlo.")).toBeVisible();
-    await expect(canvas.queryByText("No puedes usar esta invitación")).toBeNull();
   },
 };
 

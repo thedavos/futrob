@@ -37,7 +37,7 @@ const FOREIGN_COMPETITION = asCompetitionId("comp-foreign");
 const FOREIGN_TEAM = asTeamId("team-foreign");
 const FOREIGN_CAPTAIN = asActorId("actor-foreign-captain");
 
-const BASE = `/api/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
+const BASE = `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
 const m = (externalId: string) => [
   { officialSlot: 1, providerMatchRef: { providerKey: "ea-clubs", externalId } },
 ];
@@ -152,6 +152,8 @@ suite("Team official-selection routes over HTTP on Postgres", () => {
         status: "draft",
         modality: "fc-clubs",
         exploreListing: "listed",
+        resultSource: "ea-clubs",
+        manualPlayerStatsEnabled: false,
         gameEdition: "fc26",
         platform: "playstation",
         region: "south-america",
@@ -456,7 +458,7 @@ suite("Team official-selection routes over HTTP on Postgres", () => {
     expect(self.status).toBe(403);
     expect(await errorOf(self)).toMatchObject({ code: "results.self_confirmation_forbidden" });
 
-    const foreignPath = `/api/v1/organizations/${FOREIGN_ORG}/encounters/${ENCOUNTER}/official-selection`;
+    const foreignPath = `/v1/organizations/${FOREIGN_ORG}/encounters/${ENCOUNTER}/official-selection`;
     const crossTenant = await send(
       ctx,
       FOREIGN_CAPTAIN,

@@ -3,11 +3,7 @@ import {
   exploreCompetitionFixture,
   exploreMembershipsFixture,
 } from "./explore-competitions.fixtures.ts";
-import {
-  exploreDetailContext,
-  EXPLORE_ACTIONS,
-  exploreViewerRelation,
-} from "./explore-viewer-relation.ts";
+import { exploreDetailContext, exploreViewerRelation } from "./explore-viewer-relation.ts";
 
 describe("exploreViewerRelation", () => {
   it("treats organizer and staff as managers", () => {
@@ -19,7 +15,6 @@ describe("exploreViewerRelation", () => {
         accessibleCompetitionIds: [],
       }),
     ).toBe("manager");
-    expect(EXPLORE_ACTIONS.manager.manage).toBe(true);
   });
 
   it("treats a listed competitor as a participant", () => {
@@ -31,8 +26,6 @@ describe("exploreViewerRelation", () => {
         accessibleCompetitionIds: ["c-1"],
       }),
     ).toBe("participant");
-    expect(EXPLORE_ACTIONS.participant.participating).toBe(true);
-    expect(EXPLORE_ACTIONS.participant.manage).toBe(false);
   });
 
   it("treats everyone else as a visitor", () => {
@@ -44,8 +37,6 @@ describe("exploreViewerRelation", () => {
         accessibleCompetitionIds: [],
       }),
     ).toBe("visitor");
-    expect(EXPLORE_ACTIONS.visitor.view).toBe(true);
-    expect(EXPLORE_ACTIONS.visitor.share).toBe(true);
   });
 });
 

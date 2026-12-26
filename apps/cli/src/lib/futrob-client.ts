@@ -3,7 +3,7 @@ import { createFutrobClient, type FutrobClient } from "@futrob/sdk";
 import { callApi } from "./call-api.ts";
 import type { CliError } from "./errors.ts";
 
-const DEFAULT_BASE_URL = "http://localhost:8787/api/v1";
+const DEFAULT_BASE_URL = "http://localhost:8787/v1";
 
 export type ClientConfig = {
   readonly baseUrl: string;

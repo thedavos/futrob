@@ -3,8 +3,7 @@
 import { useReducer, useState } from "react";
 import type { EncounterViewDto } from "@futrob/api-contracts";
 import { applyStyles, Card, Tabs, TabsContent, Text } from "@futrob/ui";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { I18nVariant, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import {
   ScheduleChangesSection,
@@ -40,6 +39,9 @@ import {
 } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import { encounterFormats } from "./encounter-parts.tsx";
+import { ManualResultsProvider } from "./manual-results-context.tsx";
+import { manualCandidatesState, manualEncounterView } from "./manual-results-model.ts";
+import type { ManualResultsState } from "./manual-results-queries.ts";
 import type { TeamSelectionState } from "./team-selection-section.tsx";
 
 import type { EncounterHeader } from "./match-center-query.ts";
@@ -55,94 +57,90 @@ type ViewRefresh = Refreshable & { readonly refreshFailed: boolean };
 
 type EncounterTab = "overview" | "selection" | "schedule" | "review";
 
+type EncounterSharedProps = {
+  /** Organization review panel; only an actor who approves results gets one. */
+  readonly disputeReview?: DisputeReviewState;
+  readonly scheduleChanges?: ScheduleChangesState;
+  readonly teamSelection?: TeamSelectionState;
+  readonly candidates: CandidatesState;
+};
+
 export function EncounterPageView({
   candidates,
   competitionId,
   disputeReview,
   encounter,
   listReturn = null,
+  manualResults = null,
   organizationId,
   scheduleChanges,
   teamSelection,
-}: {
-  /** Organization review panel; only an actor who approves results gets one. */
-  readonly disputeReview?: DisputeReviewState;
-  readonly scheduleChanges?: ScheduleChangesState;
-  readonly teamSelection?: TeamSelectionState;
-  readonly candidates: CandidatesState;
+}: EncounterSharedProps & {
   readonly competitionId: string;
   readonly encounter: EncounterState;
   /** The list the Match Center was opened from; null for a direct visit. */
   readonly listReturn?: EncounterListReturn | null;
+  /** Set when the competition's results are typed in by hand; replaces `candidates`. */
+  readonly manualResults?: ManualResultsState | null;
   readonly organizationId: string;
 }) {
   const { t } = useI18n();
+  const [selectedTab, setSelectedTab] = useState<EncounterTab | null>(null);
   const encountersLink = listLink({ competitionId, listReturn, organizationId, t });
+  const activeCandidates = manualResults ? manualCandidatesState(manualResults.read) : candidates;
+  const activeEncounter =
+    manualResults && encounter.kind === "ready"
+      ? { ...encounter, view: manualEncounterView(encounter.view) }
+      : encounter;
+
+  const content = (() => {
+    switch (activeEncounter.kind) {
+      case "not_found":
+      case "forbidden":
+        return <EncounterUnavailable kind={activeEncounter.kind} link={encountersLink} t={t} />;
+      case "loading":
+        return (
+          <EncounterPageSkeleton header={activeEncounter.header} link={encountersLink} t={t} />
+        );
+      case "error":
+        return (
+          <EncounterUnavailable
+            kind="error"
+            link={encountersLink}
+            retry={activeEncounter.retry}
+            t={t}
+          />
+        );
+      case "ready":
+        return (
+          <EncounterReady
+            key={selectionWorkspaceKey(activeEncounter.view, teamSelection)}
+            selectedTab={selectedTab}
+            setSelectedTab={setSelectedTab}
+            candidates={activeCandidates}
+            disputeReview={disputeReview}
+            scheduleChanges={scheduleChanges}
+            encountersLink={encountersLink}
+            teamSelection={teamSelection}
+            view={activeEncounter.view}
+            viewRefresh={activeEncounter.refresh}
+          />
+        );
+      default: {
+        const exhaustive: never = activeEncounter;
+        return exhaustive;
+      }
+    }
+  })();
 
   return (
     <>
       <LoadingStatus message={encounter.kind === "loading" ? t("encounter.loading") : ""} />
-      <EncounterContent
-        candidates={candidates}
-        disputeReview={disputeReview}
-        encounter={encounter}
-        encountersLink={encountersLink}
-        scheduleChanges={scheduleChanges}
-        t={t}
-        teamSelection={teamSelection}
-      />
+      <I18nVariant variant={manualResults ? "manual" : null}>
+        <ManualResultsProvider state={manualResults}>{content}</ManualResultsProvider>
+      </I18nVariant>
     </>
   );
-}
-
-function EncounterContent({
-  candidates,
-  disputeReview,
-  encounter,
-  encountersLink,
-  scheduleChanges,
-  t,
-  teamSelection,
-}: {
-  readonly candidates: CandidatesState;
-  readonly disputeReview?: DisputeReviewState;
-  readonly encounter: EncounterState;
-  readonly encountersLink: ListLink;
-  readonly scheduleChanges?: ScheduleChangesState;
-  readonly t: Translator;
-  readonly teamSelection?: TeamSelectionState;
-}) {
-  const [selectedTab, setSelectedTab] = useState<EncounterTab | null>(null);
-  switch (encounter.kind) {
-    case "not_found":
-    case "forbidden":
-      return <EncounterUnavailable kind={encounter.kind} link={encountersLink} t={t} />;
-    case "loading":
-      return <EncounterPageSkeleton header={encounter.header} link={encountersLink} t={t} />;
-    case "error":
-      return (
-        <EncounterUnavailable kind="error" link={encountersLink} retry={encounter.retry} t={t} />
-      );
-    case "ready":
-      return (
-        <EncounterReady
-          key={selectionWorkspaceKey(encounter.view, teamSelection)}
-          selectedTab={selectedTab}
-          setSelectedTab={setSelectedTab}
-          candidates={candidates}
-          disputeReview={disputeReview}
-          scheduleChanges={scheduleChanges}
-          encountersLink={encountersLink}
-          teamSelection={teamSelection}
-          view={encounter.view}
-          viewRefresh={encounter.refresh}
-        />
-      );
-    default: {
-      const exhaustive: never = encounter;
-      return exhaustive;
-    }
-  }
 }
 
 function EncounterReady({
@@ -155,12 +153,8 @@ function EncounterReady({
   teamSelection,
   view,
   viewRefresh,
-}: {
-  readonly candidates: CandidatesState;
-  readonly disputeReview?: DisputeReviewState;
+}: EncounterSharedProps & {
   readonly encountersLink: ListLink;
-  readonly scheduleChanges?: ScheduleChangesState;
-  readonly teamSelection?: TeamSelectionState;
   readonly view: EncounterViewDto;
   readonly viewRefresh?: ViewRefresh;
   readonly selectedTab: EncounterTab | null;
@@ -218,29 +212,25 @@ function EncounterReady({
   const totalScheduleRequests = scheduleRequests.length;
 
   const prefersReviewHash = globalThis.location?.hash === `#${DISPUTE_REVIEW_ANCHOR}`;
-  const defaultTab: EncounterTab = (() => {
-    if (hasReviewTab && prefersReviewHash) return "review";
-    if (isApproved) return "overview";
-    if (hasReviewTab && disputeReview.administrativeEntry) return "review";
-    if (
-      hasReviewTab &&
-      (selectionStatus === "disputed" ||
-        selectionStatus === "organizer_review" ||
-        disputeReview.read.kind === "forbidden" ||
-        disputeReview.read.kind === "error" ||
-        !hasTeamPanel)
-    ) {
-      return "review";
-    }
-    return "selection";
-  })();
-
+  const reviewNeedsAttention =
+    hasReviewTab &&
+    (disputeReview.administrativeEntry ||
+      selectionStatus === "disputed" ||
+      selectionStatus === "organizer_review" ||
+      disputeReview.read.kind === "forbidden" ||
+      disputeReview.read.kind === "error" ||
+      !hasTeamPanel);
+  const defaultTab: EncounterTab =
+    hasReviewTab && prefersReviewHash
+      ? "review"
+      : isApproved
+        ? "overview"
+        : reviewNeedsAttention
+          ? "review"
+          : "selection";
   const activeTab: EncounterTab =
     selectedTab && (selectedTab !== "review" || hasReviewTab) ? selectedTab : defaultTab;
-
-  const pinTab = (tab: EncounterTab) => {
-    if (selectedTab === null) setSelectedTab(tab);
-  };
+  const pinTab = (tab: EncounterTab) => selectedTab === null && setSelectedTab(tab);
 
   const reviewRead =
     hasReviewTab && disputeReview.read.kind === "ready" ? disputeReview.read : null;

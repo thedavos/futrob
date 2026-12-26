@@ -29,11 +29,11 @@ describe("provider health route", () => {
     };
     // The second search is answered by the response cache.
     for (let searches = 0; searches < 2; searches += 1) {
-      const search = await app.request("/api/v1/game-data/clubs/search?query=Fera", { headers });
+      const search = await app.request("/v1/game-data/clubs/search?query=Fera", { headers });
       expect(search.status).toBe(200);
     }
 
-    const response = await app.request("/api/v1/internal/game-data/providers/ea-clubs/health", {
+    const response = await app.request("/v1/internal/game-data/providers/ea-clubs/health", {
       headers,
     });
     const body = await response.text();
@@ -65,7 +65,7 @@ describe("provider health route", () => {
       correlationLogger: { info: () => undefined, error: () => undefined },
     });
 
-    const response = await app.request("/api/v1/internal/game-data/providers/ea-clubs/health");
+    const response = await app.request("/v1/internal/game-data/providers/ea-clubs/health");
     expect(response.status).toBe(401);
   });
 });

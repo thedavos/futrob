@@ -1,14 +1,8 @@
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import type { EncounterViewDto } from "@futrob/api-contracts";
-import {
-  EMPTY_TEAM_DRAFT,
-  NO_ASSIGNMENTS,
-  teamDraftReducer,
-  type EncounterPreview,
-  type OfficialSlot,
-} from "@futrob/sdk";
+import type { ManualCandidateDto } from "@futrob/api-contracts";
+import { EMPTY_TEAM_DRAFT, NO_ASSIGNMENTS, referenceKey, teamDraftReducer } from "@futrob/sdk";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { competitionHref } from "@/modules/competition/competition-read-frame";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
@@ -16,27 +10,27 @@ import { nativeRoute } from "@/modules/identity/native-route";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { EncounterScheduleChanges } from "@/modules/scheduling/schedule-changes-section";
 import { theme } from "@/theme/theme";
-import { Button, Card, EmptyState, ErrorState, LoadingState, Screen, Text } from "@/ui";
-import {
-  formatInCompetitionZone,
-  matchCenterCopy,
-  type MatchCenterCopy,
-} from "./match-center-copy";
+import { Button, EmptyState, ErrorState, LoadingState, Screen, Text } from "@/ui";
+import { formatInCompetitionZone, matchCenterCopy } from "./match-center-copy";
 import { useFixtureFallbackAccess, type MatchScope as RouteParams } from "./match-center-query";
 import { matchDecision } from "./match-decision";
+import { manualCopy } from "./manual-copy";
+import { ManualCaptureSection, type ManualAuthor } from "./manual-capture-section";
+import { manualCandidateOf, manualEvidence, manualSeedSlots, manualViewOf } from "./manual-result";
+import { useManualCapture } from "./use-manual-capture";
 import { SeriesLine, SlotLines } from "./selection-record";
-import { SectionHeading } from "./match-center-parts";
+import { EncounterHeader, SlotsSection } from "./encounter-sections";
 import { CandidatesSection } from "./candidates-section";
 import { ReviewSection, useOrganizationReview } from "./review-section";
 import { SanctionControl, useSanctionEntry } from "./sanction-control";
-import { WalkoverControl } from "./result-controls";
+import { canRecordResult, WalkoverControl } from "./result-controls";
 import { TeamSelectionSection } from "./team-selection-section";
 import { useMatchCenter, type MatchCenter } from "./use-match-center";
 
 /**
  * `/orgs/:orgId/competitions/:competitionId/encounters/:encounterId`, same path as web's
- * Encounter page: the Encounter, its EA candidates, the official selection and its schedule
- * change requests. The Team panel
+ * Encounter page: the Encounter, its EA candidates (or, in a `manual` competition, the form to
+ * type its scores in), the official selection and its schedule change requests. The Team panel
  * (propose, confirm, reject, alternative, dispute) and the organization review appear only
  * where `EffectiveAccess` allows them; the API authorizes every command again.
  */
@@ -79,7 +73,10 @@ function MatchCenterContent(params: RouteParams) {
 function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter }) {
   const router = useRouter();
   const { language } = useMobileCopy();
-  const copy = matchCenterCopy(language);
+  const { manual } = state;
+  const copy = matchCenterCopy(language, manual !== null);
+  const capture = useManualCapture(route);
+  const [seeded, setSeeded] = useState<readonly ManualCandidateDto[] | null>(null);
   const [draft, dispatch] = useReducer(teamDraftReducer, EMPTY_TEAM_DRAFT);
   const { candidates, team, review } = state;
   const encounter = state.cover ?? state.encounter;
@@ -93,24 +90,55 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
     : canReturnToFixture
       ? competitionHref(route, "/fixture")
       : "/player/competitions";
-  const listed =
-    candidates.kind === "ready" && candidates.data.status === "ready"
+  const typed = manual?.kind === "ready" ? manual.data : null;
+  const listed = manual
+    ? (typed?.candidates.map(manualCandidateOf) ?? [])
+    : candidates.kind === "ready" && candidates.data.status === "ready"
       ? candidates.data.candidates
       : [];
   // Keep draft owners mounted under the permission-scoped key, but remove their
   // native controls (including modal portals) until a fresh read authorizes them.
   const covered = state.cover !== null;
-  const view = state.encounter.kind === "ready" ? state.encounter.view : null;
+  const read = state.encounter.kind === "ready" ? state.encounter.view : null;
+  const view = read && manual ? manualViewOf(read) : read;
+  const at = (iso: string) =>
+    formatInCompetitionZone(iso, view?.competition.timeZone ?? "UTC", language);
   const organizationReview = useOrganizationReview(review);
   const shared = view && {
     view,
     copy,
     language,
     candidates: listed,
-    at: (iso: string) => formatInCompetitionZone(iso, view.competition.timeZone, language),
+    at,
+    manual: typed ? manualEvidence(typed, manualCopy(language), at) : undefined,
   };
   const decision = shared && matchDecision(shared, team, review, draft);
   const primary = decision?.primary;
+  // EA matches are on screen before one is picked; a typed-in score exists only once entered.
+  const hasEvidence = manual ? (decision?.started ?? false) : listed.length > 0;
+  const operator = organizationReview?.read;
+  const author: ManualAuthor | null =
+    decision?.canAssign && team.kind === "visible" && view
+      ? {
+          kind: "team",
+          teamId: view[team.side].teamId,
+          answering: !decision.allowed.includes("propose"),
+        }
+      : view && operator?.kind === "ready" && canRecordResult(view, operator)
+        ? { kind: "operator" }
+        : null;
+  function takeCaptured(captured: readonly ManualCandidateDto[]) {
+    if (author?.kind === "operator") return setSeeded(captured);
+    for (const { officialSlot: slot, reference } of captured) {
+      // Assigning the same score again would remove it.
+      dispatch({ type: "clear_slot", slot });
+      dispatch({ type: "assign", slot, key: referenceKey(reference) });
+    }
+    dispatch({
+      type: "open",
+      command: author?.kind === "team" && author.answering ? "propose_alternative" : "propose",
+    });
+  }
   // Responders need the rival’s evidence first. New proposals start with the available EA games.
   const draftFirst =
     decision?.allowed.includes("propose") && team.kind === "visible" && team.sides.length === 1;
@@ -127,12 +155,24 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
           />
         ) : null}
         {organizationReview ? (
-          <ReviewSection covered={covered} {...shared} review={organizationReview} />
+          <ReviewSection
+            covered={covered}
+            {...shared}
+            review={organizationReview}
+            seed={
+              seeded && {
+                key: seeded.map(({ reference }) => reference.externalId).join(),
+                slots: manualSeedSlots(seeded),
+                caption: manualCopy(language).operatorReady,
+                clear: () => setSeeded(null),
+              }
+            }
+          />
         ) : null}
       </>
     ) : null;
   const footer =
-    !covered && primary && decision && !(primary === "propose" && !listed.length) ? (
+    !covered && primary && decision && !(primary === "propose" && !hasEvidence) ? (
       <View
         style={{
           paddingVertical: theme.spacing[2],
@@ -227,14 +267,28 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
               </View>
             ) : null}
             {!draftFirst ? panels : null}
-            {!covered && decision.canAssign && listed.length > 0 ? (
+            {!covered && decision.canAssign && hasEvidence ? (
               <SlotsSection
                 {...shared}
                 preview={decision.preview}
                 onClear={(slot) => dispatch({ type: "clear_slot", slot })}
               />
             ) : null}
-            {!covered ? (
+            {!covered && manual ? (
+              <ManualCaptureSection
+                state={manual}
+                author={author}
+                settled={decision.status === "approved"}
+                capture={capture}
+                proposed={decision.proposed}
+                onCaptured={takeCaptured}
+                view={view}
+                copy={copy}
+                manualCopy={manualCopy(language)}
+                at={at}
+              />
+            ) : null}
+            {!covered && !manual ? (
               <CandidatesSection
                 {...shared}
                 state={candidates}
@@ -268,99 +322,5 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
         ) : null}
       </View>
     </Screen>
-  );
-}
-
-function EncounterHeader({
-  view,
-  copy,
-  at,
-}: {
-  readonly view: EncounterViewDto;
-  readonly copy: MatchCenterCopy;
-  readonly at: (iso: string) => string;
-}) {
-  return (
-    <View style={{ gap: theme.spacing[2] }}>
-      <Text role="caption" color="muted-foreground">
-        {view.round
-          ? `${view.competition.name} · ${copy.round(view.round.number, view.round.total)}`
-          : view.competition.name}
-      </Text>
-      <Text role="heading" accessibilityRole="header">
-        {`${view.home.name} ${copy.vs} ${view.away.name}`}
-      </Text>
-      <Text>{at(view.scheduledStartAt)}</Text>
-      <Text role="caption" color="muted-foreground">
-        {copy.timeZone(view.competition.timeZone)}
-      </Text>
-    </View>
-  );
-}
-
-function SlotsSection({
-  view,
-  copy,
-  preview,
-  at,
-  onClear,
-}: {
-  readonly view: EncounterViewDto;
-  readonly copy: MatchCenterCopy;
-  readonly preview: EncounterPreview;
-  readonly at: (iso: string) => string;
-  readonly onClear: (slot: OfficialSlot) => void;
-}) {
-  return (
-    <Card>
-      <SectionHeading title={copy.slotsTitle} />
-      {preview.slots.map((slot) => {
-        const kickoff = view.officialMatches.find((match) => match.officialSlot === slot.slot);
-        return (
-          <View key={slot.slot}>
-            <View style={{ gap: theme.spacing[1] }}>
-              <Text role="label">
-                {copy.slot(slot.slot)}
-                {kickoff ? ` · ${at(kickoff.scheduledStartAt)}` : null}
-              </Text>
-
-              {slot.kind === "unmatched" ? <Text color="warning">{copy.slotUnmatched}</Text> : null}
-              {slot.kind === "scored" ? (
-                <>
-                  <Text role="score">{`${view.home.name} ${slot.score.home}–${slot.score.away} ${view.away.name}`}</Text>
-                  <Text role="caption" color="muted-foreground">
-                    {slot.candidate
-                      ? copy.slotPlayed(
-                          slot.candidate.reference.externalId,
-                          at(slot.candidate.occurredAt),
-                        )
-                      : null}
-                  </Text>
-                </>
-              ) : null}
-            </View>
-            {slot.kind === "unassigned" ? null : (
-              <Button
-                variant="ghost"
-                label={copy.slotClear(slot.slot)}
-                onPress={() => onClear(slot.slot)}
-              />
-            )}
-          </View>
-        );
-      })}
-      <View accessibilityLiveRegion="polite" style={{ gap: theme.spacing[1] }}>
-        {preview.series.kind === "incomplete" ? (
-          <Text role="caption" color="muted-foreground">
-            {copy.previewIncomplete}
-          </Text>
-        ) : (
-          <SeriesLine view={view} copy={copy} preview={preview} />
-        )}
-        <Text role="caption" color="muted-foreground">
-          {copy.previewNote}
-        </Text>
-      </View>
-    </Card>
   );
 }

@@ -23,6 +23,7 @@ import {
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { isUnauthorized, usePersonalClub, useRecentMatch } from "./player-space-data";
+import { EaPrerequisite } from "./manual-player-states";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -54,6 +55,15 @@ export function MatchDetailScreen({
     return <LoginRedirect />;
   }
 
+  const manualMatches = (
+    <PrerequisiteState
+      title={copy.matches.manualTitle}
+      description={copy.matches.manualDescription}
+      actionLabel={copy.competitions.title}
+      href="/player/competitions"
+    />
+  );
+
   function body() {
     if (query.isError) {
       return (
@@ -75,22 +85,26 @@ export function MatchDetailScreen({
     }
     if (result.status === "needs_club") {
       return (
-        <PrerequisiteState
-          title={copy.matches.needsClubTitle}
-          description={copy.matches.needsClubDescription}
-          actionLabel={destinations["ea-clubs"][0]}
-          href="/player/ea-clubs"
-        />
+        <EaPrerequisite loadingLabel={copy.match.loading} manual={manualMatches}>
+          <PrerequisiteState
+            title={copy.matches.needsClubTitle}
+            description={copy.matches.needsClubDescription}
+            actionLabel={destinations["ea-clubs"][0]}
+            href="/player/ea-clubs"
+          />
+        </EaPrerequisite>
       );
     }
     if (result.status === "needs_game_account") {
       return (
-        <PrerequisiteState
-          title={copy.matches.needsGameAccountTitle}
-          description={copy.matches.needsGameAccountDescription}
-          actionLabel={destinations["game-accounts"][0]}
-          href="/player/game-accounts"
-        />
+        <EaPrerequisite loadingLabel={copy.match.loading} manual={manualMatches}>
+          <PrerequisiteState
+            title={copy.matches.needsGameAccountTitle}
+            description={copy.matches.needsGameAccountDescription}
+            actionLabel={destinations["game-accounts"][0]}
+            href="/player/game-accounts"
+          />
+        </EaPrerequisite>
       );
     }
 

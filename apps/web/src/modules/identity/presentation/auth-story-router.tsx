@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   RouterProvider,
@@ -225,14 +226,28 @@ export function createAuthStoryRouter(initialPath: AuthStoryPath) {
 export function AuthRouterDecorator({
   initialPath,
   locale = "es",
+  queryClient: sharedQueryClient,
 }: {
   initialPath: AuthStoryPath;
   locale?: Locale;
+  /** Share one client across two renders to simulate returning in the same tab. */
+  queryClient?: QueryClient;
 }) {
+  const [queryClient] = useState(
+    () =>
+      sharedQueryClient ??
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false },
+        },
+      }),
+  );
   const router = useMemo(() => createAuthStoryRouter(initialPath), [initialPath]);
   return (
-    <I18nProvider initialLocale={locale}>
-      <RouterProvider router={router} />
-    </I18nProvider>
+    <QueryClientProvider client={queryClient}>
+      <I18nProvider initialLocale={locale}>
+        <RouterProvider router={router} />
+      </I18nProvider>
+    </QueryClientProvider>
   );
 }

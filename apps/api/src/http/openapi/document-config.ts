@@ -6,7 +6,11 @@ export const OPENAPI_DOCUMENT_INFO = {
     description:
       "Private HTTP API for Futrob clients (web, React Native / Expo, scripts). Not a public third-party API.",
   },
-  servers: [{ url: "/api/v1", description: "Same Worker as apps/web" }],
+  servers: [
+    { url: "/v1", description: "Standalone product API (apps/api)" },
+    { url: "https://api.futrob.com/v1", description: "Production product API" },
+    { url: "/api/v1", description: "Same-origin web BFF (apps/web)" },
+  ],
   security: [{ bearerAuth: [] }],
   tags: [
     { name: "meta", description: "Health and discovery" },

@@ -9,7 +9,7 @@ import type { ActorId } from "@futrob/shared-kernel";
 
 import { readNodeEnv } from "@/shared/infrastructure/node-env.ts";
 
-const DEFAULT_API_BASE_URL = "http://localhost:8787/api/v1";
+const DEFAULT_API_BASE_URL = "http://localhost:8787/v1";
 
 export class ProductApiUnreachableError extends Error {
   readonly code = "product_api.unreachable" as const;

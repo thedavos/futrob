@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
 
-const PATH = "/api/v1/identity/preferences";
+const PATH = "/v1/identity/preferences";
 
 function save(app: ReturnType<typeof buildApp>, actor: string, body: unknown) {
   return app.request(PATH, {

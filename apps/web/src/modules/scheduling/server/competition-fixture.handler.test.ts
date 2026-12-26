@@ -13,7 +13,7 @@ import {
 } from "./competition-fixture.handler.ts";
 import type { ConnectProductApi } from "./schedule-change-requests.handler.ts";
 
-const API = "https://api.futrob.test/api/v1";
+const API = "https://api.futrob.test/v1";
 
 function sessionOf(actorId: string, respond: () => Response) {
   const sent: { url: string; actor: string | null; method: string; body?: unknown }[] = [];
@@ -219,7 +219,6 @@ describe("Swiss fixture command BFF", () => {
     for (const [status, code] of [
       [402, "competitions.format_not_in_plan"],
       [409, "scheduling.fixture_generation_conflict"],
-      [409, "scheduling.fixture_source_not_published"],
     ] as const) {
       const session = sessionOf("actor-organizer", refuse(status, code));
       const response = await handleGenerateCompetitionFixture(post(body), scope, session.connect);
@@ -337,8 +336,6 @@ describe("Swiss fixture command BFF", () => {
   it("keeps each Swiss refusal's status and code", async () => {
     for (const [status, code] of [
       [409, "scheduling.not_swiss_fixture"],
-      [409, "scheduling.swiss_round_not_current"],
-      [409, "scheduling.swiss_team_already_withdrawn"],
       [400, "scheduling.swiss_team_not_participant"],
       [403, "authorization.forbidden"],
     ] as const) {

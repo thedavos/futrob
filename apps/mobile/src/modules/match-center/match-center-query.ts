@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { GetMatchCenterResponse } from "@futrob/api-contracts";
+import type { GetMatchCenterResponse, ListManualCandidatesResponse } from "@futrob/api-contracts";
 import { useActiveScreen } from "@/modules/query/use-active-screen";
 import {
+  FutrobApiError,
   isSelectionRefusal,
   isTeamResponse,
   readAuthorizedMatchCenter,
@@ -26,9 +27,19 @@ const INTENT_MS = 5000;
  * A confirmed access refusal (401/403/404) is stored as the query's resolved value (ADR-0012),
  * overwriting any prior cached dossier so a subsequent transient 503 can never resurrect it.
  */
-type MatchCenterQueryValue =
-  | { readonly kind: "ok"; readonly data: GetMatchCenterResponse }
+export type MatchCenterQueryValue =
+  | {
+      readonly kind: "ok";
+      readonly data: GetMatchCenterResponse;
+      /** Typed-in results of a `manual` competition; null when results come from EA. */
+      readonly manual: ManualRead | null;
+    }
   | { readonly kind: "refused" };
+
+export type ManualRead =
+  | { readonly status: "ready"; readonly data: ListManualCandidatesResponse }
+  | { readonly status: "forbidden" }
+  | { readonly status: "unavailable" };
 
 function intentOptions(generation: SessionGeneration, scope: MatchScope) {
   const { organizationId, competitionId, encounterId } = scope;
@@ -59,12 +70,40 @@ async function fetchMatchCenterQueryValue(
           .finally(() => client.removeQueries({ queryKey: intent.queryKey, exact: true }))
       : undefined;
     const data = await readAuthorizedMatchCenter(sdk, scope, signal, preload);
-    return data === "forbidden" || data === "not_found"
-      ? { kind: "refused" }
-      : { kind: "ok", data };
+    if (data === "forbidden" || data === "not_found") return { kind: "refused" };
+    return { kind: "ok", data, manual: await readManualCandidates(scope, data, signal) };
   } catch (error) {
     if (error instanceof Error && isSelectionRefusal(error)) return { kind: "refused" };
     throw error;
+  }
+}
+
+/**
+ * Read with the dossier, never on its own, so the scores a proposal names are always as fresh as
+ * the proposal. A failure here degrades only the evidence, like the candidates section does.
+ */
+async function readManualCandidates(
+  { organizationId, encounterId }: MatchScope,
+  { resultSource, access }: GetMatchCenterResponse,
+  signal: AbortSignal,
+): Promise<ManualRead | null> {
+  if (resultSource !== "manual") return null;
+  if (!access.homeCanPropose && !access.awayCanPropose && !access.canApproveResults)
+    return { status: "forbidden" };
+  try {
+    const data = await getFutrobClient().encounters.listManualCandidates(
+      organizationId,
+      encounterId,
+      { signal },
+    );
+    return { status: "ready", data };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    if (error instanceof FutrobApiError) {
+      if (error.status === 401) throw error;
+      if (error.status === 403) return { status: "forbidden" };
+    }
+    return { status: "unavailable" };
   }
 }
 
@@ -136,14 +175,20 @@ export function useMatchDetail(scope: MatchScope) {
   // A regular visit must never flash a previously authorized dossier, even on a failed reload.
   const [previous] = useState(() => query.data);
   const refused = query.data?.kind === "refused";
-  const matchCenter =
-    query.data !== previous && query.data?.kind === "ok" ? query.data.data : undefined;
+  const read = query.data !== previous && query.data?.kind === "ok" ? query.data : undefined;
   const summary = client
     .getQueryCache()
     .find<Header>({ queryKey: [...queryKey, "header"], exact: true });
   const header =
     !refused && summary && !summary.isStaleByTime(INTENT_MS) ? summary.state.data : undefined;
-  return { query, refused, matchCenter, header, active };
+  return {
+    query,
+    refused,
+    matchCenter: read?.data,
+    manual: read?.manual ?? null,
+    header,
+    active,
+  };
 }
 
 /** A captain may read one Encounter without being able to read the competition fixture. */

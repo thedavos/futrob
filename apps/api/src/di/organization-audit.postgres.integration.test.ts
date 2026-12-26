@@ -104,7 +104,7 @@ describe.skipIf(!databaseUrl)("unified organization audit on Postgres", () => {
       checkDbHealth: () => Promise.resolve("ok"),
       correlationLogger: { info: () => {}, error: () => {} },
     });
-    const path = `/api/v1/organizations/${organizationId}/audit`;
+    const path = `/v1/organizations/${organizationId}/audit`;
     expect(
       (
         await app.request(`${path}?competitionId=${deniedId}`, {
@@ -173,7 +173,7 @@ describe.skipIf(!databaseUrl)("unified organization audit on Postgres", () => {
       correlationLogger: { info: () => {}, error: () => {} },
     });
     const response = await app.request(
-      `/api/v1/organizations/${organizationId}/audit?competitionId=${competitionId}&action=results.legacy_review_required`,
+      `/v1/organizations/${organizationId}/audit?competitionId=${competitionId}&action=results.legacy_review_required`,
       {
         headers: serviceHeaders(actorId),
       },

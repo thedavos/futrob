@@ -41,9 +41,10 @@ describe.skipIf(!databaseUrl)("competition discovery Postgres", () => {
          'America/Lima', 'league', 'actor', NOW(), NOW());
       INSERT INTO competitions (id, organization_id, name, status, modality, game_edition,
         platform, region, time_zone, format, created_by_actor_id, created_at, updated_at,
-        explore_listing)
+        explore_listing, result_source, manual_player_stats_enabled)
       VALUES ('unlisted', 'org-1', 'Oculta', 'registration', 'fc-clubs', 'fc26', 'pc', 'america',
-         'America/Lima', 'league', 'actor', NOW(), '2026-09-02T12:00:00Z', 'unlisted');
+         'America/Lima', 'league', 'actor', NOW(), '2026-09-02T12:00:00Z', 'unlisted',
+         'manual', TRUE);
       INSERT INTO teams (id, organization_id, name, created_at, created_by_actor_id)
       VALUES ('t-1', 'org-1', 'One', NOW(), 'actor'), ('t-2', 'org-1', 'Two', NOW(), 'actor'),
              ('foreign', 'org-2', 'Foreign', NOW(), 'actor');
@@ -100,9 +101,15 @@ describe.skipIf(!databaseUrl)("competition discovery Postgres", () => {
     const open = await reader.list({ sort: "updated-desc", limit: 10, status: "registration" });
     expect(open.items.map((item) => item.competition.id)).toEqual(["c-3"]);
     expect(open.total).toBe(1);
+    expect(open.items[0]?.competition).toMatchObject({
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
+    });
     expect((await reader.findById(asCompetitionId("unlisted")))?.competition).toMatchObject({
       status: "registration",
       exploreListing: "unlisted",
+      resultSource: "manual",
+      manualPlayerStatsEnabled: true,
     });
     expect((await reader.findById(asCompetitionId("c-3")))?.competition.exploreListing).toBe(
       "listed",

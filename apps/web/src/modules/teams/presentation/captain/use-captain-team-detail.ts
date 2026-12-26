@@ -18,9 +18,14 @@ export function useCaptainTeamDetail(access: CaptainTeamAccess) {
     scope.teamId || null,
   );
   const competitions = useMyAccessibleCompetitionsQuery(access.kind === "ready");
-  const competitionName = competitions.data?.competitions.find(
+  const competition = competitions.data?.competitions.find(
     ({ competition }) =>
       competition.id === scope.competitionId && competition.organizationId === scope.organizationId,
-  )?.competition.name;
-  return { scope, detail, competitionName };
+  )?.competition;
+  return {
+    scope,
+    detail,
+    competitionName: competition?.name,
+    manualResults: competition?.resultSource === "manual",
+  };
 }

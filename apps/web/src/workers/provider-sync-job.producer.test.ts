@@ -41,7 +41,7 @@ describe("publishProviderSyncJobs", () => {
       });
     const workers = registerWorkers({
       fetcher,
-      apiBaseUrl: "https://api.futrob.test/api/v1",
+      apiBaseUrl: "https://api.futrob.test/v1",
       internalJobSecret: "secret",
       logger: { info: () => {}, warn: () => {}, error: () => {} },
       report: () => {},

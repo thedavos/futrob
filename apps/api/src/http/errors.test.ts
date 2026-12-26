@@ -111,7 +111,6 @@ describe("OpenAPIHono HTTPException mapping", () => {
       new HTTPException(400, { message: "Malformed JSON in request body" }),
     );
 
-    expect(mapped).toBeDefined();
     expect(mapped?.status).toBe(400);
     const body = await mapped?.json();
     expect(body).toMatchObject({
@@ -126,14 +125,12 @@ describe("OpenAPIHono HTTPException mapping", () => {
       new HTTPException(415, { message: "Unsupported Media Type" }),
     );
 
-    expect(mapped).toBeDefined();
     expect(mapped?.status).toBe(415);
     const body = await mapped?.json();
     expect(body).toEqual({
       code: "api.unsupported_media_type",
       messageKey: "errors.api.unsupported_media_type",
     });
-    expect(JSON.stringify(body)).not.toContain("Unsupported Media Type");
   });
 
   it("does not rewrite HTTPExceptions that are not OpenAPI body-parse failures", () => {
@@ -145,6 +142,17 @@ describe("OpenAPIHono HTTPException mapping", () => {
         new HTTPException(400, { res: new Response("already shaped", { status: 400 }) }),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("fixture publication HTTP failures", () => {
+  it("returns a state conflict while the competition is unpublished", async () => {
+    const response = failureToHttp({ code: "scheduling.fixture_source_not_published" });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "scheduling.fixture_source_not_published",
+      messageKey: "errors.scheduling.fixture_source_not_published",
+    });
   });
 });
 

@@ -6,6 +6,7 @@ import { applyStyles, Caption, Skeleton, TableCell, TableRow, Text, typography }
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { styles } from "./competition-rankings-page.styles.ts";
+import { NotMeasured } from "../not-measured.tsx";
 import type { RankingComparisonControls } from "./competition-rankings-comparison.tsx";
 import type { RankingSelection } from "./competition-rankings-table.tsx";
 import {
@@ -38,7 +39,8 @@ export function RankingRow({
   const team = row.teamId ? names.teams.get(row.teamId) : undefined;
   const selected = selection.selectedId === row.playerProfileId;
   const leader = row.position === 1;
-  const rate = rankingPer90(kind, row);
+  const timed = formatters.minutes(row.minutes) !== null;
+  const rate = timed ? rankingPer90(kind, row) : null;
   const slot =
     comparison?.pair.A === row.playerProfileId
       ? "A"
@@ -106,11 +108,11 @@ export function RankingRow({
         {formatters.integer.format(row.matchesPlayed)}
       </TableCell>
       <TableCell align="end" className={[styles.secondary, styles.extra]}>
-        {formatters.integer.format(row.minutes)}
+        {formatters.minutes(row.minutes) ?? <NotMeasured t={t} />}
       </TableCell>
       {rankingHasPer90(kind) ? (
         <TableCell align="end" className={[styles.secondary, styles.extra]}>
-          {rate === null ? "—" : formatters.rate.format(rate)}
+          {rate !== null ? formatters.rate.format(rate) : timed ? "—" : <NotMeasured t={t} />}
         </TableCell>
       ) : null}
       <TableCell align="end" className={[styles.metric, leader && styles.lime]}>

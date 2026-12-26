@@ -107,6 +107,8 @@ export function accessibleCompetitionFixture(
       status: overrides.status ?? "published",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: overrides.resultSource ?? "ea-clubs",
+      manualPlayerStatsEnabled: overrides.manualPlayerStatsEnabled ?? false,
       gameEdition: overrides.gameEdition ?? "fc26",
       platform: overrides.platform ?? "playstation",
       region: overrides.region ?? "south-america",

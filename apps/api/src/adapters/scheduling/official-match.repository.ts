@@ -78,30 +78,27 @@ export class PostgresOfficialMatchRepository implements OfficialMatchRepository 
   ): Promise<void> {
     if (matches.length === 0) return;
 
-    const values = matches.flatMap((match) => [
-      match.id,
-      match.encounterId,
-      match.organizationId,
-      match.competitionId,
-      match.slot,
-      match.status,
-      match.scheduledStartAt.toISOString(),
-      match.createdAt.toISOString(),
-    ]);
-    const placeholders = matches
-      .map((_, index) => {
-        const offset = index * 8;
-        return `(${Array.from({ length: 8 }, (_, column) => `$${offset + column + 1}`).join(", ")})`;
-      })
-      .join(", ");
-
+    // One array per column: a VALUES list would hit the 65,535 bound parameters limit.
     await getPgExecutor(this.pool).query(
       `INSERT INTO official_matches (
          id, encounter_id, organization_id, competition_id, slot, status, scheduled_start_at,
          created_at
-       ) VALUES ${placeholders}
+       )
+       SELECT * FROM UNNEST(
+         $1::text[], $2::text[], $3::text[], $4::text[], $5::int[], $6::text[],
+         $7::timestamptz[], $8::timestamptz[]
+       )
        ON CONFLICT (encounter_id, slot) ${onConflict}`,
-      values,
+      [
+        matches.map((match) => match.id),
+        matches.map((match) => match.encounterId),
+        matches.map((match) => match.organizationId),
+        matches.map((match) => match.competitionId),
+        matches.map((match) => match.slot),
+        matches.map((match) => match.status),
+        matches.map((match) => match.scheduledStartAt.toISOString()),
+        matches.map((match) => match.createdAt.toISOString()),
+      ],
     );
   }
 

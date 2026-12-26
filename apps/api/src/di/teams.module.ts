@@ -29,6 +29,7 @@ import {
   type ActiveTeamPreferenceRepository,
   type CompetitionRosterBatchReader,
   type CompetitionRosterMembershipRepository,
+  type CompetitionRosterStateBatchReader,
   type CompetitionRosterStateRepository,
   type ExternalClubConnectionRepository,
   type ExternalClubCrestRepository,
@@ -109,7 +110,7 @@ export function createTeamsModule(input: {
   let rosters: CompetitionRosterMembershipRepository & CompetitionRosterBatchReader;
   let rosterActors: OrganizationRosterActorReader;
   let preferences: ActiveTeamPreferenceRepository;
-  let rosterStates: CompetitionRosterStateRepository;
+  let rosterStates: CompetitionRosterStateRepository & CompetitionRosterStateBatchReader;
   let connections: ExternalClubConnectionRepository & ExternalClubCrestRepository;
   let rosterInvitations: RosterInvitationRepository;
   let rosterInvitationTokens: RosterInvitationTokenPort;

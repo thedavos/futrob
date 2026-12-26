@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Pool } from "pg";
 import type { RawProviderObservation } from "@futrob/game-data";
-import { PostgresRawObservationRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
+import { PostgresRawObservationRepository } from "@/adapters/game-data/persistence/postgres-raw-observation.repository.ts";
 import {
   createIsolatedSchema,
   MIGRATIONS_DIRECTORY,
@@ -12,7 +12,7 @@ import {
 import { seedActors } from "@/testing/seed-actors.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
-const MIGRATION = "0086_immutable_observations_and_onboarding_events.sql";
+const MIGRATION = "0095_immutable_observations_and_onboarding_events.sql";
 const RESTRICT_VIOLATION = { code: "23001" };
 const schemas: IsolatedSchema[] = [];
 
@@ -28,24 +28,53 @@ const observation: RawProviderObservation = {
   observedAt: new Date("2026-08-10T12:01:00.000Z"),
   httpStatus: 200,
   schemaVersion: "ea-clubs.match.v1",
+  ingestionContext: null,
 };
 
-describe.skipIf(!databaseUrl)("0086 immutable observations and onboarding events", () => {
+describe.skipIf(!databaseUrl)("0095 immutable observations and onboarding events", () => {
   afterEach(async () => {
     for (const schema of schemas.splice(0)) await schema.drop();
   });
 
-  it("protects the raw payload stored before it, still deduplicates and still allows deletes", async () => {
+  it("protects the raw payload stored before it, allows the single verified archive transition, and still allows deletes", async () => {
     const pool = await upgradedDatabase();
     const repository = new PostgresRawObservationRepository(pool);
 
     await expect(
       pool.query(`UPDATE raw_provider_observations SET payload_json = '{"score":"9-0"}'`),
     ).rejects.toMatchObject(RESTRICT_VIOLATION);
+    await expect(
+      pool.query(
+        `UPDATE raw_provider_observations
+         SET storage_ref = 'raw-provider-observations/v1/abc.jsonl',
+             payload_json = NULL,
+             payload_hash = 'tampered'`,
+      ),
+    ).rejects.toMatchObject(RESTRICT_VIOLATION);
+
     await repository.append({ ...observation, id: "observation-2" });
 
     const stored = await pool.query("SELECT id, payload_json FROM raw_provider_observations");
     expect(stored.rows).toEqual([{ id: "observation-1", payload_json: { score: "2-1" } }]);
+
+    // The single archival transition (inline -> artifact with payload_json cleared) is allowed once.
+    await expect(
+      pool.query(
+        `UPDATE raw_provider_observations
+         SET storage_ref = 'raw-provider-observations/v1/abc.jsonl', payload_json = NULL
+         WHERE id = 'observation-1' AND payload_json IS NOT NULL`,
+      ),
+    ).resolves.toMatchObject({ rowCount: 1 });
+
+    // Any subsequent rewrite of the archived row is rejected.
+    await expect(
+      pool.query(
+        `UPDATE raw_provider_observations
+         SET storage_ref = 'raw-provider-observations/v1/other.jsonl'
+         WHERE id = 'observation-1'`,
+      ),
+    ).rejects.toMatchObject(RESTRICT_VIOLATION);
+
     await expect(pool.query("DELETE FROM raw_provider_observations")).resolves.toMatchObject({
       rowCount: 1,
     });

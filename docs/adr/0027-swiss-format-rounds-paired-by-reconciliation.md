@@ -142,7 +142,7 @@ suizo y rechaza editar un encuentro cerrado, porque proyectarlo lo reviviría.
 ### 4. Clasificación
 
 `applySwissStandings` es una política pura de statistics. Recibe el snapshot oficial y un contexto
-leído por `CompetitionSwissStandingReaderPort`, un adapter de `apps/api` sobre el plan y los
+leído por `CompetitionStandingContextReaderPort`, un adapter de `apps/api` sobre el plan y los
 resultados. No se persiste nada nuevo: se aplica **al leer**, tanto en la API privada como en el
 portal público. Así un bye o una retirada, que no pasan por el rebuild, se ven al instante, y el
 snapshot oficial sigue conteniendo solo resultados aprobados.

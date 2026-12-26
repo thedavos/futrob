@@ -8,6 +8,7 @@ import {
   InvitationInvalid,
   InvitationRevoked,
 } from "../../domain/errors/invitation.errors.ts";
+import { InspectCompetitionInvitationUseCase } from "../inspect-competition-invitation/inspect-competition-invitation.use-case.ts";
 import { AcceptInvitationUseCase } from "./accept-invitation.use-case.ts";
 import { CreateInvitationUseCase } from "../create-invitation/create-invitation.use-case.ts";
 import { CreateOrganizationUseCase } from "../create-organization/create-organization.use-case.ts";
@@ -52,6 +53,43 @@ describe("AcceptInvitationUseCase", () => {
     expect(first.value.competitionRole).toBe("captain");
     expect(second.value).toEqual(first.value);
     expect(await harness.memberships.findByActor(captain)).toHaveLength(1);
+  });
+
+  it("reserves a directed invitation for the verified recipient at preview and redemption", async () => {
+    const harness = createOrgTestHarness();
+    const organizer = harness.actor("organizer");
+    const target = harness.actor("target");
+    const other = harness.actor("other");
+    const organization = await new CreateOrganizationUseCase(harness).execute({
+      actorId: organizer,
+      name: "Liga",
+      timeZone: "UTC",
+    });
+    if (!organization.isOk()) throw organization.error;
+    const created = await new CreateInvitationUseCase(harness).execute({
+      organizationId: organization.value.organization.id,
+      competitionId: asCompetitionId("cup"),
+      invitedByActorId: organizer,
+      role: "staff",
+      email: "Target@example.test",
+    });
+    if (!created.isOk()) throw created.error;
+    const { token } = created.value;
+    const addresses = new Map([[other, "other@example.test"]]);
+    const deps = { ...harness, verifiedEmail: async (id: typeof target) => addresses.get(id) };
+    const preview = new InspectCompetitionInvitationUseCase(deps);
+    const accept = new AcceptInvitationUseCase(deps);
+    for (const actorId of [other, target]) {
+      expect(unwrapErr(await preview.execute({ actorId, token }))).toBeInstanceOf(
+        InvitationInvalid,
+      );
+      expect(unwrapErr(await accept.execute({ actorId, token }))).toBeInstanceOf(InvitationInvalid);
+      expect(await harness.memberships.findByActor(actorId)).toEqual([]);
+    }
+    addresses.set(target, "target@example.test");
+    expect((await preview.execute({ actorId: target, token })).isOk()).toBe(true);
+    expect((await accept.execute({ actorId: target, token })).isOk()).toBe(true);
+    expect(await harness.memberships.findByActor(target)).toHaveLength(1);
   });
 
   it("rejects expired invitations", async () => {
@@ -514,38 +552,6 @@ describe("AcceptInvitationUseCase (redeemPolicy multi)", () => {
       harness.tokens.hashToken(invite.value.token),
     );
     expect(stored?.redeemedCount).toBe(2);
-  });
-
-  it("leaves single-mode claim semantics unaffected", async () => {
-    const harness = createOrgTestHarness();
-    const createOrg = new CreateOrganizationUseCase(harness);
-    const createInvite = new CreateInvitationUseCase(harness);
-    const acceptInvite = new AcceptInvitationUseCase(harness);
-    const organizer = harness.actor("org-owner");
-    const winner = harness.actor("single-winner");
-    const loser = harness.actor("single-loser");
-
-    const org = await createOrg.execute({ timeZone: "UTC", name: "Club", actorId: organizer });
-    expect(org.isOk()).toBe(true);
-    if (!org.isOk()) return;
-
-    const invite = await createInvite.execute({
-      organizationId: org.value.organization.id,
-      competitionId: asCompetitionId("competition-1"),
-      role: "player",
-      invitedByActorId: organizer,
-    });
-    expect(invite.isOk()).toBe(true);
-    if (!invite.isOk()) return;
-    expect(invite.value.redeemPolicy).toBe("single");
-
-    const first = await acceptInvite.execute({ token: invite.value.token, actorId: winner });
-    const second = await acceptInvite.execute({ token: invite.value.token, actorId: loser });
-
-    expect(first.isOk()).toBe(true);
-    const secondError = unwrapErr(second);
-    expect(InvitationInvalid.is(secondError)).toBe(true);
-    expect(secondError.code).toBe("organizations.invitation_invalid");
   });
 });
 

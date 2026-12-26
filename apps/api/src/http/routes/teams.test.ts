@@ -39,7 +39,7 @@ describe("apps/api http teams", () => {
     const organizationId = orgBody.organizationId;
     const competitionA = orgBody.competition.competition.id;
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({
@@ -50,12 +50,12 @@ describe("apps/api http teams", () => {
         },
       }),
     });
-    const profileRes = await app.request("/api/v1/players/me", {
+    const profileRes = await app.request("/v1/players/me", {
       headers: serviceHeaders(player),
     });
     const profileBody = await parseResponse(getMyPlayerProfileResponseSchema, profileRes);
 
-    const teamA = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+    const teamA = await app.request(`/v1/organizations/${organizationId}/teams`, {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Alpha", creationKey: "team:alpha" }),
@@ -63,7 +63,7 @@ describe("apps/api http teams", () => {
     expect(teamA.status).toBe(201);
     const teamABody = await parseResponse(createTeamResponseSchema, teamA);
 
-    const teamB = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+    const teamB = await app.request(`/v1/organizations/${organizationId}/teams`, {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Beta", creationKey: "team:beta" }),
@@ -71,7 +71,7 @@ describe("apps/api http teams", () => {
     const teamBBody = await parseResponse(createTeamResponseSchema, teamB);
 
     const entryA = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -81,7 +81,7 @@ describe("apps/api http teams", () => {
     expect(entryA.status).toBe(201);
 
     const rosterA = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -96,7 +96,7 @@ describe("apps/api http teams", () => {
     const rosterABody = await parseResponse(addToRosterResponseSchema, rosterA);
 
     const conflict = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamBBody.id}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamBBody.id}/roster`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -108,7 +108,7 @@ describe("apps/api http teams", () => {
     );
     // Team B is not a participant yet; the contextual resolver rejects the chain.
     const entryB = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -117,7 +117,7 @@ describe("apps/api http teams", () => {
     );
     expect(entryB.status).toBe(201);
     const conflictAfterEntry = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamBBody.id}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamBBody.id}/roster`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -133,14 +133,14 @@ describe("apps/api http teams", () => {
       code: "teams.roster_competition_conflict",
     });
 
-    const active = await app.request("/api/v1/players/me/active-team", {
+    const active = await app.request("/v1/players/me/active-team", {
       method: "PUT",
       headers: serviceHeaders(player),
       body: JSON.stringify({ rosterMembershipId: rosterABody.id }),
     });
     expect(active.status).toBe(200);
 
-    const mine = await app.request("/api/v1/players/me/teams", {
+    const mine = await app.request("/v1/players/me/teams", {
       headers: serviceHeaders(player),
     });
     expect(mine.status).toBe(200);
@@ -155,7 +155,7 @@ describe("apps/api http teams", () => {
       ],
     });
 
-    const forbidden = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+    const forbidden = await app.request(`/v1/organizations/${organizationId}/teams`, {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ name: "No" }),
@@ -163,7 +163,7 @@ describe("apps/api http teams", () => {
     expect(forbidden.status).toBe(403);
 
     const club = await app.request(
-      `/api/v1/organizations/${organizationId}/teams/${teamABody.id}/external-club`,
+      `/v1/organizations/${organizationId}/teams/${teamABody.id}/external-club`,
       {
         method: "PUT",
         headers: serviceHeaders(organizer),
@@ -187,7 +187,7 @@ describe("apps/api http teams", () => {
     });
 
     const listed = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster`,
       { headers: serviceHeaders(organizer) },
     );
     expect(listed.status).toBe(200);
@@ -196,7 +196,7 @@ describe("apps/api http teams", () => {
     });
 
     const closed = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster/close`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster/close`,
       { method: "POST", headers: serviceHeaders(organizer) },
     );
     expect(closed.status).toBe(200);
@@ -205,7 +205,7 @@ describe("apps/api http teams", () => {
       lockedAt: expect.any(String),
     });
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders("actor-roster-locked"),
       body: JSON.stringify({
@@ -216,12 +216,12 @@ describe("apps/api http teams", () => {
         },
       }),
     });
-    const lockedProfile = await app.request("/api/v1/players/me", {
+    const lockedProfile = await app.request("/v1/players/me", {
       headers: serviceHeaders("actor-roster-locked"),
     });
     const lockedProfileBody = await parseResponse(getMyPlayerProfileResponseSchema, lockedProfile);
     const addWhileLocked = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionA}/teams/${teamABody.id}/roster`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -253,7 +253,7 @@ describe("apps/api http teams", () => {
     const organizationId = orgBody.organizationId;
     const competitionId = orgBody.competition.competition.id;
 
-    const teamRes = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+    const teamRes = await app.request(`/v1/organizations/${organizationId}/teams`, {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Invite FC", creationKey: "team:invite" }),
@@ -262,7 +262,7 @@ describe("apps/api http teams", () => {
     const teamBody = await parseResponse(createTeamResponseSchema, teamRes);
 
     const entry = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -272,7 +272,7 @@ describe("apps/api http teams", () => {
     expect(entry.status).toBe(201);
 
     const invitation = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster-invitations`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster-invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -282,7 +282,7 @@ describe("apps/api http teams", () => {
     expect(invitation.status).toBe(201);
     const { token } = await parseResponse(createRosterInvitationResponseSchema, invitation);
 
-    const accepted = await app.request("/api/v1/roster-invitations/accept", {
+    const accepted = await app.request("/v1/roster-invitations/accept", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ token }),
@@ -291,7 +291,7 @@ describe("apps/api http teams", () => {
     const membership = await parseResponse(acceptRosterInvitationResponseSchema, accepted);
     expect(membership).toMatchObject({ teamId: teamBody.id, role: "player" });
 
-    const discoverable = await app.request("/api/v1/competitions/mine", {
+    const discoverable = await app.request("/v1/competitions/mine", {
       headers: serviceHeaders(player),
     });
     expect(discoverable.status).toBe(200);
@@ -304,7 +304,7 @@ describe("apps/api http teams", () => {
       ],
     });
 
-    const acceptedAgain = await app.request("/api/v1/roster-invitations/accept", {
+    const acceptedAgain = await app.request("/v1/roster-invitations/accept", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ token }),
@@ -313,7 +313,7 @@ describe("apps/api http teams", () => {
     expect(await acceptedAgain.json()).toEqual(membership);
 
     const roster = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster`,
       { headers: serviceHeaders(organizer) },
     );
     expect(await roster.json()).toMatchObject({
@@ -335,7 +335,7 @@ describe("apps/api http teams", () => {
       }),
     });
     const competitionId = created.competition.competition.id;
-    const base = `/api/v1/organizations/${created.organizationId}/competitions/${competitionId}`;
+    const base = `/v1/organizations/${created.organizationId}/competitions/${competitionId}`;
     const opened = await app.request(`${base}/registration/open`, {
       method: "POST",
       headers: serviceHeaders(organizer),
@@ -343,7 +343,7 @@ describe("apps/api http teams", () => {
     expect(opened.status).toBe(200);
     const application = await parseResponse(
       applyToCompetitionResponseSchema,
-      await app.request(`/api/v1/competitions/explore/${competitionId}/application`, {
+      await app.request(`/v1/competitions/explore/${competitionId}/application`, {
         method: "POST",
         headers: serviceHeaders(applicant),
         body: JSON.stringify({ teamName: "Rechazados", creationKey: "rejected-roster-key" }),
@@ -388,13 +388,13 @@ describe("apps/api http teams", () => {
     );
     const actor = "actor-associate-club";
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({ gameAccount: null }),
     });
 
-    const associated = await app.request("/api/v1/players/me/external-club", {
+    const associated = await app.request("/v1/players/me/external-club", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -418,7 +418,7 @@ describe("apps/api http teams", () => {
       },
     });
 
-    const profile = await app.request("/api/v1/players/me", {
+    const profile = await app.request("/v1/players/me", {
       headers: serviceHeaders(actor),
     });
     expect(await profile.json()).toMatchObject({
@@ -452,12 +452,12 @@ describe("apps/api http teams", () => {
       }),
     });
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(player),
       body: JSON.stringify({ gameAccount: null }),
     });
-    const profileRes = await app.request("/api/v1/players/me", {
+    const profileRes = await app.request("/v1/players/me", {
       headers: serviceHeaders(player),
     });
     const profileBody = await parseResponse(getMyPlayerProfileResponseSchema, profileRes);
@@ -478,14 +478,14 @@ describe("apps/api http teams", () => {
         creationKey: "batch:team-fera",
       },
     ]) {
-      const teamRes = await app.request(`/api/v1/organizations/${organizationId}/teams`, {
+      const teamRes = await app.request(`/v1/organizations/${organizationId}/teams`, {
         method: "POST",
         headers: serviceHeaders(organizer),
         body: JSON.stringify({ name: teamName, creationKey }),
       });
       const teamBody = await parseResponse(createTeamResponseSchema, teamRes);
       const entry = await app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
         {
           method: "POST",
           headers: serviceHeaders(organizer),
@@ -494,7 +494,7 @@ describe("apps/api http teams", () => {
       );
       expect(entry.status).toBe(201);
       const roster = await app.request(
-        `/api/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster`,
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamBody.id}/roster`,
         {
           method: "POST",
           headers: serviceHeaders(organizer),
@@ -508,14 +508,20 @@ describe("apps/api http teams", () => {
     }
 
     const batchSpy = vi.spyOn(modules.competitions.repository, "findNamesByIds");
-    const beforeDelete = await app.request("/api/v1/players/me/teams", {
+    const beforeDelete = await app.request("/v1/players/me/teams", {
       headers: serviceHeaders(player),
     });
     expect(beforeDelete.status).toBe(200);
     expect(batchSpy).toHaveBeenCalledTimes(1);
     const beforeBody = (await beforeDelete.json()) as {
-      teams: { membership: { competitionId: string }; competitionName?: string | null }[];
+      teams: {
+        membership: { competitionId: string };
+        team: { name: string };
+        competitionName?: string | null;
+      }[];
     };
+    // Two organizations, membership order kept.
+    expect(beforeBody.teams.map((item) => item.team.name)).toEqual(["Cuervos FC", "Fera FC"]);
     expect(
       new Map(
         beforeBody.teams.map((item) => [item.membership.competitionId, item.competitionName]),
@@ -528,7 +534,7 @@ describe("apps/api http teams", () => {
     );
 
     const deleted = await app.request(
-      `/api/v1/organizations/${orgB.organizationId}/competitions/${orgB.competition.competition.id}`,
+      `/v1/organizations/${orgB.organizationId}/competitions/${orgB.competition.competition.id}`,
       {
         method: "DELETE",
         headers: serviceHeaders(organizerB),
@@ -536,7 +542,7 @@ describe("apps/api http teams", () => {
     );
     expect(deleted.status).toBe(204);
 
-    const afterDelete = await app.request("/api/v1/players/me/teams", {
+    const afterDelete = await app.request("/v1/players/me/teams", {
       headers: serviceHeaders(player),
     });
     expect(afterDelete.status).toBe(200);

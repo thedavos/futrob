@@ -4,6 +4,8 @@ export interface ProviderMatchTeam {
   readonly externalClubId: string;
   readonly name: string;
   readonly goals: number;
+  /** Set when the provider sent no score: `goals` is then a placeholder 0 (DEC-040). */
+  readonly goalsMissing?: true | undefined;
   readonly imageUrl: string | null;
 }
 
@@ -34,6 +36,8 @@ export interface ProviderPlayerMatchStats {
 
 export interface ProviderMatch {
   readonly id: string;
+  /** Slot a manual capture was typed in for. Absent on synced matches, which fit any slot. */
+  readonly officialSlot?: 1 | 2;
   readonly provider: {
     readonly key: GameDataProviderKey;
     readonly externalMatchId: string;

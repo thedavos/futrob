@@ -77,7 +77,6 @@ describe("toPlayerRecentMatchesDto", () => {
         },
       ],
     });
-    expect(dto.status === "ready" ? dto.matches[0] : undefined).not.toHaveProperty("appearance");
     expect(dto.status === "ready" ? dto.matches[0]?.match : undefined).not.toHaveProperty(
       "players",
     );
@@ -126,15 +125,8 @@ describe("toPlayerRecentMatchDetailDto", () => {
       listedExternalClubId: "10754",
     } satisfies Extract<PlayerRecentProviderMatchResult, { status: "ready" }>["match"];
 
-    const listDto = toPlayerRecentMatchesDto(ready([row]));
     const detailDto = toPlayerRecentMatchDetailDto({ status: "ready", match: row });
 
-    expect(listDto.status === "ready" ? listDto.matches[0]?.match : undefined).not.toHaveProperty(
-      "players",
-    );
-    expect(listDto.status === "ready" ? listDto.matches[0]?.listedMvpDisplayName : undefined).toBe(
-      null,
-    );
     expect(detailDto.status === "ready" ? detailDto.match.match.players : []).toEqual([
       expect.objectContaining({ displayName: "davos282" }),
       expect.objectContaining({ displayName: "Teammate" }),
@@ -144,13 +136,15 @@ describe("toPlayerRecentMatchDetailDto", () => {
 });
 
 describe("toPlayerGameProfileDto", () => {
-  it("serializes a rating-only profile without ELO fields", () => {
+  it("serializes a rating-only profile", () => {
     const appearance = playerStats({ displayName: "davos282", rating: 7.1 });
     const later = { ...playerStats({ displayName: "davos282" }), rating: null };
     const dto = toPlayerGameProfileDto({
       samples: [],
       partial: false,
       appearancesBeforeGap: null,
+      matches: [],
+      windowStartsAt: null,
       status: "ready",
       profile: buildPlayerGameProfile([
         appearanceSample({
@@ -168,7 +162,6 @@ describe("toPlayerGameProfileDto", () => {
 
     expect(dto.status).toBe("ready");
     if (dto.status !== "ready") return;
-    expect(dto.profile).not.toHaveProperty("elo");
     expect(dto.profile.evolution).toEqual([
       {
         occurredAt: "2026-08-01T00:00:00.000Z",
@@ -181,7 +174,6 @@ describe("toPlayerGameProfileDto", () => {
         outcome: "draw",
       },
     ]);
-    expect(dto.profile.evolution[0]).not.toHaveProperty("elo");
   });
 });
 

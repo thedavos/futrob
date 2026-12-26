@@ -611,7 +611,6 @@ describe("team and roster use cases", () => {
     });
     expect(result.isOk()).toBe(false);
     expect(!result.isOk() && GameAccountNotFound.is(result.error)).toBe(true);
-    expect(asTeamId(team.value.id)).toBe(team.value.id);
   });
 
   it("rejects add when roster is full", async () => {

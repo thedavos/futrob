@@ -1,7 +1,7 @@
 import {
   isAdministrativeSlot,
-  type EncounterReaderPort,
-  type EncounterScheduleSnapshot,
+  type EncounterIdentityReaderPort,
+  type EncounterIdentity,
   type OfficialResult,
   type ProviderOfficialResultSlot,
 } from "@futrob/results";
@@ -17,7 +17,7 @@ import type { PlayerIdentityResolverPort } from "../../domain/ports/player-ident
 import { DEFAULT_COMPETITION_MATCH_POINTS } from "../../domain/policies/build-competition-standings.ts";
 
 export interface OfficialResultProjectionDependencies {
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   readonly identities: PlayerIdentityResolverPort;
   readonly matchRules: CompetitionMatchRulesReaderPort;
 }
@@ -59,10 +59,14 @@ export async function projectOfficialResultContributions(
   }
 }
 
+function isManualSlot(slot: ProviderOfficialResultSlot): boolean {
+  return slot.providerMatchRef.providerKey === "manual";
+}
+
 function mapExternalClubToTeam(
   externalClubId: string,
   slot: ProviderOfficialResultSlot,
-  encounter: EncounterScheduleSnapshot | null,
+  encounter: EncounterIdentity | null,
 ): TeamId | null {
   // Provider sides can reverse between legs. Only legacy slots lack both frozen team IDs.
   // An explicit null means the club was unmatched at approval, even if it was linked later.
@@ -187,7 +191,7 @@ function averageNullable(values: readonly (number | null)[]): number | null {
 async function buildPlayerContributions(
   identities: PlayerIdentityResolverPort,
   officialResult: OfficialResult,
-  encounter: EncounterScheduleSnapshot | null,
+  encounter: EncounterIdentity | null,
 ): Promise<PlayerMatchContribution[]> {
   const lines = officialResult.slots.flatMap((slot) =>
     // An administrative slot has no player lines (#356).
@@ -199,9 +203,11 @@ async function buildPlayerContributions(
           teamId: mapExternalClubToTeam(player.externalClubId, slot, encounter),
         })),
   );
+  // A manual line was checked against the roster when captured: it already names the profile.
+  const providerLines = lines.filter(({ slot }) => !isManualSlot(slot));
   // Every player of every slot in one call: the resolver batches its reads (#403).
   const resolutions = await identities.resolveMany(
-    lines.map(({ slot, player, teamId }) => ({
+    providerLines.map(({ slot, player, teamId }) => ({
       externalPlayerId: player.externalPlayerId,
       platform: slot.platform,
       gameEdition: slot.gameEdition,
@@ -210,8 +216,19 @@ async function buildPlayerContributions(
       teamId: teamId ?? undefined,
     })),
   );
-  return lines.map(({ slot, player, teamId }, index): PlayerMatchContribution => {
-    const resolution = resolutions[index];
+  const resolutionByLine = new Map(
+    providerLines.map((line, index) => [line, resolutions[index]] as const),
+  );
+  return lines.map((line): PlayerMatchContribution => {
+    const { slot, player, teamId } = line;
+    const isManual = isManualSlot(slot);
+    const resolution = isManual
+      ? ({
+          status: "matched",
+          playerProfileId: player.externalPlayerId,
+          gameAccountId: null,
+        } as const)
+      : resolutionByLine.get(line);
     if (!resolution) throw new Panic("Identity resolver answered fewer players than asked");
     return {
       id: playerContributionId({
@@ -230,6 +247,7 @@ async function buildPlayerContributions(
       gameAccountId: resolution.status === "matched" ? resolution.gameAccountId : null,
       teamId,
       correlationStatus: resolution.status,
+      source: isManual ? "manual" : "provider",
       externalPlayerId: player.externalPlayerId,
       displayName: player.displayName,
       externalClubId: player.externalClubId,
@@ -255,7 +273,7 @@ async function buildPlayerContributions(
 
 function buildTeamContributions(
   officialResult: OfficialResult,
-  encounter: EncounterScheduleSnapshot | null,
+  encounter: EncounterIdentity | null,
   resolutionMode: StandingResolutionMode,
 ): TeamMatchContribution[] {
   const contributions: TeamMatchContribution[] = [];
@@ -311,6 +329,8 @@ function buildTeamContributions(
         platform: slot.platform,
         gameEdition: slot.gameEdition,
         ...rolled,
+        // Nobody has to record every scorer by hand, so the official score is the Team's goals.
+        ...(isManualSlot(slot) && { goals: goalsFor }),
       });
     }
   }

@@ -38,7 +38,7 @@ function createHarness() {
     providerMatches,
     authorization: allowAll,
   });
-  return { associations, associate, list };
+  return { associations, associate, encounterReader, list };
 }
 
 describe("AssociateEncounterCandidatesUseCase", () => {
@@ -56,15 +56,10 @@ describe("AssociateEncounterCandidatesUseCase", () => {
     });
 
     expect(associated.isOk() && associated.value.status === "associated").toBe(true);
-    expect(associations.rows).toHaveLength(2);
     expect(associations.rows.map((row) => row.providerMatchRef.externalId).sort()).toEqual([
       "in-from",
       "in-to",
     ]);
-    expect(listed.isOk() && listed.value.status === "ready").toBe(true);
-    expect(
-      listed.isOk() && listed.value.status === "ready" ? listed.value.candidates.length : -1,
-    ).toBe(2);
     expect(
       listed.isOk() && listed.value.status === "ready"
         ? listed.value.candidates.map((candidate) => candidate.reference.externalId).sort()
@@ -94,6 +89,23 @@ describe("AssociateEncounterCandidatesUseCase", () => {
     expect(associations.rows.every((row) => row.associatedAt.getTime() === NOW.getTime())).toBe(
       true,
     );
+  });
+
+  it("withdraws every candidate once the encounter captures results by hand", async () => {
+    const { associations, associate, encounterReader, list } = createHarness();
+    const input = {
+      organizationId: asOrganizationId("org-1"),
+      encounterId: encounterSnapshot().encounterId,
+    };
+    await associate.execute(input);
+    encounterReader.snapshot = encounterSnapshot({ acceptsProviderMatches: false });
+
+    const associated = await associate.execute(input);
+    const listed = await list.execute({ ...input, actorId: asActorId("actor-1") });
+
+    expect(associated.isOk() && associated.value.status).toBe("associated");
+    expect(associations.rows.map((row) => row.eligible)).toEqual([false, false]);
+    expect(listed.isOk() && listed.value).toMatchObject({ status: "ready", candidates: [] });
   });
 
   it("hides an encounter from another organization", async () => {

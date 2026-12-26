@@ -20,16 +20,15 @@ describe("apps/api http organizations", () => {
     const organizer = "actor-organizer";
     const staff = "actor-staff";
 
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Liga Test", timeZone: "UTC" }),
     });
     expect(created.status).toBe(201);
     const createdBody = await parseResponse(createOrganizationResponseSchema, created);
-    expect(createdBody.organizationId).toBeTruthy();
 
-    const mine = await app.request("/api/v1/organizations/mine", {
+    const mine = await app.request("/v1/organizations/mine", {
       headers: serviceHeaders(organizer),
     });
     expect(mine.status).toBe(200);
@@ -43,7 +42,7 @@ describe("apps/api http organizations", () => {
       ],
     });
 
-    const destination = await app.request("/api/v1/organizations/post-auth-destination", {
+    const destination = await app.request("/v1/organizations/post-auth-destination", {
       headers: serviceHeaders(organizer),
     });
     expect(destination.status).toBe(200);
@@ -52,7 +51,7 @@ describe("apps/api http organizations", () => {
     });
 
     const invite = await app.request(
-      `/api/v1/organizations/${createdBody.organizationId}/invitations`,
+      `/v1/organizations/${createdBody.organizationId}/invitations`,
       {
         method: "POST",
         headers: serviceHeaders(organizer),
@@ -62,7 +61,7 @@ describe("apps/api http organizations", () => {
     expect(invite.status).toBe(201);
     const inviteBody = await parseResponse(createInvitationResponseSchema, invite);
 
-    const accepted = await app.request("/api/v1/organizations/invitations/accept", {
+    const accepted = await app.request("/v1/organizations/invitations/accept", {
       method: "POST",
       headers: serviceHeaders(staff),
       body: JSON.stringify({ token: inviteBody.token }),
@@ -73,7 +72,7 @@ describe("apps/api http organizations", () => {
       role: "staff",
     });
 
-    const staffOnboarding = await app.request("/api/v1/identity/onboarding", {
+    const staffOnboarding = await app.request("/v1/identity/onboarding", {
       headers: serviceHeaders(staff),
     });
     expect(await staffOnboarding.json()).toMatchObject({
@@ -86,7 +85,7 @@ describe("apps/api http organizations", () => {
     const { app, modules } = buildAppWithModules(stubFetch);
     const organizer = "actor-multi-organizer";
 
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Liga Multi", timeZone: "UTC" }),
@@ -99,7 +98,7 @@ describe("apps/api http organizations", () => {
       actorId: asActorId(organizer),
     });
 
-    const invite = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+    const invite = await app.request(`/v1/organizations/${organizationId}/invitations`, {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ role: "staff", redeemPolicy: "multi", maxRedemptions: 2 }),
@@ -109,7 +108,7 @@ describe("apps/api http organizations", () => {
     expect(inviteBody).toMatchObject({ redeemPolicy: "multi", maxRedemptions: 2 });
 
     const acceptAs = (actorId: string) =>
-      app.request("/api/v1/organizations/invitations/accept", {
+      app.request("/v1/organizations/invitations/accept", {
         method: "POST",
         headers: serviceHeaders(actorId),
         body: JSON.stringify({ token: inviteBody.token }),
@@ -137,7 +136,7 @@ describe("apps/api http organizations", () => {
     const organizer = "actor-invites-organizer";
     const member = "actor-invites-member";
     const createOrg = async (actorId: string, name: string) => {
-      const res = await app.request("/api/v1/organizations", {
+      const res = await app.request("/v1/organizations", {
         method: "POST",
         headers: serviceHeaders(actorId),
         body: JSON.stringify({ name, timeZone: "UTC" }),
@@ -146,7 +145,7 @@ describe("apps/api http organizations", () => {
       return (await parseResponse(createOrganizationResponseSchema, res)).organizationId;
     };
     const invite = async (actorId: string, orgId: string, body: object) => {
-      const res = await app.request(`/api/v1/organizations/${orgId}/invitations`, {
+      const res = await app.request(`/v1/organizations/${orgId}/invitations`, {
         method: "POST",
         headers: serviceHeaders(actorId),
         body: JSON.stringify({ role: "member", ...body }),
@@ -155,13 +154,13 @@ describe("apps/api http organizations", () => {
       return parseResponse(createInvitationResponseSchema, res);
     };
     const accept = (actorId: string, token: string) =>
-      app.request("/api/v1/organizations/invitations/accept", {
+      app.request("/v1/organizations/invitations/accept", {
         method: "POST",
         headers: serviceHeaders(actorId),
         body: JSON.stringify({ token }),
       });
     const list = (actorId: string, orgId: string, status: string) =>
-      app.request(`/api/v1/organizations/${orgId}/invitations?status=${status}`, {
+      app.request(`/v1/organizations/${orgId}/invitations?status=${status}`, {
         headers: serviceHeaders(actorId),
       });
     const listIds = async (status: string) => {
@@ -172,14 +171,16 @@ describe("apps/api http organizations", () => {
       return body.invitations.map((invitation) => invitation.id).sort();
     };
     const revoke = (actorId: string, orgId: string, invitationId: string) =>
-      app.request(`/api/v1/organizations/${orgId}/invitations/${invitationId}`, {
+      app.request(`/v1/organizations/${orgId}/invitations/${invitationId}`, {
         method: "DELETE",
         headers: serviceHeaders(actorId),
       });
 
     const organizationId = await createOrg(organizer, "Liga Invitaciones");
-    const accepted = await invite(organizer, organizationId, { email: "member@example.test" });
-    const single = await invite(organizer, organizationId, {});
+    const accepted = await invite(organizer, organizationId, {});
+    const single = await invite(organizer, organizationId, { email: "member@example.test" });
+    const missingContact = await accept(member, single.token);
+    expect(await missingContact.json()).toMatchObject({ code: "organizations.invitation_invalid" });
     const multi = await invite(organizer, organizationId, {
       redeemPolicy: "multi",
       maxRedemptions: 2,
@@ -244,7 +245,7 @@ describe("apps/api http organizations", () => {
   it("organization invitations: a cursor pages past the first 100 and malformed cursors are refused", async () => {
     const app = buildApp(stubFetch);
     const organizer = "actor-invites-pager";
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(organizer),
       body: JSON.stringify({ name: "Liga Paginada", timeZone: "UTC" }),
@@ -252,7 +253,7 @@ describe("apps/api http organizations", () => {
     const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
     const issued: string[] = [];
     for (let index = 0; index < 101; index += 1) {
-      const res = await app.request(`/api/v1/organizations/${organizationId}/invitations`, {
+      const res = await app.request(`/v1/organizations/${organizationId}/invitations`, {
         method: "POST",
         headers: serviceHeaders(organizer),
         body: JSON.stringify({ role: "member" }),
@@ -260,7 +261,7 @@ describe("apps/api http organizations", () => {
       issued.push((await parseResponse(createInvitationResponseSchema, res)).invitationId);
     }
     const list = (query: string) =>
-      app.request(`/api/v1/organizations/${organizationId}/invitations?${query}`, {
+      app.request(`/v1/organizations/${organizationId}/invitations?${query}`, {
         headers: serviceHeaders(organizer),
       });
 
@@ -294,28 +295,28 @@ describe("apps/api http organizations", () => {
     const app = buildApp(stubFetch);
     const firstActor = "actor-name-owner";
 
-    const initiallyAvailable = await app.request("/api/v1/organizations/name-availability", {
+    const initiallyAvailable = await app.request("/v1/organizations/name-availability", {
       method: "POST",
       headers: serviceHeaders(firstActor),
       body: JSON.stringify({ name: "Liga Global", timeZone: "UTC" }),
     });
     expect(await initiallyAvailable.json()).toEqual({ available: true });
 
-    const created = await app.request("/api/v1/organizations", {
+    const created = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders(firstActor),
       body: JSON.stringify({ name: "Liga  Global", timeZone: "UTC" }),
     });
     expect(created.status).toBe(201);
 
-    const unavailable = await app.request("/api/v1/organizations/name-availability", {
+    const unavailable = await app.request("/v1/organizations/name-availability", {
       method: "POST",
       headers: serviceHeaders("actor-name-contender"),
       body: JSON.stringify({ name: "  LIGA GLOBAL  ", timeZone: "UTC" }),
     });
     expect(await unavailable.json()).toEqual({ available: false });
 
-    const duplicate = await app.request("/api/v1/organizations", {
+    const duplicate = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("actor-name-contender"),
       body: JSON.stringify({ name: "liga global", timeZone: "UTC" }),
@@ -327,7 +328,7 @@ describe("apps/api http organizations", () => {
   it("organizations routes reject missing service auth", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/organizations/mine");
+    const res = await app.request("/v1/organizations/mine");
 
     expect(res.status).toBe(401);
   });
@@ -335,7 +336,7 @@ describe("apps/api http organizations", () => {
   it("rejects an invalid JSON body with the ApiError validation envelope", async () => {
     const app = buildApp(stubFetch);
 
-    const missingFields = await app.request("/api/v1/organizations", {
+    const missingFields = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("actor-validation"),
       body: JSON.stringify({}),
@@ -347,7 +348,7 @@ describe("apps/api http organizations", () => {
       details: { issues: expect.any(Array) },
     });
 
-    const malformed = await app.request("/api/v1/organizations", {
+    const malformed = await app.request("/v1/organizations", {
       method: "POST",
       headers: serviceHeaders("actor-validation"),
       body: "{",
@@ -365,7 +366,7 @@ describe("apps/api http organizations", () => {
   it("does not validate the body of an unauthenticated request", async () => {
     const app = buildApp(stubFetch);
 
-    const res = await app.request("/api/v1/organizations", {
+    const res = await app.request("/v1/organizations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({}),

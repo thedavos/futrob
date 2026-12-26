@@ -42,7 +42,7 @@ Todos los endpoints de `apps/api` (salvo meta/openapi) exigen service auth:
 | `FUTROB_INTERNAL_JOB_SECRET`             | Bearer token (debe coincidir con `apps/api/.env`) |
 | `--actor <id>` o `FUTROB_ACTOR_ID`       | Identidad del actor para permisos/RBAC            |
 | `FUTROB_ACCESS_TOKEN`                    | Override opcional del bearer                      |
-| `--base-url URL` o `FUTROB_API_BASE_URL` | Default `http://localhost:8787/api/v1`            |
+| `--base-url URL` o `FUTROB_API_BASE_URL` | Default `http://localhost:8787/v1`                |
 
 Sin `--actor` los endpoints protegidos responderán 401.
 
@@ -117,7 +117,7 @@ comprueba páginas, filtros, aislamiento y denegación 403 sin modificar datos.
 | `account-deletion-status`                                                               | Estado de eliminación de la cuenta: fecha y bloqueos                                                                              |
 | `account-deletion-request`                                                              | Programa la eliminación; contraseña en `FUTROB_ACCOUNT_PASSWORD`                                                                  |
 | `account-deletion-cancel`                                                               | Cancela la eliminación durante el plazo                                                                                           |
-| `comp-create <orgId> <name>`                                                            | Draft de competición (`--platform --region --tz --format`)                                                                        |
+| `comp-create <orgId> <name>`                                                            | Draft de competición (`--platform --region --tz --format --result-source --manual-player-stats`)                                  |
 | `comp-list <orgId>` / `comp-show <orgId> <compId>`                                      | Listar / ver draft                                                                                                                |
 | `comp-publish <orgId> <compId>`                                                         | Publica la competición                                                                                                            |
 | `comp-registration-open <orgId> <compId>`                                               | Abre inscripciones (`draft → registration`; formato y reglas se congelan)                                                         |

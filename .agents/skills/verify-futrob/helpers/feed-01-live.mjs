@@ -42,7 +42,7 @@ function log(action, result) {
 }
 const client = (actorId) =>
   createFutrobClient({
-    baseUrl: "http://localhost:8787/api/v1",
+    baseUrl: "http://localhost:8787/v1",
     getAccessToken: () => env.INTERNAL_JOB_SECRET,
     getExtraHeaders: () => ({ "X-Futrob-Actor-Id": actorId }),
   });
@@ -254,7 +254,7 @@ try {
     const isExpiry = process.argv[2] === "expiry";
     let server;
     let clockValue = new Date();
-    let baseUrl = "http://localhost:8787/api/v1";
+    let baseUrl = "http://localhost:8787/v1";
     if (isExpiry) {
       const { createModules } = await import("../../../../apps/api/src/di/create-modules.ts");
       const { createApp } = await import("../../../../apps/api/src/app.ts");
@@ -277,7 +277,7 @@ try {
       });
       server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
       await new Promise((resolve) => server.once("listening", resolve));
-      baseUrl = `http://127.0.0.1:${server.address().port}/api/v1`;
+      baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
       log("expiry verification clock", {
         injectedClockPort: true,
         initial: clockValue.toISOString(),

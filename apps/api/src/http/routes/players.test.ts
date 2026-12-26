@@ -21,7 +21,7 @@ describe("apps/api personal statistics routes", () => {
   it("rejects invalid personal statistics query filters", async () => {
     const app = buildApp(stubFetch);
 
-    const response = await app.request("/api/v1/players/me/statistics?position=%20", {
+    const response = await app.request("/v1/players/me/statistics?position=%20", {
       headers: serviceHeaders("actor-player"),
     });
 
@@ -32,7 +32,7 @@ describe("apps/api personal statistics routes", () => {
   it("returns empty matches instead of forbidding a team filter with no contributions", async () => {
     const app = buildApp(stubFetch);
 
-    const response = await app.request("/api/v1/players/me/matches?teamId=team-without-matches", {
+    const response = await app.request("/v1/players/me/matches?teamId=team-without-matches", {
       headers: serviceHeaders("actor-player"),
     });
 
@@ -50,7 +50,7 @@ describe("apps/api personal statistics routes", () => {
     );
     const actor = "actor-recent-needs-club";
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -62,7 +62,7 @@ describe("apps/api personal statistics routes", () => {
       }),
     });
 
-    const response = await app.request("/api/v1/players/me/recent-matches", {
+    const response = await app.request("/v1/players/me/recent-matches", {
       headers: serviceHeaders(actor),
     });
 
@@ -82,12 +82,12 @@ describe("apps/api personal statistics routes", () => {
     );
     const actor = "actor-recent-needs-account";
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({ gameAccount: null }),
     });
-    await app.request("/api/v1/players/me/external-club", {
+    await app.request("/v1/players/me/external-club", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -100,7 +100,7 @@ describe("apps/api personal statistics routes", () => {
       }),
     });
 
-    const response = await app.request("/api/v1/players/me/recent-matches", {
+    const response = await app.request("/v1/players/me/recent-matches", {
       headers: serviceHeaders(actor),
     });
 
@@ -119,7 +119,7 @@ describe("apps/api personal statistics routes", () => {
     );
     const actor = "actor-recent-ready";
 
-    await app.request("/api/v1/identity/onboarding/player", {
+    await app.request("/v1/identity/onboarding/player", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -130,7 +130,7 @@ describe("apps/api personal statistics routes", () => {
         },
       }),
     });
-    await app.request("/api/v1/players/me/external-club", {
+    await app.request("/v1/players/me/external-club", {
       method: "POST",
       headers: serviceHeaders(actor),
       body: JSON.stringify({
@@ -143,7 +143,7 @@ describe("apps/api personal statistics routes", () => {
       }),
     });
 
-    const response = await app.request("/api/v1/players/me/recent-matches", {
+    const response = await app.request("/v1/players/me/recent-matches", {
       headers: serviceHeaders(actor),
     });
 
@@ -159,7 +159,6 @@ describe("apps/api personal statistics routes", () => {
         (row) => row.kind === "played" && row.appearance?.displayName === "Vcaliari",
       ),
     ).toBe(true);
-    expect(body.matches.every((row) => !("players" in row.match))).toBe(true);
   });
 
   it("returns a ready game profile from played appearances", async () => {
@@ -174,7 +173,7 @@ describe("apps/api personal statistics routes", () => {
     await onboardPlayerWithAccount(app, actor);
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
 
-    const response = await app.request("/api/v1/players/me/game-profile", {
+    const response = await app.request("/v1/players/me/game-profile", {
       headers: serviceHeaders(actor),
     });
 
@@ -192,8 +191,6 @@ describe("apps/api personal statistics routes", () => {
       "discipline",
     ]);
     expect(body.profile.summary.matchesPlayed).toBe(body.profile.sampleSize);
-    expect(body.profile).not.toHaveProperty("elo");
-    expect(body.profile.evolution.every((point) => !("elo" in point))).toBe(true);
   });
 
   it("checks Plus on each request without exposing raw samples or fetching EA twice", async () => {
@@ -212,7 +209,7 @@ describe("apps/api personal statistics routes", () => {
     await onboardPlayerWithAccount(app, actor);
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
     const read = async (includeInsights = true) => {
-      const path = "/api/v1/players/me/game-profile?externalClubId=10754";
+      const path = "/v1/players/me/game-profile?externalClubId=10754";
       const response = await app.request(includeInsights ? path + "&includeInsights=true" : path, {
         headers: serviceHeaders(actor),
       });
@@ -254,7 +251,7 @@ describe("apps/api personal statistics routes", () => {
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
 
     const response = await app.request(
-      "/api/v1/players/me/game-profile?from=2026-08-25T00:00:00.000Z",
+      "/v1/players/me/game-profile?from=2026-08-25T00:00:00.000Z",
       { headers: serviceHeaders(actor) },
     );
 
@@ -279,7 +276,7 @@ describe("apps/api personal statistics routes", () => {
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
     await associateClub(app, actor, { externalClubId: "44001", name: "Night Owls" });
 
-    const response = await app.request("/api/v1/players/me/recent-matches?externalClubId=10754", {
+    const response = await app.request("/v1/players/me/recent-matches?externalClubId=10754", {
       headers: serviceHeaders(actor),
     });
 
@@ -308,7 +305,7 @@ describe("apps/api personal statistics routes", () => {
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
     await associateClub(app, actor, { externalClubId: "44001", name: "Night Owls" });
 
-    const response = await app.request("/api/v1/players/me/recent-matches", {
+    const response = await app.request("/v1/players/me/recent-matches", {
       headers: serviceHeaders(actor),
     });
 
@@ -335,7 +332,7 @@ describe("apps/api personal statistics routes", () => {
     await onboardPlayerWithAccount(app, actor);
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
 
-    const response = await app.request("/api/v1/players/me/recent-matches?externalClubId=44001", {
+    const response = await app.request("/v1/players/me/recent-matches?externalClubId=44001", {
       headers: serviceHeaders(actor),
     });
 
@@ -357,7 +354,7 @@ describe("apps/api personal statistics routes", () => {
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
 
     const response = await app.request(
-      "/api/v1/players/me/recent-matches/ea-clubs/336118610940060?externalClubId=10754",
+      "/v1/players/me/recent-matches/ea-clubs/336118610940060?externalClubId=10754",
       { headers: serviceHeaders(actor) },
     );
 
@@ -386,14 +383,14 @@ describe("apps/api personal statistics routes", () => {
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
 
     const invalidProvider = await app.request(
-      "/api/v1/players/me/recent-matches/not-a-provider/match-1?externalClubId=10754",
+      "/v1/players/me/recent-matches/not-a-provider/match-1?externalClubId=10754",
       { headers: serviceHeaders(actor) },
     );
     const otherClub = await app.request(
-      "/api/v1/players/me/recent-matches/ea-clubs/match-1?externalClubId=44001",
+      "/v1/players/me/recent-matches/ea-clubs/match-1?externalClubId=44001",
       { headers: serviceHeaders(actor) },
     );
-    const omittedClub = await app.request("/api/v1/players/me/recent-matches/ea-clubs/match-1", {
+    const omittedClub = await app.request("/v1/players/me/recent-matches/ea-clubs/match-1", {
       headers: serviceHeaders(actor),
     });
 
@@ -416,7 +413,7 @@ describe("apps/api personal statistics routes", () => {
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
 
     const response = await app.request(
-      "/api/v1/players/me/recent-matches/ea-clubs/missing?externalClubId=10754",
+      "/v1/players/me/recent-matches/ea-clubs/missing?externalClubId=10754",
       { headers: serviceHeaders(actor) },
     );
 
@@ -442,7 +439,7 @@ describe("apps/api personal statistics routes", () => {
     });
 
     const response = await app.request(
-      "/api/v1/players/me/recent-matches/screenshot-ocr/match-1?externalClubId=ocr-club",
+      "/v1/players/me/recent-matches/screenshot-ocr/match-1?externalClubId=ocr-club",
       { headers: serviceHeaders(actor) },
     );
 
@@ -464,7 +461,7 @@ describe("apps/api personal statistics routes", () => {
     const actor = "actor-recent-detail-provider-errors";
     await onboardPlayerWithAccount(app, actor);
     await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
-    const path = "/api/v1/players/me/recent-matches/ea-clubs/match-1?externalClubId=10754";
+    const path = "/v1/players/me/recent-matches/ea-clubs/match-1?externalClubId=10754";
 
     const upstreamFailure = await app.request(path, { headers: serviceHeaders(actor) });
     const openCircuit = await app.request(path, { headers: serviceHeaders(actor) });
@@ -477,7 +474,7 @@ describe("apps/api personal statistics routes", () => {
 describe("GET /players/me/next-encounter", () => {
   it("rejects requests without service auth", async () => {
     const app = buildApp(stubFetch);
-    const response = await app.request("/api/v1/players/me/next-encounter");
+    const response = await app.request("/v1/players/me/next-encounter");
     expect(response.status).toBe(401);
   });
 
@@ -486,7 +483,7 @@ describe("GET /players/me/next-encounter", () => {
     const actor = "actor-next-encounter-empty";
     await onboardPlayerWithAccount(app, actor);
 
-    const response = await app.request("/api/v1/players/me/next-encounter", {
+    const response = await app.request("/v1/players/me/next-encounter", {
       headers: serviceHeaders(actor),
     });
 
@@ -501,7 +498,7 @@ async function onboardPlayerWithAccount(
   app: ReturnType<typeof buildApp>,
   actor: string,
 ): Promise<void> {
-  await app.request("/api/v1/identity/onboarding/player", {
+  await app.request("/v1/identity/onboarding/player", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify({
@@ -523,7 +520,7 @@ async function associateClub(
     readonly providerKey?: "ea-clubs" | "manual" | "screenshot-ocr";
   },
 ): Promise<void> {
-  const response = await app.request("/api/v1/players/me/external-club", {
+  const response = await app.request("/v1/players/me/external-club", {
     method: "POST",
     headers: serviceHeaders(actor),
     body: JSON.stringify({

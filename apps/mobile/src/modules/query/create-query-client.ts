@@ -10,11 +10,13 @@ import { FutrobApiError } from "@futrob/sdk";
  */
 export const SEMI_STATIC_STALE_TIME_MS = 3 * 60_000;
 
+export const DEFAULT_QUERY_STALE_TIME_MS = 30_000;
+
 export function createMobileQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 30_000,
+        staleTime: DEFAULT_QUERY_STALE_TIME_MS,
         retry: (failureCount, error) => {
           if (error instanceof FutrobApiError && error.status >= 400 && error.status < 500) {
             return false;

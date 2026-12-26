@@ -10,6 +10,7 @@ import { useEncounterProviderSync } from "./encounter-provider-sync-queries.ts";
 import { useContext } from "react";
 import { SessionActorContext } from "@/shared/presentation/query/session-actor.ts";
 import type { MatchCenterScope } from "@/shared/presentation/query/query-keys.ts";
+import { useManualResults } from "./manual-results-queries.ts";
 import { useMatchCenterQuery } from "./match-center-query.ts";
 import { useTeamSelection } from "./team-selection-queries.ts";
 
@@ -55,8 +56,21 @@ function EncounterBody({
     view?.competition.id === competitionId &&
     view.competition.organizationId === organizationId &&
     view.encounterId === encounterId;
+  const manual = belongsHere && matchCenter?.resultSource === "manual";
+  const access = matchCenter?.access;
+  const manualResults = useManualResults({
+    organizationId,
+    encounterId,
+    manual,
+    readable:
+      matchCenter?.candidates.status !== "forbidden" ||
+      access?.homeCanPropose === true ||
+      access?.awayCanPropose === true ||
+      access?.canApproveResults === true,
+  });
+  // A proposal names scores by reference: read both, or a new one looks like a missing score.
   const refetchMatchCenter = async () => {
-    await matchCenterQuery.refetch();
+    await Promise.all([matchCenterQuery.refetch(), manualResults?.refetch()]);
   };
 
   const scheduleChanges = useScheduleChanges(encounterId, belongsHere, {
@@ -68,6 +82,7 @@ function EncounterBody({
 
   const candidatesReady =
     belongsHere &&
+    !manual &&
     matchCenter?.candidates.status === "ready" &&
     matchCenter.candidates.data.status === "ready";
 
@@ -152,6 +167,7 @@ function EncounterBody({
     <EncounterPageView
       candidates={candidates}
       disputeReview={disputeReview}
+      manualResults={manualResults}
       scheduleChanges={scheduleChanges}
       teamSelection={teamSelection}
       competitionId={competitionId}

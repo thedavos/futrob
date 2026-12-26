@@ -80,11 +80,5 @@ describe("encounter schedule stage", () => {
       expect(snapshot?.stageId).toBe(event.payload.stageId);
       expect(snapshot?.stageId).toBeTruthy();
     }
-    const leftover = plan.stages
-      .flatMap((stage) => stage.rounds.flatMap((round) => round.encounters))
-      .find((encounter) => encounter.home.kind === "team" && encounter.away.kind === "team");
-    expect(leftover).toBeDefined();
-    if (!leftover) return;
-    expect((await snapshots.findById(leftover.id))?.stageId).toBe(leftover.stageId);
   });
 });

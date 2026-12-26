@@ -31,11 +31,13 @@ import {
 import type { EncounterCandidateAssociationRepository } from "../../domain/ports/encounter-candidate-association.repository.ts";
 import type { EncounterReaderPort } from "../../domain/ports/encounter-reader.port.ts";
 import type { SelectionCommandDigestPort } from "../../domain/ports/selection-command-digest.port.ts";
+import { findCapturedSlotIssue } from "../captured-slot.ts";
 import { commandFingerprint } from "../command-fingerprint.ts";
 import type {
   OfficialMatchSelectionRepository,
   OfficialResultRepository,
 } from "../../domain/ports/official-result.repository.ts";
+import type { ProviderMatchReaderPort } from "../../domain/ports/provider-match-reader.port.ts";
 import type { TeamRepresentationPort } from "../../domain/ports/team-representation.port.ts";
 import { RESULT_PERMISSION } from "../../domain/policies/result-permissions.ts";
 import {
@@ -51,6 +53,7 @@ import {
   buildAction,
   statusConflict,
   versionConflict,
+  writeIfEligibleFor,
 } from "../selection-command-support.ts";
 import { conflictOrReplay, lookupReplay, replayOutput } from "../selection-replay.ts";
 
@@ -83,6 +86,7 @@ export class SelectOfficialMatchesUseCase {
       readonly selections: OfficialMatchSelectionRepository;
       readonly results: Pick<OfficialResultRepository, "findById">;
       readonly associations: EncounterCandidateAssociationRepository;
+      readonly providerMatches: ProviderMatchReaderPort;
       readonly teamRepresentation: TeamRepresentationPort;
       readonly eventPublisher: EventPublisherPort;
       readonly authorization: AuthorizationPort;
@@ -165,6 +169,13 @@ export class SelectOfficialMatchesUseCase {
       );
     }
 
+    const slotIssue = await findCapturedSlotIssue(
+      this.deps.providerMatches,
+      normalized.slots,
+      encounter,
+    );
+    if (slotIssue) return err(slotIssue);
+
     const now = this.deps.clock.now();
     const round = current ? (current.status === "voided" ? current.round + 1 : current.round) : 1;
     const selectionId = current?.id ?? this.deps.ids.generate();
@@ -220,19 +231,15 @@ export class SelectOfficialMatchesUseCase {
     });
 
     const refs = selectionReferences(normalized.slots);
-    const persisted = await this.deps.associations.writeIfEligible(
-      encounter.organizationId,
-      encounter.encounterId,
-      refs,
-      () =>
-        this.deps.selections.commitTransition({
-          expectedVersion: currentVersion,
-          selection,
-          newProposals: [proposal],
-          actions: [action],
-          dispute: null,
-          references: { acquire: refs, release: "none" },
-        }),
+    const persisted = await writeIfEligibleFor(this.deps.associations, encounter, refs, () =>
+      this.deps.selections.commitTransition({
+        expectedVersion: currentVersion,
+        selection,
+        newProposals: [proposal],
+        actions: [action],
+        dispute: null,
+        references: { acquire: refs, release: "none" },
+      }),
     );
     if (persisted.status === "ineligible") {
       return err(

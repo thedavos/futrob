@@ -6,6 +6,9 @@ Cliente móvil nativo Must del MVP de Futrob (React Native + Expo SDK 57, Expo R
 
 - Auth y onboarding con los mismos destinos y consecuencias que web.
 - Espacio personal: cuentas de juego, clubes EA, equipos/contexto activo, invitaciones, partidos y estadísticas.
+- Player Plus (solo con acceso vigente; móvil no lo vende ni lo menciona sin él): forma, informe,
+  compañeros, rachas y tarjeta. La tarjeta se comparte como PNG; si Android no
+  permite compartir archivos, se guarda en una carpeta elegida.
 - Operación por permiso: organizaciones, competiciones, participantes, equipos/plantillas, fixtures, Match Center, reprogramaciones, resultados oficiales, tabla y rankings.
 - Landing y portal público permanecen web responsive y se abren mediante deep links.
 - Push nativo no es requisito del MVP; las notificaciones Must siguen siendo in-app/web y correo.
@@ -43,8 +46,18 @@ Mientras la pantalla está activa, consulta el estado cada tres segundos durante
 Al terminar, vuelve a leer el expediente y conserva los candidatos guardados si falla EA.
 La API marca cuándo se puede volver a sincronizar. Si no se conoce el estado, usa
 **Actualizar candidatos** antes de reintentar. Si se agota el cupo, incluso tras un inicio
-parcial, **Ver plan y uso** abre la web de la organización en el navegador. Para ese enlace,
-configura `EXPO_PUBLIC_FUTROB_API_BASE_URL` con el origen de la web que sirve el proxy.
+parcial, **Ver plan y uso** abre la web de la organización en el navegador usando
+`EXPO_PUBLIC_FUTROB_WEB_BASE_URL` (o el origen de `EXPO_PUBLIC_FUTROB_API_BASE_URL` cuando apunta al proxy web).
+
+En una competición con resultados manuales
+([ADR-0035](/docs/adr/0035-competition-result-sources-beyond-ea.md)) no aparecen los partidos
+EA ni la sincronización. **Cargar marcador** pide los goles de cada partido oficial y, si la
+competición registra estadísticas de jugadores, quién jugó, sus goles, asistencias y tarjetas.
+El formulario se habilita cuando todos los partidos han comenzado. Cargar un marcador solo crea
+un candidato: el capitán lo propone y el rival lo confirma, lo disputa o carga otro. Repetir el
+mismo marcador usa el candidato existente. La organización puede cargarlo y oficializarlo
+como resultado administrativo. Los marcadores se leen junto con el expediente, así que también
+se renuevan al volver a la pantalla.
 
 En **Revisión de la organización**, quien tenga permiso puede anular el resultado vigente
 con un motivo. Para corregirlo, espera a que el expediente muestre la anulación y usa
@@ -127,6 +140,7 @@ Variables (`.env` local o shell):
 
 ```sh
 EXPO_PUBLIC_FUTROB_API_BASE_URL=http://localhost:3000
+EXPO_PUBLIC_FUTROB_WEB_BASE_URL=http://localhost:3000
 EXPO_PUBLIC_FUTROB_AUTH_BASE_URL=http://localhost:8788
 # Leave blank locally. Expo Go never sends Sentry events.
 EXPO_PUBLIC_SENTRY_DSN=
@@ -163,6 +177,7 @@ apps/mobile/
         ├── competition/       # lecturas de competición (modelos puros en @futrob/sdk)
         ├── navigation/        # shell por contexto, selector, pestañas y Más
         ├── player-space/      # espacio del jugador (MOB-02); modelos puros en @futrob/sdk
+        ├── player-insights/   # Player Plus en Mis estadísticas (#473); sin CTA de compra
         └── team-organization/ # mis equipos, plantilla, miembros, ajustes y actividad (MOB-06)
 ```
 

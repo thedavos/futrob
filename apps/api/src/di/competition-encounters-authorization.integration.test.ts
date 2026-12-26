@@ -1,3 +1,4 @@
+import { RESULT_PERMISSION } from "@futrob/results";
 import { parseOrganizationSlug } from "@futrob/organizations";
 import {
   asFixtureRoundId,
@@ -19,6 +20,12 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  advance,
+  buildDispute,
+  createTransition,
+  newRef,
+} from "@/adapters/results/official-selection.fixtures.ts";
 import type { CompetitionEncounterCursorKey } from "@/application/scheduling/paired-encounters.ts";
 import { stubFetch } from "@/http/http-app.harness.ts";
 import {
@@ -26,6 +33,7 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 import { createModules, type AppModules } from "./create-modules.ts";
 
@@ -121,6 +129,101 @@ suite("competition Encounter list authorization on Postgres", () => {
 
     await grant(CAPTAIN, ownOf(LARGE), "deny");
     expect(await list(CAPTAIN, LARGE)).toEqual([others[0]]);
+  });
+
+  async function seedDispute(competitionId: CompetitionId, rival: ActorId) {
+    const created = createTransition(
+      { organizationId: ORG, competitionId },
+      ownOf(competitionId),
+      rival,
+      [newRef()],
+    );
+    const selections = modules.results.selections;
+    expect(
+      await selections.commitTransition({
+        ...created,
+        newProposals: [{ ...created.proposal, proposingTeamId: RIVAL }],
+        actions: [{ ...created.action, teamId: RIVAL }],
+      }),
+    ).toEqual({ status: "committed" });
+    const dispute = buildDispute(created.selection, CAPTAIN, { openedByTeamId: HOME });
+    expect(
+      await selections.commitTransition({
+        expectedVersion: created.selection.version,
+        selection: advance(created.selection, { status: "disputed" }),
+        newProposals: [],
+        actions: [],
+        dispute: { kind: "open", dispute },
+        references: { acquire: [], release: "none" },
+      }),
+    ).toEqual({ status: "committed" });
+  }
+
+  it("limits dispute review to the delegated competition until revocation", async () => {
+    // Two active competitions plus a separate competition staff seat require League.
+    await assignOrganizationPlanForTest(modules, { organizationId: ORG, actorId: ORGANIZER });
+    const delegate = asActorId("competition-staff");
+    const rival = asActorId("rival-captain");
+    await seedActors(isolated.pool, delegate, rival);
+    await modules.organizations.repositories.memberships.add({
+      organizationId: ORG,
+      actorId: delegate,
+      role: "member",
+      createdAt: SEEDED_AT,
+    });
+    const queue = (competitionId: CompetitionId, actorId = delegate) =>
+      modules.listCompetitionDisputes.execute({ actorId, organizationId: ORG, competitionId });
+    const openQueue = (id: CompetitionId) => ({
+      competition: { id },
+      disputes: [{ encounterId: ownOf(id), status: "disputed", dispute: { status: "open" } }],
+    });
+    for (const id of [SMALL, LARGE]) {
+      await seedDispute(id, rival);
+      const joined = await modules.competitions.join.execute({
+        organizationId: ORG,
+        competitionId: id,
+        actorId: delegate,
+        role: "staff",
+      });
+      if (!joined.isOk()) throw joined.error;
+      expect(joined.value.role).toBe("staff");
+      // Organization staff can already review disputes in both competitions.
+      expect(await queue(id, STAFF)).toMatchObject(openQueue(id));
+      expect(await queue(id)).toBeNull();
+    }
+    const scope = { organizationId: ORG, competitionId: SMALL };
+    const saved = await modules.authorization.upsertGrant.execute({
+      actorId: ORGANIZER,
+      targetActorId: delegate,
+      organizationId: ORG,
+      permission: RESULT_PERMISSION.resultApprove,
+      effect: "allow",
+      scopeType: "competition",
+      scopeId: SMALL,
+      scope,
+    });
+    if (!saved.isOk()) throw saved.error;
+    expect(await queue(SMALL)).toMatchObject(openQueue(SMALL));
+    expect(await queue(LARGE)).toBeNull();
+    const forbidden = await modules.officialSelection.reviewDispute.execute({
+      actorId: delegate,
+      organizationId: ORG,
+      encounterId: ownOf(LARGE),
+      expectedVersion: 2,
+      commandKey: "review-ungranted",
+    });
+    if (forbidden.isOk()) throw new Error("Reviewed a dispute outside the grant");
+    expect(forbidden.error.code).toBe("results.official_result_forbidden");
+    const revoked = await modules.authorization.deleteGrant.execute({
+      actorId: ORGANIZER,
+      grantId: saved.value.id,
+      scope,
+    });
+    if (!revoked.isOk()) throw revoked.error;
+    for (const id of [SMALL, LARGE]) {
+      expect(await queue(id)).toBeNull();
+      expect(await queue(id, STAFF)).toMatchObject(openQueue(id));
+    }
   });
 
   it("sends as many statements for 51 Encounters as for 2", async () => {
@@ -491,6 +594,8 @@ async function competition(app: AppModules, id: CompetitionId) {
       status: "published",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "fc26",
       platform: "playstation",
       region: "south-america",

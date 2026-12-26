@@ -1,5 +1,7 @@
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useActiveScreen } from "@/modules/query/use-active-screen";
+import { DEFAULT_QUERY_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { theme } from "@/theme/theme";
@@ -15,12 +17,19 @@ import { Problem, Status, useAccountCopy } from "./account-frame.tsx";
  * Persistent notice while the signed-in account has not confirmed its email (AUTH-02). It never
  * blocks the app; the link opens the web landing page and the notice goes once it is used.
  */
-export function EmailVerificationNotice() {
+export function EmailVerificationNotice({ hint }: { readonly hint?: string }) {
   const { copy } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
   const queryKey = mobileQueryKeys.emailVerification(generation);
-  const status = useQuery({ queryKey, queryFn: getAccountEmailStatus });
+  const active = useActiveScreen();
+  const status = useQuery({
+    queryKey,
+    queryFn: getAccountEmailStatus,
+    enabled: active,
+    // A verification in the browser can finish before the normal freshness window ends.
+    staleTime: (query) => (query.state.data?.verified ? DEFAULT_QUERY_STALE_TIME_MS : 0),
+  });
   const resend = useMutation({
     mutationFn: (email: string) => resendEmailVerification(email),
     onError: (error) => {
@@ -49,6 +58,7 @@ export function EmailVerificationNotice() {
     >
       <Text role="label">{copy.verifyTitle}</Text>
       <Text color="muted-foreground">{copy.verifyBody(account.email)}</Text>
+      {hint ? <Text color="muted-foreground">{hint}</Text> : null}
       <Button
         variant="outline"
         label={resend.isPending ? copy.verifySending : copy.verifyResend}

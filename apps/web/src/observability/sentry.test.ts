@@ -94,6 +94,39 @@ describe("web Sentry worker wrapper", () => {
     });
     expect(sent).not.toHaveProperty("request.data");
     expect(JSON.stringify(sent)).not.toMatch(/secret-pass|session-token|ana@club\.mx/);
+    expect("release" in options).toBe(false);
+  });
+
+  it("forwards CF_VERSION_METADATA.id as Sentry release when present", () => {
+    withWorkerSentry({ fetch: () => new Response("ok") });
+    const options = lastOptions?.({
+      SENTRY_DSN: "https://public@o0.ingest.sentry.io/1",
+      NODE_ENV: "production",
+      SENTRY_ENVIRONMENT: "production",
+      CF_VERSION_METADATA: { id: "cf-ver-2026-12-23" },
+    }) as { release?: string };
+    expect(options.release).toBe("cf-ver-2026-12-23");
+  });
+
+  it("prefers SENTRY_RELEASE over CF_VERSION_METADATA.id when both are set", () => {
+    withWorkerSentry({ fetch: () => new Response("ok") });
+    const withExplicit = lastOptions?.({
+      SENTRY_DSN: "https://public@o0.ingest.sentry.io/1",
+      NODE_ENV: "production",
+      SENTRY_ENVIRONMENT: "production",
+      SENTRY_RELEASE: "explicit-web-release",
+      CF_VERSION_METADATA: { id: "cf-ver-2026-12-23" },
+    }) as { release?: string };
+    expect(withExplicit.release).toBe("explicit-web-release");
+
+    const withBlank = lastOptions?.({
+      SENTRY_DSN: "https://public@o0.ingest.sentry.io/1",
+      NODE_ENV: "production",
+      SENTRY_ENVIRONMENT: "production",
+      SENTRY_RELEASE: "   ",
+      CF_VERSION_METADATA: { id: "cf-ver-2026-12-23" },
+    }) as { release?: string };
+    expect(withBlank.release).toBe("cf-ver-2026-12-23");
   });
 
   it("drops expected failures and sends defects", () => {

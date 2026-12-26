@@ -68,7 +68,7 @@ try {
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
   if (address === null || !(address instanceof Object)) throw new Error("No port");
-  const base = `http://127.0.0.1:${address.port}/api/v1`;
+  const base = `http://127.0.0.1:${address.port}/v1`;
   const headers = { Authorization: `Bearer ${SECRET}`, "X-Futrob-Actor-Id": OPERATOR };
   const get = async (path: string) => {
     const response = await fetch(`${base}${path}`, { headers });
@@ -100,7 +100,7 @@ try {
   const sequential = registry.snapshot().routes;
   console.table(
     sequential.map((route) => ({
-      route: route.route.replace("/api/v1", ""),
+      route: route.route.replace("/v1", ""),
       p50: route.durationMs.p50,
       p95: route.durationMs.p95,
       queriesP95: route.queries.p95,

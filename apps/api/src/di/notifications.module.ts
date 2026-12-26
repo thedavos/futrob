@@ -15,9 +15,10 @@ import {
   type EmailOutboxRepository,
   type EmailSenderPort,
   type EmailSuppressionRepository,
+  type RecordedActivityReader,
 } from "@futrob/notifications";
 import type { MembershipRepository } from "@futrob/organizations";
-import type { EncounterReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort } from "@futrob/results";
 import type {
   CompetitionRosterMembershipRepository,
   PlayerProfileBatchReader,
@@ -75,7 +76,7 @@ import type { SchedulingModule } from "./scheduling.module.ts";
 import type { TeamsModule } from "./teams.module.ts";
 
 export interface NotificationsModule {
-  readonly activities: ActivityEntryRepository;
+  readonly activities: ActivityEntryRepository & RecordedActivityReader;
   readonly recordActivity: RecordActivityUseCase;
   readonly closeActivity: CloseActivityUseCase;
   readonly listActivities: ListActivitiesUseCase;
@@ -322,7 +323,7 @@ export function createActivityFeed(input: {
   readonly sources: ActivityEmailSources;
   readonly transaction: TransactionPort;
   readonly authorization: AuthorizationPort;
-  readonly encounterReader: EncounterReaderPort;
+  readonly encounterReader: EncounterIdentityReaderPort;
   readonly competitions: CompetitionsModule;
   readonly teams: TeamsModule;
   readonly scheduling: SchedulingModule;

@@ -11,7 +11,7 @@ import {
   stubFetch,
 } from "../http-app.harness.ts";
 
-const CHECK_URL = "http://localhost/api/v1/internal/rate-limits/check";
+const CHECK_URL = "http://localhost/v1/internal/rate-limits/check";
 const NOW = new Date("2026-03-09T12:00:30.000Z");
 const fixedClock: ClockPort = { now: () => NOW };
 

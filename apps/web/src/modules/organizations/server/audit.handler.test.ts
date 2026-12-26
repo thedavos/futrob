@@ -11,7 +11,7 @@ function session(response: Response) {
       actorId: asActorId("trusted-organizer"),
       internalJobSecret: "test-job-secret",
       requestId: "00000000-0000-4000-8000-000000000001",
-      baseUrl: "https://api.test/api/v1",
+      baseUrl: "https://api.test/v1",
       fetchImpl: async (input, init) => {
         sent.push({
           url: String(input),
@@ -51,7 +51,7 @@ describe("organization audit BFF", () => {
     expect(await response.json()).toEqual(data);
     expect(current.sent).toEqual([
       {
-        url: "https://api.test/api/v1/organizations/org-1/audit?competitionId=cmp-1&actorId=actor-1&action=sanctions.imposed&cursor=next&limit=10",
+        url: "https://api.test/v1/organizations/org-1/audit?competitionId=cmp-1&actorId=actor-1&action=sanctions.imposed&cursor=next&limit=10",
         actor: "trusted-organizer",
       },
     ]);

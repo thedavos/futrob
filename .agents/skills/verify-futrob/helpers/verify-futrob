@@ -8,8 +8,8 @@ API_PORT=8787
 AUTH_PORT=8788
 # Vite+ web binds IPv6 [::1] only. localhost resolves to that; 127.0.0.1 does not.
 WEB_URL="http://localhost:${WEB_PORT}"
-API_PING_URL="http://localhost:${API_PORT}/api/v1/meta/ping"
-API_HEALTH_URL="http://localhost:${API_PORT}/api/v1/meta/health"
+API_PING_URL="http://localhost:${API_PORT}/v1/meta/ping"
+API_HEALTH_URL="http://localhost:${API_PORT}/v1/meta/health"
 AUTH_HEALTH_URL="http://localhost:${AUTH_PORT}/meta/health"
 # Web proxies /api/auth/* to apps/auth at FUTROB_AUTH_BASE_URL. Direct :8788 health is
 # not enough: a wrong base URL or AUTH_PROXY_SECRET in apps/web/.dev.vars breaks the proxy.

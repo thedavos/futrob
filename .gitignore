@@ -60,3 +60,9 @@ apps/mobile/assets/fonts/Satoshi-*.ttf
 apps/mobile/assets/fonts/FFL.txt
 # Build inputs for the Node result renderer. Includes licensed Satoshi files.
 apps/api/assets/result-graphics/
+
+# E2E reports, screenshots and local recordings
+.e2e/
+
+# Vitest shard reports (CI)
+blob-reports/

@@ -3,7 +3,7 @@ import {
   listEncounterCandidatesResponseSchema,
   requestEncounterProviderSyncResponseSchema,
 } from "@futrob/api-contracts";
-import { asActorId, asEncounterId, asTeamId } from "@futrob/shared-kernel";
+import { asActorId, asCompetitionId, asEncounterId, asTeamId } from "@futrob/shared-kernel";
 import { asFixtureStageId } from "@futrob/scheduling";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import type { Pool } from "pg";
@@ -12,6 +12,7 @@ import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistenc
 import { PostgresProviderMatchRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
 import { createApp } from "@/app.ts";
 import {
+  AWAY,
   AWAY_PLAYER,
   COMPETITION,
   ENCOUNTER,
@@ -21,6 +22,7 @@ import {
   OPERATOR,
   ORG,
   seedComposition,
+  slot,
 } from "@/di/official-selection.composition.fixture.ts";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import { INTERNAL_JOB_SECRET, serviceHeaders } from "@/http/http-app.harness.ts";
@@ -29,11 +31,12 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { competitionDraftFixture } from "@/testing/competition-draft.fixture.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 
 const PATH = "/encounters/{encounterId}/provider-sync";
-const SYNC_URL = `/api/v1/encounters/${ENCOUNTER}/provider-sync`;
-const CANDIDATES_URL = `/api/v1/encounters/${ENCOUNTER}/candidates`;
+const SYNC_URL = `/v1/encounters/${ENCOUNTER}/provider-sync`;
+const CANDIDATES_URL = `/v1/encounters/${ENCOUNTER}/candidates`;
 const MEMBER = asActorId("actor-org-member");
 const STAFF = asActorId("actor-org-staff");
 
@@ -199,7 +202,7 @@ function encounterSyncBehavior(backend: () => Promise<Backend>) {
       officialMatchCount: 1,
       stageId: asFixtureStageId("stage-unconnected"),
     });
-    const url = `/api/v1/encounters/${unconnected}/provider-sync`;
+    const url = `/v1/encounters/${unconnected}/provider-sync`;
 
     const refused = await as(HOME_CAPTAIN, "POST", url);
     expect(refused.status).toBe(409);
@@ -211,6 +214,137 @@ function encounterSyncBehavior(backend: () => Promise<Backend>) {
     const status = await app.request(url, { headers: serviceHeaders(HOME_CAPTAIN) });
     expect(status.status).toBe(409);
     await expectMatchesOpenApi(status, "get", PATH);
+  });
+
+  it("refuses a manual competition before creating jobs, charging quota or calling EA", async () => {
+    let eaCalls = 0;
+    const { as, modules } = await seeded({
+      ea: () => {
+        eaCalls += 1;
+        return Response.json([]);
+      },
+    });
+    const draft = await modules.competitions.repository.findById(ORG, COMPETITION);
+    if (!draft) throw new Error("Missing competition fixture");
+    const withSource = (resultSource: "ea-clubs" | "manual") =>
+      modules.competitions.repository.saveDraft({
+        ...draft,
+        competition: { ...draft.competition, resultSource },
+      });
+    const syncQuotaUsed = async () => {
+      const plan = await modules.billing.useCases.getOrganizationPlan.execute({
+        actorId: OPERATOR,
+        organizationId: ORG,
+      });
+      if (!plan.isOk()) throw plan.error;
+      return plan.value.quotas.find((usage) => usage.quota === "provider_sync_jobs")?.used;
+    };
+    await withSource("manual");
+    expect(await syncQuotaUsed()).toBe(0);
+
+    for (const method of ["POST", "GET"] as const) {
+      const refused = await as(HOME_CAPTAIN, method);
+      expect(refused.status).toBe(409);
+      await expectMatchesOpenApi(refused.clone(), method === "POST" ? "post" : "get", PATH);
+      expect(await refused.json()).toMatchObject({
+        code: "game_data.encounter_result_source_manual",
+      });
+    }
+    // Who may not sync keeps learning only that.
+    expect((await as(AWAY_PLAYER, "POST")).status).toBe(403);
+    expect((await as("actor-outsider", "POST")).status).toBe(404);
+    expect(await syncQuotaUsed()).toBe(0);
+    expect(eaCalls).toBe(0);
+
+    await withSource("ea-clubs");
+    // Still idle: the refused requests left no job behind.
+    expect(await (await as(HOME_CAPTAIN)).json()).toEqual({ state: "idle" });
+  });
+
+  it("keeps EA matches out of a manual competition between the same clubs", async () => {
+    const { app, as, clock, modules, runJobs } = await seeded({
+      withPriorCandidates: false,
+      ea: () => Response.json([eaMatch("shared", "2026-09-14T20:30:00.000Z")]),
+    });
+    const manualCompetition = asCompetitionId("comp-manual");
+    const manualEncounter = asEncounterId("enc-manual");
+    await modules.competitions.repository.saveDraft(
+      competitionDraftFixture({
+        id: manualCompetition,
+        organizationId: ORG,
+        createdByActorId: OPERATOR,
+        resultSource: "manual",
+      }),
+    );
+    for (const teamId of [HOME, AWAY]) {
+      await modules.competitions.entryRepository.save({
+        id: `entry-manual-${teamId}`,
+        organizationId: ORG,
+        competitionId: manualCompetition,
+        teamId,
+        status: "approved",
+        createdAt: NOW,
+        creationKey: null,
+      });
+    }
+    const captain = await modules.teams.repositories.profiles.findByActor(HOME_CAPTAIN);
+    if (!captain) throw new Error("Missing captain fixture");
+    await modules.teams.repositories.rosters.add({
+      id: "roster-manual-captain",
+      organizationId: ORG,
+      competitionId: manualCompetition,
+      teamId: HOME,
+      playerProfileId: captain.id,
+      gameAccountId: null,
+      role: "captain",
+      createdAt: NOW,
+    });
+    await modules.scheduling.encounters.upsert({
+      encounterId: manualEncounter,
+      organizationId: ORG,
+      competitionId: manualCompetition,
+      homeTeamId: HOME,
+      awayTeamId: AWAY,
+      scheduledStartAt: new Date("2026-09-14T20:00:00.000Z"),
+      officialMatchCount: 1,
+      stageId: asFixtureStageId("stage-manual"),
+    });
+
+    const { jobs } = await requestedOf(await as(HOME_CAPTAIN, "POST"));
+    clock.current = new Date("2026-09-14T21:01:00.000Z");
+    await runJobs(jobs.map((job) => job.id));
+
+    const eligibleIn = async (encounterId: typeof ENCOUNTER) =>
+      (await modules.results.associations.listByEncounter(ORG, encounterId))
+        .filter((association) => association.eligible)
+        .map((association) => association.providerMatchRef.externalId);
+    expect(await eligibleIn(ENCOUNTER)).toEqual(["shared"]);
+    expect(await modules.results.associations.listByEncounter(ORG, manualEncounter)).toEqual([]);
+
+    const manualCandidates = `/v1/encounters/${manualEncounter}/candidates`;
+    expect(await candidateIds(await as(HOME_CAPTAIN, "GET", CANDIDATES_URL))).toEqual(["shared"]);
+    expect(await candidateIds(await as(HOME_CAPTAIN, "GET", manualCandidates))).toEqual([]);
+
+    const propose = (encounterId: string) =>
+      app.request(
+        `/v1/organizations/${ORG}/encounters/${encounterId}/official-selection/proposals`,
+        {
+          method: "POST",
+          headers: serviceHeaders(HOME_CAPTAIN),
+          body: JSON.stringify({
+            actingTeamId: HOME,
+            selections: slot("shared"),
+            expectedVersion: 0,
+            commandKey: `propose-${encounterId}`,
+          }),
+        },
+      );
+    const refused = await propose(manualEncounter);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: "results.candidate_not_associated" });
+    expect(await modules.results.selections.findLatestByEncounter(manualEncounter)).toBeNull();
+    // The refusal claimed nothing: the EA Encounter can still use the match.
+    expect((await propose(ENCOUNTER)).status).toBeLessThan(300);
   });
 
   it("refuses with 402 only when the monthly quota stops every new job", async () => {

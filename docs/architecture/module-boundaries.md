@@ -65,9 +65,9 @@ scheduling (retirar o cerrar una ronda suiza)
   → DeferredEncounterOpenSelectionPort (apps/api; rompe el ciclo de composición)
   → CancelOpenSelectionUseCase (results public API)
 
-statistics (clasificación suiza al leer)
-  → CompetitionSwissStandingReaderPort
-  → FixtureSwissStandingReader (apps/api)
+statistics (clasificación al leer)
+  → CompetitionStandingContextReaderPort
+  → FixtureStandingContextReader (apps/api)
   → FixturePlanRepository + resultados aprobados
 
 competition discovery (apps/api)
@@ -85,6 +85,13 @@ public portal (apps/api)
 onboarding HTTP orchestration
   → organizations / competitions / teams public application APIs
   → identity completeOnboarding last
+
+Player Plus analysis (apps/api, PlayerInsightsFlow)
+  → PlayerPlus.read (billing; acceso en cada petición)
+  → GetPlayerProfileUseCase (teams; cuentas y clubes propios)
+  → GetPlayerGameProfileUseCase (game-data; ventana reciente de EA)
+  → políticas puras de analytics; el radar de game-data se inyecta como RadarScorer
+  → sin estadísticas oficiales ni caché de resultados derivados
 
 private use case
   → AuthorizationPort (shared-kernel)

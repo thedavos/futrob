@@ -205,10 +205,13 @@ cambiar qué se proyecta ni la transacción que lo protege:
 - La audiencia de organización se decide con `OrganizationAudienceAccessAdapter` (seis lecturas
   para todos los miembros, mismas capas y grants que `decide`, denegaciones incluidas) en lugar
   de una decisión por miembro.
+- El lock de rendimiento, la proyección y la actividad leen solo la identidad del Encounter
+  (`EncounterIdentityReaderPort`), sin slots, clubes vinculados ni fuente de resultados: 12
+  sentencias menos por aprobación.
 
 En una liga de 20 Teams con 11 jugadores y 40 miembros de staff, confirmar o resolver una
-disputa pasa de unas 1.370 sentencias a 105 y el lock se mantiene unos 95 ms en lugar de 300.
-`official-result-query-budget.postgres.integration.test.ts` fija el presupuesto en menos de 137
+disputa pasa de unas 1.370 sentencias a 97 y el lock se mantiene unos 95 ms en lugar de 300.
+`official-result-query-budget.postgres.integration.test.ts` fija el presupuesto en menos de 109
 sentencias por comando, mide dos aprobaciones concurrentes de la misma competición y repite la
 aprobación sobre filas históricas sin modo congelado, con las mismas tablas y rankings.
 

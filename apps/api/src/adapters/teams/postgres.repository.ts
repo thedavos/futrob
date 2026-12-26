@@ -1,5 +1,5 @@
 import { gameDataProviderKeyQuerySchema, gamePlatformSchema } from "@futrob/api-contracts";
-import { asActorId, type GamePlatform } from "@futrob/shared-kernel";
+import { asActorId, type ActorId, type GamePlatform } from "@futrob/shared-kernel";
 import {
   GameAccountConflict,
   type PlayerExternalClubAssociation,
@@ -25,6 +25,15 @@ export class PostgresPlayerProfileRepository
     const result = await getPgExecutor(this.pool).query(
       `SELECT id, actor_id, created_at FROM player_profiles WHERE id = ANY($1::text[])`,
       [[...new Set(playerProfileIds)]],
+    );
+    return result.rows.map(rehydrateProfile);
+  }
+
+  async findByActors(actorIds: readonly ActorId[]): Promise<readonly PlayerProfile[]> {
+    if (actorIds.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, actor_id, created_at FROM player_profiles WHERE actor_id = ANY($1::text[])`,
+      [[...new Set(actorIds)]],
     );
     return result.rows.map(rehydrateProfile);
   }

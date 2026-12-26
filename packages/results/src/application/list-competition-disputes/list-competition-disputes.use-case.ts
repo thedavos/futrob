@@ -13,8 +13,8 @@ import {
 import type { MatchDispute } from "../../domain/entities/match-dispute.ts";
 import { OfficialSelectionForbidden } from "../../domain/errors/select-official-matches.errors.ts";
 import type {
-  EncounterReaderPort,
-  EncounterScheduleSnapshot,
+  EncounterSummary,
+  EncounterSummaryReaderPort,
 } from "../../domain/ports/encounter-reader.port.ts";
 import type {
   SelectionDisputeReaderPort,
@@ -44,6 +44,8 @@ export interface CompetitionDisputeCase {
   > | null;
 }
 
+type LocatedCase = SelectionUnderDispute & { readonly encounter: EncounterSummary };
+
 /**
  * Operator queue of a competition: the selections in `disputed` or
  * `organizer_review`. Each Encounter is decided on its own `results.approve` scope,
@@ -54,7 +56,7 @@ export class ListCompetitionDisputesUseCase {
   constructor(
     private readonly deps: {
       readonly disputes: SelectionDisputeReaderPort;
-      readonly encounterReader: EncounterReaderPort;
+      readonly encounters: EncounterSummaryReaderPort;
       readonly authorization: Pick<AuthorizationPort, "decide"> & AuthorizationBatchPort;
     },
   ) {}
@@ -64,9 +66,7 @@ export class ListCompetitionDisputesUseCase {
   ): Promise<Result<readonly CompetitionDisputeCase[], OfficialSelectionForbidden>> {
     const scope = { organizationId: input.organizationId, competitionId: input.competitionId };
     const underDispute = await this.deps.disputes.listUnderDispute(scope);
-    const located = (
-      await Promise.all(underDispute.map((entry) => this.locate(input, entry)))
-    ).filter((entry) => entry !== null);
+    const located = await this.locate(input, underDispute);
 
     const decisions = await this.deps.authorization.decideEach({
       actorId: input.actorId,
@@ -93,30 +93,36 @@ export class ListCompetitionDisputesUseCase {
     return ok(visible.map(toCase));
   }
 
-  /** Drops a case whose Encounter vanished or moved out of the requested tenant. */
+  /**
+   * Keeps the queue order and drops a case whose Encounter vanished or moved out of the
+   * requested tenant.
+   */
   private async locate(
     input: ListCompetitionDisputesInput,
-    entry: SelectionUnderDispute,
-  ): Promise<(SelectionUnderDispute & { readonly encounter: EncounterScheduleSnapshot }) | null> {
-    const encounter = await this.deps.encounterReader.getById(entry.selection.encounterId);
-    if (
-      !encounter ||
-      encounter.organizationId !== input.organizationId ||
-      encounter.competitionId !== input.competitionId
-    ) {
-      return null;
-    }
-    return { ...entry, encounter };
+    entries: readonly SelectionUnderDispute[],
+  ): Promise<readonly LocatedCase[]> {
+    if (entries.length === 0) return [];
+    const encounters = await this.deps.encounters.findInCompetition({
+      organizationId: input.organizationId,
+      competitionId: input.competitionId,
+      encounterIds: entries.map((entry) => entry.selection.encounterId),
+    });
+    const byId = new Map(encounters.map((encounter) => [encounter.encounterId, encounter]));
+    return entries.flatMap((entry) => {
+      const encounter = byId.get(entry.selection.encounterId);
+      if (
+        !encounter ||
+        encounter.organizationId !== input.organizationId ||
+        encounter.competitionId !== input.competitionId
+      ) {
+        return [];
+      }
+      return [{ ...entry, encounter }];
+    });
   }
 }
 
-function toCase({
-  selection,
-  activeDispute,
-  encounter,
-}: SelectionUnderDispute & {
-  readonly encounter: EncounterScheduleSnapshot;
-}): CompetitionDisputeCase {
+function toCase({ selection, activeDispute, encounter }: LocatedCase): CompetitionDisputeCase {
   return {
     encounterId: encounter.encounterId,
     status: selection.status === "disputed" ? "disputed" : "organizer_review",

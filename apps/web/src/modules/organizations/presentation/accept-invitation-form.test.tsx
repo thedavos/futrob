@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
@@ -8,6 +9,7 @@ import type {
 } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { AcceptInvitationForm } from "./accept-invitation-form.tsx";
 
@@ -17,8 +19,13 @@ type TestNavigateInput = {
 };
 
 const mocks = vi.hoisted(() => ({
+  useSession: vi.fn().mockReturnValue({ data: null }),
   accept: vi.fn<(input: AcceptInvitationRequest) => Promise<AcceptCompetitionInvitationResponse>>(),
   navigate: vi.fn<(input: TestNavigateInput) => Promise<void>>(),
+}));
+
+vi.mock("@/modules/identity/auth-client.ts", () => ({
+  authClient: { useSession: mocks.useSession },
 }));
 
 vi.mock("./organizations-browser-client.ts", async (importOriginal) => {
@@ -39,8 +46,10 @@ vi.mock("@tanstack/react-router", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   mocks.accept.mockReset();
+  mocks.useSession.mockReturnValue({ data: null });
   mocks.navigate.mockReset();
   vi.useRealTimers();
 });
@@ -57,6 +66,7 @@ describe("AcceptInvitationForm", () => {
     return screen.getByRole("textbox", { name: "Código o enlace de invitación" });
   }
   it("only redeems the extracted code after confirmation and opens the competition", async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     mocks.accept.mockResolvedValueOnce({
       organizationId: "o1",
       organizationName: "Liga",
@@ -81,7 +91,21 @@ describe("AcceptInvitationForm", () => {
       ),
     );
     expect(mocks.accept).toHaveBeenCalledExactlyOnceWith({ token: "Example_1" });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.organizations.postAuthDestination(),
+    });
   });
+  it("keeps the entered code and explains verification on an unverified account", async () => {
+    mocks.useSession.mockReturnValue({ data: { user: { emailVerified: false } } });
+    mocks.accept.mockRejectedValueOnce(futrobApiError(409, "organizations.invitation_invalid"));
+    const input = setup();
+    fireEvent.change(input, { target: { value: "Example_1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aceptar invitación" }));
+    expect(await screen.findByText(/vuelve a esta pestaña para reintentar/)).toBeTruthy();
+    expect(input).toHaveValue("Example_1");
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps foreign links out of the API and clears the field", async () => {
     const input = setup();
     fireEvent.change(input, {

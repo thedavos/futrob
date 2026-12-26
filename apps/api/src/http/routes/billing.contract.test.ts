@@ -27,13 +27,13 @@ async function setup(clock?: { now(): Date }) {
     assignedByActorId: asActorId(SUPERUSER),
     createdAt: new Date(),
   });
-  const created = await app.request("/api/v1/organizations", {
+  const created = await app.request("/v1/organizations", {
     method: "POST",
     headers: serviceHeaders(ORGANIZER),
     body: JSON.stringify({ name: "Liga Billing", timeZone: "UTC" }),
   });
   const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
-  const planPath = `/api/v1/organizations/${organizationId}/billing/plan`;
+  const planPath = `/v1/organizations/${organizationId}/billing/plan`;
   return { app, modules, organizationId, planPath };
 }
 
@@ -41,7 +41,7 @@ describe("billing HTTP contract", () => {
   it("publishes the catalog anonymously", async () => {
     const { app } = await setup();
 
-    const response = await app.request("/api/v1/public/plans");
+    const response = await app.request("/v1/public/plans");
 
     expect(response.status).toBe(200);
     const body = listPublicPlansResponseSchema.parse(await response.clone().json());
@@ -99,7 +99,7 @@ describe("billing HTTP contract", () => {
       ],
     });
     const entitlements = await app.request(
-      `/api/v1/organizations/${organizationId}/billing/entitlements`,
+      `/v1/organizations/${organizationId}/billing/entitlements`,
       { headers: serviceHeaders(ORGANIZER) },
     );
     expect(await entitlements.clone().json()).toMatchObject({
@@ -115,8 +115,8 @@ describe("billing HTTP contract", () => {
 
   it("lets the organizer request a paid plan and withdraw it, and the superuser fulfil it by assigning", async () => {
     const { app, organizationId, planPath } = await setup();
-    const requestPath = `/api/v1/organizations/${organizationId}/billing/plan-request`;
-    const queuePath = "/api/v1/billing/plan-requests";
+    const requestPath = `/v1/organizations/${organizationId}/billing/plan-request`;
+    const queuePath = "/v1/billing/plan-requests";
     const send = (path: string, method: string, actorId: string, body?: unknown) =>
       app.request(path, {
         method,
@@ -180,7 +180,7 @@ describe("billing HTTP contract", () => {
   it("answers 402 for a second active competition and for a sync past the monthly quota", async () => {
     const { app, organizationId } = await setup();
     const createCompetition = (name: string) =>
-      app.request(`/api/v1/organizations/${organizationId}/competitions`, {
+      app.request(`/v1/organizations/${organizationId}/competitions`, {
         method: "POST",
         headers: serviceHeaders(ORGANIZER),
         body: JSON.stringify({ ...onboardingCompetition, name }),
@@ -196,7 +196,7 @@ describe("billing HTTP contract", () => {
     await expectMatchesOpenApi(second, "post", "/organizations/{organizationId}/competitions");
 
     const enqueue = (externalClubId: string) =>
-      app.request("/api/v1/internal/game-data/sync-jobs", {
+      app.request("/v1/internal/game-data/sync-jobs", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${INTERNAL_JOB_SECRET}`,
@@ -229,7 +229,7 @@ describe("billing HTTP contract", () => {
 describe("Player Plus", () => {
   it("rejects trial commands and only exposes personal payment status", async () => {
     const { app } = await setup();
-    const path = "/api/v1/players/me/plan";
+    const path = "/v1/players/me/plan";
     const send = (body: unknown) =>
       app.request(path, {
         method: "POST",
@@ -266,7 +266,7 @@ describe("Player Plus", () => {
   });
   it("requires the creator, current organizer role, effective plan and personal consent", async () => {
     const { app, modules, organizationId, planPath } = await setup();
-    const api = "/api/v1/players/me/plan";
+    const api = "/v1/players/me/plan";
     const set = (actor: string, enabled: boolean) =>
       app.request(api, {
         method: "PUT",
@@ -326,7 +326,7 @@ describe("Player Plus", () => {
   it("rejects administrator trial grants, denies unauthorized inspection and reports cancellation history", async () => {
     let now = new Date("2026-10-22T12:00:00Z");
     const { app } = await setup({ now: () => now });
-    const path = "/api/v1/billing/player-plus";
+    const path = "/v1/billing/player-plus";
     const inspect = (actor = SUPERUSER) =>
       app.request(path + "?actorId=" + OUTSIDER, { headers: serviceHeaders(actor) });
     const change = (state: { status: string; trialEndsAt?: string }) =>
@@ -368,13 +368,13 @@ describe("Player Plus", () => {
   it("keeps manual personal subscriptions separate from organization access", async () => {
     const { app } = await setup();
     const assign = (actor: string, status: string) =>
-      app.request("/api/v1/billing/player-plus", {
+      app.request("/v1/billing/player-plus", {
         headers: serviceHeaders(actor),
         method: "PUT",
         body: JSON.stringify({ actorId: OUTSIDER, state: { status }, reason: "beta" }),
       });
     const read = async () =>
-      (await app.request("/api/v1/players/me/plan", { headers: serviceHeaders(OUTSIDER) })).json();
+      (await app.request("/v1/players/me/plan", { headers: serviceHeaders(OUTSIDER) })).json();
     expect((await assign(ORGANIZER, "active")).status).toBe(403);
     expect((await assign(SUPERUSER, "active")).status).toBe(200);
     expect(await read()).toMatchObject({ active: true, personal: true, eligible: false });

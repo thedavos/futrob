@@ -31,6 +31,7 @@ import {
 import type { EncounterCandidateAssociationRepository } from "../../domain/ports/encounter-candidate-association.repository.ts";
 import type { EncounterReaderPort } from "../../domain/ports/encounter-reader.port.ts";
 import type { SelectionCommandDigestPort } from "../../domain/ports/selection-command-digest.port.ts";
+import { findCapturedSlotIssue } from "../captured-slot.ts";
 import { commandFingerprint } from "../command-fingerprint.ts";
 import type {
   OfficialMatchSelectionRepository,
@@ -48,7 +49,12 @@ import {
   protectOfficialSelectionCommandOutput,
   type OfficialSelectionCommandOutput,
 } from "../official-selection-output.ts";
-import { buildAction, normalizeReason, requireReason } from "../selection-command-support.ts";
+import {
+  buildAction,
+  normalizeReason,
+  requireReason,
+  writeIfEligibleFor,
+} from "../selection-command-support.ts";
 import { conflictOrReplay } from "../selection-replay.ts";
 import { prepareTeamResponse } from "../team-response-support.ts";
 
@@ -133,6 +139,13 @@ export class ProposeAlternativeOfficialSelectionUseCase {
         }),
       );
     }
+
+    const slotIssue = await findCapturedSlotIssue(
+      this.deps.providerMatches,
+      normalized.slots,
+      encounter,
+    );
+    if (slotIssue) return err(slotIssue);
 
     if (equivalentSlotSelections(normalized.slots, proposal.slots)) {
       return confirmProposal(this.deps, {
@@ -220,19 +233,15 @@ export class ProposeAlternativeOfficialSelectionUseCase {
     });
 
     const refs = selectionReferences(normalized.slots);
-    const persisted = await this.deps.associations.writeIfEligible(
-      encounter.organizationId,
-      encounter.encounterId,
-      refs,
-      () =>
-        this.deps.selections.commitTransition({
-          expectedVersion: selection.version,
-          selection: nextSelection,
-          newProposals: [alternative],
-          actions: [action],
-          dispute: { kind: "open", dispute },
-          references: { acquire: refs, release: "none" },
-        }),
+    const persisted = await writeIfEligibleFor(this.deps.associations, encounter, refs, () =>
+      this.deps.selections.commitTransition({
+        expectedVersion: selection.version,
+        selection: nextSelection,
+        newProposals: [alternative],
+        actions: [action],
+        dispute: { kind: "open", dispute },
+        references: { acquire: refs, release: "none" },
+      }),
     );
     if (persisted.status === "ineligible") {
       return err(

@@ -1,6 +1,6 @@
 import type {
-  EncounterReaderPort,
-  EncounterScheduleSnapshot,
+  EncounterIdentityReaderPort,
+  EncounterIdentity,
   OfficialMatchSelection,
   OfficialResult,
   OfficialSelectionCommandOutput,
@@ -29,7 +29,7 @@ export class SelectionActivityProjector {
   constructor(
     private readonly deps: {
       readonly writer: ActivityWriter;
-      readonly encounterReader: EncounterReaderPort;
+      readonly encounterReader: EncounterIdentityReaderPort;
       readonly readers: ActivitySubjectReaders;
     },
   ) {}
@@ -52,7 +52,7 @@ export class SelectionActivityProjector {
       });
     }
 
-    let encounter: EncounterScheduleSnapshot | null | undefined;
+    let encounter: EncounterIdentity | null | undefined;
     const readEncounter = async () => {
       if (encounter === undefined) {
         encounter = await this.deps.encounterReader.getById(selection.encounterId);
@@ -235,7 +235,7 @@ export class SelectionActivityProjector {
   }
 }
 
-function bothTeamsAndOrganization(encounter: EncounterScheduleSnapshot) {
+function bothTeamsAndOrganization(encounter: EncounterIdentity) {
   return [
     { audience: "team" as const, audienceId: encounter.homeTeamId, requiresAction: false },
     { audience: "team" as const, audienceId: encounter.awayTeamId, requiresAction: false },

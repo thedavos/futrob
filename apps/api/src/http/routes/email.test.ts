@@ -42,10 +42,10 @@ const LEAGUE_RULES = {
 
 const ORGANIZER = "actor-mail-organizer";
 const APPLICANT = "actor-mail-applicant";
-const DISPATCH = "/api/v1/internal/notifications/email-dispatch/run";
-const PREFERENCES = "/api/v1/notifications/email-preferences";
-const UNSUBSCRIBE = "/api/v1/public/email/unsubscribe";
-const RESEND_WEBHOOK = "/api/v1/notifications/webhooks/resend";
+const DISPATCH = "/v1/internal/notifications/email-dispatch/run";
+const PREFERENCES = "/v1/notifications/email-preferences";
+const UNSUBSCRIBE = "/v1/public/email/unsubscribe";
+const RESEND_WEBHOOK = "/v1/notifications/webhooks/resend";
 const WEBHOOK_SECRET = `whsec_${Buffer.from("futrob-resend-webhook-test-secret").toString("base64")}`;
 
 function signResendWebhook(input: {
@@ -181,7 +181,7 @@ async function competitionWithApplication(
       planKey: "pro",
     });
   }
-  const base = `/api/v1/organizations/${organizationId}/competitions/${competitionId}`;
+  const base = `/v1/organizations/${organizationId}/competitions/${competitionId}`;
   const configured = await app.request(base, {
     method: "PATCH",
     headers: serviceHeaders(ORGANIZER),
@@ -199,7 +199,7 @@ async function competitionWithApplication(
     headers: serviceHeaders(ORGANIZER),
   });
   expect(opened.status).toBe(200);
-  const applied = await app.request(`/api/v1/competitions/explore/${competitionId}/application`, {
+  const applied = await app.request(`/v1/competitions/explore/${competitionId}/application`, {
     method: "POST",
     headers: serviceHeaders(APPLICANT),
     body: JSON.stringify({ teamName: "Cuervos", creationKey: "apply-cuervos-key-0001" }),

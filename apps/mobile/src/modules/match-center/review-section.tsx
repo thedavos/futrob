@@ -33,6 +33,7 @@ import {
   type Ready,
   type Shared,
 } from "./selection-record";
+import type { ManualSeed } from "./manual-result";
 import { canRecordResult, ResultControls } from "./result-controls";
 import { useCommandAttempt, type ReviewIntent, type ReviewPanelState } from "./use-match-center";
 
@@ -70,9 +71,12 @@ export function useOrganizationReview(state: ReviewPanelState) {
 export function ReviewSection({
   review,
   covered,
+  seed,
   ...shared
 }: Shared & {
   readonly covered: boolean;
+  /** Scores the operator just typed in, to make official. */
+  readonly seed?: ManualSeed | null;
   readonly review: NonNullable<ReturnType<typeof useOrganizationReview>>;
 }) {
   const { copy } = shared;
@@ -94,7 +98,14 @@ export function ReviewSection({
     <View style={covered ? { display: "none" } : { gap: theme.spacing[3] }}>
       {heading}
       {read.kind === "ready" ? (
-        <ReviewReady covered={covered} {...shared} read={read} draft={draft} dispatch={dispatch} />
+        <ReviewReady
+          covered={covered}
+          {...shared}
+          read={read}
+          draft={draft}
+          dispatch={dispatch}
+          seed={seed}
+        />
       ) : null}
     </View>
   );
@@ -105,9 +116,11 @@ function ReviewReady({
   read,
   draft,
   dispatch,
+  seed,
   ...shared
 }: Shared & {
   readonly covered: boolean;
+  readonly seed?: ManualSeed | null;
   readonly read: Ready<ReviewIntent>;
   readonly draft: OperatorDraft;
   readonly dispatch: Dispatch<OperatorDraftEvent>;
@@ -133,6 +146,13 @@ function ReviewReady({
       send(draft.submission, checked.intent, readVersion, read.submit);
     return null;
   }
+
+  // Once official, the typed-in scores must not reopen the dialog if the result is voided later.
+  const submitSeeded: typeof read.submit = async (attempt) => {
+    const outcome = await read.submit(attempt);
+    if (outcome.ok) seed?.clear();
+    return outcome;
+  };
 
   const summary = covered ? null : (
     <>
@@ -177,9 +197,21 @@ function ReviewReady({
         <ResultControls
           covered={covered}
           {...shared}
-          read={read}
+          read={seed ? { ...read, submit: submitSeeded } : read}
           voidId={voidId}
-          key={voidId ?? "record"}
+          linked={
+            seed
+              ? {
+                  prefill: { kind: "manual_result", winningTeamId: null, origin: null },
+                  slots: seed.slots,
+                  trigger: copy.review.record_administrative_result.trigger,
+                  caption: seed.caption,
+                  openOnEntry: true,
+                  onClose: seed.clear,
+                }
+              : undefined
+          }
+          key={voidId ?? seed?.key ?? "record"}
         />
       ) : null}
       {!covered && draft.open ? (

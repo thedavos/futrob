@@ -42,7 +42,7 @@ export async function publishLeagueWithFixture() {
     ["Gamma Contract", "contract-gamma"],
   ] as const) {
     const added = await app.request(
-      `/api/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       {
         method: "POST",
         headers: serviceHeaders(LEAGUE_ORGANIZER),
@@ -54,14 +54,14 @@ export async function publishLeagueWithFixture() {
     }
   }
   const published = await app.request(
-    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
+    `/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
     { method: "POST", headers: serviceHeaders(LEAGUE_ORGANIZER) },
   );
   if (published.status >= 300) {
     throw new Error(`Failed to publish competition: ${published.status}`);
   }
   const generated = await app.request(
-    `/api/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`,
+    `/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`,
     {
       method: "POST",
       headers: serviceHeaders(LEAGUE_ORGANIZER),

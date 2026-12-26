@@ -100,6 +100,8 @@ export type CompetitionCopy = {
     readonly withdrawn: string;
   };
   readonly rankings: ReadStateCopy & {
+    readonly unavailableTitle: (kind: string) => string;
+    readonly unavailableDescription: string;
     readonly title: string;
     readonly kinds: string;
     readonly kind: Record<RankingKindDto, string>;
@@ -142,6 +144,9 @@ export type CompetitionCopy = {
     readonly formatTitle: string;
     readonly formatLabel: string;
     readonly format: Record<CompetitionFormatDto, string>;
+    readonly playerStats: string;
+    readonly playerStatsOn: string;
+    readonly playerStatsOff: string;
     readonly teams: string;
     readonly teamsRange: (min: number, max: number | null) => string;
     readonly scoring: string;

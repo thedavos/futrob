@@ -33,6 +33,8 @@ export function competitionDraft(hours: number, organizerRequired: boolean): Com
       status: "published",
       modality: "fc-clubs",
       exploreListing: "listed",
+      resultSource: "ea-clubs",
+      manualPlayerStatsEnabled: false,
       gameEdition: "FC26",
       platform: "pc",
       region: "south-america",

@@ -11,6 +11,7 @@ import type {
 } from "./official-selection.errors.ts";
 import type {
   CandidateNotAssociated,
+  CapturedSlotMismatch,
   OfficialSelectionForbidden,
 } from "./select-official-matches.errors.ts";
 
@@ -48,6 +49,7 @@ export type ConfirmOfficialSelectionError =
   | OfficialResultForbidden
   | OfficialSelectionForbidden
   | ProviderMatchSnapshotMissing
+  | CapturedSlotMismatch
   | CandidateNotAssociated
   | SelectionVersionConflict
   | SelectionProposalStale

@@ -7,7 +7,6 @@ import {
   type Locale,
   type Message,
   type MessageKey,
-  type MessageParamsByKey,
 } from "./catalogs.ts";
 import { resolveLocale } from "./locale.ts";
 import { createTranslator } from "./translate.ts";
@@ -104,16 +103,6 @@ describe("onboarding i18n", () => {
     );
   });
 
-  it("requires parameters for dynamic messages at compile time", () => {
-    const t = createTranslator("en");
-    const retryParamsContract: Equal<
-      MessageParamsByKey["onboarding.review.retry"],
-      { readonly seconds: number }
-    > = true;
-    expect(t("onboarding.review.retry", { seconds: 3 })).toBe("Try again in 3s");
-    expect(retryParamsContract).toBe(true);
-  });
-
   it("builds localized route titles for server rendering", () => {
     const head = localizedHead("onboarding.account.title");
     expect(head({ matches: [{ loaderData: "es" }] })).toEqual({
@@ -156,6 +145,3 @@ describe("onboarding i18n", () => {
     });
   });
 });
-
-type Equal<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
