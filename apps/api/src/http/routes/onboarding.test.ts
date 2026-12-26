@@ -802,3 +802,47 @@ it("GET /v1/me/bootstrap aggregates shell bootstrap data and optional initialSco
   // Unauthenticated caller receives 401.
   expect((await app.request("/v1/me/bootstrap")).status).toBe(401);
 });
+
+it("GET /v1/me/bootstrap returns a missing crest as stored, without asking EA", async () => {
+  let eaCalls = 0;
+  const app = buildApp(
+    createFetch(() => {
+      eaCalls += 1;
+      return Response.json(clubInfoFixture);
+    }),
+  );
+  const headers = serviceHeaders("actor-bootstrap-crestless");
+  const associated = await app.request("/v1/players/me/external-club", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      providerKey: "ea-clubs",
+      externalClubId: "10754",
+      name: "Fera Enjaulada",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      imageUrl: null,
+    }),
+  });
+  expect(associated.status).toBe(201);
+  const bootstrapCrest = async () => {
+    const response = await app.request("/v1/me/bootstrap", { headers });
+    expect(response.status).toBe(200);
+    const { player } = await parseResponse(getMeBootstrapResponseSchema, response);
+    expect(player.externalClubs).toHaveLength(1);
+    return player.externalClubs[0]?.imageUrl;
+  };
+
+  eaCalls = 0;
+  expect(await bootstrapCrest()).toBeNull();
+  expect(eaCalls).toBe(0);
+
+  // The profile read is what fills the crest in; bootstrap then returns the stored one.
+  const profile = await app.request("/v1/players/me", { headers });
+  const crest = (await parseResponse(getMyPlayerProfileResponseSchema, profile)).externalClubs[0]
+    ?.imageUrl;
+  expect(crest).toContain("/crests/");
+  expect(eaCalls).toBe(1);
+  expect(await bootstrapCrest()).toBe(crest);
+  expect(eaCalls).toBe(1);
+});
