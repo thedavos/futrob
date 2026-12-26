@@ -1,15 +1,22 @@
-import { AppState, Share, type AppStateStatus } from "react-native";
+import { AppState, Platform, Share, type AppStateStatus } from "react-native";
+import Svg from "react-native-svg";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as SecureStore from "expo-secure-store";
+import * as Sharing from "expo-sharing";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { clearSession, getSessionGeneration, saveSession } from "@/modules/identity/session-store";
 import { rememberPersonalClub } from "@/modules/navigation/personal-club";
 import { gameProfile, lastMatch, profile } from "@/modules/player-home/player-home.fixtures";
-import { createMobileQueryClient } from "@/modules/query/create-query-client";
+import {
+  createMobileQueryClient,
+  DEFAULT_QUERY_STALE_TIME_MS,
+} from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { theme } from "@/theme/theme";
+import { writtenFiles } from "../../../test/expo-file-system";
 import { currentLocation } from "../../../test/expo-router";
 import { apiError, installFakeApi } from "../../../test/fake-api";
 import { cleanupApp, renderApp } from "../../../test/render-app";
@@ -110,6 +117,17 @@ function foreground() {
   };
 }
 
+/** Exports what the preview draws at that moment, so a test can tell one design from another. */
+function drawPreviewAsImage() {
+  vi.spyOn(Svg.prototype, "toDataURL").mockImplementation((callback) => {
+    callback(btoa(unescape(encodeURIComponent(cardPreview().innerHTML))));
+  });
+}
+
+const cardPreview = () => screen.getByRole("img", { name: /davos282/ });
+
+const platform = Platform.OS;
+
 beforeEach(async () => {
   await saveSession({
     token: "session-token",
@@ -119,6 +137,9 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanupApp();
+  Platform.OS = platform;
+  writtenFiles.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   await clearSession();
   await SecureStore.deleteItemAsync("futrob.mobile.language");
@@ -220,6 +241,38 @@ describe("Player Plus access", () => {
     await user.click(retry);
     expect(await screen.findByText("Resumen del periodo")).toBeInTheDocument();
   });
+
+  it.each([
+    ["Informe", INSIGHTS, () => screen.findByText("Resumen del periodo")],
+    ["Tarjeta", CARD, () => screen.findByRole("img", { name: /davos282/ })],
+    [
+      "Compañeros",
+      TEAMMATE,
+      async () => {
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole("button", { name: /^Lucho10/ }));
+        return screen.findByText("Tú y Lucho10");
+      },
+    ],
+  ])("reads %s again on return to the app once it is stale", async (tab, path, opened) => {
+    const refocus = foreground();
+    const api = insightsApi(PERSONAL);
+    renderApp("/player/statistics", { queryClient: createMobileQueryClient() });
+    await openTab(tab);
+    await opened();
+    const reads = () => api.requests.filter((request) => request.path === path).length;
+    const plans = () => api.requests.filter(({ path: p }) => p === "/players/me/plan").length;
+    expect(reads()).toBe(1);
+
+    const plansBefore = plans();
+    refocus();
+    await waitFor(() => expect(plans()).toBeGreaterThan(plansBefore));
+    expect(reads()).toBe(1);
+
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + DEFAULT_QUERY_STALE_TIME_MS });
+    refocus();
+    await waitFor(() => expect(reads()).toBe(2));
+  });
 });
 
 describe("Form comparison", () => {
@@ -279,9 +332,42 @@ describe("Form comparison", () => {
     renderApp("/player/statistics");
     const user = await openTab("7 días");
 
-    expect(await screen.findByText("No jugaste en este periodo")).toBeInTheDocument();
+    // A free profile does not say whether EA's window covers the period.
+    expect(
+      await screen.findByText("No encontramos apariciones en los datos de EA para este periodo"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ver todos los recientes" }));
     expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
+  });
+
+  it.each([
+    [false, "No encontramos apariciones en los datos de EA para este periodo"],
+    [true, "No jugaste en este periodo"],
+  ])("only claims an absence when the window covers it (%s)", async (periodCovered, title) => {
+    const api = insightsApi(PERSONAL);
+    const empty = { ...gameProfile, summary: { ...gameProfile.summary, matchesPlayed: 0 } };
+    api.routes["/players/me/game-profile"] = (url) =>
+      Response.json({
+        status: "ready",
+        profile: empty,
+        ...(url.searchParams.has("includeInsights")
+          ? {
+              insights: {
+                status: "insufficient",
+                count: 0,
+                required: 10,
+                missing: 10,
+                periodCovered,
+              },
+            }
+          : {}),
+      });
+    renderApp("/player/statistics");
+    await openTab("7 días");
+
+    expect(await screen.findByText("Tienes 0 de 10. Faltan 10.")).toBeInTheDocument();
+    expect(screen.getByText(title)).toBeInTheDocument();
+    if (!periodCovered) expect(screen.queryByText("No jugaste en este periodo")).toBeNull();
   });
 });
 
@@ -441,29 +527,53 @@ describe("Streaks and consistency", () => {
 });
 
 describe("Player card", () => {
-  it("previews the card, changes its design and shares only its public data", async () => {
+  it("shares the PNG of the design on screen from Android", async () => {
+    Platform.OS = "android";
     insightsApi(PERSONAL);
-    const share = vi.spyOn(Share, "share").mockResolvedValue({ action: "sharedAction" });
+    drawPreviewAsImage();
+    const share = vi.spyOn(Sharing, "shareAsync");
     renderApp("/player/statistics");
     const user = await openTab("Tarjeta");
 
-    const preview = await screen.findByRole("img", { name: /davos282/ });
-    expect(preview).toHaveAccessibleName(/Valoración Futrob: 74\/99/);
+    await screen.findByRole("img", { name: /davos282/ });
+    expect(cardPreview()).toHaveAccessibleName(/Valoración Futrob: 74\/99/);
     expect(screen.getByText(/No es una valoración de EA/)).toBeInTheDocument();
     expect(share).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("tab", { name: "Lima" }));
-    expect(screen.getByRole("tab", { name: "Lima" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
 
-    expect(share).toHaveBeenCalledTimes(1);
-    const message = JSON.stringify(share.mock.calls[0]);
-    expect(message).toContain("8 partidos");
-    expect(message).not.toMatch(/davos@example\.com|actor-1|profile-1|account-1|club-cuervos/);
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
+    const [uri, options] = share.mock.calls[0]!;
+    expect(uri).toMatch(/^file:.*\.png$/);
+    expect(options).toEqual({ mimeType: "image/png" });
+    const drawn = decodeURIComponent(escape(atob(writtenFiles.get(uri)!.content)));
+    // The background is the first shape of the card.
+    expect(/<rect[^>]*fill="([^"]+)"/.exec(drawn)?.[1]).toBe(theme.colors.primary);
+    expect(drawn).toContain("8 partidos");
+    expect(drawn).not.toMatch(/davos@example\.com|actor-1|profile-1|account-1|club-cuervos/);
+    expect(screen.queryByRole("button", { name: "Guardar PNG" })).toBeNull();
+  });
+
+  it("offers to save the PNG when Android cannot share files", async () => {
+    Platform.OS = "android";
+    insightsApi(PERSONAL);
+    drawPreviewAsImage();
+    vi.spyOn(Sharing, "isAvailableAsync").mockResolvedValue(false);
+    renderApp("/player/statistics");
+    const user = await openTab("Tarjeta");
+    await user.click(await screen.findByRole("button", { name: "Compartir tarjeta" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("no permite compartir archivos");
+    await user.click(screen.getByRole("button", { name: "Guardar PNG" }));
+    expect(await screen.findByText("Tarjeta guardada en la carpeta elegida.")).toBeInTheDocument();
+    expect([...writtenFiles.keys()]).toEqual(["content://chosen/futrob-player-card.png"]);
   });
 
   it("reports a failed share and lets the player try again", async () => {
+    Platform.OS = "ios";
     insightsApi(PERSONAL);
+    drawPreviewAsImage();
     vi.spyOn(Share, "share").mockRejectedValue(new Error("unavailable"));
     renderApp("/player/statistics");
     const user = await openTab("Tarjeta");

@@ -119,7 +119,12 @@ export function StatisticsScreen() {
           <GameProfile profile={stats} copy={copy} />
         ) : insights?.status === "partial" ? null : showAll ? (
           <EmptyState
-            title={insightsCopy.period.emptyTitle}
+            // Only a covered window proves an absence; free profiles do not say if it was.
+            title={
+              insights && "periodCovered" in insights && insights.periodCovered === true
+                ? insightsCopy.period.emptyTitle
+                : insightsCopy.period.uncoveredTitle
+            }
             description={insightsCopy.period.emptyDescription}
             action={
               <Button variant="secondary" label={insightsCopy.period.showAll} onPress={showAll} />

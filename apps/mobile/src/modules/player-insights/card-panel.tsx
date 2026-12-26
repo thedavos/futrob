@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
 import type Svg from "react-native-svg";
 import type { PlayerCardDto } from "@futrob/api-contracts";
 import { theme } from "@/theme/theme";
@@ -11,7 +11,7 @@ import { PLAYER_CARD_RATIO, PlayerCardSvg } from "./player-card-svg";
 import { PLAYER_CARD_THEME_IDS, type PlayerCardThemeId } from "./player-card-themes";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 import { useMyPlayerCard, type PlayerPlusScope } from "./player-plus-data";
-import { sharePlayerCard, sharesCardImage } from "./share-player-card";
+import { savePlayerCard, sharePlayerCard } from "./share-player-card";
 
 const MAX_PREVIEW_WIDTH = 360;
 const ATTRIBUTES = ["attack", "pass", "defense", "impact", "discipline"] as const;
@@ -42,7 +42,7 @@ export function CardPanel({
   );
 }
 
-/** Everything the image shows, in words: the preview's label and the text-only share. */
+/** Everything the image shows, in words, for screen readers. */
 export function playerCardText(
   card: PlayerCardDto,
   copy: PlayerInsightsCopy,
@@ -67,12 +67,17 @@ export function playerCardText(
   ].join("\n");
 }
 
+type ExportNotice = "shareFailed" | "shareUnavailable" | "saved" | "saveFailed";
+
 function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsightsCopy }) {
   const format = insightsFormat(copy);
   const window = useWindowDimensions();
   const image = useRef<Svg>(null);
   const [themeId, setThemeId] = useState<PlayerCardThemeId>("graphite");
-  const [sharing, setSharing] = useState<"idle" | "busy" | "failed">("idle");
+  const [task, setTask] = useState<"share" | "save" | null>(null);
+  const [notice, setNotice] = useState<ExportNotice | null>(null);
+  // Offered once sharing did not work, and kept so the player can save other designs.
+  const [canSave, setCanSave] = useState(false);
   // Screen padding on both sides; the card itself has none.
   const width = Math.round(Math.min(MAX_PREVIEW_WIDTH, window.width - theme.spacing[6] * 2));
   const text = playerCardText(card, copy, format);
@@ -85,18 +90,35 @@ function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsigh
     [copy.card.assists, card.assists.sampleCount],
   ] as const;
 
+  const drawing = () => ({
+    image: image.current,
+    size: { width, height: Math.round(width * PLAYER_CARD_RATIO) },
+  });
+
   async function share() {
-    setSharing("busy");
+    setTask("share");
+    setNotice(null);
     try {
-      await sharePlayerCard({
-        image: image.current,
-        size: { width, height: Math.round(width * PLAYER_CARD_RATIO) },
-        text,
-      });
-      setSharing("idle");
+      if ((await sharePlayerCard(drawing())) === "unavailable") {
+        setNotice("shareUnavailable");
+        setCanSave(true);
+      }
     } catch {
-      setSharing("failed");
+      setNotice("shareFailed");
+      setCanSave(Platform.OS !== "ios");
     }
+    setTask(null);
+  }
+
+  async function save() {
+    setTask("save");
+    setNotice(null);
+    try {
+      if ((await savePlayerCard(drawing())) === "saved") setNotice("saved");
+    } catch {
+      setNotice("saveFailed");
+    }
+    setTask(null);
   }
 
   return (
@@ -111,7 +133,10 @@ function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsigh
         variant="pills"
         label={copy.card.themeLabel}
         value={themeId}
-        onChange={setThemeId}
+        onChange={(id) => {
+          setThemeId(id);
+          setNotice(null);
+        }}
         items={PLAYER_CARD_THEME_IDS.map((id) => ({ id, label: copy.card.themes[id] }))}
       />
       <View
@@ -128,17 +153,29 @@ function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsigh
       >
         <PlayerCardSvg ref={image} card={card} themeId={themeId} copy={copy} width={width} />
       </View>
-      {sharing === "failed" ? (
-        <Text accessibilityRole="alert" color="danger">
-          {copy.card.shareFailed}
+      {notice ? (
+        <Text
+          accessibilityRole="alert"
+          color={notice === "shareFailed" || notice === "saveFailed" ? "danger" : "foreground"}
+        >
+          {copy.card[notice]}
         </Text>
       ) : null}
-      <Button label={copy.card.share} loading={sharing === "busy"} onPress={() => void share()} />
-      {sharesCardImage() ? null : (
-        <Text role="caption" color="muted-foreground">
-          {copy.card.textOnly}
-        </Text>
-      )}
+      <Button
+        label={copy.card.share}
+        loading={task === "share"}
+        disabled={task === "save"}
+        onPress={() => void share()}
+      />
+      {canSave ? (
+        <Button
+          variant="secondary"
+          label={copy.card.save}
+          loading={task === "save"}
+          disabled={task === "share"}
+          onPress={() => void save()}
+        />
+      ) : null}
       <Card>
         {card.futrobRating.status === "unavailable" ? (
           <Text>{copy.card.ratingUnavailable}</Text>
