@@ -60,6 +60,9 @@ export const queryKeys = {
       [...queryKeys.encounters.competition(organizationId, competitionId), actorId] as const,
     candidates: (encounterId: string) =>
       [...queryKeys.encounters.all, "candidates", encounterId] as const,
+    /** Results typed in by hand; under `encounters` so a selection command refreshes them. */
+    manualCandidates: (organizationId: string, encounterId: string) =>
+      [...queryKeys.encounters.all, "manual-candidates", organizationId, encounterId] as const,
     providerSync: (encounterId: string) =>
       [...queryKeys.encounters.all, "provider-sync", encounterId] as const,
     /** Operator dispute queue; under `encounters` so selection commands refresh it. */

@@ -150,6 +150,7 @@ export function CompetitionOverviewView({
   const teamsPanel = (
     <TeamsSection
       compact={!beforePlay}
+      manualResults={competition.status === "ready" && competition.data.resultSource === "manual"}
       competitionId={competitionId}
       organizationId={organizationId}
       teams={teams}

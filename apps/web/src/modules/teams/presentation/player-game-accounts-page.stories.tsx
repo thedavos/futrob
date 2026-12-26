@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { PlayerStoryState } from "./player-story-client.ts";
@@ -12,6 +14,7 @@ import { PlayerStoryShell, PlayerStoryStub, type PlayerStoryRoute } from "./play
 
 const SCENARIO_IDS = [
   "empty",
+  "manualOnly",
   "ready",
   "single",
   "clubsOnly",
@@ -36,6 +39,7 @@ function scenarioState(id: ScenarioId): PlayerStoryState {
   };
   switch (id) {
     case "empty":
+    case "manualOnly":
       return { ...rest, profile: playerProfileFixture(), addGameAccount: "success" };
     case "ready":
       return { ...rest, profile: readyPlayerProfileFixture(), addGameAccount: "success" };
@@ -94,7 +98,17 @@ const GAME_DATA_ROUTES: readonly PlayerStoryRoute[] = [
 ];
 
 function GameDataStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
-  const state = useMemo(() => scenarioState(scenario), [scenario]);
+  const state = useMemo(() => {
+    configureCompetitionsStory({
+      competitions: {
+        competitions:
+          scenario === "manualOnly"
+            ? [accessibleCompetitionFixture({ resultSource: "manual" })]
+            : [],
+      },
+    });
+    return scenarioState(scenario);
+  }, [scenario]);
   return (
     <PlayerStoryShell initialPath="/player/game-accounts" routes={GAME_DATA_ROUTES} state={state} />
   );
@@ -150,6 +164,18 @@ export const Empty: Story = {
     await expect(canvas.queryByRole("heading", { name: "Mis partidos" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Mis estadísticas" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Añadir cuenta" })).toBeNull();
+  },
+};
+
+export const ManualOnly: Story = {
+  name: "Manual competitions only",
+  args: { scenario: "manualOnly" },
+  parameters: { a11y: { test: "error" } },
+  render: (args) => <GameDataStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("No necesitas una cuenta de EA")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Conectar EA de todos modos" })).toBeVisible();
   },
 };
 

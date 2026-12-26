@@ -4,11 +4,15 @@ import type { ReactNode } from "react";
 import { QueryClient } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type { GetMyPlayerProfileResponse } from "@futrob/api-contracts";
+import type {
+  GetMyPlayerProfileResponse,
+  ListAccessibleCompetitionsResponse,
+} from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
 import { PlayerGameAccountsPage } from "./player-game-accounts-page.tsx";
 
 import { playerExternalClubFixture, playerProfileFixture } from "./player-story-fixtures.ts";
@@ -22,6 +26,14 @@ vi.mock("./teams-browser-client.ts", () => ({
   teamsBrowserClient: {
     getMyProfile: () => getMyProfile(),
   },
+}));
+
+const listMyAccessibleCompetitions = vi.fn<() => Promise<ListAccessibleCompetitionsResponse>>(
+  async () => ({ competitions: [] }),
+);
+vi.mock("@/modules/competitions/presentation/competitions-browser-client.ts", async (original) => ({
+  ...(await original<object>()),
+  listMyAccessibleCompetitions: () => listMyAccessibleCompetitions(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -98,6 +110,22 @@ describe("PlayerGameAccountsPage", () => {
       return el!;
     });
     expect(updatedImg.getAttribute("src")).toBe("https://example.com/updated-crest.png");
+  });
+
+  it("asks for EA data only when an active competition reads it from EA", async () => {
+    getMyProfile.mockResolvedValue(playerProfileFixture({ gameAccounts: [], externalClubs: [] }));
+    listMyAccessibleCompetitions.mockResolvedValueOnce({
+      competitions: [accessibleCompetitionFixture({ resultSource: "manual" })],
+    });
+    renderPage();
+
+    expect(await screen.findByText("No necesitas una cuenta de EA")).toBeVisible();
+    expect(screen.queryByText("Registra tu identificador de EA")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Añadir club" })).toBeNull();
+
+    // Personal EA matches remain available to whoever wants them.
+    fireEvent.click(screen.getByRole("button", { name: "Conectar EA de todos modos" }));
+    expect(await screen.findByText("Registra tu identificador de EA")).toBeVisible();
   });
 
   it("localizes copy and dates in English without Spanish leakage", async () => {

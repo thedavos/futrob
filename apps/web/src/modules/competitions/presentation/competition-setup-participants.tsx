@@ -100,7 +100,8 @@ export function ParticipantsStep({
 }: {
   teams: readonly TeamDto[];
   participants: readonly CompetitionEntryDto[];
-  clubs: Readonly<Record<string, string>>;
+  /** Null when the competition types its results in, so an EA club has no use. */
+  clubs: Readonly<Record<string, string>> | null;
   clubsPending: boolean;
   capacity: { readonly min: number; readonly max: number | null };
   platformLabel: string;
@@ -172,7 +173,7 @@ export function ParticipantsStep({
             <div {...applyStyles(styles.list)}>
               <div {...applyStyles(typography.caption, styles.header)}>
                 <span>{t("competitions.setup.participants.column.team")}</span>
-                <span>{t("competitions.setup.participants.column.club")}</span>
+                <span>{clubs ? t("competitions.setup.participants.column.club") : null}</span>
                 <span>{t("competitions.setup.participants.statusLabel")}</span>
                 <span />
               </div>
@@ -183,7 +184,7 @@ export function ParticipantsStep({
               ) : (
                 visible.map((entry) => (
                   <ParticipantRow
-                    club={clubs[entry.teamId]}
+                    club={clubs ? clubs[entry.teamId] : null}
                     clubsPending={clubsPending}
                     disabled={disabled}
                     entry={entry}
@@ -246,16 +247,20 @@ export function ParticipantsStep({
                   })}
             </p>
           </div>
-          <Separator />
-          <div {...applyStyles(styles.aside)}>
-            <StepHeading
-              copy={platformLabel}
-              title={t("competitions.setup.participants.eaTitle")}
-            />
-            <p {...applyStyles(typography.caption, styles.factLabel)}>
-              {t("competitions.setup.participants.eaNote")}
-            </p>
-          </div>
+          {clubs ? (
+            <>
+              <Separator />
+              <div {...applyStyles(styles.aside)}>
+                <StepHeading
+                  copy={platformLabel}
+                  title={t("competitions.setup.participants.eaTitle")}
+                />
+                <p {...applyStyles(typography.caption, styles.factLabel)}>
+                  {t("competitions.setup.participants.eaNote")}
+                </p>
+              </div>
+            </>
+          ) : null}
         </div>
       </aside>
     </div>

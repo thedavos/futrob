@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { EncounterCandidateDto, OfficialSelectionProposalDto } from "@futrob/api-contracts";
-import { candidateOrientation, type SlotPreview } from "@futrob/sdk";
+import { candidateKey, candidateOrientation, type SlotPreview } from "@futrob/sdk";
 import { CaretDownIcon, CaretUpIcon, WarningIcon } from "@phosphor-icons/react";
 import { applyStyles, Badge, Caption, Heading, Score, Text, typography } from "@futrob/ui";
 import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
@@ -8,6 +8,8 @@ import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import { kickoffOffset } from "./encounter-candidate-row.tsx";
 import { EncounterScorePill } from "./encounter-score.tsx";
 import { review } from "./encounter-review.styles.ts";
+import { useManualResultsContext } from "./manual-results-context.tsx";
+import { ManualResultDetail } from "./manual-result-detail.tsx";
 import {
   proposalLabel,
   standingOf,
@@ -132,6 +134,7 @@ function ReviewSlot({
   t,
 }: Pick<Props, "encounter" | "t"> & { readonly slot: SlotPreview; readonly line: SlotLine }) {
   const [open, setOpen] = useState(false);
+  const manual = useManualResultsContext() !== null;
   const candidate = slot.kind !== "unassigned" ? slot.candidate : null;
   const Caret = open ? CaretUpIcon : CaretDownIcon;
   if (slot.kind !== "scored")
@@ -179,10 +182,14 @@ function ReviewSlot({
           </span>
           {candidate && (
             <Caption as="span">
-              {played} · EA{" "}
-              {candidate.reference.externalId.length > 6
-                ? "…" + candidate.reference.externalId.slice(-4)
-                : candidate.reference.externalId}
+              {played}
+              {manual
+                ? null
+                : ` · EA ${
+                    candidate.reference.externalId.length > 6
+                      ? "…" + candidate.reference.externalId.slice(-4)
+                      : candidate.reference.externalId
+                  }`}
             </Caption>
           )}
         </span>
@@ -201,7 +208,12 @@ function ReviewSlot({
       {open && (
         <div {...applyStyles(review.details)}>
           {line.match && <Text as="p">{line.match}</Text>}
-          {candidate ? (
+          {manual && candidate ? (
+            <ManualResultDetail
+              candidateKey={candidateKey(candidate)}
+              timeZone={encounter.competition.timeZone}
+            />
+          ) : candidate ? (
             <>
               <Caption as="p">
                 {candidateOrientation(encounter, candidate) === "reversed" &&

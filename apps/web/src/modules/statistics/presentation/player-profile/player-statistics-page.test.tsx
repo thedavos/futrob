@@ -19,6 +19,7 @@ import {
   createTestQueryClient,
   QueryTestProvider,
 } from "@/shared/presentation/query/query-test-utils.tsx";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
 import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 import {
   PLAYER_STATISTICS_RANGE,
@@ -883,6 +884,40 @@ describe("PlayerStatisticsPage", () => {
     expect(emptyValue?.textContent).toBe("Sin datos");
     expect(emptyValue?.getAttribute("data-tone")).toBe("muted");
   });
+
+  it.each([
+    ["an EA club without matches", { status: "ready", profile: gameProfileEmptySampleFixture() }],
+    ["no EA club", { status: "needs_club" }],
+    ["no EA account", { status: "needs_game_account" }],
+  ] satisfies [string, GetMyGameProfileResponse][])(
+    "links the official figures of finished manual competitions with %s",
+    async (_, response) => {
+      getMyGameProfile.mockResolvedValue(response);
+      const client = createTestQueryClient();
+      const manual = { resultSource: "manual", manualPlayerStatsEnabled: true } as const;
+      client.setQueryData(queryKeys.competitions.mine(), {
+        competitions: [
+          accessibleCompetitionFixture({
+            ...manual,
+            id: "ended",
+            name: "Copa Barrio",
+            status: "finished",
+          }),
+          accessibleCompetitionFixture({ ...manual, id: "draft", status: "draft" }),
+          accessibleCompetitionFixture({ id: "ea", name: "Liga EA" }),
+        ],
+      });
+      renderPage({ client });
+
+      const section = await screen.findByRole("region", {
+        name: "Estadísticas oficiales de tus competiciones",
+      });
+      const links = within(section).getAllByRole("link");
+      expect(links).toHaveLength(1);
+      expect(links[0]!.textContent).toContain("Copa Barrio");
+      expect(links[0]!.getAttribute("href")).toBe("/player/competitions/$competitionId/stats");
+    },
+  );
 
   it("explains the EA window when the range has no appearances", async () => {
     getMyGameProfile.mockResolvedValue({

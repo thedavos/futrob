@@ -1,6 +1,5 @@
 import { dataRows } from "@/shared/presentation/data-view/data-rows.styles.ts";
 import { Fragment, useId, useState } from "react";
-import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
 import {
   CaretDownIcon,
   CaretRightIcon,
@@ -38,12 +37,14 @@ import {
   type TeamStatsSort,
   type TeamStatsSortColumn,
   type TeamStatsView,
+  type TeamStatsRow,
 } from "./competition-team-stats-model.ts";
 import type { TeamNamesState } from "./competition-team-stats-state.ts";
 
 import {
   MetricCell,
   COLUMN_LABEL,
+  teamRecord,
   type TeamStatsFormats,
 } from "./competition-team-stats-metric.tsx";
 const ICONS = {
@@ -71,7 +72,7 @@ export function CompetitionTeamStatsTable({
   readonly onSortChange: (sort: TeamStatsSort) => void;
   readonly sort: TeamStatsSort;
   readonly t: Translator;
-  readonly teams: readonly TeamCompetitionStatsDto[];
+  readonly teams: readonly TeamStatsRow[];
   readonly view: TeamStatsView;
 }) {
   const nameOf = (teamId: string) =>
@@ -186,11 +187,7 @@ export function CompetitionTeamStatsTable({
                       <span {...applyStyles(styles.name)}>
                         <TeamName names={names} t={t} teamId={team.teamId} />
                         <Caption as="span" className={styles.narrow}>
-                          {t("competition.teamStats.record", {
-                            matches: team.matchesPlayed,
-                            minutes: formats.count.format(team.minutes),
-                          })}
-                          {team.partial.minutes ? "*" : null}
+                          {teamRecord(team, formats, t)}
                         </Caption>
                       </span>
                     </button>

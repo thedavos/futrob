@@ -1,3 +1,4 @@
+import type { ActorContactReader } from "@futrob/identity";
 import {
   CaptureManualMatchesUseCase,
   EnqueueDueProviderSyncsUseCase,
@@ -80,6 +81,8 @@ export interface GameDataModuleDependencies {
     TeamsModule,
     "externalClubConnections" | "externalClubCrests" | "externalClubTeams" | "repositories"
   >;
+  /** Names roster players who declared no game account. */
+  readonly contacts: ActorContactReader;
   readonly results: Pick<ResultsModule, "associateEncounterCandidates">;
   /** Tells both Teams when a sync first finds EA matches for their Encounter. */
   readonly candidates: CandidateNotices;
@@ -136,6 +139,8 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     rosters: new TeamsManualCaptureRosterReader(
       deps.teams.repositories.rosters,
       deps.teams.repositories.accounts,
+      deps.teams.repositories.profiles,
+      deps.contacts,
     ),
     authority: new ResultsManualCaptureAuthority(deps.authorization, deps.teamRepresentation),
     captures: deps.manualCaptures,

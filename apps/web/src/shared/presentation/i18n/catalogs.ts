@@ -370,6 +370,11 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly end: string;
     readonly total: string;
   };
+  readonly "statistics.dataSource.unavailable": { readonly metrics: string };
+  readonly "competition.rankings.eligibility.appearances": {
+    readonly matches: number;
+    readonly percent: string;
+  };
   readonly "competition.rankings.eligibility": {
     readonly matches: number;
     readonly percent: string;
@@ -439,6 +444,27 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   "reschedule.counter.actingAs": { team: string };
   "reschedule.counter.body": { team: string };
   "reschedule.counter.success": { team: string };
+  readonly "manual.encounter.overview.quickSummary": {
+    readonly candidates: number;
+    readonly requests: number;
+    readonly actions: number;
+  };
+  readonly "manual.encounter.slot.clear": { readonly slot: number };
+  readonly "manual.encounter.next.pick": { readonly slot: number };
+  readonly "manual.encounter.selection.slot.played": { readonly time: string };
+  readonly "manual.encounter.selection.slot.empty": { readonly slot: number };
+  readonly "manual.encounter.selection.slot.missing": { readonly slot: number };
+  readonly "manual.encounter.selection.slot.unmatched": { readonly slot: number };
+  readonly "encounter.manual.form.goals": { readonly team: string };
+  readonly "encounter.manual.early.description": { readonly time: string };
+  readonly "encounter.manual.players.team": { readonly team: string; readonly count: number };
+  readonly "encounter.manual.players.label": { readonly team: string; readonly slot: number };
+  readonly "encounter.manual.line.goals": { readonly count: number };
+  readonly "encounter.manual.line.assists": { readonly count: number };
+  readonly "encounter.manual.line.yellowCards": { readonly count: number };
+  readonly "encounter.manual.line.redCards": { readonly count: number };
+  readonly "encounter.manual.line.appearances": { readonly count: number };
+  readonly "encounter.manual.captured": { readonly author: string; readonly time: string };
   readonly "encounter.title": { readonly home: string; readonly away: string };
   readonly "encounter.round": { readonly number: number };
   readonly "encounter.roundOf": { readonly number: number; readonly total: number };

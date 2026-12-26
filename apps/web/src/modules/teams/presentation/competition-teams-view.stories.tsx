@@ -100,6 +100,18 @@ export const MissingExternalClub: Story = {
   },
 };
 
+export const ManualResults: Story = {
+  name: "Manual results, no EA club",
+  args: {
+    detail: missingClubTeam,
+    manualResults: true,
+    selectedTeamId: missingClubTeam.team.id,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement).not.toHaveTextContent(/\bEA\b/);
+  },
+};
+
 export const FullRoster: Story = {
   args: {
     detail: teamManagementFixture({ memberCount: 11, maxSize: 11 }),

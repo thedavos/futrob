@@ -448,3 +448,38 @@ describe("adaptive player Home", () => {
     ).toBe("Cuervos FC1 vs MADERAS FC");
   });
 });
+
+describe("a player whose active competitions are all manual", () => {
+  const manual: AccessibleCompetitionDto = {
+    ...competition,
+    competition: { ...competition.competition, resultSource: "manual" },
+  };
+  const incomplete = facts({
+    club: { kind: "none" },
+    ea: { kind: "unlinked" },
+    matches: { kind: "unavailable" },
+  });
+
+  it.each([
+    ["no EA data at all", incomplete],
+    ["an account without a club", { ...incomplete, ea: facts().ea }],
+    ["a club without an account", { ...incomplete, club: facts().club }],
+  ])("sees the next encounter instead of EA setup with %s", (_, state) => {
+    expect(resolvePlayerHome({ ...state, competitions: [manual] })).toMatchObject({
+      kind: "dashboard",
+      hero: nextHero,
+      eaCard: { kind: "not-needed" },
+      competitions: { kind: "list" },
+    });
+  });
+
+  it("keeps EA setup when another active competition reads its results from EA", () => {
+    expect(resolvePlayerHome({ ...incomplete, competitions: [manual, competition] }).kind).toBe(
+      "onboarding",
+    );
+  });
+
+  it("keeps the EA cards of a player who linked everything", () => {
+    expect(resolvePlayerHome(facts({ competitions: [manual] })).eaCard).toEqual(linkedEa);
+  });
+});
