@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   asActorId,
   asCompetitionId,
@@ -144,8 +144,7 @@ function dependencies(
         ),
     },
     connections: {
-      findByTeam: async (teamId) =>
-        teamId === homeTeamId ? connection(homeTeamId, "Cuervos FC1") : null,
+      findByTeams: async () => new Map([[homeTeamId, connection(homeTeamId, "Cuervos FC1")]]),
     },
     readCachedExternalClub: async () =>
       club(homeTeamId, "Cuervos FC1", "https://cdn.example.com/cuervos.png"),
@@ -174,7 +173,9 @@ describe("GetMyNextEncounterUseCase", () => {
   });
 
   it("composes the next encounter with round, names and best-effort crests", async () => {
-    const useCase = new GetMyNextEncounterUseCase(dependencies());
+    const deps = dependencies();
+    const connectionReads = vi.spyOn(deps.connections, "findByTeams");
+    const useCase = new GetMyNextEncounterUseCase(deps);
     expect(await useCase.execute({ actorId })).toEqual({
       encounterId,
       competition: {
@@ -197,6 +198,7 @@ describe("GetMyNextEncounterUseCase", () => {
         externalClub: null,
       },
     });
+    expect(connectionReads.mock.calls).toEqual([[organizationId, [homeTeamId, awayTeamId]]]);
   });
 
   it("keeps the team club name with null crest on a cold persisted cache", async () => {

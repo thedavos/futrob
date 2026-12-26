@@ -74,7 +74,7 @@ function dependencies(
             : [];
         }),
     },
-    connections: { findByTeam: async () => null },
+    connections: { findByTeams: async () => new Map() },
     readCachedExternalClub: async () => {
       throw new Error("Teams without a connection need no club lookup");
     },
