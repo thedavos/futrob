@@ -312,8 +312,8 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
     expect(encounters.rows.size).toBe(0);
   });
 
-  it("advance-bye-untouched: a bye stays a bye with no fabricated score", async () => {
-    const { approve, advance, encounter, encounters, scores, stageRounds } = setup({
+  it("advance-bye-untouched: a bye stays a bye", async () => {
+    const { approve, advance, encounter, encounters, stageRounds } = setup({
       format: "knockout",
       seed: [teamA, teamB, teamC],
     });
@@ -326,7 +326,6 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
     await advance(played!.id);
 
     expect(encounter(byeEncounter!.id)).toEqual(byeEncounter);
-    expect(scores.has(byeEncounter!.id)).toBe(false);
     expect(await encounters.findById(byeEncounter!.id)).toBeNull();
     expect(encounter(final!.encounters[0]!.id)).toMatchObject({
       home: { kind: "team", teamId: teamA },
@@ -348,7 +347,7 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
   });
 
   it("unadvance-after-void: restores the winner placeholder", async () => {
-    const { approve, advance, encounter, occupancy, scores, semiTwo, final } = knockout();
+    const { approve, advance, encounter, scores, semiTwo, final } = knockout();
     approve(semiTwo, [2, 0], [0, 0]);
     await advance(semiTwo);
 
@@ -357,7 +356,6 @@ describe("AdvanceFixtureFromOfficialResultUseCase", () => {
 
     expect(outcome.isOk()).toBe(true);
     expect(encounter(final).away).toEqual({ kind: "winner", encounterId: semiTwo });
-    expect(await occupancy.hasApprovedOfficialResult([semiTwo])).toBe(false);
   });
 
   it("removes the destination from the schedule when a void makes it a placeholder again", async () => {

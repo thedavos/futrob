@@ -26,7 +26,13 @@ import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { getNumberFormat, getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 import { StatViewSelector } from "./stat-view-selector.tsx";
-import { competitionMetric, type StatView } from "./competition-statistics.ts";
+import {
+  competitionMetric,
+  hasPartialMetrics,
+  isMeasured,
+  type StatView,
+} from "./competition-statistics.ts";
+import { DataSourceNotice } from "./data-source-notice.tsx";
 import {
   PartialMark,
   StatRing,
@@ -43,7 +49,7 @@ const items = [
 ] as const;
 
 function Summary({ stats, unit, format, t }: StatsProps) {
-  const rating = stats.averages.rating;
+  const { value: rating, partial: partialRating } = competitionMetric(stats, unit, "rating");
   return (
     <div {...applyStyles(styles.hero)}>
       <ShellPitch {...applyStyles(styles.pitch)} />
@@ -61,7 +67,7 @@ function Summary({ stats, unit, format, t }: StatsProps) {
           <StatLabel>{t("player.metric.rating")}</StatLabel>
           <StatHint>
             {t("player.statistics.rating.hint")}
-            {stats.partial.rating && rating !== null ? <PartialMark t={t} /> : null}
+            {partialRating ? <PartialMark t={t} /> : null}
           </StatHint>
         </div>
       </Stat>
@@ -131,7 +137,7 @@ export function PlayerStatsReady({
               <SealCheckIcon aria-hidden size={15} {...applyStyles(styles.official)} />
               {t("competition.teamStats.official")} ·{" "}
               {t("player.competitionStats.matches", { count: stats.matchesPlayed })}
-              {!stats.partial.minutes ? (
+              {!stats.partial.minutes && isMeasured(stats, "minutes") ? (
                 <span>· {t("player.matchDetail.minutesPlayed", { minutes: stats.minutes })}</span>
               ) : null}
             </Caption>
@@ -148,7 +154,8 @@ export function PlayerStatsReady({
         ) : null}
         <Summary stats={stats} unit={unit} format={format} t={t} />
       </section>
-      {Object.values(stats.partial).some(Boolean) ? (
+      <DataSourceNotice metrics={stats.unavailableMetrics} />
+      {hasPartialMetrics(stats) ? (
         <Alert variant="warning">
           <AlertDescription>
             <span aria-hidden>* </span>

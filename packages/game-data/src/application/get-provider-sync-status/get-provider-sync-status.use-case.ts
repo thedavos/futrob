@@ -12,7 +12,7 @@ import type { ProviderSyncTarget } from "../request-provider-sync/request-provid
 export class GetProviderSyncStatusUseCase {
   constructor(
     private readonly deps: {
-      readonly jobs: Pick<ProviderSyncJobRepository, "findLatest">;
+      readonly jobs: Pick<ProviderSyncJobRepository, "findLatestMany">;
       readonly clock: ClockPort;
       readonly cooldownMs?: number;
     },
@@ -22,14 +22,10 @@ export class GetProviderSyncStatusUseCase {
     readonly organizationId: string;
     readonly targets: readonly ProviderSyncTarget[];
   }): Promise<ProviderSyncSummary> {
-    const latest = await Promise.all(
-      input.targets.map((target) =>
-        this.deps.jobs.findLatest({
-          organizationId: input.organizationId,
-          dedupeKey: providerSyncDedupeKey(target),
-        }),
-      ),
-    );
+    const latest = await this.deps.jobs.findLatestMany({
+      organizationId: input.organizationId,
+      dedupeKeys: input.targets.map(providerSyncDedupeKey),
+    });
     return summarizeProviderSync(
       latest,
       this.deps.clock.now(),

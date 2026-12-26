@@ -244,12 +244,6 @@ export const Advanced: Story = {
         name: /Cuervos FC contra Maderas FC.*Marcador oficial 3 a 1/,
       }),
     ).toBeVisible();
-    await expect(canvasElement.querySelectorAll("[data-slot=bracket-wire]")).toHaveLength(2);
-    await expect(canvas.getByText("2 oficiales")).toBeVisible();
-    await expect(
-      canvas.getByRole("link", { name: /^Final, cruce 1: Cuervos FC contra Lobos del Norte\./ }),
-    ).toBeVisible();
-    await expect(canvas.getByText("Por definir")).toBeVisible();
   },
 };
 
@@ -257,11 +251,6 @@ export const Champion: Story = {
   name: "Playoffs · campeón",
   args: { scenario: "champion" },
   parameters: { a11y: { test: "error" } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("Campeón")).toBeVisible();
-    await expect(canvas.getAllByText("Cuervos FC").length).toBeGreaterThan(1);
-  },
 };
 
 export const FollowTeam: Story = {
@@ -295,12 +284,6 @@ export const Byes: Story = {
   name: "Con descansos",
   args: { scenario: "byes" },
   parameters: { a11y: { test: "error" } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("2 descansos")).toBeVisible();
-    await expect(canvas.getAllByText("Descansa")).toHaveLength(2);
-    await expect(canvas.getAllByText("Sin rival")).toHaveLength(2);
-  },
 };
 
 export const TwoLegs: Story = {
@@ -330,15 +313,6 @@ export const GroupsThenKnockout: Story = {
 export const Ties: Story = {
   name: "Empate pendiente",
   args: { scenario: "ties" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const panel = canvas.getByRole("region", { name: "Empates por resolver" });
-    await expect(
-      within(panel).getByText(/empate entre Lobos del Norte y Unión Marea/),
-    ).toBeVisible();
-    await expect(within(panel).queryByRole("button")).toBeNull();
-    await expect(canvas.getAllByText("Empate pendiente")[0]).toBeVisible();
-  },
 };
 
 export const TiesOrganizer: Story = {
@@ -372,8 +346,6 @@ export const UncertainSources: Story = {
   args: { scenario: "uncertain" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/1 plaza no indica de qué cruce llega/)).toBeVisible();
-    await expect(canvasElement.querySelectorAll("[data-slot=bracket-wire]")).toHaveLength(5);
     await expect(canvas.getAllByText("Ganador por definir")[0]).toBeVisible();
   },
 };

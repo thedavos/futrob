@@ -1,7 +1,7 @@
 import {
   isAdministrativeSlot,
-  type EncounterReaderPort,
-  type EncounterScheduleSnapshot,
+  type EncounterIdentityReaderPort,
+  type EncounterIdentity,
   type OfficialResult,
   type ProviderOfficialResultSlot,
 } from "@futrob/results";
@@ -17,7 +17,7 @@ import type { PlayerIdentityResolverPort } from "../../domain/ports/player-ident
 import { DEFAULT_COMPETITION_MATCH_POINTS } from "../../domain/policies/build-competition-standings.ts";
 
 export interface OfficialResultProjectionDependencies {
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   readonly identities: PlayerIdentityResolverPort;
   readonly matchRules: CompetitionMatchRulesReaderPort;
 }
@@ -66,7 +66,7 @@ function isManualSlot(slot: ProviderOfficialResultSlot): boolean {
 function mapExternalClubToTeam(
   externalClubId: string,
   slot: ProviderOfficialResultSlot,
-  encounter: EncounterScheduleSnapshot | null,
+  encounter: EncounterIdentity | null,
 ): TeamId | null {
   // Provider sides can reverse between legs. Only legacy slots lack both frozen team IDs.
   // An explicit null means the club was unmatched at approval, even if it was linked later.
@@ -191,7 +191,7 @@ function averageNullable(values: readonly (number | null)[]): number | null {
 async function buildPlayerContributions(
   identities: PlayerIdentityResolverPort,
   officialResult: OfficialResult,
-  encounter: EncounterScheduleSnapshot | null,
+  encounter: EncounterIdentity | null,
 ): Promise<PlayerMatchContribution[]> {
   const lines = officialResult.slots.flatMap((slot) =>
     // An administrative slot has no player lines (#356).
@@ -273,7 +273,7 @@ async function buildPlayerContributions(
 
 function buildTeamContributions(
   officialResult: OfficialResult,
-  encounter: EncounterScheduleSnapshot | null,
+  encounter: EncounterIdentity | null,
   resolutionMode: StandingResolutionMode,
 ): TeamMatchContribution[] {
   const contributions: TeamMatchContribution[] = [];

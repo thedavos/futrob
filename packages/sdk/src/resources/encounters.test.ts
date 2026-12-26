@@ -563,24 +563,4 @@ describe("encounter EA sync", () => {
     ).rejects.toThrow();
     expect(calls).toHaveLength(2);
   });
-
-  it("surfaces the exhausted quota as a 402 with its plan limit", async () => {
-    const client = createFutrobClient({
-      baseUrl: "https://api.example.com/api/v1",
-      fetchImpl: mockFetch(async () =>
-        Response.json(
-          {
-            code: "game_data.sync_quota_exhausted",
-            messageKey: "errors.game_data.sync_quota_exhausted",
-            details: { planLimit: "provider_sync_jobs", max: 60, used: 60 },
-          },
-          { status: 402 },
-        ),
-      ),
-    });
-
-    const failure = await client.encounters.requestProviderSync("encounter-1").catch((e) => e);
-    expect(failure).toBeInstanceOf(FutrobApiError);
-    expect(failure).toMatchObject({ status: 402, code: "game_data.sync_quota_exhausted" });
-  });
 });

@@ -13,7 +13,14 @@ import {
   type EntryInvitation,
   type EntryInvitationReference,
 } from "@futrob/competitions";
-import { asActorId, asCompetitionId, asOrganizationId, type ActorId } from "@futrob/shared-kernel";
+import {
+  asActorId,
+  asCompetitionId,
+  asOrganizationId,
+  type ActorId,
+  type CompetitionId,
+  type OrganizationId,
+} from "@futrob/shared-kernel";
 import { type Context, type Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
 import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
@@ -150,29 +157,35 @@ export function registerEntryInvitationRoutes(app: Hono, deps: AppDeps): void {
     if (forbidden) return forbidden;
     const found = await teams.searchPlayers.execute({ query: query.q });
     if (!found.isOk()) return failureToHttp(found.error);
-    const players = await Promise.all(
-      found.value.map(async (player) => ({
-        ...player,
-        inCompetition: await inCompetition(player.actorId, competitionId),
-        invitationPending:
-          (await useCases.repository.findPendingDirected(
-            organizationId,
-            competitionId,
-            player.actorId,
-          )) !== null,
-      })),
-    );
+    const actorIds = found.value.map((player) => player.actorId);
+    const [entered, pending] = await Promise.all([
+      actorsInCompetition(organizationId, competitionId, actorIds),
+      useCases.repository.listActorsWithPendingDirected(organizationId, competitionId, actorIds),
+    ]);
+    const invited = new Set(pending);
+    const players = found.value.map((player) => ({
+      ...player,
+      inCompetition: entered.has(player.actorId),
+      invitationPending: invited.has(player.actorId),
+    }));
     return jsonResponse(searchEntryInviteesResponseSchema.parse({ players }));
   });
 
-  async function inCompetition(actorId: ActorId, competitionId: string): Promise<boolean> {
-    const profile = await teams.repositories.profiles.findByActor(actorId);
-    if (!profile) return false;
-    return (
-      (await teams.repositories.rosters.findByPlayerAndCompetition(
-        profile.id,
-        asCompetitionId(competitionId),
-      )) !== null
+  async function actorsInCompetition(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    actorIds: readonly ActorId[],
+  ): Promise<ReadonlySet<ActorId>> {
+    const { profiles, rosters } = teams.repositories;
+    const found = await profiles.findByActors(actorIds);
+    const memberships = await rosters.listByCompetitionAndPlayers(
+      organizationId,
+      competitionId,
+      found.map((profile) => profile.id),
+    );
+    const entered = new Set(memberships.map((membership) => membership.playerProfileId));
+    return new Set(
+      found.filter((profile) => entered.has(profile.id)).map((profile) => profile.actorId),
     );
   }
 

@@ -1,4 +1,4 @@
-import type { CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
+import type { ActorId, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { CompetitionRosterMembership } from "../entities/competition-roster-membership.ts";
 import type { CompetitionRosterState } from "../entities/competition-roster-state.ts";
 import type { GamePlatform, PlayerGameAccount } from "../entities/player-game-account.ts";
@@ -48,4 +48,6 @@ export interface PlayerGameAccountBatchReader {
 
 export interface PlayerProfileBatchReader {
   findByIds(playerProfileIds: readonly string[]): Promise<readonly PlayerProfile[]>;
+  /** An actor without a profile has no entry. */
+  findByActors(actorIds: readonly ActorId[]): Promise<readonly PlayerProfile[]>;
 }

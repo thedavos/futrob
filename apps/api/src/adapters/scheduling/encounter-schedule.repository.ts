@@ -74,6 +74,10 @@ export class InMemoryEncounterScheduleRepository
     return snapshot;
   }
 
+  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]): Promise<void> {
+    for (const snapshot of snapshots) await this.upsert(snapshot);
+  }
+
   async deleteByEncounterIds(encounterIds: readonly EncounterId[]): Promise<void> {
     for (const encounterId of encounterIds) this.rows.delete(encounterId);
   }
@@ -151,6 +155,16 @@ export class InMemoryEncounterScheduleRepository
   }
 }
 
+/** An Encounter ID already taken by another tenant/competition is never reparented. */
+const ON_ENCOUNTER_CONFLICT = `ON CONFLICT (encounter_id) DO UPDATE SET
+         stage_id = EXCLUDED.stage_id,
+         home_team_id = EXCLUDED.home_team_id,
+         away_team_id = EXCLUDED.away_team_id,
+         scheduled_start_at = EXCLUDED.scheduled_start_at,
+         official_match_count = EXCLUDED.official_match_count
+       WHERE encounter_schedule_snapshots.organization_id = EXCLUDED.organization_id
+         AND encounter_schedule_snapshots.competition_id = EXCLUDED.competition_id`;
+
 export class PostgresEncounterScheduleRepository
   implements EncounterScheduleRepository, EncounterWindowReaderPort, EncounterSummaryReaderPort
 {
@@ -206,14 +220,7 @@ export class PostgresEncounterScheduleRepository
          encounter_id, organization_id, competition_id, stage_id, home_team_id, away_team_id,
          scheduled_start_at, official_match_count
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (encounter_id) DO UPDATE SET
-         stage_id = EXCLUDED.stage_id,
-         home_team_id = EXCLUDED.home_team_id,
-         away_team_id = EXCLUDED.away_team_id,
-         scheduled_start_at = EXCLUDED.scheduled_start_at,
-         official_match_count = EXCLUDED.official_match_count
-       WHERE encounter_schedule_snapshots.organization_id = EXCLUDED.organization_id
-         AND encounter_schedule_snapshots.competition_id = EXCLUDED.competition_id
+       ${ON_ENCOUNTER_CONFLICT}
        RETURNING encounter_id`,
       [
         snapshot.encounterId,
@@ -227,6 +234,31 @@ export class PostgresEncounterScheduleRepository
       ],
     );
     return result.rows[0] ? snapshot : null;
+  }
+
+  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]): Promise<void> {
+    if (snapshots.length === 0) return;
+    await getPgExecutor(this.pool).query(
+      `INSERT INTO encounter_schedule_snapshots (
+         encounter_id, organization_id, competition_id, stage_id, home_team_id, away_team_id,
+         scheduled_start_at, official_match_count
+       )
+       SELECT * FROM UNNEST(
+         $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
+         $7::timestamptz[], $8::int[]
+       )
+       ${ON_ENCOUNTER_CONFLICT}`,
+      [
+        snapshots.map((row) => row.encounterId),
+        snapshots.map((row) => row.organizationId),
+        snapshots.map((row) => row.competitionId),
+        snapshots.map((row) => row.stageId),
+        snapshots.map((row) => row.homeTeamId),
+        snapshots.map((row) => row.awayTeamId),
+        snapshots.map((row) => row.scheduledStartAt.toISOString()),
+        snapshots.map((row) => row.officialMatchCount),
+      ],
+    );
   }
 
   async deleteByEncounterIds(encounterIds: readonly EncounterId[]): Promise<void> {

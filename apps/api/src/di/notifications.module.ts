@@ -18,7 +18,7 @@ import {
   type RecordedActivityReader,
 } from "@futrob/notifications";
 import type { MembershipRepository } from "@futrob/organizations";
-import type { EncounterReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort } from "@futrob/results";
 import type {
   CompetitionRosterMembershipRepository,
   PlayerProfileBatchReader,
@@ -323,7 +323,7 @@ export function createActivityFeed(input: {
   readonly sources: ActivityEmailSources;
   readonly transaction: TransactionPort;
   readonly authorization: AuthorizationPort;
-  readonly encounterReader: EncounterReaderPort;
+  readonly encounterReader: EncounterIdentityReaderPort;
   readonly competitions: CompetitionsModule;
   readonly teams: TeamsModule;
   readonly scheduling: SchedulingModule;

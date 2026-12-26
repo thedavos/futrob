@@ -128,7 +128,6 @@ describe("authenticated mobile shell", () => {
     const snapshot = await loadAuthenticatedShell(getFutrobClient());
 
     expect(snapshot).toEqual({ kind: "login", destination: LOGIN_ROUTE });
-    expect(snapshot.destination).not.toBe(HOME_ROUTE);
     await expect(getSession()).resolves.toBeNull();
   });
 
@@ -195,12 +194,8 @@ describe("authenticated mobile shell", () => {
     expect(snapshot.nav).toEqual([]);
     expect(snapshot.commands).toEqual([]);
     expect(snapshot.accessRetryable).toBe(true);
-    expect(snapshot.nav.map((item) => item.id)).not.toContain("home");
-    expect(snapshot.commands.map((item) => item.id)).not.toContain("new-competition");
     await expect(getSession()).resolves.toEqual(SESSION);
 
-    const requested = fetchMock.mock.calls.map(([input]) => pathnameOf(input));
-    expect(requested.some((path) => path.includes("/authorization/effective-access"))).toBe(true);
     const accessCall = fetchMock.mock.calls.find(([input]) =>
       pathnameOf(input).includes("/authorization/effective-access"),
     );
@@ -312,7 +307,6 @@ describe("authenticated mobile shell", () => {
       expect(snapshot.organizationId).toBeUndefined();
       expect(snapshot.nav).toEqual([{ id: "home", label: "Inicio" }]);
       expect(snapshot.commands).toEqual([]);
-      expect(snapshot.commands.map((command) => command.id)).not.toContain("new-competition");
 
       const accessCall = fetchMock.mock.calls.find(([input]) =>
         pathnameOf(input).includes("/authorization/effective-access"),

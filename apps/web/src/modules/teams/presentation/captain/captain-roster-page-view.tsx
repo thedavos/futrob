@@ -28,6 +28,8 @@ export type CaptainRosterPageViewProps = {
   readonly access: CaptainTeamAccess;
   readonly membershipId?: string;
   readonly competitionName?: string;
+  /** The competition types its results in, so the team needs no EA club. */
+  readonly manualResults?: boolean;
   readonly capabilities: CaptainCapabilities;
   readonly detail: CompetitionTeamManagementDetailResponse | null;
   readonly error: SupportError | null;

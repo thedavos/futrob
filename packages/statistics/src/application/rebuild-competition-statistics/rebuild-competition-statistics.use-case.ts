@@ -1,5 +1,5 @@
 import type {
-  EncounterReaderPort,
+  EncounterIdentityReaderPort,
   OfficialResult,
   OfficialResultReaderPort,
 } from "@futrob/results";
@@ -70,7 +70,7 @@ export interface RebuildCompetitionStatisticsDependencies {
   readonly pointDeductions?: CompetitionPointDeductionReaderPort;
   /** Tables of the current fixture (#359); absent keeps one competition-wide table. */
   readonly standingStructure?: CompetitionStandingStructureReaderPort;
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   /** Stages of many Encounters in one read, for the points rules of each (#403). */
   readonly encounterStages?: EncounterStageReaderPort;
   readonly rebuildRankings: Pick<RebuildCompetitionRankingsUseCase, "execute">;

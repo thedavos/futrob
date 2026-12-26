@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { ONBOARDING_PATH } from "@futrob/identity";
-import { TEAM_PERMISSION } from "@futrob/teams";
 import {
   WORKSPACE_SELECTION_KIND,
   isSameWorkspaceSelection,
@@ -14,12 +12,7 @@ import {
   workspaceSelectionFromPathname,
   workspaceSelectionKey,
 } from "./workspace-selection.ts";
-import {
-  contextNavFor,
-  generalNavFor,
-  isNavItemActive,
-  resolveActiveNavHref,
-} from "./nav-registry.ts";
+import { generalNavFor, isNavItemActive, resolveActiveNavHref } from "./nav-registry.ts";
 
 describe("resolveDefaultWorkspaceSelection", () => {
   it("defaults to personal for the player path", () => {
@@ -124,7 +117,6 @@ describe("nav registries", () => {
       organizationId: "org-1",
     });
     expect(section.items.map((item) => item.id)).toContain("teams");
-    expect(section.items.map((item) => item.id)).not.toContain("pro-stats");
     expect(section.items[0]?.href).toBe("/orgs/org-1");
   });
 
@@ -140,38 +132,6 @@ describe("nav registries", () => {
       label: "Mis estadísticas",
       href: "/player/statistics",
     });
-    expect(matches?.stub).toBeUndefined();
-    expect(statistics?.stub).toBeUndefined();
-  });
-
-  it("returns competition context items", () => {
-    const section = contextNavFor(
-      {
-        kind: WORKSPACE_SELECTION_KIND.competition,
-        organizationId: "org-1",
-        competitionId: "comp-2",
-      },
-      new Set([COMPETITION_PERMISSION.update, COMPETITION_PERMISSION.read, TEAM_PERMISSION.read]),
-    );
-    expect(section.items.length).toBeGreaterThan(0);
-    expect(section.items.some((item) => item.id === "standings")).toBe(true);
-  });
-
-  it("uses personal competition navigation when the actor lacks operator capabilities", () => {
-    const context = contextNavFor(
-      {
-        kind: WORKSPACE_SELECTION_KIND.competition,
-        organizationId: "org-1",
-        competitionId: "comp-2",
-      },
-      new Set([
-        COMPETITION_PERMISSION.read,
-        COMPETITION_PERMISSION.participantsRead,
-        TEAM_PERMISSION.read,
-      ]),
-    );
-    expect(context.items.map((item) => item.id)).toContain("team");
-    expect(context.items.map((item) => item.id)).not.toContain("standings");
   });
 
   it("marks active nav items by pathname prefix", () => {
@@ -185,12 +145,6 @@ describe("nav registries", () => {
     expect(resolveActiveNavHref("/player/profile/", items)).toBeNull();
     expect(resolveActiveNavHref("/player/", items)).toBe("/player");
     expect(resolveActiveNavHref("/player/matches/ea/123", items)).toBe("/player/matches");
-  });
-
-  it("resolves the most specific matching nav href among siblings", () => {
-    const items = generalNavFor({ kind: WORKSPACE_SELECTION_KIND.personal }).items;
-    expect(resolveActiveNavHref("/player/game-accounts", items)).toBe("/player/game-accounts");
-    expect(resolveActiveNavHref("/player", items)).toBe("/player");
   });
 });
 

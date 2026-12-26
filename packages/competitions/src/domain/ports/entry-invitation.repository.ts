@@ -15,6 +15,12 @@ export interface EntryInvitationRepository {
     competitionId: CompetitionId,
     inviteeActorId: ActorId,
   ): Promise<EntryInvitation | null>;
+  /** Which of the given actors have a pending directed invitation, in no set order. */
+  listActorsWithPendingDirected(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    inviteeActorIds: readonly ActorId[],
+  ): Promise<readonly ActorId[]>;
   /** Directed invitations of a competition, newest first. */
   listDirectedByCompetition(
     organizationId: OrganizationId,

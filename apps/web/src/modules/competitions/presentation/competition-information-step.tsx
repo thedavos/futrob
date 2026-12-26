@@ -17,6 +17,8 @@ import {
   CompetitionScheduleFields,
   CompetitionTeamCapacityFields,
 } from "./competition-profile-fields.tsx";
+import { CompetitionResultSourceFields } from "./competition-result-source-fields.tsx";
+import { DEFAULT_RESULT_SOURCE } from "./competition-result-source.ts";
 import { CompetitionVisualIdentity } from "./competition-visual-identity.tsx";
 import { SelectField, StepHeading } from "./competition-setup-fields.tsx";
 import { styles } from "./competition-setup-steps.styles.ts";
@@ -120,6 +122,15 @@ export function InformationStep({
             />
           </div>
         </div>
+        <Separator />
+        <CompetitionResultSourceFields
+          disabled={disabled}
+          onChange={onChange}
+          value={{
+            resultSource: form.resultSource ?? DEFAULT_RESULT_SOURCE.resultSource,
+            manualPlayerStatsEnabled: form.manualPlayerStatsEnabled ?? false,
+          }}
+        />
         {profile && profileFields ? (
           <>
             <Separator />

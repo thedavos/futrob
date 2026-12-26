@@ -780,7 +780,7 @@ export const es = {
   "pricing.plus.get": "Obtener Player Plus",
   "plus.unavailable": "El pago en línea de Player Plus no está disponible aquí.",
   "pricing.plus.benefit":
-    "Compara tus últimos cinco partidos con los cinco anteriores y consulta tu valoración por posición.",
+    "Compara tu forma reciente y tu rendimiento con cada compañero, descubre fortalezas y rachas, y comparte tu tarjeta de jugador.",
   "pricing.plus.access":
     "Incluido si creaste una organización Pro o Liga y sigues siendo organizador.",
   "plus.manage": "Gestionar Player Plus",
@@ -816,7 +816,7 @@ export const es = {
   "plus.title": "Player Plus",
   "plus.included": "Player Plus para el creador que conserve el rol de organizador",
   "plus.offer":
-    "Compara tus últimos cinco partidos con los cinco anteriores y consulta tu valoración por posición.",
+    "Compara tu forma reciente y tu rendimiento con cada compañero, descubre fortalezas y rachas, y comparte tu tarjeta de jugador.",
   "plus.eligible":
     "Tu organización incluye Player Plus. Puedes activarlo gratis mientras sigas siendo organizador y el plan sea Pro o Liga.",
   "plus.active": "Player Plus está activo en tu cuenta.",
@@ -841,7 +841,10 @@ export const es = {
   "plus.save": "Guardar Player Plus",
   "plus.saved": "Cambio de Player Plus guardado.",
   "plus.partial": "EA devolvió datos incompletos. Vuelve a intentar la comparación más tarde.",
-  "plus.few": "Necesitas 10 partidos jugados para comparar. Prueba con un periodo más amplio.",
+  "plus.few": ({ missing, required }) =>
+    missing === 1
+      ? `Te falta 1 partido jugado para llegar a los ${required} que pide la comparación. Prueba con un periodo más amplio.`
+      : `Te faltan ${missing} partidos jugados para llegar a los ${required} que pide la comparación. Prueba con un periodo más amplio.`,
   "plus.comparisonError": "No pudimos cargar la comparativa de Player Plus.",
   "plus.compare": "Player Plus · Comparar rendimiento",
   "plus.about": "Últimos 10 partidos del periodo · EA",
@@ -854,6 +857,233 @@ export const es = {
   "plus.up": "Tu valoración media subió.",
   "plus.down": "Tu valoración media bajó.",
   "plus.equal": "Tu valoración media se mantuvo.",
+  "plus.partial.provider_error":
+    "EA no entregó alguna de las modalidades (liga, playoff o amistosos).",
+  "plus.partial.missing_lineup": "Falta la plantilla de algún partido y no sabemos si jugaste.",
+  "plus.notCovered":
+    "Los partidos que EA conserva empiezan después de la primera fecha elegida. Ampliar el periodo hacia atrás no recupera los anteriores.",
+  "insights.loading": "Analizando tus partidos…",
+  "insights.error": "No pudimos cargar tu análisis. Tus estadísticas gratuitas siguen disponibles.",
+  "insights.refreshError": "No pudimos actualizar el análisis. Se muestra el último que cargó.",
+  "insights.emptyPeriod":
+    "No jugaste ningún partido en este periodo. Elige otras fechas para ver tu análisis.",
+  "insights.emptyPartial":
+    "No encontramos partidos tuyos en este periodo, pero los datos de EA están incompletos.",
+  "insights.tabs.label": "Análisis de Player Plus",
+  "insights.tabs.report": "Informe",
+  "insights.tabs.teammates": "Compañeros",
+  "insights.tabs.consistency": "Regularidad",
+  "insights.tabs.card": "Tarjeta",
+  "insights.coverage.partial": "Datos incompletos de EA. El análisis cubre solo parte del periodo.",
+  "insights.coverage.providerError":
+    "EA no entregó alguna de las modalidades (liga, playoff o amistosos).",
+  "insights.coverage.missingLineups": ({ count }) =>
+    count === 1
+      ? "Falta la plantilla de 1 partido."
+      : `Faltan las plantillas de ${count} partidos.`,
+  "insights.coverage.startsAfter":
+    "Los partidos disponibles empiezan el {date}, después de la primera fecha elegida.",
+  "insights.coverage.startsLater":
+    "Los partidos disponibles empiezan después de la primera fecha elegida.",
+  "insights.denied.title": "Player Plus no está activo en tu cuenta",
+  "insights.denied.description":
+    "Player Plus cuesta {price}, sin prueba gratuita. También puedes activarlo sin coste si creaste una organización Pro o Liga y sigues siendo organizador.",
+  "insights.denied.recheck": "Comprobar de nuevo",
+  "insights.club.title": "Este club ya no está en tu perfil",
+  "insights.club.description":
+    "Solo analizamos los clubes que tienes asociados. Revisa tus datos de juego o elige otro club.",
+  "insights.forbidden.title": "No tienes acceso a este análisis",
+  "insights.forbidden.description":
+    "Comprueba que tu cuenta de juego y tu club siguen asociados a tu perfil.",
+  "insights.metric.averageRating": "Rating medio",
+  "insights.metric.shotConversion": "Conversión de tiros",
+  "insights.metric.goalInvolvements": "Goles y asistencias",
+  "insights.metric.tackleSuccess": "Éxito de entradas",
+  "insights.metric.redCards": "Tarjetas rojas",
+  "insights.unit.perMatch": "por partido",
+  "insights.sample.ratings": ({ count }) =>
+    count === 1 ? "1 partido con rating" : `${count} partidos con rating`,
+  "insights.report.title": "Informe del periodo",
+  "insights.report.mvp": ({ count, matches }) =>
+    count === 1
+      ? `1 MVP en ${matches} partidos con ese dato.`
+      : `${count} MVP en ${matches} partidos con ese dato.`,
+  "insights.report.mvpMissing": "EA no informó los MVP de estos partidos.",
+  "insights.report.unknown": ({ count }) =>
+    count === 1
+      ? "1 partido no tiene resultado y no cuenta en el balance."
+      : `${count} partidos no tienen resultado y no cuentan en el balance.`,
+  "insights.report.best": "Tu mejor partido: {rating} de rating",
+  "insights.report.openMatch": "Ver partido",
+  "insights.report.against": "Contra {opponent}",
+  "insights.report.noScore": "Marcador no disponible",
+  "insights.report.goals": ({ count }) => (count === 1 ? "1 gol" : `${count} goles`),
+  "insights.report.assists": ({ count }) => (count === 1 ? "1 asistencia" : `${count} asistencias`),
+  "insights.report.noBest": "Sin ratings no podemos señalar tu mejor partido.",
+  "insights.report.next": "Siguiente paso:",
+  "insights.strengths.title": "Fortalezas",
+  "insights.strengths.empty": "Ninguna métrica llega al nivel de fortaleza en este periodo.",
+  "insights.opportunities.title": "Oportunidades de mejora",
+  "insights.opportunities.empty": "Ninguna métrica queda por debajo del nivel recomendado.",
+  "insights.finding.attribute": "{name} {score}/100",
+  "insights.finding.attempts": ({ attempts, count }) =>
+    count === 1 ? `${attempts} intentos en 1 partido` : `${attempts} intentos en ${count} partidos`,
+  "insights.withheld.title": "Sin datos suficientes",
+  "insights.withheld.description": "No clasificamos estas métricas hasta tener una muestra mínima.",
+  "insights.withheld.missing": "EA no envió este dato",
+  "insights.withheld.zero": "Ningún intento registrado",
+  "insights.withheld.ratings": "{observed} de {required} partidos con rating",
+  "insights.withheld.attempts": "{observed} de {required} intentos",
+  "insights.withheld.matches": "{observed} de {required} partidos",
+  "insights.advice.rating.any":
+    "Sube tu rating medio de {current} a {target}. Prioriza acciones seguras y evita pérdidas.",
+  "insights.advice.rating.attack":
+    "Sube tu rating medio de {current} a {target}. Busca tiros claros y suma con el último pase.",
+  "insights.advice.rating.midfield":
+    "Sube tu rating medio de {current} a {target}. Asegura la salida y llega al área con apoyo.",
+  "insights.advice.rating.defense":
+    "Sube tu rating medio de {current} a {target}. Mantén la posición y entra solo cuando puedas ganar el balón.",
+  "insights.advice.rating.goalkeeper":
+    "Sube tu rating medio de {current} a {target}. Cuida la colocación y juega en corto al salir.",
+  "insights.advice.pass.any":
+    "Lleva tu precisión de pase del {current} al {target}. Elige la opción más cercana cuando te presionen.",
+  "insights.advice.pass.attack":
+    "Lleva tu precisión de pase del {current} al {target}. De espaldas a portería, descarga de primeras al compañero más cercano.",
+  "insights.advice.pass.midfield":
+    "Lleva tu precisión de pase del {current} al {target}. Mira antes de recibir y reserva el pase filtrado para ventajas claras.",
+  "insights.advice.pass.defense":
+    "Lleva tu precisión de pase del {current} al {target}. Sal por banda y evita cruzar el balón por el centro.",
+  "insights.advice.pass.goalkeeper":
+    "Lleva tu precisión de pase del {current} al {target}. Saca en corto a un central libre antes que en largo.",
+  "insights.advice.shot.any":
+    "Sube tu conversión de tiros del {current} al {target}. Da un toque más antes de tirar y evita los disparos lejanos.",
+  "insights.advice.shot.midfield":
+    "Sube tu conversión de tiros del {current} al {target}. Llega desde segunda línea y tira solo con espacio.",
+  "insights.advice.involvement.any":
+    "Pasa de {current} a {target} goles o asistencias por partido. Ataca el espacio y busca el pase atrás.",
+  "insights.advice.involvement.midfield":
+    "Pasa de {current} a {target} goles o asistencias por partido. Acompaña cada ataque hasta la frontal.",
+  "insights.advice.tackle.any":
+    "Sube tu éxito de entradas del {current} al {target}. Aguanta de pie y entra cuando el rival separe el balón.",
+  "insights.advice.tackle.midfield":
+    "Sube tu éxito de entradas del {current} al {target}. Cierra la línea de pase antes de ir al choque.",
+  "insights.advice.red.any":
+    "Baja tus rojas de {current} a {target} por partido o menos. Evita entrar por detrás.",
+  "insights.advice.red.defense":
+    "Baja tus rojas de {current} a {target} por partido o menos. Si eres el último defensor, acompaña al rival en vez de entrar.",
+  "insights.advice.red.goalkeeper":
+    "Baja tus rojas de {current} a {target} por partido o menos. No salgas del área si no llegas primero al balón.",
+  "insights.advice.maintain.any":
+    "{metric}: {current}. Mantén este nivel en tus próximos partidos.",
+  "insights.advice.maintain.attack":
+    "{metric}: {current}. Repite las zonas y los movimientos en ataque que te están funcionando.",
+  "insights.advice.maintain.midfield":
+    "{metric}: {current}. Sigue ofreciéndote en el centro y conserva este ritmo.",
+  "insights.advice.maintain.defense":
+    "{metric}: {current}. Conserva la posición y las decisiones que te dan esta seguridad.",
+  "insights.advice.maintain.goalkeeper":
+    "{metric}: {current}. Mantén la colocación y la salida de balón que usas ahora.",
+  "insights.chemistry.title": "Química con tus compañeros",
+  "insights.chemistry.description":
+    "Resultados y rating propio en los partidos que jugaste con cada compañero.",
+  "insights.chemistry.empty": "No hay compañeros en los partidos de este periodo.",
+  "insights.chemistry.best": "Tu mejor registro es junto a {name}",
+  "insights.chemistry.bestDetail":
+    "{count} partidos compartidos · {percent} de victorias · {rating} de rating propio. Es una coincidencia observada, no una causa.",
+  "insights.chemistry.bestMissing":
+    "Para destacar una pareja hacen falta {required} partidos compartidos. Tu máximo es {most}.",
+  "insights.chemistry.teammate": "Compañero",
+  "insights.chemistry.wins": "Victorias",
+  "insights.chemistry.ownRating": "Tu rating",
+  "insights.chemistry.baseline": "Todos tus partidos",
+  "insights.chemistry.baselineNote":
+    "«Todos tus partidos» es la referencia del periodo e incluye los compartidos. El balance va en orden V–E–D.",
+  "insights.chemistry.change": "{change} frente a tu media",
+  "insights.chemistry.all": "Mostrar los {count} compañeros",
+  "insights.chemistry.less": "Mostrar menos",
+  "insights.compare.title": "Comparación con un compañero",
+  "insights.compare.description": "Solo cuentan los partidos que jugaron juntos.",
+  "insights.compare.choose": "Elige un compañero",
+  "insights.compare.with": "Comparar con {name}",
+  "insights.compare.clear": "Quitar",
+  "insights.compare.another": "Elegir otro compañero",
+  "insights.compare.loading": "Comparando los partidos que jugaron juntos…",
+  "insights.compare.error": "No pudimos cargar esta comparación.",
+  "insights.compare.notFound": "No hay partidos compartidos con {name} en este periodo.",
+  "insights.compare.notFoundPartial":
+    "No encontramos partidos compartidos con {name}. Puede faltar alguno porque los datos están incompletos.",
+  "insights.compare.you": "Tú",
+  "insights.compare.together": "Balance juntos: {record}",
+  "insights.compare.attributes": "Atributos comparados",
+  "insights.compare.attribute": "Atributo",
+  "insights.compare.metrics": "Métricas comparadas",
+  "insights.compare.sample": "Muestra",
+  "insights.compare.sampleOf": "{count} de {shared}",
+  "insights.compare.sampleNote":
+    "La muestra indica en cuántos partidos compartidos EA envió el dato de los dos.",
+  "insights.compare.goals": "Goles por partido",
+  "insights.compare.assists": "Asistencias por partido",
+  "insights.compare.mvps": "Premios MVP",
+  "insights.compare.passes": "Pases completados por partido",
+  "insights.compare.tackles": "Entradas con éxito por partido",
+  "insights.compare.saves": "Paradas por partido",
+  "insights.compare.noAttempts": "Sin intentos",
+  "insights.compare.total": "{total} en total",
+  "insights.streaks.title": "Rachas recientes",
+  "insights.streaks.window": ({ count }) =>
+    count === 1
+      ? "1 partido de la ventana reciente de EA. No son récords históricos."
+      : `${count} partidos de la ventana reciente de EA. No son récords históricos.`,
+  "insights.streaks.no_appearances": "No jugaste ningún partido en este periodo.",
+  "insights.streaks.incomplete_window":
+    "Falta una modalidad de EA, así que no podemos afirmar ninguna racha.",
+  "insights.streaks.wins": "Victorias seguidas",
+  "insights.streaks.scoring": "Partidos seguidos marcando",
+  "insights.streaks.assisting": "Partidos seguidos asistiendo",
+  "insights.streaks.current": "Actual",
+  "insights.streaks.longest": "Más larga",
+  "insights.streaks.atLeast": ({ count }) =>
+    count === 1 ? "Al menos 1 partido" : `Al menos ${count} partidos`,
+  "insights.streaks.undetermined": "Sin datos para saberlo",
+  "insights.consistency.title": "Regularidad del rating",
+  "insights.consistency.deviation": "± {value} puntos",
+  "insights.consistency.formula":
+    "Desviación estándar de {count} ratings. Cuanto más baja, más regular eres.",
+  "insights.consistency.mean": "Media",
+  "insights.consistency.lowest": "Más bajo",
+  "insights.consistency.highest": "Más alto",
+  "insights.consistency.insufficient_sample":
+    "Tienes {count} de los {required} ratings necesarios. Prueba con un periodo más amplio.",
+  "insights.consistency.missing_data":
+    "EA envió el rating de {count} de los {required} partidos necesarios. Ampliar el periodo puede no bastar.",
+  "insights.card.title": "Tu tarjeta de jugador",
+  "insights.card.privacy":
+    "La imagen incluye solo lo que ves aquí. No se publica nada hasta que la compartas.",
+  "insights.card.loading": "Preparando tu tarjeta…",
+  "insights.card.error": "No pudimos cargar tu tarjeta.",
+  "insights.card.empty": "Necesitas al menos un partido en este periodo para crear tu tarjeta.",
+  "insights.card.alt": "Tarjeta de {gamertag}, {position} de {club}. Valoración Futrob: {rating}",
+  "insights.card.rating": "Valoración Futrob",
+  "insights.card.ratingMissing": "Sin valoración: EA no envió datos de {attributes}.",
+  "insights.card.formula":
+    "Cálculo de Futrob, no de EA. Va de 0 a {max} y pondera los atributos según el rol ({role}): {weights}.",
+  "insights.card.sample": ({ count }) =>
+    count === 1 ? "Muestra: 1 partido · datos de EA" : `Muestra: ${count} partidos · datos de EA`,
+  "insights.card.theme": "Color",
+  "insights.card.theme.graphite": "Grafito",
+  "insights.card.theme.lime": "Lima",
+  "insights.card.theme.olive": "Oliva",
+  "insights.card.layout": "Diseño",
+  "insights.card.layout.radar": "Radar",
+  "insights.card.layout.bars": "Barras",
+  "insights.card.download": "Descargar PNG",
+  "insights.card.downloaded": "Descargamos tu tarjeta en PNG.",
+  "insights.card.share": "Compartir",
+  "insights.card.shared": "Tarjeta compartida.",
+  "insights.card.shareFallback":
+    "Este dispositivo no puede compartir la imagen. La descargamos en PNG.",
+  "insights.card.shareTitle": "Tarjeta de {gamertag} en Futrob",
+  "insights.card.exportError": "No pudimos crear la imagen. Inténtalo de nuevo.",
   "pricing.subtitle": "Empieza gratis y sube de plan cuando tu operación crezca.",
   "pricing.unavailable": "No pudimos cargar los planes. Vuelve a intentarlo en unos minutos.",
   "pricing.recommended": "Recomendado",
@@ -2035,6 +2265,17 @@ export const es = {
   "competitions.form.formatPlaceholder": "Selecciona un formato",
   "competitions.form.formatDescription":
     "Las reglas iniciales se asignarán según el formato y podrás ajustarlas antes de publicar.",
+  "competitions.resultSource.label": "Fuente de resultados",
+  "competitions.resultSource.eaClubs": "Automático (EA Clubs)",
+  "competitions.resultSource.eaClubs.help":
+    "Futrob busca los partidos en EA y los capitanes eligen.",
+  "competitions.resultSource.manual": "Manual",
+  "competitions.resultSource.manual.help": "Los capitanes o la organización escriben el marcador.",
+  "competitions.resultSource.playerStats": "Registrar estadísticas básicas por jugador",
+  "competitions.resultSource.playerStats.help":
+    "Goles, asistencias y tarjetas de quienes jugaron. Sin esto solo se carga el marcador.",
+  "competitions.resultSource.summary.manual": "Manual · solo marcador",
+  "competitions.resultSource.summary.manualWithStats": "Manual · con estadísticas por jugador",
   "competitions.form.select": "Selecciona",
   "competitions.form.minTeams": "Mínimo de equipos",
   "competitions.form.minTeams.help": "Hacen falta para publicar.",
@@ -2919,6 +3160,16 @@ export const es = {
     `Paso ${current} de ${total} · ${label}`,
   "player.gameData.setup.saveFailed": "No se pudo completar el registro. Inténtalo de nuevo.",
   "player.gameData.identifier.title": "Identificador del jugador",
+  "player.manualStats.title": "Estadísticas oficiales de tus competiciones",
+  "player.manualStats.description":
+    "Estas competiciones cargan los resultados a mano, así que sus cifras no salen de EA.",
+  "player.manualOnly.title": "Tus resultados están en cada competición",
+  "player.manualOnly.description":
+    "Aquí solo aparecen partidos de EA y tus competiciones cargan los resultados a mano.",
+  "player.gameData.manualOnly.title": "No necesitas una cuenta de EA",
+  "player.gameData.manualOnly.description":
+    "Tus competiciones cargan los resultados a mano. Conecta EA solo si quieres ver tus partidos de Clubs.",
+  "player.gameData.manualOnly.action": "Conectar EA de todos modos",
   "player.gameData.identifier.empty": "Todavía no registraste un identificador de EA.",
   "player.gameData.identifier.edit": "Editar identificador",
   "player.gameData.identifier.editTitle": "Editar identificador",
@@ -3392,6 +3643,15 @@ export const es = {
   "competition.rankings.range": ({ start, end, total }) => `${start}–${end} de ${total} jugadores`,
   "competition.rankings.eligibility": ({ matches, percent }) =>
     `Al menos ${matches} ${Number(matches) === 1 ? "partido" : "partidos"} o el ${percent} de los minutos de su equipo.`,
+  "competition.rankings.eligibility.appearances": ({ matches, percent }) =>
+    `Al menos ${matches} ${Number(matches) === 1 ? "partido" : "partidos"} o el ${percent} de los partidos de su equipo.`,
+  "competition.rankings.notMeasured.title": "Esta competición no lo mide",
+  "competition.rankings.notMeasured.description":
+    "Los resultados se cargan a mano y este dato no se registra. Consulta los goleadores y asistentes.",
+  "statistics.dataSource.manual": "Los resultados de esta competición se cargan a mano.",
+  "statistics.dataSource.unavailable": ({ metrics }) =>
+    `Sin registro de: ${metrics}. Verás un guion o «Sin datos», no un cero.`,
+  "statistics.dataSource.notMeasured": "No se mide en esta competición",
   "competition.rankings.column.position": "Pos.",
   "competition.rankings.column.positionTitle": "Posición",
   "competition.rankings.column.player": "Jugador",
@@ -3614,6 +3874,8 @@ export const es = {
   "teamPerformance.reason.missing_components": "Faltan componentes",
   "teamPerformance.reason.projection_incomplete": "Proyección incompleta",
   "teamPerformance.missing": ({ metrics }) => `Falta: ${metrics}`,
+  "teamPerformance.withoutShots":
+    "El índice necesita los tiros para calcular la eficiencia: sin ellos ningún equipo recibe uno.",
   "teamPerformance.standingsLink": "Ver clasificación oficial",
   "pages.competition.rules.title": "Reglamento",
   "pages.competition.rules.subtitle":
@@ -4162,6 +4424,131 @@ export const es = {
   "encounter.detail.approved": "Resultado aprobado",
   "encounter.detail.approvedHelp": "El resultado ya cuenta para la clasificación.",
   "encounter.detail.recorded": "El resultado quedó registrado.",
+  // Variante manual (ADR-0035): cada `manual.<clave>` reemplaza a `<clave>` en competiciones sin EA.
+  "manual.encounter.detail.ea": "Marcadores",
+  "manual.encounter.tabs.selection": "Carga y confirmación",
+  "manual.encounter.overview.table.eaMatch": "Origen",
+  "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
+    `${candidates === 1 ? "1 marcador cargado" : `${candidates} marcadores cargados`} · ${requests === 1 ? "1 reprogramación" : `${requests} reprogramaciones`} · ${actions === 1 ? "1 evento en historial" : `${actions} eventos en historial`}`,
+  "manual.encounter.overview.openSelection": "Ver marcadores cargados",
+  "manual.encounter.overview.pendingDescription":
+    "Revisa los partidos programados y continúa en Carga y confirmación para cargar, proponer o confirmar el resultado oficial.",
+  "manual.encounter.selection.lockedNotice":
+    "El resultado oficial ya fue aprobado. Los marcadores quedan en solo lectura.",
+  "manual.encounter.slots.description": "Este es el marcador que propondrás al rival.",
+  "manual.encounter.slot.unassigned": "Sin marcador cargado",
+  "manual.encounter.slot.unmatched": "Este marcador no es de estos equipos.",
+  "manual.encounter.slot.clear": ({ slot }) => `Quitar marcador del partido ${slot}`,
+  "manual.encounter.preview.incomplete": "Carga el marcador de cada partido para ver la serie.",
+  "manual.encounter.candidates.title": "Marcadores cargados",
+  "manual.encounter.candidates.description":
+    "Un marcador cargado no es oficial hasta que el rival lo confirme o la organización lo apruebe.",
+  "manual.encounter.candidates.list": "Marcadores cargados",
+  "manual.encounter.candidates.empty.title": "Sin marcadores todavía",
+  "manual.encounter.candidates.empty.description":
+    "Aparecerán aquí cuando un capitán o la organización cargue el resultado.",
+  "manual.encounter.candidates.error": "No pudimos cargar los marcadores.",
+  "manual.encounter.candidates.refresh": "Actualizar marcadores",
+  "manual.encounter.candidates.refreshing": "Actualizando marcadores",
+  "manual.encounter.candidates.refreshFailed":
+    "No pudimos actualizar. Ves los últimos marcadores cargados.",
+  "manual.encounter.candidates.forbidden.title": "Marcadores restringidos",
+  "manual.encounter.candidates.forbidden.description":
+    "Solo los equipos del enfrentamiento y la organización ven los marcadores antes de que sean oficiales.",
+  "manual.encounter.next.pick": ({ slot }) => `Partido ${slot} · Carga el marcador`,
+  "manual.encounter.next.empty": "Carga el marcador y propónlo al rival",
+  "manual.encounter.next.review": "Revisa el marcador antes de enviarlo",
+  "manual.encounter.selection.incomplete":
+    "No podemos mostrar todos los marcadores de la propuesta. Actualiza antes de confirmar.",
+  "manual.encounter.selection.same":
+    "Es la misma carga, con el mismo marcador y estadísticas. Enviar esta alternativa equivale a confirmar.",
+  "manual.encounter.selection.check": "Comprueba el marcador. El rival tendrá 24 h para responder.",
+  "manual.encounter.selection.empty.description":
+    "Carga el marcador de cada partido y propónlo al rival.",
+  "manual.encounter.selection.slot.match": "Marcador cargado a mano",
+  "manual.encounter.selection.slot.played": ({ time }) => `Cargado a mano · partido de ${time}`,
+  "manual.encounter.selection.slot.empty": ({ slot }) => `Partido ${slot}: sin marcador cargado`,
+  "manual.encounter.selection.slot.missing": ({ slot }) =>
+    `Partido ${slot}: el marcador ya no está disponible`,
+  "manual.encounter.selection.slot.unmatched": ({ slot }) =>
+    `Partido ${slot}: marcador de otros equipos`,
+  "manual.encounter.selection.history.action.reference_reuse_rejected":
+    "Marcador ya usado en otro enfrentamiento",
+  "manual.encounter.selection.command.propose.trigger": "Proponer marcador",
+  "manual.encounter.selection.command.propose.title": "Proponer el marcador al rival",
+  "manual.encounter.selection.command.propose.description":
+    "El rival recibirá este marcador para confirmarlo, rechazarlo o proponer otro.",
+  "manual.encounter.selection.command.propose_alternative.title": "Proponer otro marcador",
+  "manual.encounter.selection.command.propose_alternative.description":
+    "Comparamos la carga completa: marcador y estadísticas de jugadores. Si algo cambia, aunque sea una asistencia con el mismo marcador, el resultado pasa a disputa y decide la organización.",
+  "manual.encounter.selection.dialog.slotsIncomplete":
+    "Carga el marcador de cada partido antes de enviar.",
+  "manual.encounter.selection.status.awaiting_provider_data": "Esperando el marcador",
+  "manual.encounter.selection.flags.provider_data_incomplete": "Datos incompletos en un marcador",
+  "manual.encounter.selection.flags.provider_match_disconnected":
+    "Hubo una desconexión en un partido",
+  "manual.encounter.administrative.kindHelp.manual_result":
+    "Marcador cargado o corregido por la organización.",
+  "manual.encounter.administrative.slot.source.provider": "Marcador cargado",
+  "manual.encounter.administrative.slot.match": "Marcador cargado",
+  "manual.encounter.administrative.slot.matchEmpty":
+    "Nadie cargó un marcador para este partido. Cárgalo antes o usa un marcador administrativo.",
+  "manual.encounter.administrative.matchRequired":
+    "Elige un marcador cargado o usa un marcador administrativo.",
+  "manual.errors.results.invalid_selection": "La propuesta no es válida. Revisa los marcadores.",
+  "manual.errors.results.duplicate_provider_match":
+    "Usaste el mismo marcador en dos partidos oficiales.",
+  "manual.errors.results.reference_already_claimed":
+    "Un marcador de esta propuesta ya cuenta en otro enfrentamiento.",
+  "manual.errors.results.candidate_not_associated":
+    "Un marcador de esta propuesta ya no pertenece a este enfrentamiento.",
+  "manual.errors.results.provider_match_snapshot_missing":
+    "Faltan los datos de un marcador de esta propuesta. Inténtalo más tarde.",
+  "encounter.manual.form.title": "Cargar el resultado",
+  "encounter.manual.form.description":
+    "Escribe el marcador de cada partido. Después lo revisas y lo propones al rival.",
+  "encounter.manual.form.alternative": "Cargar otro marcador",
+  "encounter.manual.form.alternativeDescription":
+    "Corrige lo que no coincide, sea el marcador o las estadísticas de un jugador. Cualquier cambio que envíes lo decide la organización.",
+  "encounter.manual.form.operator": "Cargar resultado como organización",
+  "encounter.manual.form.operatorDescription":
+    "Escribe el marcador y apruébalo sin esperar a los equipos. Se te pedirá un motivo.",
+  "encounter.manual.form.submit": "Guardar y revisar propuesta",
+  "encounter.manual.form.operatorSubmit": "Guardar y aprobar",
+  "encounter.manual.form.submitting": "Guardando…",
+  "encounter.manual.form.unknown":
+    "No sabemos si el marcador se guardó. Vuelve a enviarlo: no se duplicará.",
+  "encounter.manual.form.goals": ({ team }) => `Goles de ${team}`,
+  "encounter.manual.early.title": "Aún no puedes cargar el resultado",
+  "encounter.manual.early.description": ({ time }) =>
+    `La carga se abre cuando empiece el último partido: ${time}.`,
+  "encounter.manual.players.team": ({ team, count }) =>
+    `${team} · ${count === 1 ? "1 jugador" : `${count} jugadores`}`,
+  "encounter.manual.players.label": ({ team, slot }) =>
+    `Jugadores de ${team} en el partido ${slot}`,
+  "encounter.manual.players.help":
+    "Marca a quienes jugaron, aunque no hayan marcado: así cuenta su partido.",
+  "encounter.manual.players.all": "Marcar todos",
+  "encounter.manual.players.empty": "Este equipo no tiene jugadores en su plantilla.",
+  "encounter.manual.players.unnamed": "Jugador sin nombre",
+  "encounter.manual.players.goals": "Goles",
+  "encounter.manual.players.assists": "Asistencias",
+  "encounter.manual.players.yellowCards": "Amarillas",
+  "encounter.manual.players.redCards": "Rojas",
+  "encounter.manual.line.goals": ({ count }) => (count === 1 ? "1 gol" : `${count} goles`),
+  "encounter.manual.line.assists": ({ count }) =>
+    count === 1 ? "1 asistencia" : `${count} asistencias`,
+  "encounter.manual.line.yellowCards": ({ count }) =>
+    count === 1 ? "1 amarilla" : `${count} amarillas`,
+  "encounter.manual.line.redCards": ({ count }) => (count === 1 ? "1 roja" : `${count} rojas`),
+  "encounter.manual.line.played": "Participó",
+  "encounter.manual.line.appearances": ({ count }) =>
+    count === 1 ? "1 jugador participó" : `${count} jugadores participaron`,
+  "encounter.manual.line.noPlayers": "Sin estadísticas de jugadores",
+  "encounter.manual.captured": ({ author, time }) => `Cargado por ${author} · ${time}`,
+  "encounter.manual.captured.organizer": "la organización",
+  "encounter.manual.badge.proposed": "En la propuesta",
+  "encounter.manual.badge.official": "Oficial",
   "encounter.detail.ea": "Partidos EA",
   "encounter.detail.restricted": "Acceso restringido",
   "encounter.detail.empty": "Sin solicitudes",

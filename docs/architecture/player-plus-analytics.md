@@ -30,6 +30,16 @@ Todos son `GET`, exigen `externalClubId` y aceptan `from` y `to` juntos.
    su clave por actor, cuenta, club, periodo y acceso, y vaciarla al perder el acceso.
 5. El límite de peticiones es `player-insights`, aparte del que usa el perfil gratuito.
 
+### Cliente web
+
+`player-insights-queries.ts` aplica el punto 4 en Mis estadísticas:
+
+- Perder el acceso borra los análisis y el perfil con `includeInsights=true`. Cambiar de actor o de
+  cuentas vinculadas borra los análisis anteriores.
+- Un 402 o un 403 también los borra. Las consultas de análisis en pantalla adoptan ese rechazo sin
+  repetir la petición. Un 402 vuelve a leer el plan. El perfil gratuito no se toca.
+- Otro error conserva la última respuesta y ofrece reintentar.
+
 ## Muestras y datos ausentes
 
 - `null` es un dato que EA no envió. Un cero real es `0`. Un 0/0 es `zero_denominator`.

@@ -71,6 +71,7 @@ const SCENARIO_IDS = [
   "matrix11",
   "matrix12",
   "empty",
+  "manualOnly",
   "selectClub",
   "invitedWithoutClub",
   "urgentWithoutClub",
@@ -201,6 +202,14 @@ function scenarioState(id: ScenarioId): HomeStoryState {
         gameProfile: { status: "needs_club" },
         competitions: competitionsMineFixture([]),
         overlay: null,
+      };
+    case "manualOnly":
+      return {
+        ...scenarioState("empty"),
+        nextEncounter: nextEncounterResponseFixture(),
+        competitions: competitionsMineFixture([
+          accessibleCompetitionFixture({ resultSource: "manual" }),
+        ]),
       };
     case "urgentWithoutClub":
       return { ...scenarioState("invitedWithoutClub"), pendingMatch: true };
@@ -723,6 +732,15 @@ export const Empty = story("Empty", "empty", async ({ canvasElement }) => {
   await expectText(canvasElement, "Empieza con tus datos de juego");
   await expectText(canvasElement, "Registrar identificador");
 });
+
+export const ManualOnly = story(
+  "Solo competiciones manuales",
+  "manualOnly",
+  async ({ canvasElement }) => {
+    await expectText(canvasElement, "Liga Futrob");
+    await expect(within(canvasElement).queryByText("Registrar identificador")).toBeNull();
+  },
+);
 
 export const SelectClub = story("Select club", "selectClub", async ({ canvasElement }) => {
   const canvas = within(canvasElement);

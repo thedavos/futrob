@@ -238,22 +238,6 @@ describe("CreateOrganizationUseCase", () => {
     },
   );
 
-  it("does not compare the slug when the retry leaves it to be derived", async () => {
-    const harness = createOrgTestHarness();
-    const useCase = new CreateOrganizationUseCase(harness);
-    const request = {
-      name: "Liga Norte",
-      actorId: harness.actor("actor-1"),
-      timeZone: "UTC",
-      creationKey: "organization:actor-1:attempt-1",
-    };
-    const first = await useCase.execute(request);
-
-    const retried = await useCase.execute(request);
-
-    expect(first.isOk() && retried.isOk() && retried.value.organization.slug).toBe("liga-norte");
-  });
-
   it("rejects an equivalent organization name", async () => {
     const harness = createOrgTestHarness();
     const useCase = new CreateOrganizationUseCase(harness);

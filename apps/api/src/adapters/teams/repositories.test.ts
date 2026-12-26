@@ -14,6 +14,9 @@ import type {
   ExternalClubConnectionRepository,
   ExternalClubCrestRepository,
   PlayerGameAccountRepository,
+  PlayerProfile,
+  PlayerProfileBatchReader,
+  PlayerProfileRepository,
 } from "@futrob/teams";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { asPgPool } from "@/adapters/persistence/pg-test-double.ts";
@@ -628,6 +631,42 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
     });
     expect((await connections.findByTeam(asTeamId("team-b")))?.crestAssetId).toBe("333");
     expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
+  });
+});
+
+async function postgresProfiles() {
+  if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+  const schema = await createIsolatedSchema(databaseUrl, "teams_profiles");
+  schemas.push(schema);
+  await migrateIsolatedSchema(schema.pool);
+  await seedActors(schema.pool, "actor-1", "actor-2", "actor-3", "actor-without-profile");
+  return new PostgresPlayerProfileRepository(schema.pool);
+}
+
+const profileCases: Array<
+  [string, () => Promise<PlayerProfileRepository & PlayerProfileBatchReader>]
+> = [["in-memory", async () => new InMemoryPlayerProfileRepository()]];
+if (databaseUrl) profileCases.push(["Postgres", postgresProfiles]);
+
+describe.each(profileCases)("%s findByActors", (_name, createRepository) => {
+  it("returns one profile per requested actor and skips actors without one", async () => {
+    const profiles = await createRepository();
+    const [first, second, third] = ["1", "2", "3"].map((id) => ({
+      id: `profile-${id}`,
+      actorId: asActorId(`actor-${id}`),
+      createdAt,
+    })) as [PlayerProfile, PlayerProfile, PlayerProfile];
+    for (const profile of [first, second, third]) await profiles.saveIfAbsent(profile);
+
+    const found = await profiles.findByActors([
+      second.actorId,
+      first.actorId,
+      second.actorId,
+      asActorId("actor-without-profile"),
+    ]);
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([first, second]));
+    expect(await profiles.findByActors([])).toEqual([]);
   });
 });
 

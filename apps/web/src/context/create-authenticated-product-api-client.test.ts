@@ -5,10 +5,7 @@ import {
   AuthServiceUnavailableError,
 } from "@/modules/identity/server/auth-errors.ts";
 import { BffRateLimitUnavailableError } from "@/shared/infrastructure/rate-limit/enforce-bff-rate-limit.ts";
-import {
-  productApiBffErrorResponse,
-  productApiBffErrorResponseForError,
-} from "./product-api-bff-error-response.ts";
+import { productApiBffErrorResponseForError } from "./product-api-bff-error-response.ts";
 import { ProductApiUnreachableError } from "./product-api-client.ts";
 
 describe("productApiBffErrorResponse", () => {
@@ -117,16 +114,6 @@ describe("productApiBffErrorResponse", () => {
 
   it("sanitizes unexpected BFF failures without a request ID", async () => {
     const response = productApiBffErrorResponseForError(new Error("secret database detail"));
-
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({
-      code: "api.unexpected_error",
-      messageKey: "errors.api.unexpected_error",
-    });
-  });
-
-  it("handles non-error thrown values via the unexpected branch", async () => {
-    const response = productApiBffErrorResponse({ kind: "unexpected" });
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({

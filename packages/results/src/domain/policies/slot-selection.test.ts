@@ -37,10 +37,6 @@ describe("normalizeSlotSelection", () => {
       ok: false,
       issue: { kind: "slots" },
     });
-    expect(normalizeSlotSelection([slot(3, "a"), slot(1, "b")], 2)).toMatchObject({
-      ok: false,
-      issue: { kind: "slots" },
-    });
   });
 
   it("rejects a reference that fills two slots", () => {

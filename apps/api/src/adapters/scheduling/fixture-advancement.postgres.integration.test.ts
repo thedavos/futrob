@@ -11,13 +11,15 @@ import {
 import {
   asActorId,
   asCompetitionId,
+  asEncounterId,
+  asOfficialMatchSlotId,
   asOrganizationId,
   asTeamId,
   type EncounterId,
   type TeamId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { PostgresTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import {
   createIsolatedSchema,
@@ -152,6 +154,27 @@ suite("fixture advancement on Postgres", () => {
     await fixtures.markSuperseded(organizationId, competitionId, "other-plan");
     expect(await fixtures.findActiveStageKind(target)).toBeNull();
   });
+
+  it("lists an active plan as findById returns it, reading its header once", async () => {
+    const { pool, plan } = await setup();
+    const fixtures = new PostgresFixturePlanRepository(pool);
+    const withdrawn = await fixtures.setWithdrawnTeams({
+      organizationId,
+      competitionId,
+      fixturePlanId: plan.id,
+      revision: plan.revision,
+      teamIds: [teams[0]!],
+    });
+
+    const query = vi.spyOn(pool, "query");
+    const listed = await fixtures.listActive(organizationId, competitionId);
+
+    expect(withdrawn).toMatchObject({ revision: plan.revision + 1, withdrawnTeamIds: [teams[0]] });
+    expect(listed).toEqual([withdrawn]);
+    expect(query).toHaveBeenCalledTimes(4);
+    await fixtures.markSuperseded(organizationId, competitionId, "other-plan");
+    expect(await fixtures.listActive(organizationId, competitionId)).toEqual([]);
+  });
 });
 
 suite("fixture generation with knockout byes on Postgres", () => {
@@ -192,6 +215,63 @@ suite("fixture generation with knockout byes on Postgres", () => {
     expect(await countAll(pool, "encounter_schedule_snapshots")).toBe(2);
     expect(await countAll(pool, "official_matches")).toBe(4);
     expect(events).toHaveLength(2);
+  });
+
+  it("writes nothing when an Encounter ID already belongs to another competition", async () => {
+    const seeds = ["seed-1", "seed-2", "seed-3", "seed-4"].map(asTeamId);
+    const { pool, generate } = await generationSetup(seeds);
+    const [taken, free] = (await generate()).stages[0]!.rounds[0]!.encounters;
+    await insertTenant(pool, "org-foreign", "comp-foreign");
+    await pool.query(`DELETE FROM fixture_plans`);
+    await pool.query(`DELETE FROM official_matches`);
+    await pool.query(`DELETE FROM encounter_schedule_snapshots WHERE encounter_id = $1`, [
+      free!.id,
+    ]);
+    await pool.query(
+      `UPDATE encounter_schedule_snapshots
+       SET organization_id = 'org-foreign', competition_id = 'comp-foreign'`,
+    );
+    const encounters = new PostgresEncounterScheduleRepository(pool);
+    const foreign = await encounters.findById(taken!.id);
+
+    await expect(generate()).rejects.toMatchObject({ code: "23503" });
+
+    expect(await encounters.findById(taken!.id)).toEqual(foreign);
+    expect(await countAll(pool, "encounter_schedule_snapshots")).toBe(1);
+    expect(await countAll(pool, "official_matches")).toBe(0);
+    expect(await countAll(pool, "fixture_plans")).toBe(0);
+  });
+
+  it("updates own Encounters in one batch and leaves a foreign row untouched", async () => {
+    const { pool, generate } = await generationSetup(["seed-1", "seed-2"].map(asTeamId));
+    const [own] = (await generate()).stages[0]!.rounds[0]!.encounters;
+    const encounters = new PostgresEncounterScheduleRepository(pool);
+    const matches = new PostgresOfficialMatchRepository(pool);
+    const before = await encounters.findById(own!.id);
+    const moved = { ...before!, scheduledStartAt: new Date("2026-12-01T01:00:00.000Z") };
+    const added = { ...moved, encounterId: asEncounterId("added") };
+
+    await encounters.upsertMany([
+      { ...moved, competitionId: asCompetitionId("comp-other") },
+      added,
+    ]);
+    expect(await encounters.findById(own!.id)).toEqual(before);
+    expect(await encounters.findById(added.encounterId)).toEqual(added);
+    await encounters.upsertMany([moved]);
+    expect(await encounters.findById(own!.id)).toEqual(moved);
+
+    const [first, second] = await matches.listByEncounter(own!.id);
+    const next = [first!, second!].map((match) => ({
+      ...match,
+      id: asOfficialMatchSlotId(`${match.id}:again`),
+      scheduledStartAt: moved.scheduledStartAt,
+    }));
+    await matches.upsertMany(next);
+    expect(await matches.listByEncounter(own!.id)).toEqual([first, second]);
+    await matches.saveSchedules(next);
+    expect(await matches.listByEncounter(own!.id)).toEqual(
+      [first!, second!].map((match) => ({ ...match, scheduledStartAt: moved.scheduledStartAt })),
+    );
   });
 });
 

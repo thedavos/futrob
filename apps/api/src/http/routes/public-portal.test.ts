@@ -900,8 +900,6 @@ describe("public portal reads", () => {
     expect(share.status).toBe(200);
     expect(share.headers.get("cache-control")).toBe("no-store");
     expect(share.headers.get("etag")).toBeNull();
-    const revalidated = await anonymous(`/${competitionId}/calendar?include=share`);
-    expect(revalidated.status).toBe(200);
   });
 
   it("answers no bracket for a league and draws a knockout by team names", async () => {

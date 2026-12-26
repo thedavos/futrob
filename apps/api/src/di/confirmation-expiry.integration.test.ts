@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { asActorId } from "@futrob/shared-kernel";
 import {
   apiErrorSchema,
@@ -632,21 +632,20 @@ suite("DEC-021 Postgres confirmation and recovery", () => {
             });
       let expiredPromise: ReturnType<typeof modules.officialSelection.expire.execute> | undefined;
       try {
-        let waiting = false;
-        for (let attempt = 0; attempt < 200; attempt += 1) {
-          const observed = await isolated.pool.query(
-            `SELECT EXISTS (
+        // 200 polls without a pause ended before the response reached the lock on a busy machine.
+        await vi.waitFor(
+          async () => {
+            const observed = await isolated.pool.query(
+              `SELECT EXISTS (
           SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
           AND objid = (hashtextextended($1, 0) & 4294967295)::oid
         ) AS waiting`,
-            [`scheduling:encounter:${ENCOUNTER}`],
-          );
-          if (observed.rows[0].waiting === true) {
-            waiting = true;
-            break;
-          }
-        }
-        if (!waiting) throw new Error("Response did not reach the Encounter lock");
+              [`scheduling:encounter:${ENCOUNTER}`],
+            );
+            expect(observed.rows[0].waiting).toBe(true);
+          },
+          { timeout: 15_000, interval: 10 },
+        );
         clock.value = new Date("2026-10-04T20:00:00.000Z");
         expiredPromise = modules.officialSelection.expire.execute(expiry);
       } finally {

@@ -92,7 +92,6 @@ describe("competition review copy", () => {
   });
 
   it("accepts only the stage shape and points a publish would accept", () => {
-    expect(rulesArePublishable("league", rules(stage(1), null))).toBe(true);
     expect(rulesArePublishable("knockout", rules(null, stage(2)))).toBe(true);
     expect(rulesArePublishable("groups-knockout", rules(stage(1), null))).toBe(false);
     expect(

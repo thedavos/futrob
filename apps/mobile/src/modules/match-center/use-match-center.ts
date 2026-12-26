@@ -4,6 +4,7 @@ import type {
   EncounterViewDto,
   EncounterProviderSyncDto,
   ListEncounterCandidatesResponse,
+  ListManualCandidatesResponse,
   MatchCenterSelectionSectionDto,
   OfficialSelectionCommandResponse,
   VoidOfficialResultResponse,
@@ -61,6 +62,18 @@ export type CandidatesState =
       readonly refresh: () => void;
     };
 
+/** Where a `manual` competition gets its results, in place of the EA candidates. */
+export type ManualState =
+  | { readonly kind: "forbidden" }
+  | { readonly kind: "error"; readonly retry: () => void; readonly retrying: boolean }
+  | {
+      readonly kind: "ready";
+      readonly data: ListManualCandidatesResponse;
+      readonly readAt: number;
+      readonly refreshing: boolean;
+      readonly refresh: () => void;
+    };
+
 /** `hidden` covers both «not a representative» and «not known yet»: nothing renders. */
 export type TeamPanelState =
   | { readonly kind: "hidden" }
@@ -91,6 +104,8 @@ export interface MatchCenter {
   readonly changes: ScheduleChangesState;
   readonly encounter: EncounterState;
   readonly candidates: CandidatesState;
+  /** Set only for a competition whose results are typed in. */
+  readonly manual: ManualState | null;
   readonly team: TeamPanelState;
   readonly review: ReviewPanelState;
 }
@@ -212,6 +227,22 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
     };
   })();
 
+  const manual: ManualState | null = (() => {
+    if (!belongsHere || !detail.manual) return null;
+    const read = detail.manual;
+    const refetch = () => void matchCenterQuery.refetch();
+    if (read.status === "forbidden") return { kind: "forbidden" };
+    if (read.status === "unavailable")
+      return { kind: "error", retry: refetch, retrying: matchCenterQuery.isFetching };
+    return {
+      kind: "ready",
+      data: read.data,
+      readAt: matchCenterQuery.dataUpdatedAt,
+      refreshing: matchCenterQuery.isFetching,
+      refresh: refetch,
+    };
+  })();
+
   const team: TeamPanelState =
     side && actingTeamId
       ? {
@@ -245,7 +276,7 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
             retrying: matchCenterQuery.isFetching,
           }
         : { kind: "loading" };
-  return { encounter, candidates, team, review, cover, changes };
+  return { encounter, candidates, manual, team, review, cover, changes };
 }
 
 function buildSelectionRead<Intent>({
@@ -286,6 +317,9 @@ function buildSelectionRead<Intent>({
           error instanceof Error
             ? commandOutcomeOf(error)
             : ({ ok: false, failure: "unknown", code: null } as const);
+        // The rest of the bracket was already played: reading again cannot make it possible.
+        if (!outcome.ok && outcome.code === "scheduling.advancement_not_reversible")
+          return { ...outcome, failure: "invalid" };
         if (!outcome.ok && (outcome.failure === "conflict" || outcome.failure === "refused"))
           await reload();
         return outcome;

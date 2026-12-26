@@ -70,6 +70,25 @@ describe("CompetitionTeamsView", () => {
     expect(screen.queryByRole("button", { name: "Aprobar" })).toBeNull();
   });
 
+  it("neither shows nor asks for EA clubs when results are typed in", () => {
+    const detail = { ...teamManagementFixture(), externalClub: null };
+    const capabilities = {
+      manageRoster: false,
+      manageRoles: false,
+      manageInvitations: true,
+      manageExternalClub: true,
+      manageEntries: false,
+      unavailable: false,
+    };
+    const view = renderView({ detail, capabilities, manualResults: true });
+
+    expect(document.body.textContent).not.toMatch(/\bEA\b/);
+
+    view.rerenderView({ selectedTeamId: null, detail: null, items: [teamSummaryFixture(detail)] });
+    expect(screen.getByText("Cuervos FC")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\bEA\b/);
+  });
+
   it("keeps the list context in an actionable empty state", () => {
     renderView({ items: [], detail: null, selectedTeamId: null });
 

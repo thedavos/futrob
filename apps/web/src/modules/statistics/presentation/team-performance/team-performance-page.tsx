@@ -4,7 +4,10 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChartLineUpIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
-import type { TeamPerformanceRankingSnapshotDto } from "@futrob/api-contracts";
+import type {
+  StatisticsDataSourceDto,
+  TeamPerformanceRankingSnapshotDto,
+} from "@futrob/api-contracts";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import {
   Alert,
@@ -31,6 +34,7 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useCan } from "@/shared/presentation/permissions/index.ts";
 import { invalidateEffectiveAccessQueries } from "@/shared/presentation/query/invalidate-effective-access.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
+import { DataSourceNotice } from "../data-source-notice.tsx";
 import { Criteria } from "./team-performance-criteria.tsx";
 import {
   teamPerformanceRows,
@@ -56,6 +60,8 @@ export type TeamPerformanceState =
       readonly kind: "ready";
       /** Null until the first rebuild after an official result is approved. */
       readonly ranking: TeamPerformanceRankingSnapshotDto | null;
+      /** Absent from an older API. */
+      readonly dataSource?: StatisticsDataSourceDto;
       /** Set when a background refresh failed and the cached ranking stays on screen. */
       readonly refreshRetry?: () => void;
     };
@@ -88,6 +94,7 @@ export function TeamPerformanceRoute(scope: Scope) {
       return {
         kind: "ready",
         ranking: result.response.ranking,
+        dataSource: result.response.dataSource,
         refreshRetry: query.isRefetchError ? () => void query.refetch() : undefined,
       };
     }
@@ -277,6 +284,7 @@ export function TeamPerformancePageView({
             return (
               <RankingContent
                 key={competitionId}
+                dataSource={state.dataSource}
                 names={names}
                 ranking={state.ranking}
                 refreshRetry={state.refreshRetry}
@@ -294,11 +302,13 @@ export function TeamPerformancePageView({
 }
 
 function RankingContent({
+  dataSource,
   names,
   ranking,
   refreshRetry,
   t,
 }: {
+  readonly dataSource?: StatisticsDataSourceDto;
   readonly names: TeamPerformanceNames;
   readonly ranking: TeamPerformanceRankingSnapshotDto;
   readonly refreshRetry?: () => void;
@@ -314,6 +324,16 @@ function RankingContent({
       {refreshRetry ? (
         <RetryAlert message={t("teamPerformance.refreshError")} retry={refreshRetry} t={t} />
       ) : null}
+      <DataSourceNotice
+        // The index needs shots for both efficiency components: without them no team gets one.
+        consequence={
+          dataSource?.unavailableMetrics.includes("shots")
+            ? t("teamPerformance.withoutShots")
+            : undefined
+        }
+        manual={dataSource?.resultSource === "manual"}
+        metrics={dataSource?.unavailableMetrics}
+      />
       {ranking.projectionComplete ? null : (
         <Alert variant="warning">
           <AlertTitle>{t("teamPerformance.projectionIncomplete.title")}</AlertTitle>

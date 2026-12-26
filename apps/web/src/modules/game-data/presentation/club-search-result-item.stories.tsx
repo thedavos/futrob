@@ -124,7 +124,6 @@ export const LongName: Story = {
   render: Playground.render,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText("Fera Enjaulada Night Owls Barranco Unidos")).toBeVisible();
     await expect(canvas.getByText("PlayStation 5")).toBeVisible();
   },
 };

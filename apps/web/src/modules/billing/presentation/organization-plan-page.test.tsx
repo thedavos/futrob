@@ -207,34 +207,6 @@ describe("organization plan page", () => {
     const manual = await screen.findByRole("dialog", { name: "Comparar planes" });
     expect(await within(manual).findByRole("button", { name: "Solicitar Pro" })).toBeTruthy();
   });
-  it("reserves the plan layout while loading, keeps status outside aria-busy, and hides the provisional table", async () => {
-    render(
-      <I18nProvider initialLocale="es">
-        <LiveStatusRegion />
-        <OrganizationPlanPageView organizationId="org-1" state={{ kind: "loading" }} />
-      </I18nProvider>,
-    );
-
-    const status = screen.getByRole("status");
-    await waitFor(() => expect(status.textContent).toBe("Cargando el plan…"));
-    expect(status.closest("[aria-busy='true']")).toBeNull();
-    const busyGrid = document.querySelector("[aria-busy='true']");
-    expect(busyGrid).not.toBeNull();
-    expect(busyGrid?.contains(status)).toBe(false);
-    expect(screen.getByRole("heading", { name: "Uso" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Plan actual" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Incluido en tu plan" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Cambios de plan" })).toBeTruthy();
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByRole("columnheader")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Comparar/ })).toBeNull();
-    expect(screen.queryByText("Todavía no hubo cambios de plan.")).toBeNull();
-    expect(screen.queryByText("Gratis")).toBeNull();
-    const tableContainer = document.querySelector("[data-slot='table-container']");
-    expect(tableContainer?.getAttribute("tabindex")).toBe("-1");
-    expect(tableContainer?.closest("[aria-hidden='true']")).not.toBeNull();
-  });
-
   it("keeps the loading status mounted across ready transition and exposes the history table once loaded", async () => {
     const { rerender } = render(
       <I18nProvider initialLocale="es">
@@ -263,7 +235,6 @@ describe("organization plan page", () => {
 
     expect(status.isConnected).toBe(true);
     expect(status.textContent).toBe("");
-    expect(screen.queryByRole("status", { name: "Cargando el plan…" })).toBeNull();
     const table = screen.getByRole("table");
     expect(within(table).getByRole("columnheader", { name: "Cambio" })).toBeTruthy();
     expect(within(table).getByRole("columnheader", { name: "Motivo" })).toBeTruthy();

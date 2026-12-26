@@ -1128,6 +1128,18 @@ Debajo va la franja de identidad y cuatro indicadores de la
   partidos. Las posiciones desconocidas aparecen solo en la lista. Con menos de 10
   apariciones, ofrecer el filtro de fechas y el progreso si EA confirma la muestra.
   Si EA devuelve datos parciales, mostrar el aviso sin inferir el progreso.
+- Debajo de la comparación, cuatro pestañas: **Informe** (resumen, consejo, mejor partido,
+  fortalezas y oportunidades), **Compañeros** (química y comparación), **Regularidad**
+  (consistencia y rachas) y **Tarjeta**. Cada análisis muestra su muestra y periodo. La química
+  se presenta como un patrón observado, no como una causa. Si faltan datos de EA, el aviso de
+  cobertura precede al análisis y una ausencia no se da por confirmada.
+- La **tarjeta** es una imagen PNG de 1080 × 1350 con tres colores (Grafito, Lima y Oliva) y dos
+  diseños (Radar y Barras). La vista previa es la misma imagen que se descarga. Incluye solo
+  gamertag, club, posición, atributos, totales y periodo. La Valoración Futrob muestra su fórmula
+  y se omite con una raya si falta un atributo con peso.
+- Un 402, un 403 o un error del análisis se explica dentro de Player Plus. Las estadísticas
+  gratuitas siguen completas. El aviso de plan indica USD 3 al mes, sin prueba gratuita, y el
+  beneficio de Pro y Liga.
 
 La implementación actual consume `PlayerGameProfileDto` mediante `useMyGameProfileQuery`:
 es rendimiento personal de partidos EA. No etiquetar esas observaciones como estadísticas

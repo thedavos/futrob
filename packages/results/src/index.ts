@@ -75,6 +75,8 @@ export type {
 } from "./domain/ports/team-representation.port.ts";
 export {
   asEncounterStageId,
+  type EncounterIdentity,
+  type EncounterIdentityReaderPort,
   type EncounterReaderPort,
   type EncounterScheduleSnapshot,
   type EncounterStageId,

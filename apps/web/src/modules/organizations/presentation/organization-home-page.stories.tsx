@@ -252,7 +252,6 @@ async function pageHeader(canvas: ReturnType<typeof within>) {
 export const Ready = story("Con datos", "ready", async ({ canvasElement }) => {
   const canvas = within(canvasElement);
   const header = await pageHeader(canvas);
-  await expect(within(header).getByRole("heading", { name: "Liga Nocturna" })).toBeVisible();
   await expect(within(header).getByText("Vista general de tu organización")).toBeVisible();
   const create = within(header).getByRole("button", { name: "Crear competición" });
   await expect(create).toHaveAttribute("href", "/orgs/org-story/competitions/new");

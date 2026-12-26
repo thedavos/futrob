@@ -1,4 +1,4 @@
-import type { EncounterReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort } from "@futrob/results";
 import type {
   CompetitionMatchRulesReaderPort,
   EncounterStageReaderPort,
@@ -17,7 +17,7 @@ import {
  */
 export async function historicalResolutionModeByEncounter(input: {
   readonly rows: readonly TeamContributionRow[];
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   readonly encounterStages?: EncounterStageReaderPort;
   readonly matchRules?: CompetitionMatchRulesReaderPort;
 }): Promise<ReadonlyMap<string, StandingResolutionMode>> {
@@ -67,7 +67,7 @@ export async function historicalResolutionModeByEncounter(input: {
 async function stagesOf(
   encounterIds: readonly EncounterId[],
   input: {
-    readonly encounterReader?: EncounterReaderPort;
+    readonly encounterReader?: EncounterIdentityReaderPort;
     readonly encounterStages?: EncounterStageReaderPort;
   },
 ): Promise<ReadonlyMap<string, string | undefined>> {
