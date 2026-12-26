@@ -5,7 +5,10 @@ import type {
   ProviderPlayerMatchStats,
 } from "../../domain/entities/provider-match.ts";
 import { ProviderUnavailable } from "../../domain/errors/provider.errors.ts";
-import type { GameDataProviderPort } from "../../domain/ports/game-data-provider.port.ts";
+import type {
+  GameDataProviderPort,
+  GetRecentMatchesInput,
+} from "../../domain/ports/game-data-provider.port.ts";
 import type { GameDataProviderRegistryPort } from "../../domain/ports/game-data-provider-registry.port.ts";
 import { PlayerRecentMatchWindowLoader } from "./player-recent-match-window.ts";
 
@@ -122,6 +125,34 @@ describe("PlayerRecentMatchWindowLoader", () => {
     });
 
     expect(result).toEqual(ok({ coverage: "complete", matches: [] }));
+  });
+
+  it("asks for every match type with the request that player reads share", async () => {
+    const requests: GetRecentMatchesInput[] = [];
+    const provider = recordingProvider();
+    const recording: GameDataProviderPort = {
+      ...provider,
+      getRecentMatches: (input) => {
+        requests.push(input);
+        return provider.getRecentMatches(input);
+      },
+    };
+
+    await new PlayerRecentMatchWindowLoader(registryOf(recording)).load({
+      accounts: [],
+      clubs: [club()],
+    });
+
+    expect(requests).toEqual(
+      ["friendlyMatch", "leagueMatch", "playoffMatch"].map((matchType) => ({
+        externalClubId: "10754",
+        platform: "common-gen5",
+        gameEdition: "fc26",
+        matchType,
+        maxResultCount: 50,
+        purpose: "player-profile",
+      })),
+    );
   });
 
   it("skips unregistered provider keys without throwing", async () => {

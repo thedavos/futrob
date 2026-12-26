@@ -72,7 +72,7 @@ export class GetPlayerGameProfileUseCase {
     if (input.clubs.length === 0) return ok({ status: "needs_club" });
     if (input.accounts.length === 0) return ok({ status: "needs_game_account" });
 
-    const window = await this.windowLoader.load(input, "player-profile");
+    const window = await this.windowLoader.load(input);
     if (!window.isOk()) return err(window.error);
     const selected = window.value.matches.filter((row) =>
       isInPeriod(row.match.occurredAt, input.period),
