@@ -272,7 +272,9 @@ describe("player home on /player", () => {
 
     expect(await screen.findByText("2 invitaciones por responder")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Liga Futrob, Liga · En curso" }),
+      screen.getByRole("button", {
+        name: "Liga Futrob, Liga · En curso · Resultados: Automático (EA Clubs)",
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByText("No pudimos cargar tu inicio")).toBeNull();
   });
@@ -352,9 +354,15 @@ describe("player home on /player", () => {
     const user = userEvent.setup();
     renderApp("/player?club=club-cuervos");
 
-    await user.click(await screen.findByRole("button", { name: "Liga Futrob, Liga · En curso" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Liga Futrob, Liga · En curso · Resultados: Automático (EA Clubs)",
+      }),
+    );
 
-    expect(await screen.findByText("league · En curso")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Liga · En curso · Resultados: Automático (EA Clubs)"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Liga Futrob" })).toBeInTheDocument();
     expect(currentLocation()?.pathname).toBe("/orgs/org-1/competitions/competition-liga");
   });

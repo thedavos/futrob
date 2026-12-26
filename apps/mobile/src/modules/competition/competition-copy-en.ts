@@ -171,6 +171,9 @@ export const en: CompetitionCopy = {
     withdrawn: "Withdrawn",
   },
   rankings: {
+    unavailableTitle: (kind) => `${kind}: unavailable`,
+    unavailableDescription:
+      "This competition's results are entered by hand and don't measure this figure.",
     title: "Rankings",
     loading: "Loading rankings…",
     error: "We couldn't load the rankings.",
@@ -251,6 +254,9 @@ export const en: CompetitionCopy = {
     noticeLocked: "These rules were locked when the competition was published.",
     formatTitle: "Format",
     formatLabel: "Competition type",
+    playerStats: "Player statistics",
+    playerStatsOn: "Recorded",
+    playerStatsOff: "Not recorded",
     format: {
       league: "League",
       knockout: "Knockout",

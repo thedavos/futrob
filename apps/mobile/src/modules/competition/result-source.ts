@@ -1,0 +1,41 @@
+import type { AccessibleCompetitionDto, CompetitionDto } from "@futrob/api-contracts";
+import type { MobileLanguage } from "@/modules/identity/mobile-copy";
+
+type ResultSource = CompetitionDto["resultSource"];
+
+const copy = {
+  es: {
+    title: "Fuente de resultados",
+    short: "Resultados",
+    source: { "ea-clubs": "Automático (EA Clubs)", manual: "Manual" },
+  },
+  en: {
+    title: "Result source",
+    short: "Results",
+    source: { "ea-clubs": "Automatic (EA Clubs)", manual: "Manual" },
+  },
+} satisfies Record<
+  MobileLanguage,
+  { title: string; short: string; source: Record<ResultSource, string> }
+>;
+
+/** Where a competition's results come from, worded alike wherever a competition is shown. */
+export function resultSourceCopy(language: MobileLanguage, source: ResultSource) {
+  const { title, short, source: names } = copy[language];
+  const value = names[source];
+  return { title, value, line: `${short}: ${value}` };
+}
+
+/**
+ * Whether every competition the player is currently in types its results by hand, so an EA
+ * account or club would do nothing for them. Someone in no competition may still want EA.
+ */
+export function playsOnlyManual(competitions: readonly AccessibleCompetitionDto[]): boolean {
+  const active = competitions.filter(
+    ({ role, competition }) =>
+      role !== "staff" && competition.status !== "finished" && competition.status !== "archived",
+  );
+  return (
+    active.length > 0 && active.every(({ competition }) => competition.resultSource === "manual")
+  );
+}

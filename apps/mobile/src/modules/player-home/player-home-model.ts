@@ -11,6 +11,7 @@ import type {
   PlayerGameProfileDto,
   PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
+import { playsOnlyManual } from "@/modules/competition/result-source";
 
 export type PlayerHomeFailure =
   | {
@@ -41,6 +42,8 @@ export interface PlayerHomeSnapshot {
 
 type SourceError = { kind: "error"; error: PlayerHomeFailure };
 type Unavailable = { kind: "onboarding" } | { kind: "invalid-club" } | SourceError;
+/** EA has nothing to offer a player whose competitions type their results in. */
+type Hidden = { kind: "hidden" };
 type ProviderSetup = { kind: "needs-club" } | { kind: "needs-game-account" };
 
 export interface PlayerHomeModel {
@@ -54,17 +57,19 @@ export interface PlayerHomeModel {
     | { kind: "select-club" }
     | Unavailable;
   invitations: { kind: "pending"; count: number } | { kind: "empty" } | SourceError;
-  eaCard: { kind: "linked"; gamertag: string } | { kind: "unlinked" } | SourceError;
+  eaCard: { kind: "linked"; gamertag: string } | { kind: "unlinked" } | Hidden | SourceError;
   performance:
     | { kind: "stats"; profile: PlayerGameProfileDto }
     | { kind: "empty-matches" }
     | { kind: "locked" }
+    | Hidden
     | ProviderSetup
     | Unavailable;
   bottomLeft:
     | { kind: "last-match"; last: PlayerRecentProviderMatchDto }
     | { kind: "empty-matches" }
     | { kind: "locked" }
+    | Hidden
     | ProviderSetup
     | Unavailable;
   bottomRight:
@@ -114,6 +119,23 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
   const eaCard: PlayerHomeModel["eaCard"] = account
     ? { kind: "linked", gamertag: account.identifier }
     : { kind: "unlinked" };
+  const manualOnly =
+    competitions.kind === "ready" && playsOnlyManual(competitions.data.competitions);
+  const hidden: Hidden = { kind: "hidden" };
+
+  if (!club && manualOnly && snapshot.externalClubId === undefined) {
+    return {
+      kind: "dashboard",
+      selectedClub: null,
+      headerCta: null,
+      hero: heroSlot(snapshot),
+      invitations: invitationSlot,
+      eaCard: account ? eaCard : hidden,
+      performance: hidden,
+      bottomLeft: hidden,
+      bottomRight: competitionSlot,
+    };
+  }
 
   if (!club) {
     const kind =
@@ -137,7 +159,10 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
     };
   }
 
+  const needsEa = ({ kind }: PlayerHomeModel["performance"] | PlayerHomeModel["bottomLeft"]) =>
+    kind === "locked" || kind === "needs-club" || kind === "needs-game-account";
   const lastMatch = lastMatchSlot(snapshot.recentMatches, Boolean(account));
+  const performance = performanceSlot(snapshot.gameProfile, lastMatch);
   return {
     kind: "dashboard",
     selectedClub: club,
@@ -151,9 +176,9 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
             : null,
     hero: heroSlot(snapshot),
     invitations: invitationSlot,
-    eaCard,
-    performance: performanceSlot(snapshot.gameProfile, lastMatch),
-    bottomLeft: lastMatch,
+    eaCard: manualOnly && !account ? hidden : eaCard,
+    performance: manualOnly && needsEa(performance) ? hidden : performance,
+    bottomLeft: manualOnly && needsEa(lastMatch) ? hidden : lastMatch,
     bottomRight: competitionSlot,
   };
 }

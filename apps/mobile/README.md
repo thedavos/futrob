@@ -49,6 +49,16 @@ La API marca cuándo se puede volver a sincronizar. Si no se conoce el estado, u
 parcial, **Ver plan y uso** abre la web de la organización en el navegador usando
 `EXPO_PUBLIC_FUTROB_WEB_BASE_URL` (o el origen de `EXPO_PUBLIC_FUTROB_API_BASE_URL` cuando apunta al proxy web).
 
+En una competición con resultados manuales
+([ADR-0035](/docs/adr/0035-competition-result-sources-beyond-ea.md)) no aparecen los partidos
+EA ni la sincronización. **Cargar marcador** pide los goles de cada partido oficial y, si la
+competición registra estadísticas de jugadores, quién jugó, sus goles, asistencias y tarjetas.
+El formulario se habilita cuando todos los partidos han comenzado. Cargar un marcador solo crea
+un candidato: el capitán lo propone y el rival lo confirma, lo disputa o carga otro. Repetir el
+mismo marcador usa el candidato existente. La organización puede cargarlo y oficializarlo
+como resultado administrativo. Los marcadores se leen junto con el expediente, así que también
+se renuevan al volver a la pantalla.
+
 En **Revisión de la organización**, quien tenga permiso puede anular el resultado vigente
 con un motivo. Para corregirlo, espera a que el expediente muestre la anulación y usa
 **Registrar resultado administrativo**. Elige resultado manual, victoria por incomparecencia

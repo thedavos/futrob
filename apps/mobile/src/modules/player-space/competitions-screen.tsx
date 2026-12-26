@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { workspaceContextPath } from "@futrob/sdk";
+import { resultSourceCopy } from "@/modules/competition/result-source";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { theme } from "@/theme/theme";
@@ -61,7 +62,7 @@ export function CompetitionsScreen() {
             <ListItem
               key={competition.id}
               title={competition.name}
-              description={`${copy.roles[role]} · ${copy.status[competition.status]}`}
+              description={`${copy.roles[role]} · ${copy.status[competition.status]} · ${resultSourceCopy(language, competition.resultSource).line}`}
               onPress={() =>
                 router.push(
                   nativeRoute(
