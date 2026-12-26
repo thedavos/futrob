@@ -116,6 +116,12 @@ export class FixturePlans implements FixturePlanRepository {
     return null;
   }
 
+  async findActiveStageKind(input: Parameters<FixturePlanRepository["findActiveStageKind"]>[0]) {
+    const plans = await this.listActive(input.organizationId, input.competitionId);
+    const stages = plans.flatMap((plan) => plan.stages);
+    return stages.find((stage) => stage.id === input.stageId)?.kind ?? null;
+  }
+
   async save(plan: FixturePlan) {
     const existing = await this.findByGenerationVersion(
       plan.organizationId,

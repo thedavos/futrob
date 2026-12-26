@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cursorPaginationLimitSchema, cursorTokenSchema } from "../pagination.ts";
+import { statisticsDataSourceSchema, unavailableMetricsSchema } from "./data-source.schemas.ts";
 
 export const playerStatisticMetricSchema = z.enum([
   "goals",
@@ -49,6 +50,8 @@ export const playerPersonalStatsSchema = z.object({
   averages: playerStatisticRatesSchema,
   per90: playerStatisticRatesSchema,
   partial: playerStatisticPartialFlagsSchema,
+  /** Metrics no match behind these figures measured. Absent from an older API. */
+  unavailableMetrics: unavailableMetricsSchema.optional(),
   sourceRevisionMax: z.number().int().nonnegative(),
   updatedAt: z.string().datetime(),
 });
@@ -83,6 +86,11 @@ export const playerMatchContributionSchema = z.object({
   officialSlot: z.union([z.literal(1), z.literal(2)]),
   teamId: z.string().min(1).nullable(),
   correlationStatus: z.enum(["matched", "unmatched", "ambiguous"]),
+  /**
+   * `manual`: typed in by the captains or the organizer, so EA-only figures are null and
+   * `displayName` is an id. Absent from an older API: read `provider`.
+   */
+  source: z.enum(["provider", "manual"]).optional(),
   externalPlayerId: z.string().min(1),
   displayName: z.string().min(1),
   externalClubId: z.string().min(1),
@@ -234,6 +242,8 @@ export type TeamCompetitionStatsDto = z.infer<typeof teamCompetitionStatsSchema>
 
 export const getCompetitionTeamStatisticsResponseSchema = z.object({
   teams: z.array(teamCompetitionStatsSchema),
+  /** Absent from an older API. */
+  dataSource: statisticsDataSourceSchema.optional(),
 });
 
 export type GetCompetitionTeamStatisticsResponse = z.infer<
@@ -298,6 +308,13 @@ export const getCompetitionRankingsResponseSchema = z.object({
   rankings: z.array(rankingSnapshotSchema),
   /** Present when paginated for a single `kind` with `limit` or `cursor`. */
   nextCursor: z.string().min(1).nullable().optional(),
+  /** Absent from an older API. */
+  dataSource: statisticsDataSourceSchema
+    .extend({
+      /** Rankings this source can never fill: show them as unavailable, not as empty. */
+      unavailableKinds: z.array(rankingKindSchema),
+    })
+    .optional(),
 });
 
 export type GetCompetitionRankingsResponse = z.infer<typeof getCompetitionRankingsResponseSchema>;

@@ -134,6 +134,7 @@ describe("OfficialResultFixtureEditGuard", () => {
         listActive: async () => [plan],
         listActiveTeamIds: async () => [],
         findActiveEncounterPlacement: async () => null,
+        findActiveStageKind: async () => null,
         save: async () => ({ plan, created: false }),
         updateEncounter: async () => plan,
         replaceRoundEncounters: async () => plan,

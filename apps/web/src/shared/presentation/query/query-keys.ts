@@ -25,6 +25,17 @@ export type MatchCenterScope = {
   readonly encounterId: string;
 };
 
+/** Everything a Player Plus answer depends on; a different value is a different analysis. */
+export type PlayerInsightsKeyScope = {
+  readonly actorId: string | null;
+  /** The linked game accounts (`playerDataScope`), so an edited account starts clean. */
+  readonly account: string | null;
+  readonly externalClubId: string | null;
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly hasPlayerPlusAccess: boolean;
+};
+
 export const queryKeys = {
   connectionProbe: (attempt: number) => ["connection-probe", attempt] as const,
   activities: {
@@ -228,6 +239,16 @@ export const queryKeys = {
       [...queryKeys.statistics.all, "me", "matches", query] as const,
     competitionTeams: (organizationId: string, competitionId: string) =>
       [...queryKeys.statistics.all, "competition-teams", organizationId, competitionId] as const,
+  },
+  /** Protected Player Plus analysis; see `purgePlayerInsights` for when it is dropped. */
+  playerInsights: {
+    all: ["player-insights"] as const,
+    report: (scope: PlayerInsightsKeyScope) =>
+      [...queryKeys.playerInsights.all, scope, "report"] as const,
+    card: (scope: PlayerInsightsKeyScope) =>
+      [...queryKeys.playerInsights.all, scope, "card"] as const,
+    teammate: (scope: PlayerInsightsKeyScope, teammateId: string) =>
+      [...queryKeys.playerInsights.all, scope, "teammate", teammateId] as const,
   },
   gameData: {
     all: ["game-data"] as const,

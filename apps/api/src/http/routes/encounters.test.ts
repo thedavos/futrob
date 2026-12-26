@@ -102,6 +102,16 @@ describe("GET /v1/encounters/:encounterId/candidates", () => {
       officialMatchCount: 1,
       stageId: asFixtureStageId("stage-1"),
     });
+    for (const id of [homeTeamId, awayTeamId]) {
+      await modules.teams.repositories.teams.save({
+        id,
+        organizationId,
+        name: id,
+        createdAt: new Date("2026-08-01T00:00:00.000Z"),
+        createdByActorId: asActorId("organizer"),
+        creationKey: null,
+      });
+    }
     await modules.teams.externalClubConnections.upsert({
       teamId: homeTeamId,
       providerKey: "ea-clubs",

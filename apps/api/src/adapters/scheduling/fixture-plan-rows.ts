@@ -201,6 +201,14 @@ export const planRowSchema = z.object({
   withdrawn_team_ids: z.unknown(),
 });
 
+export const activeEncounterPlacementRowSchema = z.object({
+  round_number: z.coerce.number().int(),
+  total_rounds: z.coerce.number().int(),
+  resolution_mode: resolutionModeSchema.nullable(),
+});
+
+export const stageKindRowSchema = z.object({ kind: fixtureStageKindSchema });
+
 const stageRowSchema = z.object({
   id: z.string(),
   kind: fixtureStageKindSchema,

@@ -40,9 +40,8 @@ import {
 import { asCompetitionId, type ClockPort, type EncounterId } from "@futrob/shared-kernel";
 import {
   composeCompetitionStandings,
+  type CompetitionStandingContextReaderPort,
   type CompetitionStandingSnapshotRepository,
-  type CompetitionStandingStructureReaderPort,
-  type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
 } from "@futrob/statistics";
 import {
@@ -147,18 +146,16 @@ export class StatisticsPublicStandingsReader implements PublicStandingsReaderPor
   constructor(
     private readonly deps: {
       readonly standings: CompetitionStandingSnapshotRepository;
-      readonly structure: CompetitionStandingStructureReaderPort;
-      readonly swissStandings: CompetitionSwissStandingReaderPort;
+      readonly standingContext: CompetitionStandingContextReaderPort;
       readonly clock: ClockPort;
     },
   ) {}
 
   /** The same tables the organization reads, through the shared statistics read (#359). */
   async read(scope: PublicCompetitionScope): Promise<PublicStandingsSource | null> {
-    const [snapshot, structure, swiss] = await Promise.all([
+    const [snapshot, { structure, swiss }] = await Promise.all([
       this.deps.standings.findByCompetition(scope.competitionId, scope.organizationId),
-      this.deps.structure.find(scope.organizationId, scope.competitionId),
-      this.deps.swissStandings.find(scope.organizationId, scope.competitionId),
+      this.deps.standingContext.find(scope.organizationId, scope.competitionId),
     ]);
     const standings = composeCompetitionStandings({
       competitionId: scope.competitionId,

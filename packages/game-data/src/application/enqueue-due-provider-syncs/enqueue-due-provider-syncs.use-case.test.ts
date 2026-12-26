@@ -75,6 +75,13 @@ class MemoryJobs implements ProviderSyncJobRepository {
     return Promise.resolve(matches.at(-1) ?? null);
   }
 
+  findLatestMany(input: Parameters<ProviderSyncJobRepository["findLatestMany"]>[0]) {
+    const { organizationId, dedupeKeys } = input;
+    return Promise.all(
+      dedupeKeys.map((dedupeKey) => this.findLatest({ organizationId, dedupeKey })),
+    );
+  }
+
   succeed(): Promise<boolean> {
     return Promise.resolve(false);
   }

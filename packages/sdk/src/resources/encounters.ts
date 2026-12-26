@@ -1,4 +1,10 @@
 import {
+  captureManualCandidatesRequestSchema,
+  captureManualCandidatesResponseSchema,
+  type CaptureManualCandidatesRequest,
+  type CaptureManualCandidatesResponse,
+  listManualCandidatesResponseSchema,
+  type ListManualCandidatesResponse,
   closeSwissRoundRequestSchema,
   type CloseSwissRoundRequest,
   withdrawSwissTeamRequestSchema,
@@ -70,6 +76,50 @@ export function createEncountersResource(http: HttpClient) {
         method: "GET",
         options,
         parse: (data) => getMatchCenterReadSchema.parse(data),
+      });
+    },
+    /**
+     * Types in the result of every official slot of a `manual` competition. It only creates
+     * candidates: send their references to `results.proposeOfficialSelection`,
+     * `results.proposeAlternativeOfficialSelection` or `results.recordAdministrativeResult`.
+     */
+    async captureManualCandidates(
+      organizationId: string,
+      encounterId: string,
+      input: CaptureManualCandidatesRequest,
+      options: RequestOptions = {},
+    ): Promise<CaptureManualCandidatesResponse> {
+      return http.request({
+        path: apiPath(
+          "organizations",
+          organizationId,
+          "encounters",
+          encounterId,
+          "manual-candidates",
+        ),
+        method: "POST",
+        body: captureManualCandidatesRequestSchema.parse(input),
+        options,
+        parse: (data) => captureManualCandidatesResponseSchema.parse(data),
+      });
+    },
+    /** Slots, rosters and typed-in candidates of an Encounter of a `manual` competition. */
+    async listManualCandidates(
+      organizationId: string,
+      encounterId: string,
+      options: RequestOptions = {},
+    ): Promise<ListManualCandidatesResponse> {
+      return http.request({
+        path: apiPath(
+          "organizations",
+          organizationId,
+          "encounters",
+          encounterId,
+          "manual-candidates",
+        ),
+        method: "GET",
+        options,
+        parse: (data) => listManualCandidatesResponseSchema.parse(data),
       });
     },
     async listByCompetition(

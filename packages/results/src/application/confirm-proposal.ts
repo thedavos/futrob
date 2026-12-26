@@ -14,7 +14,10 @@ import type {
 } from "../domain/entities/official-match-selection.ts";
 import type { OfficialResult } from "../domain/entities/official-result.ts";
 import type { ProviderMatchSnapshotMissing } from "../domain/errors/official-result.errors.ts";
-import { CandidateNotAssociated } from "../domain/errors/select-official-matches.errors.ts";
+import {
+  CandidateNotAssociated,
+  type CapturedSlotMismatch,
+} from "../domain/errors/select-official-matches.errors.ts";
 import {
   ReferenceAlreadyClaimed,
   type CommandKeyReused,
@@ -54,6 +57,7 @@ export interface ConfirmProposalDeps {
 
 export type ConfirmProposalError =
   | ProviderMatchSnapshotMissing
+  | CapturedSlotMismatch
   | CandidateNotAssociated
   | SelectionVersionConflict
   | CommandKeyReused

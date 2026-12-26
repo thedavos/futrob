@@ -21,8 +21,10 @@ export function PlayerComparison({
   periodFilter: ReactNode;
 }) {
   const { t } = useI18n();
-  if (insights.status === "partial") return <Caption>{t("plus.partial")}</Caption>;
-  if (insights.status === "insufficient")
+  if (insights.status !== "ready") {
+    const { count, required = 10, periodCovered } = insights;
+    const missing = insights.missing ?? (count === undefined ? 0 : Math.max(0, required - count));
+    const partial = insights.status === "partial";
     return (
       <div {...applyStyles(profileLayout.panel, styles.progress)}>
         <div {...applyStyles(styles.stack)}>
@@ -30,18 +32,37 @@ export function PlayerComparison({
             <Heading as="h3" className={profileLayout.title}>
               {t("plus.blocks")}
             </Heading>
-            <strong {...applyStyles(typography.body, styles.lime)}>{insights.count}/10</strong>
+            {/* With gaps the count is only what EA sent, so it is not shown as progress. */}
+            {partial ? null : (
+              <strong {...applyStyles(typography.body, styles.lime)}>
+                {count}/{required}
+              </strong>
+            )}
           </div>
-          <div aria-hidden {...applyStyles(styles.segments)}>
-            {Array.from({ length: 10 }, (_, i) => (
-              <span key={i} {...applyStyles(styles.segment, i < insights.count && styles.done)} />
-            ))}
-          </div>
-          <Caption>{t("plus.few")}</Caption>
+          {partial ? (
+            <Caption>
+              {t("plus.partial")}
+              {insights.reason ? ` ${t(`plus.partial.${insights.reason}`)}` : null}
+            </Caption>
+          ) : (
+            <>
+              <div aria-hidden {...applyStyles(styles.segments)}>
+                {Array.from({ length: required }, (_, i) => (
+                  <span
+                    key={i}
+                    {...applyStyles(styles.segment, i < insights.count && styles.done)}
+                  />
+                ))}
+              </div>
+              <Caption>{t("plus.few", { required, missing })}</Caption>
+            </>
+          )}
+          {periodCovered === false ? <Caption>{t("plus.notCovered")}</Caption> : null}
         </div>
         {periodFilter}
       </div>
     );
+  }
   return (
     <div {...applyStyles(styles.grid)}>
       <MetricComparison insights={insights} />

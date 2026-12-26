@@ -19,6 +19,12 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
+  cardResponseFixture,
+  insightsFixture,
+  teammateComparisonFixture,
+} from "../player-insights/player-insights.fixtures.ts";
+import {
+  configurePlayerInsightsStory,
   configurePlayerStatisticsStory,
   type PlayerStatisticsStoryState,
 } from "../player-matches-story-client.ts";
@@ -244,6 +250,11 @@ function PlayerStatisticsStoryShell({
   const client = useMemo(() => {
     const next = scenarioState(scenario);
     configurePlayerStatisticsStory(next);
+    configurePlayerInsightsStory({
+      insights: insightsFixture(),
+      teammate: teammateComparisonFixture(),
+      card: cardResponseFixture(),
+    });
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: { retry: false, staleTime: Infinity, gcTime: Infinity },
@@ -296,8 +307,14 @@ function PlayerStatisticsStoryShell({
       path: "/player/matches",
       component: () => <StoryStub label="Mis partidos (stub de Storybook)" />,
     });
+    const matchRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/player/matches/$providerKey/$externalMatchId",
+      component: () => <StoryStub label="Detalle del partido (stub de Storybook)" />,
+    });
     return createRouter({
       routeTree: rootRoute.addChildren([
+        matchRoute,
         statisticsRoute,
         workspaceRoute,
         gameAccountsRoute,

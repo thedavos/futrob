@@ -53,6 +53,10 @@ class MemoryJobs implements ProviderSyncJobRepository {
     return Promise.resolve(null);
   }
 
+  findLatestMany(): Promise<readonly (ProviderSyncJob | null)[]> {
+    return Promise.resolve([]);
+  }
+
   succeed(): Promise<boolean> {
     return Promise.resolve(false);
   }
