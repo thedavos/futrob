@@ -2,11 +2,15 @@ import type { GameDataProviderKey } from "@futrob/game-data";
 import type { OrganizationId, TeamId } from "@futrob/shared-kernel";
 
 export interface ExternalClubTeamReaderPort {
-  listTeamIds(input: {
+  /**
+   * The organization's teams connected to each of these clubs, in team id order.
+   * A club that no team is connected to has no entry.
+   */
+  listTeamIdsByClub(input: {
     readonly organizationId: OrganizationId;
     readonly providerKey: GameDataProviderKey;
-    readonly externalClubId: string;
+    readonly externalClubIds: readonly string[];
     readonly gameEdition: string;
     readonly platform: string;
-  }): Promise<readonly TeamId[]>;
+  }): Promise<ReadonlyMap<string, readonly TeamId[]>>;
 }
