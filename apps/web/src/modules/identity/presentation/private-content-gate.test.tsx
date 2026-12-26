@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { SESSION_REVALIDATE_INTERVAL_MS } from "./private-content-gate.tsx";
+import {
+  DEFAULT_QUERY_STALE_TIME_MS,
+  createAppQueryClient,
+} from "@/shared/presentation/query/create-query-client.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 
 type User = { readonly id: string; readonly name: string };
@@ -33,6 +38,8 @@ let closeTab: (() => void) | undefined;
 /** Session reads the server hasn't answered yet. */
 let sessionReads: Set<Promise<Response>>;
 let sessionChecks: number;
+/** `/api/v1` reads the shell sent, by path. */
+let shellReads: string[];
 /** This tab's clock, which only moves when a test moves it. */
 let now: number;
 const clock = { now: () => new Date(now) };
@@ -75,10 +82,50 @@ function serve() {
         await heldPrivateRead?.promise;
         return Response.json({ name: sessionUser?.name });
       }
+      const shellAnswer = SHELL_ANSWERS[url.pathname];
+      if (shellAnswer) {
+        shellReads.push(url.pathname);
+        return Response.json(shellAnswer);
+      }
       return new Response(null, { status: 404 });
     }),
   );
 }
+
+const ACTIVE = { deletion: { status: "active" }, blockers: [] };
+const ONBOARDED = {
+  completed: true,
+  completedAt: "2026-09-01T00:00:00.000Z",
+  version: 1,
+  path: "player",
+  currentStep: null,
+};
+const ORGANIZER_ACCESS = {
+  actorId: "actor-ana",
+  scope: { organizationId: "org-1" },
+  roles: [],
+  permissions: [
+    { permission: ORGANIZATION_PERMISSION.update, allowed: true, decidedAt: "organization" },
+  ],
+  evaluatedAt: "2026-12-09T12:00:00.000Z",
+};
+const SHELL_ANSWERS: Readonly<Record<string, object>> = {
+  "/api/v1/me/bootstrap": {
+    deletion: ACTIVE,
+    onboarding: ONBOARDED,
+    preferences: { sidebarLayout: "navigation" },
+    postAuthDestination: { kind: "personal" },
+    memberships: [],
+    accessibleCompetitions: [],
+    organizationCompetitions: [],
+    player: { profile: null, gameAccounts: [], externalClubs: [] },
+    teams: { teams: [], activeRosterMembershipId: null },
+    initialAccess: ORGANIZER_ACCESS,
+  },
+  "/api/v1/identity/account/deletion": ACTIVE,
+  "/api/v1/identity/onboarding": ONBOARDED,
+  "/api/v1/authorization/effective-access": ORGANIZER_ACCESS,
+};
 
 /** Private content: the signed-in player's name plus a draft only this tab holds. */
 function PlayerSpace() {
@@ -100,7 +147,11 @@ function PlayerSpace() {
 }
 
 /** One browser tab: its own module graph (session store) and its own QueryClient. */
-async function openTab(locale: Locale = "es") {
+async function openTab(
+  locale: Locale = "es",
+  loadContent: () => Promise<ReactNode> = async () => <PlayerSpace />,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   vi.resetModules();
   const [{ PrivateContentGate }, { I18nProvider }, { loadCatalog }, { AccessPendingHost }] =
     await Promise.all([
@@ -110,7 +161,7 @@ async function openTab(locale: Locale = "es") {
       import("@/shared/presentation/status-screen.tsx"),
     ]);
   await loadCatalog(locale);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const content = await loadContent();
   closeTab = () => {
     queryClient.clear();
   };
@@ -118,13 +169,37 @@ async function openTab(locale: Locale = "es") {
     <QueryClientProvider client={queryClient}>
       <I18nProvider initialLocale={locale}>
         <AccessPendingHost initialMessage={null}>
-          <PrivateContentGate clock={clock}>
-            <PlayerSpace />
-          </PrivateContentGate>
+          <PrivateContentGate clock={clock}>{content}</PrivateContentGate>
         </AccessPendingHost>
       </I18nProvider>
     </QueryClientProvider>,
   );
+}
+
+/** What `_app.tsx` mounts under the gate, reduced to the reads that decide what is shown. */
+async function loadShell(): Promise<ReactNode> {
+  const [{ useMeBootstrapQuery, useOnboardingStatusQuery }, { AccountDeletionGate }, permissions] =
+    await Promise.all([
+      import("./identity-queries.ts"),
+      import("./account-deletion-gate.tsx"),
+      import("@/shared/presentation/permissions/index.ts"),
+    ]);
+  const scope = { organizationId: "org-1" };
+  function OrganizerSpace() {
+    const onboarding = useOnboardingStatusQuery();
+    const access = permissions.useCan(scope, ORGANIZATION_PERMISSION.update);
+    return onboarding.data?.completed && access.allowed ? <h1>Ajustes de la liga</h1> : null;
+  }
+  function Shell() {
+    const bootstrap = useMeBootstrapQuery(true, scope);
+    if (bootstrap.isPending) return null;
+    return (
+      <AccountDeletionGate>
+        <OrganizerSpace />
+      </AccountDeletionGate>
+    );
+  }
+  return <Shell />;
 }
 
 function setVisibility(next: DocumentVisibilityState) {
@@ -248,6 +323,7 @@ beforeEach(() => {
   heldPrivateRead = null;
   sessionReads = new Set();
   sessionChecks = 0;
+  shellReads = [];
   now = Date.UTC(2026, 11, 9, 12);
   localStorage.clear();
   visibility = "visible";
@@ -273,6 +349,28 @@ afterEach(() => {
   closeTab = undefined;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the shell when the tab comes back", () => {
+  it("re-reads deletion, onboarding and permissions without a second bootstrap", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    await openTab("es", loadShell, createAppQueryClient());
+    expect(await screen.findByRole("heading", { name: "Ajustes de la liga" })).toBeVisible();
+    expect(shellReads).toEqual(["/api/v1/me/bootstrap"]);
+
+    await leaveTab();
+    vi.setSystemTime(now + DEFAULT_QUERY_STALE_TIME_MS + 1);
+    comeBack();
+
+    await waitFor(() =>
+      expect(shellReads.slice(1).sort()).toEqual([
+        "/api/v1/authorization/effective-access",
+        "/api/v1/identity/account/deletion",
+        "/api/v1/identity/onboarding",
+      ]),
+    );
+    expect(screen.getByRole("heading", { name: "Ajustes de la liga" })).toBeVisible();
+  });
 });
 
 describe("private content when the tab comes back", () => {
