@@ -14,6 +14,7 @@ import type { OfficialMatchSelection } from "../../domain/entities/official-matc
 import {
   asEncounterStageId,
   type EncounterScheduleSnapshot,
+  type EncounterSummaryReaderPort,
 } from "../../domain/ports/encounter-reader.port.ts";
 import type { SelectionUnderDispute } from "../../domain/ports/selection-dispute-reader.port.ts";
 import { RESULT_PERMISSION } from "../../domain/policies/result-permissions.ts";
@@ -90,6 +91,7 @@ function setup(input: {
   readonly allow: (request: AuthorizationRequest) => boolean;
 }) {
   const requests: AuthorizationRequest[] = [];
+  const reads: Parameters<EncounterSummaryReaderPort["findInCompetition"]>[0][] = [];
   const decide = (request: AuthorizationRequest): AuthorizationDecision => {
     requests.push(request);
     const allowed = input.allow(request);
@@ -102,8 +104,12 @@ function setup(input: {
   };
   const useCase = new ListCompetitionDisputesUseCase({
     disputes: { listUnderDispute: async () => input.cases },
-    encounterReader: {
-      getById: async (id) => input.encounters.find((row) => row.encounterId === id) ?? null,
+    encounters: {
+      findInCompetition: async (read) => {
+        reads.push(read);
+        // Ignores the tenant, so the use case's own check is what drops a foreign Encounter.
+        return input.encounters.filter((row) => read.encounterIds.includes(row.encounterId));
+      },
     },
     authorization: {
       decide: async (request) => decide(request),
@@ -111,7 +117,7 @@ function setup(input: {
         scopes.map((scope) => decide({ actorId: actor, permission, scope })),
     },
   });
-  return { useCase, requests };
+  return { useCase, requests, reads };
 }
 
 describe("ListCompetitionDisputesUseCase", () => {
@@ -209,12 +215,53 @@ describe("ListCompetitionDisputesUseCase", () => {
     expect(result.isOk() && result.value).toEqual([]);
   });
 
+  it("keeps the queue order and each decision on its own Encounter when the read is unordered", async () => {
+    const queued = ["e-first", "e-missing", "e-denied", "e-foreign", "e-last"].map((id) => ({
+      selection: selection(asEncounterId(id), "disputed", "2026-10-21T10:00:00Z"),
+      activeDispute: null,
+    }));
+    const { useCase, requests, reads } = setup({
+      cases: queued,
+      encounters: [
+        encounter("e-last"),
+        encounter("e-foreign", { competitionId: asCompetitionId("competition-2") }),
+        encounter("e-denied"),
+        encounter("e-first"),
+      ],
+      allow: (request) => request.scope.encounterId !== "e-denied",
+    });
+
+    const result = await useCase.execute({ actorId, organizationId, competitionId });
+
+    expect(result.isOk() && result.value.map((row) => row.encounterId)).toEqual([
+      "e-first",
+      "e-last",
+    ]);
+    expect(requests.map((request) => request.scope.encounterId)).toEqual([
+      "e-first",
+      "e-denied",
+      "e-last",
+    ]);
+    expect(reads).toEqual([
+      {
+        organizationId,
+        competitionId,
+        encounterIds: queued.map((row) => row.selection.encounterId),
+      },
+    ]);
+  });
+
   it("returns an empty queue to an operator of a competition without disputes", async () => {
-    const { useCase, requests } = setup({ cases: [], encounters: [], allow: () => true });
+    const { useCase, requests, reads } = setup({
+      cases: [],
+      encounters: [],
+      allow: () => true,
+    });
 
     const result = await useCase.execute({ actorId, organizationId, competitionId });
 
     expect(result.isOk() && result.value).toEqual([]);
+    expect(reads).toEqual([]);
     expect(requests).toEqual([
       expect.objectContaining({
         permission: RESULT_PERMISSION.resultApprove,

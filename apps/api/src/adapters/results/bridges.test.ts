@@ -15,6 +15,7 @@ import {
   RosterTeamRepresentationReader,
 } from "./bridges.ts";
 import { InMemoryExternalClubConnectionRepository } from "@/adapters/teams/external-club-connection.repository.ts";
+import { InMemoryTeamRepository } from "@/adapters/teams/team.repositories.ts";
 
 const query = {
   organizationId: asOrganizationId("org-1"),
@@ -28,9 +29,29 @@ const query = {
   },
 };
 
+/** Connections of both Teams of the query, the away one saved in `awayOrganizationId`. */
+async function connectionsOfSavedTeams(awayOrganizationId = query.organizationId) {
+  const teams = new InMemoryTeamRepository();
+  const createdAt = new Date("2026-08-01T00:00:00.000Z");
+  for (const [id, organizationId] of [
+    [query.homeTeamId, query.organizationId],
+    [query.awayTeamId, awayOrganizationId],
+  ] as const) {
+    await teams.save({
+      id,
+      organizationId,
+      name: id,
+      createdAt,
+      createdByActorId: asActorId("organizer"),
+      creationKey: null,
+    });
+  }
+  return new InMemoryExternalClubConnectionRepository(teams);
+}
+
 describe("RepositoryProviderMatchReader", () => {
   it("reports exactly which clubs are not connected", async () => {
-    const connections = new InMemoryExternalClubConnectionRepository();
+    const connections = await connectionsOfSavedTeams();
     await connections.upsert({
       teamId: query.homeTeamId,
       providerKey: "ea-clubs",
@@ -51,7 +72,7 @@ describe("RepositoryProviderMatchReader", () => {
   });
 
   it("does not mix connections from different providers", async () => {
-    const connections = new InMemoryExternalClubConnectionRepository();
+    const connections = await connectionsOfSavedTeams();
     await connections.upsert({
       teamId: query.homeTeamId,
       providerKey: "ea-clubs",
@@ -75,6 +96,29 @@ describe("RepositoryProviderMatchReader", () => {
 
     await expect(reader.listCandidatesForEncounter(query)).resolves.toEqual({
       status: "provider_mismatch",
+    });
+  });
+
+  it("counts a connection of a Team in another organization as not connected", async () => {
+    const connections = await connectionsOfSavedTeams(asOrganizationId("org-2"));
+    for (const teamId of [query.homeTeamId, query.awayTeamId]) {
+      await connections.upsert({
+        teamId,
+        providerKey: "ea-clubs",
+        externalClubId: `club-${teamId}`,
+        externalClubName: teamId,
+        gameEdition: "FC 26",
+        platform: "common-gen5",
+      });
+    }
+    const reader = new RepositoryProviderMatchReader(
+      new InMemoryProviderMatchRepository(),
+      connections,
+    );
+
+    await expect(reader.listCandidatesForEncounter(query)).resolves.toEqual({
+      status: "clubs_not_connected",
+      sides: ["away"],
     });
   });
 });

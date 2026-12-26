@@ -37,6 +37,7 @@ import {
 } from "@futrob/sdk";
 
 import { TeamScoreLine } from "./encounter-parts.tsx";
+import { useManualResultsContext } from "./manual-results-context.tsx";
 import { SelectionCommandDialog } from "./selection-command-dialog.tsx";
 import {
   currentSelectionCommand,
@@ -221,6 +222,7 @@ function SelectionReady({
   readonly responseAccess: Extract<TeamSelectionState, { kind: "visible" }>["responseAccess"];
 }) {
   const { t } = useI18n();
+  const manual = useManualResultsContext() !== null;
   const triggers = useRef<Partial<Record<TeamCommand, HTMLButtonElement | null>>>({});
   const send = useCommandAttempt<TeamCommand, TeamIntent>(dispatch);
   const { view } = read;
@@ -250,7 +252,8 @@ function SelectionReady({
   const lostResponseAccess = responseAccess === "denied" || responseAccess === "error";
   const shown = TEAM_COMMANDS.filter(
     (command) =>
-      allowed.includes(command) ||
+      // With manual results the entry form leads here: no score yet, nothing to propose.
+      (allowed.includes(command) && !(manual && needsSlots(command) && !complete)) ||
       (draft.open === command && !(lostResponseAccess && isTeamResponse(command))),
   );
 
@@ -334,9 +337,9 @@ function SelectionReady({
             return primary ? <MobileShellAction key={command}>{button}</MobileShellAction> : button;
           })}
         </div>
-      ) : (
+      ) : allowed.length === 0 ? (
         <Caption>{t("encounter.selection.noCommands")}</Caption>
-      )}
+      ) : null}
       {shown.map((command) => (
         <SelectionCommandDialog
           available={canSend(command)}

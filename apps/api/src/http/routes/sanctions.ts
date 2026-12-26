@@ -11,7 +11,6 @@ import {
   asTeamId,
   compareTime,
   type OrganizationId,
-  type TeamId,
 } from "@futrob/shared-kernel";
 import type { Context, Hono } from "hono";
 import type { AppDeps } from "@/app.ts";
@@ -66,59 +65,55 @@ export function registerSanctionRoutes(app: Hono, deps: AppDeps): void {
     return currentRequestCorrelation()?.requestId ?? crypto.randomUUID();
   }
 
-  /** Names for display, read once per Team and per player of the list. */
+  /** Names for display, read in one batch for the Teams and one for the players of the list. */
   async function toDtos(
     organizationId: OrganizationId,
     rows: readonly CompetitionSanction[],
   ): Promise<CompetitionSanctionDto[]> {
-    const teamNames = new Map<TeamId, Promise<string | null>>();
-    const playerNames = new Map<string, Promise<string | null>>();
-    const teamName = (teamId: TeamId) => {
-      const cached =
-        teamNames.get(teamId) ??
-        teams.repositories.teams
-          .findById(organizationId, teamId)
-          .then((team) => team?.name ?? null);
-      teamNames.set(teamId, cached);
-      return cached;
-    };
-    const playerName = (profileId: string) => {
-      const cached =
-        playerNames.get(profileId) ??
-        teams.repositories.accounts
-          .listByProfile(profileId)
-          .then((accounts) => accounts[0]?.identifier ?? null);
-      playerNames.set(profileId, cached);
-      return cached;
-    };
-    return Promise.all(
-      rows.map(async (sanction) =>
-        competitionSanctionSchema.parse({
-          id: sanction.id,
-          competitionId: sanction.competitionId,
-          targetType: sanction.targetType,
-          teamId: sanction.teamId,
-          teamName: await teamName(sanction.teamId),
-          playerProfileId: sanction.playerProfileId,
-          playerName: sanction.playerProfileId ? await playerName(sanction.playerProfileId) : null,
-          type: sanction.type,
-          pointsDeducted: sanction.pointsDeducted,
-          suspensionMatches: sanction.suspensionMatches,
-          encounterId: sanction.encounterId,
-          reason: sanction.reason,
-          imposedByActorId: sanction.imposedByActorId,
-          imposedAt: sanction.imposedAt.toISOString(),
-          requestId: sanction.requestId,
-          revocation: sanction.revocation
-            ? {
-                actorId: sanction.revocation.actorId,
-                revokedAt: sanction.revocation.at.toISOString(),
-                reason: sanction.revocation.reason,
-                requestId: sanction.revocation.requestId,
-              }
-            : null,
-        }),
+    const profileIds = rows.flatMap((sanction) => sanction.playerProfileId ?? []);
+    const [teamRows, accounts] = await Promise.all([
+      teams.repositories.teams.findByIds(
+        organizationId,
+        rows.map((sanction) => sanction.teamId),
       ),
+      teams.repositories.accounts.listByProfiles(profileIds),
+    ]);
+    const teamNames = new Map(teamRows.map((team) => [team.id, team.name]));
+    // Oldest account first: the one that names the player is the first of each profile.
+    const playerNames = new Map<string, string>();
+    for (const account of accounts) {
+      if (!playerNames.has(account.playerProfileId)) {
+        playerNames.set(account.playerProfileId, account.identifier);
+      }
+    }
+    return rows.map((sanction) =>
+      competitionSanctionSchema.parse({
+        id: sanction.id,
+        competitionId: sanction.competitionId,
+        targetType: sanction.targetType,
+        teamId: sanction.teamId,
+        teamName: teamNames.get(sanction.teamId) ?? null,
+        playerProfileId: sanction.playerProfileId,
+        playerName: sanction.playerProfileId
+          ? (playerNames.get(sanction.playerProfileId) ?? null)
+          : null,
+        type: sanction.type,
+        pointsDeducted: sanction.pointsDeducted,
+        suspensionMatches: sanction.suspensionMatches,
+        encounterId: sanction.encounterId,
+        reason: sanction.reason,
+        imposedByActorId: sanction.imposedByActorId,
+        imposedAt: sanction.imposedAt.toISOString(),
+        requestId: sanction.requestId,
+        revocation: sanction.revocation
+          ? {
+              actorId: sanction.revocation.actorId,
+              revokedAt: sanction.revocation.at.toISOString(),
+              reason: sanction.revocation.reason,
+              requestId: sanction.revocation.requestId,
+            }
+          : null,
+      }),
     );
   }
 

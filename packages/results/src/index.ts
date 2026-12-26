@@ -75,9 +75,13 @@ export type {
 } from "./domain/ports/team-representation.port.ts";
 export {
   asEncounterStageId,
+  type EncounterIdentity,
+  type EncounterIdentityReaderPort,
   type EncounterReaderPort,
   type EncounterScheduleSnapshot,
   type EncounterStageId,
+  type EncounterSummary,
+  type EncounterSummaryReaderPort,
   type OfficialMatchStart,
 } from "./domain/ports/encounter-reader.port.ts";
 export type {

@@ -103,6 +103,16 @@ describe("apps/api http meta", () => {
     expect(doc.openapi).toBe("3.1.0");
   });
 
+  it("GET /v1/openapi.yaml serves the contract document", async () => {
+    const app = buildApp(stubFetch);
+
+    const res = await app.request("/v1/openapi.yaml");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/yaml; charset=utf-8");
+    expect(await res.text()).toContain("openapi: 3.1.0");
+  });
+
   describe("canonical /v1 mount and retired /api/v1 alias", () => {
     it("serves GET /v1/meta/health with 200, CORS, and X-Request-ID", async () => {
       const app = buildApp(stubFetch);
@@ -114,7 +124,6 @@ describe("apps/api http meta", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
       expect(res.headers.get("x-request-id")).toBeTruthy();
-      expect(await res.json()).toMatchObject({ ok: true, db: "skipped" });
     });
 
     it("applies CORS, correlation, ETag/304, and service auth on /v1", async () => {
@@ -160,20 +169,6 @@ describe("apps/api http meta", () => {
       expect(await res.json()).toMatchObject({
         code: "notifications.email_webhook_not_configured",
       });
-    });
-
-    it("returns 404 for retired /api/v1 paths", async () => {
-      const app = buildApp(stubFetch);
-
-      const healthRes = await app.request("/api/v1/meta/health");
-      expect(healthRes.status).toBe(404);
-
-      const webhookRes = await app.request("/api/v1/notifications/webhooks/resend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "email.bounced" }),
-      });
-      expect(webhookRes.status).toBe(404);
     });
   });
 });

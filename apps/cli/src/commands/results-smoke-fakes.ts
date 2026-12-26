@@ -127,6 +127,11 @@ export class SmokeResults implements OfficialResultRepository {
     this.rows[index] = updated;
     return updated;
   }
+  async hasApprovedAmong(encounterIds: readonly EncounterId[]) {
+    return this.rows.some(
+      (row) => row.status === "approved" && encounterIds.includes(row.encounterId),
+    );
+  }
   async findApprovedByEncounter(encounterId: EncounterId) {
     return (
       this.rows.find((row) => row.encounterId === encounterId && row.status === "approved") ?? null

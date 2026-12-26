@@ -237,6 +237,10 @@ export const en: MatchCenterCopy = {
         return "The selection isn't valid. Check the assigned EA matches.";
       case "results.duplicate_provider_match":
         return "You used the same EA match in two official matches.";
+      case "results.captured_slot_mismatch":
+        return "That score was entered for another official match. Choose one from this match or enter it again.";
+      case "scheduling.advancement_not_reversible":
+        return "This change would move a team that is already playing the next stage. Nothing was saved.";
       case "results.integrity_flags_not_acknowledged":
         return "Confirm you reviewed the integrity warnings to approve.";
       default:

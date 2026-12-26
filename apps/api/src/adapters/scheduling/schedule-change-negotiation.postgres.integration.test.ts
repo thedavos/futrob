@@ -424,6 +424,7 @@ async function negotiationModule(
     transaction: new PostgresTransactionPort(pool),
     officialResults: {
       findApprovedByEncounter: async () => null,
+      hasApprovedAmong: async () => false,
       listByCompetition: async () => [],
     },
     officialSelections: { findLatestByEncounter: async () => null },

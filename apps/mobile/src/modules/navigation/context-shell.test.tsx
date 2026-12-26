@@ -77,7 +77,7 @@ afterEach(async () => {
 
 describe("context shell", () => {
   it("names the active organization and lists every space in the selector", async () => {
-    shellApi({ allowed: [MOBILE_PERMISSION.organizationsRead] });
+    const api = shellApi({ allowed: [MOBILE_PERMISSION.organizationsRead] });
     const user = userEvent.setup();
     renderApp("/orgs/org-1");
 
@@ -102,6 +102,7 @@ describe("context shell", () => {
     expect(dialog.getByRole("button", { name: "Cuervos FC1" })).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "MADERAS FC" })).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Liga Futrob" })).toBeInTheDocument();
+    expect(api.requests.filter(({ path }) => path.includes("/billing/"))).toEqual([]);
   });
 
   it("switches context from the selector, and switching tabs keeps the context", async () => {

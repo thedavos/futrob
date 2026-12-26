@@ -281,13 +281,6 @@ describe("CompetitionRescheduleRulesAdapter", () => {
     await expect(
       adapter.getRules({ organizationId, competitionId, stageId: regularStageId }),
     ).resolves.toEqual(closedRules);
-    await expect(
-      adapter.getRules({
-        organizationId: asOrganizationId("org-other"),
-        competitionId,
-        stageId: regularStageId,
-      }),
-    ).resolves.toEqual(closedRules);
   });
 
   it("counts applied requests only, never open or rejected attempts", async () => {

@@ -1,4 +1,5 @@
-import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
+import type { StatisticsDataSourceDto } from "@futrob/api-contracts";
+import type { TeamStatsRow } from "./competition-team-stats-model.ts";
 
 /** Team display names keyed by `teamId`, from the competition team list. */
 export type TeamNames = Readonly<Record<string, string>>;
@@ -26,7 +27,9 @@ export type CompetitionTeamStatsState =
   | { readonly kind: "error"; readonly reason: "load" | "access"; readonly retry: () => void }
   | {
       readonly kind: "ready";
-      readonly teams: readonly TeamCompetitionStatsDto[];
+      readonly teams: readonly TeamStatsRow[];
+      /** Absent from an older API. */
+      readonly dataSource?: StatisticsDataSourceDto;
       /** Cached figures kept after a failed refresh. */
       readonly refreshFailed: { readonly retry: () => void } | null;
     };

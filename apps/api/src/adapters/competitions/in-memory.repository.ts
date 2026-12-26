@@ -111,6 +111,20 @@ export class InMemoryCompetitionRepository implements CompetitionRepository {
     return draft?.competition.organizationId === organizationId ? draft : null;
   }
 
+  async findByIds(
+    refs: readonly {
+      readonly organizationId: OrganizationId;
+      readonly competitionId: CompetitionId;
+    }[],
+  ): Promise<ReadonlyMap<CompetitionId, CompetitionDraft>> {
+    const found = new Map<CompetitionId, CompetitionDraft>();
+    for (const ref of refs) {
+      const draft = await this.findById(ref.organizationId, ref.competitionId);
+      if (draft) found.set(draft.competition.id, draft);
+    }
+    return found;
+  }
+
   async findByCreationKey(creationKey: string): Promise<CompetitionDraft | null> {
     return (
       [...this.byId.values()].find((draft) => draft.competition.creationKey === creationKey) ?? null

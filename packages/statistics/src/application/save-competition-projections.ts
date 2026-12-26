@@ -1,4 +1,4 @@
-import type { EncounterReaderPort } from "@futrob/results";
+import type { EncounterIdentityReaderPort } from "@futrob/results";
 import type { ClockPort, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { PlayerMatchContribution } from "../domain/entities/player-match-contribution.ts";
 import type { TeamMatchContribution } from "../domain/entities/team-match-contribution.ts";
@@ -114,7 +114,7 @@ export async function saveTeamAggregate(
 export interface SaveCompetitionStandingsDependencies {
   readonly standings: CompetitionStandingSnapshotRepository;
   readonly matchRules: CompetitionMatchRulesReaderPort;
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   /** Stages of many Encounters in one read; absent falls back to `encounterReader` (#403). */
   readonly encounterStages?: EncounterStageReaderPort;
   /** Active sanction deductions (ADR-0028); absent means none. */

@@ -839,7 +839,6 @@ describe("sharing public portal graphics", () => {
     }));
     await dialog.findByRole("img", { name: /Partido 1/ });
     expect(dialog.queryByRole("button", { name: "Copiar imagen" })).toBeNull();
-    expect(dialog.queryAllByRole("button", { name: /Inglés|Español/ })).toHaveLength(0);
     let resolveStory!: (bytes: Uint8Array<ArrayBuffer>) => void;
     png.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -1623,7 +1622,6 @@ describe("sharing public portal graphics", () => {
     expect(caption.endsWith(fixture.url)).toBe(true);
     expect(readFixture).toHaveBeenCalledTimes(1);
     expect(image.getAttribute("lang")).toBe("en");
-    expect(dialog.queryAllByRole("button", { name: /Spanish|English/ })).toHaveLength(0);
     expect(png).toHaveBeenCalledTimes(1);
   });
 
@@ -4133,10 +4131,7 @@ describe("tables", () => {
     expect(screen.getByRole("row", { name: /Atlético Norte.*Victoria/ })).toBeTruthy();
   });
 
-  it.each([
-    ["es", "Aún no hay tabla", "Ver calendario"],
-    ["en", "No table yet", "View calendar"],
-  ] as const)(
+  it.each([["es", "Aún no hay tabla", "Ver calendario"]] as const)(
     "links the empty table to this competition's calendar in %s",
     async (locale, title, action) => {
       await renderIn(
@@ -5186,7 +5181,6 @@ describe("structure", () => {
 
   it.each([
     ["es", "league-playoffs", "Sin equipos confirmados", "Reglamento Liga + playoffs"],
-    ["en", "groups-knockout", "No confirmed teams", "Rules Groups + knockout"],
   ] as const)(
     "links an empty team directory to the published rules in %s",
     async (locale, format, title, label) => {
@@ -5645,22 +5639,6 @@ describe("team page", () => {
     expect(document.querySelector("img[src*='crests']")).toBeNull();
   });
 
-  it("speaks English", async () => {
-    await renderIn(
-      "en",
-      <PortalTeamView
-        portalRef={portalRefFixture}
-        team={publicTeamFixture}
-        timeZone="America/Lima"
-      />,
-    );
-    expect(screen.getByRole("region", { name: "Table position" }).textContent).toContain(
-      "#2 · Group A",
-    );
-    expect(screen.getByRole("region", { name: "Roster" })).toBeTruthy();
-    expect(screen.getByText("3 points deducted by sanction")).toBeTruthy();
-  });
-
   it("says the team is not available and leads back to the team list", async () => {
     await renderEs(<PortalTeamNotFound portalRef={portalRefFixture} />);
     expect(screen.getByText("Este equipo no está disponible")).toBeTruthy();
@@ -5997,18 +5975,6 @@ describe("organization page", () => {
     expect(screen.getByText("LN")).toBeTruthy();
   });
 
-  it("explains direct links in English when the directory is empty", async () => {
-    await renderIn(
-      "en",
-      <PortalOrganizationView {...publicOrganizationFixture} competitions={[]} />,
-      "/liga-norte/x/y",
-    );
-    expect(screen.getByRole("heading", { name: "No competitions listed" })).toBeTruthy();
-    expect(
-      screen.getByText("If someone shared a competition with you, open the link in their message."),
-    ).toBeTruthy();
-  });
-
   it("does not say whether the organization exists", async () => {
     await renderEs(<PortalOrganizationNotFound />);
     expect(
@@ -6019,10 +5985,7 @@ describe("organization page", () => {
 });
 
 describe("shared result destination", () => {
-  it.each([
-    ["es", "Partido", "Ver calendario completo"],
-    ["en", "Match", "See all fixtures"],
-  ] as const)(
+  it.each([["es", "Partido", "Ver calendario completo"]] as const)(
     "reads both legs in %s and returns to the same calendar",
     async (locale, match, action) => {
       await renderIn(

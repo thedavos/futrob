@@ -34,6 +34,7 @@ import {
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { isUnauthorized, usePersonalClub, useRecentMatches } from "./player-space-data";
+import { EaPrerequisite } from "./manual-player-states";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -53,6 +54,15 @@ export function MatchesScreen({ now = new Date() }: { now?: Date }) {
     return <LoginRedirect />;
   }
 
+  const manualMatches = (
+    <PrerequisiteState
+      title={copy.matches.manualTitle}
+      description={copy.matches.manualDescription}
+      actionLabel={copy.competitions.title}
+      href="/player/competitions"
+    />
+  );
+
   function body() {
     if (personal.profile.isError) {
       return (
@@ -68,12 +78,14 @@ export function MatchesScreen({ now = new Date() }: { now?: Date }) {
     if (personal.profile.isPending) return <LoadingState label={copy.matches.loading} />;
     if (personal.clubId === undefined) {
       return (
-        <PrerequisiteState
-          title={copy.matches.needsClubTitle}
-          description={copy.matches.needsClubDescription}
-          actionLabel={destinations["ea-clubs"][0]}
-          href="/player/ea-clubs"
-        />
+        <EaPrerequisite loadingLabel={copy.matches.loading} manual={manualMatches}>
+          <PrerequisiteState
+            title={copy.matches.needsClubTitle}
+            description={copy.matches.needsClubDescription}
+            actionLabel={destinations["ea-clubs"][0]}
+            href="/player/ea-clubs"
+          />
+        </EaPrerequisite>
       );
     }
     if (matches.isError) {
@@ -93,21 +105,25 @@ export function MatchesScreen({ now = new Date() }: { now?: Date }) {
     switch (state.kind) {
       case "needs-club":
         return (
-          <PrerequisiteState
-            title={copy.matches.needsClubTitle}
-            description={copy.matches.needsClubDescription}
-            actionLabel={destinations["ea-clubs"][0]}
-            href="/player/ea-clubs"
-          />
+          <EaPrerequisite loadingLabel={copy.matches.loading} manual={manualMatches}>
+            <PrerequisiteState
+              title={copy.matches.needsClubTitle}
+              description={copy.matches.needsClubDescription}
+              actionLabel={destinations["ea-clubs"][0]}
+              href="/player/ea-clubs"
+            />
+          </EaPrerequisite>
         );
       case "needs-game-account":
         return (
-          <PrerequisiteState
-            title={copy.matches.needsGameAccountTitle}
-            description={copy.matches.needsGameAccountDescription}
-            actionLabel={destinations["game-accounts"][0]}
-            href="/player/game-accounts"
-          />
+          <EaPrerequisite loadingLabel={copy.matches.loading} manual={manualMatches}>
+            <PrerequisiteState
+              title={copy.matches.needsGameAccountTitle}
+              description={copy.matches.needsGameAccountDescription}
+              actionLabel={destinations["game-accounts"][0]}
+              href="/player/game-accounts"
+            />
+          </EaPrerequisite>
         );
       case "empty":
         return (

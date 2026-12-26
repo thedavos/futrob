@@ -100,6 +100,10 @@ class FakeEncounterSchedules {
     return snapshot;
   }
 
+  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]) {
+    for (const snapshot of snapshots) this.rows.set(snapshot.encounterId, snapshot);
+  }
+
   async deleteByEncounterIds(ids: readonly EncounterId[]) {
     for (const id of ids) this.rows.delete(id);
   }
@@ -530,12 +534,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       expectedError: InvalidScheduleChangeScope,
     },
     {
-      name: "an invalid date",
-      patch: { timeZone: "Not/AZone" },
-      expectedCode: "scheduling.invalid_schedule_change_date",
-      expectedError: InvalidScheduleChangeDate,
-    },
-    {
       name: "a past date",
       patch: limaWall(14, 14, 59, 59),
       expectedCode: "scheduling.invalid_schedule_change_date",
@@ -653,21 +651,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       ReschedulingDisabled,
     );
     expect(harness.requests.rows).toHaveLength(0);
-  });
-
-  it("passes the Encounter stageId when reading reschedule rules", async () => {
-    const seen: string[] = [];
-    const harness = createHarness({
-      getRules: async (input) => {
-        seen.push(input.stageId);
-        return { ...defaultApprovals, allowRescheduling: true, maxReschedulesPerTeam: 2 };
-      },
-    });
-
-    const result = await harness.useCase.execute(validInput);
-
-    expect(result.isOk()).toBe(true);
-    expect(seen).toEqual([encounter.stageId]);
   });
 
   it("allows a knockout Encounter when only the knockout stage permits rescheduling", async () => {

@@ -1,4 +1,3 @@
-import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
 import { applyStyles, vis } from "@futrob/ui";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -7,6 +6,7 @@ import {
   teamStatsCell,
   type TeamStatsMetricColumn,
   type TeamStatsView,
+  type TeamStatsRow,
 } from "./competition-team-stats-model.ts";
 import { styles } from "./competition-team-stats-table.styles.ts";
 export const COLUMN_LABEL = {
@@ -31,6 +31,18 @@ export type TeamStatsFormats = {
   readonly rate: Intl.NumberFormat;
 };
 
+/** «6 partidos · 540 min», or only the matches when nobody measures minutes. */
+export function teamRecord(team: TeamStatsRow, formats: TeamStatsFormats, t: Translator): string {
+  const minutes = teamStatsCell(team, "totals", "minutes");
+  if (minutes.value === null)
+    return t("player.competitionStats.matches", { count: team.matchesPlayed });
+  const record = t("competition.teamStats.record", {
+    matches: team.matchesPlayed,
+    minutes: formats.count.format(minutes.value),
+  });
+  return minutes.partial ? `${record}*` : record;
+}
+
 export function MetricCell({
   column,
   formats,
@@ -41,7 +53,7 @@ export function MetricCell({
   readonly column: TeamStatsMetricColumn;
   readonly formats: TeamStatsFormats;
   readonly t: Translator;
-  readonly team: TeamCompetitionStatsDto;
+  readonly team: TeamStatsRow;
   readonly view: TeamStatsView;
 }) {
   const cell = teamStatsCell(team, view, column);

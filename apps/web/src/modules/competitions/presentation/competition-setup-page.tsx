@@ -132,6 +132,7 @@ export function CompetitionSetupPage({
   const canManageParticipants = caps.manageParticipants;
   const canPublish = caps.publish;
   const status = draft?.competition.status;
+  const manualResults = draft?.competition.resultSource === "manual";
   const registrationOpen = status === "registration";
   const readOnly = status !== "draft" || !canUpdate;
   const participantsLocked = status !== "draft" && status !== "registration";
@@ -293,7 +294,7 @@ export function CompetitionSetupPage({
           {currentStep === "participants" ? (
             <ParticipantsStep
               capacity={draft.competition.teams}
-              clubs={clubs}
+              clubs={manualResults ? null : clubs}
               clubsPending={clubNames.isPending}
               disabled={participantsLocked || busy || !canManageParticipants}
               invite={invitations.invite}

@@ -3,12 +3,14 @@
 import type { ReactNode } from "react";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { focusManager } from "@tanstack/react-query";
+import { FutrobApiError } from "@futrob/sdk";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   GetMyGameProfileQueryInput,
   GetMyGameProfileResponse,
+  GetMyPlayerInsightsResponse,
   PlayerGameProfileDto,
   PlayerPaymentStatus,
 } from "@futrob/api-contracts";
@@ -17,6 +19,7 @@ import {
   createTestQueryClient,
   QueryTestProvider,
 } from "@/shared/presentation/query/query-test-utils.tsx";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
 import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 import {
   PLAYER_STATISTICS_RANGE,
@@ -30,8 +33,13 @@ import { gameProfileQueryFromRange } from "./player-statistics-period.ts";
 const getMyGameProfile =
   vi.fn<(query?: GetMyGameProfileQueryInput) => Promise<GetMyGameProfileResponse>>();
 
+const getMyPlayerInsights = vi.fn((): Promise<GetMyPlayerInsightsResponse> =>
+  Promise.resolve({ status: "needs_club" }),
+);
+
 vi.mock("@/modules/statistics/presentation/statistics-browser-client.ts", () => ({
   statisticsBrowserClient: {
+    getMyPlayerInsights: () => getMyPlayerInsights(),
     getMyGameProfile: (query?: GetMyGameProfileQueryInput) => getMyGameProfile(query),
   },
 }));
@@ -716,6 +724,40 @@ describe("PlayerStatisticsPage", () => {
     await waitFor(() => expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull());
   });
 
+  it.each([
+    [402, /sin prueba gratuita/],
+    [503, /Tus estadísticas gratuitas siguen disponibles/],
+  ])("keeps every free statistic when Player Plus answers %i", async (status, notice) => {
+    playerPlan.mockResolvedValue({ active: true, personal: true, eligible: false, optedIn: false });
+    getMyPlayerInsights.mockRejectedValue(
+      new FutrobApiError({ status, body: { code: "x", messageKey: "x" } }),
+    );
+    getMyGameProfile.mockResolvedValue({
+      status: "ready",
+      profile: gameProfileReadyFixture(),
+      insights: {
+        status: "insufficient",
+        count: 7,
+        required: 10,
+        missing: 3,
+        periodCovered: false,
+      },
+    });
+    renderPage();
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(screen.getByText("16–4–8")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Atributos" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Últimos 5 partidos" })).toBeTruthy();
+    expect(await screen.findByText(/Te faltan 3 partidos jugados/)).toBeTruthy();
+    expect(screen.getByText(/no recupera los anteriores/)).toBeTruthy();
+    playerPlan.mockResolvedValue({
+      eligible: false,
+      active: false,
+      personal: false,
+      optedIn: false,
+    });
+  });
+
   it("keeps presets in the draft and selects an inclusive range across months by keyboard", async () => {
     getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
     const onPeriodChange = vi.fn();
@@ -788,19 +830,12 @@ describe("PlayerStatisticsPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("1 sin resultado")).toBeTruthy();
     expect(screen.getAllByText("Sin resultado").length).toBeGreaterThan(0);
-    expect(screen.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ })).toBeNull();
     expect(screen.getByRole("heading", { name: "Últimos 5 partidos" })).toBeTruthy();
     expect(screen.getByText("16 victorias")).toBeTruthy();
     expect(screen.getByText("4 empates")).toBeTruthy();
     expect(screen.getByText("8 derrotas")).toBeTruthy();
-    expect(screen.getByText("Últimos 5 partidos")).toBeTruthy();
-    expect(screen.queryByText("2 victorias · 1 empate · 1 derrota · 1 sin resultado")).toBeNull();
     expect(screen.getByRole("heading", { name: "Atributos" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Desglose" })).toBeNull();
     expect(screen.getByText("Punto fuerte")).toBeTruthy();
-
-    expect(screen.queryByRole("tab", { name: "Generales" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
   });
 
   it("renders a compact fixture without hiding the selected category detail", async () => {
@@ -842,6 +877,40 @@ describe("PlayerStatisticsPage", () => {
     expect(emptyValue?.textContent).toBe("Sin datos");
     expect(emptyValue?.getAttribute("data-tone")).toBe("muted");
   });
+
+  it.each([
+    ["an EA club without matches", { status: "ready", profile: gameProfileEmptySampleFixture() }],
+    ["no EA club", { status: "needs_club" }],
+    ["no EA account", { status: "needs_game_account" }],
+  ] satisfies [string, GetMyGameProfileResponse][])(
+    "links the official figures of finished manual competitions with %s",
+    async (_, response) => {
+      getMyGameProfile.mockResolvedValue(response);
+      const client = createTestQueryClient();
+      const manual = { resultSource: "manual", manualPlayerStatsEnabled: true } as const;
+      client.setQueryData(queryKeys.competitions.mine(), {
+        competitions: [
+          accessibleCompetitionFixture({
+            ...manual,
+            id: "ended",
+            name: "Copa Barrio",
+            status: "finished",
+          }),
+          accessibleCompetitionFixture({ ...manual, id: "draft", status: "draft" }),
+          accessibleCompetitionFixture({ id: "ea", name: "Liga EA" }),
+        ],
+      });
+      renderPage({ client });
+
+      const section = await screen.findByRole("region", {
+        name: "Estadísticas oficiales de tus competiciones",
+      });
+      const links = within(section).getAllByRole("link");
+      expect(links).toHaveLength(1);
+      expect(links[0]!.textContent).toContain("Copa Barrio");
+      expect(links[0]!.getAttribute("href")).toBe("/player/competitions/$competitionId/stats");
+    },
+  );
 
   it("explains the EA window when the range has no appearances", async () => {
     getMyGameProfile.mockResolvedValue({

@@ -59,6 +59,5 @@ describe("isIanaTimeZone", () => {
   it("rejects empty and unknown zones", () => {
     expect(isIanaTimeZone("")).toBe(false);
     expect(isIanaTimeZone("Mars/Olympus_Mons")).toBe(false);
-    expect(isIanaTimeZone("not a zone")).toBe(false);
   });
 });

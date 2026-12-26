@@ -81,6 +81,9 @@ class Competitions implements CompetitionRepository {
   async deleteDraft() {
     return false;
   }
+  async findByIds() {
+    return new Map(this.draft ? [[this.draft.competition.id, this.draft] as const] : []);
+  }
   async findByCreationKey() {
     return null;
   }

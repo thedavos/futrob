@@ -4,7 +4,7 @@ import type {
   SelectionVersionConflict,
   ConfirmOfficialSelectionError,
   ConfirmOfficialSelectionInput,
-  EncounterReaderPort,
+  EncounterIdentityReaderPort,
   GetOfficialSelectionError,
   GetOfficialSelectionInput,
   OfficialSelectionCommandOutput,
@@ -110,7 +110,7 @@ export function createOfficialSelectionCommands(deps: {
   readonly statistics: StatisticsModule;
   readonly transaction: TransactionPort;
   readonly encounterLock: EncounterMutationLockPort;
-  readonly encounterReader: EncounterReaderPort;
+  readonly encounterReader: EncounterIdentityReaderPort;
   readonly activity: SelectionActivityProjector;
   readonly clock: ClockPort;
 }): OfficialSelectionCommands {

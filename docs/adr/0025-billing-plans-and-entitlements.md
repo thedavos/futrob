@@ -135,9 +135,10 @@ No hay adapter: la asignación manual por superusuario es el único escritor en 
 
 ### Venta solo en web
 
-La compra y el upgrade se ofrecen solo en web. Mobile lee entitlements para ocultar lo que
-no aplica y no muestra CTA de compra ni enlaces a precios, para no infringir las reglas de
-compras dentro de la app de App Store y Google Play.
+La compra y el upgrade se ofrecen solo en web. Mobile no lee los entitlements de la
+organización mientras ninguna pantalla dependa de ellos; cuando una lo haga, los leerá para
+ocultar lo que no aplica (fail-closed). No muestra CTA de compra ni enlaces a precios, para no
+infringir las reglas de compras dentro de la app de App Store y Google Play.
 
 ### Espacio personal del jugador
 
@@ -209,5 +210,6 @@ La Fase 0 se mantiene como opción predeterminada. La [integración de pagos de 
   `npm run cli -- billing-smoke --actor <organizer> --superuser <superuser>`.
 - Web: página «Plan y uso» (`/orgs/:orgId/settings/plan`, con «Solicitar plan»), panel de
   superusuario `/admin/billing` (cola de solicitudes y asignación), estados de upsell y `/pricing`.
-  Mobile solo lee entitlements (fail-closed) y no ofrece compra.
+  Mobile no ofrece compra ni lee todavía los entitlements de la organización; el lector
+  fail-closed queda listo en [plan-features.ts](/apps/mobile/src/modules/billing/plan-features.ts).
 - Pendiente de prueba en navegador con `verify-futrob` sobre un stack propio.

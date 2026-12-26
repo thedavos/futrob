@@ -9,7 +9,7 @@ import {
 import { theme } from "@/theme/theme";
 import { Icon, Input, Text } from "@/ui";
 import type { MatchCenterCopy } from "./match-center-copy";
-import { EvidenceWarnings, type Shared } from "./selection-record";
+import { EvidenceWarnings, ManualPlayers, type Shared } from "./selection-record";
 
 export function ResultChoice({
   label,
@@ -76,11 +76,12 @@ export function ResultFields({
   copy,
   candidates,
   at,
+  manual,
 }: Shared & {
   input: AdministrativeInput;
   dispatch: Dispatch<AdministrativeDraftEvent>;
 }) {
-  const choices = candidates.filter((candidate) => candidateOrientation(view, candidate));
+  const matches = candidates.filter((candidate) => candidateOrientation(view, candidate));
   const gap = { gap: theme.spacing[2] };
   return (
     <>
@@ -114,6 +115,10 @@ export function ResultFields({
         ? input.slots.map((slot) => {
             const { officialSlot } = slot;
             const title = copy.slot(officialSlot);
+            // A typed-in score only counts in the official match it was entered for.
+            const choices = manual
+              ? matches.filter((candidate) => manual.slotOf(candidate) === officialSlot)
+              : matches;
             const edit = (change: Partial<Omit<typeof slot, "officialSlot">>) =>
               dispatch({ type: "edit_slot", officialSlot, change });
             return (
@@ -169,7 +174,9 @@ export function ResultFields({
                           other.providerExternalId === id,
                       );
                       const score = `${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`;
-                      const label = `${score}${reversed ? " · " + copy.reversed : ""}\n${at(candidate.occurredAt)} · EA · ${id}`;
+                      const origin =
+                        manual?.source(candidate) ?? `${at(candidate.occurredAt)} · EA · ${id}`;
+                      const label = `${score}${reversed ? " · " + copy.reversed : ""}\n${origin}`;
                       return (
                         <View key={id}>
                           <ResultChoice
@@ -179,6 +186,7 @@ export function ResultFields({
                             disabled={taken}
                             onPress={() => edit({ providerExternalId: id })}
                           />
+                          <ManualPlayers candidate={candidate} manual={manual} />
                           <EvidenceWarnings candidate={candidate} copy={copy} />
                         </View>
                       );

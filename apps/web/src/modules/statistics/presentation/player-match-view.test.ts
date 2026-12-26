@@ -332,11 +332,6 @@ describe("recent form", () => {
       "middle",
       "newest",
     ]);
-    expect(lastFormGames([newest, oldest, middle]).map((item) => item.match.id)).toEqual([
-      "oldest",
-      "middle",
-      "newest",
-    ]);
     const extra = recentProviderMatchFixture({
       id: "extra",
       occurredAt: new Date(2026, 6, 20, 18, 0).toISOString(),

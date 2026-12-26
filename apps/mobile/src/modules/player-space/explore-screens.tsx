@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { exploreViewerRelation, FutrobApiError, workspaceContextPath } from "@futrob/sdk";
+import { resultSourceCopy } from "@/modules/competition/result-source";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { StackFrame } from "@/modules/navigation/stack-frame";
@@ -90,6 +91,7 @@ export function ExploreScreen() {
                 copy.explore.organizer(item.organization.name),
                 copy.status[item.competition.status],
                 copy.explore.teams(item.approvedTeamCount),
+                resultSourceCopy(language, item.competition.resultSource).line,
               ].join(" · ")}
               onPress={() =>
                 router.push(
@@ -190,10 +192,12 @@ export function ExploreDetailScreen({ competitionId }: { competitionId: string }
       memberships: memberships.data?.memberships ?? [],
       accessibleCompetitions: mine.data?.competitions ?? [],
     });
+    const source = resultSourceCopy(language, competition.resultSource);
     const facts: [string, string][] = [
       [copy.explore.facts.status, copy.status[competition.status]],
       [copy.explore.facts.organizer, organization.name],
       [copy.explore.facts.format, copy.format[competition.format]],
+      [source.title, source.value],
       [copy.explore.facts.region, copy.regions[competition.region]],
       [copy.explore.facts.platform, copy.platforms[competition.platform]],
       [copy.explore.facts.timeZone, competition.timeZone],

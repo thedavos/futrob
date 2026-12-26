@@ -128,6 +128,183 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "billing.plan.status.lapsed": { readonly plan: string };
   readonly "billing.pay.via": { readonly provider: string };
   readonly "pricing.plus.price": { readonly price: number };
+  readonly "plus.few": { readonly missing: number; readonly required: number };
+  readonly "insights.coverage.missingLineups": { readonly count: number };
+  readonly "insights.coverage.startsAfter": { readonly date: string };
+  readonly "insights.denied.description": { readonly price: string };
+  readonly "insights.sample.ratings": { readonly count: number };
+  readonly "insights.report.mvp": { readonly count: number; readonly matches: number };
+  readonly "insights.report.unknown": { readonly count: number };
+  readonly "insights.report.best": { readonly rating: string };
+  readonly "insights.report.against": { readonly opponent: string };
+  readonly "insights.report.goals": { readonly count: number };
+  readonly "insights.report.assists": { readonly count: number };
+  readonly "insights.finding.attribute": { readonly name: string; readonly score: string };
+  readonly "insights.finding.attempts": { readonly attempts: string; readonly count: number };
+  readonly "insights.withheld.ratings": { readonly observed: number; readonly required: number };
+  readonly "insights.withheld.attempts": { readonly observed: number; readonly required: number };
+  readonly "insights.withheld.matches": { readonly observed: number; readonly required: number };
+  readonly "insights.advice.rating.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.rating.attack": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.rating.midfield": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.rating.defense": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.rating.goalkeeper": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.pass.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.pass.attack": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.pass.midfield": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.pass.defense": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.pass.goalkeeper": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.shot.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.shot.midfield": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.involvement.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.involvement.midfield": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.tackle.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.tackle.midfield": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.red.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.red.defense": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.red.goalkeeper": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.maintain.any": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.maintain.attack": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.maintain.midfield": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.maintain.defense": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.advice.maintain.goalkeeper": {
+    readonly metric: string;
+    readonly current: string;
+    readonly target: string;
+  };
+  readonly "insights.chemistry.best": { readonly name: string };
+  readonly "insights.chemistry.bestDetail": {
+    readonly count: number;
+    readonly percent: string;
+    readonly rating: string;
+  };
+  readonly "insights.chemistry.bestMissing": { readonly required: number; readonly most: number };
+  readonly "insights.chemistry.change": { readonly change: string };
+  readonly "insights.chemistry.all": { readonly count: number };
+  readonly "insights.compare.with": { readonly name: string };
+  readonly "insights.compare.notFound": { readonly name: string };
+  readonly "insights.compare.notFoundPartial": { readonly name: string };
+  readonly "insights.compare.together": { readonly record: string };
+  readonly "insights.compare.sampleOf": { readonly count: number; readonly shared: number };
+  readonly "insights.compare.total": { readonly total: string };
+  readonly "insights.streaks.window": { readonly count: number };
+  readonly "insights.streaks.atLeast": { readonly count: number };
+  readonly "insights.consistency.deviation": { readonly value: string };
+  readonly "insights.consistency.formula": { readonly count: number };
+  readonly "insights.consistency.insufficient_sample": {
+    readonly count: number;
+    readonly required: number;
+  };
+  readonly "insights.consistency.missing_data": {
+    readonly count: number;
+    readonly required: number;
+  };
+  readonly "insights.card.alt": {
+    readonly gamertag: string;
+    readonly position: string;
+    readonly club: string;
+    readonly rating: string;
+  };
+  readonly "insights.card.ratingMissing": { readonly attributes: string };
+  readonly "insights.card.formula": {
+    readonly max: number;
+    readonly role: string;
+    readonly weights: string;
+  };
+  readonly "insights.card.sample": { readonly count: number };
+  readonly "insights.card.shareTitle": { readonly gamertag: string };
   readonly "billing.pay.buy": { readonly plan: string; readonly price: number };
   readonly "billing.request.action": { readonly plan: string };
   readonly "billing.request.pending": {
@@ -192,6 +369,11 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly start: string;
     readonly end: string;
     readonly total: string;
+  };
+  readonly "statistics.dataSource.unavailable": { readonly metrics: string };
+  readonly "competition.rankings.eligibility.appearances": {
+    readonly matches: number;
+    readonly percent: string;
   };
   readonly "competition.rankings.eligibility": {
     readonly matches: number;
@@ -262,6 +444,27 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   "reschedule.counter.actingAs": { team: string };
   "reschedule.counter.body": { team: string };
   "reschedule.counter.success": { team: string };
+  readonly "manual.encounter.overview.quickSummary": {
+    readonly candidates: number;
+    readonly requests: number;
+    readonly actions: number;
+  };
+  readonly "manual.encounter.slot.clear": { readonly slot: number };
+  readonly "manual.encounter.next.pick": { readonly slot: number };
+  readonly "manual.encounter.selection.slot.played": { readonly time: string };
+  readonly "manual.encounter.selection.slot.empty": { readonly slot: number };
+  readonly "manual.encounter.selection.slot.missing": { readonly slot: number };
+  readonly "manual.encounter.selection.slot.unmatched": { readonly slot: number };
+  readonly "encounter.manual.form.goals": { readonly team: string };
+  readonly "encounter.manual.early.description": { readonly time: string };
+  readonly "encounter.manual.players.team": { readonly team: string; readonly count: number };
+  readonly "encounter.manual.players.label": { readonly team: string; readonly slot: number };
+  readonly "encounter.manual.line.goals": { readonly count: number };
+  readonly "encounter.manual.line.assists": { readonly count: number };
+  readonly "encounter.manual.line.yellowCards": { readonly count: number };
+  readonly "encounter.manual.line.redCards": { readonly count: number };
+  readonly "encounter.manual.line.appearances": { readonly count: number };
+  readonly "encounter.manual.captured": { readonly author: string; readonly time: string };
   readonly "encounter.title": { readonly home: string; readonly away: string };
   readonly "encounter.round": { readonly number: number };
   readonly "encounter.roundOf": { readonly number: number; readonly total: number };

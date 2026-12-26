@@ -1,8 +1,7 @@
 "use client";
 
-import { PlayerComparisonPreview } from "./player-comparison-preview.tsx";
-import { PlayerComparison } from "./player-comparison.tsx";
-import { PlayerPlanCard, usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
+import { PlayerPlusSection } from "../player-insights/player-plus-section.tsx";
+import { usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";
 import {
   GameControllerIcon,
@@ -35,7 +34,9 @@ import { ChartSectionFallback } from "./player-profile-skeleton.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
+import { EaLinkPrompt } from "../ea-link-prompt.tsx";
 import { playerDataScope, usePlayerStatisticsProfile } from "../statistics-queries.ts";
+import { ManualCompetitionStats } from "./manual-competition-stats.tsx";
 import { PlayerProfileSummary, type PlayerStatsIdentity } from "./player-profile-identity.tsx";
 
 import { PlayerProfilePeriodFilter } from "./player-profile-period-filter.tsx";
@@ -186,12 +187,9 @@ function PlayerStatisticsPageLoaded({
   const { t, locale } = useI18n();
   const plan = usePlayerPlan();
   const active = plan.isSuccess && plan.data.active;
-  const { profileQuery, data, insights, comparisonFailure } = usePlayerStatisticsProfile(
-    gameProfileQueryFromRange({ externalClubId, range: period }),
-    profileReady,
-    active,
-    scope,
-  );
+  const query = gameProfileQueryFromRange({ externalClubId, range: period });
+  const statistics = usePlayerStatisticsProfile(query, profileReady, active, scope);
+  const { profileQuery, data, insights } = statistics;
   const matchSearch = { club: externalClubId, ...period };
   const numberFormat = getNumberFormat(locale === "en" ? "en-GB" : "es-ES", {
     maximumFractionDigits: 2,
@@ -208,34 +206,15 @@ function PlayerStatisticsPageLoaded({
     data?.status === "ready" && data.profile.sampleSize > 0 ? data.profile : null;
 
   const plusPanel = (
-    <PlayerPlanCard
-      preview={<PlayerComparisonPreview />}
+    <PlayerPlusSection
       plan={plan}
-      hasComparison={insights?.status === "ready"}
-    >
-      {insights ? (
-        <PlayerComparison
-          insights={insights}
-          periodFilter={
-            <PlayerProfilePeriodFilter
-              dateFormat={dateFormat}
-              onApply={onPeriodChange}
-              range={period}
-              t={t}
-              label={t("plus.expand")}
-            />
-          }
-        />
-      ) : null}
-      {comparisonFailure ? (
-        <RetryAlert
-          message={t("plus.comparisonError")}
-          variant="warning"
-          retry={() => void comparisonFailure.refetch()}
-          t={t}
-        />
-      ) : null}
-    </PlayerPlanCard>
+      profile={statistics}
+      query={query}
+      account={scope ?? null}
+      period={period}
+      dateFormat={dateFormat}
+      onPeriodChange={onPeriodChange}
+    />
   );
 
   return (
@@ -275,6 +254,7 @@ function PlayerStatisticsPageLoaded({
         numberFormat={numberFormat}
         percentFormat={percentFormat}
       />
+      <ManualCompetitionStats />
       {profileQuery.isPending ? <ChartSectionFallback t={t} /> : null}
       {profileQuery.isError ? (
         <RetryAlert
@@ -285,22 +265,26 @@ function PlayerStatisticsPageLoaded({
         />
       ) : null}
       {data?.status === "needs_club" ? (
-        <ProfileEmpty
-          actionHref="/player/game-accounts"
-          actionLabel={t("shell.workspace.addClub")}
-          description={t("player.statistics.needsClub.description")}
-          icon={ShieldPlusIcon}
-          title={t("player.statistics.needsClub.title")}
-        />
+        <EaLinkPrompt>
+          <ProfileEmpty
+            actionHref="/player/game-accounts"
+            actionLabel={t("shell.workspace.addClub")}
+            description={t("player.statistics.needsClub.description")}
+            icon={ShieldPlusIcon}
+            title={t("player.statistics.needsClub.title")}
+          />
+        </EaLinkPrompt>
       ) : null}
       {data?.status === "needs_game_account" ? (
-        <ProfileEmpty
-          actionHref="/player/game-accounts"
-          actionLabel={t("player.gameData.review")}
-          description={t("player.statistics.needsGameAccount.description")}
-          icon={GameControllerIcon}
-          title={t("player.statistics.needsGameAccount.title")}
-        />
+        <EaLinkPrompt>
+          <ProfileEmpty
+            actionHref="/player/game-accounts"
+            actionLabel={t("player.gameData.review")}
+            description={t("player.statistics.needsGameAccount.description")}
+            icon={GameControllerIcon}
+            title={t("player.statistics.needsGameAccount.title")}
+          />
+        </EaLinkPrompt>
       ) : null}
       {data?.status === "ready" &&
       data.profile.sampleSize === 0 &&

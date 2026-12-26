@@ -4,6 +4,7 @@ import {
   entryInvitationLinkResponseSchema,
   listActivitiesResponseSchema,
   publicEntryInvitationLinkSchema,
+  searchEntryInviteesResponseSchema,
   sentEntryInvitationSchema,
 } from "@futrob/api-contracts";
 import {
@@ -212,6 +213,66 @@ describe("apps/api http entry invitations", () => {
     });
     expect(preview.status).toBe(400);
     expect(await preview.json()).toMatchObject({ code: "competitions.entry_invitation_revoked" });
+  });
+
+  it("marks each candidate as entered, invited or free in one search", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-entry-organizer-states";
+    const { base } = await competition(app, organizer);
+    const otherOrganizer = "actor-entry-organizer-elsewhere";
+    const other = await competition(app, otherOrganizer);
+    const invite = async (state: string, path = base, inviter = organizer) =>
+      parseResponse(
+        sentEntryInvitationSchema,
+        await post(app, path, inviter, {
+          inviteeActorId: `actor-${state}`,
+          inviteeLabel: state,
+        }),
+      );
+    for (const state of ["declined", "elsewhere", "entered", "free", "pending", "revoked"]) {
+      await player(app, `actor-${state}`, `cand_${state}`);
+    }
+
+    const entered = await invite("entered");
+    const accepted = await post(
+      app,
+      `/v1/entry-invitations/${entered.id}/accept`,
+      "actor-entered",
+      { teamName: "Cóndor FC", creationKey: "entry-states-0001" },
+    );
+    expect(accepted.status).toBe(201);
+    const declined = await invite("declined");
+    await post(app, `/v1/entry-invitations/${declined.id}/decline`, "actor-declined");
+    const revoked = await invite("revoked");
+    await app.request(`${base}/${revoked.id}`, {
+      method: "DELETE",
+      headers: serviceHeaders(organizer),
+    });
+    await invite("pending");
+    await invite("elsewhere", other.base, otherOrganizer);
+
+    const search = await app.request(`${base}/candidates?q=cand`, {
+      headers: serviceHeaders(organizer),
+    });
+    const { players } = await parseResponse(searchEntryInviteesResponseSchema, search);
+    expect(
+      players.map(({ gamertag, inCompetition, invitationPending }) => [
+        gamertag,
+        inCompetition,
+        invitationPending,
+      ]),
+    ).toEqual([
+      ["cand_declined", false, false],
+      ["cand_elsewhere", false, false],
+      ["cand_entered", true, false],
+      ["cand_free", false, false],
+      ["cand_pending", false, true],
+      ["cand_revoked", false, false],
+    ]);
+    const nobody = await app.request(`${base}/candidates?q=nobody`, {
+      headers: serviceHeaders(organizer),
+    });
+    expect(await nobody.json()).toEqual({ players: [] });
   });
 
   it("rejects inviting someone without a player profile", async () => {

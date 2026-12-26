@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { CompetitionMatchRulesDto } from "@futrob/api-contracts";
 import { rulesStages, showsResolution, tiebreakCriteria } from "@futrob/sdk";
+import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { theme } from "@/theme/theme";
 import {
@@ -29,6 +30,7 @@ import {
   useCompetitionCopy,
   useCompetitionScope,
 } from "./competition-read-frame";
+import { resultSourceCopy } from "./result-source";
 
 /** «Equipos»: the competition's teams, page by page; each row opens its roster. */
 export function TeamsScreen() {
@@ -105,6 +107,11 @@ export function TeamDetailScreen() {
   const scope = useCompetitionScope();
   const { teamId } = useLocalSearchParams<{ teamId: string }>();
   const query = useCompetitionTeam(scope, teamId);
+  const rules = useCompetitionRules(scope);
+  // A missing EA club only matters where results come from EA; wait to know before saying so.
+  const readsEa =
+    !rules.isPending &&
+    !(rules.data && !isRefused(rules.data) && rules.data.competition.resultSource === "manual");
   const title = query.data && !isRefused(query.data) ? query.data.team.name : copy.teams.title;
   return (
     <CompetitionStackScreen title={title}>
@@ -120,11 +127,13 @@ export function TeamDetailScreen() {
                 .filter(Boolean)
                 .join(" · ")}
             </Text>
-            <Text role="caption" color="muted-foreground">
-              {team.externalClub
-                ? copy.teams.club(team.externalClub.externalClubName)
-                : copy.teams.noClub}
-            </Text>
+            {team.externalClub || readsEa ? (
+              <Text role="caption" color="muted-foreground">
+                {team.externalClub
+                  ? copy.teams.club(team.externalClub.externalClubName)
+                  : copy.teams.noClub}
+              </Text>
+            ) : null}
             <ListSection title={copy.teams.roster}>
               {team.members.length === 0 ? (
                 <EmptyState title={copy.teams.emptyRoster} />
@@ -150,6 +159,7 @@ export function TeamDetailScreen() {
 /** «Reglamento»: the persisted rules, read only. Editing stays in setup on web. */
 export function RulesScreen() {
   const copy = useCompetitionCopy();
+  const { language } = useMobileCopy();
   const query = useCompetitionRules(useCompetitionScope());
   const r = copy.rules;
   return (
@@ -168,6 +178,18 @@ export function RulesScreen() {
                 label={r.teams}
                 value={r.teamsRange(draft.competition.teams.min, draft.competition.teams.max)}
               />
+              <Fact
+                label={resultSourceCopy(language, draft.competition.resultSource).title}
+                value={resultSourceCopy(language, draft.competition.resultSource).value}
+              />
+              {draft.competition.resultSource === "manual" ? (
+                <Fact
+                  label={r.playerStats}
+                  value={
+                    draft.competition.manualPlayerStatsEnabled ? r.playerStatsOn : r.playerStatsOff
+                  }
+                />
+              ) : null}
             </Card>
             {rulesStages(draft).map((stage) => (
               <StageRules key={stage.key} title={copy.stage[stage.label]} rules={stage.rules} />

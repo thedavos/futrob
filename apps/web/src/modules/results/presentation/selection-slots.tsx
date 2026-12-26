@@ -3,12 +3,14 @@ import { applyStyles, Caption, Text } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   assignmentsOf,
+  candidateKey,
   previewApprovedEncounter,
   previewEncounter,
   type OfficialSlot,
   type SlotPreview,
   type SlotSelection,
 } from "@futrob/sdk";
+import { ManualResultDetail } from "./manual-result-detail.tsx";
 import { styles } from "./selection.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -28,6 +30,8 @@ export type SlotLine = {
   readonly slot: OfficialSlot;
   readonly summary: string;
   readonly match: string | null;
+  /** Candidate behind the slot, so a result typed in by hand can show its players. */
+  readonly candidateKey?: string | null;
   readonly warning?: string;
 };
 
@@ -51,7 +55,12 @@ export function proposalSlotLines(props: ProposalSlotsProps): SlotLine[] {
 }
 
 export function ProposalSlots(props: ProposalSlotsProps) {
-  return <SlotLineList lines={proposalSlotLines(props)} />;
+  return (
+    <SlotLineList
+      lines={proposalSlotLines(props)}
+      timeZone={props.encounter.competition.timeZone}
+    />
+  );
 }
 
 /** One line per official slot of a local draft. */
@@ -64,10 +73,21 @@ export function SlotLines({
   readonly previews: readonly SlotPreview[];
   readonly t: Translator;
 }) {
-  return <SlotLineList lines={previews.map((preview) => slotLine(preview, [], encounter, t))} />;
+  return (
+    <SlotLineList
+      lines={previews.map((preview) => slotLine(preview, [], encounter, t))}
+      timeZone={encounter.competition.timeZone}
+    />
+  );
 }
 
-function SlotLineList({ lines }: { readonly lines: readonly SlotLine[] }) {
+function SlotLineList({
+  lines,
+  timeZone,
+}: {
+  readonly lines: readonly SlotLine[];
+  readonly timeZone: string;
+}) {
   return (
     <ul {...applyStyles(styles.slots)}>
       {lines.map((line) => (
@@ -75,6 +95,7 @@ function SlotLineList({ lines }: { readonly lines: readonly SlotLine[] }) {
           <Text tone="default">{line.summary}</Text>
           {line.match ? <Caption as="span">{line.match}</Caption> : null}
           {line.warning ? <Text className={styles.warning}>{line.warning}</Text> : null}
+          <ManualResultDetail candidateKey={line.candidateKey ?? null} timeZone={timeZone} />
         </li>
       ))}
     </ul>
@@ -107,6 +128,7 @@ function slotLine(
       return {
         warning,
         slot,
+        candidateKey: preview.candidate ? candidateKey(preview.candidate) : null,
         summary: t("encounter.selection.slot.score", {
           slot,
           home: encounter.home.name,

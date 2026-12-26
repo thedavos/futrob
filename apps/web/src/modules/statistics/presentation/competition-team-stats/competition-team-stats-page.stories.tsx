@@ -28,6 +28,7 @@ import {
   completeTeamStatsFixture,
   TEAM_NAMES,
 } from "./competition-team-stats.fixtures.ts";
+import { manualDataSource } from "../manual-data-source.fixtures.ts";
 
 const styles = stylex.create({
   frame: {
@@ -47,6 +48,7 @@ const noop = () => undefined;
 const SCENARIOS = [
   "ready",
   "partial",
+  "manual",
   "single",
   "namesLoading",
   "namesError",
@@ -76,6 +78,19 @@ function scenario(id: Scenario): { state: CompetitionTeamStatsState; names: Team
       return { state: ready(completeTeamStatsFixture), names: READY_NAMES };
     case "single":
       return { state: ready(completeTeamStatsFixture.slice(0, 1)), names: READY_NAMES };
+    case "manual":
+      return {
+        state: {
+          kind: "ready",
+          teams: completeTeamStatsFixture.map((stats) => ({
+            ...stats,
+            unavailableMetrics: manualDataSource.unavailableMetrics,
+          })),
+          dataSource: manualDataSource,
+          refreshFailed: null,
+        },
+        names: READY_NAMES,
+      };
     case "partial":
       return { state: ready(), names: READY_NAMES };
     case "namesLoading":
@@ -254,6 +269,23 @@ export const Compare: StoryObject = {
     await expect(canvas.getByRole("radio", { name: "Por 90 min" })).toBeChecked();
     await userEvent.click(button("Cara a cara"));
   },
+};
+export const Manual: StoryObject = {
+  name: "Competición manual",
+  args: { scenario: "manual" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText("Los resultados de esta competición se cargan a mano."),
+    ).toBeVisible();
+    await expect(canvas.getAllByText("Sin datos").length).toBeGreaterThan(0);
+  },
+};
+export const ManualEnglishNarrow: StoryObject = {
+  name: "Competición manual · EN 360",
+  args: { scenario: "manual", locale: "en", narrow: true },
+  parameters: { a11y: { test: "error" } },
 };
 export const Single: StoryObject = {
   name: "Un solo equipo",

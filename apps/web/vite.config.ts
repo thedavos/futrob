@@ -97,7 +97,10 @@ export default defineConfig(({ command, isPreview }) => ({
   test: {
     name: "web",
     environment: "node",
-    setupFiles: ["src/test-setup.ts"],
+    setupFiles: [
+      "src/test-setup.ts",
+      "src/modules/identity/adapters/auth/auth-client.test-setup.ts",
+    ],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     testTimeout: 20_000,
     hookTimeout: 20_000,

@@ -7,6 +7,7 @@ import { asActorId, err, type ActorId } from "@futrob/shared-kernel";
 import type { FixturePlan } from "@futrob/scheduling";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { InMemoryActorContactReader } from "@/adapters/identity/actor-contact.reader.ts";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
 import { PostgresProviderMatchRepository } from "@/adapters/game-data/persistence/postgres.repository.ts";
 import { createApp } from "@/app.ts";
@@ -378,6 +379,50 @@ function suite(backend: () => Promise<Backend>, durable: boolean) {
     });
     const withStats = await attributed.as(OPERATOR).statistics.getCompetitionTeamStatistics(scope);
     expect(withStats.dataSource?.unavailableMetrics).not.toContain("goals");
+  });
+
+  it("names players without a game account by their Futrob account, never by email", async () => {
+    const source = await backend();
+    const ctx = await seedManual(source);
+    const contacts = [
+      { actorId: AWAY_CAPTAIN, displayName: "Ana Torres", email: "ana@example.test" },
+      { actorId: AWAY_PLAYER, displayName: "Lucía Rojas", email: "lucia@example.test" },
+      // Has a game account, whose identifier wins.
+      { actorId: HOME_CAPTAIN, displayName: "Home Person", email: "home@example.test" },
+    ];
+    async function save(contact: (typeof contacts)[number]) {
+      const reader = ctx.modules.identity.contacts;
+      if (reader instanceof InMemoryActorContactReader) reader.rows.set(contact.actorId, contact);
+      await source.pool?.query(
+        `INSERT INTO actor_contact_profiles (actor_id, display_name, email, updated_at)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (actor_id) DO UPDATE SET display_name = EXCLUDED.display_name`,
+        [contact.actorId, contact.displayName, contact.email, NOW],
+      );
+    }
+    for (const contact of contacts) await save(contact);
+    const list = () => ctx.as(HOME_CAPTAIN).encounters.listManualCandidates(ORG, ENCOUNTER);
+
+    const review = await list();
+    expect(review.home.roster).toEqual([
+      { playerProfileId: HOME_SCORER, displayName: "HomeStriker" },
+    ]);
+    expect(review.away.roster).toHaveLength(2);
+    expect(review.away.roster).toEqual(
+      expect.arrayContaining([
+        { playerProfileId: AWAY_SCORER, displayName: "Ana Torres" },
+        { playerProfileId: AWAY_BENCH, displayName: "Lucía Rojas" },
+      ]),
+    );
+
+    // Some accounts were registered with the address as their name.
+    await save({ ...contacts[0]!, displayName: "Ana@example.test" });
+    const renamed = await list();
+    expect(renamed.away.roster).toContainEqual({
+      playerProfileId: AWAY_SCORER,
+      displayName: null,
+    });
+    expect(JSON.stringify(renamed)).not.toMatch(/@example\.test/i);
   });
 
   it("keeps each typed-in result in the match it was captured for", async () => {

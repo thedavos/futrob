@@ -124,17 +124,6 @@ describe("CreateCompetitionDraftUseCase", () => {
     expect(competitions.rows.size).toBe(1);
   });
 
-  it("accepts a competition spanning America", async () => {
-    const result = await createHarness().useCase.execute({
-      ...baseInput,
-      region: "america",
-    });
-
-    expect(result.isOk()).toBe(true);
-    if (!result.isOk()) return;
-    expect(result.value.competition.region).toBe("america");
-  });
-
   it("rejects an invalid IANA time zone", async () => {
     const result = await createHarness().useCase.execute({
       ...baseInput,

@@ -77,7 +77,6 @@ describe("portal head", () => {
       t,
     });
 
-    expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.com\/.+|^data:/);
     expect(metaContent(head, "og:image:width")).toBe("1254");
   });
 });

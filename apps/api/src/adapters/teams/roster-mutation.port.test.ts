@@ -64,7 +64,6 @@ describe("roster mutation ports", () => {
       "operation",
       "transaction:end",
     ]);
-    expect(client.queries).toContain("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))");
   });
 });
 

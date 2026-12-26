@@ -17,6 +17,13 @@ export interface ScheduleChangeRequestEditGuardPort {
     readonly encounterId: EncounterId;
     readonly scope: RescheduleScope;
   }): Promise<boolean>;
+  /** The given scopes `canRequestScheduleChange` would allow, in the given order, from one read. */
+  editableScopes(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterId: EncounterId;
+    readonly scopes: readonly RescheduleScope[];
+  }): Promise<readonly RescheduleScope[]>;
 }
 
 export interface FixtureOccupancyGuardPort {
