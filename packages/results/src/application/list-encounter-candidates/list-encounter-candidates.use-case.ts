@@ -23,6 +23,7 @@ import {
 } from "../../domain/errors/select-official-matches.errors.ts";
 import type { EncounterReaderPort } from "../../domain/ports/encounter-reader.port.ts";
 import type { ProviderMatchReaderPort } from "../../domain/ports/provider-match-reader.port.ts";
+import { acceptsCandidateFrom } from "../../domain/policies/candidate-source.ts";
 import {
   candidateSearchWindowsFor,
   type CandidateWindow,
@@ -122,15 +123,18 @@ export class ListEncounterCandidatesUseCase {
     const windows = candidateSearchWindowsFor(encounter);
     try {
       const matches = new Map<string, ProviderMatch>();
-      for (const window of encounter.acceptsProviderMatches ? windows : []) {
+      for (const window of windows) {
         const read = await this.deps.providerMatches.listCandidatesForEncounter({
+          organizationId: encounter.organizationId,
           encounterId: encounter.encounterId,
           homeTeamId: encounter.homeTeamId,
           awayTeamId: encounter.awayTeamId,
           window,
+          acceptsProviderMatches: encounter.acceptsProviderMatches,
         });
         if (read.status !== "ready") return ok(read);
         for (const match of read.matches) {
+          if (!acceptsCandidateFrom(encounter, match.provider.key)) continue;
           const key = referenceKeyOf(match);
           if (!matches.has(key)) matches.set(key, match);
         }

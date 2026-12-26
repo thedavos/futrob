@@ -75,14 +75,19 @@ export type {
 } from "./domain/ports/team-representation.port.ts";
 export {
   asEncounterStageId,
+  type EncounterIdentity,
+  type EncounterIdentityReaderPort,
   type EncounterReaderPort,
   type EncounterScheduleSnapshot,
   type EncounterStageId,
+  type EncounterSummary,
+  type EncounterSummaryReaderPort,
   type OfficialMatchStart,
 } from "./domain/ports/encounter-reader.port.ts";
 export type {
   CandidateMatchQuery,
   CandidateMatchReadResult,
+  CandidateMatchScope,
   ProviderMatchReaderPort,
 } from "./domain/ports/provider-match-reader.port.ts";
 export type { EncounterCandidateAssociation } from "./domain/entities/encounter-candidate-association.ts";
@@ -120,6 +125,7 @@ export {
   OfficialSelectionForbidden,
   DuplicateProviderMatch,
   CandidateNotAssociated,
+  CapturedSlotMismatch,
   type SelectOfficialMatchesError,
 } from "./domain/errors/select-official-matches.errors.ts";
 export {

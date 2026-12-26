@@ -7,6 +7,7 @@ import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { playerCompetitionStatsFixture } from "./player-competition-stats.fixtures.ts";
+import { manualPlayerStatsFixture } from "./manual-data-source.fixtures.ts";
 import {
   PlayerCompetitionStatsPageView,
   type PlayerCompetitionStatsView,
@@ -30,6 +31,7 @@ const noop = () => undefined;
 const SCENARIOS = [
   "ready",
   "partial",
+  "manual",
   "unavailableRating",
   "loading",
   "empty",
@@ -52,6 +54,8 @@ function scenario(id: Scenario): PlayerCompetitionStatsView {
         }),
         refreshFailed: null,
       };
+    case "manual":
+      return { kind: "ready", stats: manualPlayerStatsFixture(), refreshFailed: null };
     case "unavailableRating":
       return {
         kind: "ready",
@@ -156,6 +160,17 @@ export const Partial: StoryObject = {
       await canvas.findByText("Algunas métricas no estuvieron disponibles en todos los partidos."),
     ).toBeVisible();
     await expect(canvas.getByRole("region", { name: "Resumen" })).not.toHaveTextContent("540 min");
+  },
+};
+
+export const Manual: StoryObject = {
+  name: "Competición manual",
+  args: { scenario: "manual" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/^Sin registro de: minutos/)).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Resumen" })).not.toHaveTextContent("· 0 min");
   },
 };
 

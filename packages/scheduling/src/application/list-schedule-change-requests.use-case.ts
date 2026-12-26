@@ -37,10 +37,7 @@ export class ListScheduleChangeRequestsUseCase {
     private readonly deps: ScheduleChangeCapabilityDeps & {
       readonly encounters: Pick<EncounterScheduleRepository, "findById">;
       readonly matches: Pick<OfficialMatchRepository, "listByEncounter">;
-      readonly requests: Pick<
-        ScheduleChangeRequestRepository,
-        "listByEncounter" | "listActiveByEncounter"
-      >;
+      readonly requests: Pick<ScheduleChangeRequestRepository, "listByEncounter">;
       readonly rules: Pick<CompetitionRescheduleRulesPort, "getRules" | "countAppliedReschedules">;
     },
   ) {}
@@ -66,9 +63,8 @@ export class ListScheduleChangeRequestsUseCase {
       return err(encounterNotFound(input.encounterId));
     }
 
-    const [requests, activeRequests, matches, authority] = await Promise.all([
+    const [requests, matches, authority] = await Promise.all([
       this.deps.requests.listByEncounter(encounter.organizationId, encounter.encounterId),
-      this.deps.requests.listActiveByEncounter(encounter.organizationId, encounter.encounterId),
       this.deps.matches.listByEncounter(encounter.encounterId),
       readScheduleChangeAuthority(this.deps.authorization, input.actorId, encounter),
     ]);
@@ -103,7 +99,9 @@ export class ListScheduleChangeRequestsUseCase {
         facts,
         officialMatchCount: encounter.officialMatchCount,
         schedules: officialMatchSchedules(encounter, matches),
-        activeRequests,
+        activeRequests: requests.filter(
+          (request) => request.status === "open" || request.status === "escalated",
+        ),
         appliedReschedules: new Map(appliedReschedules),
       }),
     });

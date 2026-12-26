@@ -1,5 +1,5 @@
 import type {
-  EncounterReaderPort,
+  EncounterIdentityReaderPort,
   OfficialResult,
   OfficialResultReaderPort,
 } from "@futrob/results";
@@ -53,7 +53,7 @@ export interface ProjectOfficialResultOutput {
 
 export interface ProjectOfficialResultDependencies {
   readonly officialResults: OfficialResultReaderPort;
-  readonly encounterReader?: EncounterReaderPort;
+  readonly encounterReader?: EncounterIdentityReaderPort;
   /** Stages of many Encounters in one read, for the points rules of each (#403). */
   readonly encounterStages?: EncounterStageReaderPort;
   readonly identities: PlayerIdentityResolverPort;

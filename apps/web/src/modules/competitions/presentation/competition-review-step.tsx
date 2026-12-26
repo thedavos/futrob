@@ -21,6 +21,7 @@ import {
   rulesArePublishable,
   teamCountLabel,
 } from "./competition-review-model.ts";
+import { resultSourceLabel } from "./competition-result-source.ts";
 import { StepHeading } from "./competition-setup-fields.tsx";
 
 import { styles as layout } from "./competition-setup-steps.styles.ts";
@@ -149,6 +150,10 @@ export function ReviewStep({
           <Fact
             label={t("competitions.form.timeZone")}
             value={timeZoneLabel(competition.timeZone)}
+          />
+          <Fact
+            label={t("competitions.resultSource.label")}
+            value={resultSourceLabel(competition, t)}
           />
           <Fact
             label={t("competitions.setup.info.dates")}

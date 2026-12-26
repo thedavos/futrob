@@ -1,12 +1,17 @@
 import { useCallback, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import { AppState, ActivityIndicator, View } from "react-native";
 import { Redirect, useFocusEffect } from "expo-router";
 import { Button, EmptyState, Screen, Text } from "@/ui";
 import { theme } from "@/theme/theme";
+import { DEFAULT_QUERY_STALE_TIME_MS } from "@/modules/query/create-query-client";
+import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { useSessionGateQuery, useResetSessionGate } from "./use-session-gate-query.ts";
 import { useMobileCopy } from "./mobile-copy.ts";
 import { nativeRoute } from "./native-route.ts";
+import type { GateResult } from "./session-gate.ts";
 
 export function GateBoundary({
   children,
@@ -19,13 +24,26 @@ export function GateBoundary({
 }) {
   const { t } = useMobileCopy();
   const query = useSessionGateQuery();
+  const queryClient = useQueryClient();
+  const generation = useSessionGeneration();
   const reset = useResetSessionGate();
 
   // Every retained screen has its own gate: on return they share one bootstrap, not one each.
   const recheck = useCallback(() => {
     void query.refetch({ cancelRefetch: false });
   }, [query.refetch]);
-  useFocusEffect(recheck);
+  // Changing screens reuses a fresh "ready" answer (ADR-0037); any other mode or answer is re-read.
+  const recheckOnFocus = useCallback(() => {
+    const cached = queryClient
+      .getQueryCache()
+      .find<GateResult>({ queryKey: mobileQueryKeys.sessionGate(generation) });
+    const reusable =
+      mode === "ready" &&
+      cached?.state.data?.kind === "ready" &&
+      !cached.isStaleByTime(DEFAULT_QUERY_STALE_TIME_MS);
+    if (!reusable) recheck();
+  }, [queryClient, generation, mode, recheck]);
+  useFocusEffect(recheckOnFocus);
   useExternalSync(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") recheck();

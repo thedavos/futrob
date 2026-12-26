@@ -1,3 +1,4 @@
+import type { RecordedActivityReader } from "@futrob/notifications";
 import {
   officialMatchSchedules,
   type EncounterScheduleSnapshot,
@@ -27,15 +28,17 @@ const PAGE_SIZE = 200;
 
 /**
  * Reminds both Teams of each OfficialMatch slot starting within the window. The reminder is
- * keyed by Encounter, slot and current start: every run inside the window finds it recorded,
- * so it is told once; a slot moved to another start is told again with its new start. A slot
- * that already started is never reminded. Runs every minute from the web Worker Cron.
+ * keyed by Encounter, slot and current start: every run inside the window finds it recorded
+ * and skips it before any write, so it is told once; a slot moved to another start is told
+ * again with its new start. A slot that already started is never reminded. Runs every minute
+ * from the web Worker Cron.
  */
 export class RunUpcomingMatchReminders {
   constructor(
     private readonly deps: {
       readonly encounters: Pick<EncounterWindowReaderPort, "listStartingBetween">;
       readonly officialMatches: Pick<OfficialMatchRepository, "listByEncounter">;
+      readonly recorded: RecordedActivityReader;
       readonly writer: ActivityWriter;
       readonly readers: ActivitySubjectReaders;
       readonly transaction: TransactionPort;
@@ -68,28 +71,36 @@ export class RunUpcomingMatchReminders {
           slot.scheduledStartAt.getTime() <= until.getTime(),
       );
       if (slots.length === 0) continue;
+      const teams = [encounter.homeTeamId, encounter.awayTeamId].map((teamId) => ({
+        audience: "team" as const,
+        audienceId: teamId,
+      }));
+      const reminders = slots.map((slot) => ({
+        startsAt: slot.scheduledStartAt,
+        sourceId: `${encounter.encounterId}:${slot.slot}:${slot.scheduledStartAt.toISOString()}`,
+      }));
+      const recordedIds = await this.deps.recorded.findRecordedSourceIds({
+        organizationId: encounter.organizationId,
+        sourceName: "upcoming_match",
+        sourceIds: reminders.map((reminder) => reminder.sourceId),
+        audiences: teams,
+      });
+      const pending = reminders.filter((reminder) => !recordedIds.has(reminder.sourceId));
+      if (pending.length === 0) continue;
       const subject = await encounterSubject(this.deps.readers, encounter);
-      for (const slot of slots) {
-        const startsAt = slot.scheduledStartAt;
+      for (const { startsAt, sourceId } of pending) {
         const recorded = await this.deps.transaction.runInTransaction(() =>
           this.deps.writer.record({
             organizationId: encounter.organizationId,
             competitionId: encounter.competitionId,
             kind: "upcoming_match",
-            source: {
-              name: "upcoming_match",
-              id: `${encounter.encounterId}:${slot.slot}:${startsAt.toISOString()}`,
-            },
+            source: { name: "upcoming_match", id: sourceId },
             resource: { type: "encounter", id: encounter.encounterId },
             subject,
             actorId,
             occurredAt: now,
             bornClosed: true,
-            recipients: [encounter.homeTeamId, encounter.awayTeamId].map((teamId) => ({
-              audience: "team" as const,
-              audienceId: teamId,
-              requiresAction: false,
-            })),
+            recipients: teams.map((team) => ({ ...team, requiresAction: false })),
             emailDetails: { startsAt },
           }),
         );

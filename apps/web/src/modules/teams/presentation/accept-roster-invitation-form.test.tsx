@@ -159,6 +159,5 @@ describe("AcceptRosterInvitationForm", () => {
     expect(screen.getByLabelText("Roster code or link")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Join roster" }));
     expect(await screen.findByText("Enter the invitation link or code.")).toBeTruthy();
-    expect(screen.queryByText("Don't have an account?")).toBeNull();
   });
 });

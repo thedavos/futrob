@@ -42,7 +42,8 @@ function RankingSummary({
   const kind = snapshot.kind;
   const leader = rankingLeader(snapshot);
   const runnerUp = snapshot.rows[1];
-  const best = rankingBestPer90(snapshot);
+  const timed = formatters.minutes(0) !== null;
+  const best = timed ? rankingBestPer90(snapshot) : null;
   const teams = rankingTeamIds(snapshot).length;
   const unavailable = t("competition.rankings.summary.unavailable");
   const playerLabel = (row: RankingRowDto) => playerWithTeam(names, row, t);
@@ -95,9 +96,11 @@ function RankingSummary({
         />
         <ProfileKpiStat
           emptyLabel={
-            rankingHasPer90(kind)
-              ? unavailable
-              : t("competition.rankings.summary.per90NotApplicable")
+            !timed
+              ? t("statistics.dataSource.notMeasured")
+              : rankingHasPer90(kind)
+                ? unavailable
+                : t("competition.rankings.summary.per90NotApplicable")
           }
           hint={hint(
             kind === "rating"
@@ -188,10 +191,15 @@ export function RankingMeta(props: MetaProps & { readonly names: RankingNamesSta
     >
       <span {...applyStyles(typography.caption, styles.rule)}>
         <UsersThreeIcon size={16} aria-hidden {...applyStyles(styles.users)} />
-        {t("competition.rankings.eligibility", {
-          matches: snapshot.eligibility.minimumMatches,
-          percent: formatters.percent.format(snapshot.eligibility.minimumTeamMinutesRatio),
-        })}
+        {formatters.minutes(0) === null
+          ? t("competition.rankings.eligibility.appearances", {
+              matches: snapshot.eligibility.minimumMatches,
+              percent: formatters.percent.format(snapshot.eligibility.minimumTeamMinutesRatio),
+            })
+          : t("competition.rankings.eligibility", {
+              matches: snapshot.eligibility.minimumMatches,
+              percent: formatters.percent.format(snapshot.eligibility.minimumTeamMinutesRatio),
+            })}
       </span>
       <details {...applyStyles(styles.details)}>
         <summary {...applyStyles(typography.caption, styles.disclosure)}>

@@ -36,6 +36,8 @@ export interface ProviderPlayerMatchStats {
 
 export interface ProviderMatch {
   readonly id: string;
+  /** Slot a manual capture was typed in for. Absent on synced matches, which fit any slot. */
+  readonly officialSlot?: 1 | 2;
   readonly provider: {
     readonly key: GameDataProviderKey;
     readonly externalMatchId: string;

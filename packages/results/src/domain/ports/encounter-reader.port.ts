@@ -41,12 +41,47 @@ export interface EncounterScheduleSnapshot {
   readonly awayExternalClubId: string | null;
   readonly providerKey: string | null;
   /**
-   * False when the competition captures its results by hand (ADR-0035): no provider match
-   * may become its candidate, even when both clubs also play elsewhere.
+   * False when the competition captures its results by hand (ADR-0035): only manual captures
+   * may become its candidates, even when both clubs also play elsewhere. When true, a manual
+   * capture never may.
    */
   readonly acceptsProviderMatches: boolean;
 }
 
 export interface EncounterReaderPort {
   getById(encounterId: EncounterId): Promise<EncounterScheduleSnapshot | null>;
+}
+
+/** What stays with an Encounter's own row: who plays it, and where it belongs. */
+export type EncounterIdentity = Pick<
+  EncounterScheduleSnapshot,
+  "encounterId" | "organizationId" | "competitionId" | "stageId" | "homeTeamId" | "awayTeamId"
+>;
+
+/**
+ * The narrow side of `EncounterReaderPort`, for readers that need neither slot starts, linked
+ * clubs nor the result source. Any `EncounterReaderPort` satisfies it.
+ */
+export interface EncounterIdentityReaderPort {
+  getById(encounterId: EncounterId): Promise<EncounterIdentity | null>;
+}
+
+/** Tenant, Teams and start of an Encounter, without its slots, clubs or result source. */
+export type EncounterSummary = Pick<
+  EncounterScheduleSnapshot,
+  | "encounterId"
+  | "organizationId"
+  | "competitionId"
+  | "homeTeamId"
+  | "awayTeamId"
+  | "scheduledStartAt"
+>;
+
+export interface EncounterSummaryReaderPort {
+  /** In no given order; an Encounter missing or outside this competition is absent. */
+  findInCompetition(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterIds: readonly EncounterId[];
+  }): Promise<readonly EncounterSummary[]>;
 }

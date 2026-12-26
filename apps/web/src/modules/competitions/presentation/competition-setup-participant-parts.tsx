@@ -121,7 +121,8 @@ export function ParticipantRow({
   onRemove,
 }: {
   readonly name: string;
-  readonly club: string | undefined;
+  /** Null when the competition does not use EA clubs. */
+  readonly club: string | null | undefined;
   readonly clubsPending: boolean;
   readonly entry: CompetitionEntryDto;
   readonly disabled: boolean;
@@ -129,7 +130,7 @@ export function ParticipantRow({
   readonly onRemove: (id: string) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const clubLabel = club ?? (clubsPending ? "…" : "—");
+  const clubLabel = club === null ? null : (club ?? (clubsPending ? "…" : "—"));
   return (
     <div {...applyStyles(styles.entry)}>
       <span {...applyStyles(styles.name)}>{name}</span>

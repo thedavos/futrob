@@ -25,6 +25,7 @@ import {
   rankingNamesFixture,
   rankingsFixture,
 } from "./competition-rankings.fixtures.ts";
+import { manualRankingsFixture } from "../manual-data-source.fixtures.ts";
 import { NO_RANKING_NAMES } from "./competition-rankings-view.ts";
 
 const styles = stylex.create({
@@ -43,6 +44,7 @@ const styles = stylex.create({
 type Scenario =
   | "paginated"
   | "ready"
+  | "manual"
   | "namesLoading"
   | "namesPartiallyLoading"
   | "namesRestricted"
@@ -78,6 +80,10 @@ const STATES: Record<Scenario, CompetitionRankingsState> = {
     },
   },
   ready: ready({ status: "ready", names: rankingNamesFixture, restricted: "none" }),
+  manual: {
+    ...ready({ status: "ready", names: rankingNamesFixture, restricted: "none" }),
+    data: manualRankingsFixture,
+  },
   namesLoading: ready({
     status: "loading",
     names: NO_RANKING_NAMES,
@@ -170,6 +176,7 @@ function RankingsStory({ initialKind, locale, narrow = false, scenario }: StoryA
 
 const SCENARIOS = [
   "ready",
+  "manual",
   "namesLoading",
   "namesPartiallyLoading",
   "namesRestricted",
@@ -238,6 +245,25 @@ export const RatingEnglishNarrow: Story = {
       await expect(Math.round(height)).toBeGreaterThanOrEqual(44);
     }
   },
+};
+
+export const Manual: Story = {
+  name: "Competición manual",
+  args: { scenario: "manual" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole("table", { name: "Ranking de goleadores" });
+    await userEvent.click(canvas.getByRole("tab", { name: "Porteros" }));
+    await expect(await canvas.findByText("Esta competición no lo mide")).toBeVisible();
+    await userEvent.click(canvas.getByRole("tab", { name: "Goleadores" }));
+  },
+};
+
+export const ManualNotMeasuredEnglishNarrow: Story = {
+  name: "Competición manual · MVP · EN 360",
+  args: { scenario: "manual", locale: "en", narrow: true, initialKind: "mvp" },
+  parameters: { a11y: { test: "error" } },
 };
 
 export const NobodyQualifies: Story = {

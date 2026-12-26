@@ -105,13 +105,16 @@ function dependencies(input?: {
           (candidate) => candidate.organizationId === organization && ids.includes(candidate.id),
         ),
     },
-    rosters: { list: async () => input?.memberships ?? [] },
-    rosterStates: { get: async () => input?.state ?? null },
-    externalClubs: { get: async () => input?.connection ?? null },
+    rosters: { list: async () => input?.memberships ?? [], countByTeams: async () => new Map() },
+    rosterStates: { get: async () => input?.state ?? null, findByTeams: async () => new Map() },
+    externalClubs: {
+      get: async () => input?.connection ?? null,
+      findByTeams: async () => new Map(),
+    },
     capacity: { getMaxRosterSize: async () => 11 },
     accounts: {
-      listByProfile: async (profileId) =>
-        (input?.accounts ?? []).filter((account) => account.playerProfileId === profileId),
+      listByProfiles: async (profileIds) =>
+        (input?.accounts ?? []).filter((account) => profileIds.includes(account.playerProfileId)),
     },
   };
 }
@@ -184,7 +187,8 @@ describe("ListTeamRosterManagementUseCase reads", () => {
       deniedTeamIds: ["team-b"],
     });
     const batches: (string | undefined)[][] = [];
-    const detailed: string[] = [];
+    const detailed: Record<string, (readonly string[])[]> = { counts: [], states: [], clubs: [] };
+    const lockedAt = new Date("2026-08-11T13:00:00.000Z");
     const decideEach = deps.authorization.decideEach.bind(deps.authorization);
     deps.authorization.decide = async () => {
       throw new Error("The list must decide its teams in one batch");
@@ -193,9 +197,18 @@ describe("ListTeamRosterManagementUseCase reads", () => {
       batches.push(request.scopes.map((scope) => scope.teamId));
       return decideEach(request);
     };
-    deps.rosters.list = async (_organization, _competition, teamId) => {
-      detailed.push(teamId);
-      return [];
+    deps.rosters.countByTeams = async (_organization, _competition, teamIds) => {
+      detailed.counts!.push(teamIds);
+      return new Map([[asTeamId("team-c"), 2]]);
+    };
+    deps.rosterStates.findByTeams = async (_organization, _competition, teamIds) => {
+      detailed.states!.push(teamIds);
+      const teamId = asTeamId("team-c");
+      return new Map([[teamId, { organizationId, competitionId, teamId, lockedAt }]]);
+    };
+    deps.externalClubs.findByTeams = async (_organization, teamIds) => {
+      detailed.clubs!.push(teamIds);
+      return new Map();
     };
     deps.teams.find = async () => {
       throw new Error("The list must read its teams in one batch");
@@ -219,7 +232,13 @@ describe("ListTeamRosterManagementUseCase reads", () => {
     expect(first.items.map((item) => item.team.id)).toEqual(["team-a", "team-c"]);
     expect(second.items.map((item) => item.team.id)).toEqual(["team-d"]);
     expect(second.nextCursor).toBeUndefined();
-    expect(detailed).toEqual(["team-a", "team-c", "team-d"]);
+    const pages = [["team-a", "team-c"], ["team-d"]];
+    expect(detailed).toEqual({ counts: pages, states: pages, clubs: pages });
+    // A team missing from the batches is an open, empty roster.
+    expect(first.items.map((item) => item.roster)).toEqual([
+      { state: "open", memberCount: 0, maxSize: 11, lockedAt: null },
+      { state: "closed", memberCount: 2, maxSize: 11, lockedAt },
+    ]);
   });
 
   it("returns an empty page without deciding when the competition has no entries", async () => {
@@ -227,6 +246,13 @@ describe("ListTeamRosterManagementUseCase reads", () => {
     deps.authorization.decideEach = async () => {
       throw new Error("Nothing to decide");
     };
+    const unread = async () => {
+      throw new Error("An empty page has no roster details to read");
+    };
+    deps.capacity.getMaxRosterSize = unread;
+    deps.rosters.countByTeams = unread;
+    deps.rosterStates.findByTeams = unread;
+    deps.externalClubs.findByTeams = unread;
     const useCase = new ListTeamRosterManagementUseCase(deps);
 
     await expect(
@@ -324,6 +350,65 @@ describe("GetTeamRosterManagementUseCase", () => {
     expect(result.isOk()).toBe(true);
     if (!result.isOk()) return;
     expect(result.value.members[0]?.presentation.displayName).toBeNull();
+  });
+
+  it("presents each member with their own accounts from one batched read", async () => {
+    const member = (profile: string, gameAccountId: string | null) => ({
+      id: `membership-${profile}`,
+      organizationId,
+      competitionId,
+      teamId: asTeamId("team-1"),
+      playerProfileId: profile,
+      gameAccountId,
+      role: "player" as const,
+      createdAt: new Date("2026-08-11T12:00:00.000Z"),
+    });
+    const account = (id: string, profile: string): PlayerGameAccount => ({
+      id,
+      playerProfileId: profile,
+      identifier: id,
+      normalizedIdentifier: id,
+      providerExternalPlayerId: null,
+      platform: "playstation",
+      gameEdition: "FC 26",
+      createdAt: new Date("2026-08-11T12:00:00.000Z"),
+    });
+    const deps = dependencies({
+      memberships: [
+        member("chosen", "chosen-new"),
+        member("oldest", null),
+        member("foreign", "chosen-old"),
+      ],
+      accounts: [
+        account("chosen-old", "chosen"),
+        account("oldest-old", "oldest"),
+        account("foreign-old", "foreign"),
+        account("chosen-new", "chosen"),
+        account("oldest-new", "oldest"),
+      ],
+    });
+    const reads: (readonly string[])[] = [];
+    const listByProfiles = deps.accounts.listByProfiles.bind(deps.accounts);
+    deps.accounts.listByProfiles = async (profileIds) => {
+      reads.push(profileIds);
+      return listByProfiles(profileIds);
+    };
+
+    const result = await new GetTeamRosterManagementUseCase(deps).execute({
+      actorId,
+      organizationId,
+      competitionId,
+      teamId: asTeamId("team-1"),
+    });
+
+    expect(reads).toEqual([["chosen", "oldest", "foreign"]]);
+    expect(result.isOk()).toBe(true);
+    if (!result.isOk()) return;
+    expect(result.value.members.map((row) => row.presentation.displayName)).toEqual([
+      "chosen-new",
+      "oldest-old",
+      null,
+    ]);
   });
 
   it("fails closed without revealing whether a denied team exists", async () => {

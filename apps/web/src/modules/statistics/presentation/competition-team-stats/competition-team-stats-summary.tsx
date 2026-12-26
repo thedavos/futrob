@@ -1,4 +1,3 @@
-import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
 import { HandshakeIcon, SoccerBallIcon, StarIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Stat, StatLabel, StatValue, StatHint, type Icon } from "@futrob/ui";
@@ -10,6 +9,7 @@ import {
   isCountCell,
   type TeamStatsMetricColumn,
   type TeamStatsView,
+  type TeamStatsRow,
 } from "./competition-team-stats-model.ts";
 import type { TeamStatsFormats } from "./competition-team-stats-metric.tsx";
 import type { TeamNamesState } from "./competition-team-stats-state.ts";
@@ -80,7 +80,7 @@ export function CompetitionTeamStatsSummary({
   readonly formats: TeamStatsFormats;
   readonly names: TeamNamesState;
   readonly t: Translator;
-  readonly teams: readonly TeamCompetitionStatsDto[];
+  readonly teams: readonly TeamStatsRow[];
   readonly view: TeamStatsView;
 }) {
   const leaderTile = (column: TeamStatsMetricColumn, label: string, Glyph: Icon) => {

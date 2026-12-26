@@ -59,6 +59,7 @@ function createHarness() {
     associate: new AssociateEncounterCandidatesUseCase(persistDeps),
     recalc: new RecalculateEncounterCandidatesUseCase(persistDeps),
     select: new SelectOfficialMatchesUseCase({
+      providerMatches: new WindowedProviderMatchReader([]),
       commandDigest: createTestCommandDigest(),
       encounterReader,
       selections,

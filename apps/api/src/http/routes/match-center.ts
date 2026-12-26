@@ -92,6 +92,7 @@ export function registerMatchCenterRoutes(app: Hono, deps: AppDeps): void {
       homeSelectionResult,
       awaySelectionResult,
       operatorSelectionResult,
+      competition,
     ] = await Promise.all([
       deps.modules.results.listEncounterCandidates.execute({
         actorId,
@@ -111,6 +112,7 @@ export function registerMatchCenterRoutes(app: Hono, deps: AppDeps): void {
       canApproveResults
         ? commands.get.execute({ actorId, organizationId, encounterId })
         : Promise.resolve(null),
+      deps.modules.competitions.repository.findById(organizationId, competitionId),
     ]);
 
     const candidatesSection = (() => {
@@ -169,6 +171,8 @@ export function registerMatchCenterRoutes(app: Hono, deps: AppDeps): void {
           away: mapSelection(awaySelectionResult),
         },
         operatorSelection: mapSelection(operatorSelectionResult),
+        resultSource: competition?.competition.resultSource,
+        manualPlayerStatsEnabled: competition?.competition.manualPlayerStatsEnabled,
       }),
     );
   });

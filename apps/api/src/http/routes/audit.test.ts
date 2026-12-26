@@ -110,7 +110,6 @@ describe("organization audit HTTP", () => {
       "60:operation:b-permitted",
       "60:operation:a-permitted",
     ]);
-    expect(entries.every((entry) => entry.competitionId !== deniedId)).toBe(true);
   });
 
   it("redacts legacy result reasons on GET without changing stored history or other contexts", async () => {

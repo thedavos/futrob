@@ -4,6 +4,8 @@ import type {
   FixtureFormat,
   FixturePlan,
   FixtureRoundId,
+  FixtureStage,
+  FixtureStageId,
   SeriesResolutionMode,
 } from "../entities/fixture-plan.ts";
 import type { StandingPoints } from "../policies/reconcile-fixture-advancement.ts";
@@ -64,6 +66,12 @@ export interface FixturePlanRepository {
     readonly competitionId: CompetitionId;
     readonly encounterId: EncounterId;
   }): Promise<ActiveEncounterPlacement | null>;
+  /** Kind of a stage of an active plan, without loading its rounds and Encounters. */
+  findActiveStageKind(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly stageId: FixtureStageId;
+  }): Promise<FixtureStage["kind"] | null>;
   save(plan: FixturePlan): Promise<{
     readonly plan: FixturePlan;
     readonly created: boolean;

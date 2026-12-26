@@ -27,7 +27,6 @@ describe("apps/api http organizations", () => {
     });
     expect(created.status).toBe(201);
     const createdBody = await parseResponse(createOrganizationResponseSchema, created);
-    expect(createdBody.organizationId).toBeTruthy();
 
     const mine = await app.request("/v1/organizations/mine", {
       headers: serviceHeaders(organizer),

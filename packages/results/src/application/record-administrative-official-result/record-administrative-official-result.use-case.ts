@@ -201,7 +201,11 @@ export class RecordAdministrativeOfficialResultUseCase {
         });
       }
     }
-    const snapshots = await snapshotProviderSlots(this.deps.providerMatches, providerSlots);
+    const snapshots = await snapshotProviderSlots(
+      this.deps.providerMatches,
+      providerSlots,
+      encounter,
+    );
     if (!snapshots.ok) return err(snapshots.error);
     if (snapshots.flags.length > 0 && input.acknowledgeIntegrityFlags !== true) {
       return err(

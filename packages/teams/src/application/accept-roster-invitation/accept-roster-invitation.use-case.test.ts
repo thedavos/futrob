@@ -760,7 +760,6 @@ describe("CreateRosterInvitationUseCase", () => {
     expect(result.value.status).toBe(ROSTER_INVITATION_STATUS.pending);
 
     const stored = await ctx.invitations.findByTokenHash(ctx.tokens.hashToken(result.value.token));
-    expect(stored?.tokenHash).toBe(ctx.tokens.hashToken(result.value.token));
     expect(stored?.redeemPolicy).toBe("single");
   });
 

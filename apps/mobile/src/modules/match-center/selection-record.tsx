@@ -21,6 +21,7 @@ import {
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { theme } from "@/theme/theme";
 import { Button, Card, Text } from "@/ui";
+import type { ManualEvidence } from "./manual-result";
 import type { MatchCenterCopy } from "./match-center-copy";
 import { outcomeText } from "./match-center-parts";
 
@@ -31,6 +32,8 @@ export type Shared = {
   readonly language: MobileLanguage;
   readonly candidates: readonly EncounterCandidateDto[];
   readonly at: (iso: string) => string;
+  /** Set when results are typed in: who entered each score and what the players did. */
+  readonly manual?: ManualEvidence;
 };
 
 export type Ready<Intent> = Extract<SelectionRead<Intent>, { kind: "ready" }>;
@@ -200,14 +203,15 @@ export function SlotLines({
   view,
   copy,
   at,
-}: Pick<Shared, "view" | "copy" | "at"> & {
+  manual,
+}: Pick<Shared, "view" | "copy" | "at" | "manual"> & {
   readonly previews: readonly SlotPreview[];
   readonly sent?: readonly SlotSelection[];
 }) {
   return (
     <View style={{ gap: theme.spacing[1] }}>
       {previews.map((preview) => {
-        const line = slotLine(preview, sent, view, copy, at);
+        const line = slotLine(preview, sent, { view, copy, at, manual });
         return (
           <View key={preview.slot}>
             <Text>{line.summary}</Text>
@@ -217,13 +221,27 @@ export function SlotLines({
               </Text>
             ) : null}
             {preview.kind === "scored" && preview.candidate ? (
-              <EvidenceWarnings candidate={preview.candidate} copy={copy} />
+              <>
+                <ManualPlayers candidate={preview.candidate} manual={manual} />
+                <EvidenceWarnings candidate={preview.candidate} copy={copy} />
+              </>
             ) : null}
           </View>
         );
       })}
     </View>
   );
+}
+
+export function ManualPlayers({
+  candidate,
+  manual,
+}: Pick<Shared, "manual"> & { readonly candidate: EncounterCandidateDto }) {
+  return manual?.players(candidate).map((line) => (
+    <Text key={line} role="caption" color="muted-foreground">
+      {line}
+    </Text>
+  ));
 }
 
 export function EvidenceWarnings({
@@ -253,11 +271,12 @@ type SlotLine = { readonly summary: string; readonly match: string | null };
 function slotLine(
   preview: SlotPreview,
   sent: readonly SlotSelection[],
-  view: EncounterViewDto,
-  copy: MatchCenterCopy,
-  at: (iso: string) => string,
+  { view, copy, at, manual }: Pick<Shared, "view" | "copy" | "at" | "manual">,
 ): SlotLine {
   const slot = preview.slot;
+  const source = (candidate: EncounterCandidateDto) =>
+    manual?.source(candidate) ??
+    copy.slotPlayed(candidate.reference.externalId, at(candidate.occurredAt));
   switch (preview.kind) {
     case "scored": {
       const selection = sent.find((row) => row.officialSlot === slot);
@@ -270,10 +289,7 @@ function slotLine(
           view.away.name,
         ),
         match: preview.candidate
-          ? copy.slotPlayed(
-              preview.candidate.reference.externalId,
-              at(preview.candidate.occurredAt),
-            )
+          ? source(preview.candidate)
           : selection
             ? copy.slotMatch(selection.providerMatchRef.externalId)
             : null,
@@ -282,10 +298,7 @@ function slotLine(
     case "unmatched":
       return {
         summary: copy.slotUnmatchedScore(slot),
-        match: copy.slotPlayed(
-          preview.candidate.reference.externalId,
-          at(preview.candidate.occurredAt),
-        ),
+        match: source(preview.candidate),
       };
     case "unassigned": {
       const selection = sent.find((row) => row.officialSlot === slot);

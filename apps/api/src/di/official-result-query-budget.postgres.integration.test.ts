@@ -14,9 +14,10 @@ const reportPath = process.env.QUERY_BUDGET_REPORT;
 /**
  * Before #403 each approval sent about 1,370 statements while holding the competition lock
  * (Encounter stages, rules, identities and aggregates read one by one). The issue asks for
- * at least ten times fewer.
+ * at least ten times fewer. 109 is what it took while the projection and the activity read
+ * each Encounter with its slots, clubs and result source; now 97, or 103 over historical rows.
  */
-const STATEMENT_BUDGET = 137;
+const STATEMENT_BUDGET = 109;
 
 describe.skipIf(!databaseUrl)("official result query budget in a 20-Team league", () => {
   let isolated: IsolatedSchema;

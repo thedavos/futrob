@@ -267,6 +267,17 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
     ]);
   }
 
+  async findByIds(
+    refs: Parameters<CompetitionRepository["findByIds"]>[0],
+  ): Promise<ReadonlyMap<CompetitionId, CompetitionDraft>> {
+    if (refs.length === 0) return new Map();
+    const drafts = await this.findMany(
+      `WHERE (c.organization_id, c.id) IN (SELECT * FROM UNNEST($1::text[], $2::text[]))`,
+      [refs.map((ref) => ref.organizationId), refs.map((ref) => ref.competitionId)],
+    );
+    return new Map(drafts.map((draft) => [draft.competition.id, draft]));
+  }
+
   async findByCreationKey(creationKey: string): Promise<CompetitionDraft | null> {
     return this.findOne(`WHERE c.creation_key = $1`, [creationKey]);
   }
@@ -309,6 +320,13 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
     where: string,
     values: readonly unknown[],
   ): Promise<CompetitionDraft | null> {
+    return (await this.findMany(where, values))[0] ?? null;
+  }
+
+  private async findMany(
+    where: string,
+    values: readonly unknown[],
+  ): Promise<readonly CompetitionDraft[]> {
     const result = await getPgExecutor(this.pool).query(
       `SELECT c.*,
               r.version AS rules_version,
@@ -324,9 +342,7 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
        ${where}`,
       [...values],
     );
-    const row = result.rows[0];
-    if (!row) return null;
-    return {
+    return result.rows.map((row) => ({
       competition: rehydrateCompetition(row),
       rules: rehydrateRules({
         competition_id: row.id,
@@ -339,7 +355,7 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
         ranking_minimum_team_minutes_ratio: row.ranking_minimum_team_minutes_ratio,
         created_at: row.rules_created_at,
       }),
-    };
+    }));
   }
 }
 

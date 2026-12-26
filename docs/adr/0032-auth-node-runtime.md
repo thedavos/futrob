@@ -28,7 +28,7 @@ Drizzle y el dominio vive en `@futrob/identity`.
 ## Decisión
 
 1. `apps/auth` es un servidor **Hono sobre Node** (`@hono/node-server`), con el mismo
-   patrón que `apps/api`: `tsx src/main.ts`, `PORT` (8788 por defecto) y configuración por
+   patrón que `apps/api`: `node --import tsx src/main.ts`, `PORT` (8788 por defecto) y configuración por
    variables de entorno validadas al arrancar. No depende de un proveedor de hosting.
 2. Un **pool `pg`** por proceso sobre `DATABASE_URL` (`AUTH_DB_POOL_MAX`, 10 por defecto,
    con timeouts defensivos de conexión, inactividad y sentencia) y una instancia de Better Auth

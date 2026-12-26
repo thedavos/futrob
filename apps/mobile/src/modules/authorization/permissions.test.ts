@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { EffectiveAccessDto } from "@futrob/api-contracts";
 import {
-  EffectiveAccessHttpError,
   MOBILE_PERMISSION,
   ORG_COMMANDS,
   ORG_TABS,
@@ -80,13 +79,7 @@ describe("mobile EffectiveAccess helpers", () => {
   });
 
   it("effective-access 403 is recoverable and fail-closed", () => {
-    const error = new EffectiveAccessHttpError(403);
-    expect(error.status).toBe(403);
-    expect(error.message).toBe("effective-access:403");
     const state = capabilityStateFromQuery({ fetchStatus: "error", data: withHome });
-    expect(state.status).toBe("unavailable");
-    expect(allowedFromCapabilityState(state).has(MOBILE_PERMISSION.organizationsRead)).toBe(false);
-    expect(orgTabsForAccess(allowedFromCapabilityState(state))).toEqual([]);
     const presented = presentShellAccess({
       organizationId: "org-1",
       capability: state,

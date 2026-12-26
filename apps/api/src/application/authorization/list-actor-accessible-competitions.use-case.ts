@@ -26,7 +26,7 @@ export class ListActorAccessibleCompetitionsUseCase {
       readonly competitionMemberships: CompetitionMembershipRepository;
       readonly profiles: PlayerProfileRepository;
       readonly rosters: CompetitionRosterMembershipRepository;
-      readonly entries: CompetitionEntryRepository;
+      readonly entries: Required<Pick<CompetitionEntryRepository, "listByCompetitionTeams">>;
     },
   ) {}
 
@@ -47,27 +47,36 @@ export class ListActorAccessibleCompetitionsUseCase {
         readonly role: CompetitionMembershipRole | RosterMembershipRole;
       }
     >();
+    const entries =
+      rosterMemberships.length === 0
+        ? []
+        : await this.deps.entries.listByCompetitionTeams(rosterMemberships);
+    const approved = new Set(
+      entries.filter((entry) => entry.status === "approved").map(competitionTeamKey),
+    );
     for (const membership of rosterMemberships) {
-      const entry = await this.deps.entries.findByCompetitionAndTeam(
-        membership.organizationId,
-        membership.competitionId,
-        membership.teamId,
-      );
-      if (entry?.status === "approved") access.set(membership.competitionId, membership);
+      if (approved.has(competitionTeamKey(membership))) {
+        access.set(membership.competitionId, membership);
+      }
     }
     for (const membership of direct) {
       access.set(membership.competitionId, membership);
     }
 
-    const resolved = await Promise.all(
-      [...access.values()].map(async (membership) => {
-        const draft = await this.deps.competitions.findById(
-          membership.organizationId,
-          membership.competitionId,
-        );
-        return draft ? { competition: draft.competition, role: membership.role } : null;
-      }),
-    );
-    return resolved.filter((item): item is ActorAccessibleCompetition => item !== null);
+    if (access.size === 0) return [];
+    // Batch rows come back unordered: the access map keeps the order of the response.
+    const drafts = await this.deps.competitions.findByIds([...access.values()]);
+    return [...access.values()].flatMap((membership) => {
+      const draft = drafts.get(membership.competitionId);
+      return draft ? [{ competition: draft.competition, role: membership.role }] : [];
+    });
   }
+}
+
+function competitionTeamKey(ref: {
+  readonly organizationId: string;
+  readonly competitionId: string;
+  readonly teamId: string;
+}): string {
+  return `${ref.organizationId}\0${ref.competitionId}\0${ref.teamId}`;
 }

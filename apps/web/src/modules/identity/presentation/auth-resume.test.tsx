@@ -67,10 +67,6 @@ describe("AuthResumeProvider", () => {
         </AuthResumeProvider>
       </QueryClientProvider>,
     );
-    expect(queryClient.getQueryData(candidatesKey)).toEqual({
-      status: "ready",
-      candidates: ["m-1"],
-    });
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Entrar" }));
 

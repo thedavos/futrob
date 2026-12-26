@@ -77,7 +77,7 @@ export class EncounterProviderSyncFlow {
     private readonly deps: {
       readonly encounters: Pick<EncounterScheduleRepository, "findById">;
       readonly competitions: Pick<CompetitionRepository, "findById">;
-      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">;
+      readonly connections: Pick<ExternalClubConnectionRepository, "findByTeams">;
       readonly authorization: Pick<AuthorizationPort, "decide">;
       readonly requestSync: Pick<RequestProviderSyncUseCase, "execute">;
       readonly syncStatus: Pick<GetProviderSyncStatusUseCase, "execute">;
@@ -128,10 +128,12 @@ export class EncounterProviderSyncFlow {
       );
     }
 
-    const [home, away] = await Promise.all([
-      this.deps.connections.findByTeam(encounter.homeTeamId),
-      this.deps.connections.findByTeam(encounter.awayTeamId),
+    const clubs = await this.deps.connections.findByTeams(encounter.organizationId, [
+      encounter.homeTeamId,
+      encounter.awayTeamId,
     ]);
+    const home = clubs.get(encounter.homeTeamId);
+    const away = clubs.get(encounter.awayTeamId);
     if (!home || !away) {
       const sides: ("home" | "away")[] = [];
       if (!home) sides.push("home");

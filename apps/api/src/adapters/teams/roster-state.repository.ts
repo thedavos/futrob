@@ -9,6 +9,7 @@ import {
 import {
   resolveMaxRosterSize,
   type CompetitionRosterState,
+  type CompetitionRosterStateBatchReader,
   type CompetitionRosterStateRepository,
   type RosterCapacityPort,
 } from "@futrob/teams";
@@ -16,7 +17,9 @@ import type { CompetitionRepository } from "@futrob/competitions";
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
-export class InMemoryCompetitionRosterStateRepository implements CompetitionRosterStateRepository {
+export class InMemoryCompetitionRosterStateRepository
+  implements CompetitionRosterStateRepository, CompetitionRosterStateBatchReader
+{
   readonly rows = new Map<string, CompetitionRosterState>();
 
   private key(organizationId: OrganizationId, competitionId: CompetitionId, teamId: TeamId) {
@@ -27,13 +30,28 @@ export class InMemoryCompetitionRosterStateRepository implements CompetitionRost
     return this.rows.get(this.key(organizationId, competitionId, teamId)) ?? null;
   }
 
+  async findByTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ): Promise<ReadonlyMap<TeamId, CompetitionRosterState>> {
+    const found = new Map<TeamId, CompetitionRosterState>();
+    for (const teamId of teamIds) {
+      const row = this.rows.get(this.key(organizationId, competitionId, teamId));
+      if (row) found.set(teamId, row);
+    }
+    return found;
+  }
+
   async save(state: CompetitionRosterState) {
     this.rows.set(this.key(state.organizationId, state.competitionId, state.teamId), state);
     return state;
   }
 }
 
-export class PostgresCompetitionRosterStateRepository implements CompetitionRosterStateRepository {
+export class PostgresCompetitionRosterStateRepository
+  implements CompetitionRosterStateRepository, CompetitionRosterStateBatchReader
+{
   constructor(private readonly pool: Pool) {}
 
   async get(
@@ -48,6 +66,21 @@ export class PostgresCompetitionRosterStateRepository implements CompetitionRost
       [organizationId, competitionId, teamId],
     );
     return result.rows[0] ? rehydrate(result.rows[0]) : null;
+  }
+
+  async findByTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ): Promise<ReadonlyMap<TeamId, CompetitionRosterState>> {
+    if (teamIds.length === 0) return new Map();
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT organization_id, competition_id, team_id, locked_at
+       FROM competition_roster_states
+       WHERE organization_id = $1 AND competition_id = $2 AND team_id = ANY($3::text[])`,
+      [organizationId, competitionId, teamIds],
+    );
+    return new Map(result.rows.map(rehydrate).map((state) => [state.teamId, state]));
   }
 
   async save(state: CompetitionRosterState): Promise<CompetitionRosterState> {

@@ -4,6 +4,7 @@ import type { SelectionCommand } from "../policies/selection-transitions.ts";
 import type { SelectionStatus } from "../value-objects/selection-status.ts";
 import type {
   CandidateNotAssociated,
+  CapturedSlotMismatch,
   DuplicateProviderMatch,
   EncounterNotFound,
   InvalidSelection,
@@ -83,7 +84,11 @@ export class IntegrityFlagsNotAcknowledged extends TaggedError("IntegrityFlagsNo
 }> {}
 
 type SelectionAuthorityError = EncounterNotFound | OfficialSelectionForbidden;
-type SelectionInputError = InvalidSelection | DuplicateProviderMatch | CandidateNotAssociated;
+type SelectionInputError =
+  | InvalidSelection
+  | DuplicateProviderMatch
+  | CapturedSlotMismatch
+  | CandidateNotAssociated;
 type SelectionConcurrencyError =
   | SelectionVersionConflict
   | SelectionProposalStale
@@ -130,6 +135,7 @@ export type ResolveMatchDisputeError =
   | ReasonRequired
   | ProposalNotFound
   | IntegrityFlagsNotAcknowledged
+  | CapturedSlotMismatch
   | CandidateNotAssociated
   | ProviderMatchSnapshotMissing
   | ReferenceAlreadyClaimed;

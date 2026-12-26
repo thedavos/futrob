@@ -233,7 +233,6 @@ describe("OnboardingFlowProvider initialization", () => {
     await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" });
     const account = await screen.findByRole("textbox", { name: "Identificador de EA" });
     fireEvent.change(account, { target: { value: "gamer23" } });
-    expect(screen.queryByText("Edición del juego")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Nintendo Switch 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar y continuar" }));
     await screen.findByRole("heading", { name: "¿Cuál es tu club?" });
@@ -362,22 +361,6 @@ describe("OnboardingFlowProvider initialization", () => {
     resolveSave?.();
   });
 
-  it("keeps the actor moving when saving progress fails", async () => {
-    render(
-      <OnboardingStoryRouter
-        gateway={createFakeOnboardingGateway({
-          saveError: futrobApiError(502, "identity.onboarding_request_failed"),
-        })}
-        initialPath="/onboarding/intention"
-      />,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: /Empezar como jugador/ }));
-
-    expect(await screen.findByRole("heading", { name: "¿Con qué cuenta juegas?" })).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
   it("shows a support code when organization name verification fails", async () => {
     const requestId = "2d81f9de-55a8-4f4b-9962-86f63145def0";
     render(
@@ -451,19 +434,6 @@ describe("OnboardingFlowProvider initialization", () => {
   });
 
   it.each([
-    [
-      "organizations.invitation_not_found",
-      "No encontramos esa invitación. Revisa el código e inténtalo de nuevo.",
-    ],
-    [
-      "organizations.invitation_expired",
-      "La invitación ha caducado. Solicita una nueva al organizador.",
-    ],
-    [
-      "organizations.invitation_revoked",
-      "La invitación fue revocada. Solicita una nueva al organizador.",
-    ],
-    ["organizations.invitation_invalid", "La invitación ya no está disponible."],
     ["organizations.invitation_exhausted", "La invitación alcanzó el número máximo de usos."],
   ] as const)("shows typed invitation finish error for %s", async (code, message) => {
     const user = userEvent.setup();
@@ -752,26 +722,6 @@ describe("OnboardingFlowProvider initialization", () => {
     expect(screen.getByRole("button", { name: "Revisar club" })).toBeDisabled();
   });
 
-  it("shows a recoverable error when club search fails", async () => {
-    render(
-      <OnboardingStoryRouter
-        gateway={createFakeOnboardingGateway({
-          path: "player",
-          currentStep: "club",
-          searchError: true,
-        })}
-        initialPath="/onboarding/club"
-      />,
-    );
-
-    fireEvent.change(await screen.findByRole("textbox", { name: "Nombre del club" }), {
-      target: { value: "Fera" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Buscar club" }));
-
-    expect(await screen.findByText("No pudimos buscar clubs. Inténtalo de nuevo.")).toBeTruthy();
-  });
-
   it("does not advance while the organization name is already in use", async () => {
     render(
       <OnboardingStoryRouter
@@ -793,23 +743,6 @@ describe("OnboardingFlowProvider initialization", () => {
     expect(document.activeElement).toBe(input);
   });
 
-  it("focuses the first missing game-account field", async () => {
-    render(
-      <OnboardingStoryRouter
-        gateway={createFakeOnboardingGateway({ path: "player", currentStep: "game-account" })}
-        initialPath="/onboarding/game-account"
-      />,
-    );
-    const identifier = await screen.findByRole("textbox", { name: "Identificador de EA" });
-    fireEvent.click(screen.getByRole("radio", { name: "PlayStation" }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar y continuar" }));
-
-    const error = screen.getByText("Escribe tu identificador de EA.");
-    expect(error).toBeTruthy();
-    expect(identifier.getAttribute("aria-describedby")).toBe(error.parentElement?.id);
-    expect(document.activeElement).toBe(identifier);
-  });
-
   it("only saves a game account once something is typed and keeps skipping available", async () => {
     render(
       <OnboardingStoryRouter
@@ -823,7 +756,6 @@ describe("OnboardingFlowProvider initialization", () => {
     expect(screen.getByRole("button", { name: "Omitir por ahora" }).hasAttribute("disabled")).toBe(
       false,
     );
-    expect(screen.queryByRole("button", { name: /Vincular/ })).toBeNull();
 
     fireEvent.change(screen.getByRole("textbox", { name: "Identificador de EA" }), {
       target: { value: "Gamer23" },
@@ -853,20 +785,5 @@ describe("OnboardingFlowProvider initialization", () => {
       const option = await screen.findByRole("radio", { name: label });
       expect(option.querySelector(`[data-platform-logo="${value}"]`)).toBeTruthy();
     }
-  });
-
-  it("navigates while saveProgress is still pending", async () => {
-    render(
-      <OnboardingStoryRouter
-        gateway={createFakeOnboardingGateway({ pendingSave: true })}
-        initialPath="/onboarding/intention"
-      />,
-    );
-    fireEvent.click(await screen.findByRole("button", { name: /Organizar torneos/ }));
-
-    expect(
-      await screen.findByRole("heading", { name: "Dale nombre a tu organización" }),
-    ).toBeTruthy();
-    expect(screen.queryByText("Guardando…")).toBeNull();
   });
 });

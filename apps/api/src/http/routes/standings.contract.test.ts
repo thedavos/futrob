@@ -10,7 +10,6 @@ import {
   getCompetitionStandingsResponseSchema,
 } from "@futrob/api-contracts";
 import { COMPETITION_STANDING_FORMULA_VERSION, RANKING_FORMULA_VERSION } from "@futrob/statistics";
-import { asActorId } from "@futrob/shared-kernel";
 import { z } from "zod";
 import { generateFixturePlan } from "@futrob/scheduling";
 import {
@@ -330,6 +329,5 @@ describe("competition standings OpenAPI contract", () => {
     );
     expect(stale.status).toBe(409);
     expect(apiErrorSchema.parse(await stale.json()).code).toBe("statistics.ranking_cursor_stale");
-    expect(asActorId("actor-1")).toBeDefined();
   });
 });

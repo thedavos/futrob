@@ -3,7 +3,8 @@ import { Redirect, useRouter } from "expo-router";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { logout } from "@/modules/identity/session-lifecycle";
 import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
-import { useMobileCopy } from "@/modules/identity/mobile-copy";
+import { resultSourceCopy } from "@/modules/competition/result-source";
+import { useMobileCopy, type MobileLanguage } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import type { CompetitionDto } from "@futrob/api-contracts";
 import { playerHomeCopy } from "@/modules/player-home/player-home-copy";
@@ -128,6 +129,7 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                     title={label("Competiciones", "Competitions")}
                     emptyTitle={label("Sin competiciones todavía", "No competitions yet")}
                     statusLabel={statusLabel}
+                    language={language}
                     onOpen={(id) =>
                       go(
                         `/orgs/${encodeURIComponent(orgId!)}/competitions/${encodeURIComponent(id)}`,
@@ -143,7 +145,9 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                 </Text>
                 {competition ? (
                   <Text color="muted-foreground">
-                    {competition.format} · {statusLabel[competition.status]}
+                    {playerHomeCopy(language).format[competition.format]} ·{" "}
+                    {statusLabel[competition.status]} ·{" "}
+                    {resultSourceCopy(language, competition.resultSource).line}
                   </Text>
                 ) : (
                   <EmptyState
@@ -208,8 +212,10 @@ function OrganizationCompetitions({
   title,
   emptyTitle,
   statusLabel,
+  language,
   onOpen,
 }: {
+  language: MobileLanguage;
   competitions: readonly CompetitionDto[];
   title: string;
   emptyTitle: string;
@@ -226,7 +232,7 @@ function OrganizationCompetitions({
             <ListItem
               key={item.id}
               title={item.name}
-              description={statusLabel[item.status]}
+              description={`${statusLabel[item.status]} · ${resultSourceCopy(language, item.resultSource).line}`}
               onPress={() => onOpen(item.id)}
             />
           ))}

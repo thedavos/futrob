@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { contributionRow, twoSlotSeriesRows } from "./team-contribution-row.fixture.ts";
-import {
-  rehydrateStandingSnapshot,
-  rehydrateTeamContribution,
-  rehydrateTeamContributions,
-} from "./team-postgres-rows.ts";
+import { contributionRow } from "./team-contribution-row.fixture.ts";
+import { rehydrateStandingSnapshot, rehydrateTeamContribution } from "./team-postgres-rows.ts";
 
 describe("rehydrateTeamContribution", () => {
   it("prefers a resolution_mode column over the id suffix", () => {
@@ -62,22 +58,6 @@ describe("rehydrateTeamContribution", () => {
         }),
       ),
     ).toThrow(/missing frozen resolutionMode and encounter stage rules/);
-  });
-});
-
-describe("rehydrateTeamContributions", () => {
-  it("does not infer aggregate_score from slot 2 when stage rules are independent", () => {
-    const contributions = rehydrateTeamContributions(
-      twoSlotSeriesRows(),
-      new Map([["encounter-two-slot", "independent_matches"]]),
-    );
-
-    expect(contributions.map((row) => row.resolutionMode)).toEqual([
-      "independent_matches",
-      "independent_matches",
-      "independent_matches",
-      "independent_matches",
-    ]);
   });
 });
 

@@ -12,6 +12,7 @@ import {
   type OfficialEncounterScoreReaderPort,
   type OfficialMatch,
   type OfficialMatchRepository,
+  type RescheduleScope,
   type ScheduleChangeRequestEditGuardPort,
 } from "@futrob/scheduling";
 import {
@@ -186,26 +187,36 @@ export class OfficialResultFixtureEditGuard
   async canRequestScheduleChange(
     input: Parameters<ScheduleChangeRequestEditGuardPort["canRequestScheduleChange"]>[0],
   ): Promise<boolean> {
+    const { scope, ...encounter } = input;
+    return (await this.editableScopes({ ...encounter, scopes: [scope] })).length > 0;
+  }
+
+  async editableScopes(
+    input: Parameters<ScheduleChangeRequestEditGuardPort["editableScopes"]>[0],
+  ): Promise<readonly RescheduleScope[]> {
     const [matches, approvedResult, selection] = await Promise.all([
       this.matches.listByEncounter(input.encounterId),
       this.results.findApprovedByEncounter(input.encounterId),
       this.selections.findLatestByEncounter(input.encounterId),
     ]);
-    if (approvedResult) return false;
-    if (selection && selection.status !== "voided") return false;
-    const scope = input.scope;
-    switch (scope.type) {
-      case "entire_encounter":
-        return matches.every(isEditableOfficialMatch);
-      case "official_match": {
-        const match = matches.find((row) => row.slot === scope.officialSlot);
-        return match == null || isEditableOfficialMatch(match);
-      }
-      default: {
-        const exhaustiveScope: never = scope;
-        void exhaustiveScope;
-        return false;
-      }
+    if (approvedResult) return [];
+    if (selection && selection.status !== "voided") return [];
+    return input.scopes.filter((scope) => isEditableScope(scope, matches));
+  }
+}
+
+function isEditableScope(scope: RescheduleScope, matches: readonly OfficialMatch[]): boolean {
+  switch (scope.type) {
+    case "entire_encounter":
+      return matches.every(isEditableOfficialMatch);
+    case "official_match": {
+      const match = matches.find((row) => row.slot === scope.officialSlot);
+      return match == null || isEditableOfficialMatch(match);
+    }
+    default: {
+      const exhaustiveScope: never = scope;
+      void exhaustiveScope;
+      return false;
     }
   }
 }
@@ -220,17 +231,12 @@ function isEditableOfficialMatch(match: OfficialMatch): boolean {
 }
 
 export class OfficialResultOccupancyGuard implements FixtureOccupancyGuardPort {
-  constructor(
-    private readonly results: Pick<OfficialResultRepository, "findApprovedByEncounter">,
-  ) {}
+  constructor(private readonly results: Pick<OfficialResultRepository, "hasApprovedAmong">) {}
 
   async hasApprovedOfficialResult(
     encounterIds: Parameters<FixtureOccupancyGuardPort["hasApprovedOfficialResult"]>[0],
   ): Promise<boolean> {
-    const approved = await Promise.all(
-      encounterIds.map((encounterId) => this.results.findApprovedByEncounter(encounterId)),
-    );
-    return approved.some((result) => result !== null);
+    return this.results.hasApprovedAmong(encounterIds);
   }
 }
 

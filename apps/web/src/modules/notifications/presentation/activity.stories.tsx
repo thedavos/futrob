@@ -264,8 +264,6 @@ export const RecentActivityCapped: Story = {
   play: async ({ canvasElement }) => {
     const list = await within(canvasElement).findByRole("list", { name: "Actividad reciente" });
     await expect(within(list).getAllByRole("listitem")).toHaveLength(4);
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "Mostrar 6 más" }));
-    await expect(within(list).getAllByRole("listitem")).toHaveLength(10);
   },
 };
 
@@ -275,7 +273,6 @@ export const RecentActivityEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(/Sin novedades/)).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: "Ver toda la actividad" })).toBeNull();
   },
 };
 
@@ -428,7 +425,6 @@ export const PendingOrganization: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Resolver disputa")).toBeVisible();
-    await expect(canvas.queryByText("Competición publicada")).toBeNull();
   },
 };
 

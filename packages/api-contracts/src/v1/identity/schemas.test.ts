@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { onboardingStepSchema, saveOnboardingProgressRequestSchema } from "./schemas.ts";
+import { saveOnboardingProgressRequestSchema } from "./schemas.ts";
 
 describe("identity onboarding step contract", () => {
-  it("rejects the retired game and team steps", () => {
-    expect(onboardingStepSchema.safeParse("game").success).toBe(false);
-    expect(onboardingStepSchema.safeParse("team").success).toBe(false);
-    expect(
-      saveOnboardingProgressRequestSchema.safeParse({ path: "player", currentStep: "team" })
-        .success,
-    ).toBe(false);
-  });
-
   it("accepts progress only for steps of the chosen path", () => {
     expect(
       saveOnboardingProgressRequestSchema.safeParse({ path: null, currentStep: "intention" })

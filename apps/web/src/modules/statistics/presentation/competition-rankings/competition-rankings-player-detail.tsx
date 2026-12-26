@@ -28,6 +28,7 @@ import {
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   formatRankingValue,
+  isRankingAvailable,
   RANKING_KIND_COPY,
   rankingNamesOf,
   rankingPlayerName,
@@ -36,6 +37,7 @@ import {
   type RankingNamesState,
 } from "./competition-rankings-view.ts";
 import { styles } from "./competition-rankings-player-detail.styles.ts";
+import { NotMeasured } from "../not-measured.tsx";
 import type { RankingDetailHost } from "./competition-rankings-viewport.ts";
 
 type DetailProps = {
@@ -170,6 +172,7 @@ function DetailAside(
   );
 }
 function DetailBody({
+  data,
   formatters,
   kind,
   player,
@@ -192,7 +195,7 @@ function DetailBody({
             {t("competition.rankings.column.minutesTitle")}
           </dt>
           <dd {...applyStyles(styles.factValue)}>
-            {formatters.integer.format(player.row.minutes)}
+            {formatters.minutes(player.row.minutes) ?? <NotMeasured t={t} />}
           </dd>
         </div>
       </dl>
@@ -203,6 +206,7 @@ function DetailBody({
         <ul {...applyStyles(styles.list)}>
           {player.standings.map((standing) => (
             <StandingItem
+              available={isRankingAvailable(data, standing.kind)}
               current={standing.kind === kind}
               formatters={formatters}
               key={standing.kind}
@@ -217,18 +221,22 @@ function DetailBody({
 }
 
 function StandingItem({
+  available,
   current,
   formatters,
   standing,
   t,
 }: {
+  /** False when the competition does not record this figure. */
+  readonly available: boolean;
   readonly current: boolean;
   readonly formatters: RankingFormatters;
   readonly standing: RankingPlayerStanding;
   readonly t: Translator;
 }) {
   const copy = RANKING_KIND_COPY[standing.kind];
-  const per90 = standing.status === "ranked" ? rankingPer90(standing.kind, standing.row) : null;
+  const timed = standing.status === "ranked" && formatters.minutes(standing.row.minutes) !== null;
+  const per90 = timed ? rankingPer90(standing.kind, standing.row) : null;
   return (
     <li
       aria-current={current ? "true" : undefined}
@@ -249,9 +257,11 @@ function StandingItem({
                 total: formatters.integer.format(standing.total),
               })
             : t(
-                standing.status === "unranked"
-                  ? "competition.rankings.detail.unranked"
-                  : "competition.rankings.detail.notComputed",
+                !available
+                  ? "statistics.dataSource.notMeasured"
+                  : standing.status === "unranked"
+                    ? "competition.rankings.detail.unranked"
+                    : "competition.rankings.detail.notComputed",
               )}
         </Caption>
       </div>

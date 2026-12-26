@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import {
   acceptEntryInvitationResponseSchema,
@@ -193,6 +193,72 @@ describe("apps/api http competition sanctions", () => {
       headers: serviceHeaders(player),
     });
     expect(view.status).toBe(200);
+  });
+
+  it("names each sanction's Team and player from one batch read, and nulls what is gone", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-sanction-names-organizer";
+    const { base, organizationId, competitionId, condor, puma, condorTeamId } =
+      await sanctionableCompetition(app, organizer);
+    const { teams, accounts, profiles, rosters } = modules.teams.repositories;
+    const profileOf = async (actor: string) => (await profiles.findByActor(asActorId(actor)))!.id;
+    const nameless = await profiles.saveIfAbsent({
+      id: "profile-sanction-nameless",
+      actorId: asActorId("actor-sanction-nameless"),
+      createdAt: new Date("2026-11-10T12:00:00Z"),
+    });
+    await rosters.add({
+      id: "roster-sanction-nameless",
+      organizationId: asOrganizationId(organizationId),
+      competitionId: asCompetitionId(competitionId),
+      teamId: asTeamId(condorTeamId),
+      playerProfileId: nameless.id,
+      gameAccountId: null,
+      role: "player",
+      createdAt: new Date("2026-11-10T12:00:00Z"),
+    });
+    const second = await post(app, "/v1/players/me/game-accounts", condor, {
+      identifier: "CondorAlt",
+      platform: "playstation",
+      gameEdition: "FC 26",
+    });
+    expect(second.status).toBe(201);
+    const targets = [
+      { type: "team", teamId: condorTeamId },
+      { type: "player", playerProfileId: await profileOf(condor) },
+      { type: "player", playerProfileId: await profileOf(puma) },
+      { type: "player", playerProfileId: nameless.id },
+    ];
+    for (const [index, target] of targets.entries()) {
+      const imposed = await post(app, `${base}/sanctions`, organizer, {
+        target,
+        type: "warning",
+        reason: `Falta ${index}`,
+      });
+      expect(imposed.status, await imposed.clone().text()).toBe(201);
+    }
+    const names = async () => {
+      const list = await parseResponse(
+        listCompetitionSanctionsResponseSchema,
+        await app.request(`${base}/sanctions`, { headers: serviceHeaders(organizer) }),
+      );
+      return Object.fromEntries(
+        list.sanctions.map(({ reason, teamName, playerName }) => [reason, [teamName, playerName]]),
+      );
+    };
+    const teamReads = vi.spyOn(teams, "findByIds");
+    const accountReads = vi.spyOn(accounts, "listByProfiles");
+    expect(await names()).toEqual({
+      "Falta 0": ["Cóndor FC", null],
+      "Falta 1": ["Cóndor FC", "Condor10"],
+      "Falta 2": ["Puma FC", "Puma7"],
+      "Falta 3": ["Cóndor FC", null],
+    });
+    expect(teamReads).toHaveBeenCalledTimes(1);
+    expect(accountReads).toHaveBeenCalledTimes(1);
+
+    teamReads.mockResolvedValueOnce([]);
+    expect(await names()).toMatchObject({ "Falta 1": [null, "Condor10"] });
   });
 
   it.each(["organization", "competition"] as const)(

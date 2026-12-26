@@ -4,6 +4,7 @@ import {
   RecordActivityUseCase,
   type ActivityEntryRepository,
   type RecordActivityInput,
+  type RecordedActivityReader,
 } from "@futrob/notifications";
 import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -46,17 +47,22 @@ function dispute(id: string, overrides: Partial<RecordActivityInput> = {}): Reco
 }
 
 /** Runs the notifications use cases over a repository and asserts only what they list. */
-function contract(name: string, repository: () => ActivityEntryRepository) {
+function contract(
+  name: string,
+  repository: () => ActivityEntryRepository & RecordedActivityReader,
+) {
   describe(name, () => {
     let now = at("10:00");
     let sequence = 0;
     let record: RecordActivityUseCase;
     let close: CloseActivityUseCase;
     let list: ListActivitiesUseCase;
+    let recorded: RecordedActivityReader;
 
     beforeEach(() => {
       now = at("10:00");
       const activities = repository();
+      recorded = activities;
       const clock = { now: () => now };
       const ids = { generate: () => `${name}-row-${String(++sequence).padStart(5, "0")}` };
       record = new RecordActivityUseCase({ activities, clock, ids });
@@ -152,6 +158,33 @@ function contract(name: string, repository: () => ActivityEntryRepository) {
         }),
       );
       expect(await items({ audiences: [ORG_AUDIENCE], organizationId: ORG_A })).toEqual([]);
+    });
+
+    it("finds the sources every audience has a row for, only within the organization", async () => {
+      const home = { audience: "team", audienceId: "tm-home" } as const;
+      const away = { audience: "team", audienceId: "tm-away" } as const;
+      await record.execute(
+        dispute("dsp-both", {
+          recipients: [home, away].map((team) => ({ ...team, requiresAction: false })),
+        }),
+      );
+      await record.execute(
+        dispute("dsp-home", { recipients: [{ ...home, requiresAction: false }] }),
+      );
+      const query = {
+        organizationId: ORG_A,
+        sourceName: "match_dispute",
+        sourceIds: ["dsp-both", "dsp-home", "dsp-missing"],
+        audiences: [home, away],
+      } as const;
+
+      expect(await recorded.findRecordedSourceIds(query)).toEqual(new Set(["dsp-both"]));
+      expect(await recorded.findRecordedSourceIds({ ...query, organizationId: ORG_B })).toEqual(
+        new Set(),
+      );
+      expect(await recorded.findRecordedSourceIds({ ...query, audiences: [] })).toEqual(
+        new Set(query.sourceIds),
+      );
     });
 
     it("closing an unknown source changes nothing", async () => {

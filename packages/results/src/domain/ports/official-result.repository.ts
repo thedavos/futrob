@@ -76,6 +76,8 @@ export interface OfficialResultRepository {
   /** Only `approved → voided`; slots and approval metadata are never rewritten. */
   markVoided(officialResultId: string): Promise<OfficialResult | null>;
   findApprovedByEncounter(encounterId: EncounterId): Promise<OfficialResult | null>;
+  /** Whether any of the Encounters has an approved revision, administrative ones included. */
+  hasApprovedAmong(encounterIds: readonly EncounterId[]): Promise<boolean>;
   findLatestByEncounter(encounterId: EncounterId): Promise<OfficialResult | null>;
   findById(officialResultId: string): Promise<OfficialResult | null>;
   listByCompetition(

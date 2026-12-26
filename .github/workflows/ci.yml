@@ -18,11 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       # Type-aware lint needs the generated TanStack route tree.
       - run: npm run generate:routes
       # Guard: packages/ui/src/tokens.css must match @futrob/ui-tokens data.
@@ -38,17 +34,19 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run generate:routes
       - run: npm run typecheck
 
-  test:
-    name: Test
+  # Every shard derives the same split from tools/vitest/file-seconds.json, so each test file runs
+  # exactly once. Shards skip the coverage thresholds: only the merged report in `test` can judge them.
+  test-shard:
+    name: Test shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       TEST_DATABASE_URL: postgresql://postgres:futrob_test@localhost:5432/futrob_test
     services:
@@ -62,38 +60,90 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 25
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          chromium: "true"
+          # A pull request's cache is readable by that pull request alone, yet it fills the quota
+          # that every branch shares. Only main saves.
+          save-cache: ${{ github.event_name == 'push' && matrix.shard == 1 }}
       - run: npm run generate:routes
       - run: npm run fetch:fonts
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - run: npm run test:coverage
-      - name: Official selection HTTP on Postgres
-        run: npm run test -- --run --project api apps/api/src/http/routes/official-selection
-      - name: Activity feed on Postgres
+      - name: Test
         run: >-
-          npm run test -- --run --project api apps/api/src/adapters/notifications
-          apps/api/src/di/official-selection.composition.integration
+          npm run test:coverage --
+          --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+          --coverage.reporter=json-summary
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=blob-reports/shard-${{ matrix.shard }}-of-${{ strategy.job-total }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-blob-${{ matrix.shard }}
+          path: blob-reports/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Required check. `always()` matters: a skipped job counts as passed for a required check, so this
+  # one has to run and fail when a shard fails or is cancelled.
+  test:
+    name: Test
+    if: always()
+    needs: test-shard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every shard to pass
+        env:
+          SHARDS: ${{ needs.test-shard.result }}
+        run: |
+          echo "Test shards: $SHARDS"
+          test "$SHARDS" = success
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-blob-*
+          path: blob-reports
+          merge-multiple: true
+      # Re-running only failed jobs keeps the passed shards, but their reports may have expired.
+      - name: Require one report per shard
+        run: |
+          shopt -s nullglob
+          reports=(blob-reports/shard-*-of-*.json)
+          total="${reports[0]##*-of-}"
+          total="${total%.json}"
+          echo "Reports: ${#reports[@]} of ${total:-unknown}"
+          if [ "${#reports[@]}" -eq 0 ] || [ "${#reports[@]}" -ne "$total" ]; then
+            echo "::error::A shard report is missing. Re-run all jobs, not only the failed ones."
+            exit 1
+          fi
+      - name: Merge reports and enforce coverage thresholds
+        env:
+          FILE_SECONDS_PATH: ${{ runner.temp }}/file-seconds.json
+        run: |
+          npm run test:coverage -- --merge-reports=blob-reports \
+            --reporter=default --reporter=./tools/vitest/file-seconds-reporter.ts
+          echo "::group::Seconds per test file"
+          cat "$FILE_SECONDS_PATH"
+          echo "::endgroup::"
+      # Copy over tools/vitest/file-seconds.json when the shards drift apart.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-file-seconds
+          path: ${{ runner.temp }}/file-seconds.json
+          retention-days: 7
 
   visual:
     name: Responsive layout & visual review
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run generate:routes
       - run: npx playwright install --with-deps chromium
       - run: npm run visual:check
@@ -110,11 +160,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Build product client
         run: npm run build
         env:

@@ -16,6 +16,8 @@ export function toUpdateInput(draft: CompetitionDraftDto): UpdateCompetitionDraf
     region: draft.competition.region,
     timeZone: draft.competition.timeZone,
     format: draft.competition.format,
+    resultSource: draft.competition.resultSource,
+    manualPlayerStatsEnabled: draft.competition.manualPlayerStatsEnabled,
     rules: {
       regularStage: draft.rules.regularStage,
       knockoutStage: draft.rules.knockoutStage,

@@ -9,6 +9,10 @@ import {
   listEncounterCandidatesResponseSchema,
   encounterProviderSyncSchema,
   requestEncounterProviderSyncResponseSchema,
+  captureManualCandidatesRequestSchema,
+  captureManualCandidatesResponseSchema,
+  listManualCandidatesResponseSchema,
+  manualCandidateSchema,
   scheduleChangeRequestSchema,
   createScheduleChangeRequestSchema,
   listScheduleChangeRequestsResponseSchema,
@@ -51,6 +55,19 @@ export const EncounterProviderSync = namedSchema(
 export const RequestEncounterProviderSyncResponse = namedSchema(
   "RequestEncounterProviderSyncResponse",
   requestEncounterProviderSyncResponseSchema,
+);
+export const ManualCandidate = namedSchema("ManualCandidate", manualCandidateSchema);
+export const CaptureManualCandidatesRequest = namedSchema(
+  "CaptureManualCandidatesRequest",
+  captureManualCandidatesRequestSchema,
+);
+export const CaptureManualCandidatesResponse = namedSchema(
+  "CaptureManualCandidatesResponse",
+  captureManualCandidatesResponseSchema,
+);
+export const ListManualCandidatesResponse = namedSchema(
+  "ListManualCandidatesResponse",
+  listManualCandidatesResponseSchema,
 );
 export const ScheduleChangeRequest = namedSchema(
   "ScheduleChangeRequest",

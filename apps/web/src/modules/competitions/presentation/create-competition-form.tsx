@@ -39,6 +39,11 @@ import {
   type CompetitionDraftFieldsValue,
   validateCompetitionDraftFields,
 } from "@/modules/competitions/presentation/validate-competition-draft-input.ts";
+import { CompetitionResultSourceFields } from "./competition-result-source-fields.tsx";
+import {
+  DEFAULT_RESULT_SOURCE,
+  type CompetitionResultSourceValue,
+} from "./competition-result-source.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
 const wide = "@container (min-width: 42rem)";
@@ -178,6 +183,7 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
   const [fieldError, setFieldError] = useState<CompetitionDraftFieldError | null>(null);
   const [fields, setFields] = useState<CompetitionDraftFieldsValue>(emptyDraftFields);
   const [profile, setProfile] = useState<CompetitionProfileFieldsValue>(DEFAULT_PROFILE_FIELDS);
+  const [source, setSource] = useState<CompetitionResultSourceValue>(DEFAULT_RESULT_SOURCE);
   const [profileError, setProfileError] = useState<CompetitionProfileFieldError | null>(null);
   const [creationKey] = useState(() => crypto.randomUUID());
   // The organization's zone is the starting point until the organizer picks another one.
@@ -233,6 +239,7 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
           region: draft.region!,
           timeZone: draft.timeZone.trim(),
           format: draft.format!,
+          ...source,
           ...toTeamsAndSchedule(profile),
           creationKey,
         },
@@ -321,6 +328,12 @@ export function CreateCompetitionForm({ organizationId }: { readonly organizatio
             }}
             onClearFieldError={() => setFieldError(null)}
             value={draft}
+          />
+
+          <CompetitionResultSourceFields
+            disabled={submitting || !canCreate}
+            onChange={setSource}
+            value={source}
           />
 
           <CompetitionProfileFields

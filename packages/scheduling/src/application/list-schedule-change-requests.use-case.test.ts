@@ -79,6 +79,8 @@ class FakeEncounters {
     return this.row;
   }
 
+  async upsertMany() {}
+
   async deleteByEncounterIds() {}
 
   async findNextUpcomingByTeamIds() {
@@ -86,23 +88,11 @@ class FakeEncounters {
   }
 }
 
-class FakeRequests implements Pick<
-  ScheduleChangeRequestRepository,
-  "listByEncounter" | "listActiveByEncounter"
-> {
+class FakeRequests implements Pick<ScheduleChangeRequestRepository, "listByEncounter"> {
   constructor(readonly rows: ScheduleChangeRequest[]) {}
 
   async findByIdempotencyKey() {
     return null;
-  }
-
-  async listActiveByEncounter(orgId: OrganizationId, targetEncounterId: EncounterId) {
-    return this.rows.filter(
-      (row) =>
-        row.organizationId === orgId &&
-        row.encounterId === targetEncounterId &&
-        row.status === "open",
-    );
   }
 
   async listByEncounter(orgId: OrganizationId, targetEncounterId: EncounterId) {
@@ -140,7 +130,7 @@ function listUseCase(deps: {
   return new ListScheduleChangeRequestsUseCase({
     ...deps,
     clock: { now: () => now },
-    editGuard: { canRequestScheduleChange: async () => true },
+    editGuard: { editableScopes: async ({ scopes }) => scopes },
     matches: { listByEncounter: async () => [] },
     rules: {
       getRules: async () => ({
@@ -185,5 +175,26 @@ describe("ListScheduleChangeRequestsUseCase", () => {
     expect(result.isErr()).toBe(true);
     if (result.isOk()) throw new Error("Expected not found");
     expect(result.error).toBeInstanceOf(ScheduleChangeRequestNotFound);
+  });
+
+  it.each([
+    ["open", "active_request_exists"],
+    ["escalated", "active_request_exists"],
+    ["accepted", null],
+    ["resolved_by_organizer", null],
+  ] as const)("lists an %s request and reports its scope as %s", async (status, blockedReason) => {
+    const useCase = listUseCase({
+      authorization: authorization(true),
+      encounters: new FakeEncounters({ ...encounter, officialMatchCount: 1 }),
+      requests: new FakeRequests([request({ id: "req-1", status })]),
+    });
+
+    const result = await useCase.execute({ actorId, encounterId });
+
+    if (result.isErr()) throw result.error;
+    expect(result.value.requests.map((view) => view.request.status)).toEqual([status]);
+    expect(result.value.creation.scopes.map((scope) => scope.blockedReason)).toEqual([
+      blockedReason,
+    ]);
   });
 });
