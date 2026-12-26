@@ -27,6 +27,9 @@ describe("shrinkImage", () => {
     { name: "landscape", from: [4000, 3000], to: [1600, 1200] },
     { name: "portrait", from: [3000, 4000], to: [1200, 1600] },
     { name: "already small", from: [800, 600], to: [800, 600] },
+    { name: "panoramic, down to the link preview height", from: [3000, 1000], to: [1881, 627] },
+    { name: "tall, down to the link preview width", from: [2000, 4000], to: [1200, 2400] },
+    { name: "panoramic but never tall enough", from: [3000, 600], to: [1600, 320] },
     { name: "a sliver", from: [9000, 1], to: [1600, 1] },
   ])("fits a $name image inside the longest edge", async ({ from, to }) => {
     const image = decoded(from[0]!, from[1]!, blob);

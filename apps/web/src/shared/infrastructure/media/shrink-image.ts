@@ -5,7 +5,10 @@ import { detectImageType, type ImageType } from "./media-storage.ts";
  * card, 1200 × 630, is the largest use of either.
  */
 export const MAX_LOGO_EDGE = 1200;
-export const MAX_COVER_EDGE = 1600;
+const MAX_COVER_EDGE = 1600;
+
+/** Smallest image LinkedIn accepts for a link preview; portal pages share these files as `og:image`. */
+const MIN_PREVIEW = { width: 1200, height: 627 };
 
 /** Below this, a lossy re-encode would cost quality for no useful saving. */
 const LIGHT_ENOUGH_BYTES = 100 * 1024;
@@ -22,6 +25,7 @@ type DecodeImage = (file: Blob) => Promise<DecodedImage>;
 
 /**
  * The image to upload in place of `file`: at most `maxEdge` pixels on its longest edge, as WebP.
+ * The edge may stay longer so that an image large enough for a link preview remains so.
  * Returns `file` untouched when it is already light, is animated, cannot be decoded or encoded
  * here, or would not get smaller, so an upload never fails because of this step.
  */
@@ -37,7 +41,7 @@ export async function shrinkImage(
     if (!type || isAnimated(bytes, type)) return file;
     const image = await decode(file);
     try {
-      const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+      const scale = scaleFor(image, maxEdge);
       const width = Math.max(1, Math.round(image.width * scale));
       const height = Math.max(1, Math.round(image.height * scale));
       let shrunk = await image.encode(width, height, "image/webp");
@@ -52,6 +56,25 @@ export async function shrinkImage(
   } catch {
     return file;
   }
+}
+
+/**
+ * One encoding per chosen file. Encoding again could give another format, so a retry with the same
+ * `creationKey` would leave a second object instead of overwriting the first.
+ */
+const shrunkCovers = new WeakMap<File, Promise<Blob>>();
+
+/** `shrinkImage` for a competition cover. */
+export function shrinkCover(file: File): Promise<Blob> {
+  const shrunk = shrunkCovers.get(file) ?? shrinkImage(file, MAX_COVER_EDGE);
+  shrunkCovers.set(file, shrunk);
+  return shrunk;
+}
+
+function scaleFor({ width, height }: DecodedImage, maxEdge: number): number {
+  const scale = Math.min(1, maxEdge / Math.max(width, height));
+  if (width < MIN_PREVIEW.width || height < MIN_PREVIEW.height) return scale;
+  return Math.max(scale, MIN_PREVIEW.width / width, MIN_PREVIEW.height / height);
 }
 
 /** A canvas keeps only the first frame. */
