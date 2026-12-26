@@ -416,6 +416,7 @@ describe("competition read views", () => {
   it("opens a team's roster from the teams list", async () => {
     const user = userEvent.setup();
     competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.teamsRead], {
+      [COMPETITION]: json(rules),
       [`${COMPETITION}/team-management`]: json({ items: [team("t1", "Rayo")], nextCursor: null }),
       [`${COMPETITION}/team-management/t1`]: json(rayo),
     });
@@ -426,6 +427,53 @@ describe("competition read views", () => {
     expect(currentLocation()?.pathname).toBe(`${ROOT}/teams/t1`);
     expect(await screen.findByText("Ana")).toBeTruthy();
     expect(screen.getByText("Capitán")).toBeTruthy();
+    expect(await screen.findByText("Sin club EA vinculado")).toBeTruthy();
+  });
+
+  it("names the manual source in the rules and does not ask its teams for an EA club", async () => {
+    const manual = {
+      ...rules,
+      competition: {
+        ...rules.competition,
+        resultSource: "manual",
+        manualPlayerStatsEnabled: true,
+      },
+    } satisfies CompetitionDraftDto;
+    const api = competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.teamsRead], {
+      [COMPETITION]: json(manual),
+      [`${COMPETITION}/team-management/t1`]: json(rayo),
+    });
+    renderApp(`${ROOT}/rules`);
+    expect(await screen.findByLabelText("Fuente de resultados: Manual")).toBeTruthy();
+    expect(screen.getByLabelText("Estadísticas de jugadores: Se registran")).toBeTruthy();
+    cleanupApp();
+
+    renderApp(`${ROOT}/teams/t1`);
+    expect(await screen.findByText("Ana")).toBeTruthy();
+    await waitFor(() =>
+      expect(api.requests.filter(({ path }) => path === COMPETITION).length).toBeGreaterThan(1),
+    );
+    expect(screen.queryByText("Sin club EA vinculado")).toBeNull();
+  });
+
+  it("says a ranking its source cannot measure is unavailable, not empty", async () => {
+    competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.statisticsRead], {
+      [`${COMPETITION}/rankings`]: json({
+        rankings: [],
+        dataSource: {
+          resultSource: "manual",
+          unavailableMetrics: ["rating", "saves", "mvpAwards"],
+          unavailableKinds: ["rating", "mvp", "goalkeeper"],
+        },
+      }),
+    });
+    const user = userEvent.setup();
+    renderApp(`${ROOT}/rankings`);
+    await user.click(await screen.findByRole("tab", { name: "Rating" }));
+    expect(await screen.findByText("Rating: no disponible")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Goleadores" }));
+    expect(await screen.findByText("Aún no hay rankings")).toBeTruthy();
+    expect(screen.queryByText(/no disponible/)).toBeNull();
   });
 });
 

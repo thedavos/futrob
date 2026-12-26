@@ -35,6 +35,11 @@ import {
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { isUnauthorized, usePersonalClub } from "./player-space-data";
+import {
+  EaPrerequisite,
+  ManualOfficialStatisticsSection,
+  OfficialStatistics,
+} from "./manual-player-states";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -42,7 +47,8 @@ type Copy = ReturnType<typeof playerSpaceCopy>;
 /**
  * Mis estadísticas: the EA performance profile for the personal space's club. These are
  * provider observations; official competition statistics are a separate source. The period
- * applies to the free statistics and to Player Plus alike.
+ * applies to the free statistics and to Player Plus alike. Players of `manual` competitions alone,
+ * who have no EA club or account, get their official statistics instead.
  */
 export function StatisticsScreen() {
   const { language } = useMobileCopy();
@@ -82,33 +88,51 @@ export function StatisticsScreen() {
     if (personal.profile.isPending) return <LoadingState label={copy.statistics.loading} />;
     if (personal.clubId === undefined) {
       return (
-        <PrerequisiteState
-          title={copy.statistics.needsClubTitle}
-          description={copy.statistics.needsClubDescription}
-          actionLabel={destinations["ea-clubs"][0]}
-          href="/player/ea-clubs"
-        />
+        <EaPrerequisite
+          includeFinished
+          loadingLabel={copy.statistics.loading}
+          manual={<OfficialStatistics copy={copy} />}
+        >
+          <PrerequisiteState
+            title={copy.statistics.needsClubTitle}
+            description={copy.statistics.needsClubDescription}
+            actionLabel={destinations["ea-clubs"][0]}
+            href="/player/ea-clubs"
+          />
+        </EaPrerequisite>
       );
     }
     if (!profile.data) return <LoadingState label={copy.statistics.loading} />;
     if (profile.data.status === "needs_club") {
       return (
-        <PrerequisiteState
-          title={copy.statistics.needsClubTitle}
-          description={copy.statistics.needsClubDescription}
-          actionLabel={destinations["ea-clubs"][0]}
-          href="/player/ea-clubs"
-        />
+        <EaPrerequisite
+          includeFinished
+          loadingLabel={copy.statistics.loading}
+          manual={<OfficialStatistics copy={copy} />}
+        >
+          <PrerequisiteState
+            title={copy.statistics.needsClubTitle}
+            description={copy.statistics.needsClubDescription}
+            actionLabel={destinations["ea-clubs"][0]}
+            href="/player/ea-clubs"
+          />
+        </EaPrerequisite>
       );
     }
     if (profile.data.status === "needs_game_account") {
       return (
-        <PrerequisiteState
-          title={copy.statistics.needsGameAccountTitle}
-          description={copy.statistics.needsGameAccountDescription}
-          actionLabel={destinations["game-accounts"][0]}
-          href="/player/game-accounts"
-        />
+        <EaPrerequisite
+          includeFinished
+          loadingLabel={copy.statistics.loading}
+          manual={<OfficialStatistics copy={copy} />}
+        >
+          <PrerequisiteState
+            title={copy.statistics.needsGameAccountTitle}
+            description={copy.statistics.needsGameAccountDescription}
+            actionLabel={destinations["game-accounts"][0]}
+            href="/player/game-accounts"
+          />
+        </EaPrerequisite>
       );
     }
     const stats = profile.data.profile;
@@ -156,6 +180,7 @@ export function StatisticsScreen() {
             onViewChange={(view) => setPlusView({ scopeId: scope.id, view })}
           />
         ) : null}
+        <ManualOfficialStatisticsSection copy={copy} />
       </>
     );
   }

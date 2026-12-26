@@ -24,6 +24,64 @@ describe("resolvePlayerHome", () => {
     });
   });
 
+  describe("when every active competition is manual", () => {
+    const only = (...sources: ("manual" | "ea-clubs")[]) => {
+      const source = snapshot().competitions;
+      if (source.kind !== "ready") throw new Error("Fixture competitions must be ready");
+      const [entry] = source.data.competitions;
+      return {
+        kind: "ready" as const,
+        data: {
+          competitions: sources.map((resultSource, index) => ({
+            ...entry!,
+            competition: { ...entry!.competition, id: `competition-${index}`, resultSource },
+          })),
+        },
+      };
+    };
+    const newcomer = {
+      externalClubId: undefined,
+      profile: {
+        kind: "ready" as const,
+        data: { profile: null, gameAccounts: [], externalClubs: [] },
+      },
+    };
+
+    it("shows the next encounter instead of asking for an EA club or account", () => {
+      expect(
+        resolvePlayerHome(snapshot({ ...newcomer, competitions: only("manual") })),
+      ).toMatchObject({
+        kind: "dashboard",
+        hero: { kind: "next-encounter" },
+        eaCard: { kind: "hidden" },
+        performance: { kind: "hidden" },
+        bottomLeft: { kind: "hidden" },
+      });
+    });
+
+    it("still asks when one of them reads EA, or when only staff work is manual", () => {
+      const staff = only("manual");
+      staff.data.competitions = staff.data.competitions.map((entry) => ({
+        ...entry,
+        role: "staff",
+      }));
+      for (const competitions of [only("manual", "ea-clubs"), staff]) {
+        expect(resolvePlayerHome(snapshot({ ...newcomer, competitions }))).toMatchObject({
+          kind: "onboarding",
+          eaCard: { kind: "unlinked" },
+        });
+      }
+    });
+
+    it("keeps the EA activity of a player who has it", () => {
+      expect(resolvePlayerHome(snapshot({ competitions: only("manual") }))).toMatchObject({
+        eaCard: { kind: "linked" },
+        performance: { kind: "stats" },
+        bottomLeft: { kind: "last-match" },
+      });
+    });
+  });
+
   it("asks for explicit club selection with an account and preserves independent invitations", () => {
     expect(resolvePlayerHome(snapshot({ externalClubId: undefined }))).toMatchObject({
       kind: "select-club",

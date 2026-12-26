@@ -160,6 +160,9 @@ export const es: CompetitionCopy = {
     withdrawn: "Retirado",
   },
   rankings: {
+    unavailableTitle: (kind) => `${kind}: no disponible`,
+    unavailableDescription:
+      "Los resultados de esta competición se registran a mano y no miden este dato.",
     title: "Rankings",
     loading: "Cargando rankings…",
     error: "No pudimos cargar los rankings.",
@@ -240,6 +243,9 @@ export const es: CompetitionCopy = {
     noticeLocked: "Estas reglas quedaron fijadas al publicar la competición.",
     formatTitle: "Formato",
     formatLabel: "Tipo de competición",
+    playerStats: "Estadísticas de jugadores",
+    playerStatsOn: "Se registran",
+    playerStatsOff: "No se registran",
     format: {
       league: "Liga",
       knockout: "Eliminación directa",

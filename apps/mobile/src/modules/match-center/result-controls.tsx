@@ -6,16 +6,12 @@ import {
   approvedSourcesOf,
   buildAdministrativeIntent,
   canRecordAdministrativeResult,
-  candidateOrientation,
   commandDraftReducer,
   emptyAdministrativeDraft,
   emptyDraft,
   officialStateOf,
-  previewApprovedEncounter,
-  previewEncounter,
   readVersionOf,
   REASON_MAX_LENGTH,
-  referenceKey,
   type AdministrativeCommand,
   type AdministrativeIntent,
   type AdministrativeMissing,
@@ -23,6 +19,7 @@ import {
   type AdministrativePrefill,
 } from "@futrob/sdk";
 import { Button, Dialog, Input, Text } from "@/ui";
+import { resultPreview, sourced } from "./result-preview";
 import { decisionLabel, ResultChoice, ResultFields } from "./result-fields";
 import {
   SeriesLine,
@@ -81,8 +78,16 @@ export function WalkoverControl({ requestId, winningTeamId, ...props }: Props & 
   ) : null;
 }
 
-export function ResultControls({ voidId, ...props }: Props & { voidId: string | null }) {
-  return voidId ? <VoidControl {...props} resultId={voidId} /> : <RecordControl {...props} />;
+export function ResultControls({
+  voidId,
+  linked,
+  ...props
+}: Props & { voidId: string | null; linked?: LinkedResult }) {
+  return voidId ? (
+    <VoidControl {...props} resultId={voidId} />
+  ) : (
+    <RecordControl {...props} linked={linked} />
+  );
 }
 
 const voidReducer = commandDraftReducer<
@@ -187,32 +192,10 @@ function VoidControl({ read, covered, resultId, ...shared }: Props & { resultId:
   );
 }
 
-// Orient provider games first. Manual scores already follow fixture order.
-function resultPreview({ view, candidates }: Shared, input: AdministrativeInput) {
-  const key = (slot: number) => {
-    const pick = input.slots.find((s) => s.officialSlot === slot);
-    return pick?.source === "provider" && pick.providerExternalId
-      ? referenceKey({ providerKey: "ea-clubs", externalId: pick.providerExternalId })
-      : null;
-  };
-  const assignments = { 1: key(1), 2: key(2) };
-  const ea = previewEncounter(view, candidates, assignments);
-  const score = [];
-  for (const slot of input.slots) {
-    if (slot.source === "administrative") {
-      score.push({ homeGoals: Number(slot.homeGoals), awayGoals: Number(slot.awayGoals) });
-    } else {
-      const game = ea.slots.find((s) => s.slot === slot.officialSlot);
-      if (game?.kind !== "scored" || !game.candidate || !candidateOrientation(view, game.candidate))
-        return null;
-      score.push({ homeGoals: game.score.home, awayGoals: game.score.away });
-    }
-  }
-  return previewApprovedEncounter({ ...view, score }, candidates, assignments);
-}
-
-type LinkedResult = {
+export type LinkedResult = {
   prefill: AdministrativePrefill;
+  /** Scores already chosen, so the dialog opens on its review step. */
+  slots?: AdministrativeInput["slots"];
   trigger: string;
   caption: string;
   openOnEntry?: boolean;
@@ -239,12 +222,15 @@ export function RecordControl({
     teams,
     (encounter) => {
       const initial = emptyAdministrativeDraft(encounter, prefill);
+      const input = { ...initial.input, slots: linked?.slots ?? initial.input.slots };
       return linked?.openOnEntry
-        ? ({ ...initial, open: ADMINISTRATIVE_COMMAND } as const)
-        : initial;
+        ? ({ ...initial, input, open: ADMINISTRATIVE_COMMAND } as const)
+        : { ...initial, input };
     },
   );
-  const [reviewVersion, setReviewVersion] = useState<number | null>(null);
+  const [reviewVersion, setReviewVersion] = useState<number | null>(() =>
+    linked?.slots ? readVersionOf(read.view) : null,
+  );
   const [reported, setReported] = useState<AdministrativeMissing | null>(null);
   const send = useCommandAttempt<AdministrativeCommand, AdministrativeIntent>(dispatch);
   if (covered) return null;
@@ -284,7 +270,7 @@ export function RecordControl({
       if (preview) setReviewVersion(version);
       return;
     }
-    if (checked.ok) send(submission, checked.intent, version, read.submit);
+    if (checked.ok) send(submission, sourced(checked.intent, shared), version, read.submit);
   }
   const label = !reviewing
     ? copy.reviewResult

@@ -36,6 +36,9 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
       friendly: "No friendlies",
     },
     filteredEmptyDescription: "Try another match type.",
+    manualTitle: "Your results are entered by hand",
+    manualDescription:
+      "Your competitions don't import EA matches. Open each fixture from its competition.",
     showAll: "Show all",
   },
   match: {
@@ -76,6 +79,18 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
       "Your profile is built from your appearances. An associated club lets us find them.",
     needsGameAccountTitle: "Register your game identifier",
     needsGameAccountDescription: "Without a game account we can't recognize you in matches.",
+    official: {
+      title: "Official statistics",
+      description: "Total of the approved results in your competitions.",
+      emptyTitle: "No official statistics yet",
+      emptyDescription: "They appear once a result that records the match's players is approved.",
+      yellowCards: "Yellow cards",
+      redCards: "Red cards",
+      partial: "Partial data",
+      unavailable: "Unavailable",
+      unavailableDescription:
+        "Results entered by hand don't measure the figures marked unavailable.",
+    },
     summary: "Summary",
     matches: "Matches",
     record: "W–D–L",
