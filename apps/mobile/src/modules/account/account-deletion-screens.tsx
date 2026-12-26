@@ -30,6 +30,15 @@ function deleteProblem(error: Error, copy: AccountCopy): string {
   return copy.deleteError;
 }
 
+/** The API answers these before saving anything. */
+function deletionRefused(error: Error): boolean {
+  return (
+    error instanceof FutrobApiError &&
+    (error.code === "identity.reauthentication_failed" ||
+      error.code === "identity.account_deletion_blocked")
+  );
+}
+
 export function DeleteAccountScreen() {
   const router = useRouter();
   const { copy, language } = useAccountCopy();
@@ -45,13 +54,13 @@ export function DeleteAccountScreen() {
     mutationFn: () => getFutrobClient().identity.requestAccountDeletion({ password }),
     // Every session ended on the server, this one included: drop it here and go to sign-in.
     onSuccess: () => logout(() => router.replace(LOGIN_ROUTE)),
-    // The date may be saved even so (ADR-0030). Unless the server says it was not, drop the
-    // cached "ready" gate, so no account screen opens before it answers again.
-    onError: async () => {
+    onError: async (error) => {
+      // Any failure but a refusal may have saved the date (ADR-0030): drop the cached "ready"
+      // gate, so no account screen opens before it answers again.
+      if (!deletionRefused(error)) {
+        void queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+      }
       await queryClient.invalidateQueries({ queryKey: key });
-      const reread = queryClient.getQueryState<typeof status.data>(key);
-      if (reread?.status === "success" && reread.data?.deletion.status === "active") return;
-      await queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
     },
   });
   const format = new Intl.DateTimeFormat(language, { dateStyle: "long" });

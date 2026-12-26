@@ -160,6 +160,7 @@ describe("account deletion on mobile", () => {
   it("a request that fails after saving the date leads to the grace screen, without opening the menu", async () => {
     const state = { deletion: ACTIVE as unknown };
     const reread = Promise.withResolvers<void>();
+    const statusReread = Promise.withResolvers<void>();
     accountApi(state, {
       "/identity/onboarding": async () => {
         if (state.deletion === SCHEDULED) await reread.promise;
@@ -171,8 +172,11 @@ describe("account deletion on mobile", () => {
           currentStep: null,
         });
       },
-      "/identity/account/deletion": (_url, init) => {
-        if (init?.method !== "POST") return Response.json(state.deletion);
+      "/identity/account/deletion": async (_url, init) => {
+        if (init?.method !== "POST") {
+          if (state.deletion === SCHEDULED) await statusReread.promise;
+          return Response.json(state.deletion);
+        }
         state.deletion = SCHEDULED;
         return apiError(503);
       },
@@ -188,6 +192,7 @@ describe("account deletion on mobile", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Volver" })).toBeNull());
     expect(screen.queryByRole("button", { name: "Eliminar cuenta" })).toBeNull();
     reread.resolve();
+    statusReread.resolve();
 
     expect(await screen.findByRole("button", { name: "Cancelar eliminación" })).toBeInTheDocument();
     expect(currentLocation()?.pathname).toBe("/account/deletion-scheduled");
