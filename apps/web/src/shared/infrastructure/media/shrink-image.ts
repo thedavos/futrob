@@ -14,6 +14,9 @@ const MIN_PREVIEW = { width: 1200, height: 627 };
 const LIGHT_ENOUGH_BYTES = 100 * 1024;
 const QUALITY = 0.9;
 
+/** Longest edge WebP can hold. Chromium crops a longer canvas instead of failing. */
+const MAX_WEBP_EDGE = 16_383;
+
 export interface DecodedImage {
   readonly width: number;
   readonly height: number;
@@ -27,7 +30,8 @@ type DecodeImage = (file: Blob) => Promise<DecodedImage>;
  * The image to upload in place of `file`: at most `maxEdge` pixels on its longest edge, as WebP.
  * The edge may stay longer so that an image large enough for a link preview remains so.
  * Returns `file` untouched when it is already light, is animated, cannot be decoded or encoded
- * here, or would not get smaller, so an upload never fails because of this step.
+ * here, is too long for WebP, or would not get smaller, so an upload never fails because of this
+ * step.
  */
 export async function shrinkImage(
   file: Blob,
@@ -44,6 +48,7 @@ export async function shrinkImage(
       const scale = scaleFor(image, maxEdge);
       const width = Math.max(1, Math.round(image.width * scale));
       const height = Math.max(1, Math.round(image.height * scale));
+      if (Math.max(width, height) > MAX_WEBP_EDGE) return file;
       let shrunk = await image.encode(width, height, "image/webp");
       // Safari has no WebP encoder and answers with a PNG. A photo has no alpha to lose as JPEG.
       if (type === "jpeg" && shrunk?.type !== "image/webp") {

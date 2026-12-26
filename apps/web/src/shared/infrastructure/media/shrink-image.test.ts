@@ -67,6 +67,15 @@ describe("shrinkImage", () => {
     expect(image.close).toHaveBeenCalledOnce();
   });
 
+  it("keeps the original when WebP would crop it", async () => {
+    const file = imageFile(PNG);
+    const image = decoded(1200, 18_000, blob);
+
+    expect(await shrinkImage(file, 1600, image.decode)).toBe(file);
+    expect(image.encode).not.toHaveBeenCalled();
+    expect(image.close).toHaveBeenCalledOnce();
+  });
+
   it("keeps the original when the browser cannot decode it", async () => {
     const file = imageFile(PNG);
 
