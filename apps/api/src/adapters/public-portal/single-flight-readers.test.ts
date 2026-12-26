@@ -1,8 +1,10 @@
 import { asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { publishLeagueWithFixture } from "@/http/contract/published-league.ts";
+import { LEAGUE_ORGANIZER, publishLeagueWithFixture } from "@/http/contract/published-league.ts";
+import { serviceHeaders } from "@/http/http-app.harness.ts";
 import { deferred } from "@/testing/deferred.ts";
 import {
+  singleFlightFixturePlans,
   singleFlightPublicReaders,
   type PublicCompetitionReaders,
 } from "./single-flight-readers.ts";
@@ -68,7 +70,71 @@ describe("singleFlightPublicReaders", () => {
   });
 });
 
+describe("singleFlightFixturePlans", () => {
+  const other = { ...scope, competitionId: asCompetitionId("comp-2") };
+  const elsewhere = { ...scope, organizationId: asOrganizationId("org-2") };
+
+  it("shares only a load in flight, and only within one organization and competition", async () => {
+    const listActive = vi.fn(async () => []);
+    const plans = singleFlightFixturePlans({ listActive });
+    const read = (of: typeof scope) => plans.listActive(of.organizationId, of.competitionId);
+
+    await Promise.all([read(scope), read(scope), read(other), read(elsewhere)]);
+    expect(listActive.mock.calls).toEqual([
+      ["org-1", "comp-1"],
+      ["org-1", "comp-2"],
+      ["org-2", "comp-1"],
+    ]);
+
+    await read(scope);
+    expect(listActive).toHaveBeenCalledTimes(4);
+  });
+
+  it("reads again after a failure", async () => {
+    const listActive = vi.fn(async () => []).mockRejectedValueOnce(new Error("statement timeout"));
+    const plans = singleFlightFixturePlans({ listActive });
+    const read = () => plans.listActive(scope.organizationId, scope.competitionId);
+
+    const failed = await Promise.allSettled([read(), read()]);
+    expect(failed.map((outcome) => outcome.status)).toEqual(["rejected", "rejected"]);
+    await expect(read()).resolves.toEqual([]);
+    expect(listActive).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("concurrent public reads over HTTP", () => {
+  it("keeps the private table out of a plan load the portal has in flight", async () => {
+    const { app, modules, organizationId, competitionId } = await publishLeagueWithFixture();
+    const organization = await modules.organizations.repositories.organizations.getById(
+      asOrganizationId(organizationId),
+    );
+    const plans = modules.scheduling.fixturePlans;
+    const read = plans.listActive.bind(plans);
+    const gate = deferred();
+    const started = deferred();
+    const listActive = vi.spyOn(plans, "listActive").mockImplementationOnce(async (...args) => {
+      started.resolve();
+      await gate.promise;
+      return read(...args);
+    });
+
+    const cover = app.request(
+      `/v1/public/organizations/${organization?.slug}/competitions/${competitionId}/cover`,
+    );
+    await started.promise;
+    // The portal's load is still held: the private read answers from one of its own.
+    const table = await app.request(
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/standings`,
+      { headers: serviceHeaders(LEAGUE_ORGANIZER) },
+    );
+    expect(table.status).toBe(200);
+    expect(listActive).toHaveBeenCalledTimes(2);
+
+    gate.resolve();
+    expect((await cover).status).toBe(200);
+    expect(listActive).toHaveBeenCalledTimes(2);
+  });
+
   it("loads once for many spectators, and still checks the publication for each", async () => {
     const { app, modules, organizationId, competitionId } = await publishLeagueWithFixture();
     const organization = await modules.organizations.repositories.organizations.getById(

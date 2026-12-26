@@ -1,7 +1,10 @@
 import { Client, type QueryResult } from "pg";
 import { z } from "zod";
 
-/** One statement a pooled client sent, with when it started and when Postgres answered. */
+/**
+ * One statement a pooled client sent, with when it started and when Postgres answered. A
+ * `pool.query` hands the client a callback, so there is no answer to await: it ends as it starts.
+ */
 export interface RecordedQuery {
   readonly client: Client;
   readonly text: string;
@@ -15,9 +18,9 @@ const queryTextSchema = z.union([
   z.object({ text: z.string() }).transform((config) => config.text),
 ]);
 
-/** The promise form of `Client.query`, the only one the API's adapters call. */
+/** A pooled client answers with a promise; `pool.query` passes a callback and gets nothing back. */
 interface QueryMethod {
-  call(client: Client, ...args: readonly unknown[]): Promise<QueryResult>;
+  call(client: Client, ...args: readonly unknown[]): Promise<QueryResult> | undefined;
 }
 
 /**
@@ -31,14 +34,15 @@ export async function recordQueries<T>(
   const descriptor = Object.getOwnPropertyDescriptor(Client.prototype, "query");
   if (!descriptor) throw new Error("pg Client.prototype has no query method to record");
   const original: QueryMethod = descriptor.value;
-  function recorder(this: Client, ...args: readonly unknown[]): Promise<QueryResult> {
+  function recorder(this: Client, ...args: readonly unknown[]) {
     const decoded = queryTextSchema.safeParse(args[0]);
     const text = decoded.success ? decoded.data : "";
     const startedAt = performance.now();
     const settle = () =>
       queries.push({ client: this, text, startedAt, endedAt: performance.now() });
     const pending = original.call(this, ...args);
-    pending.then(settle, settle);
+    if (pending) pending.then(settle, settle);
+    else settle();
     return pending;
   }
   Object.defineProperty(Client.prototype, "query", { ...descriptor, value: recorder });

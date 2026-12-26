@@ -1,5 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { createApp } from "@/app.ts";
+import { publicTeamRef } from "@/adapters/public-portal/directories.ts";
+import { COMPETITION, HOME, ORG } from "@/di/official-selection.composition.fixture.ts";
 import {
   createIsolatedSchema,
   migrateIsolatedSchema,
@@ -152,5 +155,57 @@ describe.skipIf(!databaseUrl)("official result query budget in a 20-Team league"
     expect(legacy.statements).toBeLessThan(STATEMENT_BUDGET);
     expect(legacy.standings).toEqual(frozen.standings);
     expect(legacy.rankings).toEqual(frozen.rankings);
+  });
+
+  /**
+   * Loading a plan takes 4 statements. When each section loaded its own, the team page took 19,
+   * the cover 18 and the cover of a finished competition with a bracket 23.
+   */
+  it("reads the current plan once for a public team page and for the cover", async () => {
+    const schema = await createIsolatedSchema(databaseUrl ?? "", "query_budget_portal");
+    try {
+      await migrateIsolatedSchema(schema.pool);
+      const { modules } = await seedLeague(schema.pool, 4);
+      const app = createApp({
+        modules,
+        checkDbHealth: () => Promise.resolve("ok"),
+        internalJobSecret: "portal-budget-secret",
+        correlationLogger: { info: () => undefined, error: () => undefined },
+      });
+      const organization = await modules.organizations.repositories.organizations.getById(ORG);
+      const measure = async (path: string) => {
+        const { value, queries } = await recordQueries(() =>
+          Promise.resolve(
+            app.request(
+              `/v1/public/organizations/${organization?.slug}/competitions/${COMPETITION}${path}`,
+            ),
+          ),
+        );
+        expect(value.status, await value.clone().text()).toBe(200);
+        return {
+          planReads: queries.filter(({ text }) => /FROM fixture_stages\b/.test(text)).length,
+          statements: queries.length,
+        };
+      };
+
+      const team = await measure(`/teams/${publicTeamRef(COMPETITION, HOME)}`);
+      expect(team.planReads).toBe(1);
+      expect(team.statements).toBeLessThanOrEqual(15);
+
+      const active = await measure("/cover");
+      expect(active.planReads).toBe(1);
+      expect(active.statements).toBeLessThanOrEqual(14);
+
+      // A finished competition with a knockout stage also reads its bracket for the champion.
+      await schema.pool.query(
+        `UPDATE competitions SET status = 'finished', format = 'league-playoffs' WHERE id = $1`,
+        [COMPETITION],
+      );
+      const finished = await measure("/cover");
+      expect(finished.planReads).toBe(1);
+      expect(finished.statements).toBeLessThanOrEqual(15);
+    } finally {
+      await schema.drop();
+    }
   });
 });

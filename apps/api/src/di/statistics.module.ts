@@ -16,7 +16,6 @@ import {
   type PlayerIdentityResolverPort,
   type PlayerProfileLookupPort,
   type PerformanceRankingAccessPort,
-  type CompetitionStandingContextReaderPort,
   type CompetitionStandingStructureReaderPort,
   type RankingSnapshotRepository,
   type CompetitionPointDeductionReaderPort,
@@ -86,7 +85,6 @@ export type StatisticsModule = {
     getCompetitionRankings: GetCompetitionRankingsUseCase;
   };
   ports: {
-    standingContext: CompetitionStandingContextReaderPort;
     standingStructure: CompetitionStandingStructureReaderPort;
     teamPerformanceLock: TeamPerformanceRankingLockPort;
     identities: PlayerIdentityResolverPort;
@@ -285,7 +283,6 @@ export function createStatisticsModule(deps: {
       }),
     },
     ports: {
-      standingContext,
       standingStructure,
       teamPerformanceLock,
       identities,

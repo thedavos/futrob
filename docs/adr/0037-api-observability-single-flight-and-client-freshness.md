@@ -43,7 +43,11 @@ casi no cambia. Cada réplica del API tiene su propio pool de 15 conexiones.
   refrescando, el líder local espera su `Retry-After` una vez por clave y reintenta una vez.
 - **Portal público:** envuelve los lectores que corren **después** de la puerta de publicación
   (ADR-0024). Cada petición comprueba la publicación por sí misma; solo se comparte la lectura
-  posterior, por organización, competición, sección y parámetros. La ficha de organización y el
+  posterior, por organización, competición, sección y parámetros. Tabla, calendario y cuadro comparten
+  además la lectura en vuelo del plan de encuentros, solo dentro del portal: una petición puede
+  recibir un plan hasta dos cargas anterior a su puerta. Las comprobaciones de versión de cada PNG y
+  de una jornada (`roundRef`) no comparten ninguna lectura: unirse a una carga previa al cambio daría
+  por vigente una versión retirada. La ficha de organización y el
   listado del sitemap no se comparten: su lectura es la propia puerta.
 
 ### 4. Sin proyección escalar del marcador
