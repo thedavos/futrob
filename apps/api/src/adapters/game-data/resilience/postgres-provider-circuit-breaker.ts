@@ -46,13 +46,14 @@ export class PostgresProviderCircuitBreaker implements ProviderCircuitBreaker {
     input: Parameters<ProviderCircuitBreaker["beforeRequest"]>[0],
   ): Promise<ProviderCircuitPermission> {
     const executor = getPgExecutor(this.pool);
-    await executor.query(
-      `INSERT INTO provider_circuit_state (
-         circuit_key, state, consecutive_failures, updated_at
-       ) VALUES ($1, 'closed', 0, $2)
-       ON CONFLICT (circuit_key) DO NOTHING`,
-      [input.key, input.now.toISOString()],
+    const current = await executor.query(
+      `SELECT state FROM provider_circuit_state WHERE circuit_key = $1`,
+      [input.key],
     );
+    // No row yet means closed: the record methods create it.
+    if (!current.rows[0] || current.rows[0].state === "closed") {
+      return { allowed: true, state: "closed" };
+    }
     const probe = await executor.query(
       `UPDATE provider_circuit_state
        SET state = 'half_open', probe_lease_token = $3,
