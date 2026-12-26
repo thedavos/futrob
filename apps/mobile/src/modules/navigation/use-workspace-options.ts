@@ -28,6 +28,8 @@ export function useWorkspaceOptions() {
   return useQuery({
     queryKey: mobileQueryKeys.workspaceOptions(generation),
     queryFn: ({ signal }) => loadWorkspaceOptions(signal),
+    // The session gate refreshes it on every bootstrap.
+    staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
 }

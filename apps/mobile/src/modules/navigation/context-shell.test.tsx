@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import type { MembershipSummaryDto } from "@futrob/api-contracts";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { MOBILE_PERMISSION } from "@/modules/authorization/permissions";
+import { MOBILE_PERMISSION, SHELL_PERMISSIONS } from "@/modules/authorization/permissions";
 import { clearSession, saveSession } from "@/modules/identity/session-store";
+import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { profile, snapshot } from "@/modules/player-home/player-home.fixtures";
 import { currentLocation } from "../../../test/expo-router";
 import { apiError, installFakeApi } from "../../../test/fake-api";
@@ -73,6 +74,7 @@ afterEach(async () => {
   await clearSession();
   await SecureStore.deleteItemAsync("futrob.mobile.language");
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("context shell", () => {
@@ -125,6 +127,33 @@ describe("context shell", () => {
     expect(
       await screen.findByRole("button", { name: "Cambiar de contexto. Actual: Liga Futrob" }),
     ).toBeInTheDocument();
+  });
+
+  it("opening a space after 30 s reads the bootstrap once, and so does the selector", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
+    const api = shellApi({ allowed: [...SHELL_PERMISSIONS] });
+    api.routes["/api/auth/get-session"] = json({
+      user: { email: "ana@example.com", emailVerified: true },
+    });
+    const bootstraps = () => api.requests.filter(({ path }) => path === "/me/bootstrap").length;
+    const client = createMobileQueryClient();
+    const settled = () => waitFor(() => expect(client.isFetching()).toBe(0));
+    const user = userEvent.setup();
+    renderApp("/orgs/org-1", { queryClient: client });
+    const competition = await screen.findByRole("button", { name: /Liga Futrob/ });
+    await settled();
+    expect(bootstraps()).toBe(1);
+
+    vi.setSystemTime(new Date("2026-10-01T12:00:31.000Z"));
+    await user.click(competition);
+    await screen.findByRole("button", { name: "Cambiar de contexto. Actual: Liga Futrob" });
+    await settled();
+    expect(bootstraps()).toBe(2);
+
+    await openSelector(user);
+    await settled();
+    expect(bootstraps()).toBe(3);
+    client.clear();
   });
 
   it("hides a tab the actor may not open and still offers «Más»", async () => {
