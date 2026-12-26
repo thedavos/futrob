@@ -6,6 +6,9 @@ Cliente móvil nativo Must del MVP de Futrob (React Native + Expo SDK 57, Expo R
 
 - Auth y onboarding con los mismos destinos y consecuencias que web.
 - Espacio personal: cuentas de juego, clubes EA, equipos/contexto activo, invitaciones, partidos y estadísticas.
+- Player Plus (solo con acceso vigente; móvil no lo vende ni lo menciona sin él): forma, informe,
+  compañeros, rachas y tarjeta. La tarjeta se comparte como PNG; si Android no
+  permite compartir archivos, se guarda en una carpeta elegida.
 - Operación por permiso: organizaciones, competiciones, participantes, equipos/plantillas, fixtures, Match Center, reprogramaciones, resultados oficiales, tabla y rankings.
 - Landing y portal público permanecen web responsive y se abren mediante deep links.
 - Push nativo no es requisito del MVP; las notificaciones Must siguen siendo in-app/web y correo.
@@ -164,6 +167,7 @@ apps/mobile/
         ├── competition/       # lecturas de competición (modelos puros en @futrob/sdk)
         ├── navigation/        # shell por contexto, selector, pestañas y Más
         ├── player-space/      # espacio del jugador (MOB-02); modelos puros en @futrob/sdk
+        ├── player-insights/   # Player Plus en Mis estadísticas (#473); sin CTA de compra
         └── team-organization/ # mis equipos, plantilla, miembros, ajustes y actividad (MOB-06)
 ```
 
