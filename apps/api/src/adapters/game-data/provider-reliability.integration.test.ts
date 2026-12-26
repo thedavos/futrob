@@ -228,6 +228,64 @@ describe.skipIf(!databaseUrl)("provider reliability Postgres", () => {
     });
   });
 
+  describe("circuit breaker", () => {
+    const key = "ea-clubs:/clubs/matches";
+    const openedAt = new Date("2026-08-11T20:00:00.000Z");
+    const cooldownOver = new Date("2026-08-11T20:01:00.000Z");
+    const failure = { key, now: openedAt, failureThreshold: 2, cooldownMs: 60_000 };
+    let circuit: PostgresProviderCircuitBreaker;
+
+    beforeEach(async () => {
+      await pool.query("TRUNCATE provider_circuit_state");
+      circuit = new PostgresProviderCircuitBreaker(pool);
+    });
+
+    const request = (now: Date, probeLeaseToken: string) =>
+      circuit.beforeRequest({
+        key,
+        now,
+        probeLeaseToken,
+        probeLeaseExpiresAt: new Date(now.getTime() + 10_000),
+      });
+
+    it("allows a circuit without a row, writes nothing and counts its first failure as one", async () => {
+      expect(await request(openedAt, "first")).toEqual({ allowed: true, state: "closed" });
+      expect((await pool.query("SELECT 1 FROM provider_circuit_state")).rowCount).toBe(0);
+
+      await circuit.recordTransientFailure(failure);
+      expect(await request(openedAt, "second")).toEqual({ allowed: true, state: "closed" });
+      await circuit.recordTransientFailure(failure);
+      expect(await request(new Date("2026-08-11T20:00:01.000Z"), "third")).toEqual({
+        allowed: false,
+        state: "open",
+        retryAfterMs: 59_000,
+      });
+    });
+
+    it("lets exactly one of several concurrent requests probe after the cooldown", async () => {
+      await circuit.recordTransientFailure({ ...failure, failureThreshold: 1 });
+
+      const permissions = await Promise.all(
+        Array.from({ length: 8 }, (_, index) => request(cooldownOver, `probe-${index}`)),
+      );
+
+      expect(permissions.filter(({ allowed }) => allowed)).toEqual([
+        {
+          allowed: true,
+          state: "half_open",
+          probeLeaseToken: expect.stringMatching(/^probe-\d$/),
+        },
+      ]);
+      expect(permissions.filter(({ allowed }) => !allowed)).toEqual(
+        Array.from({ length: 7 }, () => ({
+          allowed: false,
+          state: "half_open",
+          retryAfterMs: 10_000,
+        })),
+      );
+    });
+  });
+
   it("rejects a stale checkpoint writer and retains an empty ingestion across reclaim", async () => {
     const jobs = new PostgresProviderSyncJobRepository(pool);
     await jobs.enqueue({ ...queuedJob(), id: "checkpoint-job", dedupeKey: "checkpoint-dedupe" });
