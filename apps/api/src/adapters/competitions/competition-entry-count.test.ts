@@ -46,6 +46,38 @@ describe("approved competition entry count", () => {
   });
 });
 
+describe("competition entry batch read", () => {
+  it("returns the entry the single read returns when a team has several", async () => {
+    const repository = new InMemoryCompetitionEntryRepository();
+    const teams = [asTeamId("team-1"), asTeamId("team-2")] as const;
+    const entries = [
+      { id: "entry-1", teamId: teams[0], status: "pending" },
+      { id: "entry-2", teamId: teams[0], status: "approved" },
+      { id: "entry-3", teamId: teams[1], status: "approved" },
+      { id: "entry-4", teamId: teams[1], status: "rejected" },
+    ] as const;
+    for (const entry of entries) {
+      await repository.save({
+        ...entry,
+        organizationId,
+        competitionId,
+        creationKey: null,
+        createdAt: new Date("2026-09-28T00:00:00Z"),
+      });
+    }
+    const single = await Promise.all(
+      teams.map((teamId) =>
+        repository.findByCompetitionAndTeam(organizationId, competitionId, teamId),
+      ),
+    );
+    const refs = teams.map((teamId) => ({ organizationId, competitionId, teamId }));
+
+    expect(single.map((entry) => entry?.id)).toEqual(["entry-1", "entry-3"]);
+    // A repeated ref does not repeat its entry.
+    await expect(repository.listByCompetitionTeams([...refs, ...refs])).resolves.toEqual(single);
+  });
+});
+
 /** Two requested Teams among the entries of other Teams, competitions and organizations. */
 async function returnsOnlyRequestedTeams(repository: CompetitionEntryRepository) {
   const otherCompetition = asCompetitionId("competition-2");

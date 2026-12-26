@@ -27,6 +27,14 @@ export interface CompetitionEntryRepository {
     organizationId: OrganizationId,
     competitionIds: readonly CompetitionId[],
   ): Promise<readonly CompetitionEntry[]>;
+  /** Entries of the exact `(organizationId, competitionId, teamId)` refs, in no particular order. */
+  listByCompetitionTeams?(
+    refs: readonly {
+      readonly organizationId: OrganizationId;
+      readonly competitionId: CompetitionId;
+      readonly teamId: TeamId;
+    }[],
+  ): Promise<readonly CompetitionEntry[]>;
   listApprovedTeamIdsByCompetition?(
     organizationId: OrganizationId,
     competitionId: CompetitionId,

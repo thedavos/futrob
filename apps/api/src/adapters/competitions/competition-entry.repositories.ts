@@ -13,6 +13,8 @@ import type { CompetitionEntry, CompetitionEntryRepository } from "@futrob/compe
 import type { Pool } from "pg";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
+type CompetitionTeamRef = Pick<CompetitionEntry, "organizationId" | "competitionId" | "teamId">;
+
 export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepository {
   readonly rows = new Map<string, CompetitionEntry>();
 
@@ -101,6 +103,19 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
       .sort(
         (a, b) => compareTime(a.createdAt, b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       );
+  }
+
+  async listByCompetitionTeams(refs: readonly CompetitionTeamRef[]) {
+    const found = new Set<CompetitionEntry>();
+    for (const ref of refs) {
+      const entry = await this.findByCompetitionAndTeam(
+        ref.organizationId,
+        ref.competitionId,
+        ref.teamId,
+      );
+      if (entry) found.add(entry);
+    }
+    return [...found];
   }
 
   async listApprovedTeamIdsByCompetition(
@@ -239,6 +254,23 @@ export class PostgresCompetitionEntryRepository implements CompetitionEntryRepos
        WHERE organization_id = $1 AND competition_id = ANY($2::text[])
        ORDER BY date_trunc('milliseconds', created_at) ASC, id ASC`,
       [organizationId, unique],
+    );
+    return result.rows.map(rehydrateEntry);
+  }
+
+  async listByCompetitionTeams(refs: readonly CompetitionTeamRef[]) {
+    if (refs.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, status, created_at, creation_key
+       FROM competition_entries
+       WHERE (organization_id, competition_id, team_id) IN (
+         SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])
+       )`,
+      [
+        refs.map((ref) => ref.organizationId),
+        refs.map((ref) => ref.competitionId),
+        refs.map((ref) => ref.teamId),
+      ],
     );
     return result.rows.map(rehydrateEntry);
   }

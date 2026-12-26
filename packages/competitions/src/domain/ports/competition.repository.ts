@@ -37,6 +37,13 @@ export interface CompetitionRepository {
     organizationId: OrganizationId,
     competitionId: CompetitionId,
   ): Promise<CompetitionDraft | null>;
+  /** Batch `findById`: refs without a competition in that organization are absent from the map. */
+  findByIds(
+    refs: readonly {
+      readonly organizationId: OrganizationId;
+      readonly competitionId: CompetitionId;
+    }[],
+  ): Promise<ReadonlyMap<CompetitionId, CompetitionDraft>>;
   findByCreationKey(creationKey: string): Promise<CompetitionDraft | null>;
   findRulesByCompetitionId(competitionId: CompetitionId): Promise<CompetitionRules | null>;
   listByOrganization(organizationId: OrganizationId): Promise<Competition[]>;
