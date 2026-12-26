@@ -45,12 +45,14 @@ export function DeleteAccountScreen() {
     mutationFn: () => getFutrobClient().identity.requestAccountDeletion({ password }),
     // Every session ended on the server, this one included: drop it here and go to sign-in.
     onSuccess: () => logout(() => router.replace(LOGIN_ROUTE)),
-    // The date may be saved even so (ADR-0030): the cached "ready" gate cannot be trusted either.
-    onError: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: key }),
-        queryClient.invalidateQueries({ queryKey: mobileQueryKeys.sessionGate(generation) }),
-      ]),
+    // The date may be saved even so (ADR-0030). Unless the server says it was not, drop the
+    // cached "ready" gate, so no account screen opens before it answers again.
+    onError: async () => {
+      await queryClient.invalidateQueries({ queryKey: key });
+      const reread = queryClient.getQueryState<typeof status.data>(key);
+      if (reread?.status === "success" && reread.data?.deletion.status === "active") return;
+      await queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+    },
   });
   const format = new Intl.DateTimeFormat(language, { dateStyle: "long" });
   const availability = status.data ? accountDeletionAvailability(status.data) : null;

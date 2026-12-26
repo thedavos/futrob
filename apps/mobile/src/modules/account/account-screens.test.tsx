@@ -121,13 +121,27 @@ describe("account navigation on mobile", () => {
 describe("account deletion on mobile", () => {
   it("keeps the account on a wrong password, then schedules it and returns to sign-in", async () => {
     const state = { deletion: ACTIVE as unknown };
-    const api = accountApi(state);
+    let gateDown = false;
+    const api = accountApi(state, {
+      "/identity/onboarding": () =>
+        gateDown
+          ? apiError(503)
+          : Response.json({
+              completed: true,
+              completedAt: "2026-09-01T00:00:00.000Z",
+              version: 1,
+              path: "player",
+              currentStep: null,
+            }),
+    });
     await saveSession(ANA);
     const user = userEvent.setup();
     renderApp("/account/delete");
 
     const password = await screen.findByLabelText("Contraseña");
     await user.type(password, "guess");
+    // A refused request saved nothing: the gate is not read again, so its failure cannot hide this.
+    gateDown = true;
     await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
     expect(
       await screen.findByText("La contraseña no coincide. La cuenta sigue activa."),
@@ -143,7 +157,7 @@ describe("account deletion on mobile", () => {
     expect(api.signOuts).toEqual([`Bearer ${ANA.token}`]);
   });
 
-  it("a request that fails after saving the date leads back to the grace screen, not the menu", async () => {
+  it("a request that fails after saving the date leads to the grace screen, without opening the menu", async () => {
     const state = { deletion: ACTIVE as unknown };
     const reread = Promise.withResolvers<void>();
     accountApi(state, {
@@ -171,8 +185,8 @@ describe("account deletion on mobile", () => {
     await user.click(await screen.findByRole("button", { name: "Eliminar cuenta" }));
     await user.type(await screen.findByLabelText("Contraseña"), "secret-pass");
     await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
-    await screen.findByText("Tu cuenta se eliminará el 10 de diciembre de 2026");
-    await user.click(screen.getByRole("button", { name: "Volver" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Volver" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Eliminar cuenta" })).toBeNull();
     reread.resolve();
 
     expect(await screen.findByRole("button", { name: "Cancelar eliminación" })).toBeInTheDocument();
