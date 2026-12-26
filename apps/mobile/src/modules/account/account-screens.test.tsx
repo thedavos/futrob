@@ -1,14 +1,16 @@
 import { mockAppState } from "../../../test/app-state";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
 import { clearPendingInvitation } from "@/modules/identity/onboarding-draft";
 import { resetInvitationLinkAcceptForTests } from "@/modules/identity/invitation-link-accept";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
+import { SessionQueryClientProvider } from "@/modules/query/session-query-client-provider";
 import { installFakeApi, type FakeRoute } from "../../../test/fake-api";
-import { currentLocation } from "../../../test/expo-router";
+import { currentLocation, setTestScreenFocused } from "../../../test/expo-router";
 import { cleanupApp, renderApp } from "../../../test/render-app";
+import { EmailVerificationNotice } from "./email-verification-notice";
 
 const ANA = { token: "ana-token", user: { id: "actor-ana", name: "Ana", email: "ana@club.mx" } };
 const ACTIVE = { deletion: { status: "active" }, blockers: [] };
@@ -28,6 +30,7 @@ afterEach(async () => {
   await clearSession();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 /** A finished player account whose deletion state lives in `state.deletion`. */
@@ -333,5 +336,58 @@ describe("email verification on mobile", () => {
     // The personal shell rendered, yet no reminder.
     expect(await screen.findAllByText("Espacio personal")).not.toHaveLength(0);
     expect(screen.queryByText("Confirma tu correo")).toBeNull();
+  });
+
+  /** Mounts the notice, then returns to its screen and to the app, each more than 30 s later. */
+  async function returnsToNotice(emailVerified: boolean) {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
+    const changeAppState = mockAppState();
+    const { requests } = accountApi(
+      { deletion: ACTIVE },
+      {
+        "/api/auth/get-session": () =>
+          Response.json({ user: { email: ANA.user.email, emailVerified } }),
+      },
+    );
+    await saveSession(ANA);
+    const client = createMobileQueryClient();
+    render(
+      <SessionQueryClientProvider client={client}>
+        <EmailVerificationNotice />
+      </SessionQueryClientProvider>,
+    );
+    const settled = () =>
+      waitFor(() => {
+        expect(client.isFetching()).toBe(0);
+        expect(client.getQueryCache().getAll()[0]?.state.data).toBeDefined();
+      });
+    await settled();
+    expect(requests).toHaveLength(1);
+
+    act(() => setTestScreenFocused(false));
+    vi.setSystemTime(new Date("2026-10-01T12:00:31.000Z"));
+    act(() => setTestScreenFocused(true));
+    await settled();
+    act(() => changeAppState("background"));
+    vi.setSystemTime(new Date("2026-10-01T12:01:02.000Z"));
+    act(() => changeAppState("active"));
+    await settled();
+    return { client, requests, settled };
+  }
+
+  it("asks once per session when the email is verified", async () => {
+    const { client, requests, settled } = await returnsToNotice(true);
+    expect(requests.map(({ path }) => path)).toEqual(["/api/auth/get-session"]);
+
+    await act(() => saveSession({ ...ANA, token: "next-token" }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    await settled();
+    client.clear();
+  });
+
+  it("asks again on every return while the email is unverified", async () => {
+    const { client, requests } = await returnsToNotice(false);
+    expect(requests).toHaveLength(3);
+    client.clear();
   });
 });

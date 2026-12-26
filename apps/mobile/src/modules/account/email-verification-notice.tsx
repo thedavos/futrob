@@ -1,7 +1,6 @@
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveScreen } from "@/modules/query/use-active-screen";
-import { DEFAULT_QUERY_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { theme } from "@/theme/theme";
@@ -27,8 +26,8 @@ export function EmailVerificationNotice({ hint }: { readonly hint?: string }) {
     queryKey,
     queryFn: getAccountEmailStatus,
     enabled: active,
-    // A verification in the browser can finish before the normal freshness window ends.
-    staleTime: (query) => (query.state.data?.verified ? DEFAULT_QUERY_STALE_TIME_MS : 0),
+    // A verification in the browser can finish at any moment; a verified email stays verified.
+    staleTime: (query) => (query.state.data?.verified ? Number.POSITIVE_INFINITY : 0),
   });
   const resend = useMutation({
     mutationFn: (email: string) => resendEmailVerification(email),
