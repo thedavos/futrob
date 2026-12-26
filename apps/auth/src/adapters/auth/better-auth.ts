@@ -115,9 +115,8 @@ export function createAuthErrorHandler(
   };
 }
 
-// The database rate limiter runs before endpoint hooks. Both stages share
-// one retry per HTTP request, without replaying the rate-limit increment,
-// session renewal, or any other writes.
+// One retry per HTTP request, for the session read only: session renewal and
+// other writes are never replayed.
 const sessionCheck = new AsyncLocalStorage<{ signal: AbortSignal; retried: boolean }>();
 
 async function retrySessionRead<T>(read: () => Promise<T>): Promise<T> {
@@ -137,20 +136,6 @@ async function retrySessionRead<T>(read: () => Promise<T>): Promise<T> {
     console.warn(JSON.stringify({ event: "auth.session.retry", reason: "connect_timeout" }));
     return read();
   }
-}
-
-function createAuthAdapter(db: AuthDb) {
-  const createAdapter = drizzleAdapter(db, { provider: "pg", schema: authSchema });
-  return (options: BetterAuthOptions) => {
-    const adapter = createAdapter(options);
-    return {
-      ...adapter,
-      findMany<T>(query: Parameters<typeof adapter.findMany>[0]) {
-        const read = () => adapter.findMany<T>(query);
-        return query.model === "rateLimit" ? retrySessionRead(read) : read();
-      },
-    };
-  };
 }
 
 // Better Auth converts a failed lookup into FAILED_TO_GET_SESSION before Hono
@@ -221,7 +206,7 @@ export function createAuth(input: {
     baseURL: input.env.BETTER_AUTH_URL,
     secret: input.env.BETTER_AUTH_SECRET,
     trustedOrigins: [...input.env.BETTER_AUTH_TRUSTED_ORIGINS, PASSWORD_RESET_APP_CALLBACK],
-    database: createAuthAdapter(input.db),
+    database: drizzleAdapter(input.db, { provider: "pg", schema: authSchema }),
     session: {
       expiresIn: SESSION_EXPIRES_IN_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
@@ -300,6 +285,10 @@ export function createAuth(input: {
       customRules: {
         "/request-password-reset": { window: 60, max: 3 },
         "/send-verification-email": { window: 60, max: 3 },
+        // Not limited: people who share an IP share the default cap, so it could fail
+        // valid sessions. A rejected request cost Postgres as much as the lookup it avoided, and
+        // session tokens are too random to guess (ADR-0034).
+        "/get-session": false,
       },
     },
     advanced: {
