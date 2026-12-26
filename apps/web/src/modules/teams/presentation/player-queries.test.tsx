@@ -449,6 +449,9 @@ describe("freshness on return to the tab", () => {
       await waitFor(() => expect(shown).not.toHaveLength(0));
       await waitFor(() => expect(client.isFetching()).toBe(0));
       expect(shown[0]).toBe(stored);
+      // The first load already looks for a missing crest, before any return to the tab.
+      expect(profile).toHaveBeenCalledTimes(stored ? 0 : 1);
+      expect(shown.at(-1)).toBe(found);
 
       for (let minute = 1; minute <= returns; minute += 1) {
         vi.setSystemTime(start + minute * 60_000);
