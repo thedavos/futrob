@@ -64,6 +64,8 @@ transacción de ADR-0016. Se revisa si `select official_results` aparece entre l
   curso antes de escribir su respuesta, y `/me/bootstrap` solo rellena las cachés que no cambiaron
   ni se invalidaron desde que salió (`seedUnchangedQueries`, en web y móvil).
 - En móvil, al volver a primer plano las pantallas retenidas comparten un solo `/me/bootstrap`.
+  Al cambiar de pantalla, la guarda de sesión reutiliza durante 30 s una respuesta `ready`; una sesión
+  revocada en otro lugar se nota en la siguiente llamada a la API o pasado ese plazo.
 - La sesión móvil se lee de SecureStore una vez por proceso. La copia en memoria cambia dentro de la
   misma cola que las escrituras; desde que se pide un cambio de sesión, quien pregunta espera el resultado.
 
