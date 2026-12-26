@@ -262,7 +262,8 @@ function CandidatesBody({
   }
 }
 
-function Notice({
+/** Why the evidence list has nothing to show; the manual list reuses it. */
+export function Notice({
   children,
   description,
   icon,

@@ -2248,6 +2248,16 @@ export const en: Catalog = {
   "competitions.form.formatPlaceholder": "Select a format",
   "competitions.form.formatDescription":
     "Initial rules follow the format, and you can adjust them before publishing.",
+  "competitions.resultSource.label": "Result source",
+  "competitions.resultSource.eaClubs": "Automatic (EA Clubs)",
+  "competitions.resultSource.eaClubs.help": "Futrob finds the matches in EA and captains choose.",
+  "competitions.resultSource.manual": "Manual",
+  "competitions.resultSource.manual.help": "Captains or the organization type in the score.",
+  "competitions.resultSource.playerStats": "Record basic player stats",
+  "competitions.resultSource.playerStats.help":
+    "Goals, assists and cards for those who played. Otherwise only the score is entered.",
+  "competitions.resultSource.summary.manual": "Manual · score only",
+  "competitions.resultSource.summary.manualWithStats": "Manual · with player stats",
   "competitions.form.select": "Select",
   "competitions.form.minTeams": "Minimum teams",
   "competitions.form.minTeams.help": "Required to publish.",
@@ -3116,6 +3126,16 @@ export const en: Catalog = {
     `Step ${current} of ${total} · ${label}`,
   "player.gameData.setup.saveFailed": "We could not finish registering your game data. Try again.",
   "player.gameData.identifier.title": "Player identifier",
+  "player.manualStats.title": "Official statistics from your competitions",
+  "player.manualStats.description":
+    "These competitions enter their results by hand, so their figures don't come from EA.",
+  "player.manualOnly.title": "Your results are in each competition",
+  "player.manualOnly.description":
+    "Only EA matches appear here, and your competitions enter their results by hand.",
+  "player.gameData.manualOnly.title": "You don't need an EA account",
+  "player.gameData.manualOnly.description":
+    "Your competitions enter their results by hand. Connect EA only if you want to see your Clubs matches.",
+  "player.gameData.manualOnly.action": "Connect EA anyway",
   "player.gameData.identifier.empty": "You have not registered an EA identifier yet.",
   "player.gameData.identifier.edit": "Edit identifier",
   "player.gameData.identifier.editTitle": "Edit identifier",
@@ -3576,6 +3596,15 @@ export const en: Catalog = {
   "competition.rankings.range": ({ start, end, total }) => `${start}–${end} of ${total} players`,
   "competition.rankings.eligibility": ({ matches, percent }) =>
     `At least ${matches} ${Number(matches) === 1 ? "match" : "matches"} or ${percent} of their team's minutes.`,
+  "competition.rankings.eligibility.appearances": ({ matches, percent }) =>
+    `At least ${matches} ${Number(matches) === 1 ? "match" : "matches"} or ${percent} of the team's matches.`,
+  "competition.rankings.notMeasured.title": "This competition doesn't measure it",
+  "competition.rankings.notMeasured.description":
+    "Results are entered by hand and this figure isn't recorded. Check the scorers and assisters.",
+  "statistics.dataSource.manual": "Results in this competition are entered by hand.",
+  "statistics.dataSource.unavailable": ({ metrics }) =>
+    `Not recorded: ${metrics}. You'll see a dash or “No data”, not a zero.`,
+  "statistics.dataSource.notMeasured": "Not measured in this competition",
   "competition.rankings.column.position": "Pos.",
   "competition.rankings.column.positionTitle": "Position",
   "competition.rankings.column.player": "Player",
@@ -3791,6 +3820,8 @@ export const en: Catalog = {
   "teamPerformance.reason.missing_components": "Missing components",
   "teamPerformance.reason.projection_incomplete": "Projection incomplete",
   "teamPerformance.missing": ({ metrics }) => `Missing: ${metrics}`,
+  "teamPerformance.withoutShots":
+    "The index needs shots to work out efficiency: without them no team gets one.",
   "teamPerformance.standingsLink": "View official standings",
   "pages.competition.rules.title": "Rules",
   "pages.competition.rules.subtitle": "Format, tiebreakers, and rescheduling rules in effect.",
@@ -4567,6 +4598,131 @@ export const en: Catalog = {
   "encounter.detail.approved": "Result approved",
   "encounter.detail.approvedHelp": "The result now counts towards the standings.",
   "encounter.detail.recorded": "The result has been recorded.",
+  // Manual variant (ADR-0035): each `manual.<key>` replaces `<key>` in competitions without EA.
+  "manual.encounter.detail.ea": "Scores",
+  "manual.encounter.tabs.selection": "Entry & confirmation",
+  "manual.encounter.overview.table.eaMatch": "Source",
+  "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
+    `${candidates === 1 ? "1 score entered" : `${candidates} scores entered`} · ${requests === 1 ? "1 reschedule request" : `${requests} reschedule requests`} · ${actions === 1 ? "1 history event" : `${actions} history events`}`,
+  "manual.encounter.overview.openSelection": "View entered scores",
+  "manual.encounter.overview.pendingDescription":
+    "Review the scheduled matches and continue in Entry & confirmation to enter, propose or confirm the official result.",
+  "manual.encounter.selection.lockedNotice":
+    "The official result has been approved. Scores are now read-only.",
+  "manual.encounter.slots.description": "This is the score you will propose to the opponent.",
+  "manual.encounter.slot.unassigned": "No score entered",
+  "manual.encounter.slot.unmatched": "This score doesn't belong to these teams.",
+  "manual.encounter.slot.clear": ({ slot }) => `Remove the score of match ${slot}`,
+  "manual.encounter.preview.incomplete": "Enter the score of every match to see the series.",
+  "manual.encounter.candidates.title": "Entered scores",
+  "manual.encounter.candidates.description":
+    "An entered score isn't official until the opponent confirms it or the organization approves it.",
+  "manual.encounter.candidates.list": "Entered scores",
+  "manual.encounter.candidates.empty.title": "No scores yet",
+  "manual.encounter.candidates.empty.description":
+    "They will show up here once a captain or the organization enters the result.",
+  "manual.encounter.candidates.error": "We couldn't load the scores.",
+  "manual.encounter.candidates.refresh": "Refresh scores",
+  "manual.encounter.candidates.refreshing": "Refreshing scores",
+  "manual.encounter.candidates.refreshFailed":
+    "We couldn't refresh. You're seeing the last scores loaded.",
+  "manual.encounter.candidates.forbidden.title": "Restricted scores",
+  "manual.encounter.candidates.forbidden.description":
+    "Only the encounter's teams and the organization can see scores before they are official.",
+  "manual.encounter.next.pick": ({ slot }) => `Match ${slot} · Enter the score`,
+  "manual.encounter.next.empty": "Enter the score and propose it to the opponent",
+  "manual.encounter.next.review": "Review the score before you send it",
+  "manual.encounter.selection.incomplete":
+    "We can't show every score in the proposal. Refresh before confirming.",
+  "manual.encounter.selection.same":
+    "This is the same entry, with the same score and stats. Sending this alternative counts as confirmation.",
+  "manual.encounter.selection.check":
+    "Check the score. Your opponent will have 24 hours to respond.",
+  "manual.encounter.selection.empty.description":
+    "Enter the score of every match and propose it to the opponent.",
+  "manual.encounter.selection.slot.match": "Score entered by hand",
+  "manual.encounter.selection.slot.played": ({ time }) => `Entered by hand · match of ${time}`,
+  "manual.encounter.selection.slot.empty": ({ slot }) => `Match ${slot}: no score entered`,
+  "manual.encounter.selection.slot.missing": ({ slot }) =>
+    `Match ${slot}: the score is no longer available`,
+  "manual.encounter.selection.slot.unmatched": ({ slot }) =>
+    `Match ${slot}: score from other teams`,
+  "manual.encounter.selection.history.action.reference_reuse_rejected":
+    "Score already used in another encounter",
+  "manual.encounter.selection.command.propose.trigger": "Propose score",
+  "manual.encounter.selection.command.propose.title": "Propose the score to the opponent",
+  "manual.encounter.selection.command.propose.description":
+    "The opponent gets this score to confirm, reject, or answer with another one.",
+  "manual.encounter.selection.command.propose_alternative.title": "Propose another score",
+  "manual.encounter.selection.command.propose_alternative.description":
+    "We compare the whole entry: score and player stats. If anything changes, even one assist with the same score, the result goes to dispute and the organization decides.",
+  "manual.encounter.selection.dialog.slotsIncomplete":
+    "Enter the score of every match before sending.",
+  "manual.encounter.selection.status.awaiting_provider_data": "Waiting for the score",
+  "manual.encounter.selection.flags.provider_data_incomplete": "Incomplete data in a score",
+  "manual.encounter.selection.flags.provider_match_disconnected":
+    "There was a disconnection in a match",
+  "manual.encounter.administrative.kindHelp.manual_result":
+    "A score entered or corrected by the organization.",
+  "manual.encounter.administrative.slot.source.provider": "Entered score",
+  "manual.encounter.administrative.slot.match": "Entered score",
+  "manual.encounter.administrative.slot.matchEmpty":
+    "Nobody entered a score for this match. Enter one first or use an administrative score.",
+  "manual.encounter.administrative.matchRequired":
+    "Choose an entered score or use an administrative score.",
+  "manual.errors.results.invalid_selection": "The proposal isn't valid. Check the scores.",
+  "manual.errors.results.duplicate_provider_match":
+    "You used the same score in two official matches.",
+  "manual.errors.results.reference_already_claimed":
+    "A score in this proposal already counts in another encounter.",
+  "manual.errors.results.candidate_not_associated":
+    "A score in this proposal no longer belongs to this encounter.",
+  "manual.errors.results.provider_match_snapshot_missing":
+    "The data for a score in this proposal is missing. Try again later.",
+  "encounter.manual.form.title": "Enter the result",
+  "encounter.manual.form.description":
+    "Type the score of each match. You then review it and propose it to the opponent.",
+  "encounter.manual.form.alternative": "Enter another score",
+  "encounter.manual.form.alternativeDescription":
+    "Fix what doesn't match, whether it is the score or a player's stats. The organization decides on any change you send.",
+  "encounter.manual.form.operator": "Enter the result as the organization",
+  "encounter.manual.form.operatorDescription":
+    "Type the score and approve it without waiting for the teams. You will be asked for a reason.",
+  "encounter.manual.form.submit": "Save and review proposal",
+  "encounter.manual.form.operatorSubmit": "Save and approve",
+  "encounter.manual.form.submitting": "Saving…",
+  "encounter.manual.form.unknown":
+    "We don't know if the score was saved. Send it again: it won't be duplicated.",
+  "encounter.manual.form.goals": ({ team }) => `${team} goals`,
+  "encounter.manual.early.title": "You can't enter the result yet",
+  "encounter.manual.early.description": ({ time }) =>
+    `Entry opens when the last match starts: ${time}.`,
+  "encounter.manual.players.team": ({ team, count }) =>
+    `${team} · ${count === 1 ? "1 player" : `${count} players`}`,
+  "encounter.manual.players.label": ({ team, slot }) => `${team} players in match ${slot}`,
+  "encounter.manual.players.help":
+    "Tick everyone who played, even if they didn't score, so the match counts for them.",
+  "encounter.manual.players.all": "Tick everyone",
+  "encounter.manual.players.empty": "This team has no players on its roster.",
+  "encounter.manual.players.unnamed": "Unnamed player",
+  "encounter.manual.players.goals": "Goals",
+  "encounter.manual.players.assists": "Assists",
+  "encounter.manual.players.yellowCards": "Yellow cards",
+  "encounter.manual.players.redCards": "Red cards",
+  "encounter.manual.line.goals": ({ count }) => (count === 1 ? "1 goal" : `${count} goals`),
+  "encounter.manual.line.assists": ({ count }) => (count === 1 ? "1 assist" : `${count} assists`),
+  "encounter.manual.line.yellowCards": ({ count }) =>
+    count === 1 ? "1 yellow card" : `${count} yellow cards`,
+  "encounter.manual.line.redCards": ({ count }) =>
+    count === 1 ? "1 red card" : `${count} red cards`,
+  "encounter.manual.line.played": "Played",
+  "encounter.manual.line.appearances": ({ count }) =>
+    count === 1 ? "1 player took part" : `${count} players took part`,
+  "encounter.manual.line.noPlayers": "No player statistics",
+  "encounter.manual.captured": ({ author, time }) => `Entered by ${author} · ${time}`,
+  "encounter.manual.captured.organizer": "the organization",
+  "encounter.manual.badge.proposed": "In the proposal",
+  "encounter.manual.badge.official": "Official",
   "encounter.detail.ea": "EA matches",
   "encounter.detail.restricted": "Restricted access",
   "encounter.detail.empty": "No requests",

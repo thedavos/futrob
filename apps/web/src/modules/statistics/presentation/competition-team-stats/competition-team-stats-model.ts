@@ -1,6 +1,17 @@
-import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
+import type { StatisticsDataMetricDto, TeamCompetitionStatsDto } from "@futrob/api-contracts";
 
-import { competitionMetric, STAT_VIEWS, type StatView } from "../competition-statistics.ts";
+import {
+  competitionMetric,
+  hasPartialMetrics,
+  isMeasured,
+  STAT_VIEWS,
+  type StatView,
+} from "../competition-statistics.ts";
+/** One team's figures plus what its competition does not measure (ADR-0035). */
+export type TeamStatsRow = TeamCompetitionStatsDto & {
+  readonly unavailableMetrics?: readonly StatisticsDataMetricDto[];
+};
+
 export const TEAM_STATS_VIEWS = STAT_VIEWS;
 export type TeamStatsView = StatView;
 
@@ -65,11 +76,12 @@ export type TeamStatsCell = { readonly value: number | null; readonly partial: b
  * Rating is always the per-match average: a summed or per-90 rating has no meaning.
  */
 export function teamStatsCell(
-  team: TeamCompetitionStatsDto,
+  team: TeamStatsRow,
   view: TeamStatsView,
   column: TeamStatsMetricColumn,
 ): TeamStatsCell {
   if (column === "matchesPlayed") return { value: team.matchesPlayed, partial: false };
+  if (column === "minutes" && !isMeasured(team, column)) return { value: null, partial: false };
   if (column === "minutes") return { value: team.minutes, partial: team.partial.minutes };
   return competitionMetric(team, view, column);
 }
@@ -81,11 +93,11 @@ export function isCountCell(view: TeamStatsView, column: TeamStatsMetricColumn):
   return view === "totals";
 }
 
-export function hasPartialTeamStats(teams: readonly TeamCompetitionStatsDto[]): boolean {
-  return teams.some((team) => Object.values(team.partial).some(Boolean));
+export function hasPartialTeamStats(teams: readonly TeamStatsRow[]): boolean {
+  return teams.some(hasPartialMetrics);
 }
 
-export function latestTeamStatsUpdate(teams: readonly TeamCompetitionStatsDto[]): string | null {
+export function latestTeamStatsUpdate(teams: readonly TeamStatsRow[]): string | null {
   let latest: string | null = null;
   for (const team of teams) {
     if (latest === null || Date.parse(team.updatedAt) > Date.parse(latest)) latest = team.updatedAt;
@@ -98,14 +110,14 @@ export function latestTeamStatsUpdate(teams: readonly TeamCompetitionStatsDto[])
  * to the team name so the order does not jump between refreshes.
  */
 export function sortTeamStats(
-  teams: readonly TeamCompetitionStatsDto[],
+  teams: readonly TeamStatsRow[],
   view: TeamStatsView,
   sort: TeamStatsSort,
   nameOf: (teamId: string) => string,
   compareText: (a: string, b: string) => number,
-): readonly TeamCompetitionStatsDto[] {
+): readonly TeamStatsRow[] {
   const sign = sort.direction === "asc" ? 1 : -1;
-  const byName = (a: TeamCompetitionStatsDto, b: TeamCompetitionStatsDto) =>
+  const byName = (a: TeamStatsRow, b: TeamStatsRow) =>
     compareText(nameOf(a.teamId), nameOf(b.teamId)) || compareText(a.teamId, b.teamId);
   return [...teams].sort((a, b) => {
     if (sort.column === "team") return sign * byName(a, b);
@@ -127,7 +139,7 @@ export type TeamStatsLeader = {
 
 /** Highest available value of a column; ties keep every team. `null` when no team has data. */
 export function teamStatsLeader(
-  teams: readonly TeamCompetitionStatsDto[],
+  teams: readonly TeamStatsRow[],
   view: TeamStatsView,
   column: TeamStatsMetricColumn,
 ): TeamStatsLeader | null {

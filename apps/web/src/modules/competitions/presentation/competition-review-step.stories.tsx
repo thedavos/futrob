@@ -124,6 +124,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const manualDraft = draft("league", stage(1), null);
+
+export const ManualResults: Story = {
+  name: "Resultados a mano",
+  args: {
+    draft: {
+      ...manualDraft,
+      competition: {
+        ...manualDraft.competition,
+        resultSource: "manual",
+        manualPlayerStatsEnabled: true,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/^Manual/)).toBeVisible();
+  },
+};
+
 export const Playground: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);

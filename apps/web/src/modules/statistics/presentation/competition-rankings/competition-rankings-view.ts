@@ -186,7 +186,24 @@ export function rankingRowNamePending(state: RankingNamesState, row: RankingRowD
   return rankingPlayerName(state.names, row) === undefined;
 }
 
+/** Whether the competition's source can ever fill this ranking (ADR-0035). */
+export function isRankingAvailable(
+  { dataSource }: Pick<GetCompetitionRankingsResponse, "dataSource">,
+  kind: RankingKindDto,
+): boolean {
+  return !dataSource?.unavailableKinds.includes(kind);
+}
+
+/** Whether at least one ranking kind can ever be produced for this competition. */
+export function hasAnyAvailableRanking(
+  response: Pick<GetCompetitionRankingsResponse, "dataSource">,
+): boolean {
+  return RANKING_KINDS.some((kind) => isRankingAvailable(response, kind));
+}
+
 export type RankingFormatters = {
+  /** Null when nobody measures minutes: the wire still sends `0`. */
+  readonly minutes: (value: number) => string | null;
   readonly integer: Intl.NumberFormat;
   readonly rating: Intl.NumberFormat;
   /** Per-90 rates. */
@@ -195,9 +212,15 @@ export type RankingFormatters = {
   readonly updatedAt: Intl.DateTimeFormat;
 };
 
-export function rankingFormatters(locale: string): RankingFormatters {
+export function rankingFormatters(
+  locale: string,
+  dataSource?: GetCompetitionRankingsResponse["dataSource"],
+): RankingFormatters {
+  const integer = getNumberFormat(locale, { maximumFractionDigits: 0 });
+  const timed = !dataSource?.unavailableMetrics.includes("minutes");
   return {
-    integer: getNumberFormat(locale, { maximumFractionDigits: 0 }),
+    integer,
+    minutes: (value) => (timed ? integer.format(value) : null),
     rating: getNumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
     rate: getNumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 }),
     percent: getNumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }),

@@ -59,7 +59,8 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
   const { detail, capabilities } = props;
   const isPending = detail.entry.status === "pending";
   const showDecision = capabilities.manageEntries && isPending;
-  const missingClub = detail.externalClub === null;
+  const manualResults = props.manualResults ?? false;
+  const missingClub = !manualResults && detail.externalClub === null;
   const rosterOpen = detail.roster.state === "open";
   const isRejected = detail.entry.status === "rejected";
   // A rejected entry's roster is read-only, staff included (ADR-0019): no invitations,
@@ -148,33 +149,35 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
                 </h2>
                 <EntryBadge status={detail.entry.status} />
               </div>
-              <p
-                {...applyStyles(
-                  typography.caption,
-                  styles.clubRow,
-                  missingClub && styles.clubRowMissing,
-                )}
-              >
-                {detail.externalClub ? (
-                  <>
-                    <LinkIcon aria-hidden="true" {...applyStyles(styles.inlineIcon)} />
-                    <span>
-                      {detail.externalClub.externalClubName} ·{" "}
-                      {eaPlatformLabel(detail.externalClub.platform)}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <WarningIcon aria-hidden="true" {...applyStyles(styles.inlineIcon)} />
-                    <span>{t("competition.teams.detail.noClub")}</span>
-                  </>
-                )}
-              </p>
+              {manualResults ? null : (
+                <p
+                  {...applyStyles(
+                    typography.caption,
+                    styles.clubRow,
+                    missingClub && styles.clubRowMissing,
+                  )}
+                >
+                  {detail.externalClub ? (
+                    <>
+                      <LinkIcon aria-hidden="true" {...applyStyles(styles.inlineIcon)} />
+                      <span>
+                        {detail.externalClub.externalClubName} ·{" "}
+                        {eaPlatformLabel(detail.externalClub.platform)}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <WarningIcon aria-hidden="true" {...applyStyles(styles.inlineIcon)} />
+                      <span>{t("competition.teams.detail.noClub")}</span>
+                    </>
+                  )}
+                </p>
+              )}
             </div>
           </div>
 
           <div {...applyStyles(styles.actions)}>
-            {capabilities.manageExternalClub ? (
+            {capabilities.manageExternalClub && !manualResults ? (
               <ExternalClubDialog
                 dense
                 onConnectClub={props.onConnectClub}
@@ -277,9 +280,11 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("competition.teams.detail.column.player")}</TableHead>
-                  <TableHead className={styles.desktop}>
-                    {t("competition.teams.detail.column.account")}
-                  </TableHead>
+                  {manualResults ? null : (
+                    <TableHead className={styles.desktop}>
+                      {t("competition.teams.detail.column.account")}
+                    </TableHead>
+                  )}
                   <TableHead className={styles.roleColumn}>
                     {t("competition.teams.detail.column.role")}
                   </TableHead>
@@ -296,19 +301,23 @@ export function TeamDetail(props: CompetitionTeamsViewProps) {
                       <TableCell className={styles.cell}>
                         <RosterPlayerCell
                           secondary={
-                            <Caption as="span" className={styles.mobile}>
-                              {platform}
-                            </Caption>
+                            manualResults ? null : (
+                              <Caption as="span" className={styles.mobile}>
+                                {platform}
+                              </Caption>
+                            )
                           }
                           avatarUrl={member.presentation.avatarUrl}
                           displayName={member.presentation.displayName}
                         />
                       </TableCell>
-                      <TableCell
-                        className={[styles.desktop, styles.cell, !account && styles.accountMuted]}
-                      >
-                        {platform}
-                      </TableCell>
+                      {manualResults ? null : (
+                        <TableCell
+                          className={[styles.desktop, styles.cell, !account && styles.accountMuted]}
+                        >
+                          {platform}
+                        </TableCell>
+                      )}
                       <TableCell className={[styles.roleColumn, styles.cell]}>
                         {canChangeRoles ? (
                           <RosterRoleEditor

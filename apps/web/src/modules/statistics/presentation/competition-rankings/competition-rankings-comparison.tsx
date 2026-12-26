@@ -10,6 +10,7 @@ import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
   formatRankingValue,
+  isRankingAvailable,
   rankingNamesOf,
   rankingPlayerName,
   rankingRowNamePending,
@@ -74,6 +75,7 @@ export function RankingComparison({
     const other = right.find((item) => item.kind === entry.kind);
     const a = entry.status === "ranked" ? entry.row.value : null;
     const b = other?.status === "ranked" ? other.row.value : null;
+    if (!isRankingAvailable(data, entry.kind)) return [];
     return a === null && b === null && entry.kind !== kind ? [] : [{ key: entry.kind, a, b }];
   });
   return (

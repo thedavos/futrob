@@ -25,6 +25,7 @@ import {
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { usePlayerMatchContext } from "./player-matches-context.ts";
 import { AddClubDialog } from "@/modules/teams/presentation/add-club-dialog.tsx";
+import { EaLinkPrompt } from "./ea-link-prompt.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { useWorkspaceSelectedClubId } from "@/shared/presentation/shell/use-workspace-selection.tsx";
@@ -316,32 +317,36 @@ function MatchesBody({
   switch (result.status) {
     case "needs_club":
       return (
-        <MatchesEmpty
-          actions={
-            <Button dense onClick={onAddClub}>
-              <PlusIcon size={16} aria-hidden />
-              {t("shell.workspace.addClub")}
-            </Button>
-          }
-          description={t("player.matches.recent.needsClub.description")}
-          fill
-          visual={ShieldPlusIcon}
-          title={t("player.matches.recent.needsClub.title")}
-        />
+        <EaLinkPrompt>
+          <MatchesEmpty
+            actions={
+              <Button dense onClick={onAddClub}>
+                <PlusIcon size={16} aria-hidden />
+                {t("shell.workspace.addClub")}
+              </Button>
+            }
+            description={t("player.matches.recent.needsClub.description")}
+            fill
+            visual={ShieldPlusIcon}
+            title={t("player.matches.recent.needsClub.title")}
+          />
+        </EaLinkPrompt>
       );
     case "needs_game_account":
       return (
-        <MatchesEmpty
-          actions={
-            <Button dense render={<Link to="/player/game-accounts" />}>
-              {t("player.gameData.review")}
-            </Button>
-          }
-          description={t("player.matches.recent.needsGameAccount.description")}
-          fill
-          visual={GameControllerIcon}
-          title={t("player.matches.recent.needsGameAccount.title")}
-        />
+        <EaLinkPrompt>
+          <MatchesEmpty
+            actions={
+              <Button dense render={<Link to="/player/game-accounts" />}>
+                {t("player.gameData.review")}
+              </Button>
+            }
+            description={t("player.matches.recent.needsGameAccount.description")}
+            fill
+            visual={GameControllerIcon}
+            title={t("player.matches.recent.needsGameAccount.title")}
+          />
+        </EaLinkPrompt>
       );
     case "ready":
       return (

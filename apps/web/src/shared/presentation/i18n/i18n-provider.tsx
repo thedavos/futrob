@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useExternalSync } from "@futrob/ui";
 import { loadCatalog, type Locale } from "./catalogs.ts";
 import { localeOpenGraphCode } from "./locale.ts";
-import { createTranslator, type Translator } from "./translate.ts";
+import { createTranslator, type CopyVariant, type Translator } from "./translate.ts";
 
 interface I18nValue {
   readonly locale: Locale;
@@ -43,6 +43,19 @@ export function I18nProvider({
   }, [locale]);
 
   const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  return <I18nContext value={value}>{children}</I18nContext>;
+}
+
+/** Gives a subtree the copy of a variant; `null` keeps the base copy without remounting it. */
+export function I18nVariant({
+  children,
+  variant,
+}: Readonly<{ children: ReactNode; variant: CopyVariant | null }>) {
+  const base = useI18n();
+  const value = useMemo(
+    () => (variant ? { ...base, t: createTranslator(base.locale, variant) } : base),
+    [base, variant],
+  );
   return <I18nContext value={value}>{children}</I18nContext>;
 }
 

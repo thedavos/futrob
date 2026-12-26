@@ -87,7 +87,11 @@ export function CompetitionTeamStatsRoute(props: Scope & TableControls) {
     if (figures) {
       return {
         kind: "ready",
-        teams: figures.teams,
+        teams: figures.teams.map((team) => ({
+          ...team,
+          unavailableMetrics: figures.dataSource?.unavailableMetrics,
+        })),
+        dataSource: figures.dataSource,
         refreshFailed: stats.isError ? { retry: () => void stats.refetch() } : null,
       };
     }

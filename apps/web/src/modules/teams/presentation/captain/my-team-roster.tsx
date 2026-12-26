@@ -135,7 +135,7 @@ function TeamCover(props: LoadedRosterProps) {
             <strong {...applyStyles(styles.value)}>{labels[current.membership.role]}</strong>
           </div>
         )}
-        <RosterClub {...props} />
+        {props.manualResults ? null : <RosterClub {...props} />}
       </div>
     </section>
   );
@@ -183,7 +183,10 @@ export function MyTeamRoster(props: LoadedRosterProps & { readonly toggle: React
     <>
       {!writable && <CaptainEntryClosedAlert />}
       {management ? (
-        <RosterSummary detail={detail} club={<RosterClub {...props} />} />
+        <RosterSummary
+          detail={detail}
+          club={props.manualResults ? undefined : <RosterClub {...props} />}
+        />
       ) : (
         <TeamCover {...props} />
       )}

@@ -6,6 +6,8 @@ import type {
   PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
 
+import { playsOnlyManualCompetitions } from "@/modules/competitions/presentation/competition-result-source.ts";
+
 export type PlayerHomeClub =
   | { readonly kind: "none" }
   | {
@@ -48,7 +50,9 @@ export type PlayerHomeInvitationsSlot =
 
 export type PlayerHomeEaSlot =
   | { readonly kind: "linked"; readonly gamertag: string }
-  | { readonly kind: "unlinked" };
+  | { readonly kind: "unlinked" }
+  /** Every active competition types its results in, so EA is not asked for. */
+  | { readonly kind: "not-needed" };
 
 export type PlayerHomePerformanceSlot =
   | { readonly kind: "stats"; readonly profile: PlayerGameProfileDto | null }
@@ -78,6 +82,19 @@ export type PlayerHomeLayout = {
 };
 
 export function resolvePlayerHome(facts: PlayerHomeFacts): PlayerHomeLayout {
+  const incomplete = facts.club.kind === "none" || facts.ea.kind === "unlinked";
+  if (incomplete && playsOnlyManualCompetitions(facts.competitions)) {
+    return {
+      kind: "dashboard",
+      hero: heroSlot(facts),
+      invitations: invitationsSlot(facts.pendingInvitations),
+      eaCard: { kind: "not-needed" },
+      performance: { kind: "locked" },
+      lastMatch: { kind: "locked" },
+      competitions: competitionsSlot(facts.competitions),
+    };
+  }
+
   const eaCard = eaSlot(facts.ea);
 
   if (facts.club.kind === "none" && facts.ea.kind === "unlinked") {

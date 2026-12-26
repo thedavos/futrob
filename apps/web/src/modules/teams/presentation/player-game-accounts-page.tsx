@@ -3,30 +3,39 @@
 import { useContext, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowRightIcon,
   ArrowsClockwiseIcon,
-  CaretRightIcon,
   CheckCircleIcon,
   CircleNotchIcon,
+  GameControllerIcon,
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   PlusIcon,
 } from "@phosphor-icons/react";
-import { applyStyles, Button, Heading, PageHeader, PageHeaderTitle, typography } from "@futrob/ui";
 import {
-  asEaSearchPlatform,
-  gamePlatformForEaSearchLogo,
-  type PlayerExternalClubAssociationDto as Club,
-  type PlayerGameAccountDto,
+  applyStyles,
+  Button,
+  EmptyState,
+  EmptyStateActions,
+  EmptyStateCopy,
+  EmptyStateDescription,
+  EmptyStateTitle,
+  Heading,
+  PageHeader,
+  PageHeaderTitle,
+  typography,
+} from "@futrob/ui";
+import type {
+  PlayerExternalClubAssociationDto as Club,
+  PlayerGameAccountDto,
 } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import controller from "@/assets/game-controller.svg";
 import pitch from "@/assets/background-match.webp";
 import stadium from "@/assets/landing-stadium.webp";
+import { useMyAccessibleCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
+import { playsOnlyManualCompetitions } from "@/modules/competitions/presentation/competition-result-source.ts";
 import { AccessDeniedState } from "@/shared/presentation/access-denied-state.tsx";
-import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { EaLogo } from "@/shared/presentation/ea-logo.tsx";
-import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";
 import { PlatformLogo } from "@/shared/presentation/platform-logo.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -39,9 +48,8 @@ import { styles } from "./player-game-accounts-page.styles.ts";
 import { GameDataSetupSection } from "./player-game-data-setup-section.tsx";
 import { ClubDestinations, PlayerInvitationsLink } from "./player-game-data-destinations.tsx";
 import { AddClubDialog } from "./add-club-dialog.tsx";
-import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
-import { useClubFeedback } from "./club-association-feedback.tsx";
 import { EditGameAccountDialog } from "./edit-game-account-dialog.tsx";
+import { ClubIdentity, OtherClubs } from "./player-game-accounts-clubs.tsx";
 import { GameDataPageSkeleton } from "./player-game-accounts-skeleton.tsx";
 import { useMyPlayerProfileQuery } from "./player-queries.ts";
 import { platformLabel } from "./platform-label.ts";
@@ -52,18 +60,22 @@ export function PlayerGameAccountsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const addClub = () => setAddOpen(true);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [setupWanted, setSetupWanted] = useState(false);
+  const competitions = useMyAccessibleCompetitionsQuery();
+  const manualOnly = playsOnlyManualCompetitions(competitions.data?.competitions ?? []);
   const account = profile.data?.gameAccounts[0];
   const clubs = profile.data?.externalClubs ?? [];
   const denied =
     profile.error instanceof FutrobApiError && [401, 403].includes(profile.error.status);
   const canRefresh = !denied && !setupOpen && clubs.length > 0;
   const refresh = () => void profile.refetch();
+  const needsSetup = profile.isSuccess && !account && !clubs.length;
 
   return (
     <main {...applyStyles(styles.main)}>
       <PageHeader className={styles.header}>
         <PageHeaderTitle>{t("player.nav.gameData")}</PageHeaderTitle>
-        {profile.isSuccess && !account && !clubs.length && !setupOpen ? (
+        {needsSetup && !manualOnly && !setupOpen ? (
           <Button type="button" dense variant="outline" onClick={addClub}>
             <PlusIcon aria-hidden size={16} />
             {t("shell.workspace.addClub")}
@@ -97,9 +109,23 @@ export function PlayerGameAccountsPage() {
           {profile.isError ? (
             <RetryAlert message={t("player.gameData.error")} retry={refresh} t={t} />
           ) : null}
-          {profile.isPending ? (
+          {profile.isPending || (needsSetup && !setupOpen && competitions.isPending) ? (
             <GameDataPageSkeleton />
-          ) : setupOpen || (profile.isSuccess && !account && !clubs.length) ? (
+          ) : needsSetup && manualOnly && !setupWanted && !setupOpen ? (
+            <EmptyState visual={GameControllerIcon}>
+              <EmptyStateCopy>
+                <EmptyStateTitle>{t("player.gameData.manualOnly.title")}</EmptyStateTitle>
+                <EmptyStateDescription>
+                  {t("player.gameData.manualOnly.description")}
+                </EmptyStateDescription>
+              </EmptyStateCopy>
+              <EmptyStateActions>
+                <Button type="button" variant="outline" onClick={() => setSetupWanted(true)}>
+                  {t("player.gameData.manualOnly.action")}
+                </Button>
+              </EmptyStateActions>
+            </EmptyState>
+          ) : setupOpen || needsSetup ? (
             <GameDataSetupSection onActiveChange={setSetupOpen} />
           ) : profile.data ? (
             <GameDataBoard account={account} clubs={clubs} addClub={addClub} />
@@ -256,138 +282,6 @@ function PlayerIdentifier({
           label
         )}
       </Button>
-    </section>
-  );
-}
-
-function ClubIdentity({
-  club,
-  featured = false,
-}: {
-  readonly club: Club;
-  readonly featured?: boolean;
-}) {
-  const { t, locale } = useI18n();
-  const recent = useClubFeedback()?.recentId === club.externalClubId;
-  const date = club.associatedAt ? new Date(club.associatedAt) : null;
-  const platform = asEaSearchPlatform(club.platform);
-  return (
-    <>
-      <ClubCrestAvatar
-        className={[styles.crest, featured && styles.featuredCrest]}
-        name={club.externalClubName}
-        imageUrl={club.imageUrl}
-      />
-      <span {...applyStyles(styles.copy)}>
-        <strong {...applyStyles(featured ? typography.heading : typography.body, styles.name)}>
-          {club.externalClubName}
-        </strong>
-        <span {...applyStyles(typography.caption, styles.meta, featured && styles.bright)}>
-          {t("player.gameData.clubs.meta", { id: club.externalClubId })}
-          {platform ? (
-            <span
-              role="img"
-              aria-label={eaPlatformLabel(platform)}
-              title={eaPlatformLabel(platform)}
-              {...applyStyles(styles.mark)}
-            >
-              <PlatformLogo
-                width={15}
-                height={15}
-                platform={gamePlatformForEaSearchLogo(platform)}
-              />
-            </span>
-          ) : (
-            <span>{eaPlatformLabel(club.platform)}</span>
-          )}
-          {date && !Number.isNaN(date.getTime()) ? (
-            <span>
-              {t("player.gameData.clubs.associatedOn", {
-                date: getDateTimeFormat(locale, {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                }).format(date),
-              })}
-            </span>
-          ) : null}
-          {recent ? (
-            <strong {...applyStyles(styles.active)}>{t("player.gameData.clubs.new")}</strong>
-          ) : null}
-        </span>
-      </span>
-    </>
-  );
-}
-
-// Reveal a new row inside a long list without moving the page or changing focus.
-function revealClub(row: HTMLLIElement | null) {
-  const list = row?.parentElement;
-  if (!row || !list) return;
-  const bounds = list.getBoundingClientRect();
-  const item = row.getBoundingClientRect();
-  if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
-  else if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
-}
-
-function OtherClubs({
-  clubs,
-  onSelect,
-  onAdd,
-}: {
-  readonly clubs: readonly Club[];
-  readonly onSelect: (club: Club) => void;
-  readonly onAdd: () => void;
-}) {
-  const { t } = useI18n();
-  const recentId = useClubFeedback()?.recentId;
-  return (
-    <section>
-      <div {...applyStyles(styles.sectionHeader)}>
-        <Heading as="h2" className={typography.title}>
-          {t(clubs.length ? "player.gameData.clubs.other" : "player.gameData.clubs.title")}
-        </Heading>
-        {clubs.length ? (
-          <Button type="button" variant="link" className={styles.add} onClick={onAdd}>
-            <PlusIcon aria-hidden size={16} />
-            {t("shell.workspace.addClub")}
-          </Button>
-        ) : null}
-      </div>
-      {clubs.length ? (
-        <ul {...applyStyles(styles.panel, styles.list)}>
-          {clubs.map((club, index) => (
-            <li
-              ref={club.externalClubId === recentId ? revealClub : undefined}
-              key={club.externalClubId}
-              {...applyStyles(index > 0 && styles.divider)}
-            >
-              <button type="button" {...applyStyles(styles.row)} onClick={() => onSelect(club)}>
-                <ClubIdentity club={club} />
-                <span {...applyStyles(typography.caption, styles.choose)}>
-                  <span {...applyStyles(styles.compactLabel)}>
-                    {t("player.gameData.clubs.use")}
-                  </span>
-                  <ArrowRightIcon aria-hidden size={15} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <button type="button" {...applyStyles(styles.panel, styles.row)} onClick={onAdd}>
-          <span {...applyStyles(styles.circle)}>
-            <PlusIcon aria-hidden size={20} />
-          </span>
-          <span {...applyStyles(styles.copy)}>
-            <strong>{t("player.gameData.clubs.associate")}</strong>
-            <span {...applyStyles(typography.caption, styles.meta)}>
-              {t("player.gameData.clubs.search")}
-            </span>
-          </span>
-          <CaretRightIcon aria-hidden size={16} />
-        </button>
-      )}
     </section>
   );
 }

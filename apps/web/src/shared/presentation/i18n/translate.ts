@@ -24,11 +24,22 @@ function renderMessage(message: Message, params: TranslationParams): string {
   return interpolate(message, params);
 }
 
-export function createTranslator(locale: Locale): Translator {
+/**
+ * Copy that changes with how the competition gets its results: under `manual`, a key reads
+ * its `manual.<key>` entry when the catalog has one, and its own entry otherwise.
+ */
+export type CopyVariant = "manual";
+
+export function createTranslator(locale: Locale, variant: CopyVariant | null = null): Translator {
   // Resolve per call: translators created before `loadCatalog` settles (module scope,
   // error shells) pick up the catalog once it lands instead of pinning `undefined`.
   const translateMessage = (key: MessageKey, params: TranslationParams = {}): string => {
-    const message = getLoadedCatalog(locale)?.[key] ?? getLoadedCatalog("es")?.[key];
+    const catalog = getLoadedCatalog(locale) ?? getLoadedCatalog("es");
+    const varied = `${variant}.${key}`;
+    const message =
+      variant && catalog && hasMessageKey(catalog, varied)
+        ? catalog[varied]
+        : (catalog?.[key] ?? getLoadedCatalog("es")?.[key]);
     if (message === undefined) return key;
     return renderMessage(message, params);
   };

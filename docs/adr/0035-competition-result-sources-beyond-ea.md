@@ -128,14 +128,35 @@ Captura, confirmación y estadísticas manuales
   `dataSource` con `unavailableMetrics` (y `unavailableKinds` en rankings), y las estadísticas
   personales `unavailableMetrics`. Los totales de una métrica no medida siguen llegando como `0`
   porque los clientes instalados exigen un número: deben mostrarse como no disponibles.
-- Quien resuelve el Encounter (capitanes, staff y organizadores) lee ambos rosters con su cuenta de
-  juego en `GET …/manual-candidates`, solo si la competición captura estadísticas: cada capitán puede
-  registrar a los dos Teams y revisar lo que cargó el rival.
+- Quien resuelve el Encounter (capitanes, staff y organizadores) lee ambos rosters en
+  `GET …/manual-candidates`, solo si la competición captura estadísticas: cada capitán puede
+  registrar a los dos Teams y revisar lo que cargó el rival. Si un jugador del roster no tiene
+  cuenta de juego vinculada, el nombre se resuelve desde su perfil de cuenta Futrob
+  (`actor_contact_profiles.display_name`, sin exponer correo).
 - Límite conocido: el portal público nombra a los jugadores por la cuenta de juego del roster, así que
   un goleador sin cuenta no aparece en el ranking público, aunque sí en el privado.
 - Evidencia: `apps/api/src/di/manual-results.composition.test.ts` recorre el flujo por HTTP con el SDK,
   en memoria y sobre Postgres: pendiente sin proyección, confirmación y replay, dos partidos,
-  disputa, anulación reversible e irreversible, permisos y rollback.
+  disputa, anulación reversible e irreversible, permisos, nombres sin cuenta EA y rollback.
+
+Experiencia web y proxy BFF ([#483](https://github.com/thedavos/futrob/issues/483), tercera entrega — Web):
+
+- El BFF web publica `GET` y `POST /api/v1/organizations/$organizationId/encounters/$encounterId/manual-candidates`
+  (`apps/web/src/routes/api/v1/organizations/$organizationId/encounters/$encounterId/manual-candidates.ts`)
+  con autenticación de sesión web y Bearer móvil, validación Zod, `Cache-Control: no-store` y
+  reenvío limpio de códigos de error (`apps/web/src/modules/results/server/manual-candidates.test.ts`).
+- La creación y edición en borrador de competiciones incluye el selector de fuente de resultados
+  (`Automático (EA Clubs)` / `Manual`) y el interruptor de estadísticas individuales manuales,
+  ocultando avisos de club EA y cuota de sincronización en competiciones `manual`.
+- Match Center en competiciones `manual` oculta búsqueda/sincronización/cuota EA y expone la captura
+  manual para 1 o 2 partidos (con goleadores, asistencias y tarjetas por jugador del roster cuando
+  está activo), propuesta, confirmación, alternativa/disputa y resolución administrativa.
+- Rankings, estadísticas de equipo, rendimiento de equipo y estadísticas del jugador leen
+  `dataSource` / `unavailableMetrics` / `unavailableKinds` para mostrar «no medido» en lugar de
+  ceros falsos, y el espacio del jugador suprime avisos de vinculación EA cuando solo compite en
+  ligas manuales (manteniendo accesibles las estadísticas oficiales de competiciones manuales
+  incluso al finalizar).
+- Pendiente tras esta entrega: paridad móvil (`apps/mobile`, entrega 3B).
 
 La decisión original solo cambió documentación: la visión en el [PRD](/product/prd.md), el
 [README](/README.md), el [roadmap](/product/mvp-requirements.md) y
