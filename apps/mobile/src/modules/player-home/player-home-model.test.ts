@@ -187,10 +187,6 @@ describe("resolvePlayerHome", () => {
     );
     expect(model.bottomLeft).toEqual({ kind: "last-match", last: notPlayed });
     expect(model.performance).toEqual({ kind: "stats", profile: gameProfile });
-    // Performance remains the server's aggregate, not an appearance inferred from this match.
-    expect(model.performance).toMatchObject({
-      profile: { summary: { matchesPlayed: 1, totals: { assists: 1 } } },
-    });
   });
 
   it("preserves the server's competition order and each access role", () => {

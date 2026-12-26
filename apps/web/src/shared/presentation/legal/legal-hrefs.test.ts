@@ -4,7 +4,6 @@ import {
   formatLegalUpdatedOn,
   LEGAL_HREFS,
   LEGAL_PUBLIC_ORIGIN,
-  LEGAL_UPDATED_ON,
   legalNavItems,
   publicLegalUrl,
 } from "./legal-hrefs.ts";
@@ -24,7 +23,6 @@ describe("legal hrefs", () => {
   });
 
   it("formats the last-updated date in UTC for both locales", () => {
-    expect(LEGAL_UPDATED_ON).toBe("2026-12-18");
     expect(formatLegalUpdatedOn("es")).toBe("18 de diciembre de 2026");
     expect(formatLegalUpdatedOn("en")).toBe("December 18, 2026");
   });

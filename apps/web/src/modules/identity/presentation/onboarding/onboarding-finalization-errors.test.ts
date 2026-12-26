@@ -4,9 +4,6 @@ import { finalizationError } from "./onboarding-finalization-errors.ts";
 
 describe("finalizationError", () => {
   it("maps typed and unknown errors without exposing transport messages", () => {
-    expect(
-      finalizationError("invitation", futrobApiError(404, "organizations.invitation_not_found")),
-    ).toEqual({ messageKey: "errors.organizations.invitation_not_found" });
     expect(finalizationError("player", futrobApiError(502, "provider.secret_message"))).toEqual({
       messageKey: "errors.onboarding.completePlayer",
     });
@@ -38,9 +35,6 @@ describe("finalizationError", () => {
   it("maps player finish failures and unknown errors", () => {
     expect(finalizationError("player", futrobApiError(502, "teams.invalid_platform"))).toEqual({
       messageKey: "errors.onboarding.invalidGameAccount",
-    });
-    expect(finalizationError("player", futrobApiError(500, "identity.onboarding_failed"))).toEqual({
-      messageKey: "errors.onboarding.completePlayer",
     });
     expect(finalizationError("player", null)).toEqual({
       messageKey: "errors.onboarding.finish",

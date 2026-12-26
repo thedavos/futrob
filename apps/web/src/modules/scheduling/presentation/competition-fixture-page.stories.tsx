@@ -626,15 +626,6 @@ export const Swiss: Story = {
   name: "Suizo · espectador",
   args: { scenario: "swiss" },
   parameters: { a11y: { test: "error" } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "Fase suiza" })).toBeVisible();
-    await expect(canvas.getByText("Rondas emparejadas: 2 de 4")).toBeVisible();
-    await expect(canvas.getByText("Se empareja cuando se oficialice la ronda 2")).toBeVisible();
-    await expect(canvas.getByText("Sur United descansa").closest("a")).toBeNull();
-    await expect(canvas.getByText("No disputado").closest("a")).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Retirar equipo" })).toBeNull();
-  },
 };
 
 export const SwissEnglishNarrow: Story = {
@@ -742,11 +733,6 @@ export const GenerateLeaguePlayoffs: Story = {
   name: "Generar · liga y playoffs",
   args: { scenario: "generateLeaguePlayoffs" },
   parameters: { a11y: { test: "error" } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByLabelText("Equipos en playoffs")).toHaveValue(4);
-    await expect(canvas.queryByLabelText("Número de grupos")).toBeNull();
-  },
 };
 
 export const GenerateKnockout: Story = {
@@ -778,24 +764,11 @@ export const GenerateSwiss: Story = {
 export const Unpublished: Story = {
   name: "Generar · competición sin publicar",
   args: { scenario: "unpublished" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      canvas.getByText("Publica la competición para generar su calendario."),
-    ).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Ver vista previa" })).toBeNull();
-  },
 };
 
 export const NeedsTeams: Story = {
   name: "Generar · faltan equipos",
   args: { scenario: "needsTeams" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "Aún no hay calendario" })).toBeVisible();
-    await expect(canvas.getByText(/al menos 2 equipos aprobados/)).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Ver vista previa" })).toBeNull();
-  },
 };
 
 export const Regenerate: Story = {

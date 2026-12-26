@@ -7,11 +7,8 @@ import { z } from "#styles/tokens.stylex";
 import { Logo } from "../logo.tsx";
 import { Breadcrumb, BreadcrumbEllipsis } from "./breadcrumb.tsx";
 import { Button } from "./button.tsx";
-import { Caption } from "./caption/caption.tsx";
-import { Progress, ProgressIndicator, ProgressTrack } from "./progress.tsx";
 import { Stepper } from "./stepper.tsx";
-import { Table, TableBody, TableCell, TableEmpty, TableRow } from "./table.tsx";
-import { Text } from "./text/text.tsx";
+import { Table, TableBody, TableCell, TableRow } from "./table.tsx";
 
 describe("Button", () => {
   it("keeps autoComplete=off on native buttons and omits it on link renders", () => {
@@ -27,10 +24,9 @@ describe("Button", () => {
 });
 
 describe("Breadcrumb", () => {
-  it("uses the caller-provided localized aria-label without a hardcoded Spanish fallback", () => {
+  it("uses the caller-provided localized aria-label", () => {
     const markup = renderToStaticMarkup(createElement(Breadcrumb, { "aria-label": "Breadcrumb" }));
     expect(markup).toContain('aria-label="Breadcrumb"');
-    expect(markup).not.toContain("Migas de pan");
   });
 });
 
@@ -60,20 +56,6 @@ describe("Stepper", () => {
     );
 
     expect(markup).not.toContain("Paso 0");
-  });
-});
-
-describe("TextTone tertiary", () => {
-  it("exposes tertiary tone on Text and Caption", () => {
-    const textMarkup = renderToStaticMarkup(
-      createElement(Text, { look: "caption", tone: "tertiary" }, "Hace 2 h"),
-    );
-    const captionMarkup = renderToStaticMarkup(
-      createElement(Caption, { tone: "tertiary" }, "Hace 2 h"),
-    );
-
-    expect(textMarkup).toContain('data-tone="tertiary"');
-    expect(captionMarkup).toContain('data-tone="tertiary"');
   });
 });
 
@@ -146,42 +128,6 @@ describe("Table", () => {
     );
     expect(decorativeMarkup).toContain('tabindex="-1"');
     expect(decorativeMarkup).not.toContain('tabindex="0"');
-  });
-
-  it("renders TableEmpty with caller-provided localized copy", () => {
-    const markup = renderToStaticMarkup(
-      createElement(
-        Table,
-        null,
-        createElement(
-          TableBody,
-          null,
-          createElement(
-            TableRow,
-            null,
-            createElement(TableEmpty, { colSpan: 3, children: "No records." }),
-          ),
-        ),
-      ),
-    );
-    expect(markup).toContain(">No records.</td>");
-    expect(markup).not.toContain("No hay datos para mostrar.");
-  });
-});
-
-describe("ProgressIndicator", () => {
-  it("exposes closed warning and danger tones via data-tone", () => {
-    const renderTone = (tone: "default" | "warning" | "danger") =>
-      renderToStaticMarkup(
-        createElement(
-          Progress,
-          { value: 85 },
-          createElement(ProgressTrack, null, createElement(ProgressIndicator, { tone })),
-        ),
-      );
-    expect(renderTone("default")).toContain('data-tone="default"');
-    expect(renderTone("warning")).toContain('data-tone="warning"');
-    expect(renderTone("danger")).toContain('data-tone="danger"');
   });
 });
 

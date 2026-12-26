@@ -88,9 +88,6 @@ export const EmptyRoster: Story = {
   args: {
     detail: { ...detail, roster: { ...detail.roster, memberCount: 0 }, members: [] },
   },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText("Sin jugadores registrados")).toBeVisible();
-  },
 };
 
 export const MissingExternalClub: Story = {

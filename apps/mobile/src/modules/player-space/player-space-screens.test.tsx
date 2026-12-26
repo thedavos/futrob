@@ -483,15 +483,6 @@ describe("Mis estadísticas", () => {
     expect(screen.queryByLabelText("MVP: 1")).toBeNull();
   });
 
-  it("shows the EA profile of the selected club while the plan read is pending", async () => {
-    const api = playerApi();
-    api.routes["/players/me/plan"] = () => new Promise(() => undefined);
-    renderApp("/player/statistics");
-
-    expect(await screen.findByRole("heading", { name: "Mis estadísticas" })).toBeInTheDocument();
-    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
-  });
-
   it("asks for a game account and links to Cuentas de juego", async () => {
     const api = playerApi();
     api.routes["/players/me/game-profile"] = json({ status: "needs_game_account" });

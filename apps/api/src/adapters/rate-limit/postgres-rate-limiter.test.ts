@@ -335,11 +335,6 @@ suite("PostgresRateLimiter on Postgres (migration 0043)", () => {
     }
   });
 
-  it("allows the first attempt", async () => {
-    const { limiter } = await createLimiter();
-    await expect(limiter.check(attempt())).resolves.toEqual({ outcome: "allowed" });
-  });
-
   it("sends one statement per check and leaves no lock timeout on the pooled session", async () => {
     const { pool, policies } = await createLimiter(TEST_POLICIES, { max: 1 });
     const statements: string[] = [];

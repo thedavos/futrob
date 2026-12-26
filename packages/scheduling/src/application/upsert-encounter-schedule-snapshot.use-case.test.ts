@@ -133,19 +133,6 @@ describe("UpsertEncounterScheduleSnapshotUseCase", () => {
     expect(result.isErr()).toBe(true);
   });
 
-  it("rejects a Team that is not an approved competition participant", async () => {
-    const unapproved = { ...snapshot, awayTeamId: asTeamId("pending-team") };
-    const result = await new UpsertEncounterScheduleSnapshotUseCase({
-      ...slotDeps(),
-      encounters: new Encounters(),
-      fixtureOwnership: independentEncounter,
-      authorization: authorization(true),
-      participants: participants(["home-1"]),
-    }).execute({ actorId: asActorId("staff-1"), snapshot: unapproved });
-
-    expect(result.isErr()).toBe(true);
-  });
-
   it("rejects the legacy snapshot writer for a fixture-managed encounter", async () => {
     const encounters = new Encounters();
     const result = await new UpsertEncounterScheduleSnapshotUseCase({

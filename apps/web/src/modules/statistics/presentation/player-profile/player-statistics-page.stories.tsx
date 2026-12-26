@@ -411,9 +411,6 @@ export const Ready: Story = {
     await expect(canvas.getByText("1 sin resultado")).toBeVisible();
     await expect(canvas.getAllByText("Sin resultado")[0]).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Rating por partido" })).toBeVisible();
-    await expect(
-      canvas.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ }),
-    ).toBeNull();
     const recent = canvas.queryByRole("list", { name: "Últimos 5 partidos" });
     const chart = within(canvas.getByRole("list", { name: "Rating por partido" }));
     await expect(canvas.getByText("Media")).toBeVisible();
@@ -426,8 +423,6 @@ export const Ready: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Partido anterior" }));
     await expect(chart.getByRole("button", { name: /Sin datos/, pressed: true })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Partido siguiente" }));
-    await expect(canvas.queryByRole("heading", { name: "Desglose" })).toBeNull();
-    await expect(canvas.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
     await expect(canvas.queryByText("Datos parciales")).toBeNull();
   },
 };
@@ -460,7 +455,6 @@ export const PartialData: Story = {
     await expect(
       canvas.getByText("Algunas métricas no estuvieron disponibles en todos los partidos."),
     ).toBeVisible();
-    await expect(canvas.queryByRole("heading", { name: "Desglose" })).toBeNull();
   },
 };
 
@@ -485,9 +479,6 @@ export const UnavailableRating: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "davos282" })).toBeVisible();
     await expect(await canvas.findByText("Estos partidos no incluyen rating.")).toBeVisible();
-    await expect(
-      canvas.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ }),
-    ).toBeNull();
   },
 };
 

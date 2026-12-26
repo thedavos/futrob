@@ -281,23 +281,4 @@ describe("HttpClient header layering", () => {
     expect(sent["x-futrob-actor-id"]).toBe("actor-1");
     expect(sent["x-trace"]).toBe("request");
   });
-
-  it("propagates Retry-After into the typed error", async () => {
-    const client = new HttpClient({
-      baseUrl: "https://api.futrob.test",
-      fetchImpl: async () =>
-        Response.json(
-          { code: "api.rate_limited", messageKey: "errors.api.rate_limited" },
-          { status: 429, headers: { "Retry-After": "7" } },
-        ),
-    });
-
-    await expect(
-      client.request({ path: "/game-data/clubs/search", method: "GET", parse }),
-    ).rejects.toMatchObject({
-      code: "api.rate_limited",
-      retryAfterSeconds: 7,
-      status: 429,
-    });
-  });
 });

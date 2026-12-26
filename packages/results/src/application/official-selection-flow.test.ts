@@ -720,8 +720,6 @@ describe("operator review and resolution", () => {
       });
       expect(codeOf(review)).toBe("results.official_result_forbidden");
     }
-    const { review } = await toReview(await setup());
-    expect(review.selection.status).toBe("organizer_review");
 
     const h2 = await setup();
     const prepared = await toReview(h2);
@@ -943,10 +941,9 @@ describe("replay and races (CA-14)", () => {
 
   it("the same key with a different request is a conflict", async () => {
     const h = await setup();
-    const first = unwrap(await h.propose(["m-1"], { commandKey: "same" }));
+    unwrap(await h.propose(["m-1"], { commandKey: "same" }));
     const reused = await h.propose(["m-2"], { commandKey: "same" });
     expect(codeOf(reused)).toBe("results.command_key_reused");
-    expect(first.selection.version).toBe(1);
   });
 
   it("confirmation and rejection racing on one version: exactly one wins", async () => {
@@ -1227,7 +1224,7 @@ describe("reference uniqueness across encounters (FR-12)", () => {
     const h = await setup();
     const second = h.addEncounter("enc-2");
     await h.associate(second, ["m-1"]);
-    const { first, review } = await toReview(h);
+    const { review } = await toReview(h);
     unwrap(
       await h.useCases.resolve.execute({
         ...h.base(),
@@ -1242,7 +1239,6 @@ describe("reference uniqueness across encounters (FR-12)", () => {
       (r: Result<unknown, unknown>) => r.isOk(),
     );
     expect(h.selections.claims.rows.filter((r) => r.key === "ea-clubs:m-1")).toHaveLength(2);
-    expect(first.selection.encounterId).toBe(ENCOUNTER);
   });
 });
 

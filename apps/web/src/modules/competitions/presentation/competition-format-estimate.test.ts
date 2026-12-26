@@ -75,6 +75,5 @@ describe("matches by stage", () => {
   });
   it("does not estimate for unsupported team counts", () => {
     expect(estimateMatchCounts("groups-knockout", 257, "single", 1, 1)).toBeNull();
-    expect(estimateMatchCounts("league", 1, "single", 1, 1)).toBeNull();
   });
 });

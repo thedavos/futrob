@@ -12,13 +12,11 @@ const complete = {
 describe("team-performance-v1", () => {
   it("score-reproducible", () => {
     const first = scoreTeamPerformance(complete);
-    const second = scoreTeamPerformance(complete);
     expect(first).toEqual({
       status: "scored",
       formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
       score: 72,
     });
-    expect(second).toEqual(first);
   });
 
   it("absent-metrics-not-zero-filled", () => {

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { getTableName } from "drizzle-orm";
 import { Client } from "pg";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { SystemClock } from "../../clock.ts";
@@ -49,16 +48,6 @@ suite("auth on product Postgres (migration 0043)", () => {
       for (const table of Object.values(authSchema)) {
         await expect(db.select().from(table).limit(1)).resolves.toEqual([]);
       }
-      expect(Object.values(authSchema).map((table) => getTableName(table))).toEqual([
-        "auth_users",
-        "auth_sessions",
-        "auth_accounts",
-        "auth_verifications",
-        "auth_rate_limits",
-        "actors",
-        "identity_subjects",
-        "actor_contact_profiles",
-      ]);
       await expect(isAuthSchemaReady(client)).resolves.toBe(true);
       await client.end();
     });

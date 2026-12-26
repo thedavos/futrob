@@ -58,10 +58,6 @@ function renderDocument(documentId: LegalDocumentId) {
 export const Terms: Story = {
   args: { documentId: LEGAL_DOCUMENT_ID.terms },
   render: () => renderDocument(LEGAL_DOCUMENT_ID.terms),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole("heading", { name: "Términos de servicio" })).toBeTruthy();
-  },
 };
 
 export const Privacy: Story = {

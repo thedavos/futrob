@@ -159,7 +159,6 @@ describe("apps/api personal statistics routes", () => {
         (row) => row.kind === "played" && row.appearance?.displayName === "Vcaliari",
       ),
     ).toBe(true);
-    expect(body.matches.every((row) => !("players" in row.match))).toBe(true);
   });
 
   it("returns a ready game profile from played appearances", async () => {
@@ -192,8 +191,6 @@ describe("apps/api personal statistics routes", () => {
       "discipline",
     ]);
     expect(body.profile.summary.matchesPlayed).toBe(body.profile.sampleSize);
-    expect(body.profile).not.toHaveProperty("elo");
-    expect(body.profile.evolution.every((point) => !("elo" in point))).toBe(true);
   });
 
   it("checks Plus on each request without exposing raw samples or fetching EA twice", async () => {

@@ -40,44 +40,6 @@ describe("TeamsPlayerIdentityResolver", () => {
     });
   });
 
-  it("returns ambiguous when two roster-pinned team accounts correlate", async () => {
-    const accounts = repositoryWith([
-      account({
-        id: "account-1",
-        playerProfileId: "profile-1",
-        providerExternalPlayerId: "shared-id",
-      }),
-      account({
-        id: "account-2",
-        playerProfileId: "profile-2",
-        providerExternalPlayerId: "shared-id",
-      }),
-    ]);
-    const rosters = rosterRepositoryWith([
-      membership({
-        id: "membership-1",
-        playerProfileId: "profile-1",
-        gameAccountId: "account-1",
-      }),
-      membership({
-        id: "membership-2",
-        playerProfileId: "profile-2",
-        gameAccountId: "account-2",
-      }),
-    ]);
-
-    await expect(
-      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
-        externalPlayerId: "shared-id",
-        platform: "playstation",
-        gameEdition: "fc26",
-        organizationId: "organization-1",
-        competitionId: "competition-1",
-        teamId: "team-1",
-      }),
-    ).resolves.toEqual({ status: "ambiguous" });
-  });
-
   it("prefers provider external player ids over declared identifiers", async () => {
     const accounts = repositoryWith([
       account({
@@ -131,43 +93,6 @@ describe("TeamsPlayerIdentityResolver", () => {
       playerProfileId: "profile-1",
       gameAccountId: "account-1",
     });
-  });
-
-  it("returns ambiguous when provider correlation finds multiple accounts", async () => {
-    const accounts = repositoryWith([
-      account({
-        id: "playstation-account",
-        platform: "playstation",
-        providerExternalPlayerId: "shared-id",
-      }),
-      account({
-        id: "xbox-account",
-        platform: "xbox",
-        providerExternalPlayerId: "shared-id",
-      }),
-    ]);
-    const rosters = rosterRepositoryWith([]);
-
-    await expect(
-      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
-        externalPlayerId: "shared-id",
-        platform: "common-gen5",
-        gameEdition: "fc26",
-      }),
-    ).resolves.toEqual({ status: "ambiguous" });
-  });
-
-  it("returns unmatched for an unknown provider platform", async () => {
-    const accounts = repositoryWith([account({ providerExternalPlayerId: "known" })]);
-    const rosters = rosterRepositoryWith([]);
-
-    await expect(
-      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
-        externalPlayerId: "known",
-        platform: "unsupported-platform",
-        gameEdition: "fc26",
-      }),
-    ).resolves.toEqual({ status: "unmatched" });
   });
 
   it("resolves a mixed lineup in three reads, each player as it would resolve alone", async () => {

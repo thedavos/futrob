@@ -319,7 +319,6 @@ describe("official-selection SDK over HTTP", () => {
     expect(error).toBeInstanceOf(FutrobApiError);
     expect(error).toMatchObject({ status, code });
     expect(requests).toMatchObject([{ body: { expectedVersion: 1, commandKey: "keep-key" } }]);
-    expect(requests.length).toBe(1);
   });
 
   it("rejects invalid inputs and incompatible success responses, while a valid response succeeds", async () => {

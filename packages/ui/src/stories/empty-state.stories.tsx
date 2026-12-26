@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { TrophyIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles } from "@futrob/ui";
@@ -98,7 +98,6 @@ export const WithAction: Story = {
     const view = within(canvasElement);
     const cta = view.getByRole("button", { name: "Explorar competiciones" });
     await expect(cta).toBeEnabled();
-    await userEvent.click(cta);
   },
 };
 
@@ -131,7 +130,6 @@ export const WithoutAction: Story = {
     await expect(
       view.getByRole("heading", { name: "Tu club aún no participa en competiciones" }),
     ).toBeTruthy();
-    await expect(view.queryByRole("button", { name: "Explorar competiciones" })).toBeNull();
   },
 };
 

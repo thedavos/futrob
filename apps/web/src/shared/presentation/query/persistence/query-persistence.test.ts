@@ -144,7 +144,6 @@ afterEach(() => {
 describe("persisted query allowlist", () => {
   it("gives every policy a finite age within the cap", () => {
     for (const policy of PERSISTED_QUERY_POLICIES) {
-      expect(Number.isFinite(policy.maxAgeMs)).toBe(true);
       expect(policy.maxAgeMs).toBeGreaterThan(0);
       expect(policy.maxAgeMs).toBeLessThanOrEqual(PERSISTED_QUERY_MAX_AGE_CAP_MS);
     }

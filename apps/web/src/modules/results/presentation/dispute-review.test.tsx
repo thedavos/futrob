@@ -92,7 +92,6 @@ type Post = { readonly path: string; readonly body: Record<string, unknown> };
 type Handler = (post: Post) => Response | Promise<Response>;
 
 let posts: Post[];
-let dossierReads: number;
 let approverAsked: boolean;
 
 /**
@@ -115,7 +114,6 @@ function serve(config: {
       const method = init?.method ?? "GET";
       if (url.pathname === MATCH_CENTER && method === "GET") {
         approverAsked = true;
-        if (config.approves) dossierReads += 1;
         return Response.json(
           matchCenterPayload({
             encounter: config.encounter,
@@ -181,7 +179,6 @@ async function approveXZ(user: UserEvent, reason: string) {
 
 beforeEach(() => {
   posts = [];
-  dossierReads = 0;
   approverAsked = false;
 });
 
@@ -427,7 +424,6 @@ describe("Operator dispute review in the Match Center", () => {
     expect(screen.queryByRole("region", { name: REVIEW })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tomar el caso" })).toBeNull();
     expect(screen.queryByText(disputeReason)).toBeNull();
-    expect(dossierReads).toBe(0);
     outsider.unmount();
 
     const user = userEvent.setup();

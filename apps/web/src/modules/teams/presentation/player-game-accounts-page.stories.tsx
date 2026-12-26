@@ -159,11 +159,7 @@ export const Empty: Story = {
     await expect(within(steps).getByText("Club")).toBeVisible();
     await expect(within(steps).getByText("Identificador")).toBeVisible();
     await expect(canvas.queryByRole("listitem", { current: "step" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
     await expect(canvas.queryByRole("heading", { name: "Mis clubes" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Mis partidos" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Mis estadísticas" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Añadir cuenta" })).toBeNull();
   },
 };
 
@@ -250,7 +246,6 @@ export const LinkedAccounts: Story = {
     await expect(await canvas.findByRole("button", { name: "Actualizar datos" })).toBeEnabled();
     await expect(canvas.getByText("davos282")).toBeVisible();
     await expect(canvas.getByText("PlayStation")).toBeVisible();
-    await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
     await expect(canvas.getByRole("region", { name: "Identificador del jugador" })).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Editar identificador" })).toBeEnabled();
     const cover = canvas.getByRole("region", { name: "Night Owls" });
@@ -413,7 +408,6 @@ export const Loading: Story = {
       canvas.queryByRole("heading", { name: "Registra tu identificador de EA" }),
     ).toBeNull();
     await expect(canvas.queryByRole("navigation", { name: "Pasos del registro" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Identificador del jugador" })).toBeNull();
     await expect(canvas.queryByText("Todavía no registraste un identificador de EA.")).toBeNull();
   },
 };

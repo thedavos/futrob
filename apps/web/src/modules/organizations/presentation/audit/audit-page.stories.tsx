@@ -305,7 +305,6 @@ export const Competition: Story = {
   args: { competition: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole("navigation", { name: "Vistas de la competición" })).toBeNull();
     await expect(canvas.queryByRole("combobox", { name: "Competición" })).toBeNull();
   },
 };

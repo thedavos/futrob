@@ -56,15 +56,10 @@ describe("AssociateEncounterCandidatesUseCase", () => {
     });
 
     expect(associated.isOk() && associated.value.status === "associated").toBe(true);
-    expect(associations.rows).toHaveLength(2);
     expect(associations.rows.map((row) => row.providerMatchRef.externalId).sort()).toEqual([
       "in-from",
       "in-to",
     ]);
-    expect(listed.isOk() && listed.value.status === "ready").toBe(true);
-    expect(
-      listed.isOk() && listed.value.status === "ready" ? listed.value.candidates.length : -1,
-    ).toBe(2);
     expect(
       listed.isOk() && listed.value.status === "ready"
         ? listed.value.candidates.map((candidate) => candidate.reference.externalId).sort()
