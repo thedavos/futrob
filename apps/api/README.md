@@ -289,7 +289,8 @@ actors. Each process keeps its own newest 256 requests per route, so ask every r
 empties it. See [ADR-0037](/docs/adr/0037-api-observability-single-flight-and-client-freshness.md).
 
 - Statements over 100 ms log `db.query.slow` with the operation name, duration, route and request id.
-- `http.request.completed` logs `route`, `queries`, `dbMs` and `poolWaitMs`.
+- `http.request.completed` logs `route`, `queries`, `dbMs` and `poolWaitMs`. Seven frequent cron
+  calls (`QUIET_CRON_PATHS` in `request-correlation.ts`) log it only when they fail or take 1 s or more.
 - Interactive statements stop at `DB_STATEMENT_TIMEOUT_MS`. Full rebuilds (standings tables after a
   sanction, the fixture tie backfill) use `createRebuildTransactionPort`: `SET LOCAL
   statement_timeout` of 60 s, only inside their transaction.
