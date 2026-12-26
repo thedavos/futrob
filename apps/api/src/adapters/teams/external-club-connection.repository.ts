@@ -247,61 +247,75 @@ export class RepositoryExternalClubTeamReader implements ExternalClubTeamReaderP
     private readonly connections: Pick<ExternalClubConnectionRepository, "findByTeam">,
   ) {}
 
-  async listTeamIds(
-    input: Parameters<ExternalClubTeamReaderPort["listTeamIds"]>[0],
-  ): Promise<readonly TeamId[]> {
+  async listTeamIdsByClub(
+    input: Parameters<ExternalClubTeamReaderPort["listTeamIdsByClub"]>[0],
+  ): Promise<ReadonlyMap<string, readonly TeamId[]>> {
     if (!this.teams.listByOrganization) {
       throw new Panic("Provider sync discovery requires organization-scoped Teams reads");
     }
     const teams = await this.teams.listByOrganization(input.organizationId);
-    const connected = await Promise.all(
-      teams.map(async (team) => ({
-        team,
-        connection: await this.connections.findByTeam(team.id),
-      })),
+    const connected = await Promise.all(teams.map(({ id }) => this.connections.findByTeam(id)));
+    return groupByClub(
+      connected
+        .filter((connection) => connection !== null)
+        .filter((connection) => connectionMatches(connection, input))
+        .sort((left, right) => left.teamId.localeCompare(right.teamId)),
     );
-    return connected
-      .filter(({ connection }) => connectionMatches(connection, input))
-      .map(({ team }) => team.id)
-      .sort((left, right) => left.localeCompare(right));
   }
 }
 
 export class PostgresExternalClubTeamReader implements ExternalClubTeamReaderPort {
   constructor(private readonly pool: Pool) {}
 
-  async listTeamIds(
-    input: Parameters<ExternalClubTeamReaderPort["listTeamIds"]>[0],
-  ): Promise<readonly TeamId[]> {
+  async listTeamIdsByClub(
+    input: Parameters<ExternalClubTeamReaderPort["listTeamIdsByClub"]>[0],
+  ): Promise<ReadonlyMap<string, readonly TeamId[]>> {
     const result = await getPgExecutor(this.pool).query(
-      `SELECT connection.team_id
+      `SELECT connection.external_club_id, connection.team_id
        FROM team_external_club_connections AS connection
        INNER JOIN teams AS team ON team.id = connection.team_id
        WHERE team.organization_id = $1
          AND connection.provider_key = $2
-         AND connection.external_club_id = $3
+         AND connection.external_club_id = ANY($3::text[])
          AND connection.game_edition = $4
          AND connection.platform = $5
        ORDER BY connection.team_id ASC`,
       [
         input.organizationId,
         input.providerKey,
-        input.externalClubId,
+        input.externalClubIds,
         input.gameEdition,
         input.platform,
       ],
     );
-    return result.rows.map((row) => asTeamId(row.team_id));
+    return groupByClub(
+      result.rows.map((row) => ({
+        externalClubId: String(row.external_club_id),
+        teamId: asTeamId(row.team_id),
+      })),
+    );
   }
 }
 
+function groupByClub(
+  connections: readonly Pick<ExternalClubConnection, "externalClubId" | "teamId">[],
+): ReadonlyMap<string, readonly TeamId[]> {
+  const byClub = new Map<string, TeamId[]>();
+  for (const { externalClubId, teamId } of connections) {
+    const teamIds = byClub.get(externalClubId);
+    if (teamIds) teamIds.push(teamId);
+    else byClub.set(externalClubId, [teamId]);
+  }
+  return byClub;
+}
+
 function connectionMatches(
-  connection: ExternalClubConnection | null,
-  input: Parameters<ExternalClubTeamReaderPort["listTeamIds"]>[0],
+  connection: ExternalClubConnection,
+  input: Parameters<ExternalClubTeamReaderPort["listTeamIdsByClub"]>[0],
 ): boolean {
   return (
-    connection?.providerKey === input.providerKey &&
-    connection.externalClubId === input.externalClubId &&
+    connection.providerKey === input.providerKey &&
+    input.externalClubIds.includes(connection.externalClubId) &&
     connection.gameEdition === input.gameEdition &&
     connection.platform === input.platform
   );

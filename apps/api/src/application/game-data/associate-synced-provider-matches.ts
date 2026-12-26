@@ -24,41 +24,31 @@ export class AssociateSyncedProviderMatches implements ProviderSyncCompletionPor
   ): Promise<Result<void, AssociateEncounterCandidatesError>> {
     const { job } = input;
     const organizationId = asOrganizationId(job.organizationId);
-    const teamIds = await this.deps.externalClubTeams.listTeamIds({
+    const matches = input.matches.filter((match) => belongsToSync(match, job));
+    const teamIdsByClub = await this.deps.externalClubTeams.listTeamIdsByClub({
       organizationId,
       providerKey: job.providerKey,
-      externalClubId: job.sync.externalClubId,
+      externalClubIds: [
+        ...new Set([
+          job.sync.externalClubId,
+          ...matches.map((match) => opposingClubIdOf(match, job)),
+        ]),
+      ],
       gameEdition: job.sync.gameEdition,
       platform: job.sync.platform,
     });
-    if (teamIds.length === 0) return ok(undefined);
+    const teamIds = teamIdsByClub.get(job.sync.externalClubId);
+    if (!teamIds) return ok(undefined);
     const focalTeamIds = new Set(teamIds);
-    const opposingTeams = new Map<string, ReadonlySet<TeamId>>();
 
     const encounters = new Map<
       string,
       Awaited<ReturnType<EncounterWindowReaderPort["listByOrganizationTeamsAndWindow"]>>[number]
     >();
-    for (const match of input.matches) {
-      if (!belongsToSync(match, job)) continue;
-      const opposingClubId =
-        match.home.externalClubId === job.sync.externalClubId
-          ? match.away.externalClubId
-          : match.home.externalClubId;
-      let opposingTeamIds = opposingTeams.get(opposingClubId);
-      if (!opposingTeamIds) {
-        opposingTeamIds = new Set(
-          await this.deps.externalClubTeams.listTeamIds({
-            organizationId,
-            providerKey: job.providerKey,
-            externalClubId: opposingClubId,
-            gameEdition: job.sync.gameEdition,
-            platform: job.sync.platform,
-          }),
-        );
-        opposingTeams.set(opposingClubId, opposingTeamIds);
-      }
-      if (opposingTeamIds.size === 0) continue;
+    for (const match of matches) {
+      const opposing = teamIdsByClub.get(opposingClubIdOf(match, job));
+      if (!opposing) continue;
+      const opposingTeamIds = new Set(opposing);
       const window = candidateWindowFor(match.occurredAt);
       const affected = await this.deps.encounterWindow.listByOrganizationTeamsAndWindow({
         organizationId,
@@ -107,4 +97,14 @@ function belongsToSync(
     (match.home.externalClubId === job.sync.externalClubId ||
       match.away.externalClubId === job.sync.externalClubId)
   );
+}
+
+/** The club the synced one played: `match` has to belong to the sync. */
+function opposingClubIdOf(
+  match: Parameters<ProviderSyncCompletionPort["complete"]>[0]["matches"][number],
+  job: Parameters<ProviderSyncCompletionPort["complete"]>[0]["job"],
+): string {
+  return match.home.externalClubId === job.sync.externalClubId
+    ? match.away.externalClubId
+    : match.home.externalClubId;
 }

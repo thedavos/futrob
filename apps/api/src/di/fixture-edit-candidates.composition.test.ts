@@ -9,11 +9,15 @@ import {
   type FixtureEncounter,
   type FixturePlan,
 } from "@futrob/scheduling";
+import { parseOrganizationSlug } from "@futrob/organizations";
 import {
+  asEncounterId,
   asOfficialMatchSlotId,
+  asOrganizationId,
   asTeamId,
   type ClockPort,
   type EncounterId,
+  type TeamId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
@@ -368,6 +372,96 @@ function suite(backend: () => Promise<Backend>) {
     expect(wednesday.isErr() && wednesday.error.code).toBe("results.candidate_not_associated");
     const proposed = await propose(["tuesday-20-10", "thursday-20-15"], "propose-thursday");
     expect(proposed.isOk()).toBe(true);
+  });
+
+  it("finds the Teams of every opposing club in one read, inside the Organization", async () => {
+    const shared = playedAt("shared-club", "2026-09-14T20:30:00.000Z");
+    const strangers = ["one", "two", "three"].map((name) =>
+      playedAt(`stranger-${name}`, "2026-09-14T21:00:00.000Z", {
+        externalClubId: `club-stranger-${name}`,
+        name,
+      }),
+    );
+    const { modules, eligibility } = await seedLeague(await backend(), [shared, ...strangers]);
+    const connect = (teamId: TeamId, externalClubId: string) =>
+      modules.teams.externalClubConnections.upsert({
+        teamId,
+        providerKey: "ea-clubs",
+        externalClubId,
+        externalClubName: externalClubId,
+        gameEdition: "FC 26",
+        platform: "common-gen5",
+      });
+    // Two Teams of the Organization play as the same club, each with its own Encounter.
+    await connect(NEWCOMER, "club-away");
+    const newcomerEncounter = asEncounterId("enc-newcomer");
+    await modules.scheduling.encounters.upsert({
+      encounterId: newcomerEncounter,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      homeTeamId: NEWCOMER,
+      awayTeamId: HOME,
+      scheduledStartAt: KICKOFF,
+      officialMatchCount: 1,
+      stageId: STAGE,
+    });
+    // Another Organization is connected to the synced club, to its rival and to a stranger.
+    const foreignOrg = asOrganizationId("org-foreign");
+    await modules.organizations.repositories.organizations.create({
+      id: foreignOrg,
+      name: "Foreign",
+      normalizedName: "foreign",
+      slug: parseOrganizationSlug("org-foreign")!,
+      timeZone: "America/Lima",
+      logo: { kind: "monogram" },
+      createdAt: NOW,
+      createdByActorId: OPERATOR,
+    });
+    for (const externalClubId of ["club-home", "club-away", "club-stranger-one"]) {
+      const teamId = asTeamId(`team-foreign-${externalClubId}`);
+      await modules.teams.repositories.teams.save({
+        id: teamId,
+        organizationId: foreignOrg,
+        name: teamId,
+        createdAt: NOW,
+        createdByActorId: OPERATOR,
+        creationKey: null,
+      });
+      await connect(teamId, externalClubId);
+    }
+    const clubReads = vi.spyOn(modules.teams.externalClubTeams, "listTeamIdsByClub");
+    const encounterReads = vi.spyOn(
+      modules.scheduling.encounterWindow,
+      "listByOrganizationTeamsAndWindow",
+    );
+    const completion = new AssociateSyncedProviderMatches({
+      externalClubTeams: modules.teams.externalClubTeams,
+      encounterWindow: modules.scheduling.encounterWindow,
+      associateEncounterCandidates: modules.results.associateEncounterCandidates,
+    });
+
+    const unconnected = await completion.complete({ job: runningJob(), matches: strangers });
+
+    expect(unconnected.isOk()).toBe(true);
+    expect(encounterReads).not.toHaveBeenCalled();
+    clubReads.mockClear();
+
+    const completed = await completion.complete({
+      job: runningJob(),
+      matches: [...strangers, shared],
+    });
+
+    expect(completed.isOk()).toBe(true);
+    expect(clubReads).toHaveBeenCalledTimes(1);
+    expect(await clubReads.mock.results[0]?.value).toEqual(
+      new Map([
+        ["club-home", [HOME]],
+        ["club-away", [AWAY, NEWCOMER]],
+      ]),
+    );
+    for (const encounterId of [ENCOUNTER, newcomerEncounter]) {
+      expect(await eligibility(encounterId)).toContainEqual(["shared-club", true]);
+    }
   });
 
   it("tells both Teams of each EA match once, slot 1 on Tuesday and a moved slot 2 on Thursday", async () => {
