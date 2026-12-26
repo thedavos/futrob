@@ -116,8 +116,11 @@ describe("ciCommands", () => {
     jobs: { build: { ...job, steps: [{ run: "npm ci && npm run smoke", ...step }] } },
   });
 
-  it("splits the commands of a step that always runs", () => {
+  it("splits the commands of a step that always runs and ignores commented lines", () => {
     expect([...ciCommands(workflow({}))]).toEqual(["npm ci", "npm run smoke"]);
+    expect([...ciCommands(workflow({ run: "# npm run build && npm run smoke\ntrue" }))]).toEqual([
+      "true",
+    ]);
   });
 
   it.each([

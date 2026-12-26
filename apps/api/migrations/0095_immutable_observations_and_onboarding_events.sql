@@ -10,9 +10,11 @@ $$ LANGUAGE plpgsql;
 
 CREATE FUNCTION reject_raw_observation_rewrite() RETURNS trigger AS $$
 BEGIN
+  -- Allow only the single archival transition (inline + payload_json -> payload_json = NULL)
+  -- with every identity/metadata column untouched; the table CHECK constraint still forbids
+  -- leaving storage_ref = 'inline' with payload_json = NULL.
   IF OLD.storage_ref = 'inline'
     AND OLD.payload_json IS NOT NULL
-    AND NEW.storage_ref <> 'inline'
     AND NEW.payload_json IS NULL
     AND NEW.id = OLD.id
     AND NEW.provider_key = OLD.provider_key

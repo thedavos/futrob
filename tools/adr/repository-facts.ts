@@ -29,7 +29,13 @@ export function ciCommands(workflow: z.input<typeof workflowSchema>): ReadonlySe
     .filter(alwaysBlocks)
     .flatMap((job) => job.steps.filter(alwaysBlocks));
   return new Set(
-    steps.flatMap((step) => (step.run ?? "").split(/&&|\n/).map((command) => command.trim())),
+    steps.flatMap((step) =>
+      (step.run ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0 && !line.startsWith("#"))
+        .flatMap((line) => line.split("&&").map((command) => command.trim())),
+    ),
   );
 }
 
