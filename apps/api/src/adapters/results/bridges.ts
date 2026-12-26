@@ -43,12 +43,16 @@ export class SchedulingEncounterReader implements EncounterReaderPort {
     const snapshot = await this.schedules.findById(encounterId);
     if (!snapshot) return null;
 
-    const [matches, home, away, sources] = await Promise.all([
+    const [matches, clubs, sources] = await Promise.all([
       this.officialMatches.listByEncounter(encounterId),
-      this.connections.findByTeam(snapshot.homeTeamId),
-      this.connections.findByTeam(snapshot.awayTeamId),
+      this.connections.findByTeams(snapshot.organizationId, [
+        snapshot.homeTeamId,
+        snapshot.awayTeamId,
+      ]),
       this.resultSources.findResultSources([snapshot]),
     ]);
+    const home = clubs.get(snapshot.homeTeamId);
+    const away = clubs.get(snapshot.awayTeamId);
 
     return {
       encounterId: snapshot.encounterId,
@@ -82,10 +86,12 @@ export class RepositoryProviderMatchReader implements ProviderMatchReaderPort {
   }
 
   async listCandidatesForEncounter(input: CandidateMatchQuery): Promise<CandidateMatchReadResult> {
-    const [home, away] = await Promise.all([
-      this.connections.findByTeam(input.homeTeamId),
-      this.connections.findByTeam(input.awayTeamId),
+    const clubs = await this.connections.findByTeams(input.organizationId, [
+      input.homeTeamId,
+      input.awayTeamId,
     ]);
+    const home = clubs.get(input.homeTeamId);
+    const away = clubs.get(input.awayTeamId);
     if (!home || !away) {
       const sides: Array<"home" | "away"> = [];
       if (!home) sides.push("home");
