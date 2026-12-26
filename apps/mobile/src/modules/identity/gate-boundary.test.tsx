@@ -7,7 +7,8 @@ import { useAssociateClub, usePlayerProfile } from "@/modules/player-space/playe
 import { SessionQueryClientProvider } from "@/modules/query/session-query-client-provider";
 import { mockAppState } from "../../../test/app-state";
 import { profile } from "@/modules/player-home/player-home.fixtures";
-import { installFakeApi } from "../../../test/fake-api";
+import { currentLocation, setTestScreenFocused } from "../../../test/expo-router";
+import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { cleanupApp } from "../../../test/render-app";
 import { GateBoundary } from "./gate-boundary";
 import { clearSession, saveSession } from "./session-store";
@@ -23,6 +24,7 @@ beforeEach(() =>
 );
 
 afterEach(async () => {
+  vi.useRealTimers();
   cleanupApp();
   await clearSession();
   vi.unstubAllGlobals();
@@ -133,5 +135,112 @@ it("a bootstrap that left before a club was associated does not hide it", async 
   await waitFor(() => expect(client.isFetching()).toBe(0));
 
   expect(seen.result.current.data).toEqual(complete);
+  client.clear();
+});
+
+/** Leaves a "ready" answer read at 12:00:00 in the cache; `show` mounts another gate on it. */
+async function readyGate() {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
+  const appStateChanged = mockAppState();
+  const routes: Record<string, FakeRoute> = {
+    "/organizations/post-auth-destination": () =>
+      Response.json({ destination: { kind: "personal" }, memberships: [] }),
+    "/identity/onboarding": () =>
+      Response.json({
+        completed: true,
+        completedAt: "2026-09-01T00:00:00.000Z",
+        version: 1,
+        path: "player",
+        currentStep: null,
+      }),
+  };
+  const api = installFakeApi(routes);
+  const client = createMobileQueryClient();
+  const show = (mode: "ready" | "deletion-scheduled") =>
+    render(
+      <SessionQueryClientProvider client={client}>
+        <SafeAreaProvider initialMetrics={metrics}>
+          <GateBoundary mode={mode}>
+            <Text>{mode}</Text>
+          </GateBoundary>
+        </SafeAreaProvider>
+      </SessionQueryClientProvider>,
+    );
+  const settled = () => waitFor(() => expect(client.isFetching()).toBe(0));
+  const first = show("ready");
+  expect(await screen.findByText("ready")).toBeTruthy();
+  await settled();
+  expect(api.requests).toHaveLength(1);
+  const returnToScreen = async () => {
+    act(() => setTestScreenFocused(false));
+    act(() => setTestScreenFocused(true));
+    await settled();
+  };
+  return { api, appStateChanged, client, first, returnToScreen, routes, settled, show };
+}
+
+it("returning to a screen reuses a ready answer for 30 s, then reads it again once", async () => {
+  const { api, client, returnToScreen } = await readyGate();
+
+  vi.setSystemTime(new Date("2026-10-01T12:00:29.000Z"));
+  await returnToScreen();
+  expect(api.requests).toHaveLength(1);
+
+  vi.setSystemTime(new Date("2026-10-01T12:00:31.000Z"));
+  await returnToScreen();
+  expect(api.requests).toHaveLength(2);
+  client.clear();
+});
+
+it("returning to a screen reads an invalidated ready answer again", async () => {
+  const { api, client, returnToScreen } = await readyGate();
+  await client.invalidateQueries({ refetchType: "none" });
+
+  await returnToScreen();
+
+  expect(api.requests).toHaveLength(2);
+  client.clear();
+});
+
+it("returning to the foreground reads a fresh ready answer again", async () => {
+  const { api, appStateChanged, client, settled } = await readyGate();
+
+  act(() => appStateChanged("background"));
+  act(() => appStateChanged("active"));
+  await settled();
+
+  expect(api.requests).toHaveLength(2);
+  client.clear();
+});
+
+it("a session revoked elsewhere goes to login on the first return after 30 s", async () => {
+  const { client, returnToScreen, routes } = await readyGate();
+  routes["/identity/onboarding"] = () => apiError(401);
+
+  vi.setSystemTime(new Date("2026-10-01T12:00:31.000Z"));
+  await returnToScreen();
+
+  await waitFor(() => expect(currentLocation()?.pathname).toBe("/(auth)/login"));
+  expect(screen.queryByText("ready")).toBeNull();
+  client.clear();
+});
+
+it("the scheduled deletion screen reads again although a fresh ready answer is cached", async () => {
+  const { api, client, first, routes, show } = await readyGate();
+  routes["/identity/account/deletion"] = () =>
+    Response.json({
+      deletion: {
+        status: "scheduled",
+        requestedAt: "2026-10-01T12:00:00.000Z",
+        scheduledFor: "2026-10-31T12:00:00.000Z",
+      },
+      blockers: [],
+    });
+  first.unmount();
+
+  show("deletion-scheduled");
+
+  expect(await screen.findByText("deletion-scheduled")).toBeTruthy();
+  expect(api.requests).toHaveLength(2);
   client.clear();
 });
