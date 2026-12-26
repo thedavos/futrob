@@ -2,6 +2,7 @@ import type { OfficialSelectionActionDto, OfficialSelectionViewDto } from "@futr
 import type { OperatorCommand, TeamCommand } from "@futrob/sdk";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { en } from "./match-center-copy-en";
+import { withManualWording } from "./manual-copy";
 import { listOf, type SearchedRange } from "./searched-ranges";
 
 type SelectionStatus = NonNullable<OfficialSelectionViewDto["selection"]>["status"];
@@ -267,6 +268,10 @@ export const es = {
         return "La selección no es válida. Revisa los partidos EA asignados.";
       case "results.duplicate_provider_match":
         return "Usaste el mismo partido EA en dos partidos oficiales.";
+      case "results.captured_slot_mismatch":
+        return "Ese marcador se cargó para otro partido oficial. Elige uno de este partido o cárgalo de nuevo.";
+      case "scheduling.advancement_not_reversible":
+        return "Este cambio movería a un equipo que ya juega la siguiente fase. No se guardó nada.";
       case "results.integrity_flags_not_acknowledged":
         return "Confirma que revisaste los avisos de integridad para aprobar.";
       default:
@@ -377,8 +382,10 @@ export const es = {
 
 export type MatchCenterCopy = typeof es;
 
-export function matchCenterCopy(language: MobileLanguage): MatchCenterCopy {
-  return language === "en" ? en : es;
+/** `manual` competitions never name EA: their results are typed in. */
+export function matchCenterCopy(language: MobileLanguage, manual = false): MatchCenterCopy {
+  const base = language === "en" ? en : es;
+  return manual ? withManualWording(base, language) : base;
 }
 
 /** Date and time in the competition's zone, as web's Encounter page shows them. */

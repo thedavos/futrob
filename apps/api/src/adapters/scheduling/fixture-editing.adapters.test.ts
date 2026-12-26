@@ -126,6 +126,7 @@ describe("OfficialResultFixtureEditGuard", () => {
       encounters: {
         findById: async () => null,
         upsert: async (snapshot) => snapshot,
+        upsertMany: async () => {},
         deleteByEncounterIds: async () => {},
         findNextUpcomingByTeamIds: async () => null,
       },

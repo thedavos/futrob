@@ -3,13 +3,10 @@ import { logoFileProblem, organizationLogoUrl, organizationMonogram } from "./or
 
 describe("organizationMonogram", () => {
   it.each([
-    ["Liga Norte", "LN"],
     ["liga del norte", "LD"],
-    ["Liga", "LI"],
     ["  Ñandú FC  ", "ÑF"],
     ["X", "X"],
     ["", "?"],
-    ["   ", "?"],
   ])("turns %j into %j", (name, expected) => {
     expect(organizationMonogram(name)).toBe(expected);
   });

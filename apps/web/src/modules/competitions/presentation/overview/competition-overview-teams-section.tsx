@@ -20,10 +20,13 @@ export function TeamsSection({
   organizationId,
   teams,
   compact,
+  manualResults,
 }: {
   readonly competitionId: string;
   readonly organizationId: string;
   readonly compact: boolean;
+  /** Results are typed in by hand, so a linked EA club means nothing here. */
+  readonly manualResults: boolean;
   readonly teams: OverviewSlice<readonly CompetitionTeamManagementSummaryDto[]>;
 }) {
   const { t } = useI18n();
@@ -88,13 +91,15 @@ export function TeamsSection({
                   <Text className={styles.truncate} tone="default" weight="semibold">
                     {team.name}
                   </Text>
-                  <Caption as="span" className={styles.truncate}>
-                    {externalClub
-                      ? externalClub.externalClubName === team.name
-                        ? t("competition.overview.teams.ea.linked")
-                        : externalClub.externalClubName
-                      : t("competition.overview.teams.ea.unlinked")}
-                  </Caption>
+                  {manualResults ? null : (
+                    <Caption as="span" className={styles.truncate}>
+                      {externalClub
+                        ? externalClub.externalClubName === team.name
+                          ? t("competition.overview.teams.ea.linked")
+                          : externalClub.externalClubName
+                        : t("competition.overview.teams.ea.unlinked")}
+                    </Caption>
+                  )}
                 </span>
                 <span {...applyStyles(styles.end)}>
                   <Score

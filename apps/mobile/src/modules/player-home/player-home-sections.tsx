@@ -8,6 +8,7 @@ import type {
   PlayerGameProfileDto,
   PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
+import { resultSourceCopy } from "@/modules/competition/result-source";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { theme } from "@/theme/theme";
 import { Button, EmptyState, Text } from "@/ui";
@@ -202,6 +203,7 @@ export function Invitations({
 
 export function EaCard({ slot, ...props }: SlotProps & { slot: PlayerHomeModel["eaCard"] }) {
   const { copy } = props;
+  if (slot.kind === "hidden") return null;
   if (slot.kind === "error") return <SectionError title={copy.eaTitle} {...props} />;
   return (
     <Card title={copy.eaTitle}>
@@ -227,6 +229,7 @@ export function Performance({
   switch (slot.kind) {
     case "error":
       return <SectionError title={copy.performanceTitle} {...props} />;
+    case "hidden":
     case "onboarding":
     case "invalid-club":
       return null;
@@ -295,6 +298,7 @@ export function LastMatch({ slot, ...props }: SlotProps & { slot: PlayerHomeMode
   switch (slot.kind) {
     case "error":
       return <SectionError title={copy.lastMatchTitle} {...props} />;
+    case "hidden":
     case "onboarding":
     case "invalid-club":
       return null;
@@ -357,14 +361,14 @@ export function Competitions({
   slot: PlayerHomeModel["bottomRight"];
   onOpen: (competition: AccessibleCompetitionDto["competition"]) => void;
 }) {
-  const { copy } = props;
+  const { copy, language } = props;
   if (slot.kind === "error") return <SectionError title={copy.competitionsTitle} {...props} />;
   if (slot.kind === "empty") return <EmptyState title={copy.competitionsEmpty} />;
   return (
     <Card title={copy.competitionsTitle}>
       <View style={{ gap: theme.spacing[3] }}>
         {slot.competitions.map(({ competition }) => {
-          const detail = `${copy.format[competition.format]} · ${copy.status[competition.status]}`;
+          const detail = `${copy.format[competition.format]} · ${copy.status[competition.status]} · ${resultSourceCopy(language, competition.resultSource).line}`;
           return (
             <Pressable
               key={competition.id}

@@ -120,6 +120,58 @@ afterEach(() => {
   cleanup();
 });
 
+describe("the result source of a draft", () => {
+  it("saves manual results with player stats", async () => {
+    updateCompetitionDraft.mockReturnValue(new Promise(() => undefined));
+    renderSetup("information");
+
+    const manual = await screen.findByRole("radio", { name: "Manual" });
+    expect(screen.queryByRole("checkbox", { name: /estadísticas básicas/ })).toBeNull();
+    fireEvent.click(manual);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /estadísticas básicas/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() =>
+      expect(updateCompetitionDraft.mock.lastCall?.[2]).toMatchObject({
+        resultSource: "manual",
+        manualPlayerStatsEnabled: true,
+      }),
+    );
+  });
+
+  it("goes back to EA without leaving player stats on", async () => {
+    getCompetitionDraft.mockResolvedValue({
+      ...leagueDraft,
+      competition: {
+        ...leagueDraft.competition,
+        resultSource: "manual",
+        manualPlayerStatsEnabled: true,
+      },
+    });
+    updateCompetitionDraft.mockReturnValue(new Promise(() => undefined));
+    renderSetup("information");
+
+    fireEvent.click(await screen.findByRole("radio", { name: "Automático (EA Clubs)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() =>
+      expect(updateCompetitionDraft.mock.lastCall?.[2]).toMatchObject({
+        resultSource: "ea-clubs",
+        manualPlayerStatsEnabled: false,
+      }),
+    );
+  });
+
+  it("leaves EA out of the participants of a manual competition", async () => {
+    getCompetitionDraft.mockResolvedValue({
+      ...leagueDraft,
+      competition: { ...leagueDraft.competition, resultSource: "manual" },
+    });
+    renderSetup("participants");
+
+    expect(await screen.findByText("Participación")).toBeTruthy();
+    expect(screen.queryByText("Asociación con EA")).toBeNull();
+  });
+});
+
 describe("loading the competition setup", () => {
   it("mirrors the wizard layout with a skeleton instead of a plain loading line", async () => {
     getCompetitionDraft.mockReturnValue(new Promise(() => undefined));

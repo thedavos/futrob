@@ -123,7 +123,11 @@ export function usePlayerHome(
     slots: {
       hero: combineSlotStatus([nextEncounterQuery, competitionsQuery, profileQuery]),
       invitations: slotStatus(invitationsQuery),
-      eaCard: slotStatus(profileQuery),
+      // Only the competitions tell whether an incomplete EA profile matters.
+      eaCard:
+        layout.kind !== "dashboard" && competitionsQuery.isPending
+          ? { kind: "loading" }
+          : slotStatus(profileQuery),
       performance: slotStatus(gameProfileQuery),
       lastMatch: slotStatus(recentQuery),
       competitions: slotStatus(competitionsQuery),

@@ -7,6 +7,7 @@ import type { PlayerHomeEaSlot } from "./player-home-model.ts";
 
 export function HomeEaCard({ slot }: { readonly slot: PlayerHomeEaSlot }) {
   const { t } = useI18n();
+  if (slot.kind === "not-needed") return null;
   const Mark = slot.kind === "linked" ? CheckCircleIcon : IdentificationCardIcon;
   return (
     <Link to="/player/game-accounts" {...applyStyles(homeStyles.row)}>

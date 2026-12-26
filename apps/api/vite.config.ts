@@ -33,6 +33,9 @@ export default defineConfig({
     clearMocks: false,
     name: "api",
     environment: "node",
+    // Files share modules, so the app and its contracts load once per worker and not once per file.
+    // Tests build their own app and stores; a file that mocks a module resets the registry first.
+    isolate: false,
     include: ["src/**/*.{test,spec}.ts", "scripts/**/*.{test,spec}.ts"],
     setupFiles: ["./src/http/openapi/zod-openapi-setup.ts"],
     testTimeout: 60_000,

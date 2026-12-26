@@ -29,6 +29,8 @@ export default defineConfig({
     setupFiles: ["test/setup.ts"],
     alias: {
       "expo-secure-store": path.resolve(rootDir, "test/expo-secure-store.ts"),
+      "expo-file-system": path.resolve(rootDir, "test/expo-file-system.ts"),
+      "expo-sharing": path.resolve(rootDir, "test/expo-sharing.ts"),
       "expo-crypto": path.resolve(rootDir, "test/expo-crypto.ts"),
       // Before "expo-router": aliases match by prefix and the first match wins.
       "expo-router/ui": path.resolve(rootDir, "test/expo-router-ui.tsx"),

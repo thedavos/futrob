@@ -54,6 +54,9 @@ class Snapshots implements EncounterScheduleRepository {
     this.rows.set(snapshot.encounterId, snapshot);
     return snapshot;
   }
+  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]) {
+    for (const snapshot of snapshots) this.rows.set(snapshot.encounterId, snapshot);
+  }
   async deleteByEncounterIds(encounterIds: readonly EncounterId[]) {
     for (const encounterId of encounterIds) this.rows.delete(encounterId);
   }

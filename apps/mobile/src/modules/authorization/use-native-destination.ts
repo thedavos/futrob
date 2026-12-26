@@ -20,6 +20,15 @@ export type DestinationData = {
 };
 
 async function loadDestination(destination: Destination): Promise<DestinationData> {
+  // The player home reads its own data and gates on none of this: grant nothing, request nothing.
+  if (destination.kind === "player") {
+    return {
+      memberships: [],
+      competitions: [],
+      permissions: new Set(),
+      accessUnavailable: false,
+    };
+  }
   const client = getFutrobClient();
   const [mine, competitions] = await Promise.all([
     client.organizations.listMine(),

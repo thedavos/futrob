@@ -231,17 +231,12 @@ function isEditableOfficialMatch(match: OfficialMatch): boolean {
 }
 
 export class OfficialResultOccupancyGuard implements FixtureOccupancyGuardPort {
-  constructor(
-    private readonly results: Pick<OfficialResultRepository, "findApprovedByEncounter">,
-  ) {}
+  constructor(private readonly results: Pick<OfficialResultRepository, "hasApprovedAmong">) {}
 
   async hasApprovedOfficialResult(
     encounterIds: Parameters<FixtureOccupancyGuardPort["hasApprovedOfficialResult"]>[0],
   ): Promise<boolean> {
-    const approved = await Promise.all(
-      encounterIds.map((encounterId) => this.results.findApprovedByEncounter(encounterId)),
-    );
-    return approved.some((result) => result !== null);
+    return this.results.hasApprovedAmong(encounterIds);
   }
 }
 

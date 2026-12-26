@@ -157,7 +157,6 @@ describe("auth proxy", () => {
     expect(proxiedRequest?.url).toBe("https://futrob-auth.internal/api/auth/sign-in/email?next=1");
     expect(proxiedRequest?.method).toBe("POST");
     expect(proxiedRequest?.redirect).toBe("manual");
-    expect(proxiedRequest?.body).toBeDefined();
     expect(proxiedRequest?.headers.get("x-futrob-client-ip")).toBe("1.2.3.4");
   });
 

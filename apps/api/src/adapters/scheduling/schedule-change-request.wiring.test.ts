@@ -218,6 +218,7 @@ async function wiredScheduling() {
     transaction: new NoopTransactionPort(),
     officialResults: {
       findApprovedByEncounter: async () => null,
+      hasApprovedAmong: async () => false,
       listByCompetition: async () => [],
     },
     officialSelections: { findLatestByEncounter: async () => null },

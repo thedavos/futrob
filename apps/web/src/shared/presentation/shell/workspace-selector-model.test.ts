@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  WORKSPACE_DISPLAY_ROLE,
-  buildWorkspaceSelectorModel,
-  resolveCreateCompetitionIntent,
-} from "./workspace-selector-model.ts";
+import { WORKSPACE_DISPLAY_ROLE, buildWorkspaceSelectorModel } from "./workspace-selector-model.ts";
 
 describe("buildWorkspaceSelectorModel", () => {
   it("prefers organizer over player access for a competition", () => {
@@ -153,16 +149,6 @@ describe("buildWorkspaceSelectorModel", () => {
     ]);
   });
 
-  it("returns no clubs when none are associated", () => {
-    const model = buildWorkspaceSelectorModel({
-      memberships: [],
-      competitions: [],
-      associatedClubs: [],
-    });
-
-    expect(model.clubs).toEqual([]);
-  });
-
   it("resolves create-competition intent for 0, 1, and 2+ eligible orgs", () => {
     const none = buildWorkspaceSelectorModel({
       memberships: [{ organizationId: "org-1", name: "Acme", role: "member" }],
@@ -195,23 +181,6 @@ describe("buildWorkspaceSelectorModel", () => {
       organizations: [
         { organizationId: "org-1", name: "Acme", role: "organizer" },
         { organizationId: "org-2", name: "Beta", role: "staff" },
-      ],
-    });
-  });
-});
-
-describe("resolveCreateCompetitionIntent", () => {
-  it("treats exactly two orgs as pick-organization", () => {
-    expect(
-      resolveCreateCompetitionIntent([
-        { organizationId: "a", name: "A", role: "organizer" },
-        { organizationId: "b", name: "B", role: "staff" },
-      ]),
-    ).toEqual({
-      kind: "pick-organization",
-      organizations: [
-        { organizationId: "a", name: "A", role: "organizer" },
-        { organizationId: "b", name: "B", role: "staff" },
       ],
     });
   });

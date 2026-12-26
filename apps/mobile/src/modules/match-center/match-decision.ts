@@ -19,7 +19,7 @@ import type { ReviewPanelState, TeamPanelState } from "./use-match-center";
 export type MatchDecision = ReturnType<typeof matchDecision>;
 
 export function matchDecision(
-  { view, candidates, copy, at }: Shared,
+  { view, candidates, copy, at, manual }: Shared,
   team: TeamPanelState,
   review: ReviewPanelState,
   draft: TeamDraft,
@@ -93,7 +93,7 @@ export function matchDecision(
           : copy.nextWait(home ? view.away.name : view.home.name);
       return `${action} ${copy.deadline(at(current.confirmationDeadline))}`;
     }
-    if (acting && allowed.includes("propose") && candidates.length) {
+    if (acting && allowed.includes("propose") && (candidates.length || manual)) {
       return missing ? copy.nextPick(missing.slot, acting.name) : copy.nextReview;
     }
     return status ? copy.status[status] : null;
@@ -103,6 +103,7 @@ export function matchDecision(
     approved,
     proposed,
     preview,
+    started,
     selections,
     canAssign,
     allowed,

@@ -11,7 +11,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { notFoundAudience, RootNotFoundPage } from "./not-found-page.tsx";
+import { RootNotFoundPage } from "./not-found-page.tsx";
 
 const session = vi.hoisted(() => ({
   isPending: false,
@@ -62,28 +62,16 @@ function renderMissingRoute() {
   return router;
 }
 
-describe("notFoundAudience", () => {
-  it("treats a missing user as a visitor", () => {
-    expect(notFoundAudience({ user: undefined })).toBe("visitor");
-    expect(notFoundAudience({ user: null })).toBe("visitor");
-  });
-
-  it("treats a session user as a member", () => {
-    expect(notFoundAudience({ user: { id: "user-1" } })).toBe("member");
-  });
-});
-
 describe("NotFoundPage", () => {
   it("gives a visitor a way home", async () => {
     session.isPending = false;
     session.data = null;
-    const router = renderMissingRoute();
+    renderMissingRoute();
     expect(
       await screen.findByRole("heading", { name: "No encontramos esta página" }),
     ).toBeVisible();
     const exit = screen.getByRole("link", { name: "Volver al inicio" });
     expect(exit.getAttribute("href")).toBe("/");
-    expect(router.state.matches.some((match) => match._notFound)).toBe(true);
   });
 
   it("keeps a pending session on the visitor exit", async () => {

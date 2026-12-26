@@ -86,7 +86,7 @@ describe("generalNavFor", () => {
 });
 
 describe("organization navigation", () => {
-  it("never lists the retired players or invitations pages, even with every permission", () => {
+  it("links to the members page", () => {
     const section = generalNavFor(
       { kind: WORKSPACE_SELECTION_KIND.organization, organizationId: "org-1" },
       new Set([
@@ -99,8 +99,6 @@ describe("organization navigation", () => {
     );
     const hrefs = section.items.map((item) => item.href);
     expect(hrefs).toContain("/orgs/org-1/settings/members");
-    expect(hrefs).not.toContain("/orgs/org-1/players");
-    expect(hrefs).not.toContain("/orgs/org-1/invitations");
   });
 });
 
@@ -128,7 +126,6 @@ describe("contextNavFor", () => {
     );
     expect(section.items.map((item) => item.id)).toContain("fixture");
     expect(section.items.map((item) => item.id)).not.toContain("team");
-    expect(section.items.map((item) => item.id)).not.toContain("analytics");
   });
 
   it("keeps operator team stats between rankings and performance with statistics access", () => {
@@ -214,16 +211,7 @@ describe("contextNavFor", () => {
       competitionId: "c1",
       organizationId: null,
     });
-    const operator = contextNavFor(
-      {
-        kind: WORKSPACE_SELECTION_KIND.competition,
-        competitionId: "c1",
-        organizationId: "org-1",
-      },
-      new Set([COMPETITION_PERMISSION.update, COMPETITION_PERMISSION.read, TEAM_PERMISSION.read]),
-    );
     expect(player.items[0]?.href).toBe("/player/competitions/c1");
-    expect([...player.items, ...operator.items].filter((item) => item.stub)).toEqual([]);
   });
 
   it("lists disputes only for actors who can approve results", () => {

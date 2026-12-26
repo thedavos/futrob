@@ -10,6 +10,7 @@ import { PRIVATE_REVALIDATE_CACHE_CONTROL, REQUEST_ID_HEADER } from "@futrob/api
 import type { DbHealthStatus } from "@/adapters/persistence/postgres.ts";
 import { AuthInternalServiceError } from "@/context/auth-internal-error.ts";
 import { authorizationRequestMemoMiddleware } from "@/context/authorization-request-memo.ts";
+import { encounterReadMemoMiddleware } from "@/context/encounter-read-memo.ts";
 import { logCorrelatedError, type CorrelationLogger } from "@/context/request-correlation.ts";
 import type { AppModules } from "@/di/create-modules.ts";
 import { apiErrorResponse, openApiHttpExceptionResponse } from "@/http/errors.ts";
@@ -176,6 +177,7 @@ export function createApp(deps: AppDeps): Hono {
   );
   v1.use("*", createRequestCorrelationMiddleware(deps.correlationLogger));
   v1.use("*", authorizationRequestMemoMiddleware());
+  v1.use("*", encounterReadMemoMiddleware());
   // ETag / 304 after the publication gate or the authorization decision (#407, ADR-0036).
   v1.use("/public/*", conditionalGet());
   for (const path of PRIVATE_STATISTICS_READ_PATHS) {

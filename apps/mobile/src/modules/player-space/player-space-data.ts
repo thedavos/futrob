@@ -1,8 +1,5 @@
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
-import { useCallback, useMemo } from "react";
-import { AppState } from "react-native";
-import { useFocusEffect } from "expo-router";
-import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
+import { useMemo } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -28,7 +25,7 @@ import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-re
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
 /** A 401 ends the session here, as every other mobile read does; the caller still sees it. */
-async function guarded<T>(run: () => Promise<T>): Promise<T> {
+export async function guarded<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
@@ -105,75 +102,6 @@ export function useRecentMatch(
     queryFn: ({ signal }) =>
       guarded(() => getFutrobClient().statistics.getMyRecentMatch(input, { signal })),
     enabled,
-    retry: false,
-  });
-}
-
-/** Recheck access without repeatedly fetching EA match data. */
-export function usePlayerPlusAccess(enabled: boolean) {
-  const generation = useSessionGeneration();
-  const plan = useQuery({
-    queryKey: mobileQueryKeys.playerSpace(generation, "player-plan"),
-    queryFn: ({ signal }) => guarded(() => getFutrobClient().billing.getPlayerPlan({ signal })),
-    enabled,
-    retry: false,
-    refetchInterval: 30_000,
-  });
-  const { refetch } = plan;
-  const refresh = useCallback(() => {
-    if (enabled) void refetch({ cancelRefetch: false });
-  }, [enabled, refetch]);
-  useFocusEffect(refresh);
-  useExternalSync(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
-  return plan.isSuccess && plan.data.active;
-}
-
-function accessDenied(error: Error | null) {
-  return error instanceof FutrobApiError && (error.status === 401 || error.status === 403);
-}
-
-export function useGameProfile(externalClubId: string | undefined, active: boolean) {
-  // Always resolve the selected club's own profile before requesting the optional comparison.
-  const basic = useProfileQuery(externalClubId, false, true);
-  const compare = active && !accessDenied(basic.error) && basic.data?.status === "ready";
-  const plus = useProfileQuery(externalClubId, true, compare && !basic.isFetching);
-  const denied = accessDenied(plus.error);
-  const comparisonFailure = compare && plus.isError && !denied ? plus : null;
-  const profile = compare && (plus.isSuccess || denied) ? plus : basic;
-  const refreshFailure =
-    profile.isRefetchError && !accessDenied(profile.error) && profile.data.status === "ready"
-      ? profile
-      : null;
-  return { profile, comparisonFailure, refreshFailure };
-}
-
-function useProfileQuery(
-  externalClubId: string | undefined,
-  includeInsights: boolean,
-  enabled: boolean,
-) {
-  const generation = useSessionGeneration();
-  return useQuery({
-    // A grant must not reuse a fresh free response that has no comparison.
-    queryKey: mobileQueryKeys.playerSpace(
-      generation,
-      "game-profile",
-      externalClubId,
-      includeInsights ? "plus" : "free",
-    ),
-    queryFn: ({ signal }) =>
-      guarded(() =>
-        getFutrobClient().statistics.getMyGameProfile(
-          includeInsights ? { externalClubId, includeInsights: "true" } : { externalClubId },
-          { signal },
-        ),
-      ),
-    enabled: externalClubId !== undefined && enabled,
     retry: false,
   });
 }

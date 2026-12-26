@@ -3,6 +3,7 @@ import { playwright } from "vite-plus/test/browser-playwright";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, defineProject } from "vite-plus";
+import { WeightedShardSequencer } from "./tools/vitest/weighted-shard-sequencer.ts";
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 
@@ -373,6 +374,8 @@ export default defineConfig({
     // https://viteplus.dev/guide/vitest-v5#remove-unneeded-compatibility-settings
     // https://vitest.dev/guide/migration/#inline-projects-share-the-vite-server-by-default
     sharedViteServer: false,
+    // CI splits the suite with `--shard`; balance the shards by recorded file time.
+    sequence: { sequencer: WeightedShardSequencer },
     // Per-workspace Vite configs own aliases (e.g. apps/web `@/` → src).
     projects: [
       "apps/web",

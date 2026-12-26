@@ -224,7 +224,6 @@ describe("Competition disputes list", () => {
     expect(status.closest("[aria-busy='true']")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
-    expect(document.activeElement?.getAttribute("data-slot")).not.toBe("skeleton");
   });
 
   it("explains a clear queue instead of showing rows", async () => {

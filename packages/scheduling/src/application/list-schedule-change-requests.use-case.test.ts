@@ -79,6 +79,8 @@ class FakeEncounters {
     return this.row;
   }
 
+  async upsertMany() {}
+
   async deleteByEncounterIds() {}
 
   async findNextUpcomingByTeamIds() {

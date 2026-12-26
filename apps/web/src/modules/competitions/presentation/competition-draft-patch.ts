@@ -32,6 +32,15 @@ export function applyDraftMetadataPatch(
   if (input.format !== undefined && input.format !== baseCompetition.format) {
     nextCompetition.format = input.format;
   }
+  if (input.resultSource !== undefined && input.resultSource !== baseCompetition.resultSource) {
+    nextCompetition.resultSource = input.resultSource;
+  }
+  if (
+    input.manualPlayerStatsEnabled !== undefined &&
+    input.manualPlayerStatsEnabled !== baseCompetition.manualPlayerStatsEnabled
+  ) {
+    nextCompetition.manualPlayerStatsEnabled = input.manualPlayerStatsEnabled;
+  }
   if (
     input.teams !== undefined &&
     (input.teams.min !== baseCompetition.teams.min || input.teams.max !== baseCompetition.teams.max)

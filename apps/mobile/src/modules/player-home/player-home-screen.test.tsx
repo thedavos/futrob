@@ -166,14 +166,6 @@ describe("player home on /player", () => {
     expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
   });
 
-  it("counts only pending invitations", async () => {
-    playerApi();
-    renderApp("/player?club=club-cuervos");
-
-    await screen.findByRole("heading", { name: "Invitaciones" });
-    expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
-  });
-
   it("keeps healthy sections through a failed source and recovers it on retry", async () => {
     const api = playerApi();
     api.routes["/players/me/roster-invitations"] = () => apiError(403);
@@ -263,6 +255,17 @@ describe("player home on /player", () => {
     expect(reads("/players/me/game-profile")).toHaveLength(1);
     expect(reads("/players/me/next-encounter")).toHaveLength(1);
     expect(reads("/players/me/roster-invitations")).toHaveLength(1);
+    expect(reads("/organizations/mine")).toHaveLength(0);
+    expect(reads("/authorization/effective-access")).toHaveLength(0);
+  });
+
+  it("opens the home when the organizations list is unavailable", async () => {
+    const api = playerApi();
+    api.routes["/organizations/mine"] = () => apiError(503);
+    renderApp("/player");
+
+    expect(await screen.findByText("Tu actividad con Cuervos FC1")).toBeInTheDocument();
+    expect(screen.queryByText("No pudimos cargar este espacio")).toBeNull();
   });
 
   it("keeps healthy sections when the profile fails on entry without a club", async () => {
@@ -272,7 +275,9 @@ describe("player home on /player", () => {
 
     expect(await screen.findByText("2 invitaciones por responder")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Liga Futrob, Liga · En curso" }),
+      screen.getByRole("button", {
+        name: "Liga Futrob, Liga · En curso · Resultados: Automático (EA Clubs)",
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByText("No pudimos cargar tu inicio")).toBeNull();
   });
@@ -296,14 +301,6 @@ describe("player home on /player", () => {
     expect(await screen.findByRole("heading", { name: "Selecciona un club" })).toBeInTheDocument();
     expect(screen.queryByText(/^Tu actividad con/)).toBeNull();
     expect(currentLocation()?.params).toEqual({});
-  });
-
-  it("shows the home for a 200 session and keeps the stored session", async () => {
-    playerApi();
-    renderApp("/player?club=club-cuervos");
-
-    expect(await screen.findByText("Tu actividad con Cuervos FC1")).toBeInTheDocument();
-    expect(await getSession()).toMatchObject({ token: "session-token" });
   });
 
   it.each(["/player?club=club-cuervos", "/player"])(
@@ -352,9 +349,15 @@ describe("player home on /player", () => {
     const user = userEvent.setup();
     renderApp("/player?club=club-cuervos");
 
-    await user.click(await screen.findByRole("button", { name: "Liga Futrob, Liga · En curso" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Liga Futrob, Liga · En curso · Resultados: Automático (EA Clubs)",
+      }),
+    );
 
-    expect(await screen.findByText("league · En curso")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Liga · En curso · Resultados: Automático (EA Clubs)"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Liga Futrob" })).toBeInTheDocument();
     expect(currentLocation()?.pathname).toBe("/orgs/org-1/competitions/competition-liga");
   });

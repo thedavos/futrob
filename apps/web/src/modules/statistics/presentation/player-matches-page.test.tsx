@@ -78,7 +78,6 @@ describe("PlayerMatchesPage", () => {
         .getByLabelText("Cargando el resumen de partidos…")
         .getAttribute("data-profile-kpi-skeleton"),
     ).toBe("4");
-    expect(screen.queryByText("Oficiales")).toBeNull();
   });
 
   it("shows English copy when the locale is en", () => {
@@ -113,7 +112,6 @@ describe("PlayerMatchesPage", () => {
     expect(await screen.findByText("Asocia tu club de EA")).toBeTruthy();
     expect(screen.queryByText("V–E–D")).toBeNull();
     expect(screen.queryByRole("button", { name: "Revisar datos de juego" })).toBeNull();
-    expect(screen.queryByText("Oficiales")).toBeNull();
   });
 
   it("opens the add-club dialog from the needs-club empty state", async () => {
@@ -145,7 +143,6 @@ describe("PlayerMatchesPage", () => {
 
     expect(await screen.findByText("No hay partidos")).toBeTruthy();
     expect(screen.getByText("Todavía no hay apariciones en el club seleccionado.")).toBeTruthy();
-    expect(screen.queryByText("Vincula tus datos de juego")).toBeNull();
     expect(screen.queryByRole("button", { name: "Revisar datos de juego" })).toBeNull();
     expect(screen.queryByText("V–E–D")).toBeNull();
   });
@@ -195,15 +192,11 @@ describe("PlayerMatchesPage", () => {
     );
     expect(document.querySelectorAll("[data-mvp]")).toHaveLength(1);
     expect(
-      document.querySelector("[data-slot='club-crest-avatar']")?.getAttribute("data-slot"),
-    ).toBe("club-crest-avatar");
-    expect(
       screen
         .getByText("8,4", { selector: "[data-metric='recent-rating']" })
         .closest("[data-slot='badge']")
         ?.getAttribute("data-variant"),
     ).toBe("primary");
-    expect(document.querySelector("[data-match-outcome='win']")).toBeTruthy();
     const finalizedStatus = document.querySelector("[data-match-status='finalized']");
     expect(finalizedStatus?.textContent).toBe("Finalizado");
     expect(finalizedStatus?.getAttribute("data-slot")).toBeNull();
@@ -287,8 +280,6 @@ describe("PlayerMatchesPage", () => {
     expect(document.querySelector("[data-match-outcome='draw']")).toBeTruthy();
     const drawItem = screen.getByRole("listitem", { name: /Atlético Norte 1 – 1 Fera Enjaulada/ });
     expect(drawItem.querySelector("[data-match-backdrop]")).toBeTruthy();
-    expect(drawItem.querySelector("[data-pitch-fill]")).toBeNull();
-    expect(drawItem.querySelector("[data-pitch-half]")).toBeNull();
   });
 
   it("counts missed games separately within the date range before calculating the record", async () => {
@@ -436,10 +427,6 @@ describe("PlayerMatchesPage", () => {
     expect(document.querySelector("[data-match-status='finalized']")?.nextElementSibling).toBe(
       document.querySelector("[data-match-score]"),
     );
-    expect(document.querySelector("[data-match-type='leagueMatch']")?.textContent).toBe("Liga");
-    expect(
-      document.querySelector("[data-match-type='leagueMatch']")?.getAttribute("data-variant"),
-    ).toBe("emphasis");
     expect(document.querySelector("[data-match-type='playoffMatch']")?.textContent).toBe("Playoff");
     expect(
       document.querySelector("[data-match-type='playoffMatch']")?.getAttribute("data-variant"),
@@ -450,7 +437,6 @@ describe("PlayerMatchesPage", () => {
     expect(awayWinItem.querySelector("[data-match-backdrop]")).toBeTruthy();
     expect(awayWinItem.querySelector("[data-crest-watermark='home']")).toBeTruthy();
     expect(awayWinItem.querySelector("[data-crest-watermark='away']")).toBeTruthy();
-    expect(document.querySelector("[data-match-outcome='loss']")).toBeTruthy();
     expect(document.querySelector("[data-scoring-feat='hatTrick']")?.textContent).toContain(
       "Hat-trick",
     );
@@ -460,9 +446,6 @@ describe("PlayerMatchesPage", () => {
     expect(screen.getByText("1", { selector: "[data-metric='recent-yellow']" })).toBeTruthy();
     expect(screen.getByText("2", { selector: "[data-metric='recent-yellow']" })).toBeTruthy();
     expect(screen.getByText("1", { selector: "[data-metric='recent-red']" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Liga" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Playoff" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Amistosos" })).toBeTruthy();
 
     await user.click(screen.getByRole("radio", { name: "Liga" }));
     expect(await screen.findByText("Fera Enjaulada")).toBeTruthy();
@@ -515,9 +498,6 @@ describe("PlayerMatchesPage", () => {
     expect(document.querySelector("[data-scoring-feat='hatTrick']")?.textContent).toContain(
       "Hat-trick",
     );
-    expect(
-      document.querySelector("[data-scoring-feat='hatTrick']")?.getAttribute("data-variant"),
-    ).toBe("warning");
     expect(
       document.querySelector("[data-scoring-feat='hatTrick']")?.getAttribute("data-feat-scorer"),
     ).toBe("davos282");

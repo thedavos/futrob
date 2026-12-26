@@ -5,6 +5,7 @@ import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contra
 import {
   ADMINISTRATIVE_RESULT_KINDS,
   administrativeAcknowledgementRequired,
+  candidateKey,
   type AdministrativeDraft,
   type AdministrativeDraftEvent,
   type AdministrativeIntent,
@@ -25,6 +26,8 @@ import {
   typography,
 } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { useManualResultsContext } from "./manual-results-context.tsx";
+import { capturedBy } from "./manual-result-detail.tsx";
 import { CommandDialog, ReasonField } from "./selection-command-dialog.tsx";
 import { styles } from "./selection.styles.ts";
 
@@ -242,7 +245,7 @@ export function AdministrativeResultDialog({
 }
 
 function SlotFields({
-  candidates,
+  candidates: listed,
   disabled,
   dispatch,
   encounter,
@@ -263,6 +266,20 @@ function SlotFields({
   readonly teamName: (teamId: string) => string;
 }) {
   const id = useId();
+  const manual = useManualResultsContext();
+  // A score typed in by hand only counts for the match it was entered for.
+  const candidates = manual
+    ? listed.filter(
+        (candidate) =>
+          manual.candidateFor(candidateKey(candidate))?.officialSlot === slot.officialSlot,
+      )
+    : listed;
+  const captionOf = (candidate: EncounterCandidateDto) => {
+    const entered = manual?.candidateFor(candidateKey(candidate));
+    return entered
+      ? capturedBy(entered, encounter.competition.timeZone, t)
+      : candidate.reference.externalId;
+  };
   const edit = (change: Partial<Omit<AdministrativeSlotDraft, "officialSlot">>) =>
     dispatch({ type: "edit_slot", officialSlot: slot.officialSlot, change });
   const sourceIssue =
@@ -355,7 +372,7 @@ function SlotFields({
                 <span {...applyStyles(typography.label)}>
                   {`${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`}
                 </span>
-                <Caption as="span">{candidate.reference.externalId}</Caption>
+                <Caption as="span">{captionOf(candidate)}</Caption>
               </span>
             </ChoiceGroupItem>
           ))}

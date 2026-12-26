@@ -402,6 +402,35 @@ describe("GET /v1/organizations/:organizationId/encounters/:encounterId", () => 
     expect(body.operatorSelection).toEqual({ status: "not_applicable" });
   });
 
+  it("reads the Encounter snapshot once for the candidates and all three selections", async () => {
+    const { app, modules, path } = await seededApp("actor-reader");
+    vi.spyOn(modules.authorization.getEffectiveAccessBatch, "execute").mockImplementation(
+      async ({ actorId, requests }) =>
+        requests.map(({ scope, permissions = [] }) => ({
+          actorId,
+          scope,
+          roles: [],
+          permissions: permissions.map((permission) => ({
+            permission,
+            allowed: true,
+            decidedAt: "encounter",
+          })),
+        })),
+    );
+    const sourceReads = vi.spyOn(modules.competitions.resultSources, "findResultSources");
+    const selectionReads = vi.spyOn(modules.officialSelection.get, "execute");
+
+    const response = await app.request(`${path}/match-center`, {
+      headers: serviceHeaders("actor-reader"),
+    });
+    const body = await parseResponse(getMatchCenterResponseSchema, response);
+
+    expect(body.candidates.status).toBe("ready");
+    expect(body.operatorSelection.status).toBe("ready");
+    expect(selectionReads).toHaveBeenCalledTimes(3);
+    expect(sourceReads).toHaveBeenCalledTimes(1);
+  });
+
   it("maps CandidateDataUnavailable to recoverable unavailable status in GET /match-center (#406)", async () => {
     const { app, modules, path } = await seededApp("actor-reader");
     vi.spyOn(modules.results.listEncounterCandidates, "execute").mockResolvedValueOnce(

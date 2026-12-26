@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { TeamCompetitionStatsDto } from "@futrob/api-contracts";
 import { applyStyles, Button, SectionTitle } from "@futrob/ui";
 import { SwapIcon, CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
@@ -12,11 +11,13 @@ import {
   teamStatsLeader,
   type TeamStatsMetricColumn,
   type TeamStatsView,
+  type TeamStatsRow,
 } from "./competition-team-stats-model.ts";
 import type { TeamNamesState } from "./competition-team-stats-state.ts";
 import {
   MetricCell,
   COLUMN_LABEL,
+  teamRecord,
   type TeamStatsFormats,
 } from "./competition-team-stats-metric.tsx";
 
@@ -56,9 +57,9 @@ export function TeamStatsComparison({
   formats,
   onChange,
 }: {
-  readonly left: TeamCompetitionStatsDto;
-  readonly right: TeamCompetitionStatsDto;
-  readonly teams: readonly TeamCompetitionStatsDto[];
+  readonly left: TeamStatsRow;
+  readonly right: TeamStatsRow;
+  readonly teams: readonly TeamStatsRow[];
   readonly names: TeamNamesState;
   readonly view: TeamStatsView;
   readonly t: Translator;
@@ -78,12 +79,7 @@ export function TeamStatsComparison({
         name={name}
         crest={name}
         label={t("teamPerformance.pick", { slot, team: name })}
-        caption={
-          t("competition.teamStats.record", {
-            matches: team.matchesPlayed,
-            minutes: formats.count.format(team.minutes),
-          }) + (team.partial.minutes ? "*" : "")
-        }
+        caption={teamRecord(team, formats, t)}
         optionCount={teams.length - 1}
         options={() =>
           teams

@@ -1,3 +1,4 @@
+import { RankingIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import {
   EmptyState,
@@ -61,6 +62,25 @@ export function RankingUnavailable({
           </TextLink>
         </EmptyStateActions>
       ) : null}
+    </EmptyState>
+  );
+}
+
+export function RankingEmptyState({
+  t,
+  variant,
+}: {
+  readonly t: Translator;
+  readonly variant: "empty" | "notComputed" | "notMeasured";
+}) {
+  return (
+    <EmptyState visual={RankingIcon}>
+      <EmptyStateCopy>
+        <EmptyStateTitle>{t(`competition.rankings.${variant}.title`)}</EmptyStateTitle>
+        <EmptyStateDescription>
+          {t(`competition.rankings.${variant}.description`)}
+        </EmptyStateDescription>
+      </EmptyStateCopy>
     </EmptyState>
   );
 }

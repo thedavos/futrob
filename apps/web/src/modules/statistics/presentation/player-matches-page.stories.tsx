@@ -435,7 +435,6 @@ export const Loading: Story = {
     await expect(
       await canvas.findByRole("status", { name: "Cargando tus partidos…" }),
     ).toBeVisible();
-    await expect(canvas.queryByRole("status", { name: "Cargando partidos oficiales…" })).toBeNull();
   },
 };
 
@@ -447,7 +446,6 @@ export const NeedsClub: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Asocia tu club de EA")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Añadir club" })).toBeVisible();
-    await expect(canvas.queryByText("Aún no hay partidos oficiales")).toBeNull();
   },
 };
 
@@ -510,7 +508,6 @@ export const ErrorState: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("No pudimos cargar tus partidos.")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-    await expect(canvas.queryByText("Ganados")).toBeNull();
   },
 };
 

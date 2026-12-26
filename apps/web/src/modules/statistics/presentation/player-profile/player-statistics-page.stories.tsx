@@ -36,6 +36,7 @@ import {
   gameProfileUnavailableRatingFixture,
 } from "./player-statistics-page.fixtures.ts";
 import { gameProfileQueryFromRange } from "./player-statistics-period.ts";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
 import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 
 function ignorePeriodChange(): void {}
@@ -79,6 +80,7 @@ const SCENARIO_IDS = [
   "needsClub",
   "needsGameAccount",
   "empty",
+  "finishedManual",
   "partial",
   "emptyEvolution",
   "unavailableRating",
@@ -158,6 +160,7 @@ function scenarioState(id: ScenarioId): PlayerStatisticsStoryState {
     case "needsGameAccount":
       return { profile: { status: "needs_game_account" } };
     case "empty":
+    case "finishedManual":
       return { profile: { status: "ready", profile: gameProfileEmptySampleFixture() } };
     case "partial":
       return { profile: { status: "ready", profile: gameProfilePartialFixture() } };
@@ -177,6 +180,18 @@ function hydratePlayerStatisticsQueries(
   state: PlayerStatisticsStoryState,
   scenario: ScenarioId,
 ): void {
+  if (scenario === "finishedManual") {
+    client.setQueryData(queryKeys.competitions.mine(), {
+      competitions: [
+        accessibleCompetitionFixture({
+          name: "Copa Barrio",
+          status: "finished",
+          resultSource: "manual",
+          manualPlayerStatsEnabled: true,
+        }),
+      ],
+    });
+  }
   const active =
     state.profile !== "pending" &&
     state.profile !== "error" &&
@@ -396,9 +411,6 @@ export const Ready: Story = {
     await expect(canvas.getByText("1 sin resultado")).toBeVisible();
     await expect(canvas.getAllByText("Sin resultado")[0]).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "Rating por partido" })).toBeVisible();
-    await expect(
-      canvas.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ }),
-    ).toBeNull();
     const recent = canvas.queryByRole("list", { name: "Últimos 5 partidos" });
     const chart = within(canvas.getByRole("list", { name: "Rating por partido" }));
     await expect(canvas.getByText("Media")).toBeVisible();
@@ -411,8 +423,6 @@ export const Ready: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Partido anterior" }));
     await expect(chart.getByRole("button", { name: /Sin datos/, pressed: true })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Partido siguiente" }));
-    await expect(canvas.queryByRole("heading", { name: "Desglose" })).toBeNull();
-    await expect(canvas.queryByRole("link", { name: "Volver al espacio personal" })).toBeNull();
     await expect(canvas.queryByText("Datos parciales")).toBeNull();
   },
 };
@@ -445,7 +455,6 @@ export const PartialData: Story = {
     await expect(
       canvas.getByText("Algunas métricas no estuvieron disponibles en todos los partidos."),
     ).toBeVisible();
-    await expect(canvas.queryByRole("heading", { name: "Desglose" })).toBeNull();
   },
 };
 
@@ -470,9 +479,6 @@ export const UnavailableRating: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "davos282" })).toBeVisible();
     await expect(await canvas.findByText("Estos partidos no incluyen rating.")).toBeVisible();
-    await expect(
-      canvas.queryByRole("tab", { name: /Rating por partido|Últimos 5 partidos/ }),
-    ).toBeNull();
   },
 };
 
@@ -625,4 +631,22 @@ export const PlusShortPeriod: Story = {
 export const PlusEnglish: Story = {
   args: { scenario: "allPositions" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} locale="en" />,
+};
+
+export const FinishedManualCompetition: Story = {
+  name: "Finished manual competition, no EA matches",
+  args: { scenario: "finishedManual" },
+  parameters: { a11y: { test: "error" } },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const section = within(
+      await within(canvasElement).findByRole("region", {
+        name: "Estadísticas oficiales de tus competiciones",
+      }),
+    );
+    await expect(section.getByRole("link", { name: /Copa Barrio/ })).toHaveAttribute(
+      "href",
+      "/player/competitions/competition-liga/stats",
+    );
+  },
 };

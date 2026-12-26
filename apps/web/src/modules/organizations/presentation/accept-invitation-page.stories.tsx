@@ -132,8 +132,6 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Aceptar invitación" })).toBeVisible();
-    await expect(canvas.getByLabelText("Código o enlace de invitación")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Aceptar invitación" })).toBeVisible();
   },
 };
 

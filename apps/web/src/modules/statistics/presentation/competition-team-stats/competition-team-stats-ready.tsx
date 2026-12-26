@@ -16,6 +16,7 @@ import type { CompetitionTeamStatsState, TeamNamesState } from "./competition-te
 import { CompetitionTeamStatsSummary } from "./competition-team-stats-summary.tsx";
 import { CompetitionTeamStatsTable } from "./competition-team-stats-table.tsx";
 import type { TeamStatsFormats } from "./competition-team-stats-metric.tsx";
+import { DataSourceNotice } from "../data-source-notice.tsx";
 import { StatViewSelector } from "../stat-view-selector.tsx";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
 
@@ -173,6 +174,10 @@ export function StatsReady({
           variant="warning"
         />
       ) : null}
+      <DataSourceNotice
+        manual={state.dataSource?.resultSource === "manual"}
+        metrics={state.dataSource?.unavailableMetrics}
+      />
       {names.kind === "error" ? (
         <RetryAlert
           message={t(

@@ -21,6 +21,13 @@ export const mobileQueryKeys = {
   /** Player-space reads (MOB-02): matches, statistics, competitions, explore, club search. */
   playerSpace: (generation: SessionGeneration, ...parts: readonly (string | undefined)[]) =>
     [...sessionScope(generation), "player-space", ...parts] as const,
+  /**
+   * Player Plus reads. `scope` names the actor's profile, linked accounts and club, so none of
+   * them ever reuses another's answer. The prefix itself stands for «with access»: free reads
+   * live outside it, and losing access drops everything under it.
+   */
+  playerPlus: (generation: SessionGeneration, ...parts: readonly (string | undefined)[]) =>
+    [...sessionScope(generation), "player-space", "player-plus", ...parts] as const,
   /** Every Encounter read of the session, refreshed together after a selection command. */
   encounters: (generation: SessionGeneration) =>
     [...sessionScope(generation), "encounters"] as const,

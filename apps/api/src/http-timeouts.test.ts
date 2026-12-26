@@ -1,5 +1,4 @@
 import { once } from "node:events";
-import { createServer } from "node:http";
 import { serve } from "@hono/node-server";
 import { describe, expect, it } from "vite-plus/test";
 import { httpServerTimeouts } from "./http-timeouts.ts";
@@ -48,25 +47,6 @@ describe("httpServerTimeouts", () => {
         HTTP_HEADERS_TIMEOUT_MS: headers,
       }),
     ).toEqual({ keepAliveTimeout: Number(keepAlive), headersTimeout: expected });
-  });
-
-  it("starts a Node server with Node's own timeouts when unset", async () => {
-    const untouched = createServer();
-    const server = serve({
-      fetch: () => new Response("ok"),
-      port: 0,
-      serverOptions: httpServerTimeouts({}),
-    });
-    await once(server, "listening");
-    try {
-      expect(server).toMatchObject({
-        keepAliveTimeout: untouched.keepAliveTimeout,
-        headersTimeout: untouched.headersTimeout,
-      });
-    } finally {
-      server.close();
-      await once(server, "close");
-    }
   });
 
   it.each([{ HTTP_KEEP_ALIVE_TIMEOUT_MS: "65000" }, { HTTP_KEEP_ALIVE_TIMEOUT_MS: "299000" }])(

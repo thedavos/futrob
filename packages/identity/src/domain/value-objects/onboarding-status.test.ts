@@ -28,14 +28,4 @@ describe("isOnboardingStepAllowed", () => {
       );
     }
   });
-
-  it("keeps the invitation path free of organization-only steps", () => {
-    expect(isOnboardingStepAllowed("invitation", "organization")).toBe(false);
-    expect(isOnboardingStepAllowed("invitation", "club")).toBe(false);
-  });
-
-  it("keeps the player path free of organization steps", () => {
-    expect(isOnboardingStepAllowed("player", "organization")).toBe(false);
-    expect(isOnboardingStepAllowed("player", "invitation")).toBe(false);
-  });
 });

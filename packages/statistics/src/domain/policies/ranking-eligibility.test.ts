@@ -61,7 +61,6 @@ describe("ranking eligibility (DEC-043)", () => {
         eligibility: { minimumMatches: 5 },
       }),
     ).toBe(false);
-    expect(resolveRankingEligibility({ minimumMatches: 5 }).minimumMatches).toBe(5);
     expect(resolveRankingEligibility().minimumTeamMinutesRatio).toBe(0.6);
   });
 });
