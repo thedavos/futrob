@@ -1,8 +1,9 @@
-import type { OfficialResult } from "@futrob/results";
+import type { OfficialMatchSelection, OfficialResult } from "@futrob/results";
 import {
   EditFixtureEncounterUseCase,
   generateFixturePlan,
   type OfficialMatch,
+  type RescheduleScope,
 } from "@futrob/scheduling";
 import {
   asActorId,
@@ -231,6 +232,28 @@ describe("OfficialResultFixtureEditGuard.canRequestScheduleChange", () => {
     slot: 2,
     status: "completed",
   };
+  const approvedResult: OfficialResult = {
+    id: "result-1",
+    encounterId,
+    organizationId,
+    competitionId,
+    revision: 1,
+    status: "approved",
+    slots: [],
+    approvedAt: new Date("2026-09-01T02:00:00.000Z"),
+    approvedBy: asActorId("organizer-1"),
+  };
+  const selection = {
+    id: "selection-1",
+    encounterId,
+    organizationId,
+    competitionId,
+    version: 1,
+    round: 1,
+    currentProposalId: null,
+    createdAt: new Date("2026-09-01T01:30:00.000Z"),
+    updatedAt: new Date("2026-09-01T01:30:00.000Z"),
+  };
 
   it("allows an unprotected OfficialMatch slot while blocking the entire Encounter", async () => {
     const guard = new OfficialResultFixtureEditGuard(
@@ -265,6 +288,69 @@ describe("OfficialResultFixtureEditGuard.canRequestScheduleChange", () => {
         scope: { type: "official_match", officialSlot: 2 },
       }),
     ).resolves.toBe(false);
+  });
+
+  it.each<{
+    readonly name: string;
+    readonly matches?: OfficialMatch[];
+    readonly approved?: OfficialResult;
+    readonly selection?: OfficialMatchSelection;
+    readonly editable: readonly boolean[];
+  }>([
+    { name: "scheduled slots", matches: [scheduled], editable: [true, true, true] },
+    {
+      name: "one completed slot",
+      matches: [scheduled, completedSlotTwo],
+      editable: [false, true, false],
+    },
+    { name: "no slots", matches: [], editable: [true, true, true] },
+    { name: "an approved result", approved: approvedResult, editable: [false, false, false] },
+    {
+      name: "a pending selection",
+      selection: { ...selection, status: "disputed" },
+      editable: [false, false, false],
+    },
+    {
+      name: "a voided selection",
+      selection: { ...selection, status: "voided" },
+      editable: [true, true, true],
+    },
+  ])("answers every scope from one read as it answers each alone: $name", async (state) => {
+    const reads: string[] = [];
+    const guard = new OfficialResultFixtureEditGuard(
+      {
+        listByEncounter: async () => {
+          reads.push("matches");
+          return state.matches ?? [];
+        },
+      },
+      {
+        findApprovedByEncounter: async () => {
+          reads.push("result");
+          return state.approved ?? null;
+        },
+      },
+      {
+        findLatestByEncounter: async () => {
+          reads.push("selection");
+          return state.selection ?? null;
+        },
+      },
+    );
+    const target = { encounterId, organizationId, competitionId };
+    const scopes: readonly RescheduleScope[] = [
+      { type: "entire_encounter" },
+      { type: "official_match", officialSlot: 1 },
+      { type: "official_match", officialSlot: 2 },
+    ];
+
+    await expect(guard.editableScopes({ ...target, scopes })).resolves.toEqual(
+      scopes.filter((_, index) => state.editable[index]),
+    );
+    expect(reads).toEqual(["matches", "result", "selection"]);
+    await expect(
+      Promise.all(scopes.map((scope) => guard.canRequestScheduleChange({ ...target, scope }))),
+    ).resolves.toEqual(state.editable);
   });
 });
 

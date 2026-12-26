@@ -15,7 +15,7 @@ import {
 export interface ScheduleChangeCapabilityDeps {
   readonly authorization: AuthorizationPort;
   readonly clock: ClockPort;
-  readonly editGuard: ScheduleChangeRequestEditGuardPort;
+  readonly editGuard: Pick<ScheduleChangeRequestEditGuardPort, "editableScopes">;
   readonly rules: Pick<CompetitionRescheduleRulesPort, "getRules">;
 }
 
@@ -51,7 +51,7 @@ export async function readScheduleChangeAuthority(
   };
 }
 
-/** Reads the stage rules and asks the edit guard about each distinct scope once. */
+/** Reads the stage rules and asks the edit guard once about every distinct scope. */
 export async function readScheduleChangeFacts(
   deps: ScheduleChangeCapabilityDeps,
   encounter: EncounterScheduleSnapshot,
@@ -60,26 +60,22 @@ export async function readScheduleChangeFacts(
   const distinct = scopes.filter(
     (scope, index) => scopes.findIndex((other) => sameRescheduleScope(other, scope)) === index,
   );
-  const [rules, editable] = await Promise.all([
+  const [rules, editableScopes] = await Promise.all([
     deps.rules.getRules({
       organizationId: encounter.organizationId,
       competitionId: encounter.competitionId,
       stageId: encounter.stageId,
     }),
-    Promise.all(
-      distinct.map((scope) =>
-        deps.editGuard.canRequestScheduleChange({
-          organizationId: encounter.organizationId,
-          competitionId: encounter.competitionId,
-          encounterId: encounter.encounterId,
-          scope,
-        }),
-      ),
-    ),
+    deps.editGuard.editableScopes({
+      organizationId: encounter.organizationId,
+      competitionId: encounter.competitionId,
+      encounterId: encounter.encounterId,
+      scopes: distinct,
+    }),
   ]);
   return {
     now: deps.clock.now(),
     rules,
-    editableScopes: distinct.filter((_, index) => editable[index]),
+    editableScopes,
   };
 }

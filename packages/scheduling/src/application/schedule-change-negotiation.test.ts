@@ -218,12 +218,16 @@ function negotiation(
     deleteByEncounterIds: async () => undefined,
     findNextUpcomingByTeamIds: async () => null,
   };
+  const isEditable = (scope: RescheduleScope) =>
+    !protectedScopes.some((row) => JSON.stringify(row) === JSON.stringify(scope));
   const deps = {
     authorization: grants,
     clock: { now: () => new Date(now) },
     editGuard: {
       canRequestScheduleChange: async (input: { readonly scope: RescheduleScope }) =>
-        !protectedScopes.some((scope) => JSON.stringify(scope) === JSON.stringify(input.scope)),
+        isEditable(input.scope),
+      editableScopes: async (input: { readonly scopes: readonly RescheduleScope[] }) =>
+        input.scopes.filter(isEditable),
     },
     encounters,
     ids: { generate: () => `id-${++sequence}` },
