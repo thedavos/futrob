@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
-import { asActorId, asCompetitionId, asTeamId } from "@futrob/shared-kernel";
+import {
+  asActorId,
+  asCompetitionId,
+  asTeamId,
+  type AuthorizationScope,
+} from "@futrob/shared-kernel";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import type { Pool } from "pg";
 import { runInPgReadSnapshot } from "@/adapters/persistence/pg-transaction.ts";
@@ -451,6 +456,7 @@ describe("ContextualAuthorizationAdapter reads", () => {
       teams,
       [fixture.scope("orgA.compA"), ...teams, ...teams],
       [...teams, fixture.scope("orgA.compA.encounter")],
+      [fixture.scope("orgA.compA.encounter"), ...teams.slice(0, 2)],
       teams.map((scope) => ({ ...scope, encounterId })),
       // The Encounter's roster Team is outside the Teams asked about: its entry is read alone.
       [...teams.slice(2), fixture.scope("orgA.compA.encounter")],
@@ -557,8 +563,9 @@ describe("ContextualAuthorizationAdapter reads", () => {
       entry: vi.spyOn(entries, "findByCompetitionAndTeam"),
       rosters: vi.spyOn(rosters, "findByPlayerAndCompetition"),
       roster: vi.spyOn(rosters, "findByTeamPlayerCompetition"),
+      profileRosters: vi.spyOn(rosters, "listByPlayerProfile"),
     };
-    const countReads = async (batch: typeof scopes) => {
+    const countReads = async (batch: readonly AuthorizationScope[]) => {
       for (const read of Object.values(reads)) read.mockClear();
       await fixture.authorization.decideEach({
         actorId: fixture.actors.rosterCaptain,
@@ -570,12 +577,23 @@ describe("ContextualAuthorizationAdapter reads", () => {
       );
     };
 
-    const once = { teams: 1, team: 0, entries: 1, entry: 0, rosters: 1, roster: 0 };
+    const once = {
+      teams: 1,
+      team: 0,
+      entries: 1,
+      entry: 0,
+      rosters: 1,
+      roster: 0,
+      profileRosters: 0,
+    };
     expect(await countReads(scopes.slice(0, 2))).toEqual(once);
     expect(reads.entries.mock.calls[0]?.[2]).toEqual(
       scopes.slice(0, 2).map((scope) => scope.teamId),
     );
     expect(await countReads(scopes)).toEqual(once);
+    // Match Center asks about both Teams and their Encounter, whose scope names no Team.
+    const encounterScope = fixture.scope("orgA.compA.encounter");
+    expect(await countReads([encounterScope, ...scopes.slice(0, 2)])).toEqual(once);
     // One Team alone keeps its indexed point reads.
     expect(await countReads(scopes.slice(0, 1))).toMatchObject({
       teams: 0,

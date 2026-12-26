@@ -13,6 +13,7 @@ import type { EncounterScheduleSnapshot as EncounterAuthorizationSnapshot } from
 import type {
   ActorId,
   AuthorizationScope,
+  CompetitionId,
   EncounterId,
   OrganizationId,
   TeamId,
@@ -87,6 +88,10 @@ export function layerSources(
     (...args: Parameters<CompetitionRosterMembershipRepository["findByPlayerAndCompetition"]>) =>
       deps.rosters.findByPlayerAndCompetition(...args),
   );
+  const rostersOfProfile = once(
+    (...args: Parameters<CompetitionRosterMembershipRepository["listByPlayerProfile"]>) =>
+      deps.rosters.listByPlayerProfile(...args),
+  );
   return {
     superuser: once((actorId: ActorId) => deps.platformRoles.findSuperuser(actorId)),
     organization: once((organizationId: OrganizationId) =>
@@ -145,10 +150,12 @@ export function layerSources(
         return roster?.teamId === teamId ? roster : null;
       },
     ),
-    rostersOfProfile: once(
-      (...args: Parameters<CompetitionRosterMembershipRepository["listByPlayerProfile"]>) =>
-        deps.rosters.listByPlayerProfile(...args),
-    ),
+    /** Holds every roster the scope can match: siblings share the one of their competition. */
+    rostersInScope: async (playerProfileId: string, competitionId: CompetitionId | undefined) => {
+      if (siblings.size === 0 || !competitionId) return rostersOfProfile(playerProfileId);
+      const roster = await rosterInCompetition(playerProfileId, competitionId);
+      return roster ? [roster] : [];
+    },
   };
 }
 

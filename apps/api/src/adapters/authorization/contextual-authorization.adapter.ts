@@ -413,7 +413,7 @@ export class ContextualAuthorizationAdapter implements AuthorizationPort, Author
       const membership = await sources.rosterOnTeam(scope.teamId, profile.id, scope.competitionId);
       return membership?.organizationId === scope.organizationId ? membership : null;
     }
-    const memberships = await sources.rostersOfProfile(profile.id);
+    const memberships = await sources.rostersInScope(profile.id, scope.competitionId);
     return (
       memberships.find(
         (m) =>
