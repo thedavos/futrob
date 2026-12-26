@@ -156,7 +156,12 @@ Experiencia web y proxy BFF ([#483](https://github.com/thedavos/futrob/issues/48
   ceros falsos, y el espacio del jugador suprime avisos de vinculación EA cuando solo compite en
   ligas manuales (manteniendo accesibles las estadísticas oficiales de competiciones manuales
   incluso al finalizar).
-- Pendiente tras esta entrega: paridad móvil (`apps/mobile`, entrega 3B).
+- Paridad móvil ([#483](https://github.com/thedavos/futrob/issues/483), tercera entrega — Mobile):
+  `apps/mobile` implementa el Match Center manual (captura de 1–2 partidos + líneas por jugador,
+  propuesta, confirmación, disputa/alternativa y oficialización administrativa), ocultación de
+  controles/prompts de EA, degradación limpia de métricas/rankings no medibles y acceso continuo a
+  estadísticas oficiales manuales (incluso tras finalizar la competición o con EA vinculado sin
+  partidos).
 
 La decisión original solo cambió documentación: la visión en el [PRD](/product/prd.md), el
 [README](/README.md), el [roadmap](/product/mvp-requirements.md) y
