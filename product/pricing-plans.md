@@ -87,7 +87,7 @@ estados: [análisis personal de Player Plus](/docs/architecture/player-plus-anal
    para tablas y cuadro, sin estadísticas de jugadores, y no consume cupo.
 4. **Un job deduplicado no consume cupo:** reintentos y dobles clics no cobran dos veces.
 5. **El espacio personal del jugador** («Mis partidos») no consume cupo de ninguna organización.
-6. **Venta solo en web.** Mobile lee entitlements para ocultar lo que no aplica, sin CTA de compra.
+6. **Venta solo en web.** Mobile no muestra CTA de compra.
 
 ## Definiciones operativas (defaults de la Fase 0)
 
