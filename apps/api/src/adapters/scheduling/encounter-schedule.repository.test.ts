@@ -5,9 +5,22 @@ import {
   asOrganizationId,
   asTeamId,
 } from "@futrob/shared-kernel";
-import { asFixtureStageId, type OfficialMatch } from "@futrob/scheduling";
-import { describe, expect, it } from "vite-plus/test";
-import { InMemoryEncounterScheduleRepository } from "./encounter-schedule.repository.ts";
+import {
+  asFixtureStageId,
+  type EncounterScheduleSnapshot,
+  type OfficialMatch,
+} from "@futrob/scheduling";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import {
+  createIsolatedSchema,
+  insertTenant,
+  migrateIsolatedSchema,
+  type IsolatedSchema,
+} from "@/testing/isolated-schema.ts";
+import {
+  InMemoryEncounterScheduleRepository,
+  PostgresEncounterScheduleRepository,
+} from "./encounter-schedule.repository.ts";
 import { InMemoryOfficialMatchRepository } from "./official-match.repository.ts";
 
 describe("InMemoryEncounterScheduleRepository", () => {
@@ -162,4 +175,78 @@ describe("InMemoryEncounterScheduleRepository", () => {
       expect(found).toEqual([]);
     });
   });
+});
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+
+function defineCompetitionScopeContract(
+  create: () => InMemoryEncounterScheduleRepository | PostgresEncounterScheduleRepository,
+) {
+  it("limits a batch with another organization's IDs to the requested competition (ADR-0004)", async () => {
+    const repository = create();
+    const [own, sibling, foreign] = (
+      [
+        ["encounter-own", "org-a", "comp-a"],
+        ["encounter-sibling", "org-a", "comp-a-2"],
+        ["encounter-foreign", "org-b", "comp-b"],
+      ] as const
+    ).map(([encounterId, organizationId, competitionId]): EncounterScheduleSnapshot => ({
+      encounterId: asEncounterId(encounterId),
+      organizationId: asOrganizationId(organizationId),
+      competitionId: asCompetitionId(competitionId),
+      stageId: asFixtureStageId("stage-1"),
+      homeTeamId: asTeamId(`${organizationId}-home`),
+      awayTeamId: asTeamId(`${organizationId}-away`),
+      scheduledStartAt: new Date("2026-09-15T20:00:00.000Z"),
+      officialMatchCount: 1,
+    }));
+    const rows = [own!, sibling!, foreign!];
+    for (const row of rows) await repository.upsert(row);
+    const encounterIds = [...rows.map((row) => row.encounterId), asEncounterId("encounter-gone")];
+    const find = (organizationId: string, competitionId: string) =>
+      repository.findInCompetition({
+        organizationId: asOrganizationId(organizationId),
+        competitionId: asCompetitionId(competitionId),
+        encounterIds,
+      });
+
+    expect(await find("org-a", "comp-a")).toEqual([own]);
+    expect(await find("org-b", "comp-b")).toEqual([foreign]);
+    expect(await find("org-b", "comp-a")).toEqual([]);
+  });
+}
+
+describe("findInCompetition in memory", () => {
+  defineCompetitionScopeContract(() => new InMemoryEncounterScheduleRepository());
+});
+
+describe.skipIf(!databaseUrl)("findInCompetition on Postgres", () => {
+  let isolated: IsolatedSchema;
+
+  beforeAll(async () => {
+    isolated = await createIsolatedSchema(databaseUrl!, "encounter_schedule");
+    const { pool } = isolated;
+    await migrateIsolatedSchema(pool);
+    await insertTenant(pool, "org-a", "comp-a");
+    await insertTenant(pool, "org-b", "comp-b");
+    await pool.query(
+      `INSERT INTO competitions (
+         id, organization_id, name, status, modality, game_edition, platform,
+         region, time_zone, format, created_by_actor_id, created_at, updated_at
+       ) SELECT 'comp-a-2', organization_id, 'comp-a-2', status, modality, game_edition, platform,
+                region, time_zone, format, created_by_actor_id, created_at, updated_at
+         FROM competitions WHERE id = 'comp-a'`,
+    );
+    await pool.query(
+      `INSERT INTO teams (id, organization_id, name, created_at, created_by_actor_id)
+       SELECT org.id || side, org.id, org.id || side, NOW(), 'tenant-organizer'
+       FROM organizations AS org, unnest(ARRAY['-home', '-away']) AS side`,
+    );
+  });
+
+  afterAll(async () => {
+    await isolated?.drop();
+  });
+
+  defineCompetitionScopeContract(() => new PostgresEncounterScheduleRepository(isolated.pool));
 });

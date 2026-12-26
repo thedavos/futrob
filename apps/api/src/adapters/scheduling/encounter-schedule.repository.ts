@@ -1,3 +1,4 @@
+import type { EncounterSummaryReaderPort } from "@futrob/results";
 import {
   asFixtureStageId,
   type OfficialMatch,
@@ -31,7 +32,7 @@ const encounterScheduleRowSchema = z.object({
 });
 
 export class InMemoryEncounterScheduleRepository
-  implements EncounterScheduleRepository, EncounterWindowReaderPort
+  implements EncounterScheduleRepository, EncounterWindowReaderPort, EncounterSummaryReaderPort
 {
   readonly rows = new Map<EncounterId, EncounterScheduleSnapshot>();
 
@@ -49,6 +50,15 @@ export class InMemoryEncounterScheduleRepository
       const row = this.rows.get(encounterId);
       return row ? [row] : [];
     });
+  }
+
+  async findInCompetition(
+    input: Parameters<EncounterSummaryReaderPort["findInCompetition"]>[0],
+  ): Promise<EncounterScheduleSnapshot[]> {
+    return (await this.findByIds(input.encounterIds)).filter(
+      (row) =>
+        row.organizationId === input.organizationId && row.competitionId === input.competitionId,
+    );
   }
 
   async upsert(snapshot: EncounterScheduleSnapshot): Promise<EncounterScheduleSnapshot | null> {
@@ -156,7 +166,7 @@ const ON_ENCOUNTER_CONFLICT = `ON CONFLICT (encounter_id) DO UPDATE SET
          AND encounter_schedule_snapshots.competition_id = EXCLUDED.competition_id`;
 
 export class PostgresEncounterScheduleRepository
-  implements EncounterScheduleRepository, EncounterWindowReaderPort
+  implements EncounterScheduleRepository, EncounterWindowReaderPort, EncounterSummaryReaderPort
 {
   constructor(private readonly pool: Pool) {}
 
@@ -180,6 +190,24 @@ export class PostgresEncounterScheduleRepository
        FROM encounter_schedule_snapshots
        WHERE encounter_id = ANY($1::text[])`,
       [encounterIds],
+    );
+    return result.rows
+      .map((row) => rehydrateEncounterScheduleSnapshot(encounterScheduleRowSchema.parse(row)))
+      .filter((row): row is EncounterScheduleSnapshot => row !== null);
+  }
+
+  async findInCompetition(
+    input: Parameters<EncounterSummaryReaderPort["findInCompetition"]>[0],
+  ): Promise<EncounterScheduleSnapshot[]> {
+    if (input.encounterIds.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT encounter_id, organization_id, competition_id, stage_id, home_team_id, away_team_id,
+              scheduled_start_at, official_match_count
+       FROM encounter_schedule_snapshots
+       WHERE encounter_id = ANY($1::text[])
+         AND organization_id = $2
+         AND competition_id = $3`,
+      [input.encounterIds, input.organizationId, input.competitionId],
     );
     return result.rows
       .map((row) => rehydrateEncounterScheduleSnapshot(encounterScheduleRowSchema.parse(row)))

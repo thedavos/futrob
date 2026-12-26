@@ -65,3 +65,23 @@ export type EncounterIdentity = Pick<
 export interface EncounterIdentityReaderPort {
   getById(encounterId: EncounterId): Promise<EncounterIdentity | null>;
 }
+
+/** Tenant, Teams and start of an Encounter, without its slots, clubs or result source. */
+export type EncounterSummary = Pick<
+  EncounterScheduleSnapshot,
+  | "encounterId"
+  | "organizationId"
+  | "competitionId"
+  | "homeTeamId"
+  | "awayTeamId"
+  | "scheduledStartAt"
+>;
+
+export interface EncounterSummaryReaderPort {
+  /** In no given order; an Encounter missing or outside this competition is absent. */
+  findInCompetition(input: {
+    readonly organizationId: OrganizationId;
+    readonly competitionId: CompetitionId;
+    readonly encounterIds: readonly EncounterId[];
+  }): Promise<readonly EncounterSummary[]>;
+}

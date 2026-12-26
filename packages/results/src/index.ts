@@ -80,6 +80,8 @@ export {
   type EncounterReaderPort,
   type EncounterScheduleSnapshot,
   type EncounterStageId,
+  type EncounterSummary,
+  type EncounterSummaryReaderPort,
   type OfficialMatchStart,
 } from "./domain/ports/encounter-reader.port.ts";
 export type {
