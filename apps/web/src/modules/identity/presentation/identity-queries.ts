@@ -71,7 +71,15 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
       seed(queryKeys.competitions.mine(), {
         competitions: data.accessibleCompetitions,
       });
-      seed(queryKeys.players.me(), data.player);
+      // Only `/players/me` looks up a missing crest, so this answer must not count as that read.
+      const missingCrest = data.player.externalClubs.some((club) => !club.imageUrl);
+      seed(
+        queryKeys.players.me(),
+        data.player,
+        missingCrest
+          ? { updatedAt: queryClient.getQueryState(queryKeys.players.me())?.dataUpdatedAt ?? 0 }
+          : undefined,
+      );
       seed(queryKeys.players.meTeams(), data.teams);
       for (const group of data.organizationCompetitions) {
         seed(queryKeys.competitions.byOrganizationSelector(group.organizationId), {

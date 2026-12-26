@@ -396,6 +396,73 @@ describe("freshness on return to the tab", () => {
     act(() => focusManager.onFocus());
     await waitFor(() => expect(profile).toHaveBeenCalledTimes(2));
   });
+
+  const crest = "https://example.com/night-owls.png";
+  it.each([
+    { crests: "EA has the missing crest", stored: null, found: crest, returns: 2, reads: 1 },
+    { crests: "EA has no crest either", stored: null, found: null, returns: 10, reads: 4 },
+    { crests: "the crest is already stored", stored: crest, found: crest, returns: 2, reads: 0 },
+  ])(
+    "reads the profile $reads times over $returns one-minute returns when $crests",
+    async ({ stored, found, returns, reads }) => {
+      const start = new Date("2026-10-01T12:00:00.000Z").getTime();
+      vi.useFakeTimers({ toFake: ["Date"], now: start });
+      const withCrest = (imageUrl: string | null): GetMyPlayerProfileResponse => ({
+        ...existingProfile,
+        externalClubs: existingProfile.externalClubs.map((club) => ({ ...club, imageUrl })),
+      });
+      let saved = stored;
+      vi.stubGlobal("fetch", async () =>
+        Response.json({
+          deletion: { deletion: { status: "active" }, blockers: [] },
+          onboarding: {
+            completed: true,
+            completedAt: "2026-09-01T00:00:00.000Z",
+            version: 1,
+            path: "player",
+            currentStep: null,
+          },
+          preferences: { sidebarLayout: "navigation" },
+          postAuthDestination: { kind: "personal" },
+          memberships: [],
+          accessibleCompetitions: [],
+          organizationCompetitions: [],
+          player: withCrest(saved),
+          teams: { teams: [], activeRosterMembershipId: null },
+        }),
+      );
+      const profile = vi.spyOn(teamsBrowserClient, "getMyProfile").mockImplementation(async () => {
+        saved = found;
+        return withCrest(found);
+      });
+      const client = createAppQueryClient();
+      const shown: (string | null | undefined)[] = [];
+      function Crest() {
+        const { data } = useMyPlayerProfileQuery();
+        shown.push(data?.externalClubs[0]?.imageUrl);
+        return null;
+      }
+      function Shell() {
+        return useMeBootstrapQuery(true).isPending ? null : <Crest />;
+      }
+      render(<Shell />, { wrapper: wrapperFor(client) });
+      await waitFor(() => expect(shown).not.toHaveLength(0));
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(shown[0]).toBe(stored);
+      // The first load already looks for a missing crest, before any return to the tab.
+      expect(profile).toHaveBeenCalledTimes(stored ? 0 : 1);
+      expect(shown.at(-1)).toBe(found);
+
+      for (let minute = 1; minute <= returns; minute += 1) {
+        vi.setSystemTime(start + minute * 60_000);
+        act(() => focusManager.onFocus());
+        await waitFor(() => expect(client.isFetching()).toBe(0));
+      }
+
+      expect(shown.at(-1)).toBe(found);
+      expect(profile).toHaveBeenCalledTimes(reads);
+    },
+  );
 });
 
 function createClient(): QueryClient {
