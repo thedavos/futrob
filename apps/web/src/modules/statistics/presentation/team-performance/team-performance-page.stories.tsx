@@ -22,6 +22,10 @@ import {
   teamPerformanceRankingFixture,
 } from "./team-performance.fixtures.ts";
 import {
+  manualDataSource,
+  manualPerformanceRankingFixture,
+} from "../manual-data-source.fixtures.ts";
+import {
   TeamPerformancePageView,
   type TeamPerformanceNames,
   type TeamPerformanceState,
@@ -43,6 +47,7 @@ const styles = stylex.create({
 type Scenario =
   | "ready"
   | "allScored"
+  | "manual"
   | "loading"
   | "notBuilt"
   | "empty"
@@ -64,6 +69,11 @@ const STATES: Record<Scenario, TeamPerformanceState> = {
     ranking: teamPerformanceRankingFixture({
       rows: TEAM_PERFORMANCE_ROWS.filter((row) => row.status === "scored"),
     }),
+  },
+  manual: {
+    kind: "ready",
+    ranking: manualPerformanceRankingFixture,
+    dataSource: manualDataSource,
   },
   loading: { kind: "loading" },
   notBuilt: { kind: "ready", ranking: null },
@@ -191,6 +201,12 @@ export const Ready: Story = {
 export const AllScored: Story = {
   name: "Todos puntuados",
   args: { scenario: "allScored" },
+  parameters: { a11y: { test: "error" } },
+};
+
+export const Manual: Story = {
+  name: "Competición manual",
+  args: { scenario: "manual" },
   parameters: { a11y: { test: "error" } },
 };
 

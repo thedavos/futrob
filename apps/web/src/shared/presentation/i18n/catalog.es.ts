@@ -2265,6 +2265,17 @@ export const es = {
   "competitions.form.formatPlaceholder": "Selecciona un formato",
   "competitions.form.formatDescription":
     "Las reglas iniciales se asignarán según el formato y podrás ajustarlas antes de publicar.",
+  "competitions.resultSource.label": "Fuente de resultados",
+  "competitions.resultSource.eaClubs": "Automático (EA Clubs)",
+  "competitions.resultSource.eaClubs.help":
+    "Futrob busca los partidos en EA y los capitanes eligen.",
+  "competitions.resultSource.manual": "Manual",
+  "competitions.resultSource.manual.help": "Los capitanes o la organización escriben el marcador.",
+  "competitions.resultSource.playerStats": "Registrar estadísticas básicas por jugador",
+  "competitions.resultSource.playerStats.help":
+    "Goles, asistencias y tarjetas de quienes jugaron. Sin esto solo se carga el marcador.",
+  "competitions.resultSource.summary.manual": "Manual · solo marcador",
+  "competitions.resultSource.summary.manualWithStats": "Manual · con estadísticas por jugador",
   "competitions.form.select": "Selecciona",
   "competitions.form.minTeams": "Mínimo de equipos",
   "competitions.form.minTeams.help": "Hacen falta para publicar.",
@@ -3149,6 +3160,16 @@ export const es = {
     `Paso ${current} de ${total} · ${label}`,
   "player.gameData.setup.saveFailed": "No se pudo completar el registro. Inténtalo de nuevo.",
   "player.gameData.identifier.title": "Identificador del jugador",
+  "player.manualStats.title": "Estadísticas oficiales de tus competiciones",
+  "player.manualStats.description":
+    "Estas competiciones cargan los resultados a mano, así que sus cifras no salen de EA.",
+  "player.manualOnly.title": "Tus resultados están en cada competición",
+  "player.manualOnly.description":
+    "Aquí solo aparecen partidos de EA y tus competiciones cargan los resultados a mano.",
+  "player.gameData.manualOnly.title": "No necesitas una cuenta de EA",
+  "player.gameData.manualOnly.description":
+    "Tus competiciones cargan los resultados a mano. Conecta EA solo si quieres ver tus partidos de Clubs.",
+  "player.gameData.manualOnly.action": "Conectar EA de todos modos",
   "player.gameData.identifier.empty": "Todavía no registraste un identificador de EA.",
   "player.gameData.identifier.edit": "Editar identificador",
   "player.gameData.identifier.editTitle": "Editar identificador",
@@ -3622,6 +3643,15 @@ export const es = {
   "competition.rankings.range": ({ start, end, total }) => `${start}–${end} de ${total} jugadores`,
   "competition.rankings.eligibility": ({ matches, percent }) =>
     `Al menos ${matches} ${Number(matches) === 1 ? "partido" : "partidos"} o el ${percent} de los minutos de su equipo.`,
+  "competition.rankings.eligibility.appearances": ({ matches, percent }) =>
+    `Al menos ${matches} ${Number(matches) === 1 ? "partido" : "partidos"} o el ${percent} de los partidos de su equipo.`,
+  "competition.rankings.notMeasured.title": "Esta competición no lo mide",
+  "competition.rankings.notMeasured.description":
+    "Los resultados se cargan a mano y este dato no se registra. Consulta los goleadores y asistentes.",
+  "statistics.dataSource.manual": "Los resultados de esta competición se cargan a mano.",
+  "statistics.dataSource.unavailable": ({ metrics }) =>
+    `Sin registro de: ${metrics}. Verás un guion o «Sin datos», no un cero.`,
+  "statistics.dataSource.notMeasured": "No se mide en esta competición",
   "competition.rankings.column.position": "Pos.",
   "competition.rankings.column.positionTitle": "Posición",
   "competition.rankings.column.player": "Jugador",
@@ -3844,6 +3874,8 @@ export const es = {
   "teamPerformance.reason.missing_components": "Faltan componentes",
   "teamPerformance.reason.projection_incomplete": "Proyección incompleta",
   "teamPerformance.missing": ({ metrics }) => `Falta: ${metrics}`,
+  "teamPerformance.withoutShots":
+    "El índice necesita los tiros para calcular la eficiencia: sin ellos ningún equipo recibe uno.",
   "teamPerformance.standingsLink": "Ver clasificación oficial",
   "pages.competition.rules.title": "Reglamento",
   "pages.competition.rules.subtitle":
@@ -4392,6 +4424,130 @@ export const es = {
   "encounter.detail.approved": "Resultado aprobado",
   "encounter.detail.approvedHelp": "El resultado ya cuenta para la clasificación.",
   "encounter.detail.recorded": "El resultado quedó registrado.",
+  // Variante manual (ADR-0035): cada `manual.<clave>` reemplaza a `<clave>` en competiciones sin EA.
+  "manual.encounter.detail.ea": "Marcadores",
+  "manual.encounter.tabs.selection": "Carga y confirmación",
+  "manual.encounter.overview.table.eaMatch": "Origen",
+  "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
+    `${candidates === 1 ? "1 marcador cargado" : `${candidates} marcadores cargados`} · ${requests === 1 ? "1 reprogramación" : `${requests} reprogramaciones`} · ${actions === 1 ? "1 evento en historial" : `${actions} eventos en historial`}`,
+  "manual.encounter.overview.openSelection": "Ver marcadores cargados",
+  "manual.encounter.overview.pendingDescription":
+    "Revisa los partidos programados y continúa en Carga y confirmación para cargar, proponer o confirmar el resultado oficial.",
+  "manual.encounter.selection.lockedNotice":
+    "El resultado oficial ya fue aprobado. Los marcadores quedan en solo lectura.",
+  "manual.encounter.slots.description": "Este es el marcador que propondrás al rival.",
+  "manual.encounter.slot.unassigned": "Sin marcador cargado",
+  "manual.encounter.slot.unmatched": "Este marcador no es de estos equipos.",
+  "manual.encounter.slot.clear": ({ slot }) => `Quitar marcador del partido ${slot}`,
+  "manual.encounter.preview.incomplete": "Carga el marcador de cada partido para ver la serie.",
+  "manual.encounter.candidates.title": "Marcadores cargados",
+  "manual.encounter.candidates.description":
+    "Un marcador cargado no es oficial hasta que el rival lo confirme o la organización lo apruebe.",
+  "manual.encounter.candidates.list": "Marcadores cargados",
+  "manual.encounter.candidates.empty.title": "Sin marcadores todavía",
+  "manual.encounter.candidates.empty.description":
+    "Aparecerán aquí cuando un capitán o la organización cargue el resultado.",
+  "manual.encounter.candidates.error": "No pudimos cargar los marcadores.",
+  "manual.encounter.candidates.refresh": "Actualizar marcadores",
+  "manual.encounter.candidates.refreshing": "Actualizando marcadores",
+  "manual.encounter.candidates.refreshFailed":
+    "No pudimos actualizar. Ves los últimos marcadores cargados.",
+  "manual.encounter.candidates.forbidden.title": "Marcadores restringidos",
+  "manual.encounter.candidates.forbidden.description":
+    "Solo los equipos del enfrentamiento y la organización ven los marcadores antes de que sean oficiales.",
+  "manual.encounter.next.pick": ({ slot }) => `Partido ${slot} · Carga el marcador`,
+  "manual.encounter.next.empty": "Carga el marcador y propónlo al rival",
+  "manual.encounter.next.review": "Revisa el marcador antes de enviarlo",
+  "manual.encounter.selection.incomplete":
+    "No podemos mostrar todos los marcadores de la propuesta. Actualiza antes de confirmar.",
+  "manual.encounter.selection.same":
+    "Es la misma carga, con el mismo marcador y estadísticas. Enviar esta alternativa equivale a confirmar.",
+  "manual.encounter.selection.check": "Comprueba el marcador. El rival tendrá 24 h para responder.",
+  "manual.encounter.selection.empty.description":
+    "Carga el marcador de cada partido y propónlo al rival.",
+  "manual.encounter.selection.slot.match": "Marcador cargado a mano",
+  "manual.encounter.selection.slot.played": ({ time }) => `Cargado a mano · partido de ${time}`,
+  "manual.encounter.selection.slot.empty": ({ slot }) => `Partido ${slot}: sin marcador cargado`,
+  "manual.encounter.selection.slot.missing": ({ slot }) =>
+    `Partido ${slot}: el marcador ya no está disponible`,
+  "manual.encounter.selection.slot.unmatched": ({ slot }) =>
+    `Partido ${slot}: marcador de otros equipos`,
+  "manual.encounter.selection.history.action.reference_reuse_rejected":
+    "Marcador ya usado en otro enfrentamiento",
+  "manual.encounter.selection.command.propose.trigger": "Proponer marcador",
+  "manual.encounter.selection.command.propose.title": "Proponer el marcador al rival",
+  "manual.encounter.selection.command.propose.description":
+    "El rival recibirá este marcador para confirmarlo, rechazarlo o proponer otro.",
+  "manual.encounter.selection.command.propose_alternative.title": "Proponer otro marcador",
+  "manual.encounter.selection.command.propose_alternative.description":
+    "Comparamos la carga completa: marcador y estadísticas de jugadores. Si algo cambia, aunque sea una asistencia con el mismo marcador, el resultado pasa a disputa y decide la organización.",
+  "manual.encounter.selection.dialog.slotsIncomplete":
+    "Carga el marcador de cada partido antes de enviar.",
+  "manual.encounter.selection.status.awaiting_provider_data": "Esperando el marcador",
+  "manual.encounter.selection.flags.provider_data_incomplete": "Datos incompletos en un marcador",
+  "manual.encounter.selection.flags.provider_match_disconnected":
+    "Hubo una desconexión en un partido",
+  "manual.encounter.administrative.kindHelp.manual_result":
+    "Marcador cargado o corregido por la organización.",
+  "manual.encounter.administrative.slot.source.provider": "Marcador cargado",
+  "manual.encounter.administrative.slot.match": "Marcador cargado",
+  "manual.encounter.administrative.slot.matchEmpty":
+    "Nadie cargó un marcador para este partido. Cárgalo antes o usa un marcador administrativo.",
+  "manual.encounter.administrative.matchRequired":
+    "Elige un marcador cargado o usa un marcador administrativo.",
+  "manual.errors.results.invalid_selection": "La propuesta no es válida. Revisa los marcadores.",
+  "manual.errors.results.duplicate_provider_match":
+    "Usaste el mismo marcador en dos partidos oficiales.",
+  "manual.errors.results.reference_already_claimed":
+    "Un marcador de esta propuesta ya cuenta en otro enfrentamiento.",
+  "manual.errors.results.candidate_not_associated":
+    "Un marcador de esta propuesta ya no pertenece a este enfrentamiento.",
+  "manual.errors.results.provider_match_snapshot_missing":
+    "Faltan los datos de un marcador de esta propuesta. Inténtalo más tarde.",
+  "encounter.manual.form.title": "Cargar el resultado",
+  "encounter.manual.form.description":
+    "Escribe el marcador de cada partido. Después lo revisas y lo propones al rival.",
+  "encounter.manual.form.alternative": "Cargar otro marcador",
+  "encounter.manual.form.alternativeDescription":
+    "Corrige lo que no coincide, sea el marcador o las estadísticas de un jugador. Cualquier cambio que envíes lo decide la organización.",
+  "encounter.manual.form.operator": "Cargar resultado como organización",
+  "encounter.manual.form.operatorDescription":
+    "Escribe el marcador y apruébalo sin esperar a los equipos. Se te pedirá un motivo.",
+  "encounter.manual.form.submit": "Guardar y revisar propuesta",
+  "encounter.manual.form.operatorSubmit": "Guardar y aprobar",
+  "encounter.manual.form.submitting": "Guardando…",
+  "encounter.manual.form.unknown":
+    "No sabemos si el marcador se guardó. Vuelve a enviarlo: no se duplicará.",
+  "encounter.manual.form.goals": ({ team }) => `Goles de ${team}`,
+  "encounter.manual.early.title": "Aún no puedes cargar el resultado",
+  "encounter.manual.early.description": ({ time }) =>
+    `La carga se abre cuando empiece el último partido: ${time}.`,
+  "encounter.manual.players.team": ({ team, count }) =>
+    `${team} · ${count === 1 ? "1 jugador" : `${count} jugadores`}`,
+  "encounter.manual.players.label": ({ team, slot }) =>
+    `Jugadores de ${team} en el partido ${slot}`,
+  "encounter.manual.players.help":
+    "Marca a quienes jugaron, aunque no hayan marcado: así cuenta su partido.",
+  "encounter.manual.players.all": "Marcar todos",
+  "encounter.manual.players.empty": "Este equipo no tiene jugadores en su plantilla.",
+  "encounter.manual.players.unnamed": "Jugador sin nombre",
+  "encounter.manual.players.goals": "Goles",
+  "encounter.manual.players.assists": "Asistencias",
+  "encounter.manual.players.yellowCards": "Amarillas",
+  "encounter.manual.players.redCards": "Rojas",
+  "encounter.manual.line.goals": ({ count }) => (count === 1 ? "1 gol" : `${count} goles`),
+  "encounter.manual.line.assists": ({ count }) =>
+    count === 1 ? "1 asistencia" : `${count} asistencias`,
+  "encounter.manual.line.yellowCards": ({ count }) =>
+    count === 1 ? "1 amarilla" : `${count} amarillas`,
+  "encounter.manual.line.redCards": ({ count }) => (count === 1 ? "1 roja" : `${count} rojas`),
+  "encounter.manual.line.appearances": ({ count }) =>
+    count === 1 ? "1 jugador participó" : `${count} jugadores participaron`,
+  "encounter.manual.line.noPlayers": "Sin estadísticas de jugadores",
+  "encounter.manual.captured": ({ author, time }) => `Cargado por ${author} · ${time}`,
+  "encounter.manual.captured.organizer": "la organización",
+  "encounter.manual.badge.proposed": "En la propuesta",
+  "encounter.manual.badge.official": "Oficial",
   "encounter.detail.ea": "Partidos EA",
   "encounter.detail.restricted": "Acceso restringido",
   "encounter.detail.empty": "Sin solicitudes",

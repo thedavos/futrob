@@ -258,6 +258,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     competitions: competitions.repository,
     resultSources: competitions.resultSources,
     teams,
+    contacts: identity.contacts,
     results,
     candidates: candidateNotices,
     syncQuota: billing.planLimits.providerSyncQuota,

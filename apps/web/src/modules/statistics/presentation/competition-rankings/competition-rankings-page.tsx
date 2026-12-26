@@ -40,6 +40,7 @@ import {
 import { useEffectivePermissions } from "@/shared/presentation/query/use-effective-permissions.ts";
 import { styles } from "./competition-rankings-page.styles.ts";
 import { useCompetitionRankingsQuery, useRankingNames } from "./competition-rankings-queries.ts";
+import { DataSourceNotice } from "../data-source-notice.tsx";
 import { RankingPlayerDetail } from "./competition-rankings-player-detail.tsx";
 import { RankingHeader, RankingMeta } from "./competition-rankings-summary.tsx";
 import {
@@ -51,6 +52,7 @@ import { CompetitionRankingsSkeleton } from "./competition-rankings-skeleton.tsx
 import {
   RANKING_KIND_COPY,
   RANKING_KINDS,
+  isRankingAvailable,
   rankingFormatters,
   rankingNamesFromSnapshots,
   rankingNamesOf,
@@ -132,14 +134,21 @@ export function CompetitionRankingsPageView({
   state,
 }: Scope & KindSelection & { readonly state: CompetitionRankingsState }) {
   const { locale, t } = useI18n();
-  const formatters = rankingFormatters(locale);
+  const formatters = rankingFormatters(
+    locale,
+    state.kind === "ready" ? state.data.dataSource : undefined,
+  );
   const isLoading = state.kind === "loading";
   const loadingMessage = isLoading ? t("competition.rankings.loading") : "";
 
   return (
     <main {...applyStyles(styles.content)}>
       <RankingHeader
-        snapshot={state.kind === "ready" ? selectRankingSnapshot(state.data, rankingKind) : null}
+        snapshot={
+          state.kind === "ready" && isRankingAvailable(state.data, rankingKind)
+            ? selectRankingSnapshot(state.data, rankingKind)
+            : null
+        }
         formatters={formatters}
         t={t}
       />
@@ -173,8 +182,12 @@ export function CompetitionRankingsPageView({
                       t={t}
                     />
                   ) : null}
+                  <DataSourceNotice
+                    manual={state.data.dataSource?.resultSource === "manual"}
+                    metrics={state.data.dataSource?.unavailableMetrics}
+                  />
                   {state.data.rankings.length === 0 ? (
-                    <RankingEmpty computed={false} t={t} />
+                    <RankingEmptyState variant="notComputed" t={t} />
                   ) : (
                     <RankingTabs
                       key={competitionId}
@@ -278,7 +291,7 @@ function RankingTabs({
               kind={kind}
               names={names}
               selection={selection}
-              snapshot={selectRankingSnapshot(data, kind)}
+              snapshot={isRankingAvailable(data, kind) ? selectRankingSnapshot(data, kind) : null}
               t={t}
             />
           </TabsContent>
@@ -340,8 +353,9 @@ function KindPanel({
       />
     ) : null;
   const main = (() => {
-    if (!snapshot) return <RankingEmpty computed={false} t={t} />;
-    if (rows === 0) return <RankingEmpty computed t={t} />;
+    if (!isRankingAvailable(data, kind)) return <RankingEmptyState variant="notMeasured" t={t} />;
+    if (!snapshot) return <RankingEmptyState variant="notComputed" t={t} />;
+    if (rows === 0) return <RankingEmptyState variant="empty" t={t} />;
     return (
       <RankingTable
         comparison={comparison && comparison.players.size > 2 ? comparison : null}
@@ -383,23 +397,19 @@ function KindPanel({
   );
 }
 
-function RankingEmpty({ computed, t }: { readonly computed: boolean; readonly t: Translator }) {
+function RankingEmptyState({
+  t,
+  variant,
+}: {
+  readonly t: Translator;
+  readonly variant: "empty" | "notComputed" | "notMeasured";
+}) {
   return (
     <EmptyState visual={RankingIcon}>
       <EmptyStateCopy>
-        <EmptyStateTitle>
-          {t(
-            computed
-              ? "competition.rankings.empty.title"
-              : "competition.rankings.notComputed.title",
-          )}
-        </EmptyStateTitle>
+        <EmptyStateTitle>{t(`competition.rankings.${variant}.title`)}</EmptyStateTitle>
         <EmptyStateDescription>
-          {t(
-            computed
-              ? "competition.rankings.empty.description"
-              : "competition.rankings.notComputed.description",
-          )}
+          {t(`competition.rankings.${variant}.description`)}
         </EmptyStateDescription>
       </EmptyStateCopy>
     </EmptyState>

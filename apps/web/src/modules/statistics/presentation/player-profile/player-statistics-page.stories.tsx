@@ -36,6 +36,7 @@ import {
   gameProfileUnavailableRatingFixture,
 } from "./player-statistics-page.fixtures.ts";
 import { gameProfileQueryFromRange } from "./player-statistics-period.ts";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
 import { PlayerStatisticsPage } from "./player-statistics-page.tsx";
 
 function ignorePeriodChange(): void {}
@@ -79,6 +80,7 @@ const SCENARIO_IDS = [
   "needsClub",
   "needsGameAccount",
   "empty",
+  "finishedManual",
   "partial",
   "emptyEvolution",
   "unavailableRating",
@@ -158,6 +160,7 @@ function scenarioState(id: ScenarioId): PlayerStatisticsStoryState {
     case "needsGameAccount":
       return { profile: { status: "needs_game_account" } };
     case "empty":
+    case "finishedManual":
       return { profile: { status: "ready", profile: gameProfileEmptySampleFixture() } };
     case "partial":
       return { profile: { status: "ready", profile: gameProfilePartialFixture() } };
@@ -177,6 +180,18 @@ function hydratePlayerStatisticsQueries(
   state: PlayerStatisticsStoryState,
   scenario: ScenarioId,
 ): void {
+  if (scenario === "finishedManual") {
+    client.setQueryData(queryKeys.competitions.mine(), {
+      competitions: [
+        accessibleCompetitionFixture({
+          name: "Copa Barrio",
+          status: "finished",
+          resultSource: "manual",
+          manualPlayerStatsEnabled: true,
+        }),
+      ],
+    });
+  }
   const active =
     state.profile !== "pending" &&
     state.profile !== "error" &&
@@ -625,4 +640,22 @@ export const PlusShortPeriod: Story = {
 export const PlusEnglish: Story = {
   args: { scenario: "allPositions" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} locale="en" />,
+};
+
+export const FinishedManualCompetition: Story = {
+  name: "Finished manual competition, no EA matches",
+  args: { scenario: "finishedManual" },
+  parameters: { a11y: { test: "error" } },
+  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
+  play: async ({ canvasElement }) => {
+    const section = within(
+      await within(canvasElement).findByRole("region", {
+        name: "Estadísticas oficiales de tus competiciones",
+      }),
+    );
+    await expect(section.getByRole("link", { name: /Copa Barrio/ })).toHaveAttribute(
+      "href",
+      "/player/competitions/competition-liga/stats",
+    );
+  },
 };

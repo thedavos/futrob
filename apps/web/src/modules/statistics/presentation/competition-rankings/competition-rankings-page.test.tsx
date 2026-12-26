@@ -13,6 +13,7 @@ import {
   rankingsWithArrivingTeamFixture,
   teamDetailFixture,
 } from "./competition-rankings.fixtures.ts";
+import { manualRankingsFixture } from "../manual-data-source.fixtures.ts";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...props }: { to: string; children?: ReactNode }) => (
@@ -167,6 +168,20 @@ describe("Competition player rankings", () => {
     expect(status.isConnected).toBe(true);
     expect(status.textContent).toBe("");
     expect(table.closest("[aria-busy='true']")).toBeNull();
+  });
+
+  it("never shows zero minutes or an empty ranking for what a manual competition skips", async () => {
+    stubViewport(90);
+    serve({ rankings: () => Response.json(manualRankingsFixture) });
+    renderRoute();
+
+    const table = await screen.findByRole("table", { name: "Ranking de goleadores" });
+    expect(within(table).queryByText(/^0( min)?$/)).toBeNull();
+    expect(screen.getByText("Los resultados de esta competición se cargan a mano.")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Porteros" }));
+    expect(await screen.findByText("Esta competición no lo mide")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("shows the scorer ranking with criterion, eligibility and resolved names", async () => {

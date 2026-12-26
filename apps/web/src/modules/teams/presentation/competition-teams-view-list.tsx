@@ -54,6 +54,7 @@ export function TeamList({
   onLoadMoreTeams,
   query = "",
   filter = "all",
+  manualResults = false,
   summary,
   onQueryChange,
   onFilterChange,
@@ -79,9 +80,9 @@ export function TeamList({
     );
   }
 
-  const counts = summary ?? summarizeCompetitionTeams(items);
+  const counts = summary ?? summarizeCompetitionTeams(items, manualResults);
   const visibleItems = filterCompetitionTeams(items, query, filter);
-  const { attention, others } = groupCompetitionTeams(visibleItems);
+  const { attention, others } = groupCompetitionTeams(visibleItems, manualResults);
   const grouped = filter === "all" && attention.length > 0;
   const hasActiveFilters = query.trim().length > 0 || filter !== "all";
 
@@ -100,11 +101,15 @@ export function TeamList({
                 label: t("competition.teams.filter.pending"),
                 count: counts.pending,
               },
-              {
-                value: "no_club",
-                label: t("competition.teams.filter.noClub"),
-                count: counts.noClub,
-              },
+              ...(manualResults
+                ? []
+                : [
+                    {
+                      value: "no_club" as const,
+                      label: t("competition.teams.filter.noClub"),
+                      count: counts.noClub,
+                    },
+                  ]),
             ]}
           />
           <div {...applyStyles(styles.search)}>
@@ -143,18 +148,24 @@ export function TeamList({
               <TeamGrid
                 title={t("competition.teams.list.attention")}
                 items={attention}
+                manualResults={manualResults}
                 onSelectTeam={onSelectTeam}
               />
               {others.length ? (
                 <TeamGrid
                   title={t("competition.teams.list.others")}
                   items={others}
+                  manualResults={manualResults}
                   onSelectTeam={onSelectTeam}
                 />
               ) : null}
             </>
           ) : (
-            <TeamGrid items={visibleItems} onSelectTeam={onSelectTeam} />
+            <TeamGrid
+              items={visibleItems}
+              manualResults={manualResults}
+              onSelectTeam={onSelectTeam}
+            />
           )}
         </nav>
       )}
@@ -175,8 +186,9 @@ export function TeamList({
 function TeamGrid({
   title,
   items,
+  manualResults = false,
   onSelectTeam,
-}: Pick<TeamListProps, "items" | "onSelectTeam"> & { readonly title?: string }) {
+}: Pick<TeamListProps, "items" | "manualResults" | "onSelectTeam"> & { readonly title?: string }) {
   return (
     <div {...applyStyles(styles.group)}>
       {title ? (
@@ -187,7 +199,12 @@ function TeamGrid({
       ) : null}
       <div {...applyStyles(styles.grid)}>
         {items.map((item) => (
-          <TeamTile key={item.team.id} item={item} onSelectTeam={onSelectTeam} />
+          <TeamTile
+            key={item.team.id}
+            item={item}
+            manualResults={manualResults}
+            onSelectTeam={onSelectTeam}
+          />
         ))}
       </div>
     </div>
@@ -196,9 +213,11 @@ function TeamGrid({
 
 function TeamTile({
   item,
+  manualResults,
   onSelectTeam,
 }: {
   readonly item: CompetitionTeamManagementSummaryDto;
+  readonly manualResults: boolean;
   readonly onSelectTeam: TeamListProps["onSelectTeam"];
 }) {
   const { t } = useI18n();
@@ -220,17 +239,19 @@ function TeamTile({
           <span title={team.name} {...applyStyles(typography.subtitle, styles.name)}>
             {team.name}
           </span>
-          <span
-            {...applyStyles(
-              typography.caption,
-              styles.meta,
-              !externalClub && !rejected && styles.warningMeta,
-            )}
-          >
-            {externalClub
-              ? t("competition.teams.list.linked")
-              : t("competition.teams.list.noClubBadge")}
-          </span>
+          {manualResults ? null : (
+            <span
+              {...applyStyles(
+                typography.caption,
+                styles.meta,
+                !externalClub && !rejected && styles.warningMeta,
+              )}
+            >
+              {externalClub
+                ? t("competition.teams.list.linked")
+                : t("competition.teams.list.noClubBadge")}
+            </span>
+          )}
         </span>
       </span>
       <span {...applyStyles(styles.capacity)}>

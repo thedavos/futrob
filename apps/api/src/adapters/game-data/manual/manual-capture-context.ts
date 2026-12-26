@@ -6,6 +6,7 @@ import type {
   ManualCapturePlayer,
   ManualCaptureRosterReader,
 } from "@futrob/game-data";
+import type { ActorContactReader } from "@futrob/identity";
 import { RESULT_PERMISSION, type TeamRepresentationPort } from "@futrob/results";
 import {
   officialMatchSchedules,
@@ -23,6 +24,7 @@ import type {
 import type {
   CompetitionRosterMembershipRepository,
   PlayerGameAccountRepository,
+  PlayerProfileBatchReader,
   TeamRepository,
 } from "@futrob/teams";
 
@@ -73,7 +75,10 @@ export class SchedulingManualCaptureEncounterReader implements ManualCaptureEnco
   }
 }
 
-/** The roster of a Team, named by the game account each player declared for it. */
+/**
+ * The roster of a Team, named by the game account each player declared for it. A manual
+ * competition asks nobody for one, so the rest go by the name of their Futrob account.
+ */
 export class TeamsManualCaptureRosterReader implements ManualCaptureRosterReader {
   constructor(
     private readonly rosters: Pick<CompetitionRosterMembershipRepository, "listByTeam">,
@@ -81,6 +86,8 @@ export class TeamsManualCaptureRosterReader implements ManualCaptureRosterReader
       PlayerGameAccountRepository,
       "findByIds" | "listByProfile" | "listByProfiles"
     >,
+    private readonly profiles: Pick<PlayerProfileBatchReader, "findByIds">,
+    private readonly contacts: ActorContactReader,
   ) {}
 
   async listPlayers(
@@ -106,13 +113,43 @@ export class TeamsManualCaptureRosterReader implements ManualCaptureRosterReader
         nameByProfile.set(account.playerProfileId, account.identifier);
       }
     }
-    return memberships.map(({ playerProfileId, gameAccountId }) => ({
+    const players = memberships.map(({ playerProfileId, gameAccountId }) => ({
       playerProfileId,
       displayName:
         (gameAccountId === null
           ? nameByProfile.get(playerProfileId)
           : nameByAccount.get(gameAccountId)) ?? null,
     }));
+    const accountNames = await this.accountNamesOf(
+      players.flatMap((player) => (player.displayName === null ? player.playerProfileId : [])),
+    );
+    return players.map((player) => ({
+      ...player,
+      displayName: player.displayName ?? accountNames.get(player.playerProfileId) ?? null,
+    }));
+  }
+
+  /** Futrob account names by player profile. The contact's email never leaves this method. */
+  private async accountNamesOf(
+    profileIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    if (profileIds.length === 0) return new Map();
+    const profiles = await this.profiles.findByIds(profileIds);
+    const contacts = await this.contacts.listByActorIds(profiles.map(({ actorId }) => actorId));
+    const nameByActor = new Map(
+      contacts.flatMap(({ actorId, displayName, email }) => {
+        const name = displayName.trim();
+        // Rivals read this list: an account named after its own address stays unnamed.
+        const isAddress = name.toLowerCase() === email.trim().toLowerCase();
+        return name === "" || isAddress ? [] : [[actorId, name] as const];
+      }),
+    );
+    return new Map(
+      profiles.flatMap(({ id, actorId }) => {
+        const name = nameByActor.get(actorId);
+        return name === undefined ? [] : [[id, name] as const];
+      }),
+    );
   }
 
   private async accountsOf(profileIds: readonly string[]) {

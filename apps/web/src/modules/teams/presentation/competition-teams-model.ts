@@ -23,6 +23,7 @@ function lacksExternalClub(item: CompetitionTeamManagementSummaryDto): boolean {
 
 export function summarizeCompetitionTeams(
   items: readonly CompetitionTeamManagementSummaryDto[],
+  manualResults = false,
 ): CompetitionTeamsSummary {
   let approved = 0;
   let players = 0;
@@ -34,7 +35,7 @@ export function summarizeCompetitionTeams(
       players += item.roster.memberCount;
     }
     if (item.entry.status === "pending") pending += 1;
-    if (lacksExternalClub(item)) noClub += 1;
+    if (!manualResults && lacksExternalClub(item)) noClub += 1;
   }
   return { approved, players, pending, noClub, loaded: items.length };
 }
@@ -57,11 +58,16 @@ export function filterCompetitionTeams(
   });
 }
 
-export function groupCompetitionTeams(items: readonly CompetitionTeamManagementSummaryDto[]) {
+/** A missing EA club needs attention only where results come from EA. */
+export function groupCompetitionTeams(
+  items: readonly CompetitionTeamManagementSummaryDto[],
+  manualResults = false,
+) {
   const attention: CompetitionTeamManagementSummaryDto[] = [];
   const others: CompetitionTeamManagementSummaryDto[] = [];
   for (const item of items) {
-    if (item.entry.status === "pending" || lacksExternalClub(item)) attention.push(item);
+    if (item.entry.status === "pending" || (!manualResults && lacksExternalClub(item)))
+      attention.push(item);
     else others.push(item);
   }
   return { attention, others };

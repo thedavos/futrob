@@ -93,6 +93,8 @@ export type CompetitionTeamsViewProps = {
   readonly busy?: boolean;
   readonly error?: SupportError | null;
   readonly capabilities: TeamConsoleCapabilities;
+  /** The competition types its results in, so EA clubs are neither shown nor asked for. */
+  readonly manualResults?: boolean;
   readonly invitationUrl?: string | null;
   readonly onSelectTeam: (teamId: string | null) => void;
   readonly onLoadMoreTeams?: () => Promise<void>;
@@ -116,7 +118,7 @@ export function CompetitionTeamsView(props: CompetitionTeamsViewProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CompetitionTeamsFilter>("all");
-  const summary = summarizeCompetitionTeams(props.items);
+  const summary = summarizeCompetitionTeams(props.items, props.manualResults);
   const selected = Boolean(props.selectedTeamId);
   const loadingStatus = selected
     ? props.loadingDetail

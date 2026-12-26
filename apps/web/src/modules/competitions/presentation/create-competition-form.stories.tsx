@@ -151,6 +151,24 @@ export const LivePreview: Story = {
   },
 };
 
+export const ManualResults: Story = {
+  name: "Resultados a mano",
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await fillIdentity(canvasElement);
+    await expect(canvas.queryByRole("checkbox", { name: /estadísticas/i })).toBeNull();
+    await userEvent.click(canvas.getByRole("radio", { name: "Manual" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: /estadísticas/i }));
+    await userEvent.click(canvas.getByRole("button", { name: "Crear borrador" }));
+    await expect(await canvas.findByText("Configuración creada")).toBeVisible();
+    await expect(competitionsStoryRequests().lastCreateInput).toMatchObject({
+      resultSource: "manual",
+      manualPlayerStatsEnabled: true,
+    });
+  },
+};
+
 export const DefaultCover: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
