@@ -21,10 +21,9 @@ import type {
 } from "@futrob/competitions";
 import type { OrganizationRepository } from "@futrob/organizations";
 import type { OfficialResultReaderPort } from "@futrob/results";
-import type { FixturePlanRepository } from "@futrob/scheduling";
+import type { CompetitionFixtureSourcePort, FixturePlanRepository } from "@futrob/scheduling";
 import type { ClockPort } from "@futrob/shared-kernel";
 import type {
-  CompetitionStandingContextReaderPort,
   CompetitionStandingSnapshotRepository,
   RankingSnapshotRepository,
 } from "@futrob/statistics";
@@ -48,7 +47,11 @@ import {
   RosterPublicPlayerDirectory,
   TeamsPublicTeamDirectory,
 } from "@/adapters/public-portal/directories.ts";
-import { singleFlightPublicReaders } from "@/adapters/public-portal/single-flight-readers.ts";
+import {
+  singleFlightFixturePlans,
+  singleFlightPublicReaders,
+} from "@/adapters/public-portal/single-flight-readers.ts";
+import { FixtureStandingContextReader } from "@/adapters/statistics/fixture-standing-context-reader.ts";
 
 import { readVerifiedCrest } from "@/adapters/game-data/ea-clubs/verified-crest.ts";
 import { ResultGraphics } from "@/adapters/public-portal/graphics/result-graphics.ts";
@@ -64,7 +67,7 @@ export function createPublicPortalModule(input: {
     "listApprovedTeamIdsByCompetition" | "listByCompetition"
   >;
   readonly standings: CompetitionStandingSnapshotRepository;
-  readonly standingContext: CompetitionStandingContextReaderPort;
+  readonly fixtureSource: CompetitionFixtureSourcePort;
   readonly rankings: Pick<RankingSnapshotRepository, "findByCompetitionAndKind">;
   readonly fixturePlans: Pick<FixturePlanRepository, "listActive" | "listActiveTeamIds">;
   readonly officialResults: Pick<OfficialResultReaderPort, "listScoresByCompetition">;
@@ -84,15 +87,20 @@ export function createPublicPortalModule(input: {
     input.organizations,
     input.competitions,
   );
+  const sharedPlans = singleFlightFixturePlans(input.fixturePlans);
   const { standings, calendar, bracket, rankings, rules, teams, players } =
     singleFlightPublicReaders({
       standings: new StatisticsPublicStandingsReader({
         standings: input.standings,
-        standingContext: input.standingContext,
+        standingContext: new FixtureStandingContextReader({
+          fixturePlans: sharedPlans,
+          results: input.officialResults,
+          source: input.fixtureSource,
+        }),
         clock: input.clock,
       }),
-      calendar: new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults),
-      bracket: new SchedulingPublicBracketReader(input.fixturePlans, input.officialResults),
+      calendar: new SchedulingPublicCalendarReader(sharedPlans, input.officialResults),
+      bracket: new SchedulingPublicBracketReader(sharedPlans, input.officialResults),
       rankings: new StatisticsPublicRankingsReader(input.rankings),
       rules: new CompetitionsPublicRulesReader(input.competitions),
       teams: new TeamsPublicTeamDirectory({
