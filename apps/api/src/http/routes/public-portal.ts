@@ -247,7 +247,9 @@ export function registerPublicPortalRoutes(app: Hono, deps: AppDeps): void {
       : graphics && deps.resultGraphicsEnabled
         ? "if_listed"
         : undefined;
-    const result = await publicPortal.getCalendar.execute({
+    // One round is read to check that the images made from it are still current.
+    const { getCalendar } = roundRef ? publicPortal.versionReads : publicPortal;
+    const result = await getCalendar.execute({
       key: keyOf(params),
       roundRef,
       share,

@@ -29,7 +29,7 @@ import {
 } from "@futrob/shared-kernel";
 import { parseOrganizationSlug } from "@futrob/organizations";
 import type { ProviderMatchRepository } from "@futrob/game-data";
-import type { FixtureEncounter } from "@futrob/scheduling";
+import type { FixtureEncounter, FixturePlan } from "@futrob/scheduling";
 import {
   COMPETITION_STANDING_FORMULA_VERSION,
   competitionWideStandingTable,
@@ -48,6 +48,7 @@ import {
   stubFetch,
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
+import { deferred } from "@/testing/deferred.ts";
 import { PUBLIC_READ_CACHE_CONTROL } from "@/utils/http-response.ts";
 
 /** `GET …/standings` as validated by clients released before #359: strict, without `tables`. */
@@ -1165,6 +1166,18 @@ async function graphicRefs(ctx: Setup) {
   return calendar.entries.flatMap((entry) => (entry.resultRef ? [entry.resultRef] : []));
 }
 
+const rescheduled = (plans: readonly FixturePlan[], scheduledStartAt: Date) =>
+  plans.map((plan) => ({
+    ...plan,
+    stages: plan.stages.map((stage) => ({
+      ...stage,
+      rounds: stage.rounds.map((round) => ({
+        ...round,
+        encounters: round.encounters.map((entry) => ({ ...entry, scheduledStartAt })),
+      })),
+    })),
+  }));
+
 describe("public fixture distribution", () => {
   const before = new Date("2026-08-30T00:00:00Z");
   async function fixtures(ctx: Setup) {
@@ -1260,24 +1273,78 @@ describe("public fixture distribution", () => {
       asCompetitionId(ctx.competitionId),
     );
     const next = new Date("2026-09-22T03:30:00Z");
-    vi.spyOn(repo, "listActive").mockResolvedValue(
-      plans.map((plan) => ({
-        ...plan,
-        stages: plan.stages.map((stage) => ({
-          ...stage,
-          rounds: stage.rounds.map((round) => ({
-            ...round,
-            encounters: round.encounters.map((entry) => ({ ...entry, scheduledStartAt: next })),
-          })),
-        })),
-      })),
-    );
+    vi.spyOn(repo, "listActive").mockResolvedValue(rescheduled(plans, next));
     expect((await ctx.anonymous(previous)).status).toBe(404);
     const updated = await read();
     expect(updated).toMatchObject({ ref, url: original.url, scheduledStartAt: next.toISOString() });
     expect(updated.version).not.toBe(original.version);
     expect((await ctx.anonymous(graphicUrl(path, updated.version))).status).toBe(200);
   });
+  it.each(["image", "round"] as const)(
+    "rejects the version replaced while a table read holds the old plan (%s check)",
+    async (check) => {
+      const ctx = await setup({ publish: true, clock: { now: () => before } });
+      const [ref] = await fixtures(ctx);
+      const path = `/${ctx.competitionId}/fixtures/${ref}`;
+      const { fixture } = await parseResponse(
+        getPublicFixtureResponseSchema,
+        await ctx.anonymous(path),
+      );
+      const { entries } = (
+        await parseResponse(
+          getPublicCalendarResponseSchema,
+          await ctx.anonymous(`/${ctx.competitionId}/calendar?include=graphics,fixtures`),
+        )
+      ).calendar;
+      const roundRef = entries.find((entry) => entry.fixtureRef === ref)?.roundRef;
+      const { modules } = ctx;
+      const repo = modules.scheduling.fixturePlans;
+      const outdated = await repo.listActive(
+        asOrganizationId(ctx.organizationId),
+        asCompetitionId(ctx.competitionId),
+      );
+      const started = deferred();
+      const gate = deferred();
+      const tables: (Response | Promise<Response>)[] = [];
+      const rescheduleDuringTableRead = async () => {
+        vi.spyOn(repo, "listActive")
+          .mockResolvedValue(rescheduled(outdated, new Date("2026-09-22T03:30:00Z")))
+          .mockImplementationOnce(async () => {
+            started.resolve();
+            await gate.promise;
+            return outdated;
+          });
+        tables.push(ctx.anonymous(`/${ctx.competitionId}/standings`));
+        await started.promise;
+        // The check asks for the scores right after the plan: by then it joined the table or not.
+        const results = modules.results.results;
+        const scores = results.listScoresByCompetition.bind(results);
+        vi.spyOn(results, "listScoresByCompetition").mockImplementation((...args) => {
+          gate.resolve();
+          return scores(...args);
+        });
+      };
+
+      if (check === "image") {
+        vi.spyOn(modules.publicPortal.graphics, "get").mockImplementationOnce(async () => {
+          await rescheduleDuringTableRead();
+          return { png: Buffer.from("png"), fallback: false, cache: "miss" };
+        });
+        expect((await ctx.anonymous(graphicUrl(path, fixture.version))).status).toBe(404);
+      } else {
+        await rescheduleDuringTableRead();
+        const round = await parseResponse(
+          getPublicCalendarResponseSchema,
+          await ctx.anonymous(
+            `/${ctx.competitionId}/calendar?include=graphics,fixtures&roundRef=${roundRef}`,
+          ),
+        );
+        expect(round.graphicVersions?.[fixture.ref]).toMatch(/^[a-f0-9]{64}$/);
+        expect(round.graphicVersions?.[fixture.ref]).not.toBe(fixture.version);
+      }
+      expect((await Promise.all(tables)).map((table) => table.status)).toEqual([200]);
+    },
+  );
   it("suppresses fixture references when disabled, approved or unlisted", async () => {
     const options = { publish: true, clock: { now: () => before } };
     const disabled = await setup({ ...options, graphics: false });

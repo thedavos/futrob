@@ -50,6 +50,7 @@ import {
 import {
   singleFlightFixturePlans,
   singleFlightPublicReaders,
+  type PublicCompetitionReaders,
 } from "@/adapters/public-portal/single-flight-readers.ts";
 import { FixtureStandingContextReader } from "@/adapters/statistics/fixture-standing-context-reader.ts";
 
@@ -87,30 +88,33 @@ export function createPublicPortalModule(input: {
     input.organizations,
     input.competitions,
   );
-  const sharedPlans = singleFlightFixturePlans(input.fixturePlans);
+  const readersFrom = (
+    fixturePlans: Pick<FixturePlanRepository, "listActive">,
+  ): PublicCompetitionReaders => ({
+    standings: new StatisticsPublicStandingsReader({
+      standings: input.standings,
+      standingContext: new FixtureStandingContextReader({
+        fixturePlans,
+        results: input.officialResults,
+        source: input.fixtureSource,
+      }),
+      clock: input.clock,
+    }),
+    calendar: new SchedulingPublicCalendarReader(fixturePlans, input.officialResults),
+    bracket: new SchedulingPublicBracketReader(fixturePlans, input.officialResults),
+    rankings: new StatisticsPublicRankingsReader(input.rankings),
+    rules: new CompetitionsPublicRulesReader(input.competitions),
+    teams: new TeamsPublicTeamDirectory({
+      teams: input.teams,
+      entries: input.entries,
+      fixturePlans: input.fixturePlans,
+      connections: input.connections,
+    }),
+    players: new RosterPublicPlayerDirectory(input.rosters, input.accounts),
+  });
   const { standings, calendar, bracket, rankings, rules, teams, players } =
-    singleFlightPublicReaders({
-      standings: new StatisticsPublicStandingsReader({
-        standings: input.standings,
-        standingContext: new FixtureStandingContextReader({
-          fixturePlans: sharedPlans,
-          results: input.officialResults,
-          source: input.fixtureSource,
-        }),
-        clock: input.clock,
-      }),
-      calendar: new SchedulingPublicCalendarReader(sharedPlans, input.officialResults),
-      bracket: new SchedulingPublicBracketReader(sharedPlans, input.officialResults),
-      rankings: new StatisticsPublicRankingsReader(input.rankings),
-      rules: new CompetitionsPublicRulesReader(input.competitions),
-      teams: new TeamsPublicTeamDirectory({
-        teams: input.teams,
-        entries: input.entries,
-        fixturePlans: input.fixturePlans,
-        connections: input.connections,
-      }),
-      players: new RosterPublicPlayerDirectory(input.rosters, input.accounts),
-    });
+    singleFlightPublicReaders(readersFrom(singleFlightFixturePlans(input.fixturePlans)));
+  const unshared = { competitions, clock: input.clock, ...readersFrom(input.fixturePlans) };
   return {
     graphics: new ResultGraphics(
       {
@@ -122,6 +126,17 @@ export function createPublicPortalModule(input: {
       },
       input.clock,
     ),
+    /**
+     * For checking that a graphic version is still current. Joining a load that started before
+     * the change would accept the outdated version, so these reads never share one.
+     */
+    versionReads: {
+      getCompetition: new GetPublicCompetitionUseCase(unshared),
+      getStandings: new GetPublicStandingsUseCase(unshared),
+      getCalendar: new GetPublicCalendarUseCase(unshared),
+      getFixture: new GetPublicFixtureUseCase(unshared),
+      getResult: new GetPublicResultUseCase(unshared),
+    },
     listCompetitions: new ListPublicCompetitionsUseCase(
       new DiscoveryPublishedCompetitionDirectory(input.discovery, input.organizations),
     ),

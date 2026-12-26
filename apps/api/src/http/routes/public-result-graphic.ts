@@ -70,8 +70,12 @@ function versionedResult(
 }
 
 type FixtureAddress = Omit<Address, "resultRef"> & { fixtureRef: string };
-export async function readPublicFixture(deps: AppDeps, webBaseUrl: string, params: FixtureAddress) {
-  const portal = deps.modules.publicPortal;
+export async function readPublicFixture(
+  deps: AppDeps,
+  webBaseUrl: string,
+  params: FixtureAddress,
+  portal = deps.modules.publicPortal,
+) {
   if (!deps.resultGraphicsEnabled)
     return err({ code: "public_portal.competition_not_found" } as const);
   const read = await portal.getFixture.execute({
@@ -262,7 +266,8 @@ export async function resultGraphicResponse(
   query: GetPublicResultGraphicQuery,
   signal: AbortSignal,
 ) {
-  const portal = deps.modules.publicPortal;
+  const { publicPortal } = deps.modules;
+  const portal = { ...publicPortal, ...publicPortal.versionReads };
   if (!deps.resultGraphicsEnabled) return unavailable();
   if (!portal.graphics.admit()) return busy();
   const current = async () => {
@@ -284,7 +289,7 @@ export async function resultGraphicResponse(
     }
     if ("tableRef" in params) return standingsPage(portal, webBaseUrl, params, query.v);
     if ("fixtureRef" in params) {
-      const read = await readPublicFixture(deps, webBaseUrl, params);
+      const read = await readPublicFixture(deps, webBaseUrl, params, portal);
       return read.isOk() && read.value.fixture.version === query.v ? read.value.fixture : null;
     }
     const read = await readPublicResult(portal, webBaseUrl, params);
