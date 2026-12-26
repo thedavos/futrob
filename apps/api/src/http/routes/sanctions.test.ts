@@ -217,8 +217,9 @@ describe("apps/api http competition sanctions", () => {
       role: "player",
       createdAt: new Date("2026-11-10T12:00:00Z"),
     });
-    // The oldest account names the player: move the clock so a tie cannot pick by random id.
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1_000 });
+    // The oldest account names the player: create the second one later, whatever the clock says.
+    const [oldest] = await accounts.listByProfile(await profileOf(condor));
+    vi.useFakeTimers({ toFake: ["Date"], now: oldest!.createdAt.getTime() + 1_000 });
     const second = await post(app, "/v1/players/me/game-accounts", condor, {
       identifier: "CondorAlt",
       platform: "playstation",
