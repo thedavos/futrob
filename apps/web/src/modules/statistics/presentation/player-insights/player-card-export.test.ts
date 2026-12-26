@@ -9,7 +9,7 @@ import {
   type PlayerCardArt,
 } from "./player-card-art.ts";
 import { cardFileName, loadCardCrest, shareOrDownload } from "./player-card-export.ts";
-import { radarPoint, radarShape } from "./radar-geometry.ts";
+import { radarOutline, radarPoint } from "./radar-geometry.ts";
 
 const file = new File(["png"], "futrob-davos282.png", { type: "image/png" });
 const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
@@ -142,8 +142,8 @@ describe("drawing the player card", () => {
 
   it("never closes a radar over a missing score", () => {
     const center = { x: 0, y: 0 };
-    expect(radarShape([10, 20, 30, 40, 50], center, 100)).toMatchObject({ closed: true });
-    const gap = radarShape([10, null, 30, 0, 50], center, 100);
+    expect(radarOutline([10, 20, 30, 40, 50], center, 100)).toMatchObject({ closed: true });
+    const gap = radarOutline([10, null, 30, 0, 50], center, 100);
     expect(gap.closed).toBe(false);
     expect(gap.points).toHaveLength(4);
     expect(radarPoint(center, 100, 0, 5, 50).y).toBeCloseTo(-50);
