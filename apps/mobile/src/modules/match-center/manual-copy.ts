@@ -215,8 +215,10 @@ export function withManualWording(
       nextReview: "Review the score before sending your proposal.",
       nextCorrection: "Wrong score? Open a dispute and explain what to change.",
       nextAlternative: "Review your score before sending it.",
-      sameAlternative: "It's the same score. Sending it confirms the opponent’s proposal.",
-      differentAlternative: "Your score differs. The organizer will resolve the dispute.",
+      sameAlternative:
+        "It's the same entry (score and stats). Sending it confirms the opponent’s proposal.",
+      differentAlternative:
+        "The entry differs (score or stats). The organizer will resolve the dispute.",
       missingEvidence: "We couldn't load the proposed score. Refresh before confirming.",
       slotUnassigned: "No score yet",
       slotUnmatched: "This score belongs to other teams.",
@@ -255,7 +257,7 @@ export function withManualWording(
           trigger: "Propose another score",
           title: "Propose another score",
           description:
-            "The same score as the current proposal counts as confirming. A different one makes it a dispute.",
+            "The full entry (score and stats) is compared. Matching the current proposal confirms it; any change opens a dispute.",
         },
       },
       dialogSlots: "Score you send",
@@ -277,8 +279,10 @@ export function withManualWording(
     nextReview: "Revisa el marcador antes de enviar la propuesta.",
     nextCorrection: "Si el marcador está mal, abre una disputa y explica qué debe cambiar.",
     nextAlternative: "Revisa tu marcador antes de enviarlo.",
-    sameAlternative: "Es el mismo marcador. Enviarlo confirma la propuesta del rival.",
-    differentAlternative: "El marcador cambia. La organización resolverá la disputa.",
+    sameAlternative:
+      "Es la misma captura (marcador y estadísticas). Enviarla confirma la propuesta del rival.",
+    differentAlternative:
+      "La captura cambia (marcador o estadísticas). La organización resolverá la disputa.",
     missingEvidence: "No pudimos cargar el marcador propuesto. Actualiza antes de confirmar.",
     slotUnassigned: "Sin marcador",
     slotUnmatched: "Este marcador es de otros equipos.",
@@ -317,7 +321,7 @@ export function withManualWording(
         trigger: "Proponer otro marcador",
         title: "Proponer otro marcador",
         description:
-          "Si es el mismo marcador de la propuesta vigente, cuenta como confirmación. Si es otro, pasa a disputa.",
+          "Se compara toda la captura (marcador y estadísticas). Si coincide con la propuesta vigente, cuenta como confirmación; si cambia algún dato, pasa a disputa.",
       },
     },
     dialogSlots: "Marcador que envías",

@@ -35,7 +35,11 @@ import {
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { isUnauthorized, usePersonalClub } from "./player-space-data";
-import { EaPrerequisite, OfficialStatistics } from "./manual-player-states";
+import {
+  EaPrerequisite,
+  ManualOfficialStatisticsSection,
+  OfficialStatistics,
+} from "./manual-player-states";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -85,6 +89,7 @@ export function StatisticsScreen() {
     if (personal.clubId === undefined) {
       return (
         <EaPrerequisite
+          includeFinished
           loadingLabel={copy.statistics.loading}
           manual={<OfficialStatistics copy={copy} />}
         >
@@ -101,6 +106,7 @@ export function StatisticsScreen() {
     if (profile.data.status === "needs_club") {
       return (
         <EaPrerequisite
+          includeFinished
           loadingLabel={copy.statistics.loading}
           manual={<OfficialStatistics copy={copy} />}
         >
@@ -116,6 +122,7 @@ export function StatisticsScreen() {
     if (profile.data.status === "needs_game_account") {
       return (
         <EaPrerequisite
+          includeFinished
           loadingLabel={copy.statistics.loading}
           manual={<OfficialStatistics copy={copy} />}
         >
@@ -173,6 +180,7 @@ export function StatisticsScreen() {
             onViewChange={(view) => setPlusView({ scopeId: scope.id, view })}
           />
         ) : null}
+        <ManualOfficialStatisticsSection copy={copy} />
       </>
     );
   }

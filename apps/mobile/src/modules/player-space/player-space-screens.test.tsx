@@ -178,6 +178,71 @@ describe("a player of manual competitions alone", () => {
     renderApp("/player/matches");
     expect(await screen.findByText("Asocia un club para ver tus partidos")).toBeInTheDocument();
   });
+
+  it("keeps official statistics reachable after the player's manual competitions finish", async () => {
+    const api = manualPlayerApi();
+    const { totals, averages } = gameProfile.summary;
+    api.routes["/competitions/mine"] = json({
+      competitions: competitions.competitions.map((entry) => ({
+        ...entry,
+        competition: { ...entry.competition, resultSource: "manual", status: "finished" },
+      })),
+    } satisfies ListAccessibleCompetitionsResponse);
+    api.routes["/players/me/statistics"] = json({
+      statistics: {
+        playerProfileId: "profile-1",
+        matchesPlayed: 3,
+        minutes: 0,
+        totals: { ...totals, goals: 4, shots: 0, rating: 0 },
+        averages: { ...averages, rating: null },
+        per90: { ...averages, rating: null },
+        partial: gameProfile.summary.partial,
+        unavailableMetrics: ["minutes", "shots", "rating"],
+        sourceRevisionMax: 1,
+        updatedAt: "2026-09-17T02:00:00.000Z",
+      },
+    });
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("Goles: 4")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clubes EA" })).toBeNull();
+  });
+
+  it("shows official manual statistics even when an EA club and account are linked with zero EA matches", async () => {
+    const api = playerApi();
+    const { totals, averages } = gameProfile.summary;
+    api.routes["/competitions/mine"] = json({
+      competitions: competitions.competitions.map((entry) => ({
+        ...entry,
+        competition: { ...entry.competition, resultSource: "manual" },
+      })),
+    } satisfies ListAccessibleCompetitionsResponse);
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: {
+        ...gameProfile,
+        sampleSize: 0,
+        evolution: [],
+        summary: { ...gameProfile.summary, matchesPlayed: 0 },
+      },
+    });
+    api.routes["/players/me/statistics"] = json({
+      statistics: {
+        playerProfileId: "profile-1",
+        matchesPlayed: 2,
+        minutes: 0,
+        totals: { ...totals, goals: 5, shots: 0, rating: 0 },
+        averages: { ...averages, rating: null },
+        per90: { ...averages, rating: null },
+        partial: gameProfile.summary.partial,
+        unavailableMetrics: ["minutes", "shots", "rating"],
+        sourceRevisionMax: 1,
+        updatedAt: "2026-09-17T02:00:00.000Z",
+      },
+    });
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("Goles: 5")).toBeInTheDocument();
+    expect(screen.getByLabelText("Rating promedio: —, No disponible")).toBeInTheDocument();
+  });
 });
 
 describe("Mis partidos", () => {

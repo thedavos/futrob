@@ -2,7 +2,11 @@ import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { GetMyStatisticsResponse } from "@futrob/api-contracts";
 import { getFutrobClient } from "@/modules/api/futrob-client";
-import { playsOnlyManual } from "@/modules/competition/result-source";
+import {
+  hasManualCompetition,
+  hasOnlyManualHistory,
+  playsOnlyManual,
+} from "@/modules/competition/result-source";
 import { StatGrid, type Stat } from "@/modules/player-insights/insight-parts";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
@@ -20,10 +24,12 @@ import { LoginRedirect } from "./player-space-states";
 export function EaPrerequisite({
   loadingLabel,
   manual,
+  includeFinished = false,
   children,
 }: {
   loadingLabel: string;
   manual: ReactNode;
+  includeFinished?: boolean;
   children: ReactNode;
 }) {
   const generation = useSessionGeneration();
@@ -33,7 +39,23 @@ export function EaPrerequisite({
   const mine = useMyCompetitions();
   if (isUnauthorized(mine.error)) return <LoginRedirect />;
   if (mine.isPending) return <LoadingState label={loadingLabel} />;
-  return mine.data && playsOnlyManual(mine.data.competitions) ? manual : children;
+  const useManual =
+    mine.data &&
+    (includeFinished
+      ? hasOnlyManualHistory(mine.data.competitions)
+      : playsOnlyManual(mine.data.competitions));
+  return useManual ? manual : children;
+}
+
+/** Shows approved official statistics whenever the player has manual competitions, even with EA linked. */
+export function ManualOfficialStatisticsSection({ copy }: { copy: PlayerSpaceCopy }) {
+  const generation = useSessionGeneration();
+  useRefreshStaleOnReturn(
+    useMemo(() => mobileQueryKeys.playerSpace(generation, "my-competitions"), [generation]),
+  );
+  const mine = useMyCompetitions();
+  if (!mine.data || !hasManualCompetition(mine.data.competitions)) return null;
+  return <OfficialStatistics copy={copy} />;
 }
 
 type Statistics = NonNullable<GetMyStatisticsResponse["statistics"]>;

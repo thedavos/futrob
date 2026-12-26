@@ -39,3 +39,21 @@ export function playsOnlyManual(competitions: readonly AccessibleCompetitionDto[
     active.length > 0 && active.every(({ competition }) => competition.resultSource === "manual")
   );
 }
+
+/**
+ * Whether every competition the player has participated in (active or finished) is manual, so
+ * their official statistics screen should not be replaced by an EA prerequisite after seasons end.
+ */
+export function hasOnlyManualHistory(competitions: readonly AccessibleCompetitionDto[]): boolean {
+  const played = competitions.filter(({ role }) => role !== "staff");
+  return (
+    played.length > 0 && played.every(({ competition }) => competition.resultSource === "manual")
+  );
+}
+
+/** Whether the player participates or has participated in at least one manual competition. */
+export function hasManualCompetition(competitions: readonly AccessibleCompetitionDto[]): boolean {
+  return competitions.some(
+    ({ role, competition }) => role !== "staff" && competition.resultSource === "manual",
+  );
+}

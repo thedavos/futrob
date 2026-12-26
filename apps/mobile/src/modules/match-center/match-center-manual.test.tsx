@@ -73,6 +73,10 @@ function manualApi({
   selection = fx.noSelection(),
   candidates = [],
   start = START,
+  homeRoster = [
+    { playerProfileId: "p-ana", displayName: "Ana" },
+    { playerProfileId: "p-none", displayName: null },
+  ],
 }: {
   readonly as: "home" | "away" | "operator" | "reader";
   readonly slots?: 1 | 2;
@@ -80,6 +84,7 @@ function manualApi({
   readonly selection?: OfficialSelectionViewDto;
   readonly candidates?: readonly ManualCandidateDto[];
   readonly start?: string;
+  readonly homeRoster?: ListManualCandidatesResponse["home"]["roster"];
 }) {
   const state = { selection: manualSelection(selection, slots), candidates: [...candidates] };
   const sent: { path: string; body: unknown }[] = [];
@@ -173,10 +178,7 @@ function manualApi({
           slots: officialMatches,
           home: {
             ...home,
-            roster: [
-              { playerProfileId: "p-ana", displayName: "Ana" },
-              { playerProfileId: "p-none", displayName: null },
-            ],
+            roster: homeRoster,
           },
           away: { ...away, roster: [{ playerProfileId: "p-luis", displayName: "Luis" }] },
           candidates: state.candidates,
@@ -184,12 +186,14 @@ function manualApi({
       const body = captureManualCandidatesRequestSchema.parse(JSON.parse(String(init.body)));
       sent.push({ path: MANUAL, body });
       const captured = body.slots.map((slot) => {
-        // Identical content answers with the reference that already exists, as the server does.
+        // Identical content (score AND players) answers with the existing reference, as the server does.
+        const incomingPlayers = slot.players ?? [];
         const same = state.candidates.find(
           (entry) =>
             entry.officialSlot === slot.officialSlot &&
             entry.home.goals === slot.homeGoals &&
-            entry.away.goals === slot.awayGoals,
+            entry.away.goals === slot.awayGoals &&
+            JSON.stringify(entry.players) === JSON.stringify(incomingPlayers),
         );
         return (
           same ??
@@ -199,7 +203,7 @@ function manualApi({
             slot.homeGoals,
             slot.awayGoals,
             body.actingTeamId,
-            slot.players ?? [],
+            incomingPlayers,
           )
         );
       });
@@ -405,7 +409,9 @@ describe("Match Center of a manual competition", () => {
     await user.click(screen.getByRole("button", { name: "Revisar marcador" }));
     let dialog = within(await screen.findByRole("dialog", { name: "Proponer otro marcador" }));
     expect(
-      dialog.getByText("Es el mismo marcador. Enviarlo confirma la propuesta del rival."),
+      dialog.getByText(
+        "Es la misma captura (marcador y estadísticas). Enviarla confirma la propuesta del rival.",
+      ),
     ).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: "Cancelar" }));
 
@@ -414,9 +420,115 @@ describe("Match Center of a manual competition", () => {
     await user.click(screen.getByRole("button", { name: "Revisar marcador" }));
     dialog = within(await screen.findByRole("dialog", { name: "Proponer otro marcador" }));
     expect(
-      dialog.getByText("El marcador cambia. La organización resolverá la disputa."),
+      dialog.getByText(
+        "La captura cambia (marcador o estadísticas). La organización resolverá la disputa.",
+      ),
     ).toBeInTheDocument();
     expect(await dialog.findByText("Partido 1: Cuervos FC 0–1 Maderas FC")).toBeInTheDocument();
+  });
+
+  it("treats an identical 2-1 score with a different assist as a different capture", async () => {
+    const initialPlayers = [
+      {
+        playerProfileId: "p-ana",
+        teamId: "team-home",
+        goals: 1,
+        assists: 0,
+        yellowCards: 0,
+        redCards: 0,
+      },
+    ];
+    manualApi({
+      as: "away",
+      playerStatsEnabled: true,
+      selection: fx.pendingSelection(["confirm", "reject", "propose_alternative"]),
+      candidates: [typed("m-1", 1, 2, 1, "team-home", initialPlayers)],
+    });
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+
+    await user.click(await screen.findByRole("button", { name: "Cargar otro marcador" }));
+    await user.click(screen.getByRole("button", { name: "Partir del último marcador cargado" }));
+    await user.click(screen.getByRole("button", { name: "Partido 1 · Jugadores de Cuervos FC" }));
+    await user.clear(screen.getByLabelText("Partido 1 · Ana · Asistencias"));
+    await user.type(screen.getByLabelText("Partido 1 · Ana · Asistencias"), "1");
+    await user.click(screen.getByRole("button", { name: "Revisar marcador" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Proponer otro marcador" }));
+    expect(
+      dialog.getByText(
+        "La captura cambia (marcador o estadísticas). La organización resolverá la disputa.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("identifies two roster players without EA accounts by their Futrob names on capture and confirmation", async () => {
+    const rosterWithoutEa = [
+      { playerProfileId: "p-ana", displayName: "Ana" },
+      { playerProfileId: "p-lucia", displayName: "Lucía" },
+    ];
+    const harness = manualApi({
+      as: "home",
+      playerStatsEnabled: true,
+      homeRoster: rosterWithoutEa,
+    });
+    const user = userEvent.setup();
+    renderApp(ROUTE);
+
+    await user.type(await goals(1, home), "1");
+    await user.type(await goals(1, away), "0");
+    await user.click(screen.getByRole("button", { name: "Partido 1 · Jugadores de Cuervos FC" }));
+    await user.click(screen.getByRole("checkbox", { name: "Partido 1 · Lucía jugó" }));
+    await user.type(screen.getByLabelText("Partido 1 · Lucía · Goles"), "1");
+    await user.click(screen.getByRole("button", { name: "Revisar marcador" }));
+
+    const proposeDialog = within(await screen.findByRole("dialog"));
+    expect(await proposeDialog.findByText("Cuervos FC: Lucía (1 gol)")).toBeInTheDocument();
+    expect(harness.sent[0]).toMatchObject({
+      path: MANUAL,
+      body: {
+        actingTeamId: "team-home",
+        slots: [
+          {
+            officialSlot: 1,
+            homeGoals: 1,
+            awayGoals: 0,
+            players: [
+              {
+                playerProfileId: "p-lucia",
+                teamId: "team-home",
+                goals: 1,
+                assists: 0,
+                yellowCards: 0,
+                redCards: 0,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    cleanupApp();
+
+    manualApi({
+      as: "away",
+      playerStatsEnabled: true,
+      homeRoster: rosterWithoutEa,
+      selection: fx.pendingSelection(["confirm"]),
+      candidates: [
+        typed("m-1", 1, 1, 0, "team-home", [
+          {
+            playerProfileId: "p-lucia",
+            teamId: "team-home",
+            goals: 1,
+            assists: 0,
+            yellowCards: 0,
+            redCards: 0,
+          },
+        ]),
+      ],
+    });
+    renderApp(ROUTE);
+    expect(await screen.findByText("Cuervos FC: Lucía (1 gol)")).toBeInTheDocument();
   });
 
   it("lets the rival dispute with a reason", async () => {
