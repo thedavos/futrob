@@ -5,15 +5,22 @@ import type {
   GetMyGameProfileResponse,
   GetMyMatchesQuery,
   GetMyMatchesResponse,
+  GetMyPlayerCardResponse,
+  GetMyPlayerInsightsQueryInput,
+  GetMyPlayerInsightsResponse,
   GetMyRecentMatchesQueryInput,
   GetMyRecentMatchesResponse,
   GetMyRecentMatchResponse,
   GetMyStatisticsQuery,
   GetMyStatisticsResponse,
+  GetMyTeammateComparisonParams,
+  GetMyTeammateComparisonResponse,
 } from "@futrob/api-contracts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 
 export type GetMyRecentMatchBrowserInput = GetMyRecentMatchInput;
+export type GetMyTeammateComparisonBrowserInput = GetMyTeammateComparisonParams &
+  GetMyPlayerInsightsQueryInput;
 
 /**
  * Statistics reads through the shared browser SDK (web BFF); errors arrive as
@@ -56,6 +63,24 @@ export const statisticsBrowserClient = {
     options?: RequestOptions,
   ): Promise<GetMyGameProfileResponse> {
     return browserSdkClient().statistics.getMyGameProfile(filters, options);
+  },
+  getMyPlayerInsights(
+    query: GetMyPlayerInsightsQueryInput,
+    options?: RequestOptions,
+  ): Promise<GetMyPlayerInsightsResponse> {
+    return browserSdkClient().statistics.getMyPlayerInsights(query, options);
+  },
+  getMyTeammateComparison(
+    input: GetMyTeammateComparisonBrowserInput,
+    options?: RequestOptions,
+  ): Promise<GetMyTeammateComparisonResponse> {
+    return browserSdkClient().statistics.getMyTeammateComparison(input, options);
+  },
+  getMyPlayerCard(
+    query: GetMyPlayerInsightsQueryInput,
+    options?: RequestOptions,
+  ): Promise<GetMyPlayerCardResponse> {
+    return browserSdkClient().statistics.getMyPlayerCard(query, options);
   },
   getMyRecentMatch(
     input: GetMyRecentMatchBrowserInput,
