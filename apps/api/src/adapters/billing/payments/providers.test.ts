@@ -127,8 +127,49 @@ describe("processor adapters", () => {
     expect(await gateway.inspect({ ...order, ...session })).toMatchObject({
       phase: "active",
       subscription: "sub_demo",
-      receipt: { amount: 900 },
+      receipt: { amount: 900, settledByCredit: false },
     });
+  });
+  it("marks a Paddle renewal paid in full from the credit balance", async () => {
+    let origin = "subscription_recurring";
+    let totals = { total: "900", credit: "900", grand_total: "0" };
+    const gateway = paddle(
+      async (input) =>
+        Response.json({
+          data: String(input).includes("/transactions?")
+            ? [
+                {
+                  id: "txn_renewal",
+                  subscription_id: "sub_demo",
+                  origin,
+                  currency_code: "USD",
+                  billing_period: { ends_at: "2027-02-01T10:00:00Z" },
+                  billed_at: "2027-01-01T10:00:00Z",
+                  items: [{ price: { id: prices.pro } }],
+                  details: { totals },
+                },
+              ]
+            : { id: "sub_demo", status: "active", customer_id: "ctm_demo", scheduled_change: null },
+        }),
+      prices,
+      "key",
+      "hook",
+      true,
+      "test_token",
+    );
+    const renewal = { ...order, provider: "paddle" as const, subscription: "sub_demo" };
+    expect(await gateway.inspect(renewal)).toMatchObject({
+      phase: "active",
+      receipt: { reference: "txn_renewal", amount: 0, settledByCredit: true },
+    });
+    totals = { total: "900", credit: "600", grand_total: "0" };
+    expect((await gateway.inspect(renewal)).receipt?.settledByCredit).toBe(false);
+    origin = "subscription_payment_method_change";
+    totals = { total: "0", credit: "0", grand_total: "0" };
+    expect((await gateway.inspect(renewal)).receipt?.settledByCredit).toBe(false);
+    origin = "subscription_update";
+    totals = { total: "900", credit: "900", grand_total: "0" };
+    expect((await gateway.inspect(renewal)).receipt?.settledByCredit).toBe(false);
   });
   it("uses only the current Stripe item and accepts a proration-only immediate change", async () => {
     let reason = "subscription_cycle";
