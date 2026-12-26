@@ -7,7 +7,7 @@ import { clearPendingInvitation } from "@/modules/identity/onboarding-draft";
 import { resetInvitationLinkAcceptForTests } from "@/modules/identity/invitation-link-accept";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { SessionQueryClientProvider } from "@/modules/query/session-query-client-provider";
-import { installFakeApi, type FakeRoute } from "../../../test/fake-api";
+import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { currentLocation, setTestScreenFocused } from "../../../test/expo-router";
 import { cleanupApp, renderApp } from "../../../test/render-app";
 import { EmailVerificationNotice } from "./email-verification-notice";
@@ -141,6 +141,43 @@ describe("account deletion on mobile", () => {
     await waitFor(() => expect(currentLocation()?.pathname).toBe("/(auth)/login"));
     expect(await getSession()).toBeNull();
     expect(api.signOuts).toEqual([`Bearer ${ANA.token}`]);
+  });
+
+  it("a request that fails after saving the date leads back to the grace screen, not the menu", async () => {
+    const state = { deletion: ACTIVE as unknown };
+    const reread = Promise.withResolvers<void>();
+    accountApi(state, {
+      "/identity/onboarding": async () => {
+        if (state.deletion === SCHEDULED) await reread.promise;
+        return Response.json({
+          completed: true,
+          completedAt: "2026-09-01T00:00:00.000Z",
+          version: 1,
+          path: "player",
+          currentStep: null,
+        });
+      },
+      "/identity/account/deletion": (_url, init) => {
+        if (init?.method !== "POST") return Response.json(state.deletion);
+        state.deletion = SCHEDULED;
+        return apiError(503);
+      },
+    });
+    await saveSession(ANA);
+    const user = userEvent.setup();
+    const queryClient = createMobileQueryClient();
+    renderApp("/account", { queryClient });
+
+    await user.click(await screen.findByRole("button", { name: "Eliminar cuenta" }));
+    await user.type(await screen.findByLabelText("Contraseña"), "secret-pass");
+    await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
+    await screen.findByText("Tu cuenta se eliminará el 10 de diciembre de 2026");
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+    reread.resolve();
+
+    expect(await screen.findByRole("button", { name: "Cancelar eliminación" })).toBeInTheDocument();
+    expect(currentLocation()?.pathname).toBe("/account/deletion-scheduled");
+    queryClient.clear();
   });
 
   it("explains each responsibility to hand over instead of offering the request", async () => {
