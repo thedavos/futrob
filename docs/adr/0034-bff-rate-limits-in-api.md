@@ -90,8 +90,8 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
   Better Auth aplica a `/api/auth/*` (hasta 2026-12-26, también a `get-session`). El
   endpoint interno llama a `auth.api.getSession` en proceso, fuera de ese limitador; el límite por cliente es el de `apps/api`.
 - Desde 2026-12-26, el `get-session` público tampoco tiene límite por IP en Better Auth
-  (`"/get-session": false`). El cupo por defecto, 100 peticiones por IP, solo se reinicia tras
-  10 s sin peticiones: varias personas detrás de una misma IP podían agotarlo y web respondía
+  (`"/get-session": false`). El cupo por defecto, 100 peticiones por IP, solo se reinicia
+  10 s después de la última petición admitida: varias personas detrás de una misma IP podían agotarlo y web respondía
   `auth.unavailable` con sesiones válidas. Tampoco protegía a Postgres, porque una petición
   rechazada costaba 3 sentencias, las mismas que una consulta sin limitador. A cambio, `apps/auth`
   ya no frena a un cliente que repita `get-session` sin parar; un tope tendría que ponerse en el
