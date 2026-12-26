@@ -95,7 +95,7 @@ export function createSchedulingModule(input: {
   readonly transaction: TransactionPort;
   readonly officialResults: Pick<
     OfficialResultRepository,
-    "findApprovedByEncounter" | "listByCompetition"
+    "findApprovedByEncounter" | "hasApprovedAmong" | "listByCompetition"
   >;
   readonly officialSelections: Pick<OfficialMatchSelectionRepository, "findLatestByEncounter">;
   readonly encounterMutationLock: EncounterMutationLockPort;

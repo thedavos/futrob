@@ -177,6 +177,59 @@ function bracketSuite(backend: () => Promise<Backend>, options: { readonly durab
     expect(await finalAway()).toEqual({ kind: "winner", encounterId: ENCOUNTER });
   });
 
+  it("closes an open selection when the fixture is replaced, but never an approved result", async () => {
+    const stores = await backend();
+    const { modules, approve } = await seedBracket(stores);
+    // A saved draft always starts as a draft on Postgres.
+    await stores.pool?.query(`UPDATE competitions SET status = 'published' WHERE id = $1`, [
+      COMPETITION,
+    ]);
+    const proposed = await modules.officialSelection.propose.execute({
+      actorId: HOME_CAPTAIN,
+      organizationId: ORG,
+      encounterId: SECOND_ENCOUNTER,
+      actingTeamId: HOME,
+      selections: slot("m-away"),
+      expectedVersion: 0,
+      commandKey: "propose-before-replacement",
+    });
+    expect(proposed.isOk()).toBe(true);
+    const regenerate = () =>
+      modules.scheduling.generateFixture.execute({
+        actorId: OPERATOR,
+        organizationId: ORG,
+        competitionId: COMPETITION,
+        generationVersion: 2,
+        startsAt: new Date("2026-10-01T20:00:00.000Z"),
+        roundIntervalDays: 7,
+        homeAndAway: false,
+        seed: [HOME, AWAY, NEW],
+      });
+    const selectionStatus = async () =>
+      (await modules.results.selections.findLatestByEncounter(SECOND_ENCOUNTER))?.status;
+
+    await approve("m-1");
+    const refused = await regenerate();
+    expect(refused.isErr() && refused.error.code).toBe("scheduling.fixture_supersede_conflict");
+    expect(await modules.scheduling.encounters.findById(ENCOUNTER)).not.toBeNull();
+    expect(await selectionStatus()).toBe("awaiting_opponent_confirmation");
+
+    await modules.voidOfficialResultAndUnproject.execute({
+      actorId: OPERATOR,
+      encounterId: ENCOUNTER,
+      reason: "Wrong evidence",
+    });
+    const replaced = await regenerate();
+    if (replaced.isErr()) throw replaced.error;
+    expect(await selectionStatus()).toBe("voided");
+    expect(await modules.scheduling.encounters.findById(SECOND_ENCOUNTER)).toBeNull();
+    const opening = replaced.value.stages[0]!.rounds[0]!.encounters.find(({ series }) => series)!;
+    expect(await modules.scheduling.encounters.findById(opening.id)).not.toBeNull();
+    expect(await modules.scheduling.officialMatches.listByEncounter(opening.id)).toMatchObject([
+      { slot: 1, status: "scheduled" },
+    ]);
+  });
+
   it("serializes two approvals that feed the same destination", async () => {
     const { modules, approve } = await seedBracket(await backend());
     const advance = modules.scheduling.advanceFixtureFromOfficialResult;

@@ -215,6 +215,7 @@ function negotiation(
       snapshot = next;
       return next;
     },
+    upsertMany: async () => undefined,
     deleteByEncounterIds: async () => undefined,
     findNextUpcomingByTeamIds: async () => null,
   };

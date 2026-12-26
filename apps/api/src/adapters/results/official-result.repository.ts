@@ -48,6 +48,12 @@ export class InMemoryOfficialResultRepository implements OfficialResultRepositor
     return voided;
   }
 
+  async hasApprovedAmong(encounterIds: readonly EncounterId[]): Promise<boolean> {
+    return this.rows.some(
+      (row) => row.status === "approved" && encounterIds.includes(row.encounterId),
+    );
+  }
+
   async findApprovedByEncounter(encounterId: EncounterId): Promise<OfficialResult | null> {
     return (
       [...this.rows]
@@ -170,6 +176,17 @@ export class PostgresOfficialResultRepository implements OfficialResultRepositor
     return row
       ? rehydrateOfficialResult(officialResultRowSchema.parse(row))
       : this.findById(officialResultId);
+  }
+
+  async hasApprovedAmong(encounterIds: readonly EncounterId[]): Promise<boolean> {
+    if (encounterIds.length === 0) return false;
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT 1 FROM official_results
+       WHERE encounter_id = ANY($1::text[]) AND status = 'approved'
+       LIMIT 1`,
+      [encounterIds],
+    );
+    return result.rows.length > 0;
   }
 
   async findApprovedByEncounter(encounterId: EncounterId): Promise<OfficialResult | null> {
