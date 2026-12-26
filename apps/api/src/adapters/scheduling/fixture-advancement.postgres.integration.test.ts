@@ -17,7 +17,7 @@ import {
   type TeamId,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { PostgresTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import {
   createIsolatedSchema,
@@ -151,6 +151,27 @@ suite("fixture advancement on Postgres", () => {
 
     await fixtures.markSuperseded(organizationId, competitionId, "other-plan");
     expect(await fixtures.findActiveStageKind(target)).toBeNull();
+  });
+
+  it("lists an active plan as findById returns it, reading its header once", async () => {
+    const { pool, plan } = await setup();
+    const fixtures = new PostgresFixturePlanRepository(pool);
+    const withdrawn = await fixtures.setWithdrawnTeams({
+      organizationId,
+      competitionId,
+      fixturePlanId: plan.id,
+      revision: plan.revision,
+      teamIds: [teams[0]!],
+    });
+
+    const query = vi.spyOn(pool, "query");
+    const listed = await fixtures.listActive(organizationId, competitionId);
+
+    expect(withdrawn).toMatchObject({ revision: plan.revision + 1, withdrawnTeamIds: [teams[0]] });
+    expect(listed).toEqual([withdrawn]);
+    expect(query).toHaveBeenCalledTimes(4);
+    await fixtures.markSuperseded(organizationId, competitionId, "other-plan");
+    expect(await fixtures.listActive(organizationId, competitionId)).toEqual([]);
   });
 });
 

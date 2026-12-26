@@ -1,8 +1,22 @@
-import { asActorId, asTeamId, asOrganizationId } from "@futrob/shared-kernel";
+import {
+  asActorId,
+  asCompetitionId,
+  asTeamId,
+  asOrganizationId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 import type {
+  CompetitionRosterBatchReader,
+  CompetitionRosterMembershipRepository,
+  CompetitionRosterState,
+  CompetitionRosterStateBatchReader,
+  CompetitionRosterStateRepository,
   ExternalClubConnectionRepository,
   ExternalClubCrestRepository,
   PlayerGameAccountRepository,
+  PlayerProfile,
+  PlayerProfileBatchReader,
+  PlayerProfileRepository,
 } from "@futrob/teams";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { asPgPool } from "@/adapters/persistence/pg-test-double.ts";
@@ -28,6 +42,14 @@ import {
   InMemoryExternalClubConnectionRepository,
   PostgresExternalClubConnectionRepository,
 } from "./external-club-connection.repository.ts";
+import {
+  InMemoryCompetitionRosterStateRepository,
+  PostgresCompetitionRosterStateRepository,
+} from "./roster-state.repository.ts";
+import {
+  InMemoryCompetitionRosterMembershipRepository,
+  PostgresCompetitionRosterMembershipRepository,
+} from "./team-roster.repositories.ts";
 
 const createdAt = new Date("2026-07-31T12:00:00.000Z");
 
@@ -609,5 +631,132 @@ describe.each(crestCases)("%s external club crest", (_name, createRepository) =>
     });
     expect((await connections.findByTeam(asTeamId("team-b")))?.crestAssetId).toBe("333");
     expect((await due(at(59))).map((club) => club.teamId)).toEqual(["team-a"]);
+  });
+});
+
+async function postgresProfiles() {
+  if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+  const schema = await createIsolatedSchema(databaseUrl, "teams_profiles");
+  schemas.push(schema);
+  await migrateIsolatedSchema(schema.pool);
+  await seedActors(schema.pool, "actor-1", "actor-2", "actor-3", "actor-without-profile");
+  return new PostgresPlayerProfileRepository(schema.pool);
+}
+
+const profileCases: Array<
+  [string, () => Promise<PlayerProfileRepository & PlayerProfileBatchReader>]
+> = [["in-memory", async () => new InMemoryPlayerProfileRepository()]];
+if (databaseUrl) profileCases.push(["Postgres", postgresProfiles]);
+
+describe.each(profileCases)("%s findByActors", (_name, createRepository) => {
+  it("returns one profile per requested actor and skips actors without one", async () => {
+    const profiles = await createRepository();
+    const [first, second, third] = ["1", "2", "3"].map((id) => ({
+      id: `profile-${id}`,
+      actorId: asActorId(`actor-${id}`),
+      createdAt,
+    })) as [PlayerProfile, PlayerProfile, PlayerProfile];
+    for (const profile of [first, second, third]) await profiles.saveIfAbsent(profile);
+
+    const found = await profiles.findByActors([
+      second.actorId,
+      first.actorId,
+      second.actorId,
+      asActorId("actor-without-profile"),
+    ]);
+    expect(found).toHaveLength(2);
+    expect(found).toEqual(expect.arrayContaining([first, second]));
+    expect(await profiles.findByActors([])).toEqual([]);
+  });
+});
+
+type RosterReads = {
+  readonly rosters: CompetitionRosterMembershipRepository & CompetitionRosterBatchReader;
+  readonly states: CompetitionRosterStateRepository & CompetitionRosterStateBatchReader;
+};
+
+async function postgresRosterReads(): Promise<RosterReads> {
+  if (!databaseUrl) throw new Error("TEST_DATABASE_URL is required");
+  const schema = await createIsolatedSchema(databaseUrl, "teams_roster_reads");
+  schemas.push(schema);
+  await migrateIsolatedSchema(schema.pool);
+  await insertTenant(schema.pool, "org-1", "competition-1");
+  await insertTenant(schema.pool, "org-2", "competition-2");
+  await seedActors(schema.pool, "actor-1", "actor-2");
+  const profiles = new PostgresPlayerProfileRepository(schema.pool);
+  await profiles.saveIfAbsent({ id: "profile-1", actorId: asActorId("actor-1"), createdAt });
+  await profiles.saveIfAbsent({ id: "profile-2", actorId: asActorId("actor-2"), createdAt });
+  for (const teamId of ["team-a", "team-b", "team-c"]) {
+    await schema.pool.query(
+      `INSERT INTO teams (id, organization_id, name, created_at, created_by_actor_id)
+       VALUES ($1, 'org-1', $1, $2, 'tenant-organizer')`,
+      [teamId, createdAt],
+    );
+  }
+  return {
+    rosters: new PostgresCompetitionRosterMembershipRepository(schema.pool),
+    states: new PostgresCompetitionRosterStateRepository(schema.pool),
+  };
+}
+
+const rosterReadCases: Array<[string, () => Promise<RosterReads>]> = [
+  [
+    "in-memory",
+    async () => ({
+      rosters: new InMemoryCompetitionRosterMembershipRepository(),
+      states: new InMemoryCompetitionRosterStateRepository(),
+    }),
+  ],
+];
+if (databaseUrl) rosterReadCases.push(["Postgres", postgresRosterReads]);
+
+describe.each(rosterReadCases)("%s roster reads by teams", (_name, createRepositories) => {
+  it("counts members and reads states of the requested teams in their own scope", async () => {
+    const { rosters, states } = await createRepositories();
+    const organizationId = asOrganizationId("org-1");
+    const competitionId = asCompetitionId("competition-1");
+    const [teamA, teamB, teamC] = [asTeamId("team-a"), asTeamId("team-b"), asTeamId("team-c")];
+    const scope = { organizationId, competitionId };
+    const otherScopes = [
+      { ...scope, organizationId: asOrganizationId("org-2") },
+      { ...scope, competitionId: asCompetitionId("competition-2") },
+    ];
+    const add = (id: string, playerProfileId: string, competition = competitionId, team = teamA) =>
+      rosters.add({
+        id,
+        organizationId,
+        competitionId: competition,
+        teamId: team,
+        playerProfileId,
+        gameAccountId: null,
+        role: "player",
+        createdAt,
+      });
+    await add("m-1", "profile-1");
+    await add("m-2", "profile-2");
+    await add("m-3", "profile-1", asCompetitionId("competition-2"), teamB);
+    const locked = { ...scope, teamId: teamA, lockedAt: createdAt };
+    const reopened = { ...scope, teamId: teamB, lockedAt: null };
+    await states.save(locked);
+    await states.save(reopened);
+    await states.save({ ...scope, teamId: teamC, lockedAt: createdAt });
+
+    const requested = [teamA, teamB];
+    expect(await rosters.countByTeams(organizationId, competitionId, requested)).toEqual(
+      new Map([[teamA, 2]]),
+    );
+    expect(await states.findByTeams(organizationId, competitionId, requested)).toEqual(
+      new Map<TeamId, CompetitionRosterState>([
+        [teamA, locked],
+        [teamB, reopened],
+      ]),
+    );
+    expect((await rosters.countByTeams(organizationId, competitionId, [])).size).toBe(0);
+    expect((await states.findByTeams(organizationId, competitionId, [])).size).toBe(0);
+    for (const other of otherScopes) {
+      const read = [other.organizationId, other.competitionId, [teamA]] as const;
+      expect((await rosters.countByTeams(...read)).size).toBe(0);
+      expect((await states.findByTeams(...read)).size).toBe(0);
+    }
   });
 });

@@ -16,8 +16,8 @@ import {
   type PlayerIdentityResolverPort,
   type PlayerProfileLookupPort,
   type PerformanceRankingAccessPort,
+  type CompetitionStandingContextReaderPort,
   type CompetitionStandingStructureReaderPort,
-  type CompetitionSwissStandingReaderPort,
   type RankingSnapshotRepository,
   type CompetitionPointDeductionReaderPort,
   type EncounterStageReaderPort,
@@ -36,8 +36,8 @@ import type { AuthorizationPort, EventPublisherPort, TransactionPort } from "@fu
 import { SystemClock } from "@/adapters/organizations/crypto-ports";
 import { CompetitionsMatchRulesReader } from "@/adapters/statistics/competition-match-rules-reader";
 import { CompetitionsRankingEligibilityReader } from "@/adapters/statistics/competition-ranking-eligibility-reader";
+import { FixtureStandingContextReader } from "@/adapters/statistics/fixture-standing-context-reader";
 import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader";
-import { FixtureSwissStandingReader } from "@/adapters/statistics/fixture-swiss-standing-reader";
 import { TeamsPlayerIdentityResolver } from "@/adapters/statistics/player-identity-resolver";
 import { TeamsPlayerProfileLookup } from "@/adapters/statistics/player-profile-lookup";
 import {
@@ -86,7 +86,7 @@ export type StatisticsModule = {
     getCompetitionRankings: GetCompetitionRankingsUseCase;
   };
   ports: {
-    swissStandings: CompetitionSwissStandingReaderPort;
+    standingContext: CompetitionStandingContextReaderPort;
     standingStructure: CompetitionStandingStructureReaderPort;
     teamPerformanceLock: TeamPerformanceRankingLockPort;
     identities: PlayerIdentityResolverPort;
@@ -206,7 +206,7 @@ export function createStatisticsModule(deps: {
     clock,
   });
 
-  const swissStandings = new FixtureSwissStandingReader({
+  const standingContext = new FixtureStandingContextReader({
     fixturePlans: deps.fixturePlans,
     results: deps.resultReader,
     source: deps.fixtureSource,
@@ -271,8 +271,7 @@ export function createStatisticsModule(deps: {
       }),
       getCompetitionStandings: new GetCompetitionStandingsUseCase({
         standings,
-        structure: standingStructure,
-        swissStandings,
+        standingContext,
         authorization: deps.authorization,
         clock,
       }),
@@ -286,7 +285,7 @@ export function createStatisticsModule(deps: {
       }),
     },
     ports: {
-      swissStandings,
+      standingContext,
       standingStructure,
       teamPerformanceLock,
       identities,

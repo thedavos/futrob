@@ -113,7 +113,7 @@ ConfirmOfficialSelection
 
 Estado actual: `apps/api/src/di/create-modules.ts` usa `NoopEventPublisher` para eventos de dominio y compone los comandos de selección (propuesta, confirmación rival, rechazo, alternativa, disputa, resolución) y la anulación con proyección de estadísticas dentro de una transacción. El outbox y los consumidores de notificaciones/analytics del diagrama son objetivo; no están conectados por ese publisher. La cola y Cron de sync de proveedores sí tienen handlers en `apps/web/src/workers/`.
 
-El avance suizo usa esta misma vía transaccional. Scheduling cancela selecciones abiertas con `EncounterOpenSelectionPort` y statistics lee el plan con `CompetitionSwissStandingReaderPort`; ambos los conecta `apps/api` ([ADR-0027](/docs/adr/0027-swiss-format-rounds-paired-by-reconciliation.md)).
+El avance suizo usa esta misma vía transaccional. Scheduling cancela selecciones abiertas con `EncounterOpenSelectionPort` y statistics lee el plan con `CompetitionStandingContextReaderPort`; ambos los conecta `apps/api` ([ADR-0027](/docs/adr/0027-swiss-format-rounds-paired-by-reconciliation.md)).
 
 ## Composition roots
 

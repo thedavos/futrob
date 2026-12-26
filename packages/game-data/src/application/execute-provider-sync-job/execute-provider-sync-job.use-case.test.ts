@@ -45,6 +45,13 @@ class SingleJobRepository implements ProviderSyncJobRepository {
     );
   }
 
+  findLatestMany(input: Parameters<ProviderSyncJobRepository["findLatestMany"]>[0]) {
+    const { organizationId, dedupeKeys } = input;
+    return Promise.all(
+      dedupeKeys.map((dedupeKey) => this.findLatest({ organizationId, dedupeKey })),
+    );
+  }
+
   recordIngestion(input: Parameters<ProviderSyncJobRepository["recordIngestion"]>[0]) {
     this.job = { ...this.job, ingestedMatches: input.matches };
     return Promise.resolve(true);

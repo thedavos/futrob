@@ -24,8 +24,8 @@ import type { OfficialResultReaderPort } from "@futrob/results";
 import type { FixturePlanRepository } from "@futrob/scheduling";
 import type { ClockPort } from "@futrob/shared-kernel";
 import type {
+  CompetitionStandingContextReaderPort,
   CompetitionStandingSnapshotRepository,
-  CompetitionSwissStandingReaderPort,
   RankingSnapshotRepository,
 } from "@futrob/statistics";
 import type {
@@ -49,7 +49,6 @@ import {
   TeamsPublicTeamDirectory,
 } from "@/adapters/public-portal/directories.ts";
 import { singleFlightPublicReaders } from "@/adapters/public-portal/single-flight-readers.ts";
-import { FixtureStandingStructureReader } from "@/adapters/statistics/fixture-standing-structure-reader.ts";
 
 import { readVerifiedCrest } from "@/adapters/game-data/ea-clubs/verified-crest.ts";
 import { ResultGraphics } from "@/adapters/public-portal/graphics/result-graphics.ts";
@@ -65,7 +64,7 @@ export function createPublicPortalModule(input: {
     "listApprovedTeamIdsByCompetition" | "listByCompetition"
   >;
   readonly standings: CompetitionStandingSnapshotRepository;
-  readonly swissStandings: CompetitionSwissStandingReaderPort;
+  readonly standingContext: CompetitionStandingContextReaderPort;
   readonly rankings: Pick<RankingSnapshotRepository, "findByCompetitionAndKind">;
   readonly fixturePlans: Pick<FixturePlanRepository, "listActive" | "listActiveTeamIds">;
   readonly officialResults: Pick<OfficialResultReaderPort, "listScoresByCompetition">;
@@ -89,8 +88,7 @@ export function createPublicPortalModule(input: {
     singleFlightPublicReaders({
       standings: new StatisticsPublicStandingsReader({
         standings: input.standings,
-        structure: new FixtureStandingStructureReader({ fixturePlans: input.fixturePlans }),
-        swissStandings: input.swissStandings,
+        standingContext: input.standingContext,
         clock: input.clock,
       }),
       calendar: new SchedulingPublicCalendarReader(input.fixturePlans, input.officialResults),

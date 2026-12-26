@@ -29,13 +29,18 @@ export class FixtureStandingStructureReader implements CompetitionStandingStruct
     competitionId: CompetitionId,
   ): Promise<CompetitionStandingStructure | null> {
     const plans = await this.deps.fixturePlans.listActive(organizationId, competitionId);
-    const current = plans.reduce<FixturePlan | null>(
-      (latest, plan) =>
-        latest && latest.generationVersion >= plan.generationVersion ? latest : plan,
-      null,
-    );
+    const current = currentPlanOf(plans);
     return current ? standingStructureOf(current) : null;
   }
+}
+
+/** The active plan with the highest generation. */
+export function currentPlanOf(plans: readonly FixturePlan[]): FixturePlan | null {
+  return plans.reduce<FixturePlan | null>(
+    (latest, plan) =>
+      latest && latest.generationVersion >= plan.generationVersion ? latest : plan,
+    null,
+  );
 }
 
 export function standingStructureOf(plan: FixturePlan): CompetitionStandingStructure {
