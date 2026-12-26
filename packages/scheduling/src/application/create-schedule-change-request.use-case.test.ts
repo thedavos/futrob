@@ -100,6 +100,10 @@ class FakeEncounterSchedules {
     return snapshot;
   }
 
+  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]) {
+    for (const snapshot of snapshots) this.rows.set(snapshot.encounterId, snapshot);
+  }
+
   async deleteByEncounterIds(ids: readonly EncounterId[]) {
     for (const id of ids) this.rows.delete(id);
   }

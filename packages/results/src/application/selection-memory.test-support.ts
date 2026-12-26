@@ -176,6 +176,12 @@ export class MemoryOfficialResults implements OfficialResultRepository {
     return updated;
   }
 
+  async hasApprovedAmong(encounterIds: readonly EncounterId[]) {
+    return this.rows.some(
+      (row) => row.status === "approved" && encounterIds.includes(row.encounterId),
+    );
+  }
+
   async findApprovedByEncounter(encounterId: EncounterId) {
     return (
       [...this.rows]

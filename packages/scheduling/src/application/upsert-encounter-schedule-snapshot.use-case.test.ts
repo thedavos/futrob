@@ -25,6 +25,7 @@ class Encounters implements EncounterScheduleRepository {
     return snapshot;
   }
 
+  async upsertMany() {}
   async deleteByEncounterIds() {}
   async findNextUpcomingByTeamIds() {
     return null;
