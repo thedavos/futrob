@@ -128,7 +128,7 @@ function listUseCase(deps: {
   return new ListScheduleChangeRequestsUseCase({
     ...deps,
     clock: { now: () => now },
-    editGuard: { canRequestScheduleChange: async () => true },
+    editGuard: { editableScopes: async ({ scopes }) => scopes },
     matches: { listByEncounter: async () => [] },
     rules: {
       getRules: async () => ({
