@@ -103,6 +103,16 @@ describe("apps/api http meta", () => {
     expect(doc.openapi).toBe("3.1.0");
   });
 
+  it("GET /v1/openapi.yaml serves the contract document", async () => {
+    const app = buildApp(stubFetch);
+
+    const res = await app.request("/v1/openapi.yaml");
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/yaml; charset=utf-8");
+    expect(await res.text()).toContain("openapi: 3.1.0");
+  });
+
   describe("canonical /v1 mount and retired /api/v1 alias", () => {
     it("serves GET /v1/meta/health with 200, CORS, and X-Request-ID", async () => {
       const app = buildApp(stubFetch);
