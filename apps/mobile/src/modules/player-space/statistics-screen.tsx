@@ -1,31 +1,62 @@
+import { useState } from "react";
 import { View } from "react-native";
-import type { GetMyGameProfileResponse, PlayerGameProfileDto } from "@futrob/api-contracts";
+import type { PlayerGameProfileDto } from "@futrob/api-contracts";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { navigationCopy } from "@/modules/navigation/navigation-copy";
-import { theme } from "@/theme/theme";
-import { Card, EmptyState, ErrorState, List, ListItem, LoadingState, Screen, Text } from "@/ui";
-import { playerSpaceCopy } from "./player-space-copy";
+import { StatGrid } from "@/modules/player-insights/insight-parts";
 import {
-  isUnauthorized,
-  usePlayerPlusAccess,
+  INSIGHTS_PERIOD_IDS,
+  insightsPeriod,
+  type InsightsPeriodId,
+} from "@/modules/player-insights/insights-period";
+import { playerInsightsCopy } from "@/modules/player-insights/player-insights-copy";
+import {
+  playerPlusScope,
   useGameProfile,
-  usePersonalClub,
-} from "./player-space-data";
+  usePlayerPlusAccess,
+} from "@/modules/player-insights/player-plus-data";
+import {
+  INITIAL_PLAYER_PLUS_VIEW,
+  PlayerPlusSection,
+  type PlayerPlusView,
+} from "@/modules/player-insights/player-plus-section";
+import { theme } from "@/theme/theme";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  List,
+  ListItem,
+  LoadingState,
+  Screen,
+  Tabs,
+  Text,
+} from "@/ui";
+import { playerSpaceCopy } from "./player-space-copy";
+import { isUnauthorized, usePersonalClub } from "./player-space-data";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
 
 /**
  * Mis estadísticas: the EA performance profile for the personal space's club. These are
- * provider observations; official competition statistics are a separate source.
+ * provider observations; official competition statistics are a separate source. The period
+ * applies to the free statistics and to Player Plus alike.
  */
 export function StatisticsScreen() {
   const { language } = useMobileCopy();
   const copy = playerSpaceCopy(language);
   const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
-  const active = usePlayerPlusAccess(personal.clubId !== undefined);
-  const { profile, comparisonFailure, refreshFailure } = useGameProfile(personal.clubId, active);
+  const insightsCopy = playerInsightsCopy(language);
+  const [periodId, setPeriodId] = useState<InsightsPeriodId>("recent");
+  const period = insightsPeriod(periodId);
+  const scope = playerPlusScope(personal.profile.data, personal.clubId);
+  const active = usePlayerPlusAccess(scope);
+  const { profile, comparisonFailure, refreshFailure } = useGameProfile(scope, period, active);
+  const [plusView, setPlusView] = useState<{ scopeId: string; view: PlayerPlusView } | null>(null);
+  const showAll = periodId === "recent" ? undefined : () => setPeriodId("recent");
 
   if (isUnauthorized(personal.profile.error) || isUnauthorized(profile.error)) {
     return <LoginRedirect />;
@@ -86,12 +117,20 @@ export function StatisticsScreen() {
       <>
         {stats.summary.matchesPlayed > 0 ? (
           <GameProfile profile={stats} copy={copy} />
-        ) : insights?.status !== "partial" ? (
+        ) : insights?.status === "partial" ? null : showAll ? (
+          <EmptyState
+            title={insightsCopy.period.emptyTitle}
+            description={insightsCopy.period.emptyDescription}
+            action={
+              <Button variant="secondary" label={insightsCopy.period.showAll} onPress={showAll} />
+            }
+          />
+        ) : (
           <EmptyState
             title={copy.statistics.emptyTitle}
             description={copy.statistics.emptyDescription}
           />
-        ) : null}
+        )}
         {refreshFailure ? (
           <ErrorState
             title={copy.statistics.error}
@@ -100,15 +139,18 @@ export function StatisticsScreen() {
             onRetry={() => void refreshFailure.refetch()}
           />
         ) : null}
-        {comparisonFailure ? (
-          <ErrorState
-            title={copy.statistics.comparisonError}
-            retryLabel={copy.retry}
-            retrying={comparisonFailure.isFetching}
-            onRetry={() => void comparisonFailure.refetch()}
+        {active && scope ? (
+          <PlayerPlusSection
+            scope={scope}
+            period={period}
+            comparison={insights}
+            comparisonFailure={comparisonFailure}
+            // The empty state above already offers it.
+            onShowAll={stats.summary.matchesPlayed > 0 ? showAll : undefined}
+            view={plusView?.scopeId === scope.id ? plusView.view : INITIAL_PLAYER_PLUS_VIEW}
+            onViewChange={(view) => setPlusView({ scopeId: scope.id, view })}
           />
         ) : null}
-        {insights ? <Comparison copy={copy} insights={insights} /> : null}
       </>
     );
   }
@@ -126,6 +168,15 @@ export function StatisticsScreen() {
             </Text>
           ) : null}
         </View>
+        {scope ? (
+          <Tabs
+            variant="pills"
+            label={insightsCopy.period.label}
+            value={periodId}
+            onChange={setPeriodId}
+            items={INSIGHTS_PERIOD_IDS.map((id) => ({ id, label: insightsCopy.period.ids[id] }))}
+          />
+        ) : null}
         {body()}
       </View>
     </Screen>
@@ -135,16 +186,16 @@ export function StatisticsScreen() {
 function GameProfile({ profile, copy }: { profile: PlayerGameProfileDto; copy: Copy }) {
   const number = new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 2 });
   const { summary } = profile;
-  const stats: [string, string][] = [
-    [copy.statistics.matches, number.format(summary.matchesPlayed)],
-    [copy.statistics.record, `${summary.wins}–${summary.draws}–${summary.losses}`],
-    [copy.statistics.goals, number.format(summary.totals.goals)],
-    [copy.statistics.assists, number.format(summary.totals.assists)],
-    [
-      copy.statistics.rating,
-      summary.averages.rating === null ? "—" : number.format(summary.averages.rating),
-    ],
-    [copy.statistics.mvp, number.format(summary.totals.mvpAwards)],
+  const stats = [
+    { label: copy.statistics.matches, value: number.format(summary.matchesPlayed) },
+    { label: copy.statistics.record, value: `${summary.wins}–${summary.draws}–${summary.losses}` },
+    { label: copy.statistics.goals, value: number.format(summary.totals.goals) },
+    { label: copy.statistics.assists, value: number.format(summary.totals.assists) },
+    {
+      label: copy.statistics.rating,
+      value: summary.averages.rating === null ? "—" : number.format(summary.averages.rating),
+    },
+    { label: copy.statistics.mvp, value: number.format(summary.totals.mvpAwards) },
   ];
   return (
     <>
@@ -157,21 +208,7 @@ function GameProfile({ profile, copy }: { profile: PlayerGameProfileDto; copy: C
         ) : null}
       </View>
       <Card title={copy.statistics.summary}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: theme.spacing[4] }}>
-          {stats.map(([label, value]) => (
-            <View
-              key={label}
-              accessible
-              accessibilityLabel={`${label}: ${value}`}
-              style={{ width: "50%", gap: theme.spacing[1] }}
-            >
-              <Text role="caption" color="muted-foreground">
-                {label}
-              </Text>
-              <Text role="score">{value}</Text>
-            </View>
-          ))}
-        </View>
+        <StatGrid stats={stats} />
       </Card>
       {profile.attributes.length > 0 ? (
         <Card title={copy.statistics.attributes} flush>
@@ -187,40 +224,5 @@ function GameProfile({ profile, copy }: { profile: PlayerGameProfileDto; copy: C
         </Card>
       ) : null}
     </>
-  );
-}
-
-function Comparison({
-  copy,
-  insights,
-}: {
-  copy: Copy;
-  insights: NonNullable<Extract<GetMyGameProfileResponse, { status: "ready" }>["insights"]>;
-}) {
-  const s = copy.statistics;
-  const format = new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 2 });
-  const print = (n: number | null, percent = false) =>
-    n === null ? "—" : percent ? format.format(n * 100) + "%" : format.format(n);
-  return (
-    <Card title={s.compare}>
-      {insights.status === "ready" ? (
-        <View style={{ gap: theme.spacing[2] }}>
-          <Text color="muted-foreground">{s.previous}</Text>
-          {(["rating", "goals", "assists", "accuracy"] as const).map((k) => (
-            <Text key={k}>
-              {k === "accuracy" ? s.passes : s[k]} · {print(insights.previous[k], k === "accuracy")}{" "}
-              → {print(insights.current[k], k === "accuracy")}
-            </Text>
-          ))}
-          {insights.roles.map((row) => (
-            <Text key={row.role}>
-              {s.roles[row.role]} ({row.count}) · {s.rating} {print(row.rating)}
-            </Text>
-          ))}
-        </View>
-      ) : (
-        <Text>{insights.status === "partial" ? s.partial : s.few}</Text>
-      )}
-    </Card>
   );
 }
