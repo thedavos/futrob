@@ -66,7 +66,7 @@ match responses for 30 seconds per edition, platform, club, match type and resul
 played in between can take that long to appear, even after an explicit refresh. Each read still
 checks the account, club and period, and the server verifies Plus access before returning insights.
 Failed responses are not cached and expired matches are never served.
-Concurrent readers wait up to 5.25 seconds for a refresh. Each API process removes
+Concurrent readers wait up to 5.25 seconds for a refresh, and one takes it over if it fails. Each API process removes
 up to 500 expired profile entries per minute, skipping rows being refreshed or locked.
 Ingestion and the other match lookups bypass this cache. Immutable observations and normalized
 matches remain the durable source. Retries are

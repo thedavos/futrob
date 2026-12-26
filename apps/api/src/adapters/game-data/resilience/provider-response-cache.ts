@@ -23,6 +23,7 @@ export interface ProviderCacheWriteInput<T> {
 
 export interface ProviderResponseCache {
   read(key: string): Promise<ProviderCacheEntry<unknown> | null>;
+  /** Refused while another refresh holds the lease or the stored entry is still fresh. */
   tryAcquireRefresh(input: {
     readonly key: string;
     readonly providerKey: string;
@@ -48,6 +49,8 @@ export class InMemoryProviderResponseCache implements ProviderResponseCache {
   ): Promise<boolean> {
     const lease = this.leases.get(input.key);
     if (lease && lease.expiresAt > input.now) return Promise.resolve(false);
+    const entry = this.entries.get(input.key);
+    if (entry && entry.freshUntil > input.now) return Promise.resolve(false);
     this.leases.set(input.key, { token: input.token, expiresAt: input.leaseExpiresAt });
     return Promise.resolve(true);
   }
@@ -146,8 +149,10 @@ export class PostgresProviderResponseCache implements ProviderResponseCache {
          refresh_token = EXCLUDED.refresh_token,
          refresh_lease_expires_at = EXCLUDED.refresh_lease_expires_at,
          updated_at = EXCLUDED.updated_at
-       WHERE provider_response_cache.refresh_token IS NULL
-          OR provider_response_cache.refresh_lease_expires_at <= $6
+       WHERE (provider_response_cache.refresh_token IS NULL
+              OR provider_response_cache.refresh_lease_expires_at <= $6)
+         AND (provider_response_cache.fresh_until IS NULL
+              OR provider_response_cache.fresh_until <= $6)
        RETURNING cache_key`,
       [
         input.key,

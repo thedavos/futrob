@@ -227,20 +227,23 @@ export class CachedGameDataProviderAdapter
     observe("cache_miss");
 
     const token = this.deps.ids.generate();
-    const acquired = await this.deps.cache.tryAcquireRefresh({
-      key,
-      providerKey: this.key,
-      operation,
-      token,
-      now,
-      leaseExpiresAt: new Date(now.getTime() + REFRESH_LEASE_MS),
-    });
+    const tryAcquire = (at: Date) =>
+      this.deps.cache.tryAcquireRefresh({
+        key,
+        providerKey: this.key,
+        operation,
+        token,
+        now: at,
+        leaseExpiresAt: new Date(at.getTime() + REFRESH_LEASE_MS),
+      });
+    let acquired = await tryAcquire(now);
     if (!acquired) {
       if (cached && cached.staleUntil > this.deps.clock.now()) {
         observe("cache_stale");
         return ok(schema.parse(cached.value));
       }
-      const waits = operation === "profile-matches" ? PROFILE_POLL_DELAYS_MS : [FOLLOWER_POLL_MS];
+      const isProfile = operation === "profile-matches";
+      const waits = isProfile ? PROFILE_POLL_DELAYS_MS : [FOLLOWER_POLL_MS];
       for (const delay of waits) {
         await this.deps.sleep(delay);
         cached = await this.deps.cache.read(key);
@@ -248,7 +251,14 @@ export class CachedGameDataProviderAdapter
           observe("cache_hit");
           return ok(schema.parse(cached.value));
         }
+        // The other replica may have failed and released: refresh here instead of waiting it out.
+        if (isProfile && (await tryAcquire(this.deps.clock.now()))) {
+          acquired = true;
+          break;
+        }
       }
+    }
+    if (!acquired) {
       if (cached && cached.staleUntil > this.deps.clock.now()) {
         observe("cache_stale");
         return ok(schema.parse(cached.value));

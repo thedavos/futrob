@@ -70,6 +70,36 @@ describe.skipIf(!databaseUrl)("provider reliability Postgres", () => {
     expect(await cache.purgeExpiredProfiles(fresh)).toBe(2);
   });
 
+  it("grants a refresh lease across replicas only while free and without a fresh value", async () => {
+    const [first, second] = [
+      new PostgresProviderResponseCache(pool),
+      new PostgresProviderResponseCache(pool),
+    ];
+    const now = new Date("2026-08-11T00:00:00Z");
+    const later = new Date("2026-08-11T00:01:00Z");
+    const claim = {
+      key: "two-replicas",
+      providerKey: "ea-clubs",
+      operation: "profile-matches",
+      now,
+      leaseExpiresAt: new Date("2026-08-11T00:02:00Z"),
+    };
+    expect(await first.tryAcquireRefresh({ ...claim, token: "first" })).toBe(true);
+    expect(await second.tryAcquireRefresh({ ...claim, token: "second" })).toBe(false);
+    await first.release(claim.key, "first");
+    expect(await second.tryAcquireRefresh({ ...claim, token: "second" })).toBe(true);
+    await second.write({
+      ...claim,
+      token: "second",
+      value: [],
+      freshUntil: later,
+      staleUntil: later,
+    });
+    expect(await first.tryAcquireRefresh({ ...claim, token: "first" })).toBe(false);
+    expect(await first.tryAcquireRefresh({ ...claim, now: later, token: "first" })).toBe(true);
+    await first.release(claim.key, "first");
+  });
+
   describe("purge of responses past stale_until", () => {
     const now = new Date("2026-08-12T00:00:00.000Z");
     const later = new Date("2026-08-12T00:01:00.000Z");
