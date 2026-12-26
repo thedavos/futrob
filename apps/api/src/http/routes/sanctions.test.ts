@@ -217,23 +217,15 @@ describe("apps/api http competition sanctions", () => {
       role: "player",
       createdAt: new Date("2026-11-10T12:00:00Z"),
     });
+    // The oldest account names the player: move the clock so a tie cannot pick by random id.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1_000 });
     const second = await post(app, "/v1/players/me/game-accounts", condor, {
       identifier: "CondorAlt",
       platform: "playstation",
       gameEdition: "FC 26",
     });
+    vi.useRealTimers();
     expect(second.status).toBe(201);
-    // The oldest account names the player: fix the dates so a clock tie cannot pick by random id.
-    const createdAt: Record<string, Date> = {
-      Condor10: new Date("2026-11-10T12:00:00Z"),
-      CondorAlt: new Date("2026-11-11T12:00:00Z"),
-    };
-    for (const account of await accounts.listByProfile(await profileOf(condor))) {
-      await accounts.updateDeclaredIdentity({
-        ...account,
-        createdAt: createdAt[account.identifier]!,
-      });
-    }
     const targets = [
       { type: "team", teamId: condorTeamId },
       { type: "player", playerProfileId: await profileOf(condor) },
