@@ -39,9 +39,9 @@ export const preferTaggedErrorRule = defineRule({
     },
     messages: {
       nativeError:
-        "Use a TaggedError subclass with a stable code for expected failures, or Panic for an invariant defect. Do not use a native Error directly.",
+        "Use a TaggedError subclass with a stable code for expected failures, or Panic for an invariant defect. Do not use a native Error directly (ADR-0011).",
       nativeErrorSubclass:
-        "Extend TaggedError for an expected failure. Native Error subclasses do not provide Futrob's stable error contract.",
+        "Extend TaggedError for an expected failure. Native Error subclasses do not provide Futrob's stable error contract (ADR-0011).",
     },
   },
   createOnce(context) {

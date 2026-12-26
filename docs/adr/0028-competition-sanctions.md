@@ -5,6 +5,8 @@
 - Relacionado: [ADR-0016](/docs/adr/0016-official-results-transactional-projection.md) · [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md) · [ADR-0008](/docs/adr/0008-notifications-web-and-email.md) · [ADR-0027](/docs/adr/0027-swiss-format-rounds-paired-by-reconciliation.md)
 - Tarea: [SANC-01] Sanciones (FR-15, FTR-NTF-001, NFR-05)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [términos](/packages/competitions/src/domain/policies/sanction-terms.test.ts) ·
+  [auditoría y rollback](/apps/api/src/adapters/competitions/sanction.repository.contract.test.ts)
 
 ## Contexto
 

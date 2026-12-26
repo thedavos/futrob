@@ -3,6 +3,7 @@ import { playwright } from "vite-plus/test/browser-playwright";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, defineProject } from "vite-plus";
+import { clientsWithoutPostgres } from "./tools/oxlint/clients-without-postgres.ts";
 import { WeightedShardSequencer } from "./tools/vitest/weighted-shard-sequencer.ts";
 
 const repoRoot = dirname(fileURLToPath(import.meta.url));
@@ -210,14 +211,8 @@ export default defineConfig({
             "error",
             {
               paths: [
-                {
-                  name: "react",
-                  message: "Domain/application must not import React.",
-                },
-                {
-                  name: "react-dom",
-                  message: "Domain/application must not import React DOM.",
-                },
+                { name: "react", message: "Domain/application must not import React." },
+                { name: "react-dom", message: "Domain/application must not import React DOM." },
                 {
                   name: "zod",
                   message: "Domain/application must not import Zod — parse in adapters or server.",
@@ -246,22 +241,13 @@ export default defineConfig({
                   name: "@sentry/react-native",
                   message: "Domain/application must not import Sentry React Native bindings.",
                 },
-                {
-                  name: "pg",
-                  message: "Domain/application must not import Postgres clients.",
-                },
+                { name: "pg", message: "Domain/application must not import Postgres clients." },
                 {
                   name: "postgres",
                   message: "Domain/application must not import Postgres clients.",
                 },
-                {
-                  name: "hono",
-                  message: "Domain/application must not import Hono.",
-                },
-                {
-                  name: "wrangler",
-                  message: "Domain/application must not import Wrangler.",
-                },
+                { name: "hono", message: "Domain/application must not import Hono." },
+                { name: "wrangler", message: "Domain/application must not import Wrangler." },
                 {
                   name: "@futrob/sdk",
                   message: "Domain/application must not import the product SDK.",
@@ -303,6 +289,7 @@ export default defineConfig({
           "futrob/prefer-tagged-error": "error",
         },
       },
+      clientsWithoutPostgres,
       {
         // CLI is a Node playground — console output is intentional.
         files: ["apps/cli/**"],
@@ -421,6 +408,7 @@ export default defineConfig({
       // Storybook component tests (stories as tests) in a real browser.
       storybookVitestProject(),
       "tools/oxlint/futrob",
+      "tools/adr",
     ],
     coverage: {
       // Ratchet: floors just under the current baseline so coverage can only go up.

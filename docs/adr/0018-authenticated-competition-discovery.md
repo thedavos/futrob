@@ -5,6 +5,8 @@
 - Actualizada: 2026-09-28
 - Relacionado: [ADR-0002](/docs/adr/0002-hexagonal-feature-modules.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [catálogo en Postgres](/apps/api/src/adapters/competitions/discovery.integration.test.ts) ·
+  [rutas de competiciones](/apps/api/src/http/routes/competitions.test.ts)
 
 ## Contexto
 

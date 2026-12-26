@@ -5,6 +5,8 @@
 - Relacionado: [ADR-0019](/docs/adr/0019-competition-registration-and-applications.md) · [ADR-0024](/docs/adr/0024-anonymous-public-portal-reads.md)
 - Reemplaza en parte: la consecuencia de [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md) de que Explorar solo es visible con sesión
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [rutas de competiciones](/apps/api/src/http/routes/competitions.test.ts) ·
+  [no listadas en Postgres](/apps/api/src/adapters/competitions/discovery.integration.test.ts)
 
 ## Contexto
 

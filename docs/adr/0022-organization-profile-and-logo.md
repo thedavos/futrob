@@ -4,6 +4,9 @@
 - Fecha: 2026-10-01
 - Relacionado: [ADR-0020](/docs/adr/0020-competition-profile-and-media.md) · [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [slug](/packages/organizations/src/domain/value-objects/organization-slug.test.ts) ·
+  [escudo](/packages/organizations/src/application/set-organization-logo/set-organization-logo.use-case.test.ts) ·
+  [migración](/apps/api/src/adapters/organizations/organization-profile.migration.integration.test.ts)
 
 ## Contexto
 

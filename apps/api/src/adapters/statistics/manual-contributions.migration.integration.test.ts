@@ -67,7 +67,7 @@ describe.skipIf(!databaseUrl)("0092-0094 upgrade of player contributions", () =>
 
     const upgraded = await migrateIsolatedSchema(pool);
 
-    expect(upgraded.applied).toEqual([
+    expect(upgraded.applied.slice(0, 3)).toEqual([
       "0092_manual_match_captures.sql",
       "0093_manual_player_contributions.sql",
       "0094_validate_manual_player_contributions.sql",

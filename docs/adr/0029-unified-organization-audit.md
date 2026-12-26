@@ -5,6 +5,7 @@
 - Actualizado: 2026-11-11
 - Relacionado: [ADR-0017](/docs/adr/0017-contextual-capability-authorization.md), [ADR-0016](/docs/adr/0016-official-results-transactional-projection.md), [ADR-0028](/docs/adr/0028-competition-sanctions.md).
 - Tarea: [AUDIT-01](https://app.notion.com/p/4147b204009a8100836cf82b4cd4fb62).
+- Verificación: [lectura unificada en Postgres](/apps/api/src/di/organization-audit.postgres.integration.test.ts)
 
 ## Contexto e inventario inicial
 

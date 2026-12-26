@@ -5,6 +5,8 @@
 - Actualizada: 2026-12-22 (dominio migrado de `futrob.app` a `futrob.com`); 2026-12-23 (aceptada con verificación en vivo en Resend, webhook HMAC y supresión local, #381)
 - Relacionado: [ADR-0008](/docs/adr/0008-mvp-notification-channels.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0015](/docs/adr/0015-better-auth-standalone-worker.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md) · [ADR-0025](/docs/adr/0025-billing-plans-and-entitlements.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [outbox](/apps/api/src/adapters/notifications/email-outbox.repository.contract.test.ts) ·
+  [envío, reintentos y baja](/packages/notifications/src/application/email.use-cases.test.ts)
 
 ## Contexto
 

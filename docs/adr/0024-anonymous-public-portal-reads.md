@@ -8,6 +8,8 @@
 - Relacionado: [ADR-0004](/docs/adr/0004-multi-tenant-d1-scoping.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0018](/docs/adr/0018-authenticated-competition-discovery.md) · [ADR-0022](/docs/adr/0022-organization-profile-and-logo.md)
 - Extiende: ADR-0005 (un grupo de rutas anónimo de primera parte, junto al contrato privado) y ADR-0018 (la lectura anónima que aquel dejó fuera)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [lecturas públicas](/apps/api/src/http/routes/public-portal.test.ts) ·
+  [medios públicos](/packages/public-portal/src/application/resolve-public-media/resolve-public-media.use-case.test.ts)
 
 ## Contexto
 

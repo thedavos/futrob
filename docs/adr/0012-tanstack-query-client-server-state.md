@@ -4,6 +4,7 @@
 - Fecha: 2026-08-03
 - Actualizada: 2026-12-15 (persistencia selectiva, #411)
 - Relacionado: [ADR-0001](/docs/adr/0001-monorepo-and-tanstack-start-deployable.md) · [ADR-0005](/docs/adr/0005-typed-private-api.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md)
+- Verificación: [persistencia por allowlist](/apps/web/src/shared/presentation/query/persistence/query-persistence.test.ts)
 
 ## Contexto
 

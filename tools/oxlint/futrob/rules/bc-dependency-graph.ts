@@ -90,13 +90,13 @@ export const bcDependencyGraphRule = defineRule({
     },
     messages: {
       disallowedBc:
-        "Bounded context '{{importer}}' must not import @futrob/{{imported}}. Allowed edges live in docs/architecture/dependency-graph.md and tools/oxlint/futrob/shared/bc-graph.ts; update both together.",
+        "Bounded context '{{importer}}' must not import @futrob/{{imported}}. Allowed edges live in docs/architecture/dependency-graph.md and tools/oxlint/futrob/shared/bc-graph.ts; update both together (ADR-0002).",
       deepImport:
-        "Import @futrob/{{packageName}} only through its public API (@futrob/{{packageName}}). Deep import '{{specifier}}' is not allowed.",
+        "Import @futrob/{{packageName}} only through its public API (@futrob/{{packageName}}). Deep import '{{specifier}}' is not allowed (ADR-0002).",
       relativeEscape:
-        "Relative import '{{specifier}}' leaves packages/{{importer}}. Cross-package imports must use @futrob/<bc> public APIs.",
+        "Relative import '{{specifier}}' leaves packages/{{importer}}. Cross-package imports must use @futrob/<bc> public APIs (ADR-0002).",
       infraImport:
-        "Bounded-context packages must not import '{{specifier}}'. Persistence, HTTP frameworks, runtimes, SDK, UI, and logging belong in app adapters.",
+        "Bounded-context packages must not import '{{specifier}}'. Persistence, HTTP frameworks, runtimes, SDK, UI, and logging belong in app adapters (ADR-0002).",
     },
   },
   create(context) {

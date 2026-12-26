@@ -5,6 +5,7 @@
 - Actualizada: 2026-09-29
 - Reemplaza: [ADR-0009](/docs/adr/0009-cloudflare-workers-topology.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: `npm run smoke:worker`
 
 ## Contexto
 

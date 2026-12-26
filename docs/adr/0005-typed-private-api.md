@@ -4,6 +4,9 @@
 - Fecha: 2026-07-10
 - Actualizada: 2026-10-14
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: `npm run generate:openapi` ·
+  [cobertura de rutas](/apps/api/src/http/contract/route-coverage.test.ts) ·
+  [secreto de servicio y actor](/apps/api/src/http/middleware/service-auth.test.ts)
 
 ## Contexto
 

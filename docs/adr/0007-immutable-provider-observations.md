@@ -2,8 +2,9 @@
 
 - Estado: Aceptada
 - Fecha: 2026-07-17
-- Actualizada: 2026-12-24
+- Actualizada: 2026-12-26 (archivo R2 y trigger de inmutabilidad)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [trigger de inmutabilidad y deduplicación](/apps/api/src/adapters/persistence/immutable-rows.migration.integration.test.ts)
 
 ## Contexto
 
@@ -21,6 +22,9 @@ El payload raw es inmutable. La clave única actual es
 `(provider_key, resource_type, external_resource_id, payload_hash)`: recibir el mismo
 contenido reutiliza la observación; un hash diferente permite una nueva observación.
 No equivale a registrar cada intento HTTP: la telemetría operativa tiene otro propósito.
+Un trigger rechaza cualquier `UPDATE` de la tabla salvo la transición única de archivo
+(`storage_ref` desde `inline` al artefacto y `payload_json = NULL` sin alterar el resto de
+columnas). `DELETE` sigue permitido para limpieza de pruebas y retención futura.
 
 `provider_matches` contiene el modelo normalizado y puede actualizarse según nuevas
 observaciones. La inmutabilidad del raw no congela la proyección normalizada. El modelo
@@ -74,8 +78,9 @@ una prueba que reprocesa los partidos desde el archivo (NFR-04). La escritura co
 real no se ha verificado: requiere credenciales y configurar las variables en Railway.
 No existe un comando general de replay.
 
-- [Migración](/apps/api/migrations/0019_provider_observations_and_matches.sql).
-- [Migración de retención](/apps/api/migrations/0086_raw_observation_archive.sql).
+- [Migración](/apps/api/migrations/0019_provider_observations_and_matches.sql),
+  [retención](/apps/api/migrations/0086_raw_observation_archive.sql) y
+  [trigger de inmutabilidad](/apps/api/migrations/0095_immutable_observations_and_onboarding_events.sql).
 - [Adapter Postgres](/apps/api/src/adapters/game-data/persistence/postgres-raw-observation.repository.ts).
 - [Archivo R2](/apps/api/src/adapters/game-data/archive/r2-raw-observation-archive.ts).
 - [Prueba de reprocesado](/apps/api/src/adapters/game-data/persistence/postgres-batch-writes.integration.test.ts).

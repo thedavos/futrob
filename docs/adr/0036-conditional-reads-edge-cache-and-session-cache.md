@@ -10,6 +10,9 @@
   ADR-0032 punto 4 (la memoización de `get-session` por `Request` gana una caché positiva
   entre peticiones, sin JWT)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [caché de páginas](/apps/web/src/shared/infrastructure/http/edge-page-cache.test.ts) ·
+  [caché de sesión](/packages/identity/src/application/session-cache/positive-session-cache.test.ts) ·
+  [304 tras la puerta](/apps/api/src/http/routes/public-portal.test.ts)
 
 ## Contexto
 

@@ -5,6 +5,9 @@
 - Actualización: 2026-10-29
 - Relacionado: [ADR-0002](/docs/adr/0002-hexagonal-feature-modules.md) · [ADR-0011](/docs/adr/0011-tagged-errors.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [rollback de la proyección](/apps/api/src/di/official-selection.composition.integration.test.ts) ·
+  [transacciones](/apps/api/src/adapters/persistence/pg-transaction.test.ts) ·
+  [avance del fixture](/apps/api/src/di/fixture-advancement.composition.test.ts)
 
 ## Contexto
 

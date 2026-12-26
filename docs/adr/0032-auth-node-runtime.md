@@ -12,6 +12,9 @@
   [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md) (acceso de auth por
   Hyperdrive, punto 4, y la alternativa descartada «Auth como servicio Node»).
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [app de auth](/apps/auth/src/app.test.ts) ·
+  [IP del cliente](/apps/auth/src/client-ip.test.ts) ·
+  [proxy web](/apps/web/src/modules/identity/server/auth-proxy.test.ts)
 
 ## Contexto
 

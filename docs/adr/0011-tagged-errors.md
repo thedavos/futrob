@@ -4,6 +4,8 @@
 - Fecha: 2026-08-03
 - Actualizada: 2026-09-22
 - Relacionado: [ADR-0002](/docs/adr/0002-hexagonal-feature-modules.md) · [ADR-0010](/docs/adr/0010-bounded-context-packages.md) · [ADR-0012](/docs/adr/0012-tanstack-query-client-server-state.md) · better-result
+- Verificación: `futrob/prefer-tagged-error` ·
+  [mapeo HTTP](/apps/api/src/http/errors.test.ts)
 
 ## Contexto
 

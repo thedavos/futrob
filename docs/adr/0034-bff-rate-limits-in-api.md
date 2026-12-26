@@ -8,6 +8,10 @@
 - Reemplaza en parte: [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md),
   punto 4 (web ya no accede a Postgres por Hyperdrive)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: `no-restricted-imports` ·
+  [ruta del API](/apps/api/src/http/routes/rate-limits.test.ts) ·
+  [limitador en Postgres](/apps/api/src/adapters/rate-limit/postgres-rate-limiter.test.ts) ·
+  [guarda del BFF](/apps/web/src/shared/infrastructure/rate-limit/enforce-bff-rate-limit.test.ts)
 
 ## Contexto
 

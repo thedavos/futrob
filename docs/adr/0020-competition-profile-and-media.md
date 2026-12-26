@@ -4,6 +4,8 @@
 - Fecha: 2026-09-28
 - Relacionado: [ADR-0001](/docs/adr/0001-monorepo-and-tanstack-start-deployable.md) · [ADR-0019](/docs/adr/0019-competition-registration-and-applications.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [portadas en R2](/apps/web/src/shared/infrastructure/media/media-storage.test.ts) ·
+  [contrato del perfil](/packages/api-contracts/src/v1/competitions/profile.schemas.test.ts)
 
 ## Contexto
 

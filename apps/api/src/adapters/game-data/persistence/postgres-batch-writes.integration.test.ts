@@ -5,6 +5,7 @@ import {
   type RawObservationArchivePort,
   type RawProviderObservation,
 } from "@futrob/game-data";
+import { addDays } from "@futrob/shared-kernel";
 import { eaClubMatchesResponseSchema, mapClubMatchToProviderMatch } from "@futrob/ea-clubs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { PostgresTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
@@ -142,11 +143,11 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
     expect(await count("provider_matches")).toBe(0);
   });
 
-  function archiveUseCase(archive: RawObservationArchivePort) {
+  function archiveUseCase(archive: RawObservationArchivePort, now = NOW) {
     return new ArchiveRawProviderObservationsUseCase({
       observations: raw,
       archive,
-      clock: { now: () => NOW },
+      clock: { now: () => now },
       batchSize: 2,
     });
   }
@@ -208,12 +209,11 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
       away: { externalClubId: first.home.externalClubId },
     });
     const observed = await count("raw_provider_observations");
-    await isolated.pool.query("UPDATE raw_provider_observations SET observed_at = $1", [
-      "2026-10-01T00:00:00.000Z",
-    ]);
     const archive = new InMemoryRawObservationArchive();
 
-    const result = await archiveUseCase(archive).execute();
+    // Advance the archive clock past the 30-day inline window instead of mutating observed_at
+    // (raw_provider_observations rows are immutable per ADR-0007 / migration 0095).
+    const result = await archiveUseCase(archive, addDays(new Date(), 31)).execute();
 
     expect(result.isOk() && result.value.archived).toBe(observed);
     const rows = await storedRows();

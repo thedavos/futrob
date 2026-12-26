@@ -5,6 +5,7 @@
 - Actualización: 2026-12-15
 - Relacionado: [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) · [ADR-0015](/docs/adr/0015-auth-worker.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
+- Verificación: [ciclo completo en Postgres](/apps/api/src/di/account-deletion.postgres.integration.test.ts)
 
 ## Contexto
 
