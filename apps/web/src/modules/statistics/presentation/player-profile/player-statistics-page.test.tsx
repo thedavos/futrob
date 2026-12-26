@@ -3,12 +3,14 @@
 import type { ReactNode } from "react";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { focusManager } from "@tanstack/react-query";
+import { FutrobApiError } from "@futrob/sdk";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   GetMyGameProfileQueryInput,
   GetMyGameProfileResponse,
+  GetMyPlayerInsightsResponse,
   PlayerGameProfileDto,
   PlayerPaymentStatus,
 } from "@futrob/api-contracts";
@@ -30,8 +32,13 @@ import { gameProfileQueryFromRange } from "./player-statistics-period.ts";
 const getMyGameProfile =
   vi.fn<(query?: GetMyGameProfileQueryInput) => Promise<GetMyGameProfileResponse>>();
 
+const getMyPlayerInsights = vi.fn((): Promise<GetMyPlayerInsightsResponse> =>
+  Promise.resolve({ status: "needs_club" }),
+);
+
 vi.mock("@/modules/statistics/presentation/statistics-browser-client.ts", () => ({
   statisticsBrowserClient: {
+    getMyPlayerInsights: () => getMyPlayerInsights(),
     getMyGameProfile: (query?: GetMyGameProfileQueryInput) => getMyGameProfile(query),
   },
 }));
@@ -714,6 +721,40 @@ describe("PlayerStatisticsPage", () => {
     focusManager.setFocused(false);
     focusManager.setFocused(true);
     await waitFor(() => expect(screen.queryByText(/EA devolvió datos incompletos/)).toBeNull());
+  });
+
+  it.each([
+    [402, /sin prueba gratuita/],
+    [503, /Tus estadísticas gratuitas siguen disponibles/],
+  ])("keeps every free statistic when Player Plus answers %i", async (status, notice) => {
+    playerPlan.mockResolvedValue({ active: true, personal: true, eligible: false, optedIn: false });
+    getMyPlayerInsights.mockRejectedValue(
+      new FutrobApiError({ status, body: { code: "x", messageKey: "x" } }),
+    );
+    getMyGameProfile.mockResolvedValue({
+      status: "ready",
+      profile: gameProfileReadyFixture(),
+      insights: {
+        status: "insufficient",
+        count: 7,
+        required: 10,
+        missing: 3,
+        periodCovered: false,
+      },
+    });
+    renderPage();
+    expect(await screen.findByText(notice)).toBeTruthy();
+    expect(screen.getByText("16–4–8")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Atributos" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Últimos 5 partidos" })).toBeTruthy();
+    expect(await screen.findByText(/Te faltan 3 partidos jugados/)).toBeTruthy();
+    expect(screen.getByText(/no recupera los anteriores/)).toBeTruthy();
+    playerPlan.mockResolvedValue({
+      eligible: false,
+      active: false,
+      personal: false,
+      optedIn: false,
+    });
   });
 
   it("keeps presets in the draft and selects an inclusive range across months by keyboard", async () => {
