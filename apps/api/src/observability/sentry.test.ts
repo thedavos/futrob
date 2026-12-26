@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const init = vi.fn();
 const captureException = vi.fn();
@@ -13,6 +13,11 @@ vi.mock("@sentry/node", () => ({
 // Test files share modules here, so load a copy of sentry.ts that sees the mock.
 vi.resetModules();
 const { captureUnexpectedError, initSentry, isSentryEnabled } = await import("./sentry.ts");
+
+// The next file in this worker must load sentry.ts with the real SDK.
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe("API Sentry", () => {
   const originalDsn = process.env.SENTRY_DSN;

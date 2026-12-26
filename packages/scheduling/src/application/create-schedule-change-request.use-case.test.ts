@@ -750,6 +750,17 @@ describe("CreateScheduleChangeRequestUseCase", () => {
     expect(harness.events).toHaveLength(0);
   });
 
+  it("blocks an entire-Encounter request when either OfficialMatch slot is protected", async () => {
+    const harness = createHarness({ protectedOfficialSlots: [2] });
+
+    const result = await harness.useCase.execute(validInput);
+
+    const error = expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
+    expect(error).toBeInstanceOf(EncounterNotEditableForScheduleChange);
+    expect(harness.requests.rows).toHaveLength(0);
+    expect(harness.events).toHaveLength(0);
+  });
+
   it("rejects a second active request even when it targets another scope", async () => {
     const harness = createHarness();
     const first = await harness.useCase.execute(validInput);
