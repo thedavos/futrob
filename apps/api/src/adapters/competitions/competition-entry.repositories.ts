@@ -76,6 +76,19 @@ export class InMemoryCompetitionEntryRepository implements CompetitionEntryRepos
       );
   }
 
+  async listByCompetitionAndTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ) {
+    return [...this.rows.values()].filter(
+      (entry) =>
+        entry.organizationId === organizationId &&
+        entry.competitionId === competitionId &&
+        teamIds.includes(entry.teamId),
+    );
+  }
+
   async listByCompetitions(
     organizationId: OrganizationId,
     competitionIds: readonly CompetitionId[],
@@ -209,6 +222,22 @@ export class PostgresCompetitionEntryRepository implements CompetitionEntryRepos
        WHERE organization_id = $1 AND competition_id = $2
        ORDER BY date_trunc('milliseconds', created_at) ASC, id ASC`,
       [organizationId, competitionId],
+    );
+    return result.rows.map(rehydrateEntry);
+  }
+
+  async listByCompetitionAndTeams(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamIds: readonly TeamId[],
+  ) {
+    const unique = [...new Set(teamIds)];
+    if (unique.length === 0) return [];
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT id, organization_id, competition_id, team_id, status, created_at, creation_key
+       FROM competition_entries
+       WHERE organization_id = $1 AND competition_id = $2 AND team_id = ANY($3::text[])`,
+      [organizationId, competitionId, unique],
     );
     return result.rows.map(rehydrateEntry);
   }

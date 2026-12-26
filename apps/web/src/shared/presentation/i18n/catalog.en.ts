@@ -773,7 +773,7 @@ export const en: Catalog = {
   "pricing.plus.get": "Get Player Plus",
   "plus.unavailable": "Online payment for Player Plus is unavailable here.",
   "pricing.plus.benefit":
-    "Compare your last five matches with the previous five and see your rating by position.",
+    "Compare your recent form and your results with each teammate, find strengths and streaks, and share your player card.",
   "pricing.plus.access":
     "Included if you created a Pro or League organization and still serve as an organizer.",
   "plus.manage": "Manage Player Plus",
@@ -809,7 +809,7 @@ export const en: Catalog = {
   "plus.title": "Player Plus",
   "plus.included": "Player Plus for the creator while they remain an organizer",
   "plus.offer":
-    "Compare your last five matches with the previous five and see your rating by position.",
+    "Compare your recent form and your results with each teammate, find strengths and streaks, and share your player card.",
   "plus.eligible":
     "Your organization includes Player Plus. Enable it for free while you remain an organizer on Pro or League.",
   "plus.active": "Player Plus is active on your account.",
@@ -833,7 +833,10 @@ export const en: Catalog = {
   "plus.save": "Save Player Plus",
   "plus.saved": "Player Plus change saved.",
   "plus.partial": "EA returned incomplete data. Try comparing again later.",
-  "plus.few": "You need 10 appearances to compare. Try a wider date range.",
+  "plus.few": ({ missing, required }) =>
+    missing === 1
+      ? `You need 1 more appearance to reach the ${required} this comparison takes. Try a wider date range.`
+      : `You need ${missing} more appearances to reach the ${required} this comparison takes. Try a wider date range.`,
   "plus.comparisonError": "We couldn’t load the Player Plus comparison.",
   "plus.compare": "Player Plus · Compare performance",
   "plus.about": "Last 10 matches in this period · EA",
@@ -846,6 +849,234 @@ export const en: Catalog = {
   "plus.up": "Your average rating went up.",
   "plus.down": "Your average rating went down.",
   "plus.equal": "Your average rating was unchanged.",
+  "plus.partial.provider_error":
+    "EA did not return one of the match types (league, playoff or friendlies).",
+  "plus.partial.missing_lineup":
+    "A lineup is missing, so we can’t tell whether you played that match.",
+  "plus.notCovered":
+    "The matches EA keeps start after your first selected date. An earlier start won’t bring back older ones.",
+  "insights.loading": "Analysing your matches…",
+  "insights.error": "We couldn’t load your analysis. Your free statistics are still available.",
+  "insights.refreshError":
+    "We couldn’t refresh the analysis. You’re seeing the last one that loaded.",
+  "insights.emptyPeriod":
+    "You didn’t play any matches in this period. Choose other dates to see your analysis.",
+  "insights.emptyPartial":
+    "We found none of your matches in this period, but EA’s data is incomplete.",
+  "insights.tabs.label": "Player Plus analysis",
+  "insights.tabs.report": "Report",
+  "insights.tabs.teammates": "Teammates",
+  "insights.tabs.consistency": "Consistency",
+  "insights.tabs.card": "Card",
+  "insights.coverage.partial":
+    "EA’s data is incomplete. The analysis covers only part of the period.",
+  "insights.coverage.providerError":
+    "EA did not return one of the match types (league, playoff or friendlies).",
+  "insights.coverage.missingLineups": ({ count }) =>
+    count === 1
+      ? "The lineup of 1 match is missing."
+      : `The lineups of ${count} matches are missing.`,
+  "insights.coverage.startsAfter":
+    "The available matches start on {date}, after your first selected date.",
+  "insights.coverage.startsLater": "The available matches start after your first selected date.",
+  "insights.denied.title": "Player Plus isn’t active on your account",
+  "insights.denied.description":
+    "Player Plus costs {price}, with no free trial. You can also enable it at no cost if you created a Pro or League organization and are still an organizer.",
+  "insights.denied.recheck": "Check again",
+  "insights.club.title": "This club is no longer on your profile",
+  "insights.club.description":
+    "We only analyse the clubs linked to you. Review your game data or choose another club.",
+  "insights.forbidden.title": "You don’t have access to this analysis",
+  "insights.forbidden.description":
+    "Check that your game account and club are still linked to your profile.",
+  "insights.metric.averageRating": "Average rating",
+  "insights.metric.shotConversion": "Shot conversion",
+  "insights.metric.goalInvolvements": "Goals and assists",
+  "insights.metric.tackleSuccess": "Tackle success",
+  "insights.metric.redCards": "Red cards",
+  "insights.unit.perMatch": "per match",
+  "insights.sample.ratings": ({ count }) =>
+    count === 1 ? "1 rated match" : `${count} rated matches`,
+  "insights.report.title": "Period report",
+  "insights.report.mvp": ({ count, matches }) =>
+    count === 1
+      ? `1 MVP award in ${matches} matches with that data.`
+      : `${count} MVP awards in ${matches} matches with that data.`,
+  "insights.report.mvpMissing": "EA didn’t report MVP awards for these matches.",
+  "insights.report.unknown": ({ count }) =>
+    count === 1
+      ? "1 match has no result and is left out of the record."
+      : `${count} matches have no result and are left out of the record.`,
+  "insights.report.best": "Your best match: {rating} rating",
+  "insights.report.openMatch": "View match",
+  "insights.report.against": "Against {opponent}",
+  "insights.report.noScore": "Score unavailable",
+  "insights.report.goals": ({ count }) => (count === 1 ? "1 goal" : `${count} goals`),
+  "insights.report.assists": ({ count }) => (count === 1 ? "1 assist" : `${count} assists`),
+  "insights.report.noBest": "Without ratings we can’t pick out your best match.",
+  "insights.report.next": "Next step:",
+  "insights.strengths.title": "Strengths",
+  "insights.strengths.empty": "No metric reaches strength level in this period.",
+  "insights.opportunities.title": "Areas to improve",
+  "insights.opportunities.empty": "No metric falls below the recommended level.",
+  "insights.finding.attribute": "{name} {score}/100",
+  "insights.finding.attempts": ({ attempts, count }) =>
+    count === 1 ? `${attempts} attempts in 1 match` : `${attempts} attempts in ${count} matches`,
+  "insights.withheld.title": "Not enough data",
+  "insights.withheld.description":
+    "We don’t classify these metrics until there is a minimum sample.",
+  "insights.withheld.missing": "EA didn’t send this data",
+  "insights.withheld.zero": "No attempts recorded",
+  "insights.withheld.ratings": "{observed} of {required} rated matches",
+  "insights.withheld.attempts": "{observed} of {required} attempts",
+  "insights.withheld.matches": "{observed} of {required} matches",
+  "insights.advice.rating.any":
+    "Raise your average rating from {current} to {target}. Favour safe actions and avoid losing the ball.",
+  "insights.advice.rating.attack":
+    "Raise your average rating from {current} to {target}. Look for clear shots and add the final pass.",
+  "insights.advice.rating.midfield":
+    "Raise your average rating from {current} to {target}. Keep possession moving and reach the box with support.",
+  "insights.advice.rating.defense":
+    "Raise your average rating from {current} to {target}. Hold your position and tackle only when you can win the ball.",
+  "insights.advice.rating.goalkeeper":
+    "Raise your average rating from {current} to {target}. Work on positioning and play short from the back.",
+  "insights.advice.pass.any":
+    "Take your pass accuracy from {current} to {target}. Pick the nearest option under pressure.",
+  "insights.advice.pass.attack":
+    "Take your pass accuracy from {current} to {target}. With your back to goal, lay it off first time to the nearest teammate.",
+  "insights.advice.pass.midfield":
+    "Take your pass accuracy from {current} to {target}. Scan before receiving and save through balls for clear openings.",
+  "insights.advice.pass.defense":
+    "Take your pass accuracy from {current} to {target}. Build down the wing and avoid passes across the middle.",
+  "insights.advice.pass.goalkeeper":
+    "Take your pass accuracy from {current} to {target}. Play short to a free centre-back before going long.",
+  "insights.advice.shot.any":
+    "Raise your shot conversion from {current} to {target}. Take one more touch before shooting and avoid long-range efforts.",
+  "insights.advice.shot.midfield":
+    "Raise your shot conversion from {current} to {target}. Arrive late into the box and shoot only with space.",
+  "insights.advice.involvement.any":
+    "Go from {current} to {target} goals or assists per match. Attack the space and look for the cutback.",
+  "insights.advice.involvement.midfield":
+    "Go from {current} to {target} goals or assists per match. Follow every attack to the edge of the box.",
+  "insights.advice.tackle.any":
+    "Raise your tackle success from {current} to {target}. Stay on your feet and tackle when the ball gets away from the attacker.",
+  "insights.advice.tackle.midfield":
+    "Raise your tackle success from {current} to {target}. Close the passing lane before you challenge.",
+  "insights.advice.red.any":
+    "Cut your red cards from {current} to {target} per match or fewer. Avoid tackling from behind.",
+  "insights.advice.red.defense":
+    "Cut your red cards from {current} to {target} per match or fewer. As the last defender, shepherd the attacker instead of tackling.",
+  "insights.advice.red.goalkeeper":
+    "Cut your red cards from {current} to {target} per match or fewer. Don’t leave your box unless you reach the ball first.",
+  "insights.advice.maintain.any": "{metric}: {current}. Keep this level in your next matches.",
+  "insights.advice.maintain.attack":
+    "{metric}: {current}. Repeat the attacking areas and runs that are working for you.",
+  "insights.advice.maintain.midfield":
+    "{metric}: {current}. Keep showing for the ball in midfield and hold this rhythm.",
+  "insights.advice.maintain.defense":
+    "{metric}: {current}. Hold the positioning and decisions behind this reliability.",
+  "insights.advice.maintain.goalkeeper":
+    "{metric}: {current}. Keep your current positioning and distribution.",
+  "insights.chemistry.title": "Chemistry with your teammates",
+  "insights.chemistry.description":
+    "Results and your own rating in the matches you played with each teammate.",
+  "insights.chemistry.empty": "There are no teammates in this period’s matches.",
+  "insights.chemistry.best": "Your best record is alongside {name}",
+  "insights.chemistry.bestDetail":
+    "{count} shared matches · {percent} wins · {rating} own rating. This is an observed pattern, not a cause.",
+  "insights.chemistry.bestMissing":
+    "Highlighting a pair takes {required} shared matches. Your highest is {most}.",
+  "insights.chemistry.teammate": "Teammate",
+  "insights.chemistry.wins": "Wins",
+  "insights.chemistry.ownRating": "Your rating",
+  "insights.chemistry.baseline": "All your matches",
+  "insights.chemistry.baselineNote":
+    "“All your matches” is the period’s reference and includes the shared ones. Records read W–D–L.",
+  "insights.chemistry.change": "{change} vs your average",
+  "insights.chemistry.all": "Show all {count} teammates",
+  "insights.chemistry.less": "Show fewer",
+  "insights.compare.title": "Teammate comparison",
+  "insights.compare.description": "Only the matches you played together count.",
+  "insights.compare.choose": "Choose a teammate",
+  "insights.compare.with": "Compare with {name}",
+  "insights.compare.clear": "Clear",
+  "insights.compare.another": "Choose another teammate",
+  "insights.compare.loading": "Comparing your matches…",
+  "insights.compare.error": "We couldn’t load this comparison.",
+  "insights.compare.notFound": "There are no shared matches with {name} in this period.",
+  "insights.compare.notFoundPartial":
+    "We found no shared matches with {name}. Some may be missing because the data is incomplete.",
+  "insights.compare.you": "You",
+  "insights.compare.together": "Record together: {record}",
+  "insights.compare.attributes": "Compared attributes",
+  "insights.compare.attribute": "Attribute",
+  "insights.compare.metrics": "Compared metrics",
+  "insights.compare.sample": "Sample",
+  "insights.compare.sampleOf": "{count} of {shared}",
+  "insights.compare.sampleNote":
+    "The sample shows how many shared matches have EA data for both players.",
+  "insights.compare.goals": "Goals per match",
+  "insights.compare.assists": "Assists per match",
+  "insights.compare.mvps": "MVP awards",
+  "insights.compare.passes": "Completed passes per match",
+  "insights.compare.tackles": "Successful tackles per match",
+  "insights.compare.saves": "Saves per match",
+  "insights.compare.noAttempts": "No attempts",
+  "insights.compare.total": "{total} in total",
+  "insights.streaks.title": "Recent streaks",
+  "insights.streaks.window": ({ count }) =>
+    count === 1
+      ? "1 match from EA’s recent window. These are not all-time records."
+      : `${count} matches from EA’s recent window. These are not all-time records.`,
+  "insights.streaks.no_appearances": "You didn’t play any matches in this period.",
+  "insights.streaks.incomplete_window":
+    "One EA match type is missing, so we can’t confirm any streak.",
+  "insights.streaks.wins": "Consecutive wins",
+  "insights.streaks.scoring": "Consecutive matches scoring",
+  "insights.streaks.assisting": "Consecutive matches assisting",
+  "insights.streaks.current": "Current",
+  "insights.streaks.longest": "Longest",
+  "insights.streaks.atLeast": ({ count }) =>
+    count === 1 ? "At least 1 match" : `At least ${count} matches`,
+  "insights.streaks.undetermined": "Not enough data to tell",
+  "insights.consistency.title": "Rating consistency",
+  "insights.consistency.deviation": "± {value} points",
+  "insights.consistency.formula":
+    "Standard deviation of {count} ratings. The lower it is, the steadier you are.",
+  "insights.consistency.mean": "Average",
+  "insights.consistency.lowest": "Lowest",
+  "insights.consistency.highest": "Highest",
+  "insights.consistency.insufficient_sample":
+    "You have {count} of the {required} ratings needed. Try a wider date range.",
+  "insights.consistency.missing_data":
+    "EA sent the rating for {count} of the {required} matches needed. A wider date range may not be enough.",
+  "insights.card.title": "Your player card",
+  "insights.card.privacy":
+    "The image includes only what you see here. Nothing is published until you share it.",
+  "insights.card.loading": "Preparing your card…",
+  "insights.card.error": "We couldn’t load your card.",
+  "insights.card.empty": "You need at least one match in this period to create your card.",
+  "insights.card.alt": "Card for {gamertag}, {position} at {club}. Futrob Rating: {rating}",
+  "insights.card.rating": "Futrob Rating",
+  "insights.card.ratingMissing": "No rating: EA sent no data for {attributes}.",
+  "insights.card.formula":
+    "Calculated by Futrob, not EA. It runs from 0 to {max} and weights attributes by role ({role}): {weights}.",
+  "insights.card.sample": ({ count }) =>
+    count === 1 ? "Sample: 1 match · EA data" : `Sample: ${count} matches · EA data`,
+  "insights.card.theme": "Color",
+  "insights.card.theme.graphite": "Graphite",
+  "insights.card.theme.lime": "Lime",
+  "insights.card.theme.olive": "Olive",
+  "insights.card.layout": "Layout",
+  "insights.card.layout.radar": "Radar",
+  "insights.card.layout.bars": "Bars",
+  "insights.card.download": "Download PNG",
+  "insights.card.downloaded": "Your card was downloaded as a PNG.",
+  "insights.card.share": "Share",
+  "insights.card.shared": "Card shared.",
+  "insights.card.shareFallback": "This device can’t share the image. We downloaded it as a PNG.",
+  "insights.card.shareTitle": "{gamertag}’s Futrob card",
+  "insights.card.exportError": "We couldn’t create the image. Try again.",
   "pricing.subtitle": "Start free and move up a plan as your operation grows.",
   "pricing.unavailable": "We couldn't load the plans. Try again in a few minutes.",
   "pricing.recommended": "Recommended",
@@ -2017,6 +2248,16 @@ export const en: Catalog = {
   "competitions.form.formatPlaceholder": "Select a format",
   "competitions.form.formatDescription":
     "Initial rules follow the format, and you can adjust them before publishing.",
+  "competitions.resultSource.label": "Result source",
+  "competitions.resultSource.eaClubs": "Automatic (EA Clubs)",
+  "competitions.resultSource.eaClubs.help": "Futrob finds the matches in EA and captains choose.",
+  "competitions.resultSource.manual": "Manual",
+  "competitions.resultSource.manual.help": "Captains or the organization type in the score.",
+  "competitions.resultSource.playerStats": "Record basic player stats",
+  "competitions.resultSource.playerStats.help":
+    "Goals, assists and cards for those who played. Otherwise only the score is entered.",
+  "competitions.resultSource.summary.manual": "Manual · score only",
+  "competitions.resultSource.summary.manualWithStats": "Manual · with player stats",
   "competitions.form.select": "Select",
   "competitions.form.minTeams": "Minimum teams",
   "competitions.form.minTeams.help": "Required to publish.",
@@ -2885,6 +3126,16 @@ export const en: Catalog = {
     `Step ${current} of ${total} · ${label}`,
   "player.gameData.setup.saveFailed": "We could not finish registering your game data. Try again.",
   "player.gameData.identifier.title": "Player identifier",
+  "player.manualStats.title": "Official statistics from your competitions",
+  "player.manualStats.description":
+    "These competitions enter their results by hand, so their figures don't come from EA.",
+  "player.manualOnly.title": "Your results are in each competition",
+  "player.manualOnly.description":
+    "Only EA matches appear here, and your competitions enter their results by hand.",
+  "player.gameData.manualOnly.title": "You don't need an EA account",
+  "player.gameData.manualOnly.description":
+    "Your competitions enter their results by hand. Connect EA only if you want to see your Clubs matches.",
+  "player.gameData.manualOnly.action": "Connect EA anyway",
   "player.gameData.identifier.empty": "You have not registered an EA identifier yet.",
   "player.gameData.identifier.edit": "Edit identifier",
   "player.gameData.identifier.editTitle": "Edit identifier",
@@ -3345,6 +3596,15 @@ export const en: Catalog = {
   "competition.rankings.range": ({ start, end, total }) => `${start}–${end} of ${total} players`,
   "competition.rankings.eligibility": ({ matches, percent }) =>
     `At least ${matches} ${Number(matches) === 1 ? "match" : "matches"} or ${percent} of their team's minutes.`,
+  "competition.rankings.eligibility.appearances": ({ matches, percent }) =>
+    `At least ${matches} ${Number(matches) === 1 ? "match" : "matches"} or ${percent} of the team's matches.`,
+  "competition.rankings.notMeasured.title": "This competition doesn't measure it",
+  "competition.rankings.notMeasured.description":
+    "Results are entered by hand and this figure isn't recorded. Check the scorers and assisters.",
+  "statistics.dataSource.manual": "Results in this competition are entered by hand.",
+  "statistics.dataSource.unavailable": ({ metrics }) =>
+    `Not recorded: ${metrics}. You'll see a dash or “No data”, not a zero.`,
+  "statistics.dataSource.notMeasured": "Not measured in this competition",
   "competition.rankings.column.position": "Pos.",
   "competition.rankings.column.positionTitle": "Position",
   "competition.rankings.column.player": "Player",
@@ -3560,6 +3820,8 @@ export const en: Catalog = {
   "teamPerformance.reason.missing_components": "Missing components",
   "teamPerformance.reason.projection_incomplete": "Projection incomplete",
   "teamPerformance.missing": ({ metrics }) => `Missing: ${metrics}`,
+  "teamPerformance.withoutShots":
+    "The index needs shots to work out efficiency: without them no team gets one.",
   "teamPerformance.standingsLink": "View official standings",
   "pages.competition.rules.title": "Rules",
   "pages.competition.rules.subtitle": "Format, tiebreakers, and rescheduling rules in effect.",
@@ -4336,6 +4598,131 @@ export const en: Catalog = {
   "encounter.detail.approved": "Result approved",
   "encounter.detail.approvedHelp": "The result now counts towards the standings.",
   "encounter.detail.recorded": "The result has been recorded.",
+  // Manual variant (ADR-0035): each `manual.<key>` replaces `<key>` in competitions without EA.
+  "manual.encounter.detail.ea": "Scores",
+  "manual.encounter.tabs.selection": "Entry & confirmation",
+  "manual.encounter.overview.table.eaMatch": "Source",
+  "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
+    `${candidates === 1 ? "1 score entered" : `${candidates} scores entered`} · ${requests === 1 ? "1 reschedule request" : `${requests} reschedule requests`} · ${actions === 1 ? "1 history event" : `${actions} history events`}`,
+  "manual.encounter.overview.openSelection": "View entered scores",
+  "manual.encounter.overview.pendingDescription":
+    "Review the scheduled matches and continue in Entry & confirmation to enter, propose or confirm the official result.",
+  "manual.encounter.selection.lockedNotice":
+    "The official result has been approved. Scores are now read-only.",
+  "manual.encounter.slots.description": "This is the score you will propose to the opponent.",
+  "manual.encounter.slot.unassigned": "No score entered",
+  "manual.encounter.slot.unmatched": "This score doesn't belong to these teams.",
+  "manual.encounter.slot.clear": ({ slot }) => `Remove the score of match ${slot}`,
+  "manual.encounter.preview.incomplete": "Enter the score of every match to see the series.",
+  "manual.encounter.candidates.title": "Entered scores",
+  "manual.encounter.candidates.description":
+    "An entered score isn't official until the opponent confirms it or the organization approves it.",
+  "manual.encounter.candidates.list": "Entered scores",
+  "manual.encounter.candidates.empty.title": "No scores yet",
+  "manual.encounter.candidates.empty.description":
+    "They will show up here once a captain or the organization enters the result.",
+  "manual.encounter.candidates.error": "We couldn't load the scores.",
+  "manual.encounter.candidates.refresh": "Refresh scores",
+  "manual.encounter.candidates.refreshing": "Refreshing scores",
+  "manual.encounter.candidates.refreshFailed":
+    "We couldn't refresh. You're seeing the last scores loaded.",
+  "manual.encounter.candidates.forbidden.title": "Restricted scores",
+  "manual.encounter.candidates.forbidden.description":
+    "Only the encounter's teams and the organization can see scores before they are official.",
+  "manual.encounter.next.pick": ({ slot }) => `Match ${slot} · Enter the score`,
+  "manual.encounter.next.empty": "Enter the score and propose it to the opponent",
+  "manual.encounter.next.review": "Review the score before you send it",
+  "manual.encounter.selection.incomplete":
+    "We can't show every score in the proposal. Refresh before confirming.",
+  "manual.encounter.selection.same":
+    "This is the same entry, with the same score and stats. Sending this alternative counts as confirmation.",
+  "manual.encounter.selection.check":
+    "Check the score. Your opponent will have 24 hours to respond.",
+  "manual.encounter.selection.empty.description":
+    "Enter the score of every match and propose it to the opponent.",
+  "manual.encounter.selection.slot.match": "Score entered by hand",
+  "manual.encounter.selection.slot.played": ({ time }) => `Entered by hand · match of ${time}`,
+  "manual.encounter.selection.slot.empty": ({ slot }) => `Match ${slot}: no score entered`,
+  "manual.encounter.selection.slot.missing": ({ slot }) =>
+    `Match ${slot}: the score is no longer available`,
+  "manual.encounter.selection.slot.unmatched": ({ slot }) =>
+    `Match ${slot}: score from other teams`,
+  "manual.encounter.selection.history.action.reference_reuse_rejected":
+    "Score already used in another encounter",
+  "manual.encounter.selection.command.propose.trigger": "Propose score",
+  "manual.encounter.selection.command.propose.title": "Propose the score to the opponent",
+  "manual.encounter.selection.command.propose.description":
+    "The opponent gets this score to confirm, reject, or answer with another one.",
+  "manual.encounter.selection.command.propose_alternative.title": "Propose another score",
+  "manual.encounter.selection.command.propose_alternative.description":
+    "We compare the whole entry: score and player stats. If anything changes, even one assist with the same score, the result goes to dispute and the organization decides.",
+  "manual.encounter.selection.dialog.slotsIncomplete":
+    "Enter the score of every match before sending.",
+  "manual.encounter.selection.status.awaiting_provider_data": "Waiting for the score",
+  "manual.encounter.selection.flags.provider_data_incomplete": "Incomplete data in a score",
+  "manual.encounter.selection.flags.provider_match_disconnected":
+    "There was a disconnection in a match",
+  "manual.encounter.administrative.kindHelp.manual_result":
+    "A score entered or corrected by the organization.",
+  "manual.encounter.administrative.slot.source.provider": "Entered score",
+  "manual.encounter.administrative.slot.match": "Entered score",
+  "manual.encounter.administrative.slot.matchEmpty":
+    "Nobody entered a score for this match. Enter one first or use an administrative score.",
+  "manual.encounter.administrative.matchRequired":
+    "Choose an entered score or use an administrative score.",
+  "manual.errors.results.invalid_selection": "The proposal isn't valid. Check the scores.",
+  "manual.errors.results.duplicate_provider_match":
+    "You used the same score in two official matches.",
+  "manual.errors.results.reference_already_claimed":
+    "A score in this proposal already counts in another encounter.",
+  "manual.errors.results.candidate_not_associated":
+    "A score in this proposal no longer belongs to this encounter.",
+  "manual.errors.results.provider_match_snapshot_missing":
+    "The data for a score in this proposal is missing. Try again later.",
+  "encounter.manual.form.title": "Enter the result",
+  "encounter.manual.form.description":
+    "Type the score of each match. You then review it and propose it to the opponent.",
+  "encounter.manual.form.alternative": "Enter another score",
+  "encounter.manual.form.alternativeDescription":
+    "Fix what doesn't match, whether it is the score or a player's stats. The organization decides on any change you send.",
+  "encounter.manual.form.operator": "Enter the result as the organization",
+  "encounter.manual.form.operatorDescription":
+    "Type the score and approve it without waiting for the teams. You will be asked for a reason.",
+  "encounter.manual.form.submit": "Save and review proposal",
+  "encounter.manual.form.operatorSubmit": "Save and approve",
+  "encounter.manual.form.submitting": "Saving…",
+  "encounter.manual.form.unknown":
+    "We don't know if the score was saved. Send it again: it won't be duplicated.",
+  "encounter.manual.form.goals": ({ team }) => `${team} goals`,
+  "encounter.manual.early.title": "You can't enter the result yet",
+  "encounter.manual.early.description": ({ time }) =>
+    `Entry opens when the last match starts: ${time}.`,
+  "encounter.manual.players.team": ({ team, count }) =>
+    `${team} · ${count === 1 ? "1 player" : `${count} players`}`,
+  "encounter.manual.players.label": ({ team, slot }) => `${team} players in match ${slot}`,
+  "encounter.manual.players.help":
+    "Tick everyone who played, even if they didn't score, so the match counts for them.",
+  "encounter.manual.players.all": "Tick everyone",
+  "encounter.manual.players.empty": "This team has no players on its roster.",
+  "encounter.manual.players.unnamed": "Unnamed player",
+  "encounter.manual.players.goals": "Goals",
+  "encounter.manual.players.assists": "Assists",
+  "encounter.manual.players.yellowCards": "Yellow cards",
+  "encounter.manual.players.redCards": "Red cards",
+  "encounter.manual.line.goals": ({ count }) => (count === 1 ? "1 goal" : `${count} goals`),
+  "encounter.manual.line.assists": ({ count }) => (count === 1 ? "1 assist" : `${count} assists`),
+  "encounter.manual.line.yellowCards": ({ count }) =>
+    count === 1 ? "1 yellow card" : `${count} yellow cards`,
+  "encounter.manual.line.redCards": ({ count }) =>
+    count === 1 ? "1 red card" : `${count} red cards`,
+  "encounter.manual.line.played": "Played",
+  "encounter.manual.line.appearances": ({ count }) =>
+    count === 1 ? "1 player took part" : `${count} players took part`,
+  "encounter.manual.line.noPlayers": "No player statistics",
+  "encounter.manual.captured": ({ author, time }) => `Entered by ${author} · ${time}`,
+  "encounter.manual.captured.organizer": "the organization",
+  "encounter.manual.badge.proposed": "In the proposal",
+  "encounter.manual.badge.official": "Official",
   "encounter.detail.ea": "EA matches",
   "encounter.detail.restricted": "Restricted access",
   "encounter.detail.empty": "No requests",

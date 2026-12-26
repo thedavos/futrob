@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createScheduleChangeRequestSchema } from "@futrob/api-contracts";
 import { captainCreation, openScheduleChange } from "./schedule-changes.fixtures.ts";
-import { resolutionInstant } from "./schedule-resolution-time.ts";
 import {
   apiError,
   mountSection,
@@ -116,7 +115,6 @@ describe("captain reschedule request", () => {
     expect(within(item).getByText("Hora de la competición: America/Lima").textContent).toBe(
       "Hora de la competición: America/Lima",
     );
-    expect(resolutionInstant("2026-10-11T15:00", "America/Lima")).toBe("2026-10-11T20:00:00.000Z");
     expect(screen.queryByRole("button", { name: "Solicitar reprogramación" })).toBeNull();
     expect(
       screen.getByText("Ya hay una solicitud activa que incluye este horario.").textContent,

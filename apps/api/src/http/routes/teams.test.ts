@@ -514,8 +514,14 @@ describe("apps/api http teams", () => {
     expect(beforeDelete.status).toBe(200);
     expect(batchSpy).toHaveBeenCalledTimes(1);
     const beforeBody = (await beforeDelete.json()) as {
-      teams: { membership: { competitionId: string }; competitionName?: string | null }[];
+      teams: {
+        membership: { competitionId: string };
+        team: { name: string };
+        competitionName?: string | null;
+      }[];
     };
+    // Two organizations, membership order kept.
+    expect(beforeBody.teams.map((item) => item.team.name)).toEqual(["Cuervos FC", "Fera FC"]);
     expect(
       new Map(
         beforeBody.teams.map((item) => [item.membership.competitionId, item.competitionName]),

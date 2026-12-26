@@ -7,6 +7,8 @@
  *
  * - `fetch`: SSR of `/`, one BFF route that calls the product API, and the error shell of an
  *   unknown `/api` path, which a cold isolate must render translated.
+ * - Static assets: hashed files are immutable, but a missing one and any script whose content can
+ *   change under the same name are not (public/_headers).
  * - `scheduled`: each Cron trigger runs only its own jobs (`controller.cron` dispatch), and the
  *   every-minute one only those due in its `scheduledTime`.
  * - `queue`: the enqueue Cron publishes to JOB_QUEUE and the consumer runs the jobs; a job whose
@@ -22,7 +24,7 @@
  * Fails on runtime errors that unit tests cannot see (`Calling require for "events"`,
  * `Illegal invocation`). Nothing leaves the machine: every URL points at the stub.
  */
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -355,6 +357,44 @@ try {
     throw new Error("SSR of / did not return an HTML document");
   }
   pass("fetch: SSR renders /");
+
+  const assetsDir = path.join(path.dirname(getWorkerConfigPath(root)), "assets/assets");
+  const assetFiles = readdirSync(assetsDir);
+  const stylesheet = assetFiles.find((file) => /^styles-[\w-]{8}\.css$/.test(file));
+  if (!stylesheet) throw new Error("The build has no root stylesheet");
+  // StyleX renames the stylesheet after the scripts are named, and rewrites its URL in them.
+  const rewritten = assetFiles.filter(
+    (file) =>
+      file.endsWith(".js") && readFileSync(path.join(assetsDir, file), "utf8").includes(stylesheet),
+  );
+  if (rewritten.length === 0) throw new Error("No script links the root stylesheet");
+  const isImmutable = async (assetPath, status) => {
+    const response = await fetch(`${origin}${assetPath}`);
+    await response.arrayBuffer();
+    if (status && response.status !== status) {
+      throw new Error(`${assetPath} answered ${response.status}; expected ${status}`);
+    }
+    const cacheControl = response.headers.get("cache-control") ?? "";
+    // A short max-age would bring the revalidations back even with `immutable`.
+    if (cacheControl.includes("immutable") && !cacheControl.includes("max-age=31536000")) {
+      throw new Error(`${assetPath} is immutable for less than a year: ${cacheControl}`);
+    }
+    return cacheControl.includes("immutable");
+  };
+  if (!(await isImmutable(`/assets/${stylesheet}`, 200))) {
+    throw new Error("The hashed stylesheet is not immutable");
+  }
+  for (const file of rewritten) {
+    if (await isImmutable(`/assets/${file}`, 200)) {
+      throw new Error(`${file} is immutable, but StyleX rewrites it after hashing`);
+    }
+  }
+  if (await isImmutable("/favicon.ico", 200)) throw new Error("The unhashed favicon is immutable");
+  // A client from before a deploy can ask for a chunk that no longer exists.
+  if (await isImmutable("/assets/removed-00000000.js")) {
+    throw new Error("A missing asset is cached as immutable");
+  }
+  pass("assets: hashed files are immutable; rewritten, unhashed and missing ones are not");
 
   const bff = await fetch(`${origin}/api/v1/public/plans`);
   await bff.arrayBuffer();

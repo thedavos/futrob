@@ -1,5 +1,9 @@
 import type { Dispatch } from "react";
-import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
+import type {
+  EncounterCandidateDto,
+  EncounterViewDto,
+  ManualCandidateDto,
+} from "@futrob/api-contracts";
 import { Alert, AlertDescription, applyStyles, Caption, Card, SectionTitle } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { CandidatesSection, type CandidatesState } from "./encounter-candidates.tsx";
@@ -17,6 +21,9 @@ import {
 import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
 import { OfficialSlotRow, SeriesPreviewPanel } from "./encounter-slots.tsx";
+import { useManualResultsContext } from "./manual-results-context.tsx";
+import { manualCandidateKey } from "./manual-results-model.ts";
+import { ManualResultsSection } from "./manual-results-section.tsx";
 import { TeamSelectionSection, type TeamSelectionState } from "./team-selection-section.tsx";
 
 /** Drop the previous side's choices and open dialogs when representation changes. */
@@ -63,6 +70,7 @@ export function EncounterSelectionWorkspace({
   readonly teamSelection?: TeamSelectionState;
   readonly view: EncounterViewDto;
 }) {
+  const manual = useManualResultsContext();
   const team =
     teamSelection?.kind === "visible" &&
     teamSelection.read.kind === "ready" &&
@@ -79,11 +87,55 @@ export function EncounterSelectionWorkspace({
     selection?.selection?.status === "awaiting_opponent_confirmation"
       ? currentProposalOf(selection)
       : null;
-  const evidence = (
+  const proposedAssignments = current ? assignmentsOf(current.slots) : null;
+  /** Takes the scores just saved into the draft and opens the step that sends them. */
+  function reviewCaptured(captured: readonly ManualCandidateDto[]) {
+    onInteract();
+    const keys = captured.map((candidate) => ({
+      slot: candidate.officialSlot,
+      key: manualCandidateKey(candidate),
+    }));
+    for (const { slot, key } of keys) {
+      // Assigning a key that is already there would clear the slot.
+      if (assignments[slot] !== key) dispatch({ type: "assign", slot, key });
+    }
+    const agrees =
+      proposedAssignments !== null &&
+      keys.every(({ slot, key }) => proposedAssignments[slot] === key);
+    dispatch({
+      type: "open",
+      command: proposing
+        ? "propose"
+        : agrees && commands.includes("confirm")
+          ? "confirm"
+          : "propose_alternative",
+    });
+  }
+  const evidence = manual ? (
+    <ManualResultsSection
+      key="candidates"
+      approvedAssignments={approvedAssignments}
+      capture={
+        canAssign && team
+          ? {
+              teamId: view[team.acting.side].teamId,
+              alternative: !proposing,
+              onCaptured: reviewCaptured,
+            }
+          : null
+      }
+      formats={formats}
+      manual={manual}
+      onInteract={onInteract}
+      proposedAssignments={proposedAssignments}
+      t={t}
+      view={view}
+    />
+  ) : (
     <CandidatesSection
       key="candidates"
       canAssign={canAssign}
-      proposedAssignments={current ? assignmentsOf(current.slots) : null}
+      proposedAssignments={proposedAssignments}
       approvedAssignments={approvedAssignments}
       assignments={canAssign ? assignments : NO_ASSIGNMENTS}
       formats={formats}
@@ -109,35 +161,39 @@ export function EncounterSelectionWorkspace({
       state={teamSelection}
     />
   ) : null;
-  const slotPanel =
-    current && (!canAssign || preview.slots.every((slot) => slot.kind === "unassigned")) ? null : (
-      <Card key="slots" aria-labelledby="encounter-slots" className={styles.panelCard}>
-        <div {...applyStyles(styles.sectionCopy)}>
-          <SectionTitle id="encounter-slots">
-            {alternative ? t("encounter.selection.alternativeDraft") : t("encounter.slots.title")}
-          </SectionTitle>
-          {canAssign ? <Caption>{t("encounter.slots.description")}</Caption> : null}
-        </div>
-        <ol aria-live="polite" {...applyStyles(styles.list)}>
-          {displayedPreview.slots.map((slot, index) => (
-            <OfficialSlotRow
-              first={index === 0}
-              formats={formats}
-              key={slot.slot}
-              locked={isApproved}
-              onClear={() => {
-                onInteract();
-                dispatch({ type: "clear_slot", slot: slot.slot });
-              }}
-              preview={canAssign || isApproved ? slot : { kind: "unassigned", slot: slot.slot }}
-              t={t}
-              view={view}
-            />
-          ))}
-        </ol>
-        {canAssign ? <SeriesPreviewPanel series={preview.series} t={t} view={view} /> : null}
-      </Card>
-    );
+  const emptyDraft = preview.slots.every((slot) => slot.kind === "unassigned");
+  // The manual form already shows every empty match; its draft appears once a score is saved.
+  const hideSlots = manual
+    ? !isApproved && (!canAssign || emptyDraft)
+    : current !== null && (!canAssign || emptyDraft);
+  const slotPanel = hideSlots ? null : (
+    <Card key="slots" aria-labelledby="encounter-slots" className={styles.panelCard}>
+      <div {...applyStyles(styles.sectionCopy)}>
+        <SectionTitle id="encounter-slots">
+          {alternative ? t("encounter.selection.alternativeDraft") : t("encounter.slots.title")}
+        </SectionTitle>
+        {canAssign ? <Caption>{t("encounter.slots.description")}</Caption> : null}
+      </div>
+      <ol aria-live="polite" {...applyStyles(styles.list)}>
+        {displayedPreview.slots.map((slot, index) => (
+          <OfficialSlotRow
+            first={index === 0}
+            formats={formats}
+            key={slot.slot}
+            locked={isApproved}
+            onClear={() => {
+              onInteract();
+              dispatch({ type: "clear_slot", slot: slot.slot });
+            }}
+            preview={canAssign || isApproved ? slot : { kind: "unassigned", slot: slot.slot }}
+            t={t}
+            view={view}
+          />
+        ))}
+      </ol>
+      {canAssign ? <SeriesPreviewPanel series={preview.series} t={t} view={view} /> : null}
+    </Card>
+  );
   const panel = (
     <div key="decision" {...applyStyles(styles.column)}>
       {proposing ? [slotPanel, teamPanel] : [teamPanel, slotPanel]}

@@ -23,9 +23,11 @@ import {
 import { ArrowRightIcon, LockIcon, SealCheckIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { EncounterScorePill } from "./encounter-score.tsx";
-import type { EncounterPreview } from "@futrob/sdk";
+import { candidateKey, type EncounterPreview } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
+import { useManualResultsContext } from "./manual-results-context.tsx";
+import { ManualResultDetail } from "./manual-result-detail.tsx";
 import { proposalLabel } from "./selection-record.tsx";
 
 export type OverviewTargetTab = "selection" | "schedule" | "review";
@@ -301,6 +303,7 @@ function ApprovedSlotTableRow({
             formats={formats}
             slot={slot}
             t={t}
+            timeZone={view.competition.timeZone}
           />
         )}
       </TableCell>
@@ -326,12 +329,15 @@ function SlotEaBacking({
   formats,
   slot,
   t,
+  timeZone,
 }: {
   readonly boundId: string | null;
   readonly formats: Formats;
   readonly slot: EncounterPreview["slots"][number];
   readonly t: Translator;
+  readonly timeZone: string;
 }) {
+  const manual = useManualResultsContext() !== null;
   const candidate: EncounterCandidateDto | null =
     slot.kind === "scored" ? slot.candidate : slot.kind === "unmatched" ? slot.candidate : null;
   if (candidate) {
@@ -340,10 +346,14 @@ function SlotEaBacking({
         <Text tone="default" weight="medium">
           {t("encounter.selection.slot.match", { match: candidate.reference.externalId })}
         </Text>
-        <Caption>
-          {formats.kickoff.format(new Date(candidate.occurredAt))} ·{" "}
-          {t("encounter.candidate.players", { count: candidate.playerObservationCount })}
-        </Caption>
+        {manual ? (
+          <ManualResultDetail candidateKey={candidateKey(candidate)} timeZone={timeZone} />
+        ) : (
+          <Caption>
+            {formats.kickoff.format(new Date(candidate.occurredAt))} ·{" "}
+            {t("encounter.candidate.players", { count: candidate.playerObservationCount })}
+          </Caption>
+        )}
       </div>
     );
   }

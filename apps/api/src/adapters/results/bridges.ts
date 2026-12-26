@@ -9,6 +9,8 @@ import type {
   CandidateMatchReadResult,
   CandidateMatchQuery,
   CandidateMatchScope,
+  EncounterIdentity,
+  EncounterIdentityReaderPort,
   EncounterReaderPort,
   EncounterScheduleSnapshot as ResultsEncounterSnapshot,
   ProviderMatchReaderPort,
@@ -30,6 +32,8 @@ import type {
   ExternalClubConnectionRepository,
   PlayerProfileRepository,
 } from "@futrob/teams";
+import { isInPgTransaction } from "@/adapters/persistence/pg-transaction.ts";
+import { currentEncounterReadMemo } from "@/context/encounter-read-memo.ts";
 
 export class SchedulingEncounterReader implements EncounterReaderPort {
   constructor(
@@ -39,16 +43,35 @@ export class SchedulingEncounterReader implements EncounterReaderPort {
     private readonly resultSources: CompetitionResultSourceReader,
   ) {}
 
-  async getById(encounterId: EncounterId): Promise<ResultsEncounterSnapshot | null> {
+  /**
+   * Shares one read per Encounter within a read-only request. A transaction always reads for
+   * itself, and a failed read leaves the memo so the next caller tries again.
+   */
+  getById(encounterId: EncounterId): Promise<ResultsEncounterSnapshot | null> {
+    const memo = isInPgTransaction() ? undefined : currentEncounterReadMemo();
+    if (!memo) return this.read(encounterId);
+    const memoized = memo.get(encounterId);
+    if (memoized) return memoized;
+    const reading = this.read(encounterId);
+    memo.set(encounterId, reading);
+    reading.catch(() => memo.delete(encounterId));
+    return reading;
+  }
+
+  private async read(encounterId: EncounterId): Promise<ResultsEncounterSnapshot | null> {
     const snapshot = await this.schedules.findById(encounterId);
     if (!snapshot) return null;
 
-    const [matches, home, away, sources] = await Promise.all([
+    const [matches, clubs, sources] = await Promise.all([
       this.officialMatches.listByEncounter(encounterId),
-      this.connections.findByTeam(snapshot.homeTeamId),
-      this.connections.findByTeam(snapshot.awayTeamId),
+      this.connections.findByTeams(snapshot.organizationId, [
+        snapshot.homeTeamId,
+        snapshot.awayTeamId,
+      ]),
       this.resultSources.findResultSources([snapshot]),
     ]);
+    const home = clubs.get(snapshot.homeTeamId);
+    const away = clubs.get(snapshot.awayTeamId);
 
     return {
       encounterId: snapshot.encounterId,
@@ -68,6 +91,15 @@ export class SchedulingEncounterReader implements EncounterReaderPort {
   }
 }
 
+/** One read of the Encounter's schedule row, without its slots, clubs or result source. */
+export class SchedulingEncounterIdentityReader implements EncounterIdentityReaderPort {
+  constructor(private readonly schedules: Pick<EncounterScheduleRepository, "findById">) {}
+
+  getById(encounterId: EncounterId): Promise<EncounterIdentity | null> {
+    return this.schedules.findById(encounterId);
+  }
+}
+
 export class RepositoryProviderMatchReader implements ProviderMatchReaderPort {
   constructor(
     private readonly matches: ProviderMatchRepository,
@@ -82,10 +114,12 @@ export class RepositoryProviderMatchReader implements ProviderMatchReaderPort {
   }
 
   async listCandidatesForEncounter(input: CandidateMatchQuery): Promise<CandidateMatchReadResult> {
-    const [home, away] = await Promise.all([
-      this.connections.findByTeam(input.homeTeamId),
-      this.connections.findByTeam(input.awayTeamId),
+    const clubs = await this.connections.findByTeams(input.organizationId, [
+      input.homeTeamId,
+      input.awayTeamId,
     ]);
+    const home = clubs.get(input.homeTeamId);
+    const away = clubs.get(input.awayTeamId);
     if (!home || !away) {
       const sides: Array<"home" | "away"> = [];
       if (!home) sides.push("home");

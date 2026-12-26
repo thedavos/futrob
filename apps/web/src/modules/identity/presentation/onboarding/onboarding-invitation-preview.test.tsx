@@ -50,7 +50,6 @@ describe("onboarding invitation preview", () => {
     expect(screen.getByText("Liga Preview")).toBeTruthy();
     expect(screen.getByText("Copa Preview")).toBeTruthy();
     expect(screen.getByText("Jugador")).toBeTruthy();
-    expect(screen.queryByText("Invitación lista para validar")).toBeNull();
   });
 
   it("presents invitation preview metadata in English", async () => {

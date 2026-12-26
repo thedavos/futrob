@@ -29,7 +29,7 @@ export function CaptainRosterPage({
     organizationId,
     required: page === "competitionPlayer.team" ? "readRoster" : "manageRoster",
   });
-  const { scope, detail, competitionName } = useCaptainTeamDetail(access);
+  const { scope, detail, competitionName, manualResults } = useCaptainTeamDetail(access);
   const changeRole = useChangeRosterRoleMutation(scope);
   const setRosterOpen = useSetRosterOpenMutation(scope);
   const connectClub = useConnectExternalClubMutation(scope);
@@ -53,6 +53,7 @@ export function CaptainRosterPage({
     <CaptainRosterPageView
       page={page}
       competitionName={competitionName}
+      manualResults={manualResults}
       membershipId={membershipId}
       access={access}
       busy={changeRole.isPending || setRosterOpen.isPending || connectClub.isPending}

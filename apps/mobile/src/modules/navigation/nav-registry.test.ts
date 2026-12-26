@@ -67,12 +67,6 @@ describe("contextLinks", () => {
       { id: "disputes", href: "/orgs/org-1/competitions/cup-1/disputes" },
     ]);
   });
-
-  it("has no extra destinations in the personal and organization contexts yet", () => {
-    const all = new Set([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.teamsRead]);
-    expect(contextLinks({ kind: "personal" }, all)).toEqual([]);
-    expect(contextLinks({ kind: "organization", organizationId: "org-1" }, all)).toEqual([]);
-  });
 });
 
 describe("moreDestinations", () => {

@@ -1,5 +1,11 @@
 import type { EntryInvitation, EntryInvitationRepository } from "@futrob/competitions";
-import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
+import {
+  asActorId,
+  asCompetitionId,
+  asOrganizationId,
+  type ActorId,
+  type CompetitionId,
+} from "@futrob/shared-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   createIsolatedSchema,
@@ -20,6 +26,7 @@ const OTHER_CMP = asCompetitionId("cmp-other");
 const ORGANIZER = asActorId("act-organizer");
 const CONDOR = asActorId("act-condor");
 const RICARDO = asActorId("act-ricardo");
+const BRUNO = asActorId("act-bruno");
 
 function at(minute: number): Date {
   return new Date(Date.UTC(2026, 9, 13, 12, minute));
@@ -88,6 +95,28 @@ function contract(name: string, repository: () => EntryInvitationRepository) {
       expect(await invitations.findPendingDirected(ORG, CMP, RICARDO)).toBeNull();
     });
 
+    it("lists only the requested actors with a pending invitation to the competition", async () => {
+      await invitations.create(directed("inv-pending"));
+      await invitations.create(directed("inv-unrequested", { inviteeActorId: BRUNO }));
+      await invitations.create(
+        directed("inv-elsewhere", { competitionId: OTHER_CMP, inviteeActorId: RICARDO }),
+      );
+      for (const status of ["declined", "revoked"] as const) {
+        await invitations.create(directed(`inv-${status}`, { inviteeActorId: RICARDO, status }));
+      }
+
+      const invited = (competitionId: CompetitionId, ...actorIds: ActorId[]) =>
+        invitations.listActorsWithPendingDirected(ORG, competitionId, actorIds);
+      expect(await invited(CMP, RICARDO, CONDOR, CONDOR)).toEqual([CONDOR]);
+      expect(await invited(OTHER_CMP, RICARDO, CONDOR)).toEqual([RICARDO]);
+      expect(await invited(CMP)).toEqual([]);
+      expect(
+        await invitations.listActorsWithPendingDirected(asOrganizationId("org-other"), CMP, [
+          CONDOR,
+        ]),
+      ).toEqual([]);
+    });
+
     it("answers a pending invitation once", async () => {
       await invitations.create(directed("inv-1"));
 
@@ -137,7 +166,7 @@ describe.skipIf(!databaseUrl)("postgres entry invitations", () => {
       `TRUNCATE ${schema}.competition_entry_invitations, ${schema}.player_profiles,
                 ${schema}.organizations, ${schema}.actors CASCADE`,
     );
-    await seedActors(isolated.pool, ORGANIZER, CONDOR, RICARDO);
+    await seedActors(isolated.pool, ORGANIZER, CONDOR, RICARDO, BRUNO);
     await isolated.pool.query(
       `INSERT INTO organizations (
          id, name, normalized_name, slug, time_zone, created_at, created_by_actor_id

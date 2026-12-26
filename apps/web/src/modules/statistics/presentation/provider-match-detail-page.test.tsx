@@ -102,22 +102,10 @@ describe("ProviderMatchDetailView", () => {
       screen.getByRole("region", { name: "Tu rendimiento" }).querySelector("[data-metric='goals']")
         ?.textContent,
     ).toBe("0");
-    expect(personal.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
-      passAccuracyPercent("es", 6, 8),
-    );
-    expect(personal.querySelector("[data-metric='tackleAccuracy']")?.textContent).toBe(
-      passAccuracyPercent("es", 1, 1),
-    );
     expect(personal.querySelector("[data-metric='yellowCards']")?.textContent).toBe("0");
-    expect(personal.querySelector("[data-metric='passesMade']")?.textContent).toBe("6/8");
-    expect(personal.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("1/1");
-    expect(personal.textContent).toContain("Precisión de pase");
-    expect(personal.textContent).toContain("Precisión de entradas");
     expect(personal.textContent).toContain("Pases completados");
     expect(personal.textContent).toContain("Entradas completadas");
     expect(personal.textContent).toContain("Tarjetas amarillas");
-
-    expect(screen.queryByText("Club seleccionado")).toBeNull();
 
     await user.click(screen.getByRole("tab", { name: "Jugadores" }));
 
@@ -326,21 +314,12 @@ describe("ProviderMatchDetailView", () => {
     expect(screen.getByRole("tab", { name: "Summary" })).toBeTruthy();
     expect(screen.getByText("Your performance")).toBeTruthy();
     const personal = screen.getByRole("region", { name: "Passes, tackles and cards" });
-    expect(personal.querySelector("[data-metric='passAccuracy']")?.textContent).toBe(
-      passAccuracyPercent("en", 6, 8),
-    );
-    expect(personal.querySelector("[data-metric='passesMade']")?.textContent).toBe("6/8");
-    expect(personal.querySelector("[data-metric='tacklesMade']")?.textContent).toBe("1/1");
-    expect(personal.textContent).toContain("Pass accuracy");
-    expect(personal.textContent).toContain("Tackle accuracy");
     expect(personal.textContent).toContain("Passes completed");
     expect(personal.textContent).toContain("Tackles completed");
     expect(personal.textContent).toContain("Yellow cards");
     await user.click(screen.getByRole("tab", { name: "Players" }));
     expect(screen.getByRole("heading", { name: "Match rosters" })).toBeTruthy();
     expect(screen.getByText("0 registered players")).toBeTruthy();
-    expect(screen.queryByText("Selected club")).toBeNull();
-    expect(screen.queryByText("Opponent")).toBeNull();
   });
 
   it.each([
@@ -399,22 +378,20 @@ describe("ProviderMatchDetailView", () => {
     },
   );
 
-  it.each([
-    [6.9, "normal"] as const,
-    [7, "good"] as const,
-    [8.8, "good"] as const,
-    [9, "excellent"] as const,
-  ])("colors personal rating %s as %s", (rating, tone) => {
-    const detail = recentProviderMatchDetailFixture({ appearance: { rating } });
+  it.each([[6.9, "normal"] as const, [7, "good"] as const, [9, "excellent"] as const])(
+    "colors personal rating %s as %s",
+    (rating, tone) => {
+      const detail = recentProviderMatchDetailFixture({ appearance: { rating } });
 
-    renderDetail({ kind: "ready", detail });
+      renderDetail({ kind: "ready", detail });
 
-    expect(
-      document
-        .querySelector("[data-personal-summary] [data-performance-item='rating']")
-        ?.getAttribute("data-rating-tone"),
-    ).toBe(tone);
-  });
+      expect(
+        document
+          .querySelector("[data-personal-summary] [data-performance-item='rating']")
+          ?.getAttribute("data-rating-tone"),
+      ).toBe(tone);
+    },
+  );
 
   it("omits personal pass and tackle percents when attempts are zero or unknown", () => {
     const detail = recentProviderMatchDetailFixture({

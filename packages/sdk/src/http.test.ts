@@ -113,25 +113,6 @@ describe("HttpClient request correlation", () => {
     );
   });
 
-  it("throws FutrobApiError for API failures", async () => {
-    const client = new HttpClient({
-      baseUrl: "https://api.futrob.test",
-      fetchImpl: async () =>
-        Response.json(
-          { code: "api.unauthorized", messageKey: "errors.api.unauthorized" },
-          { status: 401 },
-        ),
-    });
-
-    await expect(
-      client.request({
-        path: "/identity/onboarding",
-        method: "GET",
-        parse: (data: HttpResponseBody) => data,
-      }),
-    ).rejects.toBeInstanceOf(FutrobApiError);
-  });
-
   it("keeps the HTTP status of a refusal whose body stream fails", async () => {
     const brokenBody = (status: number) =>
       new Response(

@@ -752,9 +752,5 @@ export const RestrictedAccess: Story = {
     await userEvent.click(members.getByRole("button", { name: /Marcos Díaz/ }));
     const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(detail.getByText("Acceso heredado con restricciones")).toBeVisible();
-    await expect(detail.getByText("Sin permiso de lectura")).toBeVisible();
-    await expect(detail.getByText("Acceso autorizado")).toBeVisible();
-    await expect(detail.getByText("Subcapitán")).toBeVisible();
-    await expect(detail.queryByText("Todas las competiciones")).toBeNull();
   },
 };

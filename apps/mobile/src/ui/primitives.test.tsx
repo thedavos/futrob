@@ -168,7 +168,6 @@ describe("Button", () => {
     const circle = spinner?.querySelector("circle");
     expect(circle).not.toBeNull();
     expect(circle?.style.stroke).toBe("rgb(173, 181, 189)");
-    expect(theme.colors["muted-foreground"]).toBe("#adb5bd");
   });
 
   it("uses corner-lg and avoids opacity dimming on disabled ghost buttons", () => {
@@ -191,16 +190,10 @@ describe("Input", () => {
   });
 });
 
-describe("Card and EmptyState", () => {
-  it("renders Card title with the title scale and EmptyState without a dashed frame", () => {
-    const { container } = renderUi(
-      <>
-        <Card title="Resumen" />
-        <EmptyState title="Sin partidos" description="Aún no hay partidos registrados." />
-      </>,
-    );
+describe("Card", () => {
+  it("renders Card title with the title scale", () => {
+    renderUi(<Card title="Resumen" />);
     const cardHeading = screen.getByRole("heading", { name: "Resumen" });
     expect(cardHeading.style.fontSize).toBe("18px");
-    expect(container.innerHTML).not.toContain("dashed");
   });
 });

@@ -12,6 +12,7 @@ import {
   QueryTestProvider,
 } from "@/shared/presentation/query/query-test-utils.tsx";
 import { playerCompetitionStatsFixture } from "./player-competition-stats.fixtures.ts";
+import { manualPlayerStatsFixture } from "./manual-data-source.fixtures.ts";
 import { PlayerCompetitionStatsPage } from "./player-competition-stats-page.tsx";
 
 const getMyStatistics =
@@ -74,6 +75,20 @@ describe("PlayerCompetitionStatsPage", () => {
     ).toBeTruthy();
     expect(screen.queryByText("Aún no hay apariciones tuyas")).toBeNull();
     expect(getMyStatistics).toHaveBeenCalledWith({ competitionId: COMPETITION_ID });
+  });
+
+  it("marks what a manual competition does not record instead of showing zeros", async () => {
+    getMyStatistics.mockResolvedValue({ statistics: manualPlayerStatsFixture() });
+    renderPage();
+    const summary = await screen.findByRole("region", { name: "Resumen" });
+    expect(statValue(summary, "Goles")?.textContent).toBe("12");
+    expect(summary.textContent).toContain("Sin datos");
+    expect(screen.getByText(/^Sin registro de: minutos/)).toBeTruthy();
+    expect(screen.queryByText(/· 0 min/)).toBeNull();
+    // Unmeasured is not the same as measured in only some matches.
+    expect(
+      screen.queryByText("Algunas métricas no estuvieron disponibles en todos los partidos."),
+    ).toBeNull();
   });
 
   it("explains the same absence in English", async () => {

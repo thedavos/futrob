@@ -32,6 +32,14 @@ describe("InMemoryEncounterScheduleRepository", () => {
 
     expect(overwritten).toBeNull();
     expect(await repository.findById(original.encounterId)).toEqual(original);
+
+    const other = { ...original, encounterId: asEncounterId("encounter-2") };
+    await repository.upsertMany([
+      { ...original, organizationId: asOrganizationId("org-2") },
+      other,
+    ]);
+    expect(await repository.findById(original.encounterId)).toEqual(original);
+    expect(await repository.findById(other.encounterId)).toEqual(other);
   });
 
   it("returns the earliest upcoming snapshot for the given teams", async () => {

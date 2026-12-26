@@ -79,6 +79,8 @@ class FakeEncounters {
     return this.row;
   }
 
+  async upsertMany() {}
+
   async deleteByEncounterIds() {}
 
   async findNextUpcomingByTeamIds() {
@@ -128,7 +130,7 @@ function listUseCase(deps: {
   return new ListScheduleChangeRequestsUseCase({
     ...deps,
     clock: { now: () => now },
-    editGuard: { canRequestScheduleChange: async () => true },
+    editGuard: { editableScopes: async ({ scopes }) => scopes },
     matches: { listByEncounter: async () => [] },
     rules: {
       getRules: async () => ({

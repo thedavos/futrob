@@ -89,7 +89,12 @@ export async function invalidateEncounterResultProjections(
           const parsed = matchCenterScopeKeySchema.safeParse(arg1);
           return parsed.success && parsed.data.encounterId === encounterId;
         }
-        if (kind === "view" || kind === "official-selection" || kind === "operator-selection") {
+        if (
+          kind === "view" ||
+          kind === "official-selection" ||
+          kind === "operator-selection" ||
+          kind === "manual-candidates"
+        ) {
           return arg1 === organizationId && arg2 === encounterId;
         }
         if (kind === "candidates" || kind === "provider-sync") {

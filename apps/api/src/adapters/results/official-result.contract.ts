@@ -60,11 +60,16 @@ export function defineOfficialResultContract(
         approvalBasis: "operator_resolution",
       });
       await harness.results.append(original);
+      const others = [newEncounterId(), encounterId];
+      await expect(harness.results.hasApprovedAmong(others)).resolves.toBe(true);
+      await expect(harness.results.hasApprovedAmong([newEncounterId()])).resolves.toBe(false);
+      await expect(harness.results.hasApprovedAmong([])).resolves.toBe(false);
 
       const voided = await harness.results.markVoided(original.id);
       expect(voided).toEqual({ ...original, status: "voided" });
       await expect(harness.results.findById(original.id)).resolves.toEqual(voided);
       await expect(harness.results.findApprovedByEncounter(encounterId)).resolves.toBeNull();
+      await expect(harness.results.hasApprovedAmong(others)).resolves.toBe(false);
       await expect(harness.results.markVoided(original.id)).resolves.toEqual(voided);
       await expect(harness.results.markVoided(`missing-${randomUUID()}`)).resolves.toBeNull();
     });
@@ -120,6 +125,7 @@ export function defineOfficialResultContract(
       });
       await harness.results.append(administrative);
 
+      await expect(harness.results.hasApprovedAmong([encounterId])).resolves.toBe(true);
       await expect(harness.results.findById(administrative.id)).resolves.toEqual(administrative);
       const manual = buildResult(tenant, encounterId, actorId, {
         revision: 2,

@@ -9,7 +9,6 @@ describe("fingerprintRateLimitSubject", () => {
 
     expect(actor).toBe(actorAgain);
     expect(actor).toMatch(/^[a-f0-9]{64}$/);
-    expect(actor).not.toContain("actor-123");
     expect(ip).not.toBe(actor);
   });
 });

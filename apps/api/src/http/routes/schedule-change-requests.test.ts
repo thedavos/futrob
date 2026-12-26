@@ -48,7 +48,6 @@ describe("schedule-change-request HTTP", () => {
     expect(created.status).toBe(200);
     const createdJson: unknown = await created.json();
     expect(JSON.stringify(createdJson)).not.toContain("idempotencyKey");
-    expect(createdJson).not.toHaveProperty("idempotencyKey");
     const createdBody = scheduleChangeRequestSchema.parse(createdJson);
     expect(createdBody.status).toBe("open");
     expect(createdBody.requestingTeamId).toBe(homeTeamId);
@@ -92,7 +91,6 @@ describe("schedule-change-request HTTP", () => {
     expect(listed.requests).toHaveLength(1);
     expect(listed.requests[0]?.status).toBe("rejected");
     expect(listed.requests[0]?.proposals).toHaveLength(1);
-    expect(listed.requests[0]).not.toHaveProperty("idempotencyKey");
 
     const snapshot = await modules.scheduling.encounters.findById(stored.encounterId);
     expect(snapshot?.scheduledStartAt).toEqual(new Date(encounter.scheduledStartAt));

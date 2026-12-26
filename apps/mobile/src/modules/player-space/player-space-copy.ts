@@ -72,6 +72,9 @@ const es = {
       friendly: "No hay amistosos",
     } satisfies Record<Exclude<PlayerMatchesView, "all">, string>,
     filteredEmptyDescription: "Prueba con otro tipo de partido.",
+    manualTitle: "Tus resultados se registran a mano",
+    manualDescription:
+      "Tus competiciones no importan partidos de EA. Consulta cada enfrentamiento desde su competición.",
     showAll: "Ver todos",
   },
   match: {
@@ -101,19 +104,6 @@ const es = {
       "Sin datos",
   },
   statistics: {
-    comparisonError: "No pudimos cargar la comparativa de Player Plus.",
-    compare: "Player Plus · Últimos 10 partidos",
-    previous: "5 anteriores → 5 últimos · Promedios de EA",
-    passes: "Precisión de pase",
-    partial: "EA devolvió datos incompletos.",
-    few: "Necesitas al menos 10 partidos jugados.",
-    roles: {
-      attack: "Ataque",
-      defense: "Defensa",
-      goalkeeper: "Portería",
-      midfield: "Mediocampo",
-      unknown: "Sin posición",
-    },
     title: "Mis estadísticas",
     description: (club: string) => `Tu rendimiento con ${club} en los últimos partidos de EA.`,
     loading: "Cargando tus estadísticas…",
@@ -125,6 +115,19 @@ const es = {
       "Tu perfil se arma con tus apariciones. Un club asociado nos deja encontrarlas.",
     needsGameAccountTitle: "Registra tu identificador de juego",
     needsGameAccountDescription: "Sin cuenta de juego no podemos reconocerte en los partidos.",
+    official: {
+      title: "Estadísticas oficiales",
+      description: "Suma de los resultados aprobados en tus competiciones.",
+      emptyTitle: "Aún no tienes estadísticas oficiales",
+      emptyDescription:
+        "Aparecerán cuando se apruebe un resultado que registre a los jugadores del partido.",
+      yellowCards: "Amarillas",
+      redCards: "Rojas",
+      partial: "Datos parciales",
+      unavailable: "No disponible",
+      unavailableDescription:
+        "Los resultados registrados a mano no miden los datos marcados como no disponibles.",
+    },
     summary: "Resumen",
     matches: "Partidos",
     record: "V–E–D",

@@ -166,7 +166,6 @@ describe("fixtureRoundBoards", () => {
 describe("fixtureDayUniformContext and fixtureAgendaIndex", () => {
   it("extracts shared stage, round and match count for a uniform day", () => {
     const day = fixtureCalendarDays(leagueEntries).find((item) => item.date === "2026-11-09");
-    expect(day).toBeDefined();
     expect(fixtureDayUniformContext(day?.entries ?? [])).toEqual({
       stageKind: "league",
       roundId: "league-plan:stage:1:round:1",

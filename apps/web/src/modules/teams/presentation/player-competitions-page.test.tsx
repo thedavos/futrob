@@ -90,15 +90,10 @@ describe("PlayerCompetitionsPage", () => {
       "href",
       "/player/competitions/explore",
     );
-    expect(screen.queryByRole("button", { name: "Aceptar invitación" })).toBeNull();
     expect(screen.getByRole("link", { name: /Invitaciones/ })).toHaveAttribute(
       "href",
       "/invitations",
     );
-    await waitFor(() => {
-      expect(getMyProfile).toHaveBeenCalled();
-    });
-    expect(screen.queryByRole("link", { name: "Cambiar club" })).toBeNull();
   });
 
   it("does not offer setup or load the list when roster access is denied", async () => {

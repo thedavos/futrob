@@ -7,6 +7,7 @@ import { TEAM_PERMISSION } from "@futrob/teams";
 import type { ExternalClubDto, RosterMembershipRoleDto } from "@futrob/api-contracts";
 import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { useCompetitionDraftQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import { useSearchClubsMutation } from "@/modules/game-data/presentation/game-data-queries.ts";
 import {
   useChangeRosterRoleMutation,
@@ -47,6 +48,8 @@ export function CompetitionTeamsConsole({
     competitionId,
     selectedTeamId,
   );
+  // Someone who cannot read the draft keeps the EA wording, which is the default everywhere.
+  const competition = useCompetitionDraftQuery(organizationId, competitionId);
   const scope = { organizationId, competitionId, teamId: selectedTeamId ?? "" };
   const caps = useCapabilities(
     { organizationId, competitionId, teamId: selectedTeamId ?? undefined },
@@ -102,6 +105,7 @@ export function CompetitionTeamsConsole({
       loadingMoreTeams={list.isFetchingNextPage}
       loadingDetail={detail.isLoading}
       loadingList={list.isLoading}
+      manualResults={competition.data?.competition.resultSource === "manual"}
       onChangeRole={async (membershipId: string, role: RosterMembershipRoleDto) => {
         await changeRole.mutateAsync({ membershipId, role });
       }}

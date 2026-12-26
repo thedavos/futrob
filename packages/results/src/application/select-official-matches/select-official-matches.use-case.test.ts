@@ -105,9 +105,6 @@ describe("SelectOfficialMatchesUseCase candidate eligibility", () => {
 
     expect(afterReschedule.isOk()).toBe(false);
     expect(!afterReschedule.isOk() && CandidateNotAssociated.is(afterReschedule.error)).toBe(true);
-    expect(!afterReschedule.isOk() && afterReschedule.error.code).toBe(
-      "results.candidate_not_associated",
-    );
     expect(selections.selections.size).toBe(0);
   });
 

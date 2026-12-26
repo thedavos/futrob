@@ -5,6 +5,7 @@ import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contra
 import {
   ADMINISTRATIVE_COMMAND,
   administrativeDraftReducer,
+  assignmentsOf,
   buildAdministrativeIntent,
   canRecordAdministrativeResult,
   emptyAdministrativeDraft,
@@ -13,13 +14,26 @@ import {
   type AdministrativeDraft,
   type AdministrativeEncounter,
   type AdministrativeIntent,
+  type AdministrativeIntentCheck,
 } from "@futrob/sdk";
 import { GavelIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { review } from "./encounter-review.styles.ts";
-import { applyStyles, Button, Text } from "@futrob/ui";
+import {
+  applyStyles,
+  Button,
+  Caption,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Text,
+} from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { administrativePrefillFor, type AdministrativeEntry } from "./administrative-entry.ts";
 import { SanctionEntryCheck } from "./sanction-entry-check.tsx";
+import { encounterFormats } from "./encounter-parts.tsx";
+import { ManualCaptureForm } from "./manual-capture-form.tsx";
+import { useManualResultsContext } from "./manual-results-context.tsx";
+import { styles as manualStyles } from "./manual-results.styles.ts";
 import { AdministrativeResultDialog } from "./administrative-result-dialog.tsx";
 import { CommandDialog, ReasonField } from "./selection-command-dialog.tsx";
 import { readVersionOf, type SelectionRead, type Submission } from "./selection-draft.ts";
@@ -59,6 +73,26 @@ type ControlsProps = {
   readonly voidResult?: VoidOfficialResult;
 };
 
+/** The SDK names EA as the provider of a chosen match; a manual one names its own. */
+function withManualReferences(check: AdministrativeIntentCheck): AdministrativeIntentCheck {
+  if (!check.ok) return check;
+  const { intent } = check;
+  return {
+    ok: true,
+    intent: {
+      ...intent,
+      request: {
+        ...intent.request,
+        slots: intent.request.slots.map((slot) =>
+          slot.source === "provider"
+            ? { ...slot, providerMatchRef: { ...slot.providerMatchRef, providerKey: "manual" } }
+            : slot,
+        ),
+      },
+    },
+  };
+}
+
 /** The parent keys this component by entry. A later annulment must not replay the URL. */
 export function OfficialResultControls(props: ControlsProps) {
   const { entry, encounter, read, t } = props;
@@ -93,6 +127,10 @@ function ResultControls({
     officialMatchCount: encounter.officialMatchCount,
   };
   const actions = officialResultActionsOf(read.view, voidResult);
+  const manual = useManualResultsContext();
+  const answered = read.view.proposals.find(
+    ({ id }) => id === read.view.selection?.currentProposalId,
+  );
   // A completed sanction is consumed. A later correction starts with a clean draft.
   const [reducer] = useState(() =>
     administrativeDraftReducer(
@@ -105,6 +143,7 @@ function ResultControls({
     const empty = emptyAdministrativeDraft(teams, prefill);
     return prefill ? { ...empty, open: ADMINISTRATIVE_COMMAND } : empty;
   });
+  const checked = buildAdministrativeIntent(draft.input, teams, draft.submission);
   const send = useCommandAttempt<AdministrativeCommand, AdministrativeIntent>(dispatch);
   const trigger = useRef<HTMLButtonElement>(null);
   const [voiding, setVoiding] = useState(false);
@@ -169,10 +208,42 @@ function ResultControls({
           ) : null}
         </div>
       ) : null}
+      {manual?.data && actions.record ? (
+        <Collapsible>
+          <CollapsibleTrigger>{t("encounter.manual.form.operator")}</CollapsibleTrigger>
+          <CollapsibleContent>
+            <div {...applyStyles(manualStyles.operator)}>
+              <Caption>{t("encounter.manual.form.operatorDescription")}</Caption>
+              <ManualCaptureForm
+                actor={{ teamId: null }}
+                answering={answered ? assignmentsOf(answered.slots) : null}
+                data={manual.data}
+                formats={encounterFormats(t.locale, encounter.competition.timeZone)}
+                label={t("encounter.manual.form.operator")}
+                manual={manual}
+                submitLabel={t("encounter.manual.form.operatorSubmit")}
+                onInteract={onInteract}
+                onCaptured={(captured) => {
+                  setNotice(null);
+                  dispatch({ type: "choose_kind", kind: "manual_result" });
+                  for (const { officialSlot, reference } of captured) {
+                    dispatch({
+                      type: "edit_slot",
+                      officialSlot,
+                      change: { source: "provider", providerExternalId: reference.externalId },
+                    });
+                  }
+                  dispatch({ type: "open", command: ADMINISTRATIVE_COMMAND });
+                }}
+              />
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : null}
       <AdministrativeResultDialog
         available={actions.record}
         candidates={candidates}
-        checked={buildAdministrativeIntent(draft.input, teams, draft.submission)}
+        checked={manual ? withManualReferences(checked) : checked}
         dispatch={dispatch}
         draft={draft}
         encounter={encounter}

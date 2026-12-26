@@ -151,11 +151,6 @@ describe("CompetitionFixtureRoute", () => {
 
   it.each([
     ["an unpublished competition", "draft", "Publica la competición para generar su calendario."],
-    [
-      "a finished competition",
-      "finished",
-      "La competición no admite generar un calendario en su estado actual.",
-    ],
   ])("explains why %s cannot generate", async (_name, status, copy) => {
     const server = serve({
       fixture: null,

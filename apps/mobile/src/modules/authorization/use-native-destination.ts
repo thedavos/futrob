@@ -2,7 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import type { CompetitionDto, MembershipSummaryDto } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
-import { loadNativePlanFeatures, type NativePlanFeatures } from "@/modules/billing/plan-features";
+import {
+  HIDDEN_PLAN_FEATURES,
+  loadNativePlanFeatures,
+  type NativePlanFeatures,
+} from "@/modules/billing/plan-features";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { allowedPermissionSet, SHELL_PERMISSIONS, scopeForDestination } from "./permissions.ts";
@@ -23,6 +27,16 @@ export type DestinationData = {
 };
 
 async function loadDestination(destination: Destination): Promise<DestinationData> {
+  // The player home reads its own data and gates on none of this: grant nothing, request nothing.
+  if (destination.kind === "player") {
+    return {
+      memberships: [],
+      competitions: [],
+      permissions: new Set(),
+      accessUnavailable: false,
+      planFeatures: HIDDEN_PLAN_FEATURES,
+    };
+  }
   const client = getFutrobClient();
   const [mine, competitions] = await Promise.all([
     client.organizations.listMine(),

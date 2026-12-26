@@ -114,6 +114,137 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+describe("a player of manual competitions alone", () => {
+  function manualPlayerApi() {
+    const api = playerApi();
+    api.routes["/players/me"] = json({ ...profile, gameAccounts: [], externalClubs: [] });
+    api.routes["/competitions/mine"] = json({
+      competitions: competitions.competitions.map((entry) => ({
+        ...entry,
+        competition: { ...entry.competition, resultSource: "manual" },
+      })),
+    } satisfies ListAccessibleCompetitionsResponse);
+    return api;
+  }
+
+  it("sees official figures, with what nobody measured as unavailable, not zero", async () => {
+    const api = manualPlayerApi();
+    const { totals, averages } = gameProfile.summary;
+    api.routes["/players/me/statistics"] = () => apiError(503);
+    const user = userEvent.setup();
+    renderApp("/player/statistics");
+    expect(await screen.findByText("No pudimos cargar tus estadísticas")).toBeInTheDocument();
+
+    api.routes["/players/me/statistics"] = json({
+      statistics: {
+        playerProfileId: "profile-1",
+        matchesPlayed: 2,
+        minutes: 0,
+        totals: { ...totals, goals: 3, shots: 0, rating: 0 },
+        averages: { ...averages, rating: null },
+        per90: { ...averages, rating: null },
+        partial: gameProfile.summary.partial,
+        unavailableMetrics: ["minutes", "shots", "rating"],
+        sourceRevisionMax: 1,
+        updatedAt: "2026-09-17T02:00:00.000Z",
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByLabelText("Goles: 3")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tiros: —, No disponible")).toBeInTheDocument();
+    expect(screen.getByLabelText("Rating promedio: —, No disponible")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clubes EA" })).toBeNull();
+  });
+
+  it("is told there are no official figures yet, not to link a club", async () => {
+    manualPlayerApi().routes["/players/me/statistics"] = json({ statistics: null });
+    renderApp("/player/statistics");
+    expect(await screen.findByText("Aún no tienes estadísticas oficiales")).toBeInTheDocument();
+    expect(screen.queryByText("Asocia un club para reconocer tus partidos")).toBeNull();
+  });
+
+  it("is sent from the empty EA matches to their competitions", async () => {
+    manualPlayerApi();
+    const user = userEvent.setup();
+    renderApp("/player/matches");
+    expect(await screen.findByText("Tus resultados se registran a mano")).toBeInTheDocument();
+    expect(screen.queryByText("Asocia un club para ver tus partidos")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Mis competiciones" }));
+    expect(await screen.findByText(/Resultados: Manual/)).toBeInTheDocument();
+  });
+
+  it("keeps the club prerequisite when the competitions cannot be checked", async () => {
+    manualPlayerApi().routes["/competitions/mine"] = () => apiError(503);
+    renderApp("/player/matches");
+    expect(await screen.findByText("Asocia un club para ver tus partidos")).toBeInTheDocument();
+  });
+
+  it("keeps official statistics reachable after the player's manual competitions finish", async () => {
+    const api = manualPlayerApi();
+    const { totals, averages } = gameProfile.summary;
+    api.routes["/competitions/mine"] = json({
+      competitions: competitions.competitions.map((entry) => ({
+        ...entry,
+        competition: { ...entry.competition, resultSource: "manual", status: "finished" },
+      })),
+    } satisfies ListAccessibleCompetitionsResponse);
+    api.routes["/players/me/statistics"] = json({
+      statistics: {
+        playerProfileId: "profile-1",
+        matchesPlayed: 3,
+        minutes: 0,
+        totals: { ...totals, goals: 4, shots: 0, rating: 0 },
+        averages: { ...averages, rating: null },
+        per90: { ...averages, rating: null },
+        partial: gameProfile.summary.partial,
+        unavailableMetrics: ["minutes", "shots", "rating"],
+        sourceRevisionMax: 1,
+        updatedAt: "2026-09-17T02:00:00.000Z",
+      },
+    });
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("Goles: 4")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clubes EA" })).toBeNull();
+  });
+
+  it("shows official manual statistics even when an EA club and account are linked with zero EA matches", async () => {
+    const api = playerApi();
+    const { totals, averages } = gameProfile.summary;
+    api.routes["/competitions/mine"] = json({
+      competitions: competitions.competitions.map((entry) => ({
+        ...entry,
+        competition: { ...entry.competition, resultSource: "manual" },
+      })),
+    } satisfies ListAccessibleCompetitionsResponse);
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: {
+        ...gameProfile,
+        sampleSize: 0,
+        evolution: [],
+        summary: { ...gameProfile.summary, matchesPlayed: 0 },
+      },
+    });
+    api.routes["/players/me/statistics"] = json({
+      statistics: {
+        playerProfileId: "profile-1",
+        matchesPlayed: 2,
+        minutes: 0,
+        totals: { ...totals, goals: 5, shots: 0, rating: 0 },
+        averages: { ...averages, rating: null },
+        per90: { ...averages, rating: null },
+        partial: gameProfile.summary.partial,
+        unavailableMetrics: ["minutes", "shots", "rating"],
+        sourceRevisionMax: 1,
+        updatedAt: "2026-09-17T02:00:00.000Z",
+      },
+    });
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("Goles: 5")).toBeInTheDocument();
+    expect(screen.getByLabelText("Rating promedio: —, No disponible")).toBeInTheDocument();
+  });
+});
+
 describe("Mis partidos", () => {
   it("lists the club's matches from its side and opens the match detail", async () => {
     const api = playerApi();
@@ -350,15 +481,6 @@ describe("Mis estadísticas", () => {
     await fail(403);
     await waitFor(() => expect(screen.queryByText(/Player Plus · Últimos/)).toBeNull());
     expect(screen.queryByLabelText("MVP: 1")).toBeNull();
-  });
-
-  it("shows the EA profile of the selected club while the plan read is pending", async () => {
-    const api = playerApi();
-    api.routes["/players/me/plan"] = () => new Promise(() => undefined);
-    renderApp("/player/statistics");
-
-    expect(await screen.findByRole("heading", { name: "Mis estadísticas" })).toBeInTheDocument();
-    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
   });
 
   it("asks for a game account and links to Cuentas de juego", async () => {
