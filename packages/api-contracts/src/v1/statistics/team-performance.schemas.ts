@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { statisticsDataSourceSchema } from "./data-source.schemas.ts";
 
 export const teamPerformanceMetricSchema = z.enum([
   "results",
@@ -102,6 +103,8 @@ export const teamPerformanceRankingSnapshotSchema = z.object({
 
 export const getTeamPerformanceRankingResponseSchema = z.object({
   ranking: teamPerformanceRankingSnapshotSchema.nullable(),
+  /** Absent from an older API. */
+  dataSource: statisticsDataSourceSchema.optional(),
 });
 export type TeamPerformanceRankingSnapshotDto = z.infer<
   typeof teamPerformanceRankingSnapshotSchema

@@ -224,14 +224,13 @@ function aggregatePlayers(
 
     current.matchesPlayed += 1;
     current.sourceRevisionMax = Math.max(current.sourceRevisionMax, contribution.revision);
-    if (contribution.minutesPlayed !== null) {
-      current.minutes += contribution.minutesPlayed;
-      if (contribution.teamId !== null) {
-        current.minutesByTeam.set(
-          contribution.teamId,
-          (current.minutesByTeam.get(contribution.teamId) ?? 0) + contribution.minutesPlayed,
-        );
-      }
+    if (contribution.minutesPlayed !== null) current.minutes += contribution.minutesPlayed;
+    const creditedMinutes = eligibilityMinutes(contribution);
+    if (creditedMinutes !== null && contribution.teamId !== null) {
+      current.minutesByTeam.set(
+        contribution.teamId,
+        (current.minutesByTeam.get(contribution.teamId) ?? 0) + creditedMinutes,
+      );
     }
     if (contribution.goals !== null) current.goals += contribution.goals;
     if (contribution.assists !== null) current.assists += contribution.assists;
@@ -297,6 +296,15 @@ function aggregatePlayers(
       sourceRevisionMax: player.sourceRevisionMax,
     };
   });
+}
+
+/**
+ * Minutes that count towards the DEC-043 ratio. Nobody records minutes by hand, so a manual
+ * appearance counts as the full match its Team's clock gets. The minutes shown stay unknown.
+ */
+function eligibilityMinutes(contribution: PlayerMatchContribution): number | null {
+  if (contribution.minutesPlayed !== null) return contribution.minutesPlayed;
+  return contribution.source === "manual" ? DEFAULT_MATCH_CLOCK_MINUTES : null;
 }
 
 /**

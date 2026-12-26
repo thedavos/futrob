@@ -15,6 +15,7 @@ import { AdministrativeOriginBridge } from "@/adapters/results/administrative-or
 import { FixtureSeriesResolutionReader } from "@/adapters/results/series-resolution.bridge.ts";
 import {
   RepositoryProviderMatchReader,
+  ResultSourceMatchReader,
   RosterTeamRepresentationReader,
   SchedulingEncounterReader,
 } from "@/adapters/results/bridges.ts";
@@ -107,6 +108,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
 
   const {
     providerMatches,
+    manualCaptures,
     rawObservations,
     providerSyncJobs,
     providerCircuit,
@@ -187,20 +189,21 @@ export function createMatchOperations(input: MatchOperationsInput) {
     teams.externalClubConnections,
     competitions.resultSources,
   );
+  const teamRepresentation = new RosterTeamRepresentationReader({
+    profiles: teams.repositories.profiles,
+    rosters: teams.repositories.rosters,
+    entries: competitions.entryRepository,
+  });
   const results = createResultsModule({
     pool,
     authorization,
     eventPublisher,
     encounterReader,
-    providerMatches: new RepositoryProviderMatchReader(
-      providerMatches,
-      teams.externalClubConnections,
+    providerMatches: new ResultSourceMatchReader(
+      new RepositoryProviderMatchReader(providerMatches, teams.externalClubConnections),
+      manualCaptures,
     ),
-    teamRepresentation: new RosterTeamRepresentationReader({
-      profiles: teams.repositories.profiles,
-      rosters: teams.repositories.rosters,
-      entries: competitions.entryRepository,
-    }),
+    teamRepresentation,
     administrativeOrigins: new AdministrativeOriginBridge({
       scheduleChangeRequests: scheduling.scheduleChangeRequests,
       sanctions: competitions.sanctionRepository,
@@ -243,6 +246,9 @@ export function createMatchOperations(input: MatchOperationsInput) {
     crestClubInfo: eaAdapter,
     ingestion: eaProvider,
     providerMatches,
+    manualCaptures,
+    teamRepresentation,
+    encounterLock: encounterMutationLock,
     rawObservations,
     jobs: providerSyncJobs,
     pool,
@@ -289,7 +295,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     competitions: competitions.repository,
     entries: competitions.entryRepository,
     standings: statistics.ports.standings,
-    swissStandings: statistics.ports.swissStandings,
+    standingContext: statistics.ports.standingContext,
     rankings: statistics.ports.rankings,
     fixturePlans: scheduling.fixturePlans,
     officialResults: results.officialResultReader,
@@ -378,6 +384,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     runUpcomingMatchReminders: new RunUpcomingMatchReminders({
       encounters: scheduling.encounterWindow,
       officialMatches: scheduling.officialMatches,
+      recorded: activityFeed.notifications.activities,
       writer: activityFeed.notifications.writer,
       readers: { competitions: competitions.repository, teams: teams.repositories.teams },
       transaction,

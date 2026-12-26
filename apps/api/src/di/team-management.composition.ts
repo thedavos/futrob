@@ -33,12 +33,21 @@ export function createTeamManagement(deps: {
     },
     rosters: {
       list: deps.teams.repositories.rosters.listByTeam.bind(deps.teams.repositories.rosters),
+      countByTeams: deps.teams.repositories.rosters.countByTeams.bind(
+        deps.teams.repositories.rosters,
+      ),
     },
     rosterStates: {
       get: deps.teams.repositories.rosterStates.get.bind(deps.teams.repositories.rosterStates),
+      findByTeams: deps.teams.repositories.rosterStates.findByTeams.bind(
+        deps.teams.repositories.rosterStates,
+      ),
     },
     externalClubs: {
       get: deps.teams.repositories.connections.findByTeam.bind(deps.teams.repositories.connections),
+      findByTeams: deps.teams.repositories.connections.findByTeams.bind(
+        deps.teams.repositories.connections,
+      ),
     },
     capacity: deps.teams.repositories.capacity,
     accounts: deps.teams.repositories.accounts,

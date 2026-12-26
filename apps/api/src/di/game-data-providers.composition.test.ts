@@ -36,7 +36,7 @@ describe("game-data provider composition", () => {
     );
     expect(
       gameData.registry.findSupporting("getRecentMatches").map((provider) => provider.key),
-    ).toEqual(["ea-clubs", "manual"]);
+    ).toEqual(["ea-clubs"]);
     expect(() => gameData.registry.get("screenshot-ocr")).toThrow(
       "Provider not registered: screenshot-ocr",
     );
@@ -51,9 +51,8 @@ describe("game-data provider composition", () => {
 
     const manualMatches = await gameData.getRecentProviderMatches.execute("manual", recentMatches);
     expect(manualMatches.isErr() && manualMatches.error.code).toBe(
-      "game_data.provider_not_implemented",
+      "game_data.unsupported_operation",
     );
-    expect(manualMatches.isErr() && manualMatches.error.message).toContain("ManualGameDataAdapter");
 
     const manualSync = await gameData.syncRecentProviderMatches.execute("manual", recentMatches);
     expect(manualSync.isErr() && manualSync.error.code).toBe("game_data.provider_not_implemented");

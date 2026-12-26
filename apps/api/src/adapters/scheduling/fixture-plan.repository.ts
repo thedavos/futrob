@@ -15,23 +15,25 @@ import { z } from "zod";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 import type { PairedEncounterReader } from "@/application/scheduling/paired-encounters.ts";
 import {
+  activeEncounterPlacementRowSchema,
   idRowSchema,
   planRowSchema,
+  type PlanRow,
   rehydratePlan,
   pairedEncounterRowSchema,
 } from "./fixture-plan-rows.ts";
+import { readActiveStageKind } from "./fixture-plan.read.ts";
 import {
   bumpFixturePlanRevision,
   insertFixtureEncounters,
   syncFixtureEncounterSeries,
 } from "./fixture-plan.writes.ts";
 
+const PLAN_COLUMNS = `id, revision, status, generation_key, generation_fingerprint, organization_id,
+  competition_id, rules_version, generation_version, format, time_zone,
+  home_and_away, seed, withdrawn_team_ids`;
+
 const activeTeamIdRowSchema = z.object({ team_id: z.string() });
-const activeEncounterPlacementRowSchema = z.object({
-  round_number: z.coerce.number().int(),
-  total_rounds: z.coerce.number().int(),
-  resolution_mode: z.enum(["independent_matches", "aggregate_score"]).nullable(),
-});
 
 export class PostgresFixturePlanRepository implements FixturePlanRepository, PairedEncounterReader {
   constructor(private readonly pool: Pool) {}
@@ -55,27 +57,27 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository, Pai
     competitionId: CompetitionId,
     fixturePlanId: string,
   ): Promise<FixturePlan | null> {
-    const executor = getPgExecutor(this.pool);
-    const planResult = await executor.query(
-      `SELECT id, revision, status, generation_key, generation_fingerprint, organization_id,
-              competition_id, rules_version, generation_version, format, time_zone,
-              home_and_away, seed, withdrawn_team_ids
+    const result = await getPgExecutor(this.pool).query(
+      `SELECT ${PLAN_COLUMNS}
        FROM fixture_plans
        WHERE id = $1 AND organization_id = $2 AND competition_id = $3`,
       [fixturePlanId, organizationId, competitionId],
     );
-    const planRow = planResult.rows[0] ? planRowSchema.parse(planResult.rows[0]) : undefined;
-    if (!planRow) return null;
+    return result.rows[0] ? this.hydrate(planRowSchema.parse(result.rows[0])) : null;
+  }
+
+  private async hydrate(planRow: PlanRow): Promise<FixturePlan> {
+    const executor = getPgExecutor(this.pool);
     const [stageResult, roundResult, encounterResult] = await Promise.all([
       executor.query(
         `SELECT id, kind, stage_order FROM fixture_stages
          WHERE fixture_plan_id = $1 ORDER BY stage_order`,
-        [fixturePlanId],
+        [planRow.id],
       ),
       executor.query(
         `SELECT id, stage_id, round_number, scheduled_start_at FROM fixture_rounds
          WHERE fixture_plan_id = $1 ORDER BY stage_id, round_number`,
-        [fixturePlanId],
+        [planRow.id],
       ),
       executor.query(
         `SELECT encounter.id, encounter.stage_id, encounter.round_id,
@@ -87,7 +89,7 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository, Pai
          LEFT JOIN encounter_series series ON series.encounter_id = encounter.id
          WHERE encounter.fixture_plan_id = $1
          ORDER BY encounter.round_id, encounter.encounter_order`,
-        [fixturePlanId],
+        [planRow.id],
       ),
     ]);
     return rehydratePlan(planRow, stageResult.rows, roundResult.rows, encounterResult.rows);
@@ -98,17 +100,13 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository, Pai
     competitionId: CompetitionId,
   ): Promise<FixturePlan[]> {
     const result = await getPgExecutor(this.pool).query(
-      `SELECT id FROM fixture_plans
+      `SELECT ${PLAN_COLUMNS}
+       FROM fixture_plans
        WHERE organization_id = $1 AND competition_id = $2 AND status = 'active'
        ORDER BY generation_version`,
       [organizationId, competitionId],
     );
-    const plans = await Promise.all(
-      result.rows.map((row) =>
-        this.findById(organizationId, competitionId, idRowSchema.parse(row).id),
-      ),
-    );
-    return plans.filter((plan): plan is FixturePlan => plan !== null);
+    return Promise.all(result.rows.map((row) => this.hydrate(planRowSchema.parse(row))));
   }
 
   async listActivePairedEncounters(
@@ -208,6 +206,10 @@ export class PostgresFixturePlanRepository implements FixturePlanRepository, Pai
       totalRounds: parsed.total_rounds > 0 ? parsed.total_rounds : null,
       resolutionMode: parsed.resolution_mode,
     };
+  }
+
+  async findActiveStageKind(input: Parameters<FixturePlanRepository["findActiveStageKind"]>[0]) {
+    return readActiveStageKind(getPgExecutor(this.pool), input);
   }
 
   async containsEncounter(
