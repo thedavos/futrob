@@ -56,6 +56,7 @@ import {
 import { z } from "zod";
 import { requestBrowserJson } from "@/shared/infrastructure/http/browser-json-request.ts";
 import type { UnparsedResponseBody } from "@/shared/infrastructure/http/browser-api-error.ts";
+import { shrinkCover } from "@/shared/infrastructure/media/shrink-image.ts";
 
 /** Landing search of open competitions: a name, empty for any, and a platform, null for any. */
 export type OpenCompetitionsFilters = {
@@ -241,13 +242,14 @@ export async function uploadCompetitionCover(
   creationKey: string,
   file: File,
 ): Promise<{ readonly key: string }> {
+  const image = await shrinkCover(file);
   const response = await fetch(
     `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/covers/${encodeURIComponent(creationKey)}`,
     {
       method: "PUT",
       credentials: "include",
-      headers: { Accept: "application/json", "Content-Type": file.type },
-      body: file,
+      headers: { Accept: "application/json", "Content-Type": image.type },
+      body: image,
     },
   );
   const raw: unknown = await response.json().catch(() => null);

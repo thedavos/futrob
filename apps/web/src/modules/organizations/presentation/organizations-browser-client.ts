@@ -16,6 +16,7 @@ import { FutrobApiError } from "@futrob/sdk";
 import { z } from "zod";
 import { readBrowserApiError } from "@/shared/infrastructure/http/browser-api-error.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import { MAX_LOGO_EDGE, shrinkImage } from "@/shared/infrastructure/media/shrink-image.ts";
 
 const uploadedLogoSchema = z.object({ key: z.string().min(1) });
 
@@ -75,13 +76,14 @@ export const organizationsBrowserClient = {
     uploadKey: string,
     file: File,
   ): Promise<{ readonly key: string }> {
+    const image = await shrinkImage(file, MAX_LOGO_EDGE);
     const response = await fetch(
       `/api/v1/organizations/${encodeURIComponent(organizationId)}/logo/${encodeURIComponent(uploadKey)}`,
       {
         method: "PUT",
         credentials: "include",
-        headers: { Accept: "application/json", "Content-Type": file.type },
-        body: file,
+        headers: { Accept: "application/json", "Content-Type": image.type },
+        body: image,
       },
     );
     const raw: unknown = await response.json().catch(() => null);
