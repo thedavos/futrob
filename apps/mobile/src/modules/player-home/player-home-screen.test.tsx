@@ -263,6 +263,17 @@ describe("player home on /player", () => {
     expect(reads("/players/me/game-profile")).toHaveLength(1);
     expect(reads("/players/me/next-encounter")).toHaveLength(1);
     expect(reads("/players/me/roster-invitations")).toHaveLength(1);
+    expect(reads("/organizations/mine")).toHaveLength(0);
+    expect(reads("/authorization/effective-access")).toHaveLength(0);
+  });
+
+  it("opens the home when the organizations list is unavailable", async () => {
+    const api = playerApi();
+    api.routes["/organizations/mine"] = () => apiError(503);
+    renderApp("/player");
+
+    expect(await screen.findByText("Tu actividad con Cuervos FC1")).toBeInTheDocument();
+    expect(screen.queryByText("No pudimos cargar este espacio")).toBeNull();
   });
 
   it("keeps healthy sections when the profile fails on entry without a club", async () => {
