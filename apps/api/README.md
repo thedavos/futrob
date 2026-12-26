@@ -61,12 +61,14 @@ Replaying a message is safe because claim and completion are lease-token guarded
 
 The API caches successful club searches for 30 seconds and club details for five minutes. A
 five-minute stale window for club metadata applies only after transient provider failures.
-Basic and Plus profile reads share successful EA match responses for 30 seconds per edition,
-platform, club, match type and result limit. Each read still checks the account and period,
-and the server verifies Plus access before returning insights. Expired matches are never served.
-Concurrent readers wait up to 5.25 seconds for a profile refresh. Each API process removes
+The player's recent-match list, match detail, and Basic and Plus profile reads share successful EA
+match responses for 30 seconds per edition, platform, club, match type and result limit, so a match
+played in between can take that long to appear, even after an explicit refresh. Each read still
+checks the account, club and period, and the server verifies Plus access before returning insights.
+Failed responses are not cached and expired matches are never served.
+Concurrent readers wait up to 5.25 seconds for a refresh. Each API process removes
 up to 500 expired profile entries per minute, skipping rows being refreshed or locked.
-Other match lookups and ingestion bypass this cache. Immutable observations and normalized
+Ingestion and the other match lookups bypass this cache. Immutable observations and normalized
 matches remain the durable source. Retries are
 limited to timeout, network, 408, 429 and 5xx responses. The shared circuit opens after three final
 transient failures, waits 60 seconds, then grants one ten-second half-open probe.
