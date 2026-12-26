@@ -194,6 +194,13 @@ export function isRankingAvailable(
   return !dataSource?.unavailableKinds.includes(kind);
 }
 
+/** Whether at least one ranking kind can ever be produced for this competition. */
+export function hasAnyAvailableRanking(
+  response: Pick<GetCompetitionRankingsResponse, "dataSource">,
+): boolean {
+  return RANKING_KINDS.some((kind) => isRankingAvailable(response, kind));
+}
+
 export type RankingFormatters = {
   /** Null when nobody measures minutes: the wire still sends `0`. */
   readonly minutes: (value: number) => string | null;

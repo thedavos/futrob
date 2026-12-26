@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { RankingUnavailable } from "./competition-rankings-unavailable.tsx";
+import { RankingEmptyState, RankingUnavailable } from "./competition-rankings-unavailable.tsx";
 import type {
   GetCompetitionRankingsResponse,
   RankingKindDto,
@@ -9,23 +9,11 @@ import type {
 } from "@futrob/api-contracts";
 import { competitionRankingTeamIds, type RankingRowFilters } from "@futrob/sdk";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
-import {
-  applyStyles,
-  EmptyState,
-  EmptyStateCopy,
-  EmptyStateDescription,
-  EmptyStateTitle,
-  Tabs,
-  TabsContent,
-  TabsIndicator,
-  TabsList,
-  TabsTrigger,
-} from "@futrob/ui";
+import { applyStyles, Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@futrob/ui";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import {
-  RankingIcon,
   SoccerBallIcon,
   TargetIcon,
   StarIcon,
@@ -52,6 +40,7 @@ import { CompetitionRankingsSkeleton } from "./competition-rankings-skeleton.tsx
 import {
   RANKING_KIND_COPY,
   RANKING_KINDS,
+  hasAnyAvailableRanking,
   isRankingAvailable,
   rankingFormatters,
   rankingNamesFromSnapshots,
@@ -187,7 +176,10 @@ export function CompetitionRankingsPageView({
                     metrics={state.data.dataSource?.unavailableMetrics}
                   />
                   {state.data.rankings.length === 0 ? (
-                    <RankingEmptyState variant="notComputed" t={t} />
+                    <RankingEmptyState
+                      variant={hasAnyAvailableRanking(state.data) ? "notComputed" : "notMeasured"}
+                      t={t}
+                    />
                   ) : (
                     <RankingTabs
                       key={competitionId}
@@ -394,24 +386,5 @@ function KindPanel({
         main
       )}
     </>
-  );
-}
-
-function RankingEmptyState({
-  t,
-  variant,
-}: {
-  readonly t: Translator;
-  readonly variant: "empty" | "notComputed" | "notMeasured";
-}) {
-  return (
-    <EmptyState visual={RankingIcon}>
-      <EmptyStateCopy>
-        <EmptyStateTitle>{t(`competition.rankings.${variant}.title`)}</EmptyStateTitle>
-        <EmptyStateDescription>
-          {t(`competition.rankings.${variant}.description`)}
-        </EmptyStateDescription>
-      </EmptyStateCopy>
-    </EmptyState>
   );
 }

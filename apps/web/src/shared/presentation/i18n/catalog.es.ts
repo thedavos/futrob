@@ -4541,6 +4541,7 @@ export const es = {
   "encounter.manual.line.yellowCards": ({ count }) =>
     count === 1 ? "1 amarilla" : `${count} amarillas`,
   "encounter.manual.line.redCards": ({ count }) => (count === 1 ? "1 roja" : `${count} rojas`),
+  "encounter.manual.line.played": "Participó",
   "encounter.manual.line.appearances": ({ count }) =>
     count === 1 ? "1 jugador participó" : `${count} jugadores participaron`,
   "encounter.manual.line.noPlayers": "Sin estadísticas de jugadores",

@@ -51,7 +51,6 @@ export function ManualResultDetail({
               ({ teamId }) => teamId === candidate[side].teamId,
             );
             if (lines.length === 0) return null;
-            const named = lines.filter((line) => PLAYER_STATS.some((stat) => line[stat] > 0));
             const nameOf = (line: ManualPlayerLineDto) =>
               data[side].roster.find(
                 ({ playerProfileId }) => playerProfileId === line.playerProfileId,
@@ -62,16 +61,21 @@ export function ManualResultDetail({
                   {candidate[side].name}
                 </Text>
                 <ul {...applyStyles(styles.lines)}>
-                  {named.map((line) => (
-                    <li key={line.playerProfileId}>
-                      <Text as="span">
-                        {nameOf(line)}:{" "}
-                        {PLAYER_STATS.filter((stat) => line[stat] > 0)
-                          .map((stat) => t(`encounter.manual.line.${stat}`, { count: line[stat] }))
-                          .join(" · ")}
-                      </Text>
-                    </li>
-                  ))}
+                  {lines.map((line) => {
+                    const events = PLAYER_STATS.filter((stat) => line[stat] > 0).map((stat) =>
+                      t(`encounter.manual.line.${stat}`, { count: line[stat] }),
+                    );
+                    return (
+                      <li key={line.playerProfileId}>
+                        <Text as="span">
+                          {nameOf(line)}:{" "}
+                          {events.length > 0
+                            ? events.join(" · ")
+                            : t("encounter.manual.line.played")}
+                        </Text>
+                      </li>
+                    );
+                  })}
                   <li>
                     <Caption as="span">
                       {t("encounter.manual.line.appearances", { count: lines.length })}

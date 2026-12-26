@@ -184,6 +184,32 @@ describe("Competition player rankings", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
+  it("shows not-measured instead of pending when a score-only manual competition has no snapshots", async () => {
+    serve({
+      rankings: () =>
+        Response.json({
+          rankings: [],
+          dataSource: {
+            resultSource: "manual",
+            unavailableMetrics: [
+              "goals",
+              "assists",
+              "yellowCards",
+              "redCards",
+              "minutes",
+              "rating",
+              "mvpAwards",
+            ],
+            unavailableKinds: ["scorer", "assister", "rating", "mvp", "goalkeeper"],
+          },
+        }),
+    });
+    renderRoute();
+
+    expect(await screen.findByText("Esta competición no lo mide")).toBeTruthy();
+    expect(screen.queryByText("Aún no hay rankings")).toBeNull();
+  });
+
   it("shows the scorer ranking with criterion, eligibility and resolved names", async () => {
     serve();
     renderRoute();

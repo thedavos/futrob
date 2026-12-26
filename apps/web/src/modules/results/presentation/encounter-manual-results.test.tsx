@@ -18,6 +18,7 @@ import { EncounterRoute } from "./encounter-route.tsx";
 import {
   homeCaptures,
   manualCandidate,
+  manualLine,
   manualList,
   withManualReferences,
 } from "./manual-results.fixtures.ts";
@@ -222,12 +223,30 @@ describe("Match Center with manual results", () => {
   });
 
   it("shows the rival what they confirm, and turns an edited score into an alternative", async () => {
+    const baseFirst = homeCaptures[0]!;
+    const candidatesWithAppearanceOnly = [
+      {
+        ...baseFirst,
+        players: [...baseFirst.players, manualLine("player-lucia", "team-away")],
+      },
+      ...homeCaptures.slice(1),
+    ];
+    const baseList = manualList();
     const api = serve({
       role: "away",
       selection: withManualReferences(
         pendingSelection(["confirm", "reject", "propose_alternative", "open_dispute"]),
       ),
-      list: manualList({ candidates: [...homeCaptures] }),
+      list: manualList({
+        away: {
+          ...baseList.away,
+          roster: [
+            ...baseList.away.roster,
+            { playerProfileId: "player-lucia", displayName: "Lucía" },
+          ],
+        },
+        candidates: candidatesWithAppearanceOnly,
+      }),
     });
     const user = open();
 
@@ -235,6 +254,7 @@ describe("Match Center with manual results", () => {
     const confirm = await screen.findByRole("dialog");
     within(confirm).getByText("Ana10: 2 goles · 1 amarilla");
     within(confirm).getByText("Dario7: 1 gol");
+    within(confirm).getByText("Lucía: Participó");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 

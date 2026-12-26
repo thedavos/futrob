@@ -4715,6 +4715,7 @@ export const en: Catalog = {
     count === 1 ? "1 yellow card" : `${count} yellow cards`,
   "encounter.manual.line.redCards": ({ count }) =>
     count === 1 ? "1 red card" : `${count} red cards`,
+  "encounter.manual.line.played": "Played",
   "encounter.manual.line.appearances": ({ count }) =>
     count === 1 ? "1 player took part" : `${count} players took part`,
   "encounter.manual.line.noPlayers": "No player statistics",
