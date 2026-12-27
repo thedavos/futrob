@@ -1,17 +1,52 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { OnboardingStepDto } from "@futrob/api-contracts";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { NativeOnboardingFlow } from "./onboarding-flow.ts";
 import { clearPendingInvitation, peekPendingInvitation } from "./onboarding-draft.ts";
-import { getSession } from "./session-store.ts";
+import { getSession, type SessionGeneration } from "./session-store.ts";
 import { useSessionGateQuery } from "./use-session-gate-query.ts";
-import type { GateResult } from "./session-gate.ts";
+import { routeForOnboardingStatus, type GateResult } from "./session-gate.ts";
 
 export type NativeOnboardingLoad =
   | { readonly kind: "ready"; readonly flow: NativeOnboardingFlow }
   | { readonly kind: "redirect"; readonly href: string; readonly flow: NativeOnboardingFlow };
+
+/**
+ * Saves `step` and hands the answer to the gate and the same flow to that step's screen. Both read
+ * caches: left as they were, the next screen would start from the previous path and drop the draft.
+ */
+async function goToStep(
+  queryClient: QueryClient,
+  generation: SessionGeneration,
+  flow: NativeOnboardingFlow,
+  step: OnboardingStepDto,
+): Promise<void> {
+  const status = await flow.goTo(step);
+  // A gate read that left before the save would bring the previous step back.
+  await queryClient.cancelQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+  queryClient.setQueryData<GateResult>(mobileQueryKeys.sessionGate(generation), {
+    kind: "onboarding",
+    route: routeForOnboardingStatus(status),
+    status,
+  });
+  queryClient.setQueryData<NativeOnboardingLoad>(mobileQueryKeys.onboardingFlow(generation, step), {
+    kind: "ready",
+    flow,
+  });
+}
+
+export function useGoToOnboardingStep() {
+  const queryClient = useQueryClient();
+  const generation = useSessionGeneration();
+  return useCallback(
+    (flow: NativeOnboardingFlow, step: OnboardingStepDto) =>
+      goToStep(queryClient, generation, flow, step),
+    [queryClient, generation],
+  );
+}
 
 export function useNativeOnboardingFlow(step: OnboardingStepDto) {
   const queryClient = useQueryClient();
@@ -33,8 +68,9 @@ export function useNativeOnboardingFlow(step: OnboardingStepDto) {
       const pending = await peekPendingInvitation();
       if (pending) {
         await next.update({ path: "invitation", invitationToken: pending });
-        await next.goTo("invitation");
+        await goToStep(queryClient, generation, next, "invitation");
         await clearPendingInvitation();
+        if (step === "invitation") return { kind: "ready", flow: next };
         return { kind: "redirect", href: "/(onboarding)/invitation", flow: next };
       }
       if (step === "review" && next.draft.path === "invitation") {

@@ -11,7 +11,7 @@ import { stepsForPath, accountIsValid, missingRequiredStep } from "./onboarding-
 import { useMobileCopy, type MobileCopyKey, type MobileLanguage } from "./mobile-copy.ts";
 import { OnboardingFields } from "./onboarding-fields.tsx";
 import { nativeRoute } from "./native-route.ts";
-import { useNativeOnboardingFlow } from "./use-native-onboarding-flow.ts";
+import { useGoToOnboardingStep, useNativeOnboardingFlow } from "./use-native-onboarding-flow.ts";
 
 function apiMessage(
   error: Error,
@@ -53,6 +53,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
   const router = useRouter();
   const { language, t, toggleLanguage } = useMobileCopy();
   const flowQuery = useNativeOnboardingFlow(step);
+  const goToStep = useGoToOnboardingStep();
   const flow = flowQuery.data?.flow ?? null;
   const [, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -94,7 +95,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
 
   async function goTo(nextStep: OnboardingStepDto) {
     if (!flow) return;
-    await flow.goTo(nextStep);
+    await goToStep(flow, nextStep);
     router.replace(nativeRoute(`/(onboarding)/${nextStep === "intention" ? "welcome" : nextStep}`));
   }
 
