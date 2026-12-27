@@ -481,6 +481,54 @@ describe("EditFixtureEncounterUseCase", () => {
     expect(result.error.code).toBe("scheduling.invalid_fixture_configuration");
   });
 
+  it("reschedules a playoff between Teams that already met in the league", async () => {
+    const teams = ["team-a", "team-b", "team-c", "team-d"].map(asTeamId);
+    const generated = generateFixturePlan({
+      organizationId,
+      competitionId,
+      generationVersion: 1,
+      rulesVersion: 1,
+      format: "league-playoffs",
+      timeZone: "America/Lima",
+      startsAt: new Date("2026-09-01T01:00:00.000Z"),
+      roundIntervalDays: 7,
+      officialMatchCounts: { regular: 1, knockout: 2 },
+      resolutionModes: { regular: "independent_matches", knockout: "aggregate_score" },
+      seed: teams,
+      homeAndAway: false,
+      playoffs: { teamCount: 2 },
+    });
+    const [league, playoffs] = generated.stages;
+    const met = league!.rounds[0]!.encounters[0]!;
+    const final = { ...playoffs!.rounds[0]!.encounters[0]!, home: met.home, away: met.away };
+    const plan: FixturePlan = {
+      ...generated,
+      stages: [
+        league!,
+        { ...playoffs!, rounds: [{ ...playoffs!.rounds[0]!, encounters: [final] }] },
+      ],
+    };
+    const harness = createUseCase({ plan, participants: teams });
+    const scheduledStartAt = new Date(final.scheduledStartAt.getTime() + 86_400_000);
+
+    const result = await harness.useCase.execute({
+      actorId: asActorId("staff-1"),
+      organizationId,
+      competitionId,
+      fixturePlanId: plan.id,
+      encounterId: final.id,
+      scheduledStartAt,
+      reason: "Broadcast window",
+      requestId: "request-playoff",
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect(harness.stored.stages[1]!.rounds[0]!.encounters[0]).toEqual({
+      ...final,
+      scheduledStartAt,
+    });
+  });
+
   it("rejects pairing edits that replace placeholder slots", async () => {
     const knockout = generateFixturePlan({
       organizationId,
