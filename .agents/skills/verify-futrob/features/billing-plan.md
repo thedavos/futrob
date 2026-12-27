@@ -26,23 +26,23 @@ Plan de la organización (Gratis, Pro, Liga) con sus límites y cupo de sync, lo
 3. Intentar «Crear competición» por segunda vez: snapshot de la alerta warning y su enlace.
 4. En una base aislada con solicitudes manuales, pulsar «Comparar y solicitar plan» y «Solicitar Pro». Capturar «Solicitud pendiente». Como superusuario, abrir `/admin/billing`, buscar la organización, filtrar por Pro y abrir «Asignar». Revisar otro plan y comprobar el aviso de solicitud pendiente. Volver con «Editar», elegir Pro, verificar el motivo y confirmar. Comprobar que la fila desaparece. También se puede asignar por ID o con `npm run cli -- org-plan-assign <orgId> pro --reason "verify" --actor <superuser>`.
 5. Recargar «Plan y uso»: leer `Pro`, `Activo` y la fila en «Cambios de plan».
-6. Para el cupo agotado, `npm run cli -- billing-smoke` sobre otra organización y abrir su página.
+6. Para el cupo agotado, abrir «Plan y uso» con `org-free` del seed aislado. `npm run cli -- billing-smoke --actor <organizador> --superuser <superusuario>` crea otra organización y termina en Pro.
 7. Solo en una base aislada, consultar una cuenta de prueba en «Player Plus». Revisar la activación, volver a editar el motivo y comprobar que aún no se guardó nada. Confirmar, volver a consultar y comprobar el estado y el historial. Repetir con la cancelación.
 
-## Acceso a Administración
+### Acceso a Administración
 
 - `/admin/billing`, `/admin/billing/disputes` y `/admin/provider-health` comparten el guard de `apps/web/src/routes/_app/admin.tsx`. Abrir cada URL directamente con una cuenta sin permiso. Comprobar «No tienes acceso a este panel», el enlace «Volver al espacio personal» y que no se piden la cola, los casos ni la salud del proveedor.
 - Como superusuario, recorrer las tres pantallas. Los permisos se comprueban antes de la primera lectura y no se repiten mientras siguen vigentes en caché.
 - Cambiar de cuenta en otra pestaña con una de estas pantallas abierta. Verificar que ninguna consulta administrativa se repite hasta confirmar que la nueva cuenta es de superusuario. El contenido anterior desaparece antes de resolver los permisos de la nueva cuenta.
 - Sin sesión, la ruta lleva a `/login` y conserva el destino. `/admin` no tiene pantalla propia y responde 404.
 
-## Salud del proveedor EA
+### Salud del proveedor EA
 
 - Como superusuario, abrir «Salud del proveedor» en el menú de cuenta y comprobar la lectura de `/api/v1/game-data/providers/ea-clubs/health`. Comparar el marcador, los conteos y las horas con la respuesta.
 - Desplegar «Caché» y las tres filas de «Diagnóstico». Pulsar «Actualizar» y comprobar que se conservan los desplegables. Revisar el ancho móvil y el botón por su nombre accesible.
 - Con respuestas controladas, verificar el periodo vacío, solo caché, datos antiguos servidos y circuito abierto. Un fallo de actualización conserva el último resumen con una advertencia. Un 403 retira el resumen.
 
-## Disputas y reembolsos
+### Disputas y reembolsos
 
 - Desde «Planes y solicitudes», abrir «Disputas y reembolsos» y volver. Comprobar también `/admin/billing/disputes` sin permiso. La ruta debe denegar el acceso sin pedir casos.
 - Buscar por ID, recibo y motivo. Filtrar por proveedor y estado, limpiar filtros y cambiar de página. Comprobar que las abiertas sin respuesta que vencen en las próximas 72 horas aparecen primero y que las vencidas o con pruebas enviadas quedan fuera del grupo.
@@ -60,4 +60,4 @@ Plan de la organización (Gratis, Pro, Liga) con sus límites y cupo de sync, lo
 - Comprobar el aviso si falta pasarela. Solo en modo de prueba y con correo verificado, aceptar el cobro de USD 3/mes, completar el checkout, verificar el recibo y cancelar desde Mis estadísticas. Comprobar que otra cuenta no ve ni gestiona el pedido.
 - El superusuario debe existir como actor (`INITIAL_SUPERUSER_ACTOR_ID`) en el mismo Postgres.
 - Los jobs de sync encolados por la ruta interna no se ejecutan solos; el smoke no llama a EA.
-- No hay ningún flujo web que encole syncs; el cupo agotado solo se ve en «Plan y uso».
+- En un enfrentamiento con fuente EA, verificar también el aviso de cupo agotado y «Ver plan y uso». Para encolar desde «Sincronizar con EA» se necesita `JOB_QUEUE`. Ver [Match Center](./results-match-center.md).

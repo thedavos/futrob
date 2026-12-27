@@ -106,8 +106,8 @@ Signed-out visitors open a published competition at `/{organizationSlug}/{compet
 Preconditions:
 
 - API on `:8787` against a migrated database that belongs to this run, and web on `:3000`. The portal needs no auth worker and no session; the organizer link does.
-- A published competition: `npm run cli -- e2e-golden-path --actor <actorId>` (org → entries → publish → fixture). Read the slug with `npm run cli -- org-profile <orgId>`.
-- An officialized result needs the Match Center path (`results-match-center.md`) or EA egress. Without either, say the official-score proof is blocked rather than calling it verified. After approving, `statistics-rebuild` (superuser) or the in-process projection fills the table.
+- A published competition: `npm run cli -- e2e-golden-path --actor <actorId>` (org → entries → publish → fixture). Read the slug with `npm run cli -- org-profile <orgId> --actor <organizer>`.
+- Use an approved fixture from the isolated demo seed, or approve a result via [Match Center](./results-match-center.md). EA sync alone never officializes a result. A seeded score proves the read path only. After approving, `statistics-rebuild` (superuser) or the in-process projection fills the table.
 
 Steps:
 
@@ -175,7 +175,7 @@ Steps:
 - **No private data.** Search every saved page for the organization id, team ids, actor ids, EA match or club ids and `providerMatchRef`. None may appear.
 - **Browser.** Open the cover. Assert the `h1`, the badge and the tabs. Open each tab and take an ARIA snapshot and a screenshot (desktop and 390 px wide). Repeat the cover with JavaScript disabled; the content must still be there.
 - **404.** Open `/<otherOrgSlug>/<competitionId>`, `/<slug>/does-not-exist` and a draft of the same organization. Each answers 404 with `Esta competición no está disponible` and no competition name in the HTML.
-- **Crawling.** `curl -s http://localhost:3000/robots.txt` and `curl -s http://localhost:3000/sitemap.xml`; parse the XML. Archive the competition in your own database and fetch the sitemap again: the URL is gone and the portal answers 404. Restore it. `grep` the saved portal HTML for `<title>`, `rel="canonical"` and `og:image`, and the 404, `/orgs` and an invitation link for the `robots` meta.
+- **Crawling.** `curl -s http://localhost:3000/robots.txt` and `curl -s http://localhost:3000/sitemap.xml`; parse the XML. Use a disposable, finished competition on the isolated database. Verify its URL is listed, then [archive it](./competition-lifecycle.md) and fetch the sitemap again. The URL disappears and the portal answers 404. Archiving has no undo. `grep` the saved portal HTML for `<title>`, `rel="canonical"` and `og:image`, and the 404, `/orgs` and an invitation link for the `robots` meta.
 - **Organizer link.** Signed in as the organizer, open the competition overview. `Ver portal público` points to `/<slug>/<competitionId>`. It is absent on a draft.
 
 ## Gotchas
@@ -183,5 +183,5 @@ Steps:
 - The tabs and the cover are one TanStack layout route; a 404 from any section read turns the whole portal into the not-found page. The team page is a child of that layout (`teams_.$teamRef.tsx`), not of the Teams tab, so its own 404 renders inside the portal frame.
 - The layout's `head` drops its canonical on a page that is not a section (the team page), because TanStack concatenates `links` from every match instead of replacing them.
 - The competition zone is authoritative in SSR. The next kickoff on the cover also shows the visitor’s local date and time after hydration when the zones differ. Check a date rollover and repeat without JavaScript.
-- Writing an official result straight into the database skips the in-process projections. If you do it to unblock a proof, say so and run `statistics-rebuild`; the table stays empty otherwise.
+- Never insert official results directly. That bypasses approval and projection. Without a fixture or approval, record the missing prerequisite and attempted route.
 - Never point the run at the shared Neon database. Check `DATABASE_URL` in `apps/api/.env` and `apps/auth/.env` first.

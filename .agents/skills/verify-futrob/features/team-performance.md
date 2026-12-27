@@ -20,6 +20,6 @@ Open a competition such as Clausura 26 as an organizer and follow `Rendimiento d
 4. At phone width use `Indicador de la tabla` to change the visible metric. Inspect a team below the minimum if present. Its row explains the missing score and has no comparison action.
 5. Follow `Ver clasificación oficial`. In a separate session without permission open the direct performance route. Verify the denial and absence of the table, then sign out of both sessions.
 
-## Known limits
+## Gotchas
 
-Two scored teams are required for comparison and three for replacement. A missing team list uses fallback labels. Plan exclusion and a missing ranking are separate states. This recipe covers the authenticated web client.
+In a manual competition without shots, check the explanation that efficiency cannot be calculated and no team receives an index. Two scored teams are required for comparison and three for replacement. A missing team list uses fallback labels. Plan exclusion and a missing ranking are separate states. This recipe covers the authenticated web client.

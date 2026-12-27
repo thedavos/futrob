@@ -20,13 +20,13 @@ An organizer or competition staff records sanctions on a Team or a player (warni
 - BFF under `/api/v1/organizations/$organizationId/competitions/$competitionId`: `GET`/`POST sanctions`, `POST sanctions/$sanctionId/revoke`, `GET teams/$teamId/sanctions`.
 - CLI: `sanction-list`, `sanctions-smoke`.
 
-## Web administrative defeat
+### Web administrative defeat
 
 Expand the team, open an active administrative defeat and use **Oficializar derrota** in its detail. Check that the draft waits for a fresh sanctions read and preselects the opposing team. On an already approved encounter, the same link must open **Resumen** with the official score. Opening **Expediente** must leave the form closed and preserve authorized annulment.
 
 Save the original link, revoke the sanction in another tab while the encounter has no approved result, then revisit the link. Verify a focused warning, no dialog and no result mutation. Follow **Ver sanciones** with the keyboard and check the refreshed row shows **Revocada** without a shortcut. A rejected read must disclose no reasons. A transient error offers retry. Revocation while a valid draft is already open is still checked by the API on submission.
 
-## Native administrative defeat
+### Native administrative defeat
 
 On iOS and Android, capture the list, then tap **Oficializar derrota**. Verify the penalized team, locked rival winner, each proposed 3–0 in fixture order and the aggregate. Cancel and return to the list. A revoked or mismatched sanction must not open a linked draft. Check that readers without approval see no shortcut and denied actors see no reasons.
 
@@ -45,7 +45,7 @@ Steps:
 1. **API twin.** `npm run cli -- sanctions-smoke <orgId> <compId> <teamId> --outsider <actorId> --actor <organizer>`. Exit 0 with every check `✓`: outsider 403 on impose and revoke, `PTS` drops by 3 and returns.
 2. **Empty.** Open `Sanciones` on a competition without sanctions: `Sin sanciones`.
    - **With sanctions.** Check that opening another team collapses the first. Use `Todas`, `Vigentes`, `Revocadas`, search by team, player or reason and use `Filtros` for `Tipo` and `Sancionado`. Reload to check the filters persist. Try an unmatched search, then `Limpiar filtros`. Open a row on desktop and mobile, expand `Datos de auditoría`, then press Escape and check focus returns to the row.
-3. **Impose.** Choose `Sancionar`. Submit empty: read `Elige el equipo.` and `Escribe un motivo de al menos 3 caracteres.`. Choose `Descuento de puntos`, a Team, `Puntos a descontar` 1.9 and a reason: submitting shows `Escribe un número entero entre 1 y 100.` without recording it. Replace with 2 and choose `Registrar sanción`. The row reads `−2 puntos` and `Vigente`. Read it back with `npm run cli -- sanction-list <orgId> <compId>`.
+3. **Impose.** Choose `Sancionar`. Submit empty: read `Elige el equipo.` and `Escribe un motivo de al menos 3 caracteres.`. Choose `Descuento de puntos`, a Team, `Puntos a descontar` 1.9 and a reason: submitting shows `Escribe un número entero entre 1 y 100.` without recording it. Replace with 2 and choose `Registrar sanción`. The row reads `−2 puntos` and `Vigente`. Read it back with `npm run cli -- sanction-list <orgId> <compId> --actor <organizer>`.
 4. **Standings.** Open `Clasificación`: the Team's `Pts` is 2 lower than before (with no matches it is `-2`).
 5. **Player sanction.** `A quién` = `Jugador`: `Tipo` only offers `Advertencia` and `Suspensión`.
 6. **Revoke.** Open the row, choose `Revocar`, write a reason and confirm with `Revocar sanción`. The detail reads `Revocada` with date and reason and has no `Revocar`. `Clasificación` is back.
@@ -61,4 +61,4 @@ Proof: ARIA snapshot and screenshot per step, the CLI transcripts with exit code
 - `draft` and `archived` competitions refuse impose and revoke with `En el estado actual de la competición no se pueden registrar ni revocar sanciones.`
 - Suspensions and administrative defeats change no result and no table row by themselves (ADR-0028). An actor with `encounters.results.approve` sees `Oficializar derrota` on an active administrative defeat with an Encounter; it opens the Match Center administrative result prefilled with the sanction as origin (#356; see results-match-center `res-administrative`).
 - The table stores `pointsDeducted`; a snapshot written before migration 0066 reads 0 until the next rebuild.
-- Email for sanctions is not built (MAIL-01). Only the activity feed is.
+- An imposed sanction can produce a team or player email according to recipient preferences. Verify delivery separately with an isolated inbox. A feed row alone cannot prove delivery.

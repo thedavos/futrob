@@ -29,13 +29,13 @@ Preconditions:
 
 Steps:
 
-1. `npm run cli -- comp-create <orgId> "Liga Dos"` → exit 1 with `competitions.plan_limit_reached` (402).
-2. Overview → `Pausar` → confirm. Read back: status badge `Pausada`, portal still opens, step 1 still answers 402.
+1. `npm run cli -- comp-create <orgId> "Liga Dos" --actor <organizer>` → exit 1 with `competitions.plan_limit_reached` (402).
+2. Overview → `Gestionar` → `Pausar` → confirm. Read back: status badge `Pausada`, portal still opens, step 1 still answers 402.
 3. `Reanudar`. Then `Finalizar` → the dialog lists the unofficial encounters → type a reason → confirm. Read back: badge `Finalizada`, `Plan y uso` shows the slot freed, the portal shows the competition.
 4. Repeat step 1 → exit 0. Open the new draft's overview → `Eliminar borrador` → confirm → lands on the competitions list without it.
 5. Back on the finished competition → `Archivar` → confirm. The portal URL answers 404.
 6. `Auditoría` (organization settings) → filter by competition actions → the five rows above with actor and date.
-7. As the outsider: `npm run cli -- comp-pause <orgId> <compId>` → 403 `authorization.forbidden`; no new audit row.
+7. As the outsider: `npm run cli -- comp-pause <orgId> <compId> --actor <outsider>` → 403 `authorization.forbidden`; no new audit row.
 
 ## Gotchas
 

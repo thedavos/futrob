@@ -13,7 +13,7 @@ An organizer delegates single permissions to a staff member on one competition o
 
 - Org shell `Miembros y roles`, or `/orgs/$orgId/settings/members`; open the role group and expand a member with click, Enter or Space. The detail opens below that person. Collapse the row or group to close it. The section only renders with `authorization.grants.manage` (organizers); without it the detail shows no grants, no controls and makes no grants request.
 - BFF: `GET /api/v1/organizations/$organizationId/members/$actorId/grants`, `PUT /api/v1/authorization/grants`, `DELETE /api/v1/authorization/grants/$grantId?organizationId=…&competitionId=…`.
-- No CLI command drives grants yet.
+- CLI readback: `npm run cli -- org-member-grants <orgId> <memberActorId> --actor <organizer> --json`. For an isolated API exercise use `org-member-grant <orgId> <memberActorId> <permission>` and `org-member-grant-revoke <orgId> <grantId>`, both with `--actor <organizer>` and the same `--competition <competitionId>` for competition scope. Omit the competition flag only for organization-wide grants.
 
 ## Driving it with verify-futrob
 

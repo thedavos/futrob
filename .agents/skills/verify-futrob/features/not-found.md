@@ -23,8 +23,8 @@ Preconditions:
 - Evidence directory is `$(helpers/verify-futrob evidence-dir)/not-found`.
 
 - **Anonymous 404.** Request `GET http://localhost:3000/pricing/not/here` (use `localhost`, not `127.0.0.1`). The HTTP status is 404. The document contains `Futrob`. Open the path in the browser. A heading `No encontramos esta página` is visible. A link `Volver al inicio` goes to `/`.
-- **Exit home.** Choose `Volver al inicio`. The URL becomes `/`. The landing heading about the official result is visible.
-- **English.** Switch locale to English if the chrome exposes it, or set the UI locale cookie and reload the missing path. The heading is `We couldn't find this page`. The exit link is `Back to home`. Return to Spanish before the signed-in case.
+- **Exit home.** Choose `Volver al inicio`. The URL becomes `/`. Check the landing heading `Organiza tu liga de Clubs.` ignoring case and line breaks.
+- **English.** Switch locale to English if the chrome exposes it, or set the cookie `futrob_locale=en` and reload the missing path. The heading is `We couldn't find this page`. The exit link is `Back to home`. Return to Spanish before the signed-in case.
 - **Signed-in 404.** Sign in with a disposable account that can open `/player`. Open `/pricing/not/here`. The heading is still `No encontramos esta página`. A link `Ir a tu espacio` goes to `/player`. Choose it. The URL is `/player` and the heading `Inicio` is visible.
 - **Proof.** Capture HTTP status (curl `-sS -o /tmp/not-found.html -w '%{http_code}'`) plus ARIA snapshot and screenshot of the anonymous 404, and a second pair for the signed-in 404. Record `not-found` and the entry path in `NOTES.md`.
 
