@@ -1,4 +1,5 @@
 import {
+  addDays,
   asActorId,
   asCompetitionId,
   asOfficialMatchSlotId,
@@ -509,7 +510,7 @@ describe("EditFixtureEncounterUseCase", () => {
       ],
     };
     const harness = createUseCase({ plan, participants: teams });
-    const scheduledStartAt = new Date(final.scheduledStartAt.getTime() + 86_400_000);
+    const scheduledStartAt = addDays(final.scheduledStartAt, 1);
 
     const result = await harness.useCase.execute({
       actorId: asActorId("staff-1"),
