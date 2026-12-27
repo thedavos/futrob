@@ -616,6 +616,9 @@ describe("ProjectOfficialResultUseCase", () => {
 
     expect(harness.identityInputs).toEqual([
       expect.objectContaining({
+        displayName: result.slots.flatMap((slot) =>
+          "players" in slot ? slot.players.map((line) => line.displayName) : [],
+        )[0],
         organizationId: result.organizationId,
         competitionId: result.competitionId,
         teamId: asTeamId("home-team"),

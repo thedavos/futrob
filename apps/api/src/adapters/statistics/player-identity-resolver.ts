@@ -27,15 +27,16 @@ interface Correlation {
   readonly query: PlayerIdentityQuery;
   readonly platforms: readonly GamePlatform[];
   readonly editions: readonly string[];
-  readonly normalizedIdentifier: string;
+  /** The provider's name for the player and its id: EA sends a numeric id, other sources a name. */
+  readonly normalizedIdentifiers: readonly string[];
 }
 
 /**
  * Resolves provider players to player profiles, in this order: an account pinned on the
  * Team's roster in the competition, then any account by provider id, then any account by
- * normalized identifier. Two candidates at the same step are ambiguous. A global match that
- * the player's roster pins to another account of the same profile takes that account; one of
- * another profile is ambiguous.
+ * normalized identifier: the provider's name for the player, or its id. Two candidates at the
+ * same step are ambiguous. A global match that the player's roster pins to another account of the
+ * same profile takes that account; one of another profile is ambiguous.
  *
  * All players of a result are resolved with three reads (#403): the competition rosters, their
  * accounts, and one correlation lookup for the players the rosters did not match.
@@ -55,7 +56,9 @@ export class TeamsPlayerIdentityResolver implements PlayerIdentityResolverPort {
       query,
       platforms: PLATFORM_CANDIDATES.get(query.platform) ?? [],
       editions: gameEditionCandidates(query.gameEdition),
-      normalizedIdentifier: normalizeGameAccountIdentifier(query.externalPlayerId),
+      normalizedIdentifiers: [
+        ...new Set([query.displayName, query.externalPlayerId].map(normalizeGameAccountIdentifier)),
+      ].filter((identifier) => identifier !== ""),
     }));
     const competitionIds = [
       ...new Set(
@@ -84,7 +87,7 @@ export class TeamsPlayerIdentityResolver implements PlayerIdentityResolverPort {
       platforms: [...new Set(unmatched.flatMap((correlation) => correlation.platforms))],
       gameEditions: [...new Set(unmatched.flatMap((correlation) => correlation.editions))],
       providerExternalPlayerIds: unmatched.map(({ query }) => query.externalPlayerId),
-      normalizedIdentifiers: unmatched.map((correlation) => correlation.normalizedIdentifier),
+      normalizedIdentifiers: unmatched.flatMap((correlation) => correlation.normalizedIdentifiers),
     });
     return correlations.map((correlation, index) => {
       const onRoster = resolutions[index]!;
@@ -132,7 +135,7 @@ class RosterIndex {
 }
 
 function resolveOnRoster(
-  { query, platforms, editions, normalizedIdentifier }: Correlation,
+  { query, platforms, editions, normalizedIdentifiers }: Correlation,
   rosters: RosterIndex,
   accountById: ReadonlyMap<string, PlayerGameAccount>,
 ): PlayerIdentityResolution {
@@ -157,7 +160,7 @@ function resolveOnRoster(
         platforms.includes(account.platform) &&
         editions.includes(account.gameEdition) &&
         (account.providerExternalPlayerId === query.externalPlayerId ||
-          account.normalizedIdentifier === normalizedIdentifier)
+          normalizedIdentifiers.includes(account.normalizedIdentifier))
         ? [account]
         : [];
     }),
@@ -170,7 +173,7 @@ function resolveGlobally(
   rosters: RosterIndex,
   accountById: ReadonlyMap<string, PlayerGameAccount>,
 ): PlayerIdentityResolution {
-  const { query, platforms, editions, normalizedIdentifier } = correlation;
+  const { query, platforms, editions, normalizedIdentifiers } = correlation;
   const eligible = candidates.filter(
     (account) => platforms.includes(account.platform) && editions.includes(account.gameEdition),
   );
@@ -179,7 +182,7 @@ function resolveGlobally(
   );
   if (global.status === "unmatched") {
     global = resolveMatches(
-      eligible.filter((account) => account.normalizedIdentifier === normalizedIdentifier),
+      eligible.filter((account) => normalizedIdentifiers.includes(account.normalizedIdentifier)),
     );
   }
   if (global.status !== "matched" || query.competitionId === undefined) return global;
