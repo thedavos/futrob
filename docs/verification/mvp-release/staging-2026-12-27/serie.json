@@ -1,0 +1,225 @@
+{
+  "utc": "2026-12-27 14:40–14:48 UTC",
+  "source": "staging · manual · solo marcador · dos partidos independientes",
+  "ea": {
+    "club": 131943,
+    "platform": "common-gen5",
+    "maxResultCount": 20,
+    "friendlyMatch": {
+      "http": 200,
+      "count": 0
+    },
+    "leagueMatch": {
+      "http": 200,
+      "count": 7,
+      "latest": "2026-09-30T02:05:16Z"
+    },
+    "kickoff": "2026-12-27T14:41:00Z",
+    "syncAttempted": false
+  },
+  "captains": {
+    "home": "QA Costa Sur",
+    "away": "QA Costa Norte",
+    "scores": ["2–1", "1–1"],
+    "beforeConfirmation": {
+      "role": "captain",
+      "version": 1,
+      "allowed": ["confirm", "reject", "propose_alternative", "open_dispute"],
+      "web": "Sin acción de confirmar en el expediente del organizador-capitán (#564)"
+    },
+    "bffConfirmation": {
+      "basis": "team_agreement",
+      "http": 200,
+      "replayed": false,
+      "status": "approved"
+    },
+    "sameCommand": {
+      "basis": "team_agreement",
+      "http": 200,
+      "replayed": true,
+      "status": "approved",
+      "sameResult": true
+    },
+    "sameAsDossier": true
+  },
+  "counts": {
+    "pre": {
+      "official_matches": 2,
+      "official_results": 0,
+      "player_match_contributions": 0,
+      "team_match_contributions": 0,
+      "activity_entries": 7,
+      "email_outbox": 5,
+      "official_selection_actions": 0,
+      "organization_operation_audit": 1,
+      "team_competition_stats": 0,
+      "competition_standing_snapshots": 0
+    },
+    "proposed": {
+      "official_matches": 2,
+      "official_results": 0,
+      "player_match_contributions": 0,
+      "team_match_contributions": 0,
+      "activity_entries": 9,
+      "email_outbox": 6,
+      "official_selection_actions": 1,
+      "organization_operation_audit": 1,
+      "team_competition_stats": 0,
+      "competition_standing_snapshots": 0
+    },
+    "approved": {
+      "official_matches": 2,
+      "official_results": 1,
+      "player_match_contributions": 0,
+      "team_match_contributions": 4,
+      "activity_entries": 12,
+      "email_outbox": 7,
+      "official_selection_actions": 3,
+      "organization_operation_audit": 1,
+      "team_competition_stats": 2,
+      "competition_standing_snapshots": 1
+    },
+    "replayed": {
+      "official_matches": 2,
+      "official_results": 1,
+      "player_match_contributions": 0,
+      "team_match_contributions": 4,
+      "activity_entries": 12,
+      "email_outbox": 7,
+      "official_selection_actions": 3,
+      "organization_operation_audit": 1,
+      "team_competition_stats": 2,
+      "competition_standing_snapshots": 1
+    }
+  },
+  "staff": {
+    "before": [403, "authorization.forbidden"],
+    "deepLink": {
+      "endpoint": "/api/v1/competitions/invitations/accept",
+      "http": 409,
+      "message": "La invitación ya no es válida.",
+      "issue": 565
+    },
+    "sameInvitation": {
+      "endpoint": "/api/v1/organizations/invitations/accept",
+      "http": 200,
+      "readback": "1 organizador y 1 staff"
+    },
+    "afterGrant": "QA 383 Liga de ensayo\nVer sanciones\nPermitido\n\nConsulta las sanciones impuestas y revocadas.\n\nRevocar\nOtorgar permiso",
+    "afterRevoke": "Sin permisos delegados\n\nSus accesos dependen solo de su rol.\n\nOtorgar permiso",
+    "afterRoleChange": "Miembro, capitán en una competición",
+    "members": [403, "authorization.forbidden"]
+  },
+  "profile": {
+    "upload": 201,
+    "logo": 200,
+    "naturalSize": [256, 256]
+  },
+  "signedOut": true,
+  "readbacks": {
+    "crew-norte": {
+      "text": "Saltar al contenido\nEspacio personal\nAñadir club\n\nGeneral\n\nInicio\nCompeticiones\n\nMi juego\n\nDatos de juego\nMis partidos\nMis estadísticas\n\nComunidad\n\nInvitaciones\nActividad\nPC\nPruebas\nMi cuenta\nSin organización\nBuscar o ir a…\n⌘K\nAceptar invitación\nCompeticiones\nQA 383 Liga de ensayo\nMi equipo\nMi equipo\nInvitar jugador\nQC\nQA Costa Norte\nPlantilla abierta\n1 de 11 plazas\nQuedan 10 plazas\nx\nTu rol\nCapitán\nClub EA\nSin club EA\nHace falta para consultar partidos\nTodos\nCapitanes\nJugadores\nCerrar plantilla\nJUGADOR\tROL\tPLATAFORMA\n\nJS\nJugador sin nombre público · Tú\n\t\nCapitán\n\t\nSin identificador\n\nSolo estás tú en la plantilla. Usa «Invitar jugador» para completar el equipo.\n\nSanciones\n\nTu equipo no tiene sanciones en esta competición."
+    },
+    "crew-sur": {
+      "text": "Saltar al contenido\nEspacio personal\nAñadir club\n\nGeneral\n\nInicio\nCompeticiones\n\nMi juego\n\nDatos de juego\nMis partidos\nMis estadísticas\n\nComunidad\n\nInvitaciones\nActividad\nJC\nJugador\nMi cuenta\nSin organización\nBuscar o ir a…\n⌘K\nAceptar invitación\nCompeticiones\nQA 383 Liga de ensayo\nMi equipo\nMi equipo\nInvitar jugador\nQC\nQA Costa Sur\nPlantilla abierta\n1 de 11 plazas\nQuedan 10 plazas\nx\nTu rol\nCapitán\nTodos\nCapitanes\nJugadores\nCerrar plantilla\nJUGADOR\tROL\tPLATAFORMA\n\nJS\nJugador sin nombre público · Tú\n\t\nCapitán\n\t\nSin identificador\n\nSolo estás tú en la plantilla. Usa «Invitar jugador» para completar el equipo.\n\nSanciones\nCargando las sanciones del equipo\nSANCIÓN\tSANCIONADO\tMOTIVO\tIMPUESTA\tESTADO\n\n\t\n\t\n\t\n\t\n\n\n\t\n\t\n\t\n\t\n\n\n\t\n\t\n\t\n\t\n\n\n\t\n\t\n\t\n\t\n\n\n\t\n\t\n\t\n\t\n\n\n\t\n\t\n\t\n\t"
+    },
+    "dos-equipos": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nQA 383 Liga de ensayo\nConfiguración\nConfigurar competición\nBorrador\nInformación\nFormato\nReglas\nParticipantes\n5\nRevisión\nResumen de configuración\n\nSolo aparece lo que quedó guardado.\n\nInformación general\nEditar\nNombre\nQA 383 Liga de ensayo\nPlataforma\nPlayStation\nRegión\nAmérica\nZona horaria\nLima · UTC-5\nFuente de resultados\nManual · solo marcador\nFechas\nSin definir\nFormato\nEditar\nTipo\nLiga\nCruces\n2 partidos por enfrentamiento\nReglas\nEditar\nPuntuación\nVictoria 3 · Empate 1 · Derrota 0\nDesempate\nPuntos → Diferencia de goles → Goles a favor\nValidación\nEl rival confirma · 24 horas\nParticipantes\nEditar\nConfirmados\n2 equipos\nQA Costa Sur\nQA Costa Norte\nVista previa\n\nQA 383 Liga de ensayo\n\nPlayStation · Liga · 2 equipos\nLista para publicar\nInformación completa\nListo\nFormato y reglas definidos\nListo\nMínimo de equipos cumplido\nListo\n\nLas fechas se pueden definir después.\n\nAl publicar, la estructura de la competición queda fija.\n\nPaso 5 de 5\n|\nAnterior\nGuardar borrador\nAbrir inscripciones\nPublicar competición"
+    },
+    "fixture": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nCalendario\n\nJornadas y fechas de cada enfrentamiento.\n\nRegenerar calendario\nCalendario generado.\nAgenda\nJornadas\nMes\nEquipo\nTodos los equipos\nRonda\nTodas las rondas\nLiga · QA 383 Liga de ensayo\nJornada 1\n\n1 enfrentamiento · 27 dic\n\nDomingo, 27 de diciembre\n1\nQC\nQA Costa Sur\n09:41\nQC\nQA Costa Norte\n\nHorarios en America/Lima\n\n1 enfrentamiento en 1 fecha\n\n2 partidos por cruce"
+    },
+    "tabla-previa": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nClasificación\n\nTabla oficial, calculada solo con resultados aprobados.\n\nAún no hay clasificación oficial\n\nLa tabla se calcula solo con resultados oficiales aprobados y aparecerá cuando se apruebe el primero. Los partidos de EA sin aprobar no cuentan.\n\nVer enfrentamientos"
+    },
+    "revision": {
+      "text": "horaria\nAmerica/Lima\nFormato\n2 partidos independientes\nRevisa el marcador antes de enviarlo\n\nBorrador local · Aún no suma en la tabla.\n\nResumen\nCarga y confirmación\n2\nReprogramación\n0\nCargar el resultado\n\nEscribe el marcador de cada partido. Después lo revisas y lo propones al rival.\n\nPartido 1 · dom, 27 dic, 09:41\nGoles de QA Costa Sur\nGoles de QA Costa Norte\nPartido 2 · dom, 27 dic, 09:41\nGoles de QA Costa Sur\nGoles de QA Costa Norte\nGuardar y revisar propuesta\nMarcadores cargados\n\nUn marcador cargado no es oficial hasta que el rival lo confirme o la organización lo apruebe.\n\nActualizar marcadores\nPartido 1\nQA Costa Sur\n2–1\n2\n–\n1\nQA Costa Norte\n\nCargado por QA Costa Sur · 27 dic, 09:41\n\nPartido 2\nQA Costa Sur\n1–1\n1\n–\n1\nQA Costa Norte\n\nCargado por QA Costa Sur · 27 dic, 09:41\n\nPartidos oficiales\n\nEste es el marcador que propondrás al rival.\n\nPartido 1\ndom, 27 dic, 09:41\nQA Costa Sur\n2–1\n2\n–\n1\nQA Costa Norte\n\nCargado a mano · partido de dom, 27 dic, 09:41\n\nPartido 2\ndom, 27 dic, 09:41\nQA Costa Sur\n1–1\n1\n–\n1\nQA Costa Norte\n\nCargado a mano · partido de dom, 27 dic, 09:41\n\nVista previa\nCada partido cuenta por separado; esta competición no usa marcador global.\n\nVista previa local. No se envía nada hasta que confirmes el envío.\n\nSelección oficial\n\nActualizar selección\nActúas por: QA Costa Sur\nSin propuesta\nAún no hay propuesta\n\nCarga el marcador de cada partido y propónlo al rival.\n\nComprueba el marcador. El rival tendrá 24 h para responder.\n\nProponer marcador\nProponer el marcador al rival\n\nEl rival recibirá este marcador para c…"
+    },
+    "propuesta-sur": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nPartidos\n\nEquipo\n\nMi equipo\nPlantilla\nInvitaciones del equipo\nJC\nJugador\nMi cuenta\nQA 383 Liga de ensayo\nCapitán\nBuscar o ir a…\n⌘K\nQA Costa Sur vs QA Costa Norte\nEnfrentamientos\nQA Costa Sur vs QA Costa Norte\nActualizar\nQC\nQC\nQA 383 Liga de ensayo · Jornada 1 de 1\nEsperando confirmación del rival\nQC\nQA Costa Sur\nLocal\n09:41\nHora de inicio\nQC\nQA Costa Norte\nVisitante\nFecha\nDom, 27 dic 2026\nZona horaria\nAmerica/Lima\nFormato\n2 partidos independientes\nLe toca responder a QA Costa Norte\n\nHasta lun, 28 dic, 09:41. Si vence el plazo, revisará la organización. Aún no suma.\n\nResumen\nCarga y confirmación\nReprogramación\n0\nSelección oficial\n\nActualizar selección\nActúas por: QA Costa Sur\nEsperando confirmación del rival\nVersión 1\nRonda 1\n\nTodavía no es un resultado oficial y no genera estadísticas.\n\nPlazo de respuesta hasta 28 dic 2026, 9:41\n\nPropuestas\nPropuesta 1 · ronda 1\nVigente\n\nDe QA Costa Sur · 27 dic 2026, 9:41\n\nPartido 1: el marcador ya no está disponible\nMarcador cargado a mano\nPartido 2: el marcador ya no está disponible\nMarcador cargado a mano\n\nSi elegiste mal, abre una disputa antes de que venza el plazo.\n\nAbrir disputa\nHistorial de la selección\nMarcadores cargados\n\nUn marcador cargado no es oficial hasta que el rival lo confirme o la organización lo apruebe."
+    },
+    "doble-rol": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nQA Costa Sur vs QA Costa Norte\nPartidos\nQA Costa Sur vs QA Costa Norte\nActualizar\nQC\nQC\nQA 383 Liga de ensayo · Jornada 1 de 1\nEsperando confirmación del rival\nQC\nQA Costa Sur\nLocal\n09:41\nHora de inicio\nQC\nQA Costa Norte\nVisitante\nDom, 27 dic 2026\nAmerica/Lima\n2 partidos independientes\n\nLe toca responder a QA Costa Norte\n\nHasta lun, 28 dic, 09:41. Si vence el plazo, revisará la organización. Aún no suma.\n\nExpediente\n1\nMarcadores\n2\nHorario\nResumen\nRevisión de la organización\nEsperando confirmación del rival\n\nPlazo de respuesta hasta 28 dic 2026, 9:41\n\nPropuesta de QA Costa Sur\nPropuesta 1 · ronda 1 · 27 dic 2026, 9:41\nQC\nQC\nPartido 1\n09:41\nPartido 1: QA Costa Sur 2–1 QA Costa Norte\n2\n–\n1\nQC\nQC\nPartido 2\n09:41\nPartido 2: QA Costa Sur 1–1 QA Costa Norte\n1\n–\n1\nRegistrar resultado administrativo\nCargar resultado como organización\n\nSolo para la organización · Versión 1\n\nHistorial\n1 acción\nPropuesta enviada\nQA Costa Sur · 27 dic 2026, 9:41"
+    },
+    "marcadores-norte": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nQA Costa Sur vs QA Costa Norte\nPartidos\nQA Costa Sur vs QA Costa Norte\nActualizar\nQC\nQC\nQA 383 Liga de ensayo · Jornada 1 de 1\nEsperando confirmación del rival\nQC\nQA Costa Sur\nLocal\n09:41\nHora de inicio\nQC\nQA Costa Norte\nVisitante\nDom, 27 dic 2026\nAmerica/Lima\n2 partidos independientes\n\nLe toca responder a QA Costa Norte\n\nHasta lun, 28 dic, 09:41. Si vence el plazo, revisará la organización. Aún no suma.\n\nExpediente\n1\nMarcadores\n2\nHorario\nResumen\nMarcadores cargados\n\nUn marcador cargado no es oficial hasta que el rival lo confirme o la organización lo apruebe.\n\nActualizar marcadores\nPartido 1\nQA Costa Sur\n2–1\n2\n–\n1\nQA Costa Norte\n\nCargado por QA Costa Sur · 27 dic, 09:41\n\nPartido 2\nQA Costa Sur\n1–1\n1\n–\n1\nQA Costa Norte\n\nCargado por QA Costa Sur · 27 dic, 09:41"
+    },
+    "resumen-rol": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nQA Costa Sur vs QA Costa Norte\nPartidos\nQA Costa Sur vs QA Costa Norte\nActualizar\nQC\nQC\nQA 383 Liga de ensayo · Jornada 1 de 1\nEsperando confirmación del rival\nQC\nQA Costa Sur\nLocal\n09:41\nHora de inicio\nQC\nQA Costa Norte\nVisitante\nDom, 27 dic 2026\nAmerica/Lima\n2 partidos independientes\n\nLe toca responder a QA Costa Norte\n\nHasta lun, 28 dic, 09:41. Si vence el plazo, revisará la organización. Aún no suma.\n\nExpediente\n1\nMarcadores\n2\nHorario\nResumen\nEstado del enfrentamiento\n\nRevisa los partidos programados y continúa en Carga y confirmación para cargar, proponer o confirmar el resultado oficial.\n\nVer marcadores cargados\nPARTIDO OFICIAL\tMARCADOR OFICIAL\n\nPartido 1\n\ndom, 27 dic, 09:41\n\n\t\n\n—\n\n\n\nPartido 2\n\ndom, 27 dic, 09:41\n\n\t\n\n—"
+    },
+    "resultado": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nQA Costa Sur vs QA Costa Norte\nPartidos\nQA Costa Sur vs QA Costa Norte\nActualizar\nQC\nQC\nQA 383 Liga de ensayo · Jornada 1 de 1\nResultado oficial aprobado\nQC\nQA Costa Sur\nLocal\nPartido 1\n2\n–\n1\nPartido 2\n1\n–\n1\nPartidos oficiales\nQC\nQA Costa Norte\nVisitante\nDom, 27 dic 2026 · 09:41\nAmerica/Lima\n2 partidos independientes\n\nResultado oficial · Ya cuenta para la clasificación.\n\nPara corregir un resultado aprobado, la organización debe anularlo y registrar uno nuevo.\n\nExpediente\n3\nMarcadores\nHorario\nResumen\nResultado oficial aprobado\n\nValidado (Propuesta 1 · ronda 1 · por acuerdo de los equipos). Ya cuenta en clasificación y estadísticas oficiales.\n\nAprobada\nPARTIDO OFICIAL\tORIGEN\tMARCADOR OFICIAL\n\nPartido 1\n\ndom, 27 dic, 09:41\n\n\t\n\nMarcador cargado a mano\n\n\t\nMarcador oficial 2 a 1\n2\n–\n1\n\n\nPartido 2\n\ndom, 27 dic, 09:41\n\n\t\n\nMarcador cargado a mano\n\n\t\nMarcador oficial 1 a 1\n1\n–\n1\n\nHorario protegido: no se admiten reprogramaciones tras la aprobación.\n\nAnular resultado\nResumen operativo\n\n0 marcadores cargados · 0 reprogramaciones · 3 eventos en historial\n\nVer marcadores cargados\nVer expediente"
+    },
+    "resultado-sur": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nPartidos\n\nEquipo\n\nMi equipo\nPlantilla\nInvitaciones del equipo\nJC\nJugador\nMi cuenta\nQA 383 Liga de ensayo\nCapitán\nBuscar o ir a…\n⌘K\nQA Costa Sur vs QA Costa Norte\nEnfrentamientos\nQA Costa Sur vs QA Costa Norte\nActualizar\nQC\nQC\nQA 383 Liga de ensayo · Jornada 1 de 1\nResultado oficial aprobado\nQC\nQA Costa Sur\nLocal\nPartido 1\n2\n–\n1\nPartido 2\n1\n–\n1\nPartidos oficiales\nQC\nQA Costa Norte\nVisitante\nFecha\nDom, 27 dic 2026 · 09:41\nZona horaria\nAmerica/Lima\nFormato\n2 partidos independientes\nResultado oficial · Ya cuenta para la clasificación.\nResumen\nCarga y confirmación\nReprogramación\n0\nResultado oficial aprobado\n\nValidado (Propuesta 1 · ronda 1 · por acuerdo de los equipos). Ya cuenta en clasificación y estadísticas oficiales.\n\nAprobada\nPARTIDO OFICIAL\tORIGEN\tMARCADOR OFICIAL\n\nPartido 1\n\ndom, 27 dic, 09:41\n\n\t\n\nMarcador cargado a mano\n\n\t\nMarcador oficial 2 a 1\n2\n–\n1\n\n\nPartido 2\n\ndom, 27 dic, 09:41\n\n\t\n\nMarcador cargado a mano\n\n\t\nMarcador oficial 1 a 1\n1\n–\n1\n\nHorario protegido: no se admiten reprogramaciones tras la aprobación.\n\nResumen operativo\n\n0 marcadores cargados · 0 reprogramaciones · 3 eventos en historial\n\nVer marcadores cargados"
+    },
+    "tabla-final": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nClasificación\nOficial\n2 equipos · 2 resultados\nVer enfrentamientos\nLíder\nQA Costa Sur\n4 pts\n\n3 puntos de ventaja sobre el segundo.\n\nTabla de posiciones\nÚltimos 5 · El más reciente a la derecha\nPOS.\tEQUIPO\tPJ\tG\t·E\t·P\tGF\t:GC\tDG\tFORMA\tPTS\t\nRESUMEN DE LA CLASIFICACIÓN\n\n1\t\nQC\nQA Costa Sur\n\t2\t1\t·1\t·0\t3\t:2\t+1\t\nÚltimos 5 partidos, el más reciente al final:\nG\nVictoria,\nE\nEmpate\n·\n·\n·\n\t4\t\n\n2\t\nQC\nQA Costa Norte\n\t2\t0\t·1\t·1\t2\t:3\t-1\t\nÚltimos 5 partidos, el más reciente al final:\nP\nDerrota,\nE\nEmpate\n·\n·\n·\n\t1\t\nCriterios de desempate\nActualizada 27 dic 2026, 9:42\nMejor ataque\n3 GF\nQA Costa Sur\n\n1,5/PJ\n\nMejor defensa\n2 GC\nQA Costa Sur\n\n1,0/PJ"
+    },
+    "portal-org": {
+      "excerpt": "1 competición\nQA 383 Liga de ensayo\nPublicada\nLiga\nSin fechas publicadas\nPartidos",
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    "portal-calendar": {
+      "excerpt": "Por jornadas\nAgenda\nEquipo\n\n1 partido · Lima\nHorarios en America/Lima\n\nEstado\nJornada 1\n\n1 partido\n\ndom, 27 dic, 09:41\n\nOficial\nQC\nQA Costa Sur\nQC\nQA Costa Norte\n2–1 · 1–1\nP1\n2\n1\nP2\n1\n1",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "portal-standings": {
+      "excerpt": "Líder\n4 pts\n\nQA Costa Sur · +3 al 2.º\n\nMejor ataque\n3\n\nQA Costa Sur · 1,5/PJ\n\nMejor defensa\n2\n\nQA Costa Sur · 1,0/PJ\n\nResultados computados\n2\n\n2 equipos\n\nClasificación oficial\n\nOficial\n\nMás estadísticas\nActualizada 27 dic 2026, 9:42 · America/Lima\nPOS.\tEQUIPO\tPJ\tDG\tPTS\n\n1\t\nQC\nQA Costa Sur\nÚltimos 5 partidos, el más reciente al final: Victoria, Empate\nG\nE\n\t2\t+1\t4\n2\t\nQC\nQA Costa Norte\nÚltimos 5 partidos, el más reciente al final: Derrota, Empate\nP\nE\n\t2\t-1\t1\nLíder actual\n\nForma: últimos 5 oficiales (más reciente a la derecha)\n\nDesempate: Puntos → DG → GF\n\nTabla oficial, calculada solo con resulta",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "portal-teams": {
+      "excerpt": "2 equipos\nQC\nQA Costa Norte\n2.º · Tabla general\n1 pts\n0G · 1E · 1P\nÚltimos 5 partidos, el más reciente al final: Derrota, Empate\nP\nE\nQC\nQA Costa Sur\n1.º · Tabla general\n4 pts\n1G · 1E · 0P\nÚltimos 5 partidos, el más reciente al final: Victoria, Empate\nG\nE",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "portal-sur": {
+      "excerpt": "Todos los equipos\nVer partidos\nQC\nQA Costa Sur\n1.º · Tabla general\n4 pts\n1G · 1E · 0P\nÚltimos 5 partidos, el más reciente al final: Victoria, Empate\nG\nE\nResultados oficiales\n\nÚltimo resultado oficial\n\nJornada 1\n\nQA Costa Sur\n2–1 · 1–1\n2–1\n1–1\nQA Costa Norte\ndom, 27 dic, 09:41 · America/Lima\nPlantilla\n\nLa plantilla aún no declaró cuentas de juego.",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "portal-pausa": {
+      "excerpt": "QC\nQC\nÚltimo resultado oficial\n\nJ1\n\nQA Costa Sur\nPosición 1 · Puntos 4\n#1\n4 pts\n2–1 · 1–1\nP1\n2\n1\nP2\n1\n1\nQA Costa Norte\nPosición 2 · Puntos 1\n#2\n1 pts\ndom, 27 dic, 09:41 · Lima\nTabla oficial\nVer calendario completo\nTabla oficial\nVer tabla completa\nPOS.\tEQUIPO\tPJ\tPTS\n1\nPartido destacado\n\t\nQA Costa Sur\n\t2\t4\n2\nPartido destacado\n\t\nQA Costa Norte\n\t2\t1\n\nPartido destacado\n\nLíderes individuales\nVer rankings\n\nLos líderes aparecen cuando se oficialicen estadísticas.",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "staff": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nSanciones\nReglamento\nJC\nJugador\nMi cuenta\nQA 383 Liga de ensayo\nStaff\nBuscar o ir a…\n⌘K\nSanciones\n\nConsulta las sanciones de cada equipo y sus jugadores.\n\nSancionar\nSin sanciones\n\nCuando sanciones a un equipo o a un jugador aparecerá aquí, con su motivo y quién la impuso."
+    },
+    "denegado": {
+      "text": "Saltar al contenido\nQ3\nOrganización\nQA 383 Costa Diciembre\n\nGeneral\n\nInicio\nJC\nJugador\nMi cuenta\nQA 383 Costa Diciembre\nMiembro\nBuscar o ir a…\n⌘K\nMiembros y roles\n\nQA 383 Costa Diciembre\n\nAcceso restringido\n\nNo tienes permiso para consultar los miembros de esta organización."
+    },
+    "plan-pausa": {
+      "text": "Saltar al contenido\nQ3\nOrganización\nQA 383 Costa Diciembre\n\nGeneral\n\nInicio\nActividad\nCompeticiones\nEquipos\n\nAdministración\n\nMiembros y roles\nPlan y uso\nAuditoría\nAjustes\nPC\nPruebas\nMi cuenta\nQA 383 Costa Diciembre\nOrganizador\nBuscar o ir a…\n⌘K\nPlan y uso\n\nQA 383 Costa Diciembre\n\nPlan actual\nGratis\nPlan por defecto\nComparar planes\nUso\nCompeticiones activas\n1 de 1\nx\nLímite alcanzado\nStaff\n1 de 2\nx\nQueda 1\nSincronizaciones EA\n0 de 60\nx\nQuedan 60\nLlegaste al límite de competiciones activas. Finaliza o archiva una para crear otra.\n\nEl cupo de EA se reinicia el 1 ene 2027 (UTC)\n\nVer planes\nPaís de facturación\nPerú\nIncluido en tu plan\nDisponibles en tu plan\n2 formatos de competición\nHasta 12 equipos por competición\n(Incluido)\nNotificaciones: web\n(Incluido)\nPortal público con marca Futrob\n(Incluido)\nEn planes superiores\nCambios de plan\n\nTodavía no hubo cambios de plan."
+    },
+    "plan-libre": {
+      "excerpt": "Plan y uso\n\nQA 383 Costa Diciembre\n\nPlan actual\nGratis\nPlan por defecto\nComparar planes\nUso\nCompeticiones activas\n0 de 1\nx\nQueda 1\nStaff\n1 de 2\nx\nQueda 1\nSincronizaciones EA\n0 de 60\nx\nQuedan 60\n\nEl cupo de EA se reinicia el 1 ene 2027 (UTC)\n\nVer planes\nPaís de facturación\nPerú\nIncluido en tu plan\nDisponibles en tu plan\n2 formatos de competición\nHasta 12 equipos por competición\n(Incluido)\nNotificaciones: web\n(Incluido)\nPortal público con marca Futrob\n(Incluido)\nEn planes superiores\nCambios de plan\n\nTodavía no hubo cambios de plan.",
+      "width": 1343,
+      "scrollWidth": 1343
+    },
+    "portal-final": {
+      "excerpt": "Podio oficial\nVer tabla completa\nPosición 1\nQC\nQA Costa Sur\n2 PJ\n1G · 1E · 0P\n4 pts\nPosición 2\n#2\nQC\nQA Costa Norte\n2 PJ\n0G · 1E · 1P\n1 pts\nQC\nQC\nÚltimo resultado oficial\n\nJ1\n\nQA Costa Sur\nPosición 1 · Puntos 4\n#1\n4 pts\n2–1 · 1–1\nP1\n2\n1\nP2\n1\n1\nQA Costa Norte\nPosición 2 · Puntos 1\n#2\n1 pts\ndom, 27 dic, 09:41 · Lima\nTabla oficial\nVer calendario completo\nLíderes individuales\nVer rankings\n\nLos líderes aparecen cuando se oficialicen estadísticas.",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "escudo": {
+      "text": "Saltar al contenido\nOrganización\nQA 383 Costa Diciembre\n\nGeneral\n\nInicio\nActividad\nCompeticiones\nEquipos\n\nAdministración\n\nMiembros y roles\nPlan y uso\nAuditoría\nAjustes\nPC\nPruebas\nMi cuenta\nQA 383 Costa Diciembre\nOrganizador\nBuscar o ir a…\n⌘K\nAjustes de la organización\nPublicado\nQA 383 Costa Diciembre\n\n/qa-383-costa-diciembre\n\nQuitar escudo\nAbrir portal\nIdentidad pública\nNombre de la organización\n\nEl nombre debe ser único.\n\nDirección pública\n/\n\nUsa minúsculas, números y guiones.\n\nZona horaria\n\nSolo se aplica a las competiciones nuevas.\n\nLima · UTC-5\nRevisar cambios\nAdministración\nMiembros y roles\nPlan y uso\nAuditoría"
+    },
+    "portal-actual": {
+      "excerpt": "1 competición\nQA 383 Liga de ensayo\nFinalizada\nLiga\nSin fechas publicadas\nPartidos",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "oculta": {
+      "text": "Saltar al contenido\nCompetición\nQA 383 Liga de ensayo\n\nCompetición\n\nResumen\nCalendario\nEnfrentamientos\nClasificación\nBracket\nRankings\nEstadísticas de equipos\nRendimiento de equipos\n\nAdministración\n\nEquipos\nDisputas\nActividad\nAuditoría\nSanciones\nReglamento\nPC\nPruebas\nMi cuenta\nQA 383 Liga de ensayo\nOrganizador\nBuscar o ir a…\n⌘K\nFinalizada\nQA 383 Liga de ensayo\n\nLiga · PlayStation · 2 equipos\n\nVer portal público\nMostrar en Explorar\n\nOculta de Explorar. Quien tenga el enlace puede seguir viéndola.\n\nGestionar\n2\nEquipos aprobados\n1/1\nOficializados\n0\nPróximos enfrentamientos\n0\nPor resolver\nCompetición finalizada · 1 de 1 enfrentamientos oficiales\n100%\nx\nÚltimos oficiales\nVer todos\nQC\nQA Costa Sur\nQC\nQA Costa Norte\nResultado oficial 2–1 · 1–1\n2\n–\n1\n1\n–\n1\nJornada 1 de 1 · 27 dic\nPendientes\nTodo al día\n\nNo hay inscripciones, resultados ni disputas esperando tu revisión.\n\nEquipos\nVer todos\nQC\nQA Costa Norte\n1 / 11\nAprobado\nQC\nQA Costa Sur\n1 / 11\nAprobado"
+    },
+    "directo": {
+      "excerpt": "Podio oficial\nVer tabla completa\nPosición 1\nQC\nQA Costa Sur\n2 PJ\n1G · 1E · 0P\n4 pts\nPosición 2\n#2\nQC\nQA Costa Norte\n2 PJ\n0G · 1E · 1P\n1 pts\nQC\nQC\nÚltimo resultado oficial\n\nJ1\n\nQA Costa Sur\nPosición 1 · Puntos 4\n#1\n4 pts\n2–1 · 1–1\nP1\n2\n1\nP2\n1\n1\nQA Costa Norte\nPosición 2 · Puntos 1\n#2\n1 pts\ndom, 27 dic, 09:41 · Lima\nTabla oficial\nVer calendario completo\nLíderes individuales\nVer rankings\n\nLos líderes aparecen cuando se oficialicen estadísticas.",
+      "width": 390,
+      "scrollWidth": 390
+    }
+  }
+}

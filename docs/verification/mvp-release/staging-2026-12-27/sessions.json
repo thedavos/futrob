@@ -1,5 +1,4 @@
 {
-  "date": "2026-12-27 14:26–14:31 UTC",
   "staging": true,
   "account": {
     "verified": true,
@@ -213,5 +212,41 @@
       "scrollWidth": 390,
       "viewport": 390
     }
-  ]
+  ],
+  "emailVerification": {
+    "source": "SELECT de solo lectura en staging para los dos alias de ensayo",
+    "accounts": [
+      {
+        "name": "Jugador Costa QA",
+        "path": "player",
+        "verified": true,
+        "profileVerified": true,
+        "readOnly": "on"
+      },
+      {
+        "name": "Pruebas Costa QA",
+        "path": "organization",
+        "verified": true,
+        "profileVerified": true,
+        "readOnly": "on"
+      }
+    ],
+    "readback": "Después del reenvío al jugador y la confirmación del titular. Los avisos de correo pendiente de la primera sesión son anteriores."
+  },
+  "passwordRecovery": {
+    "requests": [
+      {
+        "account": "Pruebas Costa QA",
+        "status": 200
+      },
+      {
+        "account": "Jugador Costa QA",
+        "status": 200
+      }
+    ],
+    "response": "Revisa tu correo",
+    "personalAccountRequested": false,
+    "readback": "El titular gestionó los enlaces. Reingreso de los dos alias y lectura de sesión verificada. Cierre con get-session HTTP 200 null."
+  },
+  "initialSessionWindow": "2026-12-27 14:26–14:31 UTC"
 }
