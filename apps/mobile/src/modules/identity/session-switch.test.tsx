@@ -122,11 +122,15 @@ function installAccountsApi({ ana, beto }: ReturnType<typeof accounts>) {
   return { ...api, signOuts };
 }
 
-async function signIn(user: ReturnType<typeof userEvent.setup>, account: Account) {
+async function signIn(
+  user: ReturnType<typeof userEvent.setup>,
+  account: Account,
+  password = "contraseña-segura-2026",
+) {
   await user.click(await screen.findByPlaceholderText("ejemplo@correo.com"));
   await user.paste(account.user.email);
   await user.click(screen.getByPlaceholderText("Ingresa tu contraseña"));
-  await user.paste("contraseña-segura-2026");
+  await user.paste(password);
   await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 }
 
@@ -170,6 +174,17 @@ afterEach(async () => {
   cleanupApp();
   await clearSession();
   vi.unstubAllGlobals();
+});
+
+it("signs in with a password that the sign-up policy would reject", async () => {
+  const { ana, beto } = accounts();
+  installAccountsApi({ ana, beto });
+  const user = userEvent.setup();
+  renderSignedInApp();
+
+  await signIn(user, ana, "sinnumeros");
+
+  expect(await screen.findByText("2 invitaciones por responder")).toBeInTheDocument();
 });
 
 describe("switching accounts on one device", () => {

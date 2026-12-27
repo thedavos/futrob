@@ -5,7 +5,7 @@ import { Button, Input, Logo, Screen, Text } from "@/ui";
 import { theme } from "@/theme/theme";
 import { signInEmail, AuthError, AUTH_ERROR_GENERIC } from "@/modules/identity/auth-api";
 import { saveSession } from "@/modules/identity/session-store";
-import { validateEmail, validatePassword } from "@/modules/identity/auth-validation";
+import { validateEmail, validateRequired } from "@/modules/identity/auth-validation";
 import { localizeAuthMessage, useMobileCopy } from "@/modules/identity/mobile-copy";
 
 interface FieldErrors {
@@ -25,7 +25,8 @@ export default function LoginScreen() {
   async function handleLogin() {
     const errors: FieldErrors = {
       email: localizeAuthMessage(validateEmail(email.trim()), language),
-      password: localizeAuthMessage(validatePassword(password), language),
+      // The policy applies when a password is chosen; the server decides whether this one is right.
+      password: localizeAuthMessage(validateRequired(password), language),
     };
     setFieldErrors(errors);
     if (errors.email || errors.password) {
