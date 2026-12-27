@@ -43,4 +43,39 @@ check "binding rejects HTTP 401" "fail" "$(binding)"
 respond 200 "null"
 check "binding accepts anonymous 200 null" "pass" "$(binding)"
 
+# A live launch PID alone cannot vouch for listeners from a different stack.
+ownership() (
+  local mode="$1"
+  PID_FILE="$test_dir/pid"
+  PGID_FILE="$test_dir/pgid"
+  RUN_ID_FILE="$test_dir/run-id"
+  echo "$$" > "$PID_FILE"
+  echo "123" > "$PGID_FILE"
+  port_pids() {
+    if [[ "$1" == "$AUTH_PORT" ]]; then
+      case "$mode" in
+        missing) return ;;
+        mixed) printf '11\n12\n'; return ;;
+      esac
+    fi
+    echo 11
+  }
+  process_group() {
+    if [[ "$1" == 12 || ( "$mode" == stale && "$1" == "$$" ) ]]; then
+      echo 456
+    else
+      echo 123
+    fi
+  }
+  require_env_files() { return 0; }
+  doctor_probes() { return 0; }
+  if cmd_doctor >/dev/null 2>&1; then echo pass; else echo fail; fi
+)
+test_dir="$(mktemp -d)" || exit 1
+trap 'rm -rf "$test_dir"' EXIT
+check "doctor accepts owned listeners" "pass" "$(ownership owned)"
+check "doctor rejects a stale launch group" "fail" "$(ownership stale)"
+check "doctor rejects missing listener" "fail" "$(ownership missing)"
+check "doctor rejects even one foreign listener" "fail" "$(ownership mixed)"
+
 exit "$((failures > 0))"

@@ -30,7 +30,7 @@ Preconditions:
 - Run doctor and require all three services plus `db: ok`. Use a database owned by this run. Never migrate, seed, or reset the configured shared database.
 - Use the demo seed for accounts, rosters, rules, fixtures, and persisted EA observations. Its generated data is setup, not evidence of actions performed in this verification.
 - Doctor fails unless web `GET /api/auth/get-session` answers 200. Prove login through web, not only `:8788` health.
-- The retained FEED-01 driver requires the isolated database `127.0.0.1:55432/futrob_feed01` and an owned API at localhost:8787 using that same database. It rejects other database targets. Use a fresh seed for its mutating modes.
+- The retained FEED-01 driver requires the isolated database `127.0.0.1:55432/futrob_feed01` and an owned API at localhost:8787 using that same database. It reads `apps/api/.env` directly, ignores exported overrides and rejects other database targets. Check that the running API uses that same isolated target before invoking it. Use a fresh seed for its mutating modes.
 
 Run the existing CLI golden path and keep its command, output, and exit code. Read the resulting competition back with `comp-show`. CLI supports `comp-publish`, `comp-apply`, `entry-approve`, and `entry-reject`. It has no activity, selection, reschedule, or roster-invitation commands.
 
@@ -68,8 +68,8 @@ Modes are `inspect`, `selections`, `invitations`, `reschedules`, `expiry`, `regi
 
 ## Gotchas
 
-- A token-only invitation has no activity audience in this delivery. Directed invitation lookup uses a game identifier, not an email or actor ID. Token invitations and email remain MAIL-01 work.
-- Mobile reads remain MOB-06. Responsive web screenshots do not prove native clients.
+- A token-only invitation has no activity audience in this delivery. Directed invitation lookup uses a game identifier, not an email or actor ID. Check email separately from activity. A visible event does not prove delivery.
+- Native player and organization feeds have separate routes in `apps/mobile/app/player/activity.tsx` and `apps/mobile/app/orgs/[orgId]/activity.tsx`. Responsive web screenshots do not prove native clients.
 - **Todas** is the default. **Pendientes** sends `status=open` and `requiresAction=true` on every cursor. **Partidos** and **Invitaciones** filter loaded pages locally. Check a first page without a match, load more, then verify the exhausted empty state resets to **Todas**. Verify the filter survives reload and browser Back.
 - Check keyboard selection and focus after reset, local time groups, ES/EN at 360/390 px and desktop, 44 px targets, loading, retry on the failed cursor, and hidden previous rows on 401/403. An approved registration opens the personal matches list. A rejected registration opens the readable competition detail.
 - The account defaults to the navigation sidebar. An absent Pending section can mean its layout has not been selected.

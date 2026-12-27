@@ -66,6 +66,32 @@ lock_owned() {
   kill -0 "${pid}" 2>/dev/null
 }
 
+process_group() {
+  ps -o pgid= -p "$1" 2>/dev/null | tr -d ' ' || true
+}
+
+check_launch_listeners() {
+  local pid="$1" pgid port listeners listener
+  pgid="$(cat "${PGID_FILE}" 2>/dev/null || true)"
+  if [[ -z "$pgid" || "$(process_group "$pid")" != "$pgid" ]]; then
+    echo "doctor: launch pid ${pid} no longer owns the recorded process group" >&2
+    return 1
+  fi
+  for port in "${WEB_PORT}" "${API_PORT}" "${AUTH_PORT}"; do
+    listeners="$(port_pids "$port")"
+    if [[ -z "$listeners" ]]; then
+      echo "doctor: no listener found on port ${port} (check lsof)" >&2
+      return 1
+    fi
+    for listener in $listeners; do
+      if [[ "$(process_group "$listener")" != "$pgid" ]]; then
+        echo "doctor: port ${port} has a foreign listener (pid ${listener})" >&2
+        return 1
+      fi
+    done
+  done
+}
+
 # Cloud / mixed PATH often puts Node 22 ahead of nvm 24. engines.node is >=24.
 prefer_node24() {
   local major nvm_bin
@@ -139,7 +165,7 @@ cmd_launch() {
   echo "${pid}" >"${PID_FILE}"
   sleep 0.4
   local pgid
-  pgid="$(ps -o pgid= -p "${pid}" 2>/dev/null | tr -d ' ' || true)"
+  pgid="$(process_group "$pid")"
   if [[ -z "${pgid}" ]]; then
     pgid="${pid}"
   fi
@@ -155,7 +181,7 @@ cmd_launch() {
       rm -f "${PID_FILE}" "${PGID_FILE}" "${LOCK_FILE}"
       exit 1
     fi
-    if doctor_probes; then
+    if doctor_probes && check_launch_listeners "$pid"; then
       echo "launch: ready (web :${WEB_PORT}, api :${API_PORT}, auth :${AUTH_PORT})"
       echo "launch: evidence ${EVIDENCE_ROOT}/${run_id}"
       echo "launch: log ${LOG_FILE}"
@@ -206,6 +232,7 @@ cmd_doctor() {
     local pid
     pid="$(cat "${PID_FILE}")"
     if kill -0 "${pid}" 2>/dev/null; then
+      check_launch_listeners "$pid" || return 1
       echo "doctor: owned launch pid ${pid} (run $(cat "${RUN_ID_FILE}" 2>/dev/null || echo unknown))"
     else
       echo "doctor: lock pid ${pid} is not running" >&2
@@ -246,7 +273,7 @@ cmd_doctor() {
     echo "doctor: warning: web cannot reach apps/auth (expected 200 from get-session). Check FUTROB_AUTH_BASE_URL and AUTH_PROXY_SECRET in apps/web/.dev.vars; health on :8788 is not enough." >&2
   fi
 
-  if doctor_probes; then
+  if [[ "$ok" == 0 ]] && doctor_probes; then
     echo "doctor: ready"
   else
     echo "doctor: not ready" >&2
@@ -289,7 +316,7 @@ cmd_cleanup() {
     local listener
     for listener in ${leftover}; do
       local listener_pgid
-      listener_pgid="$(ps -o pgid= -p "${listener}" 2>/dev/null | tr -d ' ' || true)"
+      listener_pgid="$(process_group "$listener")"
       if [[ "${listener_pgid}" == "${pgid}" ]]; then
         kill "${listener}" 2>/dev/null || true
       fi

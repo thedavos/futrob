@@ -45,6 +45,6 @@ Preconditions:
 - This catalog is authenticated. It is not the public portal. The only signed-out read is the landing list of open, listed competitions.
 - Unknown or draft ids must be opened as `/player/competitions/<id>`. A bare `/competitions/<id>` is a different generic `Not Found`, not `Competición no disponible`.
 - `draft` and `archived` never appear, even with a guessed id.
-- `Gestionar` appears only for organizer/staff of the owning organization. `Tu equipo participa` is presentational; the manage route still authorizes.
+- Cards show `Gestionar` for organizers and staff of the owning organization. Detail checks `competitions.update`. `Tu equipo participa` is presentational; the manage route still authorizes.
 - Share confirmation is the toast `Enlace copiado` in region `Notificaciones` (the app-wide `Toast` viewport, `aria-live=polite`), from the card and from each detail copy action. At phone width, check that the toast leaves the bottom action bar clear. Resize to desktop and check that it moves to the bottom right without keeping the hidden bar’s space. Only the activated button changes to a check. Failed writes on detail show an inline error.
-- Self-registration is out of this seed. A competition in `registration` can show an apply form on detail for a visitor; a scoped manager sees `Gestionar` in place of that form. Do not treat a published detail with `Gestionar` as proof of apply.
+- A competition in `registration` can show an apply form on detail for a visitor; a scoped manager sees `Gestionar` in place of that form. Do not treat a published detail with `Gestionar` as proof of apply.

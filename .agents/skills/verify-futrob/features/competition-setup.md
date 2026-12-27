@@ -15,7 +15,7 @@ An organizer creates an organization, a competition draft, and continues in setu
 
 ## How to get to it (user POV)
 
-- Onboarding path `Organizar` (intention → organization → optional game-account → review) finishes on `/orgs/$orgId` (org home) **without** creating a competition draft. Setup still starts from `/orgs/new` or from that org home / competitions index.
+- Onboarding path `Organizar torneos` (intention → organization → optional game-account → review) finishes on `/orgs/$orgId` (org home) **without** creating a competition draft. Setup still starts from `/orgs/new` or from that org home / competitions index.
 - After a completed onboarding, `/orgs/new` → `Crear organización` → `/orgs/$orgId/competitions`. Empty index CTA is `Nueva competición`. Org home `/orgs/$orgId` uses `Crear competición`.
 - Open an existing draft's setup URL with `?step=information` (or format/rules/participants/review).
 - From a terminal, after `npm run dev`: `npm run cli -- e2e-golden-path --actor <actorId>`.
@@ -34,6 +34,7 @@ Preconditions:
 - **Competition index (UI).** Choose `Competiciones` in the organization sidebar. With active, draft and finished competitions, search for a name in the collapsed history and check that the match appears. Try a missing name and choose `Limpiar filtros`. Expand the history, open a draft through its actions menu and go back. Check that the history stays open. Change `Ordenar competiciones` and `Estado`, open a competition and go back to verify the selection. Check the compact rows and mobile actions menu at a narrow width.
 - **Create draft (UI).** From the competitions index empty state, choose `Nueva competición`, or open `/orgs/<organizationId>/competitions/new` with the address-bar id. Heading `Crear competición`. Fill `Nombre de la competición`, choose a platform, `Región deportiva` and `Formato inicial`. Open `Comparar formatos` and select a different diagram. Check that the field and `Vista previa` update together. Change the cover, expand `Fechas`, set dates and choose `Crear borrador`. The URL becomes `/orgs/<organizationId>/competitions/<competitionId>/setup`.
 - **Setup.** The setup view is reachable. The header title is `Configurar competición` with a `Borrador` badge (not `Configurar <name>`). Stepper label `Información`, body heading `Información general`, and field `Nombre de la competición` are visible (default when `?step=` is absent). The action bar has `Guardar borrador` and `Continuar`. Do not claim publish, fixture, or Match Center unless you actually drive those controls in the UI.
+- **Result source.** On a disposable draft in `Información`, switch `Fuente de resultados` from `Automático (EA Clubs)` to `Manual`. Enable `Registrar estadísticas básicas por jugador`, save and reload. Check both selections and the absence of `Asociación con EA` under `Participantes`. Restore automatic results, save and reload. The checkbox disappears. For scoring use [Match Center](./results-match-center.md).
 - **Compact navigation.** In `Configuración de competición`, use the five buttons by accessible name (for example `Formato · Paso 2 de 5`). In `Formato`, choose `Eliminatoria` and set 8 expected teams and 2 matches per encounter. Check 3 rounds, 7 encounters and 14 matches. With 16 teams expect 30 matches. Jump to `Reglas`, open `Reprogramación`, then return to `Formato` and check the estimate is retained. The team estimate and legs are local to the editor. Reopening the URL resets them. On a phone check all actions fit and the active step stays labeled.
 - **Pending changes.** Edit the name and navigate directly to participants or review. Opening registration and publishing stay disabled until saving. Review shows the saved name. Choose `Guardar borrador` and check the updated summary after reload. The mobile save icon has the same accessible name.
 - **Review.** Open `?step=review`. Heading `Resumen de configuración`. Left-column summary blocks `Información general`, `Formato`, `Reglas`, and `Participantes` each have `Editar` (`aria-label` `Editar {title}`). `Participantes` sits below the fold when the window is short — scroll the left column; a screenshot that stops at `Reglas` is incomplete. Right-column `Vista previa` and `Lista para publicar` have no `Editar`. The action bar has `Guardar borrador`, no `Continuar`, plus `Abrir inscripciones` or `Cerrar inscripciones`, and `Publicar competición`. Do not expect vueltas, equipos previstos, a reglamento, team shields, or invitation counts.
@@ -48,6 +49,14 @@ Preconditions:
 
   Exit code 0. Stdout contains `Golden path OK` and JSON with `organizationId`, `competitionId`, `fixturePlanId`, `encounterCount`. Save stdout to evidence. This proves the API chain, not the web wizard.
 - **Proof.** UI: screenshot + ARIA of the new org home and of setup `Información`. CLI: command transcript with exit 0. Record both entry points if both were used; if only CLI ran, say the UI entry is unverified.
+
+### Competition rules
+
+Use an authorized demo account and the competition sidebar. Compare the format, team range and roster limit to the draft. Confirm the common panel shows the standings order, away goals and result confirmation. On mobile it follows the stage rules.
+
+- With one stage, check the rules directly and verify that there are no stage tabs or comparison action.
+- With two stages, select the second tab, open **Comparar etapas**, toggle **Solo diferencias**, expand **Reglas de Futrob** and use **Volver a etapas**. The second tab stays selected. For identical rules the filter shows an explanation and can be cleared. When one stage disables rescheduling, its inactive values show a dash.
+- On an editable draft, **Editar reglas** opens the same competition at `setup?step=rules`. Leave without saving. Check **Solo lectura** for a locked competition or a reader without update access. A refused read must reveal no rule values or edit action.
 
 ## Gotchas
 
@@ -67,11 +76,3 @@ Preconditions:
 - `Guardar borrador` sits on the setup action bar with `Continuar` (steps 1–4) or with registration/publish (review). It is not a substitute for `Crear borrador` or `Publicar competición`.
 - A mistyped organization id on `/orgs/<id>/competitions/new` yields `scope-not-found` and the same forbidden copy as a real permission miss. Always paste the id from the address bar after `Crear organización`.
 - Never treat the CLI twin as a substitute for the UI entry points listed above.
-
-## Competition rules
-
-Use an authorized demo account and the competition sidebar. Compare the format, team range and roster limit to the draft. Confirm the common panel shows the standings order, away goals and result confirmation. On mobile it follows the stage rules.
-
-- With one stage, check the rules directly and verify that there are no stage tabs or comparison action.
-- With two stages, select the second tab, open **Comparar etapas**, toggle **Solo diferencias**, expand **Reglas de Futrob** and use **Volver a etapas**. The second tab stays selected. For identical rules the filter shows an explanation and can be cleared. When one stage disables rescheduling, its inactive values show a dash.
-- On an editable draft, **Editar reglas** opens the same competition at `setup?step=rules`. Leave without saving. Check **Solo lectura** for a locked competition or a reader without update access. A refused read must reveal no rule values or edit action.

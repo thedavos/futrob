@@ -17,7 +17,7 @@ The public landing at `/` tells a visitor that Futrob operates EA SPORTS FC Club
 - `landing-faq` jumps to `#preguntas` and expands each of the five questions.
 - `landing-mechanism` jumps to `#mecanismo` and shows the EA → selection → approval → publication steps.
 - `landing-club-search` searches an EA club signed out in `#demo` (`Busca tu club o tu competición`) with `Buscar` set to `Clubes`; every club found is a row link `Crear cuenta con <club>` (signup, then the player onboarding review with that club).
-- `landing-open-competitions` searches competitions with open registration in `#demo` with `Buscar` set to `Competiciones`, signed out, from `/api/v1/public/competitions/explore` (optional `q` and `platform`). `Unirme` opens `/signup?redirectTo=%2Fonboarding%2Freview%3Fcompetition%3D…`. Below the results in both kinds, `¿Organizas un torneo?` with the link `Crea tu competición` opens `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer`; after signup, onboarding opens on the organization step, skipping `¿Cómo vas a usar Futrob?`.
+- `landing-open-competitions` searches competitions with open registration in `#demo` with `Buscar` set to `Competiciones`, signed out, from `/api/v1/public/competitions/explore` (optional `q` and `platform`). `Unirme` opens `/signup?redirectTo=%2Fonboarding%2Freview%3Fcompetition%3D…`. Below the results in both kinds, `¿Organizas un torneo?` with the link `Crea tu competición` opens `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer`; after signup, onboarding opens on the organization step, skipping `¿Cómo quieres empezar?`.
 - `landing-legal` opens Terms, Privacy, and Refunds from the footer without a session; the footer also shows the `Producto` nav and the EA non-affiliation notice.
 
 ## How to get to it (user POV)
@@ -43,7 +43,7 @@ Preconditions:
 - Evidence directory is `$(helpers/verify-futrob evidence-dir)/landing`.
 
 - **Load landing.** Open `/`. Look for the `Futrob` link, `Para EA SPORTS FC`, the heading `Organiza tu liga de Clubs.`, and the list `Condiciones para empezar` with `Primera competición gratis` and `Sin tarjeta`. Check the five formats below the final score. At 360 px the page must fit without horizontal scroll.
-- **Header signup.** Choose `Crear competición` in the nav `Acceso`. The URL becomes `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer`. A heading `Crea tu cuenta` is visible. After signing up a disposable actor, onboarding opens `Crea tu organización` without asking `¿Cómo vas a usar Futrob?`.
+- **Header signup.** Choose `Crear competición` in the nav `Acceso`. The URL becomes `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer`. A heading `Crea tu cuenta` is visible. After signing up a disposable actor, onboarding opens `Dale nombre a tu organización` without asking `¿Cómo quieres empezar?`.
 - **Return home.** Auth pages have no `Futrob` link (logo is an image). Use the browser back control or open `/` in the address bar. The URL is `/` again.
 - **Hero signup.** Choose the hero button `Crear competición`. The URL becomes `/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer` again. Return home the same way (back or `/`).
 - **Hero portal.** Choose the link containing `Ver portal` and the final score. The URL hash is `#portal`. Check `Una página para toda tu afición`, switch to `Tabla de liga`, check Real Cuervos leads on 12 points and return to `Cuadro de copa`.
@@ -72,7 +72,7 @@ Preconditions:
 - The hero title and score enter once. Wait for the bracket animation in `#portal` to finish before capturing it. Its club buttons are a single tab stop. They show tooltips and do not navigate.
 - FAQ questions live in `<details>` with a heading in the summary, not `role=button`. Open `¿Futrob es un producto de EA?` by expanding that details row.
 - Landing is public. A leftover session must not reveal org admin chrome on `/`.
-- Client navigation from a landing CTA can update the URL to `/signup` before the signup accessibility tree paints. If the snapshot still shows the hero, navigate to `/signup` once more and wait for heading `Crea tu cuenta`.
+- Client navigation from a landing CTA can update the URL to `/signup` before the signup accessibility tree paints. Wait for `Crea tu cuenta` and check the full `redirectTo`. Opening bare `/signup` loses the selected destination.
 - Browser screenshots may land in a temp path. Copy them into `evidence/<run-id>/landing/` before cleanup.
 - The landing loader reads `/public/plans` from the product API; without it, `#precios` shows the plans-unavailable alert and the rest of the page still renders.
 - The club search calls EA through the public BFF route and the API. A search failure is not a landing-identity failure unless the hero/CTAs are missing. Club and competition result rows are **links** named `Crear cuenta con <club>` / `Unirme a <competition>`; the organizer `Crea tu competición` is a link too.

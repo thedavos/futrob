@@ -13,7 +13,9 @@ Spanish (`es`) is the default product locale. Use the Spanish accessible names i
 
 ## Launch
 
-From the repo root. Env files must already exist (they are gitignored): `apps/web/.dev.vars`, `apps/api/.env`, and `apps/auth/.env` (auth's `DATABASE_URL` and secrets), see the `.env.example` files. `INTERNAL_JOB_SECRET` must match web ↔ API, `AUTH_PROXY_SECRET` must match web ↔ auth, and `BETTER_AUTH_SECRET` lives only in `apps/auth/.env`. In web, `FUTROB_API_BASE_URL` must be `http://localhost:8787/v1` and `FUTROB_AUTH_BASE_URL` must be `http://localhost:8788`.
+From the repo root with Node 24, `lsof`, and dependencies installed (`./node_modules/.bin/vp install`).
+
+Env files must already exist (they are gitignored): `apps/web/.dev.vars`, `apps/api/.env`, and `apps/auth/.env` (auth's `DATABASE_URL` and secrets), see the `.env.example` files. `INTERNAL_JOB_SECRET` must match web ↔ API for jobs. For user traffic align `BFF_SERVICE_SECRET` (falls back to `INTERNAL_JOB_SECRET`). Align `AUTH_INTERNAL_SECRET` between API and auth for account deletion and session revocation. `AUTH_PROXY_SECRET` must match web ↔ auth, and `BETTER_AUTH_SECRET` lives only in `apps/auth/.env`. In web, `FUTROB_API_BASE_URL` must be `http://localhost:8787/v1` and `FUTROB_AUTH_BASE_URL` must be `http://localhost:8788`.
 
 ```bash
 .agents/skills/verify-futrob/helpers/verify-futrob launch
@@ -32,9 +34,11 @@ Web reaches auth (Node, `tsx watch`) over HTTP at `FUTROB_AUTH_BASE_URL`. If `no
 
 The helper writes a lock under `.agents/skills/verify-futrob/.run/` (pid, pgid, log). Teardown is `cleanup`, never `pkill` by process name.
 
-**Do not launch** if `:3000`, `:8787`, or `:8788` is already listening. Those ports are shared with a normal `npm run dev`. Double-driving a shared instance corrupts the user's session and shares one Postgres. If doctor says the ports belong to a foreign process, stop and tell the operator.
+**Do not launch** if `:3000`, `:8787`, or `:8788` is already listening. Those ports are shared with a normal `npm run dev`. Double-driving a shared instance corrupts the user's session and shares one Postgres. If doctor identifies a foreign process, stop and tell the operator unless they explicitly requested the attach mode below.
 
 Optional attach (read-only doctor + drive, no launch/cleanup of the stack) only when the operator explicitly said to reuse their already-running `npm run dev` **and** `doctor` exits 0. Still do not start a second stack.
+
+Before launch, verify the effective `DATABASE_URL` for both API and auth without printing credentials. Point both at the same isolated worktree database. Never migrate, seed or mutate a shared database. For local accounts and fixtures see [the demo seed](../../../apps/api/scripts/seed-demo/README.md).
 
 Without `DATABASE_URL`, `apps/api` uses in-memory stores and **wipes orgs on every API hot-reload**. Prefer a migrated Postgres `DATABASE_URL` for any mutating org/competition proof. Sign-in itself needs it: auth and actors live in that Postgres (ADR-0021), so apply `npm run migrate -w @futrob/api` first.
 
@@ -46,7 +50,7 @@ Run first whenever anything looks off, before the first drive, after any failed 
 .agents/skills/verify-futrob/helpers/verify-futrob doctor
 ```
 
-Exit 0 only when: the four probes above succeed, and either (a) the lock file's pid/pgid still owns the listeners, or (b) attach mode is in effect and the operator owned the stack. Doctor also prints `GET /v1/meta/health` `db` (`ok` or `skipped`) and warns when skipped: sign-in and mutating org proofs need migrated Postgres. A 503 `auth.misconfigured` on the web get-session probe means `FUTROB_AUTH_BASE_URL` or `AUTH_PROXY_SECRET` is missing in `apps/web/.dev.vars`; a 502 `auth.unavailable` means web cannot reach `:8788`. A 200 login with a later unauthenticated BFF usually means `BETTER_AUTH_URL` / cookie origin mismatch in `apps/auth/.env` — doctor does not catch that; the auth feature map does.
+With a launch lock, doctor requires the launch PID and all three listeners to belong to the recorded process group, plus the four probes. Without a lock, doctor can report healthy foreign listeners. It cannot establish who owns them or authorize reuse. Only attach with the explicit permission described above. Doctor also prints `GET /v1/meta/health` `db` (`ok` or `skipped`) and warns when skipped: sign-in and mutating org proofs need migrated Postgres. A 503 `auth.misconfigured` on the web get-session probe means `FUTROB_AUTH_BASE_URL` or `AUTH_PROXY_SECRET` is missing in `apps/web/.dev.vars`; a 502 `auth.unavailable` means web cannot reach `:8788`. A 200 login with a later unauthenticated BFF usually means `BETTER_AUTH_URL` / cookie origin mismatch in `apps/auth/.env` — doctor does not catch that; the auth feature map does.
 
 ## Drive
 
@@ -62,18 +66,18 @@ Use the session browser (navigate, snapshot, click, fill, screenshot). Stable ha
 | Landing login | button `Iniciar sesión` (header `Acceso` only — the final CTA no longer has login) |
 | Landing signup | button `Crear competición` in the header `Acceso`, the hero and the final CTA. `Crear cuenta con <club>` in `#demo` opens signup with the selected club |
 | Landing pricing | header `Precios` jumps to `/#precios`; final-CTA `Ver precios` and footer `Precios` → `/pricing` |
-| Hero primary CTA | `Crear competición` → `/signup` |
+| Hero primary CTA | `Crear competición` → `/signup` with `redirectTo=/onboarding/organization?intent=organizer` |
 | Hero secondary CTA | button `Buscar mi club` → `#demo`. The final score link with `Ver portal` opens `#portal` |
 | Landing nav landmark | `Acceso` |
 | Login heading | `Inicia sesión` |
 | Login email | textbox `Correo electrónico` (placeholder `ejemplo@correo.com`) |
-| Login password | textbox `Contraseña` (placeholder `Ingresa tu contraseña`) |
+| Login password | label `Contraseña` (placeholder `Ingresa tu contraseña`) |
 | Login submit | button `Iniciar sesión` |
 | Signup heading | `Crea tu cuenta` |
 | Signup name | textbox `Nombre completo` (placeholder `Ingresa tu nombre completo`) |
 | Signup email | textbox `Correo electrónico` (placeholder `ejemplo@correo.com`) |
-| Signup password | textbox `Contraseña` (placeholder `Crea una contraseña`; hint requires letters and numbers) |
-| Signup confirm password | textbox `Repetir contraseña` (placeholder `Repite tu contraseña`) |
+| Signup password | label `Contraseña` (placeholder `Crea una contraseña`; hint requires letters and numbers) |
+| Signup confirm password | label `Repetir contraseña` (placeholder `Repite tu contraseña`) |
 | Signup submit | button `Crear cuenta` |
 | Onboarding intention | heading `¿Cómo quieres empezar?` |
 | Player path | button `Empezar como jugador` |
@@ -86,19 +90,19 @@ Use the session browser (navigate, snapshot, click, fill, screenshot). Stable ha
 | Open matches | sidebar or personal Home link `Mis partidos`. Direct URL is `/player/matches`; default `view=all` may be omitted from the query |
 | Match view radios | `Todos`, `Liga`, `Playoff`, `Amistosos` (hidden until matches can load) |
 | Open match row | link `Ver {home} {homeGoals} – {awayGoals} {away}` — not the unused string `Ver partido` |
-| Landing final CTA | below-fold heading `Tu competición, oficial.`; `Crear competición` → `/signup` and `Ver precios` → `/pricing` |
+| Landing final CTA | below-fold heading `Tu competición, oficial.`; `Crear competición` keeps the same organizer redirect and `Ver precios` → `/pricing` |
 | Open statistics | sidebar link `Mis estadísticas`, then `Rango de fechas` and `Ver estos partidos` |
 | Org name | textbox `Nombre de la organización` |
 | Create org | button `Crear organización` |
 | New competition (empty index) | button `Nueva competición` on `/orgs/$orgId/competitions` when the list is empty |
 | New competition (org home) | button `Crear competición` on `/orgs/$orgId` |
 | Competition name | textbox `Nombre de la competición` |
-| Create competition | form submit `Crear competición` (not the empty-index CTA) |
+| Create competition | form submit `Crear borrador` on the `Crear competición` page |
 | Setup header | `Configurar competición` (not `Configurar <name>`) |
 | Setup save | button `Guardar borrador` (with `Continuar` on steps 1–4; with registration/publish on review) |
 | Review edit | `Editar {title}` on `Información general`, `Formato`, `Reglas`, `Participantes` only — not on `Vista previa` / `Lista para publicar` |
 
-Do not drive by coordinates or tab order. After each mutation, snapshot the resulting URL and a visible heading — not only the click.
+Do not drive by coordinates or tab order. Wait for destination content as well as the URL. A route can change while the previous screen is still visible. After each mutation capture the resulting heading and sanitized URL, then read back the change.
 
 ### CLI (product API)
 
@@ -166,15 +170,9 @@ All invocations are from the repo root. The script is executable.
 | `helpers/verify-futrob cleanup` | Tear down what launch started; keep evidence |
 | `bash helpers/verify-futrob.test.sh` | Offline regression checks for the helper probes (no stack needed) |
 
-## Out of scope until the map grows
+## Coverage limits
 
-These are real product destinations. Do not claim them verified through a different path:
-
-- Native iOS/Android (`AC-MOB-*` — Expo web is not that proof)
-- Superuser / provider-health admin
-- Player club / invitations (`/player/game-accounts`, invitation accept routes).
-- Organizer and invitation onboarding (do not claim them via the player path)
-- Official competition reads (standings, rules), org Equipos / Miembros y roles, Encounter reschedule, public invitation link `/entry-invitations/link/$code`. See `features/README.md`.
+See [the map and its unmapped paths](./features/README.md#not-mapped-yet-do-not-fake-drive). Use the specific recipes for admin access and provider health, game accounts, invitations, organization teams, member grants and competition rules. A responsive web drive cannot prove a native iOS or Android flow.
 
 ## Maintenance
 

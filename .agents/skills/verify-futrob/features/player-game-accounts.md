@@ -31,13 +31,7 @@ Use disposable accounts with completed onboarding. For writes use a worktree dat
 - Open `Añadir club` and dismiss with Escape. Choose `Editar identificador`, save a new value, reload and check the identifier and selected club. Restore the original identifier.
 - At narrow widths, check that the refresh and club buttons retain their accessible names and there is no horizontal overflow.
 
-## Gotchas
-
-- Club search requires EA or a fixture at the EA boundary. Report which was used.
-- Scope links to the main content to avoid matching the sidebar. The inbox link only proves navigation, not an invitation response.
-- Changing the active club leaves all club associations intact.
-
-## Player profile
+### Player profile
 
 Feature id `player-profile`. Use a disposable account and restore its original name.
 
@@ -58,7 +52,7 @@ Feature id `player-profile`. Use a disposable account and restore its original n
    and reopen the overlay. Cover pending, failed save and retry states in the account
    stories and tests. Never record credentials or session data.
 
-## Top bar
+### Top bar
 
 Feature id `shell-topbar`. Use the same fixtures as sidebar navigation.
 
@@ -81,7 +75,7 @@ Feature id `shell-topbar`. Use the same fixtures as sidebar navigation.
    Clear the query, select **Acciones**, close and reopen. Check **Todo** is active.
    Never list destinations that require missing permissions.
 
-## Sidebar navigation
+### Sidebar navigation
 
 Feature id `shell-sidebar`. Use a personal workspace with and without a club and a
 competition with a captain. Keep an organization operator fixture for administration links.
@@ -106,7 +100,7 @@ competition with a captain. Keep an organization operator fixture for administra
    the selector and verify the new workspace and a fresh search field. On mobile,
    check that selecting a result also dismisses the navigation sheet.
 
-## Account preferences
+### Account preferences
 
 Feature id `account-preferences`. Use a disposable account. Record and restore the
 original layout, language and non-critical email choice.
@@ -121,7 +115,7 @@ original layout, language and non-critical email choice.
 4. Check the initial load, write failures and overlapping saves with the account
    tests. Confirm rollback restores the preview and reports the error.
 
-## Account security
+### Account security
 
 Feature id `account-security`. Use two independent browser sessions for the same
 disposable account on an isolated database. Use the local mail adapter. Keep all
@@ -140,7 +134,7 @@ credentials, verification URLs and session tokens out of evidence.
    and verify the new address. Restore the disposable account or remove its
    isolated database. Distinguish log delivery from real email delivery.
 
-## Account sessions
+### Account sessions
 
 Feature id `account-sessions`. Use separate browser contexts on an isolated database
 with one disposable account. Never save session tokens or cookies in evidence.
@@ -158,7 +152,9 @@ with one disposable account. Never save session tokens or cookies in evidence.
    the single-session state. Cover API failures, missing current session and
    retry in the account component tests.
 
-## Account deletion
+### Account deletion
+
+Signed out, follow the deletion link from `/privacy` or open `/account/delete`. Check **Solicitar eliminación de cuenta**, **Correo de tu cuenta** and the return link to privacy. Only submit with an isolated test mailbox. The request starts email verification. It does not prove that deletion was scheduled. Keep the one-time URL out of evidence.
 
 Feature id `account-delete`. Use only a disposable account in an isolated local
 database. Keep credentials and session tokens out of the evidence.
@@ -174,3 +170,9 @@ database. Keep credentials and session tokens out of the evidence.
 4. Check a captain, sole organizer or pending Player Plus renewal has a warning
    and no review action. Cover loading, failed status reads, retry and new
    blockers during confirmation in the account tests.
+
+## Gotchas
+
+- Club search requires EA or a fixture at the EA boundary. Report which was used.
+- Scope links to the main content to avoid matching the sidebar. The inbox link only proves navigation, not an invitation response.
+- Changing the active club leaves all club associations intact.
