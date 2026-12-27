@@ -102,6 +102,45 @@ describe("TeamsPlayerIdentityResolver", () => {
     });
   });
 
+  it.each([
+    {
+      other: "the account with that id",
+      linked: [
+        account({
+          id: "account-2",
+          playerProfileId: "profile-2",
+          identifier: "Renamed",
+          normalizedIdentifier: "renamed",
+          providerExternalPlayerId: "922546779",
+        }),
+      ],
+      expected: { status: "matched", playerProfileId: "profile-2", gameAccountId: "account-2" },
+    },
+    { other: "nobody", linked: [], expected: { status: "unmatched" } },
+  ])("gives $other the statistics when the name's account has another EA id", async (scenario) => {
+    const accounts = repositoryWith([
+      account({
+        identifier: "Vcaliari",
+        normalizedIdentifier: "vcaliari",
+        providerExternalPlayerId: "922546780",
+      }),
+      ...scenario.linked,
+    ]);
+    const rosters = rosterRepositoryWith([membership({ gameAccountId: "account-1" })]);
+
+    await expect(
+      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
+        externalPlayerId: "922546779",
+        displayName: "Vcaliari",
+        platform: "common-gen5",
+        gameEdition: "fc26",
+        organizationId: "organization-1",
+        competitionId: "competition-1",
+        teamId: "team-1",
+      }),
+    ).resolves.toEqual(scenario.expected);
+  });
+
   it("falls back to the normalized declared identifier", async () => {
     const accounts = repositoryWith([
       account({

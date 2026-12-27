@@ -134,11 +134,25 @@ class RosterIndex {
   }
 }
 
+/** The player's name does not count for an account already linked to another provider id. */
+function matchesIdentifier(
+  account: PlayerGameAccount,
+  { query, normalizedIdentifiers }: Correlation,
+): boolean {
+  if (!normalizedIdentifiers.includes(account.normalizedIdentifier)) return false;
+  return (
+    account.providerExternalPlayerId === null ||
+    account.providerExternalPlayerId === query.externalPlayerId ||
+    account.normalizedIdentifier === normalizeGameAccountIdentifier(query.externalPlayerId)
+  );
+}
+
 function resolveOnRoster(
-  { query, platforms, editions, normalizedIdentifiers }: Correlation,
+  correlation: Correlation,
   rosters: RosterIndex,
   accountById: ReadonlyMap<string, PlayerGameAccount>,
 ): PlayerIdentityResolution {
+  const { query, platforms, editions } = correlation;
   if (
     query.organizationId === undefined ||
     query.competitionId === undefined ||
@@ -160,7 +174,7 @@ function resolveOnRoster(
         platforms.includes(account.platform) &&
         editions.includes(account.gameEdition) &&
         (account.providerExternalPlayerId === query.externalPlayerId ||
-          normalizedIdentifiers.includes(account.normalizedIdentifier))
+          matchesIdentifier(account, correlation))
         ? [account]
         : [];
     }),
@@ -173,7 +187,7 @@ function resolveGlobally(
   rosters: RosterIndex,
   accountById: ReadonlyMap<string, PlayerGameAccount>,
 ): PlayerIdentityResolution {
-  const { query, platforms, editions, normalizedIdentifiers } = correlation;
+  const { query, platforms, editions } = correlation;
   const eligible = candidates.filter(
     (account) => platforms.includes(account.platform) && editions.includes(account.gameEdition),
   );
@@ -181,9 +195,7 @@ function resolveGlobally(
     eligible.filter((account) => account.providerExternalPlayerId === query.externalPlayerId),
   );
   if (global.status === "unmatched") {
-    global = resolveMatches(
-      eligible.filter((account) => normalizedIdentifiers.includes(account.normalizedIdentifier)),
-    );
+    global = resolveMatches(eligible.filter((account) => matchesIdentifier(account, correlation)));
   }
   if (global.status !== "matched" || query.competitionId === undefined) return global;
 
