@@ -1,3 +1,4 @@
+import { OfficialResultNotFound } from "@futrob/results";
 import type {
   ExpireConfirmationWindowInput,
   ExpireConfirmationWindowOutput,
@@ -208,7 +209,15 @@ export function createVoidOfficialResultAndUnproject(deps: {
         "encounterId" in input
           ? await results.results.findLatestByEncounter(input.encounterId)
           : await results.results.findById(input.officialResultId);
-      if (!existing) return results.voidOfficialResult.execute(input);
+      // A second lookup outside the locks could void a concurrent approval without unprojecting it.
+      if (!existing) {
+        return err(
+          new OfficialResultNotFound({
+            code: "results.official_result_not_found",
+            message: "Official result was not found",
+          }),
+        );
+      }
 
       try {
         return await deps.transaction.runInTransaction(() =>
