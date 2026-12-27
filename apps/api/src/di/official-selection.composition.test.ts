@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
 import {
   AWAY,
@@ -323,6 +323,34 @@ describe("official selection composition (real resolver, in-memory stores)", () 
       expect(contradicted.isErr() && contradicted.error.code).toBe(
         "results.administrative_result_invalid",
       );
+    });
+
+    it("leaves a result approved after an empty void lookup until the operator retries", async () => {
+      const { modules } = await seed();
+      const repo = modules.results.results;
+      const read = repo.findLatestByEncounter.bind(repo);
+      vi.spyOn(repo, "findLatestByEncounter").mockImplementationOnce(async (encounterId) => {
+        const snapshot = await read(encounterId);
+        const recorded = await modules.officialSelection.recordAdministrativeResult.execute(
+          walkover("walkover"),
+        );
+        if (recorded.isErr()) throw recorded.error;
+        return snapshot;
+      });
+
+      const input = { actorId: OPERATOR, encounterId: ENCOUNTER };
+      const first = await modules.voidOfficialResultAndUnproject.execute(input);
+      expect(first.isErr() && first.error.code).toBe("results.official_result_not_found");
+      expect((await read(ENCOUNTER))?.status).toBe("approved");
+      const standings = () =>
+        modules.statistics.ports.standings.findByCompetition(COMPETITION, ORG);
+      expect((await standings())?.tables.flatMap((t) => t.rows.map((row) => row.played))).toEqual([
+        1, 1,
+      ]);
+
+      const retry = await modules.voidOfficialResultAndUnproject.execute(input);
+      expect(retry.isOk() && retry.value.status).toBe("voided");
+      expect(await standings()).toBeNull();
     });
 
     it("lets the operator void it and record a corrected result in a new round", async () => {
