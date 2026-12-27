@@ -6371,6 +6371,8 @@ export const es = {
   "rosterInvitations.accept.accepted": "Te uniste a la plantilla. Redirigiendo…",
   "rosterInvitations.accept.deepLinkProcessing": "Procesando tu invitación a la plantilla…",
   "rosterInvitations.accept.error.notFound": "No encontramos esa invitación a la plantilla.",
+  "rosterInvitations.accept.error.forbidden":
+    "Esta invitación es para otro jugador. Entra con la cuenta invitada o pídele una al capitán.",
   "rosterInvitations.accept.error.expired": "La invitación caducó. Pídele otra al capitán.",
   "rosterInvitations.accept.error.revoked": "La invitación a la plantilla fue revocada.",
   "rosterInvitations.accept.error.rosterFull":
