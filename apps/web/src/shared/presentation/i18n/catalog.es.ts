@@ -513,7 +513,7 @@ export const es = {
   "settings.deleteStatusError": "No pudimos comprobar el estado de tu cuenta.",
   "settings.deleteBlockedTitle": "Antes de solicitar la eliminación",
   "settings.deleteBlockerOrganizer":
-    "Eres el único organizador de {organization}. Da el rol de organizador a otra persona o archiva sus competiciones activas.",
+    "Eres el único organizador de {organization}. Da el rol de organizador a otra persona, o archiva sus competiciones activas y cancela el pago o la renovación de su plan.",
   "settings.deleteBlockerCaptain":
     "Eres capitán de {team} en {competition}. Cede la capitanía a otro jugador.",
   "settings.deleteScheduled": "Tu cuenta se eliminará el {date}.",

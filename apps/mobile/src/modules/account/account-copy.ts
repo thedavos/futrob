@@ -66,7 +66,7 @@ const es = {
     blocker.kind === "player-subscription"
       ? "Cancela el pago pendiente o la renovación de Player Plus antes de eliminar tu cuenta."
       : blocker.kind === "sole-organizer"
-        ? `Eres el único organizador de ${blocker.organizationName}. Da el rol de organizador a otra persona o archiva sus competiciones activas.`
+        ? `Eres el único organizador de ${blocker.organizationName}. Da el rol de organizador a otra persona, o archiva sus competiciones activas y cancela el pago o la renovación de su plan.`
         : `Eres capitán de ${blocker.teamName} en ${blocker.competitionName}. Cede la capitanía a otro jugador.`,
   deleteConfirmDescription: (date: string) =>
     `Cerraremos todas tus sesiones, también esta, y eliminaremos la cuenta el ${date}. Escribe tu contraseña para confirmar.`,
@@ -154,7 +154,7 @@ const en: AccountCopy = {
     blocker.kind === "player-subscription"
       ? "Cancel your pending checkout or Player Plus renewal before deleting your account."
       : blocker.kind === "sole-organizer"
-        ? `You are the only organizer of ${blocker.organizationName}. Give the organizer role to someone else or archive its active competitions.`
+        ? `You are the only organizer of ${blocker.organizationName}. Give the organizer role to someone else, or archive its active competitions and cancel its plan payment or renewal.`
         : `You captain ${blocker.teamName} in ${blocker.competitionName}. Hand the captaincy to another player.`,
   deleteConfirmDescription: (date) =>
     `We will sign out every session, this one included, and delete the account on ${date}. Enter your password to confirm.`,

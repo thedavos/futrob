@@ -20,6 +20,7 @@ import {
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { z } from "zod";
+import { OPEN_RENEWAL_SQL } from "@/adapters/persistence/open-renewal.sql.ts";
 import { pgJsonInputSchema } from "@/adapters/persistence/parse-json-column.ts";
 import { pgTimestampSchema } from "@/adapters/persistence/pg-scalar.ts";
 import { getPgExecutor, runInPgAtomicScope } from "@/adapters/persistence/pg-transaction.ts";
@@ -369,7 +370,7 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
 /** Keep management available until checkout is closed or renewal has been stopped. */
 export async function hasPlayerRenewal(pool: Pool, actorId: ActorId) {
   const orders = await getPgExecutor(pool).query(
-    "SELECT 1 FROM billing_orders WHERE actor_id=$1 AND phase <> 'closed' AND NOT (phase='active' AND ending)",
+    `SELECT 1 FROM billing_orders WHERE actor_id = $1 AND ${OPEN_RENEWAL_SQL}`,
     [actorId],
   );
   return !!orders.rowCount;

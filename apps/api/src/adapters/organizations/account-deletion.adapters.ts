@@ -2,9 +2,13 @@ import type { AccountDeletionBlocker } from "@futrob/identity";
 import { asOrganizationId, type ActorId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { ACTIVE_COMPETITION_STATUSES_SQL } from "@/adapters/persistence/active-competition-statuses.sql.ts";
+import { OPEN_RENEWAL_SQL } from "@/adapters/persistence/open-renewal.sql.ts";
 import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
 
-/** Organizations the actor organizes alone while they run active competitions. */
+/**
+ * Organizations the actor organizes alone while they run active competitions or pay for a plan:
+ * without an organizer nobody could cancel its renewal.
+ */
 export async function listSoleOrganizerBlockers(
   pool: Pool,
   actorId: ActorId,
@@ -19,10 +23,17 @@ export async function listSoleOrganizerBlockers(
          WHERE other.organization_id = membership.organization_id
            AND other.role = 'organizer' AND other.actor_id <> membership.actor_id
        )
-       AND EXISTS (
-         SELECT 1 FROM competitions competition
-         WHERE competition.organization_id = membership.organization_id
-           AND competition.status IN ${ACTIVE_COMPETITION_STATUSES_SQL}
+       AND (
+         EXISTS (
+           SELECT 1 FROM competitions competition
+           WHERE competition.organization_id = membership.organization_id
+             AND competition.status IN ${ACTIVE_COMPETITION_STATUSES_SQL}
+         )
+         OR EXISTS (
+           SELECT 1 FROM billing_orders
+           WHERE billing_orders.organization_id = membership.organization_id
+             AND ${OPEN_RENEWAL_SQL}
+         )
        )
      ORDER BY organization.name, organization.id`,
     [actorId],

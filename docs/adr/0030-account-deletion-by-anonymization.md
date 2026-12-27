@@ -93,8 +93,9 @@ Antes de programar, y de nuevo al ejecutar, se comprueban tres bloqueos y se dev
 `AccountDeletionBlocked` (`identity.account_deletion_blocked`, HTTP 409) con la lista en
 `details.blockers`:
 
-- Único organizador de una organización con competiciones activas: transferir el rol o
-  archivar.
+- Único organizador de una organización con competiciones activas, o con un pago pendiente o
+  una suscripción renovable (`sole-organizer`): transferir el rol, o archivar y cancelar la
+  renovación. Sin organizador nadie podría cancelar el cobro.
 - Capitán de un equipo en una competición activa: ceder la capitanía.
 - Pedido personal pendiente o suscripción renovable de Player Plus (`player-subscription`).
   El titular resuelve el pago pendiente o cancela la renovación en Mis estadísticas.
