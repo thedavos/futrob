@@ -4,7 +4,7 @@
 
 [Comandos, salidas y códigos](commands.md) · [102 migraciones](migrations.txt) · [Postgres](postgres.txt) · [Repeticiones](replays.md) · [Evidencia de navegador](evidence/) · [Criterios de producto](../../../product/acceptance-criteria.md)
 
-La [pasada pública en staging](staging-2026-12-27/README.md) se documenta aparte. El despliegue difiere del candidato local. Seguimientos de [aislamiento #561](https://github.com/thedavos/futrob/issues/561), [área táctil #562](https://github.com/thedavos/futrob/issues/562) y [onboarding anónimo #563](https://github.com/thedavos/futrob/issues/563).
+La [pasada pública y autenticada en staging](staging-2026-12-27/README.md) se documenta aparte. El despliegue difiere del candidato local. Seguimientos de [aislamiento #561](https://github.com/thedavos/futrob/issues/561), [área táctil #562](https://github.com/thedavos/futrob/issues/562) y [onboarding anónimo #563](https://github.com/thedavos/futrob/issues/563).
 
 ## Hallazgos reproducibles
 

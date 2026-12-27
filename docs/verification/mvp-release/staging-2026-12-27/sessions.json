@@ -1,0 +1,217 @@
+{
+  "date": "2026-12-27 14:26–14:31 UTC",
+  "staging": true,
+  "account": {
+    "verified": true,
+    "role": "organizer",
+    "onboarding": "organization",
+    "organizationRoutes": {
+      "/competitions": {
+        "status": 200,
+        "width": 360,
+        "scroll": 360,
+        "title": "Competiciones"
+      },
+      "/teams": {
+        "status": 200,
+        "width": 360,
+        "scroll": 360,
+        "title": "Equipos"
+      },
+      "/settings/members": {
+        "status": 200,
+        "width": 360,
+        "scroll": 360,
+        "title": "Miembros y roles"
+      },
+      "/settings/audit": {
+        "status": 200,
+        "width": 360,
+        "scroll": 360,
+        "title": "Auditoría"
+      },
+      "/settings": {
+        "status": 200,
+        "width": 360,
+        "scroll": 360,
+        "title": "Ajustes de la organización"
+      }
+    },
+    "personal": [
+      {
+        "heading": "Mis partidos",
+        "horizontalOverflow": false,
+        "loading": false,
+        "matches": false,
+        "noAccount": false,
+        "noClub": true,
+        "retry": false,
+        "route": "/player/matches"
+      },
+      {
+        "heading": "Mis estadísticas",
+        "horizontalOverflow": false,
+        "loading": false,
+        "matches": false,
+        "noAccount": false,
+        "noClub": true,
+        "retry": false,
+        "route": "/player/statistics"
+      }
+    ]
+  },
+  "plan": [
+    {
+      "above": false,
+      "after": "none",
+      "before": "none",
+      "below": false,
+      "email": false,
+      "height": 18.59375,
+      "hoverNone": false,
+      "plan": true,
+      "scroll": 360,
+      "targetWidth": 54.8125,
+      "width": 360
+    },
+    {
+      "above": false,
+      "after": "none",
+      "before": "none",
+      "below": false,
+      "email": false,
+      "height": 18.59375,
+      "hoverNone": false,
+      "plan": true,
+      "scroll": 390,
+      "targetWidth": 54.8125,
+      "width": 390
+    }
+  ],
+  "tenant": {
+    "method": "GET",
+    "path": "/api/v1/organizations/{orgQA}/competitions/{id}",
+    "ownerBefore": [
+      {
+        "draft": "draft",
+        "keys": ["competition", "rules"],
+        "label": "draft",
+        "qa": true,
+        "status": 200
+      }
+    ],
+    "otherOrganizer": [
+      {
+        "code": "authorization.forbidden",
+        "keys": ["code", "messageKey", "requestId"],
+        "label": "draft",
+        "qa": false,
+        "status": 403
+      },
+      {
+        "code": "authorization.scope_not_found",
+        "keys": ["code", "messageKey", "requestId"],
+        "label": "absent",
+        "qa": false,
+        "status": 404
+      }
+    ],
+    "ownerAfterReload": [
+      {
+        "draft": "draft",
+        "keys": ["competition", "rules"],
+        "label": "draft",
+        "qa": true,
+        "status": 200
+      }
+    ],
+    "playerWithoutMembership": [
+      {
+        "code": "authorization.forbidden",
+        "keys": ["code", "messageKey", "requestId"],
+        "label": "draft",
+        "qa": false,
+        "status": 403
+      },
+      {
+        "code": "authorization.scope_not_found",
+        "keys": ["code", "messageKey", "requestId"],
+        "label": "absent",
+        "qa": false,
+        "status": 404
+      }
+    ]
+  },
+  "sessionsAfterSignOut": {
+    "organizer": {
+      "status": 200,
+      "body": null
+    },
+    "testOrganizer": {
+      "status": 200,
+      "body": null
+    },
+    "testPlayer": {
+      "status": 200,
+      "body": null
+    }
+  },
+  "screens": [
+    {
+      "content": "QA 383 Liga de ensayo\nConfiguración\nConfigurar competición\nBorrador\nInformación\nFormato\nReglas\n4\nParticipantes\n5\nRevisión\nResumen de configuración\n\nSolo aparece lo que quedó guardado.\n\nInformación general\nEditar\nNombre\nQA 383 Liga de ensayo\nPlataforma\nPlayStation\nRegión\nAmérica\nZona horaria\nLima · UTC-5\nFuente de resultados\nAutomático (EA Clubs)\nFechas\nSin definir\nFormato\nEditar\nTipo\nLiga\nCruces\n1 partido por enfrentamiento\nReglas\nEditar\nPuntuación\nVictoria 3 · Empate 1 · Derrota 0\nDesempate\nPuntos → Diferencia de goles → Goles a favor\nValidación\nEl rival confirma · 24 horas\nParticipantes\nEditar\nConfirmados\n0 equipos\n\nAún no hay equipos confirmados.\n\nVista previa\n\nQA 383 Liga de ensayo\n\nPlayStation · Liga · 0 equipos\nLista para publicar\nInformación completa\nListo\nFormato y reglas definidos\nListo\nMínimo de equipos cumplido\nPendiente\n\nFaltan 2 equipos para el mínimo.\n\nLas fechas se pueden definir después.\n\nAl publicar, la estructura de la competición queda fija.",
+      "disabled": ["Publicar competición"],
+      "documentStatus": 200,
+      "route": "/orgs/{id}/competitions/{id}/setup",
+      "scrollWidth": 1280,
+      "viewport": 1280
+    },
+    {
+      "content": "Plan y uso\n\nQA 383 Costa Diciembre\n\nPlan actual\nGratis\nPlan por defecto\nComparar planes\nUso\nCompeticiones activas\n1 de 1\nx\nLímite alcanzado\nStaff\n1 de 2\nx\nQueda 1\nSincronizaciones EA\n0 de 60\nx\nQuedan 60\nLlegaste al límite de competiciones activas. Finaliza o archiva una para crear otra.\n\nEl cupo de EA se reinicia el 1 ene 2027 (UTC)\n\nVer planes\nPaís de facturación\nPerú\nIncluido en tu plan\nDisponibles en tu plan\n2 formatos de competición\nHasta 12 equipos por competición\n(Incluido)\nNotificaciones: web\n(Incluido)\nPortal público con marca Futrob\n(Incluido)\nEn planes superiores\nCambios de plan\n\nTodavía no hubo cambios de plan.",
+      "disabled": [],
+      "documentStatus": 200,
+      "route": "/orgs/{id}/settings/plan",
+      "scrollWidth": 390,
+      "viewport": 390
+    },
+    {
+      "content": "Futrob\nEspañol\n¿Cómo quieres empezar?\n\nPodrás usar las demás opciones más adelante.\n\nOrganizar torneos\nCrea una organización para tus ligas y copas.\nUsar una invitación\nÚnete a una competición con tu enlace o código.\nEmpezar como jugador\nCrea tu perfil y vincula tu club cuando quieras.",
+      "disabled": [],
+      "documentStatus": 200,
+      "route": "/onboarding/intention",
+      "scrollWidth": 390,
+      "viewport": 390
+    },
+    {
+      "content": "Futrob\nInicio\n2\nInvitación\n3\nCuenta\n4\nConfirmar\n\nPaso 2 de 4 · Invitación\n\nVolver\nEspañol\n¿Tienes una invitación?\n\nSi recibiste la invitación por correo, verifica esa dirección y vuelve a esta pestaña para revisar el código.\n\nConfirma tu correo\n[correo]\nReenviar enlace\nCódigo de invitación\n\nVerificaremos el código sin guardarlo en tu borrador.\n\nRevisar invitación\nContinuar como jugador",
+      "disabled": [],
+      "documentStatus": 200,
+      "route": "/onboarding/invitation",
+      "scrollWidth": 390,
+      "viewport": 390
+    },
+    {
+      "content": "Inicio\nActividad\nConfirma tu correo\n[correo]\nReenviar enlace\n\nHola, Jugador\n\nEmpieza con tus datos de juego\n\nRegistra tu identificador de EA y la plataforma en la que juegas.\n\nRegistrar identificador\nExplorar competiciones\nDescubre ligas y copas con inscripciones abiertas.\nInvitaciones\nCanjea un código o revisa tu historial.",
+      "disabled": [],
+      "documentStatus": 200,
+      "route": "/player",
+      "scrollWidth": 390,
+      "viewport": 390
+    },
+    {
+      "content": "Mis competiciones\nEncuentra tu primera competición\n\nExplora ligas y copas. Cuando entres en la plantilla de un equipo, verás aquí sus competiciones.\n\nExplorar competiciones\nInvitaciones\nRevisa si un equipo te invitó a jugar.",
+      "disabled": [],
+      "documentStatus": 200,
+      "route": "/player/competitions",
+      "scrollWidth": 390,
+      "viewport": 390
+    },
+    {
+      "content": "Inicio\nCargando…\nActividad\nConfirma tu correo\n[correo]\nReenviar enlace\n\nHola, Jugador\n\nEmpieza con tus datos de juego\n\nRegistra tu identificador de EA y la plataforma en la que juegas.\n\nRegistrar identificador\nExplorar competiciones\nDescubre ligas y copas con inscripciones abiertas.\nActividad reciente",
+      "disabled": [],
+      "documentStatus": 200,
+      "route": "/player",
+      "scrollWidth": 390,
+      "viewport": 390
+    }
+  ]
+}

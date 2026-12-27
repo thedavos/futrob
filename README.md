@@ -36,7 +36,7 @@ La sincronización con EA por sí sola no convierte un partido en oficial. Esta 
 
 Los controles técnicos pasaron en local. Se aplicaron 102 migraciones sobre Postgres 17 vacío y la suite ejecutó 9.436 pruebas con éxito. El único caso omitido en memoria pasó en Postgres. En Chromium se verificaron los tres caminos de onboarding, la selección y confirmación de dos partidos, las repeticiones sin duplicados, el portal anónimo y la liberación del cupo Free.
 
-En la [pasada pública de staging](docs/verification/mvp-release/staging-2026-12-27/README.md) pasaron las cuatro pruebas automatizadas. Cuatro rutas de onboarding devolvieron HTTP 500 en la primera respuesta sin sesión. Los flujos autenticados quedan pendientes en ese entorno.
+En la [certificación de staging](docs/verification/mvp-release/staging-2026-12-27/README.md) pasaron las cuatro pruebas automatizadas. Cuatro rutas de onboarding devolvieron HTTP 500 en la primera respuesta sin sesión. Con sesión se reprodujeron el fallo de aislamiento y el área táctil insuficiente. Quedan pendientes la verificación del correo, la aceptación de invitaciones y la serie de dos partidos en ese entorno.
 
 La prueba local usó cuentas ficticias, correo local y un proveedor EA simulado. Quedan [criterios con evidencia incompleta](docs/verification/mvp-release/README.md#matriz) y las pruebas nativas de [iOS y Android](apps/mobile/README.md) se difieren al track móvil.
 
