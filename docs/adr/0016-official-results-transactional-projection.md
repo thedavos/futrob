@@ -210,7 +210,9 @@ cambiar qué se proyecta ni la transacción que lo protege:
   sentencias menos por aprobación.
 
 En una liga de 20 Teams con 11 jugadores y 40 miembros de staff, confirmar o resolver una
-disputa pasa de unas 1.370 sentencias a 97 y el lock se mantiene unos 95 ms en lugar de 300.
+disputa pasa de unas 1.370 sentencias a 97. En la medición de #403, con 105 sentencias, el lock
+se mantuvo unos 95 ms en lugar de 300; ese tiempo no se volvió a fijar al bajar a 97 (#529),
+porque varía entre ejecuciones más que la diferencia entre ambas versiones.
 `official-result-query-budget.postgres.integration.test.ts` fija el presupuesto en menos de 109
 sentencias por comando, mide dos aprobaciones concurrentes de la misma competición y repite la
 aprobación sobre filas históricas sin modo congelado, con las mismas tablas y rankings.

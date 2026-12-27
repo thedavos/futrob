@@ -45,7 +45,10 @@ export type EncounterSummaryDependencies = {
     findByIds(organizationId: OrganizationId, teamIds: readonly TeamId[]): Promise<readonly Team[]>;
   };
   readonly connections: {
-    findByTeam(teamId: TeamId): Promise<ExternalClubConnection | null>;
+    findByTeams(
+      organizationId: OrganizationId,
+      teamIds: readonly TeamId[],
+    ): Promise<ReadonlyMap<TeamId, ExternalClubConnection>>;
   };
   /** Non-blocking persisted provider metadata lookup; null falls back to connection name + null crest. */
   readonly readCachedExternalClub: (
@@ -80,7 +83,14 @@ export async function summarizeEncounter(
   const awayTeam = teamsById.get(snapshot.awayTeamId);
   if (!homeTeam || !awayTeam) return null;
 
-  const [home, away] = await Promise.all([side(deps, homeTeam), side(deps, awayTeam)]);
+  const connections = await deps.connections.findByTeams(snapshot.organizationId, [
+    homeTeam.id,
+    awayTeam.id,
+  ]);
+  const [home, away] = await Promise.all([
+    side(deps, homeTeam, connections.get(homeTeam.id)),
+    side(deps, awayTeam, connections.get(awayTeam.id)),
+  ]);
 
   return {
     encounterId: snapshot.encounterId,
@@ -99,8 +109,11 @@ export async function summarizeEncounter(
   };
 }
 
-async function side(deps: EncounterSummaryDependencies, team: Team): Promise<EncounterSide> {
-  const connection = await deps.connections.findByTeam(team.id);
+async function side(
+  deps: EncounterSummaryDependencies,
+  team: Team,
+  connection: ExternalClubConnection | undefined,
+): Promise<EncounterSide> {
   return {
     teamId: team.id,
     name: team.name,
