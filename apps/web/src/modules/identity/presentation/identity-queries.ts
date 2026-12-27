@@ -45,6 +45,10 @@ export function useMeBootstrapQuery(enabled: boolean, scope: MeBootstrapScopeInp
   return useQuery({
     queryKey: [...queryKeys.identity.bootstrap(), normalizedScope] as const,
     enabled,
+    // Loads the shell once. Coming back to the tab re-reads the queries seeded below, each on
+    // its own window (ADR-0037 §5); asking for the bootstrap too would read the same data twice.
+    // An invalidated, reset or failed bootstrap still loads again.
+    staleTime: Infinity,
     queryFn: async ({ signal }): Promise<GetMeBootstrapResponse> => {
       const deletionKey = queryKeys.identity.accountDeletion();
       const seed = seedUnchangedQueries(queryClient);

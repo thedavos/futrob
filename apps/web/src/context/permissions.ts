@@ -11,6 +11,7 @@ import { BILLING_PERMISSION } from "@futrob/billing";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { RESULT_PERMISSION } from "@futrob/results";
+import { ENCOUNTER_PERMISSION } from "@futrob/scheduling";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import { TEAM_PERMISSION } from "@futrob/teams";
 
@@ -39,6 +40,8 @@ export const SHELL_PERMISSIONS = [
   TEAM_PERMISSION.externalClubManage,
   RESULT_PERMISSION.resultApprove,
   STATISTICS_PERMISSION.read,
+  ENCOUNTER_PERMISSION.scheduleManage,
+  COMPETITION_PERMISSION.participantsManage,
 ] as const satisfies readonly PermissionDto[];
 
 const SHELL_PERMISSION_SET: ReadonlySet<PermissionDto> = new Set(SHELL_PERMISSIONS);

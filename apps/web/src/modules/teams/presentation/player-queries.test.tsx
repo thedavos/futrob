@@ -226,7 +226,6 @@ describe("a profile read started before a club is associated", () => {
 
 describe("a shell bootstrap that left before a change", () => {
   it("answers late without undoing it, and still fills what did not change", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T12:00:00.000Z") });
     const associated = { ...existingProfile.externalClubs[0]!, externalClubId: "22110" };
     const bootstrap = {
       deletion: { deletion: { status: "active" }, blockers: [] },
@@ -278,8 +277,7 @@ describe("a shell bootstrap that left before a change", () => {
     );
     await waitFor(() => expect(result.current.profile.data).toEqual(existingProfile));
 
-    vi.setSystemTime(new Date("2026-10-01T12:01:00.000Z"));
-    act(() => focusManager.onFocus());
+    void client.invalidateQueries({ queryKey: queryKeys.identity.bootstrap() });
     await waitFor(() => expect(fetchBootstrap).toHaveBeenCalledTimes(2));
     await act(() => result.current.associate.mutateAsync(newClubInput));
     await client.invalidateQueries({ queryKey: queryKeys.organizations.mine() });

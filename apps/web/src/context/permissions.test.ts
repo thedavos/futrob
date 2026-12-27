@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { EffectiveAccessDto } from "@futrob/api-contracts";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { ENCOUNTER_PERMISSION } from "@futrob/scheduling";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import {
+  SHELL_PERMISSIONS,
   allowedFromCapabilityState,
   allowedPermissionSet,
   capabilityStateFromQuery,
+  resolvePermissionProbeSet,
 } from "./permissions.ts";
 
 const sampleAccess = {
@@ -18,6 +21,24 @@ const sampleAccess = {
     { permission: TEAM_PERMISSION.rosterManage, allowed: true, decidedAt: "team" },
   ],
 } satisfies EffectiveAccessDto;
+
+describe("resolvePermissionProbeSet", () => {
+  it.each([
+    { page: "Fixture and bracket", permissions: [ENCOUNTER_PERMISSION.scheduleManage] },
+    {
+      page: "Teams",
+      permissions: [
+        TEAM_PERMISSION.rosterManage,
+        TEAM_PERMISSION.rosterRolesManage,
+        TEAM_PERMISSION.invitationsManage,
+        TEAM_PERMISSION.externalClubManage,
+        COMPETITION_PERMISSION.participantsManage,
+      ],
+    },
+  ])("answers $page from the shell's own permission read", ({ permissions }) => {
+    expect(resolvePermissionProbeSet(permissions)).toBe(SHELL_PERMISSIONS);
+  });
+});
 
 describe("allowedPermissionSet", () => {
   it("keeps only allowed permissions", () => {

@@ -67,6 +67,8 @@ transacción de ADR-0016. Se revisa si `select official_results` aparece entre l
 - Permisos, listas de membresía y competiciones accesibles siguen en 30 s: deciden qué se muestra y
   alimentan la guarda de precarga (#410). Match Center, disputas, invitaciones, actividad y tabla
   conservan su ventana corta.
+- En web, `/me/bootstrap` carga el shell una sola vez: al volver a la pestaña o recuperar la conexión no
+  se repite, porque cada lectura que rellenó se refresca por su cuenta con su propio plazo.
 - Una lectura que salió antes de un guardado no puede deshacerlo: la mutación cancela la lectura en
   curso antes de escribir su respuesta, y `/me/bootstrap` solo rellena las cachés que no cambiaron
   ni se invalidaron desde que salió (`seedUnchangedQueries`, en web y móvil).
