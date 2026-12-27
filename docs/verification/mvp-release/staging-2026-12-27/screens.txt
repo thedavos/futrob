@@ -1,0 +1,410 @@
+=== ea-search ===
+https://staging.futrob.com/
+1 club en Cross-gen
+Fuente: EA SPORTS FC
+Fera Enjaulada
+Cross-gen · ID EA 131943
+Crear cuenta
+/signup?redirectTo=%2Fonboarding%2Fclub%3Fclub%3D%2522131943%2522%26platform%3Dcommon-gen5
+
+=== filtered ===
+https://staging.futrob.com/
+Ninguna competición con inscripción abierta coincide con «Fera Enjaulada».
+Prueba con otro nombre o revisa la plataforma.
+Ver todas las competiciones
+
+=== open-leagues ===
+https://staging.futrob.com/
+No hay inscripciones abiertas ahora.
+Vuelve más tarde para ver nuevas inscripciones.
+
+=== pricing ===
+https://staging.futrob.com/pricing
+Futrob
+Crear competición
+Planes para cada competición
+
+Empieza gratis y sube de plan cuando tu operación crezca.
+
+Gratis
+
+Para tu primera competición.
+
+$0
+
+USD al mes
+
+Empezar gratis
+
+No necesitas tarjeta.
+
+1 competición activa
+Hasta 12 equipos por competición
+Hasta 2 personas de staff
+60 sincronizaciones al mes
+Player Plus para el creador que conserve el rol de organizador
+(No incluido)
+Formato: Liga
+Formato: Eliminación directa
+Formato: Grupos + eliminación
+(No incluido)
+Formato: Liga + playoffs
+(No incluido)
+Formato: Sistema suizo
+(No incluido)
+Sincronización automática con EA
+(No incluido)
+Ranking de rendimiento 0–100
+(No incluido)
+Analíticas de competición por equipo y jugador
+(No incluido)
+Analítica de organizador
+(No incluido)
+Portal público con marca Futrob
+Pro
+Recomendado
+
+Para organizaciones con varias competiciones.
+
+$9
+
+USD al mes
+
+Crear cuenta
+
+Empiezas en Gratis, pides Pro desde tu organización y lo activamos a mano.
+
+5 competiciones activas
+Hasta 32 equipos por competición
+Hasta 10 personas de staff
+600 sincronizaciones al mes
+Player Plus para el creador que conserve el rol de organizador
+Formato: Liga
+Formato: Eliminación directa
+Formato: Grupos + eliminación
+Formato: Liga + playoffs
+Formato: Sistema suizo
+Sincronización automática con EA
+Ranking de rendimiento 0–100
+Analíticas de competición por equipo y jugador Próximamente
+Analítica de organizador básica Próximamente
+Portal público con tu logo y colores Próximamente
+Liga
+
+Para operaciones grandes y de varias ligas.
+
+$29
+
+USD al mes
+
+Crear cuenta
+
+Empiezas en Gratis, pides Liga desde tu organización y lo activamos a mano.
+
+Competiciones activas sin límite
+Equipos por competición sin límite
+Staff sin límite
+5000 sincronizaciones al mes (uso justo)
+Player Plus para el creador que conserve el rol de organizador
+Formato: Liga
+Formato: Eliminación directa
+Formato: Grupos + eliminación
+Formato: Liga + playoffs
+Formato: Sistema suizo
+Sincronización automática con EA
+Ranking de rendimiento 0–100
+Analíticas…
+
+=== pricing-en ===
+https://staging.futrob.com/pricing
+Futrob
+Create competition
+Plans for every competition
+
+Start free and move up a plan as your operation grows.
+
+Free
+
+For your first competition.
+
+$0
+
+USD a month
+
+Start free
+
+No card needed.
+
+1 active competition
+Up to 12 teams per competition
+Up to 2 staff
+60 syncs a month
+Player Plus for the creator while they remain an organizer
+(Not included)
+Format: League
+Format: Knockout
+Format: Groups + knockout
+(Not included)
+Format: League + playoffs
+(Not included)
+Format: Swiss system
+(Not included)
+Automatic EA sync
+(Not included)
+0–100 performance ranking
+(Not included)
+Competition analytics by team and player
+(Not included)
+Organizer analytics
+(Not included)
+Public portal with Futrob branding
+Pro
+Recommended
+
+For organizers running several competitions.
+
+$9
+
+USD a month
+
+Create account
+
+You start on Free, request Pro from your organization and we activate it by hand.
+
+5 active competitions
+Up to 32 teams per competition
+Up to 10 staff
+600 syncs a month
+Player Plus for the creator while they remain an organizer
+Format: League
+Format: Knockout
+Format: Groups + knockout
+Format: League + playoffs
+Format: Swiss system
+Automatic EA sync
+0–100 performance ranking
+Competition analytics by team and player Coming soon
+Basic organizer analytics Coming soon
+Public portal with your logo and colors Coming soon
+League
+
+For large, multi-league operations.
+
+$29
+
+USD a month
+
+Create account
+
+You start on Free, request League from your organization and we activate it by hand.
+
+No active competition limit
+No team limit per competition
+No staff limit
+5000 syncs a month (fair use)
+Player Plus for the creator while they remain an organizer
+Format: League
+Format: Knockout
+Format: Groups + knockout
+Format: League + playoffs
+Format: Swiss system
+Automatic EA sync
+0–100 performance ranking
+Competition analytics by team and player Coming soon
+Full organizer analytics Coming soon
+Public portal with advanced branding Coming soon
+
+FOR PLAYERS
+
+Player Plus
+
+USD 3/month
+
+Compare your recent form and y…
+
+=== plus ===
+https://staging.futrob.com/signup?redirectTo=%2Fonboarding%2Freview%3Fintent%3Dplayer-plus
+Crea tu cuenta
+
+Empieza gratis y organiza tu competición con más control, orden y transparencia.
+
+Nombre completo
+Correo electrónico
+Contraseña
+
+Mínimo 8 caracteres, incluyendo letras y números.
+
+Repetir contraseña
+
+Al crear una cuenta aceptas los Términos de servicio y la Política de privacidad.
+
+Crear cuenta
+
+¿Ya tienes una cuenta? Iniciar sesión
+
+=== forgot ===
+https://staging.futrob.com/forgot-password
+Recupera tu contraseña
+
+Te enviaremos un enlace para elegir una contraseña nueva.
+
+Correo electrónico
+Enviar enlace
+
+Volver a iniciar sesión
+
+=== reset-invalid ===
+https://staging.futrob.com/reset-password?error=INVALID_TOKEN
+Elige una contraseña nueva
+Este enlace ya no sirve
+Ya se usó o venció. Pide otro y usa el más reciente que te llegue.
+Pedir otro enlace
+
+=== landing-en ===
+https://staging.futrob.com/
+Futrob
+Create competition
+
+FOR EA SPORTS FC
+
+RUN YOUR OWN
+CLUBS LEAGUE.
+
+Futrob imports matches from EA. Captains choose which ones count and you approve the results that go into the standings.
+
+Create competition
+Find my club
+First competition free
+No card needed
+Futrob Cup · Final
+View portal
+C
+Real Cuervos
+2 – 1
+Official
+N
+Atlético Norte
+League
+Knockout
+Groups + knockout
+League + playoffs
+Swiss system
+
+HOW IT WORKS
+
+Three matches. One final.
+
+Two clubs played two friendlies and a cup final. Follow the example to see how the captains and organizer decide which result gets published.
+
+Futrob Cup · Final
+Interactive example
+Real Cuervos vs Atlético Norte
+20:30
+C
+0–0
+N
+21:00
+C
+2–1
+N
+21:30
+C
+1–3
+N
+Matches from EA
+
+Futrob found three matches between these clubs. The final kicked off at 21:00. No result is official yet.
+
+Select the 2–1 win
+
+FEATURES
+
+Your role in the competition
+
+Manage the league, captain your club or track your performance match by match.
+
+Organizers
+Captains
+Players
+Approve results from one queue
+
+Everything pending in your competition, in one place.
+
+Settle disputes with EA data
+
+See both clubs' candidate matches before you decide.
+
+Keep a record of sanctions
+
+See who made each decision and when.
+
+Share the work with your staff
+
+Permissions per task: fixtures, results, disputes, sanctions or announcements.
+
+Publish when it's ready
+
+The portal only shows approved results.
+
+Awaiting approval
+Racing Centro 2–1 Atlético Norte
+Confirmed by both
+Sporting Lomas vs CD Estrella
+In selection
+Halcones vs Olímpico Sur
+Disputed
+
+PUBLIC PORTAL
+
+A home for your fans
+
+Share your competition link so anyone can follow the race for the title without an account.
+
+Teams and schedule always up to date
+Official results and table
+Player and team rankings
+Cup bracket
+League table
+C
+T
+S
+E
+H
+N
+B
+C
+Real Cuervos, champion
+Final 2–1 against Atlético Norte · official
+Find your club or competition
+
+Find your club as it appears in EA SPORTS FC Clubs, or a competition with open regi…
+
+=== login-en ===
+https://staging.futrob.com/login
+Sign in
+
+Continue managing your competition.
+
+Email
+Password
+Forgot your password?
+Sign in
+
+Don't have an account yet? Create an account
+
+=== intention ===
+https://staging.futrob.com/onboarding/intention
+Verificando tu sesión…
+
+=== intention-final ===
+https://staging.futrob.com/login?redirectTo=%2Fonboarding%2Fintention
+Inicia sesión
+
+Continúa gestionando tu competición.
+
+Correo electrónico
+Contraseña
+¿Olvidaste tu contraseña?
+Iniciar sesión
+
+¿Aún no tienes cuenta? Crear una cuenta

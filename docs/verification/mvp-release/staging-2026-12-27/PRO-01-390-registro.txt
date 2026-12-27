@@ -1,0 +1,23 @@
+#root document "Crear cuenta | Futrob"
+ #n3006 main
+  #n3007 image "Futrob"
+  #n3008 heading "Crea tu cuenta"
+  #n3009 text="Empieza gratis y organiza tu competición con más control, orden y transparencia."
+  #n3010 text="Nombre completo"
+  #n3011 textbox "Nombre completo"
+  #n3012 text="Correo electrónico"
+  #n3013 textbox "Correo electrónico"
+  #n3014 text="Contraseña"
+  #n3015 textbox "Contraseña" value=<secure> purpose=password [secure]
+  #n3016 button "Mostrar contraseña"
+  #n3017 text="Mínimo 8 caracteres, incluyendo letras y números."
+  #n3018 text="Repetir contraseña"
+  #n3019 textbox "Repetir contraseña" value=<secure> purpose=password [secure]
+  #n3020 button "Mostrar contraseña repetida"
+   #n3021 image
+  #n3022 text="Al crear una cuenta aceptas los Términos de servicio y la Política de privacidad."
+   #n3023 link "Términos de servicio" href="/terms"
+   #n3024 link "Política de privacidad" href="/privacy"
+  #n3025 button "Crear cuenta" [disabled]
+  #n3026 text="¿Ya tienes una cuenta? Iniciar sesión"
+   #n3027 link "Iniciar sesión" href="/login?…"

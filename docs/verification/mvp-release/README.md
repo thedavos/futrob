@@ -4,6 +4,8 @@
 
 [Comandos, salidas y códigos](commands.md) · [102 migraciones](migrations.txt) · [Postgres](postgres.txt) · [Repeticiones](replays.md) · [Evidencia de navegador](evidence/) · [Criterios de producto](../../../product/acceptance-criteria.md)
 
+La [pasada pública en staging](staging-2026-12-27/README.md) se documenta aparte. El despliegue difiere del candidato local. Seguimientos de [aislamiento #561](https://github.com/thedavos/futrob/issues/561), [área táctil #562](https://github.com/thedavos/futrob/issues/562) y [onboarding anónimo #563](https://github.com/thedavos/futrob/issues/563).
+
 ## Hallazgos reproducibles
 
 1. **Bloqueante para AC-SEC-001.** Crear dos organizaciones con titulares distintos sin membresías cruzadas. En B, dejar una competición en borrador. Con la sesión de A consultar `GET /api/v1/organizations/{B}/competitions/{id}` por el BFF. El ID real devuelve 403 `authorization.forbidden` y un UUID inexistente del mismo formato devuelve 404 `authorization.scope_not_found`. Ambas respuestas tienen solo `code`, `messageKey` y `requestId`. La diferencia revela existencia aunque se deniegue el contenido. También se observó en una competición publicada. Ambos POST a `/pause` dieron 403. El titular leyó 200 y `draft` al final. Se requiere una denegación indistinguible al leer desde fuera del ámbito. [Registro HTTP](evidence/isolation.txt) y [ruta denegada](evidence/match/denegado-partido.png).

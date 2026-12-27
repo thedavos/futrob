@@ -1,0 +1,16 @@
+#root document "Iniciar sesión | Futrob"
+ #n3 main
+  #n4 image "Futrob"
+  #n5 heading "Inicia sesión"
+  #n6 text="Continúa gestionando tu competición."
+  #n7 text="Correo electrónico"
+  #n8 textbox "Correo electrónico"
+  #n9 text="Contraseña"
+  #n10 textbox "Contraseña" value=<secure> purpose=password [secure]
+  #n11 button "Mostrar contraseña"
+  #n12 link "¿Olvidaste tu contraseña?" href="/forgot-password"
+  #n13 button "Iniciar sesión"
+  #n14 text="¿Aún no tienes cuenta? Crear una cuenta"
+   #n15 link "Crear una cuenta" href="/signup?…"
+  #n16 text="Haz que tu torneo se juegue en serio."
+  #n17 text="Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia pensada para competiciones de fútbol y gaming."

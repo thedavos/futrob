@@ -1,0 +1,11 @@
+$ FUTROB_E2E_TARGET=staging FUTROB_E2E_EVIDENCE="$D/public" npm run test:e2e -- --workers 1
+   ✓ |staging| tests/public/access.e2e.ts > PRO-01 · Registro y acceso desde la portada a 1280px 6.38s
+   ✓ |staging| tests/public/access.e2e.ts > PRO-01 · Registro y acceso desde la portada a 390px 6.21s
+   ✓ |staging| tests/public/access.e2e.ts > PRO-04 · El acceso anónimo a /player preserva el destino sin mostrar el perfil 6.68s
+ ✓ |staging| tests/public/access.e2e.ts (3 tests) 19.27s
+   ✓ |staging| tests/public/health.e2e.ts > PRO-07 · El BFF, la API, Postgres y auth responden sin sesión 3.81s
+ ✓ |staging| tests/public/health.e2e.ts (1 test) 3.81s
+ Test Files  2 passed (2)
+      Tests  4 passed (4)
+   Duration  23.28s
+exit 0
