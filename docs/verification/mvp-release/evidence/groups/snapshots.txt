@@ -1,0 +1,480 @@
+=== clasificado ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nGrupos Costa",177,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Cuadro",83,36],["Lista",67,36],["Todos los equipos",192,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Grupos Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Grupos Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Bracket" [level=1]
+  - paragraph: Eliminación · 2 rondas · Ida y vuelta
+  - paragraph: 1 de 3 cruces oficiales
+  - region "Empates por resolver":
+    - heading "Empates por resolver" [level=2]
+    - paragraph: Los equipos quedaron igualados en todos los criterios. La organización decide quién ocupa el puesto según el reglamento; la decisión queda registrada.
+    - list:
+      - listitem:
+        - text: "Final · Local: Costa 7, por decisión de la organización"
+        - button "Cambiar desempate"
+  - tablist "Vista de las eliminatorias":
+    - tab "Cuadro" [selected]
+    - tab "Lista"
+  - text: Seguir a un equipo
+  - combobox "Seguir a un equipo": Todos los equipos
+  - tabpanel "Cuadro":
+    - region "Eliminación":
+      - heading "Eliminación" [level=2]
+      - paragraph: Elige una ronda o recorre el cuadro de izquierda a derecha.
+      - 'region "Cuadro desplazable: Eliminación"':
+        - region "Semifinales":
+          - heading "Semifinales" [level=3]
+          - paragraph:
+            - time: 22 nov
+          - list:
+            - listitem:
+              - 'link "Semifinales, cruce 1: Costa 7 contra Costa 2. dom, 22 nov, 18:00. Ida y vuelta. Oficial. Global oficial 2 a 2. Ida 1–1 · Vuelta 1–1."':
+                - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters/ab6c3177-fd09-4c58-9788-14cd1d6ed796%3Arules%3A1%3Ageneration%3A1%3Afp%3A34224ac1%3Afixture%3Astage%3A2%3Around%3A1%3Aencounter%3A1
+                - text: Cruce 1 Oficial Costa 7 Costa 2
+            - listitem:
+              - 'link "Semifinales, cruce 2: Costa 8 contra Costa 1. dom, 22 nov, 18:00. Ida y vuelta. Por confirmar."':
+                - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters/ab6c3177-fd09-4c58-9788-14cd1d6ed796%3Arules%3A1%3Ageneration%3A1%3Afp%3A34224ac1%3Afixture%3Astage%3A2%3Around%3A1%3Aencounter%3A2
+                - text: Cruce 2 Por confirmar Costa 8 Costa 1
+        - region "Final":
+          - heading "Final" [level=3]
+          - paragraph:
+            - time: 29 nov
+          - list:
+            - listitem:
+              - text: Campeón Por definir
+              - 'link "Final, cruce 1: Costa 7 contra Ganador de la semifinal 2. dom, 29 nov, 18:00. Ida y vuelta. Rival por definir."':
+                - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters/ab6c3177-fd09-4c58-9788-14cd1d6ed796%3Arules%3A1%3Ageneration%3A1%3Afp%3A34224ac1%3Afixture%3Astage%3A2%3Around%3A2%3Aencounter%3A1
+                - text: Cruce 1 Rival por definir Costa 7 Ganador de semi 2
+              - time: dom, 29 nov, 18:00
+  - list "Estado de los cruces":
+    - listitem: 1 oficial
+    - listitem: 1 por confirmar
+    - listitem: 1 pendiente
+  - paragraph: Horarios en UTC
+- region "Notificaciones"
+
+=== cuadro-final ===
+/copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - button "Compartir"
+  - paragraph: PlayStation
+  - heading "Grupos Costa" [level=1]
+  - text: Publicada
+- navigation "Secciones de la competición":
+  - list:
+    - listitem:
+      - link "Portada":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796
+    - listitem:
+      - link "Calendario y resultados":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/calendar
+    - listitem:
+      - link "Tabla":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+    - listitem:
+      - link "Equipos":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams
+    - listitem:
+      - link "Rankings":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/rankings
+    - listitem:
+      - link "Reglamento":
+        - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/rules
+  - button "Más secciones": Más
+- main:
+  - tablist "Vista de las eliminatorias":
+    - tab "Cuadro" [selected]
+    - tab "Lista"
+  - combobox "Seguir a un equipo": Equipo
+  - list "Estado de los cruces":
+    - listitem: 1 oficial
+    - listitem: 2 por confirmar
+  - tabpanel "Cuadro":
+    - heading "Eliminatorias" [level=2]
+    - paragraph: Horarios en UTC
+    - group "Rondas · Eliminatorias":
+      - text: Rondas
+      - button "Ir a la ronda 1": "1"
+      - button "Ir a la ronda 2": "2"
+      - button "Campeón"
+    - 'region "Cuadro desplazable: Eliminatorias"':
+      - region "Ronda 1":
+        - heading "Ronda 1" [level=3]
+        - paragraph:
+          - time: 22 nov
+        - list:
+          - listitem:
+            - article:
+              - text: Cruce 1 · Ida y vuelta
+              - time: 22 nov
+              - button "Ver cruce 1 de la ronda 1 · Costa 7 · Costa 2"
+              - text: Costa 7 (1 · 1) Costa 2 (1 · 1) Oficial
+              - time: 18:00
+          - listitem:
+            - article:
+              - text: Cruce 2 · Ida y vuelta
+              - time: 22 nov
+              - button "Ver cruce 2 de la ronda 1 · Costa 8 · Costa 1"
+              - text: Costa 8 Costa 1 Pendiente de resultado
+              - time: 18:00
+      - region "Ronda 2":
+        - heading "Ronda 2" [level=3]
+        - paragraph:
+          - time: 29 nov
+        - list:
+          - listitem:
+            - article:
+              - text: Cruce 1 · Ida y vuelta
+              - time: 29 nov
+              - button "Ver cruce 1 de la ronda 2 · Costa 7 · Ganador del cruce 2 (ronda 1)"
+              - text: Costa 7 Ganador del cruce 2 (ronda 1) Pendiente de resultado
+              - time: 18:00
+      - group "Campeón · Por definir":
+        - paragraph: Campeón
+        - paragraph: Por definir
+    - list "Resumen de la etapa":
+      - listitem: 2 rondas
+      - listitem: 3 cruces
+      - listitem: Ida y vuelta
+  - paragraph: Grupos + eliminación · América · 8 equipos
+  - progressbar "Partidos publicados · 13 de 14 oficiales": Partidos publicados · 13 de 14 oficiales x
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+- region "Notificaciones"
+
+=== desempate ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nGrupos Costa",177,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Resolver empate",132,36],["Cuadro",83,36],["Lista",67,36],["Todos los equipos",192,36],["Cancelar",84,36],["Confirmar desempate",166,36]]}
+- status
+- region "Notificaciones"
+- alertdialog "Desempate de Final · Local":
+  - heading "Desempate de Final · Local" [level=2]
+  - paragraph: "Final · Local: empate entre Costa 7 y Costa 2. Elige al equipo que ocupa el puesto. Mientras el siguiente partido no tenga selección ni resultado oficial, podrás cambiarlo o anularlo."
+  - text: Equipo que avanza
+  - combobox "Equipo que avanza": Costa 7
+  - text: Motivo
+  - textbox "Motivo": Decisión reservada de organización
+  - button "Cancelar"
+  - button "Confirmar desempate"
+
+=== empate ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nGrupos Costa",177,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Resolver empate",132,36],["Cuadro",83,36],["Lista",67,36],["Todos los equipos",192,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Grupos Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Grupos Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Bracket" [level=1]
+  - paragraph: Eliminación · 2 rondas · Ida y vuelta
+  - paragraph: 1 de 3 cruces oficiales
+  - region "Empates por resolver":
+    - text: Empate pendiente
+    - heading "Final · Local" [level=2]
+    - paragraph: Costa 7 y Costa 2 empataron.
+    - text: "Final · Local: empate entre Costa 7 y Costa 2"
+    - button "Resolver empate"
+  - tablist "Vista de las eliminatorias":
+    - tab "Cuadro" [selected]
+    - tab "Lista"
+  - text: Seguir a un equipo
+  - combobox "Seguir a un equipo": Todos los equipos
+  - tabpanel "Cuadro":
+    - region "Eliminación":
+      - heading "Eliminación" [level=2]
+      - paragraph: Elige una ronda o recorre el cuadro de izquierda a derecha.
+      - 'region "Cuadro desplazable: Eliminación"':
+        - region "Semifinales":
+          - heading "Semifinales" [level=3]
+          - paragraph:
+            - time: 22 nov
+          - list:
+            - listitem:
+              - 'link "Semifinales, cruce 1: Costa 7 contra Costa 2. dom, 22 nov, 18:00. Ida y vuelta. Oficial. Global oficial 2 a 2. Ida 1–1 · Vuelta 1–1."':
+                - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters/ab6c3177-fd09-4c58-9788-14cd1d6ed796%3Arules%3A1%3Ageneration%3A1%3Afp%3A34224ac1%3Afixture%3Astage%3A2%3Around%3A1%3Aencounter%3A1
+                - text: Cruce 1 Oficial Costa 7 Costa 2
+            - listitem:
+              - 'link "Semifinales, cruce 2: Costa 8 contra Costa 1. dom, 22 nov, 18:00. Ida y vuelta. Por confirmar."':
+                - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters/ab6c3177-fd09-4c58-9788-14cd1d6ed796%3Arules%3A1%3Ageneration%3A1%3Afp%3A34224ac1%3Afixture%3Astage%3A2%3Around%3A1%3Aencounter%3A2
+                - text: Cruce 2 Por confirmar Costa 8 Costa 1
+        - region "Final":
+          - heading "Final" [level=3]
+          - paragraph:
+            - time: 29 nov
+          - list:
+            - listitem:
+              - text: Campeón Por definir
+              - 'link "Final, cruce 1: Ganador de la semifinal 1 · empate pendiente contra Ganador de la semifinal 2. dom, 29 nov, 18:00. Ida y vuelta. Empate pendiente."':
+                - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/ab6c3177-fd09-4c58-9788-14cd1d6ed796/encounters/ab6c3177-fd09-4c58-9788-14cd1d6ed796%3Arules%3A1%3Ageneration%3A1%3Afp%3A34224ac1%3Afixture%3Astage%3A2%3Around%3A2%3Aencounter%3A1
+                - text: Cruce 1 Empate pendiente Pase por decidir Ganador de semi 2
+              - time: dom, 29 nov, 18:00
+  - list "Estado de los cruces":
+    - listitem: 1 oficial
+    - listitem: 1 por confirmar
+    - listitem: 1 pendiente
+  - paragraph: Horarios en UTC
+- region "Notificaciones"
+
+=== grupos ===
+/copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/standings
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Grupos Costa" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Tabla Secciones
+- main:
+  - region "Resumen de la clasificación":
+    - group:
+      - text: Mejor ataque 20
+      - paragraph: Costa 8 · 6,7/PJ
+      - text: Mejor defensa 1
+      - paragraph: Costa 7 · 0,3/PJ
+      - text: Resultados computados 12
+      - paragraph: 8 equipos
+  - region "Clasificación oficial":
+    - heading "Clasificación oficial" [level=2]
+    - paragraph: Oficial
+    - group: Más estadísticas
+    - time: Actualizada 27 dic 2026, 13:54 · UTC
+    - navigation "Grupos":
+      - link "Grupo A":
+        - /url: "#standings-group-A"
+      - link "Grupo B":
+        - /url: "#standings-group-B"
+    - heading "Grupo A" [level=3]
+    - link "Grupos":
+      - /url: "#standings-groups"
+    - group
+    - group "Grupo A":
+      - table:
+        - rowgroup:
+          - row "Pos. Equipo PJ DG Pts":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "PJ"
+            - columnheader "DG"
+            - columnheader "Pts"
+        - rowgroup:
+          - 'row "1 Costa 7 Últimos 5 partidos, el más reciente al final: Derrota, Victoria, Victoria 3 +15 6"':
+            - cell "1"
+            - 'cell "Costa 7 Últimos 5 partidos, el más reciente al final: Derrota, Victoria, Victoria"':
+              - link "Costa 7":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/NiH06kwfAc6m1jmx
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota, Victoria, Victoria"
+            - cell "3"
+            - cell "+15"
+            - cell "6"
+          - 'row "2 Costa 1 Últimos 5 partidos, el más reciente al final: Victoria, Derrota, Victoria 3 +5 6"':
+            - cell "2"
+            - 'cell "Costa 1 Últimos 5 partidos, el más reciente al final: Victoria, Derrota, Victoria"':
+              - link "Costa 1":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/RWh8QKI0ASaPUAqm
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria, Derrota, Victoria"
+            - cell "3"
+            - cell "+5"
+            - cell "6"
+          - 'row "3 Costa 5 Últimos 5 partidos, el más reciente al final: Victoria, Victoria, Derrota 3 -3 6"':
+            - cell "3"
+            - 'cell "Costa 5 Últimos 5 partidos, el más reciente al final: Victoria, Victoria, Derrota"':
+              - link "Costa 5":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/boPvlgLCfqOuaPxU
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria, Victoria, Derrota"
+            - cell "3"
+            - cell "-3"
+            - cell "6"
+          - 'row "4 Costa 3 Últimos 5 partidos, el más reciente al final: Derrota, Derrota, Derrota 3 -17 0"':
+            - cell "4"
+            - 'cell "Costa 3 Últimos 5 partidos, el más reciente al final: Derrota, Derrota, Derrota"':
+              - link "Costa 3":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/lbri1YuhSs6m73L4
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota, Derrota, Derrota"
+            - cell "3"
+            - cell "-17"
+            - cell "0"
+    - text: Los dos primeros clasifican a la siguiente fase Corte de clasificación
+    - heading "Grupo B" [level=3]
+    - link "Grupos":
+      - /url: "#standings-groups"
+    - group
+    - group "Grupo B":
+      - table:
+        - rowgroup:
+          - row "Pos. Equipo PJ DG Pts":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "PJ"
+            - columnheader "DG"
+            - columnheader "Pts"
+        - rowgroup:
+          - 'row "1 Costa 8 Últimos 5 partidos, el más reciente al final: Derrota, Victoria, Victoria 3 +17 6"':
+            - cell "1"
+            - 'cell "Costa 8 Últimos 5 partidos, el más reciente al final: Derrota, Victoria, Victoria"':
+              - link "Costa 8":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/XZynNbY_IU_G8bmc
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota, Victoria, Victoria"
+            - cell "3"
+            - cell "+17"
+            - cell "6"
+          - 'row "2 Costa 2 Últimos 5 partidos, el más reciente al final: Victoria, Derrota, Victoria 3 +7 6"':
+            - cell "2"
+            - 'cell "Costa 2 Últimos 5 partidos, el más reciente al final: Victoria, Derrota, Victoria"':
+              - link "Costa 2":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/m1izEopOHqi8tk1o
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria, Derrota, Victoria"
+            - cell "3"
+            - cell "+7"
+            - cell "6"
+          - 'row "3 Costa 6 Últimos 5 partidos, el más reciente al final: Victoria, Victoria, Derrota 3 -1 6"':
+            - cell "3"
+            - 'cell "Costa 6 Últimos 5 partidos, el más reciente al final: Victoria, Victoria, Derrota"':
+              - link "Costa 6":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/B-U3CAWvsw5FQ9UG
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria, Victoria, Derrota"
+            - cell "3"
+            - cell "-1"
+            - cell "6"
+          - 'row "4 Costa 4 Últimos 5 partidos, el más reciente al final: Derrota, Derrota, Derrota 3 -23 0"':
+            - cell "4"
+            - 'cell "Costa 4 Últimos 5 partidos, el más reciente al final: Derrota, Derrota, Derrota"':
+              - link "Costa 4":
+                - /url: /copa-48ccf13b/ab6c3177-fd09-4c58-9788-14cd1d6ed796/teams/jt4s3FZQlBjtcEIN
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota, Derrota, Derrota"
+            - cell "3"
+            - cell "-23"
+            - cell "0"
+    - text: Los dos primeros clasifican a la siguiente fase Corte de clasificación
+    - paragraph: "Forma: últimos 5 oficiales (más reciente a la derecha)"
+    - paragraph: "Desempate: Puntos → DG → GF"
+    - paragraph: Tabla oficial, calculada solo con resultados oficializados.
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /

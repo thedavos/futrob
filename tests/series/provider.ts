@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { DemoEaWorld } from "../../apps/api/scripts/seed-demo/fake-ea.ts";
 import { createFutrobClient } from "@futrob/sdk";
+import { replayCounts } from "./session.ts";
 import type { league } from "./league.ts";
 
 export type League = Awaited<ReturnType<typeof league>>;
@@ -60,7 +61,11 @@ export async function sync({ home, away, world, base, kickoff, orgId, encounter 
     });
     const completed = await jobs.run(job.id);
     assert.equal(completed.status, "succeeded");
+    const beforeReplay = await replayCounts(orgId);
+    assert.equal(beforeReplay.candidates, 5);
+    assert.equal(beforeReplay.results, 0);
     assert.deepEqual(await jobs.run(job.id), completed);
+    assert.deepEqual(await replayCounts(orgId), beforeReplay);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

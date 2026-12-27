@@ -1,0 +1,133 @@
+/orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e/encounters/34f69eef-58b6-4f65-ab5d-2588e686024e:rules:1:generation:1:fp:dbaba91d:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 976c4870",186,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n5",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 14:08",222,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 976c4870"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga 976c4870 Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 976c4870 vs Club 2 976c4870" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/e64458e3-0d1b-4359-b250-4e4b3a329d1e/competitions/34f69eef-58b6-4f65-ab5d-2588e686024e/encounters
+      - listitem: Club 1 976c4870 vs Club 2 976c4870
+  - button "Actualizar"
+  - text: Liga 976c4870 · Jornada 1 de 1 Programado Club 1 976c4870 Local
+  - time: 11:00
+  - text: Hora de inicio Club 2 976c4870 Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Partido 1 · Elige el registro de EA · dom, 27 dic, 11:00
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 5" [selected]
+    - tab "Reprogramación 0"
+  - tabpanel "Selección y candidatos EA 5":
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "5"
+      - button "Actualizar candidatos"
+      - text: Sincronizado con EA a las 14:03
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+      - button "Sincronizar desde las 14:08" [disabled]
+      - group: Lista consultada a las 14:03 ¿Qué actualiza cada acción?
+      - paragraph: Buscados entre dom, 27 dic, 05:00 y dom, 27 dic, 17:00
+      - list "Partidos EA candidatos":
+        - listitem "Club 2 976c4870 contra Club 1 976c4870, dom, 27 dic, 11:10 · Partido EA 77703006641000":
+          - time: dom, 27 dic, 11:10
+          - text: Sin asignar aquí Club 1 976c4870 2–0 Club 2 976c4870
+          - paragraph: Localía invertida en EA · Club 2 976c4870 0–2 Club 1 976c4870
+          - paragraph: Partido EA 77703006641000
+          - text: 10 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 2 976c4870 contra Club 1 976c4870, dom, 27 dic, 11:35 · Partido EA 77703006641001":
+          - time: dom, 27 dic, 11:35
+          - text: Sin asignar aquí Club 1 976c4870 1–4 Club 2 976c4870
+          - paragraph: Localía invertida en EA · Club 2 976c4870 4–1 Club 1 976c4870
+          - paragraph: Partido EA 77703006641001
+          - text: 35 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 2 976c4870 contra Club 1 976c4870, dom, 27 dic, 12:00 · Partido EA 77703006641002":
+          - time: dom, 27 dic, 12:00
+          - text: Sin asignar aquí Club 1 976c4870 3–3 Club 2 976c4870
+          - paragraph: Localía invertida en EA · Club 2 976c4870 3–3 Club 1 976c4870
+          - paragraph: Partido EA 77703006641002
+          - text: 60 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 2 976c4870 contra Club 1 976c4870, dom, 27 dic, 12:25 · Partido EA 77703006641003":
+          - time: dom, 27 dic, 12:25
+          - text: Sin asignar aquí Club 1 976c4870 2–1 Club 2 976c4870
+          - paragraph: Localía invertida en EA · Club 2 976c4870 1–2 Club 1 976c4870
+          - paragraph: Partido EA 77703006641003
+          - text: 85 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 2 976c4870 contra Club 1 976c4870, dom, 27 dic, 12:50 · Partido EA 77703006641004":
+          - time: dom, 27 dic, 12:50
+          - text: Sin asignar aquí Club 1 976c4870 4–2 Club 2 976c4870
+          - paragraph: Localía invertida en EA · Club 2 976c4870 2–4 Club 1 976c4870
+          - paragraph: Partido EA 77703006641004
+          - text: 110 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+    - region "Partidos oficiales":
+      - heading "Partidos oficiales" [level=2]
+      - paragraph: Cada partido tiene su propio horario. Asigna un partido EA para ver el resultado antes de proponerlo.
+      - list:
+        - listitem "Partido 1":
+          - heading "Partido 1" [level=3]
+          - time: dom, 27 dic, 11:00
+          - paragraph: Sin partido EA asignado
+        - listitem "Partido 2":
+          - heading "Partido 2" [level=3]
+          - time: dom, 27 dic, 11:00
+          - paragraph: Sin partido EA asignado
+      - region "Vista previa":
+        - heading "Vista previa" [level=3]
+        - paragraph: Asigna un partido EA a cada partido oficial para ver la serie.
+        - paragraph: Vista previa local. No se envía nada hasta que confirmes el envío.
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 1 976c4870 Sin propuesta Aún no hay propuesta"
+      - paragraph: Asigna un partido EA a cada partido oficial y propón la selección al rival.
+      - button "Proponer selección" [disabled]
+- region "Notificaciones"

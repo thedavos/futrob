@@ -1,0 +1,17 @@
+200 [ 'organization', 'competitions' ] null
+competition 200 [ 'competition' ] null
+competition/calendar?include=origin,share 200 [ 'calendar' ] null
+[
+  'roundRef',
+  'stageKind',
+  'resultRef',
+  'roundNumber',
+  'scheduledStartAt',
+  'homeTeamName',
+  'awayTeamName',
+  'status',
+  'score',
+  'resultOrigin'
+]
+competition/standings 200 [ 'standings' ] null
+competition/teams 200 [ 'teams' ] null

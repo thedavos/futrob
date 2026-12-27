@@ -1,0 +1,84 @@
+Vitest · full.json · npm run test · exit 0
+884 archivos con 9436 pruebas aprobadas y 1 omitida.
+Selección de archivos que mencionan TEST_DATABASE_URL.
+Se cuentan también los casos en memoria de los archivos mixtos.
+
+pass  skip  archivo
+   1     0  apps/api/scripts/seed-demo/demo-superuser.integration.test.ts
+   3     0  apps/api/src/adapters/authorization/contextual-authorization.migration.integration.test.ts
+  17     0  apps/api/src/adapters/billing/billing-adapters.postgres.integration.test.ts
+   7     0  apps/api/src/adapters/billing/payments/payment-privacy.postgres.integration.test.ts
+   8     0  apps/api/src/adapters/billing/payments/payments.postgres.integration.test.ts
+   4     0  apps/api/src/adapters/competitions/competition-entry-count.test.ts
+   8     0  apps/api/src/adapters/competitions/discovery.integration.test.ts
+  10     0  apps/api/src/adapters/competitions/entry-invitation.repository.contract.test.ts
+  17     0  apps/api/src/adapters/competitions/sanction.repository.contract.test.ts
+  10     0  apps/api/src/adapters/game-data/persistence/postgres-batch-writes.integration.test.ts
+  11     0  apps/api/src/adapters/game-data/provider-reliability.integration.test.ts
+   6     0  apps/api/src/adapters/identity/account-deletion.repositories.integration.test.ts
+   3     0  apps/api/src/adapters/identity/actor-contact.reader.integration.test.ts
+   6     0  apps/api/src/adapters/identity/actor-onboarding.repositories.test.ts
+   2     0  apps/api/src/adapters/identity/actor-preferences.repositories.test.ts
+   1     0  apps/api/src/adapters/identity/onboarding-competition-step.migration.integration.test.ts
+   2     0  apps/api/src/adapters/identity/onboarding-game-step.migration.integration.test.ts
+   1     0  apps/api/src/adapters/notifications/activity-entries.migration.integration.test.ts
+  20     0  apps/api/src/adapters/notifications/activity-entry.repository.contract.test.ts
+  10     0  apps/api/src/adapters/notifications/email-outbox.repository.contract.test.ts
+   8     0  apps/api/src/adapters/organizations/invitation-redemption.integration.test.ts
+   4     0  apps/api/src/adapters/organizations/organization-profile.migration.integration.test.ts
+   2     0  apps/api/src/adapters/persistence/immutable-rows.migration.integration.test.ts
+   8     0  apps/api/src/adapters/persistence/migration-runner.integration.test.ts
+   5     0  apps/api/src/adapters/persistence/postgres.test.ts
+  25     0  apps/api/src/adapters/rate-limit/postgres-rate-limiter.test.ts
+   1     0  apps/api/src/adapters/results/confirmation-deadline.migration.integration.test.ts
+  17     0  apps/api/src/adapters/results/encounter-candidate-association.repository.test.ts
+  40     0  apps/api/src/adapters/results/official-result.repository.test.ts
+   2     0  apps/api/src/adapters/results/official-selection.migration.integration.test.ts
+   7     0  apps/api/src/adapters/scheduling/encounter-schedule.repository.test.ts
+   8     0  apps/api/src/adapters/scheduling/fixture-advancement.postgres.integration.test.ts
+   3     0  apps/api/src/adapters/scheduling/fixture-plan.migration.integration.test.ts
+  15     0  apps/api/src/adapters/scheduling/schedule-change-application.postgres.integration.test.ts
+  52     0  apps/api/src/adapters/scheduling/schedule-change-expiry.postgres.integration.test.ts
+   6     0  apps/api/src/adapters/scheduling/schedule-change-negotiation.postgres.integration.test.ts
+   7     0  apps/api/src/adapters/scheduling/schedule-change-read-coherence.postgres.integration.test.ts
+   7     0  apps/api/src/adapters/scheduling/schedule-change-request.migration.integration.test.ts
+   4     0  apps/api/src/adapters/scheduling/swiss-format.migration.integration.test.ts
+   1     0  apps/api/src/adapters/statistics/manual-contributions.migration.integration.test.ts
+   2     0  apps/api/src/adapters/statistics/statistics-tenant-isolation.contract.test.ts
+   7     0  apps/api/src/adapters/statistics/team-performance-ranking.integration.test.ts
+  18     0  apps/api/src/adapters/teams/repositories.test.ts
+   2     0  apps/api/src/application/competitions/competition-application.integration.test.ts
+  11     0  apps/api/src/application/competitions/competition-invitation-acceptance.integration.test.ts
+  21     0  apps/api/src/di/accessible-competitions.composition.test.ts
+   3     0  apps/api/src/di/account-deletion.postgres.integration.test.ts
+   1     0  apps/api/src/di/billing-sync-transaction.postgres.integration.test.ts
+   7     0  apps/api/src/di/competition-encounters-authorization.integration.test.ts
+   4     0  apps/api/src/di/competition-lifecycle.postgres.integration.test.ts
+  22     0  apps/api/src/di/confirmation-expiry.integration.test.ts
+   1     0  apps/api/src/di/confirmation-expiry.process.integration.test.ts
+   7     0  apps/api/src/di/enqueue-due-provider-syncs.integration.test.ts
+  18     0  apps/api/src/di/fixture-advancement.composition.test.ts
+  16     0  apps/api/src/di/fixture-edit-candidates.composition.test.ts
+  31     0  apps/api/src/di/manual-results.composition.test.ts
+   3     0  apps/api/src/di/official-result-query-budget.postgres.integration.test.ts
+  26     0  apps/api/src/di/official-selection.activity.composition.test.ts
+  22     0  apps/api/src/di/official-selection.composition.integration.test.ts
+   1     0  apps/api/src/di/onboarding-completion.postgres.integration.test.ts
+   3     0  apps/api/src/di/organization-audit.journey.integration.test.ts
+   7     0  apps/api/src/di/organization-audit.postgres.integration.test.ts
+   3     0  apps/api/src/di/provider-sync-candidate-association.integration.test.ts
+   4     0  apps/api/src/di/reschedule-candidate-recalculation.integration.test.ts
+  11     0  apps/api/src/di/swiss-format.postgres.integration.test.ts
+   8     0  apps/api/src/di/upcoming-match-reminders.composition.test.ts
+   8     0  apps/api/src/http/routes/activities.test.ts
+  14     0  apps/api/src/http/routes/encounter-provider-sync.test.ts
+   8     0  apps/api/src/http/routes/official-selection-operator.integration.test.ts
+   8     0  apps/api/src/http/routes/official-selection.integration.test.ts
+  29     1  apps/api/src/http/routes/schedule-change-responses.test.ts
+   2     0  apps/api/src/observability/performance/instrument-pool.postgres.integration.test.ts
+  13     0  apps/auth/src/adapters/auth/auth-postgres.integration.test.ts
+   2     0  apps/auth/src/adapters/auth/database.test.ts
+
+Única omisión y ejecución equivalente en Postgres
+skipped schedule-change responses over HTTP (in memory) rolls back an accepted reschedule and its activity when the fixture update conflicts
+passed schedule-change responses over HTTP (Postgres) rolls back an accepted reschedule and its activity when the fixture update conflicts

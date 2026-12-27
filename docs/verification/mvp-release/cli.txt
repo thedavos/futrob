@@ -1,0 +1,242 @@
+$ npm run cli -- domain-smoke
+> futrob@0.1.0 cli
+> npm run cli -w @futrob/cli -- domain-smoke
+
+
+> @futrob/cli@0.1.0 cli
+> tsx src/main.ts domain-smoke
+
+domain-smoke ok
+{
+  "encounter": {
+    "id": "enc_smoke_1",
+    "competitionId": "comp_smoke_1",
+    "roundId": "round_1",
+    "homeTeamId": "team_home",
+    "awayTeamId": "team_away",
+    "scheduledStartAt": "2026-08-01T18:00:00.000Z",
+    "slots": [
+      {
+        "slotNumber": 1,
+        "scheduledStartAt": "2026-08-01T18:00:00.000Z",
+        "status": "scheduled"
+      },
+      {
+        "slotNumber": 2,
+        "scheduledStartAt": "2026-08-01T18:45:00.000Z",
+        "status": "scheduled"
+      }
+    ]
+  },
+  "selectionStatus": "awaiting_provider_data",
+  "result": {
+    "encounterId": "enc_smoke_1",
+    "selectionStatus": "awaiting_provider_data"
+  }
+}
+Next: wire SelectOfficialMatchesUseCase with in-memory fakes (results-smoke).
+exit 0
+
+$ npm run cli -- e2e-golden-path
+> futrob@0.1.0 cli
+> npm run cli -w @futrob/cli -- e2e-golden-path
+
+
+> @futrob/cli@0.1.0 cli
+> tsx src/main.ts e2e-golden-path
+
+→ 1/8 meta.ping
+→ 2/8 organizations.create
+→ 3/8 competitions.createDraft
+→ 4/8 teams.createTeam ×2
+→ 5/8 competitions.registerTeamEntry ×2
+→ 6/8 entries.approve ×2
+→ 7/8 competitions.publish
+→ 8/8 encounters.generateFixture
+Golden path OK
+{
+  "organizationId": "af6fe8fa-a74f-488d-ad7d-2d8d392e96d9",
+  "competitionId": "60db3128-0336-4fde-b577-e3dfafc3dfb7",
+  "fixturePlanId": "60db3128-0336-4fde-b577-e3dfafc3dfb7:rules:1:generation:1:fp:77c5b3e9:fixture",
+  "format": "league",
+  "roundCount": 1,
+  "encounterCount": 1
+}
+exit 0
+
+$ npm run cli -- swiss-smoke
+> futrob@0.1.0 cli
+> npm run cli -w @futrob/cli -- swiss-smoke
+
+
+> @futrob/cli@0.1.0 cli
+> tsx src/main.ts swiss-smoke
+
+{
+  "ok": true,
+  "failures": [],
+  "even": [
+    {
+      "round": 1,
+      "tables": [
+        {
+          "home": "team_1",
+          "away": "team_5"
+        },
+        {
+          "home": "team_2",
+          "away": "team_6"
+        },
+        {
+          "home": "team_3",
+          "away": "team_7"
+        },
+        {
+          "home": "team_4",
+          "away": "team_8"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "tables": [
+        {
+          "home": "team_1",
+          "away": "team_3"
+        },
+        {
+          "home": "team_2",
+          "away": "team_4"
+        },
+        {
+          "home": "team_5",
+          "away": "team_7"
+        },
+        {
+          "home": "team_6",
+          "away": "team_8"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "tables": [
+        {
+          "home": "team_1",
+          "away": "team_2"
+        },
+        {
+          "home": "team_3",
+          "away": "team_5"
+        },
+        {
+          "home": "team_4",
+          "away": "team_6"
+        },
+        {
+          "home": "team_7",
+          "away": "team_8"
+        }
+      ]
+    }
+  ],
+  "odd": [
+    {
+      "round": 1,
+      "tables": [
+        {
+          "home": "team_1",
+          "away": "team_4"
+        },
+        {
+          "home": "team_2",
+          "away": "team_5"
+        },
+        {
+          "home": "team_3",
+          "away": "team_6"
+        },
+        {
+          "home": "team_7",
+          "away": null
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "tables": [
+        {
+          "home": "team_1",
+          "away": "team_3"
+        },
+        {
+          "home": "team_7",
+          "away": "team_2"
+        },
+        {
+          "home": "team_4",
+          "away": "team_5"
+        },
+        {
+          "home": "team_6",
+          "away": null
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "tables": [
+        {
+          "home": "team_7",
+          "away": "team_1"
+        },
+        {
+          "home": "team_6",
+          "away": "team_2"
+        },
+        {
+          "home": "team_3",
+          "away": "team_4"
+        },
+        {
+          "home": "team_5",
+          "away": null
+        }
+      ]
+    }
+  ],
+  "resting": [
+    "team_7",
+    "team_6",
+    "team_5"
+  ]
+}
+swiss-smoke OK
+exit 0
+
+$ npm run cli -- e2e-golden-path --format swiss --superuser <actor-local>
+> futrob@0.1.0 cli
+> npm run cli -w @futrob/cli -- e2e-golden-path --format swiss --superuser ***
+
+
+> @futrob/cli@0.1.0 cli
+> tsx src/main.ts e2e-golden-path --format swiss --superuser ***
+
+→ 1/8 meta.ping
+→ 2/8 organizations.create
+→ 3/8 competitions.createDraft
+→ 4/8 teams.createTeam ×4
+→ 5/8 competitions.registerTeamEntry ×4
+→ 6/8 entries.approve ×4
+→ 7/8 competitions.publish
+→ 8/8 encounters.generateFixture
+Golden path OK
+{
+  "organizationId": "001dbbfa-9e5d-4faf-b558-dbf7fdc635a8",
+  "competitionId": "73a6928c-472f-4d77-a8f5-615b45ef01c1",
+  "fixturePlanId": "73a6928c-472f-4d77-a8f5-615b45ef01c1:rules:1:generation:1:fp:2c12a9ba:fixture",
+  "format": "swiss",
+  "roundCount": 2,
+  "encounterCount": 2
+}
+exit 0

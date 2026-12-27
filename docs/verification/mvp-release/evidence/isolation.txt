@@ -1,0 +1,8 @@
+200 /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+GET /api/v1/organizations/95ab2d8d-0407-451a-8615-7dbdb21c2db2/competitions/2866074b-c7f0-441d-8c74-ffcdd627af64 403
+POST /api/v1/organizations/95ab2d8d-0407-451a-8615-7dbdb21c2db2/competitions/2866074b-c7f0-441d-8c74-ffcdd627af64/pause 403
+GET /api/v1/organizations/95ab2d8d-0407-451a-8615-7dbdb21c2db2/competitions/90bc86a8-c041-4167-ba50-721319e86d5c 404
+POST /api/v1/organizations/95ab2d8d-0407-451a-8615-7dbdb21c2db2/competitions/90bc86a8-c041-4167-ba50-721319e86d5c/pause 403
+[{"kind":"private draft","method":"GET","status":403,"code":"authorization.forbidden","keys":["code","messageKey","requestId"]},{"kind":"private draft","method":"POST","status":403,"code":"authorization.forbidden","keys":["code","messageKey","requestId"]},{"kind":"absent","method":"GET","status":404,"code":"authorization.scope_not_found","keys":["code","messageKey","requestId"]},{"kind":"absent","method":"POST","status":403,"code":"authorization.forbidden","keys":["code","messageKey","requestId"]}]
+200 /orgs/95ab2d8d-0407-451a-8615-7dbdb21c2db2
+owner readback 200 draft

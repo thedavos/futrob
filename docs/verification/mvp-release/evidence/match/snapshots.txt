@@ -1,0 +1,2798 @@
+=== 01-antes-sync ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n0",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar con EA",167,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 48ccf13b vs Club 2 48ccf13b" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+      - listitem: Club 1 48ccf13b vs Club 2 48ccf13b
+  - button "Actualizar"
+  - text: Liga 48ccf13b · Jornada 1 de 1 Programado Club 1 48ccf13b Local
+  - time: 10:00
+  - text: Hora de inicio Club 2 48ccf13b Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Sin partidos EA en los horarios consultados
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 0" [selected]
+    - tab "Reprogramación 0"
+  - tabpanel "Selección y candidatos EA 0":
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "0"
+      - button "Actualizar candidatos"
+      - text: Busca partidos en EA después de jugar
+      - paragraph: Sincronizar usa el cupo de la organización.
+      - button "Sincronizar con EA"
+      - group: Lista consultada a las 13:45 ¿Qué actualiza cada acción?
+      - heading "Sin partidos EA todavía" [level=3]
+      - paragraph: Buscados entre dom, 27 dic, 04:00 y dom, 27 dic, 16:00
+      - paragraph: No hay partidos EA entre ambos clubes cerca del horario.
+    - region "Partidos oficiales":
+      - heading "Partidos oficiales" [level=2]
+      - paragraph: Cada partido tiene su propio horario. Asigna un partido EA para ver el resultado antes de proponerlo.
+      - list:
+        - listitem "Partido 1":
+          - heading "Partido 1" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+        - listitem "Partido 2":
+          - heading "Partido 2" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+      - region "Vista previa":
+        - heading "Vista previa" [level=3]
+        - paragraph: Asigna un partido EA a cada partido oficial para ver la serie.
+        - paragraph: Vista previa local. No se envía nada hasta que confirmes el envío.
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 1 48ccf13b Sin propuesta Aún no hay propuesta"
+      - paragraph: Asigna un partido EA a cada partido oficial y propón la selección al rival.
+      - button "Proponer selección" [disabled]
+- region "Notificaciones"
+
+=== 02-sync ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 13:50",221,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 48ccf13b vs Club 2 48ccf13b" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+      - listitem: Club 1 48ccf13b vs Club 2 48ccf13b
+  - button "Actualizar"
+  - text: Liga 48ccf13b · Jornada 1 de 1 Programado Club 1 48ccf13b Local
+  - time: 10:00
+  - text: Hora de inicio Club 2 48ccf13b Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Partido 1 · Elige el registro de EA · dom, 27 dic, 10:00
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 3" [selected]
+    - tab "Reprogramación 0"
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "3"
+      - button "Actualizar candidatos"
+      - text: Sincronizado con EA a las 13:45
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+      - button "Sincronizar desde las 13:50" [disabled]
+      - group: Lista consultada a las 13:45 ¿Qué actualiza cada acción?
+      - paragraph: Buscados entre dom, 27 dic, 04:00 y dom, 27 dic, 16:00
+      - list "Partidos EA candidatos":
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:10 · Partido EA 77704232891000":
+          - time: dom, 27 dic, 10:10
+          - text: Sin asignar aquí Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891000
+          - text: 10 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:35 · Partido EA 77704232891001":
+          - time: dom, 27 dic, 10:35
+          - text: Sin asignar aquí Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891001
+          - text: 35 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 11:00 · Partido EA 77704232891002":
+          - time: dom, 27 dic, 11:00
+          - text: Sin asignar aquí Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891002
+          - text: 60 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+    - region "Partidos oficiales":
+      - heading "Partidos oficiales" [level=2]
+      - paragraph: Cada partido tiene su propio horario. Asigna un partido EA para ver el resultado antes de proponerlo.
+      - list:
+        - listitem "Partido 1":
+          - heading "Partido 1" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+        - listitem "Partido 2":
+          - heading "Partido 2" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+      - region "Vista previa":
+        - heading "Vista previa" [level=3]
+        - paragraph: Asigna un partido EA a cada partido oficial para ver la serie.
+        - paragraph: Vista previa local. No se envía nada hasta que confirmes el envío.
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 1 48ccf13b Sin propuesta Aún no hay propuesta"
+      - paragraph: Asigna un partido EA a cada partido oficial y propón la selección al rival.
+      - button "Proponer selección" [disabled]
+- region "Notificaciones"
+
+=== 03-sync-reload ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 13:50",221,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 48ccf13b vs Club 2 48ccf13b" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+      - listitem: Club 1 48ccf13b vs Club 2 48ccf13b
+  - button "Actualizar"
+  - text: Liga 48ccf13b · Jornada 1 de 1 Programado Club 1 48ccf13b Local
+  - time: 10:00
+  - text: Hora de inicio Club 2 48ccf13b Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Partido 1 · Elige el registro de EA · dom, 27 dic, 10:00
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 3" [selected]
+    - tab "Reprogramación 0"
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "3"
+      - button "Actualizar candidatos"
+      - text: Sincronizado con EA a las 13:45
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+      - button "Sincronizar desde las 13:50" [disabled]
+      - group: Lista consultada a las 13:45 ¿Qué actualiza cada acción?
+      - paragraph: Buscados entre dom, 27 dic, 04:00 y dom, 27 dic, 16:00
+      - list "Partidos EA candidatos":
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:10 · Partido EA 77704232891000":
+          - time: dom, 27 dic, 10:10
+          - text: Sin asignar aquí Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891000
+          - text: 10 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:35 · Partido EA 77704232891001":
+          - time: dom, 27 dic, 10:35
+          - text: Sin asignar aquí Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891001
+          - text: 35 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 11:00 · Partido EA 77704232891002":
+          - time: dom, 27 dic, 11:00
+          - text: Sin asignar aquí Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891002
+          - text: 60 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+    - region "Partidos oficiales":
+      - heading "Partidos oficiales" [level=2]
+      - paragraph: Cada partido tiene su propio horario. Asigna un partido EA para ver el resultado antes de proponerlo.
+      - list:
+        - listitem "Partido 1":
+          - heading "Partido 1" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+        - listitem "Partido 2":
+          - heading "Partido 2" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+      - region "Vista previa":
+        - heading "Vista previa" [level=3]
+        - paragraph: Asigna un partido EA a cada partido oficial para ver la serie.
+        - paragraph: Vista previa local. No se envía nada hasta que confirmes el envío.
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 1 48ccf13b Sin propuesta Aún no hay propuesta"
+      - paragraph: Asigna un partido EA a cada partido oficial y propón la selección al rival.
+      - button "Proponer selección" [disabled]
+- region "Notificaciones"
+
+=== 04-propuesta ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 13:50",221,36],["Cancelar",82,35],["Enviar propuesta",131,35],["Cerrar",43,43]]}
+- status
+- status
+- main:
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Partidos EA candidatos":
+      - text: Sincronizado con EA a las 13:45
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+    - region "Partidos oficiales":
+      - list:
+        - listitem "Partido 1":
+          - heading "Partido 1" [level=3]
+          - time: dom, 27 dic, 10:00
+          - button "Quitar partido EA del partido 1"
+          - text: Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891000 · jugado dom, 27 dic, 10:10
+        - listitem "Partido 2":
+          - heading "Partido 2" [level=3]
+          - time: dom, 27 dic, 10:00
+          - button "Quitar partido EA del partido 2"
+          - text: Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891001 · jugado dom, 27 dic, 10:35
+    - region "Selección oficial":
+      - status
+- region "Notificaciones"
+- dialog "Proponer la selección al rival":
+  - heading "Proponer la selección al rival" [level=2]
+  - paragraph: El rival recibirá estos partidos EA para confirmarlos, rechazarlos o proponer otros.
+  - group "Partidos que envías":
+    - text: Partidos que envías
+    - list:
+      - listitem: "Partido 1: Club 1 48ccf13b 2–0 Club 2 48ccf13b Partido EA 77704232891000 · jugado dom, 27 dic, 10:10"
+      - listitem: "Partido 2: Club 1 48ccf13b 1–4 Club 2 48ccf13b Partido EA 77704232891001 · jugado dom, 27 dic, 10:35"
+    - region "Vista previa":
+      - heading "Vista previa" [level=3]
+      - group "Global":
+        - text: Global Club 1 48ccf13b 3–4 Club 2 48ccf13b
+        - paragraph: Gana Club 2 48ccf13b
+      - paragraph: Vista previa local. No se envía nada hasta que confirmes el envío.
+  - button "Cancelar"
+  - button "Enviar propuesta"
+  - button "Cerrar"
+
+=== 05-propuesta-enviada ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 13:50",221,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 48ccf13b vs Club 2 48ccf13b" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+      - listitem: Club 1 48ccf13b vs Club 2 48ccf13b
+  - button "Actualizar"
+  - text: Liga 48ccf13b · Jornada 1 de 1 Esperando confirmación del rival Club 1 48ccf13b Local
+  - time: 10:00
+  - text: Hora de inicio Club 2 48ccf13b Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Le toca responder a Club 2 48ccf13b
+    - paragraph: Hasta lun, 28 dic, 13:46. Si vence el plazo, revisará la organización. Aún no suma.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 3" [selected]
+    - tab "Reprogramación 0"
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status: Propuesta enviada al rival.
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 1 48ccf13b Esperando confirmación del rival Versión 1 Ronda 1"
+      - paragraph: Todavía no es un resultado oficial y no genera estadísticas.
+      - paragraph: Plazo de respuesta hasta 28 dic 2026, 13:46
+      - region "Propuestas":
+        - heading "Propuestas" [level=3]
+        - list:
+          - listitem "Propuesta 1 · ronda 1":
+            - text: Propuesta 1 · ronda 1 Vigente
+            - paragraph:
+              - text: De Club 1 48ccf13b ·
+              - time: 27 dic 2026, 13:46
+            - list:
+              - listitem: "Partido 1: Club 1 48ccf13b 2–0 Club 2 48ccf13b Partido EA 77704232891000 · jugado dom, 27 dic, 10:10"
+              - listitem: "Partido 2: Club 1 48ccf13b 1–4 Club 2 48ccf13b Partido EA 77704232891001 · jugado dom, 27 dic, 10:35"
+      - group "Global propuesto":
+        - paragraph: Global propuesto
+        - text: Club 1 48ccf13b 3–4 Club 2 48ccf13b
+      - paragraph: Si elegiste mal, abre una disputa antes de que venza el plazo.
+      - button "Abrir disputa"
+      - button "Historial de la selección"
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "3"
+      - button "Actualizar candidatos"
+      - text: Sincronizado con EA a las 13:45
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+      - button "Sincronizar desde las 13:50" [disabled]
+      - group: Lista consultada a las 13:46 ¿Qué actualiza cada acción?
+      - paragraph: Buscados entre dom, 27 dic, 04:00 y dom, 27 dic, 16:00
+      - list "Partidos EA candidatos":
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:10 · Partido EA 77704232891000":
+          - time: dom, 27 dic, 10:10
+          - text: Propuesta · Partido 1 Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891000
+          - text: 10 min después Duración desconocida 2 jugadores registrados
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:35 · Partido EA 77704232891001":
+          - time: dom, 27 dic, 10:35
+          - text: Propuesta · Partido 2 Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891001
+          - text: 35 min después Duración desconocida 2 jugadores registrados
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 11:00 · Partido EA 77704232891002":
+          - time: dom, 27 dic, 11:00
+          - text: Sin asignar aquí Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891002
+          - text: 60 min después Duración desconocida 2 jugadores registrados
+- region "Notificaciones"
+
+=== 06-rival ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 13:50",221,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/invitations
+  - button "Abrir menú de cuenta": C2 Capitán Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 48ccf13b vs Club 2 48ccf13b" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+      - listitem: Club 1 48ccf13b vs Club 2 48ccf13b
+  - button "Actualizar"
+  - text: Liga 48ccf13b · Jornada 1 de 1 Esperando confirmación del rival Club 1 48ccf13b Local
+  - time: 10:00
+  - text: Hora de inicio Club 2 48ccf13b Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Revisa la propuesta de Club 1 48ccf13b
+    - paragraph: Hasta lun, 28 dic, 13:46. Si vence el plazo, revisará la organización. Aún no suma.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 3" [selected]
+    - tab "Reprogramación 0"
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 2 48ccf13b Esperando confirmación del rival Versión 1 Ronda 1"
+      - paragraph: Todavía no es un resultado oficial y no genera estadísticas.
+      - paragraph: Plazo de respuesta hasta 28 dic 2026, 13:46
+      - region "Propuestas":
+        - heading "Propuestas" [level=3]
+        - list:
+          - listitem "Propuesta 1 · ronda 1":
+            - text: Propuesta 1 · ronda 1 Vigente
+            - paragraph:
+              - text: De Club 1 48ccf13b ·
+              - time: 27 dic 2026, 13:46
+            - list:
+              - listitem: "Partido 1: Club 1 48ccf13b 2–0 Club 2 48ccf13b Partido EA 77704232891000 · jugado dom, 27 dic, 10:10"
+              - listitem: "Partido 2: Club 1 48ccf13b 1–4 Club 2 48ccf13b Partido EA 77704232891001 · jugado dom, 27 dic, 10:35"
+      - group "Global propuesto":
+        - paragraph: Global propuesto
+        - text: Club 1 48ccf13b 3–4 Club 2 48ccf13b
+      - button "Confirmar propuesta"
+      - button "Rechazar"
+      - button "Proponer alternativa" [disabled]
+      - button "Abrir disputa"
+      - button "Historial de la selección"
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "3"
+      - button "Actualizar candidatos"
+      - text: Sincronizado con EA a las 13:45
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+      - button "Sincronizar desde las 13:50" [disabled]
+      - group: Lista consultada a las 13:46 ¿Qué actualiza cada acción?
+      - paragraph: Buscados entre dom, 27 dic, 04:00 y dom, 27 dic, 16:00
+      - list "Partidos EA candidatos":
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:10 · Partido EA 77704232891000":
+          - time: dom, 27 dic, 10:10
+          - text: Propuesta · Partido 1 Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 2–0 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891000
+          - text: 10 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 10:35 · Partido EA 77704232891001":
+          - time: dom, 27 dic, 10:35
+          - text: Propuesta · Partido 2 Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 1–4 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891001
+          - text: 35 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 1 48ccf13b contra Club 2 48ccf13b, dom, 27 dic, 11:00 · Partido EA 77704232891002":
+          - time: dom, 27 dic, 11:00
+          - text: Sin asignar aquí Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Club 1 48ccf13b 3–3 Club 2 48ccf13b
+          - paragraph: Partido EA 77704232891002
+          - text: 60 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+- region "Notificaciones"
+
+=== 07-confirmar ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36],["Actualizar candidatos",183,36],["Sincronizar desde las 13:50",221,36],["Cancelar",82,35],["Confirmar",90,35],["Cerrar",43,43]]}
+- status
+- status
+- main:
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Selección oficial":
+      - status
+    - region "Partidos EA candidatos":
+      - text: Sincronizado con EA a las 13:45
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+- region "Notificaciones"
+- dialog "Confirmar la propuesta del rival":
+  - heading "Confirmar la propuesta del rival" [level=2]
+  - paragraph: Si no hay alertas de integridad, el resultado será oficial y contará en la tabla. Si las hay, decidirá la organización.
+  - group "Propuesta a la que respondes":
+    - text: Propuesta a la que respondes
+    - list:
+      - listitem: "Partido 1: Club 1 48ccf13b 2–0 Club 2 48ccf13b Partido EA 77704232891000 · jugado dom, 27 dic, 10:10"
+      - listitem: "Partido 2: Club 1 48ccf13b 1–4 Club 2 48ccf13b Partido EA 77704232891001 · jugado dom, 27 dic, 10:35"
+    - region "Vista previa":
+      - heading "Vista previa" [level=3]
+      - group "Global":
+        - text: Global Club 1 48ccf13b 3–4 Club 2 48ccf13b
+        - paragraph: Gana Club 2 48ccf13b
+      - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - button "Cancelar"
+  - button "Confirmar"
+  - button "Cerrar"
+
+=== 08-reload-oficial ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n3",214,36],["Reprogramación\n0",161,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team/invitations
+  - button "Abrir menú de cuenta": C2 Capitán Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 48ccf13b vs Club 2 48ccf13b" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+      - listitem: Club 1 48ccf13b vs Club 2 48ccf13b
+  - button "Actualizar"
+  - text: Liga 48ccf13b · Jornada 1 de 1 Resultado oficial aprobado Club 1 48ccf13b Local 3–4 Global oficial · Gana Club 2 48ccf13b Club 2 48ccf13b Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026 · 10:00
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status: Resultado oficial · Ya cuenta para la clasificación.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen" [selected]
+    - tab "Selección y candidatos EA 3"
+    - tab "Reprogramación 0"
+  - tabpanel "Resumen":
+    - region "Resultado oficial aprobado":
+      - heading "Resultado oficial aprobado" [level=2]
+      - paragraph: Validado (Propuesta 1 · ronda 1 · por acuerdo de los equipos). Ya cuenta en clasificación y estadísticas oficiales.
+      - text: Aprobada
+      - table:
+        - rowgroup:
+          - row "Partido oficial Respaldo EA Marcador oficial":
+            - columnheader "Partido oficial"
+            - columnheader "Respaldo EA"
+            - columnheader "Marcador oficial"
+        - rowgroup:
+          - row "Partido 1 dom, 27 dic, 10:00 Partido EA 77704232891000 dom, 27 dic, 10:10 · 2 jugadores registrados Marcador oficial 2 a 0":
+            - cell "Partido 1 dom, 27 dic, 10:00":
+              - text: Partido 1
+              - paragraph:
+                - time: dom, 27 dic, 10:00
+            - cell "Partido EA 77704232891000 dom, 27 dic, 10:10 · 2 jugadores registrados":
+              - text: Partido EA 77704232891000
+              - paragraph: dom, 27 dic, 10:10 · 2 jugadores registrados
+            - cell "Marcador oficial 2 a 0"
+          - row "Partido 2 dom, 27 dic, 10:00 Partido EA 77704232891001 dom, 27 dic, 10:35 · 2 jugadores registrados Marcador oficial 1 a 4":
+            - cell "Partido 2 dom, 27 dic, 10:00":
+              - text: Partido 2
+              - paragraph:
+                - time: dom, 27 dic, 10:00
+            - cell "Partido EA 77704232891001 dom, 27 dic, 10:35 · 2 jugadores registrados":
+              - text: Partido EA 77704232891001
+              - paragraph: dom, 27 dic, 10:35 · 2 jugadores registrados
+            - cell "Marcador oficial 1 a 4"
+          - row "Marcador global Gana Club 2 48ccf13b Marcador oficial 3 a 4":
+            - cell "Marcador global"
+            - cell "Gana Club 2 48ccf13b":
+              - paragraph: Gana Club 2 48ccf13b
+            - cell "Marcador oficial 3 a 4"
+      - paragraph: "Horario protegido: no se admiten reprogramaciones tras la aprobación."
+    - region "Resumen operativo":
+      - heading "Resumen operativo" [level=2]
+      - paragraph: 3 candidatos EA · 0 reprogramaciones · 3 eventos en historial
+      - button "Ver selección y candidatos"
+- region "Notificaciones"
+
+=== actividad ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Más recientes primero",162,36],["Todas",56,36],["Pendientes",85,36],["Partidos",69,36],["Inscripciones",96,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Actividad" [level=1]
+  - paragraph: Liga 48ccf13b
+  - button "Más recientes primero"
+  - tablist "Filtrar actividad":
+    - tab "Todas" [selected]
+    - tab "Pendientes"
+    - tab "Partidos"
+    - tab "Inscripciones"
+  - tabpanel "Todas":
+    - list "Actividad":
+      - listitem:
+        - heading "Hoy" [level=2]
+        - time: 08:51
+        - button "El organizador revocó una sanción Club 2 48ccf13b"
+      - listitem:
+        - time: 08:51
+        - button "El organizador impuso una sanción Club 2 48ccf13b"
+      - listitem:
+        - time: 08:46
+        - button "Selección respondida Club 1 48ccf13b vs Club 2 48ccf13b"
+      - listitem:
+        - time: 08:46
+        - button "Resultado oficial Club 1 48ccf13b vs Club 2 48ccf13b"
+      - listitem:
+        - time: 08:44
+        - button "Competición publicada"
+      - listitem:
+        - time: 08:44
+        - button "Inscripción aprobada Club 2 48ccf13b"
+      - listitem:
+        - time: 08:44
+        - button "Inscripción de equipo Club 2 48ccf13b"
+      - listitem:
+        - time: 08:44
+        - button "Inscripción aprobada Club 1 48ccf13b"
+      - listitem:
+        - time: 08:44
+        - button "Inscripción de equipo Club 1 48ccf13b"
+- region "Notificaciones"
+
+=== auditoria ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Acción",192,36],["Actor",192,36],["Fechas",93,36],["Búsqueda avanzada",36,36],["Ver detalle de Resultado aprobado",16,42],["Enfrentamiento sin nombre",142,19],["Ver detalle de Selección confirmada",16,42],["Enfrentamiento sin nombre",142,19],["Ver detalle de Selección propuesta",16,42],["Enfrentamiento sin nombre",142,19],["Ver detalle de Fixture generado",16,42],["Calendario sin nombre",119,19],["Ver detalle de Competición publicada",16,42],["Liga 48ccf13b",80,19],["Ver detalle de Club asociado",16,42],["Club 2 48ccf13b",94,19],["Ver detalle de Jugador añadido a la plantilla",16,42],["Equipo sin nombre",99,19],["Ver detalle de Inscripción aprobada",16,42],["Club 2 48ccf13b",94,19],["Ver detalle de Equipo inscrito",16,42],["Club 2 48ccf13b",94,19],["Ver detalle de Club asociado",16,42],["Club 1 48ccf13b",94,19],["Ver detalle de Jugador añadido a la plantilla",16,42],["Equipo sin nombre",99,19],["Ver detalle de Inscripción aprobada",16,42],["Club 1 48ccf13b",94,19],["Ver detalle de Equipo inscrito",16,42],["Club 1 48ccf13b",94,19],["Ver detalle de Competición creada",16,42],["Liga 48ccf13b",80,19],["Anterior",98,36],["Siguiente",106,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Auditoría" [level=1]
+  - paragraph: Liga 48ccf13b
+  - group "Vista de auditoría":
+    - button "Cronología" [pressed]
+    - button "Por recurso"
+  - form "Filtrar auditoría":
+    - combobox "Acción": Todas las acciones
+    - combobox "Actor": Todos los actores
+    - button "Fechas"
+    - button "Búsqueda avanzada"
+  - region "Historial de auditoría":
+    - heading "Hoy 27 de diciembre de 2026" [level=2]
+    - list:
+      - listitem:
+        - button "Ver detalle de Resultado aprobado"
+        - time: 08:46
+        - strong: Capitán 2
+        - text: aprobó el resultado Enfrentamiento sin nombre · 27 de diciembre de 2026 a las 8:46:16
+        - link "Enfrentamiento sin nombre":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461%3Arules%3A1%3Ageneration%3A1%3Afp%3A32f4c2ff%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1
+      - listitem:
+        - button "Ver detalle de Selección confirmada"
+        - time: 08:46
+        - strong: Capitán 2
+        - text: confirmó la selección Enfrentamiento sin nombre · 27 de diciembre de 2026 a las 8:46:16
+        - link "Enfrentamiento sin nombre":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461%3Arules%3A1%3Ageneration%3A1%3Afp%3A32f4c2ff%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1
+      - listitem:
+        - button "Ver detalle de Selección propuesta"
+        - time: 08:46
+        - strong: Capitán 1
+        - text: propuso una selección Enfrentamiento sin nombre · 27 de diciembre de 2026 a las 8:46:12
+        - link "Enfrentamiento sin nombre":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461%3Arules%3A1%3Ageneration%3A1%3Afp%3A32f4c2ff%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1
+      - listitem:
+        - button "Ver detalle de Fixture generado"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: generó el fixture Calendario sin nombre · 27 de diciembre de 2026 a las 8:44:31
+        - link "Calendario sin nombre":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+      - listitem:
+        - button "Ver detalle de Competición publicada"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: publicó la competición Liga 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Liga 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+      - listitem:
+        - button "Ver detalle de Club asociado"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: asoció un club Club 2 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Club 2 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+      - listitem:
+        - button "Ver detalle de Jugador añadido a la plantilla"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: añadió un jugador a la plantilla Equipo sin nombre · 27 de diciembre de 2026 a las 8:44:31
+        - link "Equipo sin nombre":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+      - listitem:
+        - button "Ver detalle de Inscripción aprobada"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: aprobó una inscripción Club 2 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Club 2 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+      - listitem:
+        - button "Ver detalle de Equipo inscrito"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: inscribió un equipo Club 2 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Club 2 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+      - listitem:
+        - button "Ver detalle de Club asociado"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: asoció un club Club 1 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Club 1 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+      - listitem:
+        - button "Ver detalle de Jugador añadido a la plantilla"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: añadió un jugador a la plantilla Equipo sin nombre · 27 de diciembre de 2026 a las 8:44:31
+        - link "Equipo sin nombre":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+      - listitem:
+        - button "Ver detalle de Inscripción aprobada"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: aprobó una inscripción Club 1 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Club 1 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+      - listitem:
+        - button "Ver detalle de Equipo inscrito"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: inscribió un equipo Club 1 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Club 1 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+      - listitem:
+        - button "Ver detalle de Competición creada"
+        - time: 08:44
+        - strong: Liga Costa
+        - text: creó la competición Liga 48ccf13b · 27 de diciembre de 2026 a las 8:44:31
+        - link "Liga 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+  - text: Mostrando 14 eventos · Más recientes primero
+  - navigation "Paginación":
+    - button "Anterior" [disabled]
+    - text: Página 1
+    - button "Siguiente" [disabled]
+- region "Notificaciones"
+
+=== calendario ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Calendario y resultados Secciones
+- main:
+  - tablist "Vista del calendario":
+    - tab "Por jornadas" [selected]
+    - tab "Agenda"
+  - combobox "Filtrar por equipo": Equipo
+  - status: 1 partido Horarios en UTC
+  - button "Estado"
+  - tabpanel:
+    - region "Jornada 1":
+      - heading "Jornada 1" [level=2]
+      - paragraph: 1 partido
+      - list:
+        - listitem:
+          - article "Club 1 48ccf13b contra Club 2 48ccf13b":
+            - paragraph:
+              - time: dom, 27 dic, 10:00
+            - text: Oficial Club 1 48ccf13b Club 2 48ccf13b 2–0 · 1–4
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== cover ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - paragraph: Liga · América · 2 equipos
+  - progressbar "Partidos publicados · 1 de 1 oficiales": Partidos publicados · 1 de 1 oficiales x
+- navigation "Secciones de la competición":
+  - group: Portada Secciones
+- main:
+  - article "Partido destacado":
+    - text: Último resultado oficial
+    - paragraph: J1
+    - link "Ver partidos de Club 1 48ccf13b":
+      - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar?team=Club+1+48ccf13b
+      - text: Club 1 48ccf13b
+    - text: Posición 2 · Puntos 0 2–0 · 1–4
+    - link "Ver partidos de Club 2 48ccf13b":
+      - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar?team=Club+2+48ccf13b
+      - text: Club 2 48ccf13b
+    - text: Posición 1 · Puntos 3
+    - time: dom, 27 dic, 10:00 · UTC
+  - link "Tabla oficial":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+  - paragraph: No hay próximos partidos programados.
+  - link "Ver calendario completo":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar
+  - heading "Tabla oficial" [level=2]
+  - link "Ver tabla completa":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+  - group "Tabla oficial":
+    - table:
+      - rowgroup:
+        - row "Pos. Equipo PJ Pts":
+          - columnheader "Pos."
+          - columnheader "Equipo"
+          - columnheader "PJ"
+          - columnheader "Pts"
+      - rowgroup:
+        - row "1 Partido destacado Club 2 48ccf13b 1 3":
+          - cell "1 Partido destacado"
+          - cell "Club 2 48ccf13b":
+            - link "Club 2 48ccf13b":
+              - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/43ovACZTrZVTSjNa
+          - cell "1"
+          - cell "3"
+        - row "2 Partido destacado Club 1 48ccf13b 1 0":
+          - cell "2 Partido destacado"
+          - cell "Club 1 48ccf13b":
+            - link "Club 1 48ccf13b":
+              - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/Y3C25t2Ug9oW5_53
+          - cell "1"
+          - cell "0"
+  - paragraph: Partido destacado
+  - heading "Líderes individuales" [level=2]
+  - link "Ver rankings":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+  - list "Líderes individuales":
+    - listitem:
+      - link "Goleadores 4 P248ccf13b Club 2 48ccf13b · 2 PJ +1 sobre P148ccf13b":
+        - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings?kind=scorer
+    - listitem:
+      - link "Asistencias 1 P248ccf13b Club 2 48ccf13b · 2 PJ Misma cifra que P148ccf13b":
+        - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings?kind=assister
+    - listitem:
+      - link "Rating 8,25 P148ccf13b Club 1 48ccf13b · 2 PJ +0,05 sobre P248ccf13b":
+        - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings?kind=rating
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== denegado-ajustes ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Organización",173,36],["Colapsar barra lateral",36,36],["Buscar o ir a… (⌘K)",290,36]]}
+- status "Cargando perfil…"
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Organización"
+  - button "Colapsar barra lateral"
+  - button "Abrir menú de cuenta": LA Liga Mi cuenta
+- banner:
+  - text: Sin organización
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Ajustes de la organización" [level=1]
+- region "Notificaciones"
+
+=== denegado-partido ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461:rules:1:generation:1:fp:32f4c2ff:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nCompetición activa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Buscar o ir a… (⌘K)",290,36],["Volver a enfrentamientos",185,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Competición activa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/matches
+  - button "Abrir menú de cuenta": LA Liga Mi cuenta
+- banner:
+  - text: Competición activa Jugador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Enfrentamiento no disponible" [level=1]
+  - paragraph: No existe en esta competición o tu cuenta no tiene acceso a él.
+  - link "Volver a enfrentamientos":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+- region "Notificaciones"
+
+=== descuento ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Tabla Secciones
+- main:
+  - region "Resumen de la clasificación":
+    - group:
+      - text: Líder 1 pts
+      - paragraph: Club 2 48ccf13b · +1 al 2.º
+      - text: Mejor ataque 4
+      - paragraph: Club 2 48ccf13b · 4,0/PJ
+      - text: Mejor defensa 3
+      - paragraph: Club 2 48ccf13b · 3,0/PJ
+      - text: Resultados computados 1
+      - paragraph: 2 equipos
+  - region "Clasificación oficial":
+    - heading "Clasificación oficial" [level=2]
+    - paragraph: Oficial
+    - group: Más estadísticas
+    - time: Actualizada 27 dic 2026, 13:51 · UTC
+    - group "Clasificación oficial":
+      - table:
+        - rowgroup:
+          - row "Pos. Equipo PJ DG Pts":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "PJ"
+            - columnheader "DG"
+            - columnheader "Pts"
+        - rowgroup:
+          - 'row "1 Club 2 48ccf13b Últimos 5 partidos, el más reciente al final: Victoria 1 +1 1 2 puntos descontados por sanción"':
+            - cell "1"
+            - 'cell "Club 2 48ccf13b Últimos 5 partidos, el más reciente al final: Victoria"':
+              - link "Club 2 48ccf13b":
+                - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/43ovACZTrZVTSjNa
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria"
+            - cell "1"
+            - cell "+1"
+            - cell "1 2 puntos descontados por sanción"
+          - 'row "2 Club 1 48ccf13b Últimos 5 partidos, el más reciente al final: Derrota 1 -1 0"':
+            - cell "2"
+            - 'cell "Club 1 48ccf13b Últimos 5 partidos, el más reciente al final: Derrota"':
+              - link "Club 1 48ccf13b":
+                - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/Y3C25t2Ug9oW5_53
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota"
+            - cell "1"
+            - cell "-1"
+            - cell "0"
+    - text: Líder actual
+    - paragraph: "Forma: últimos 5 oficiales (más reciente a la derecha)"
+    - paragraph: "Desempate: Puntos → DG → GF"
+    - paragraph: Tabla oficial, calculada solo con resultados oficializados.
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== equipo ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/Y3C25t2Ug9oW5_53
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Equipos Secciones
+- main:
+  - link "Todos los equipos":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+  - link "Ver partidos":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar?team=Club+1+48ccf13b
+  - region "Posición en la tabla":
+    - heading "Club 1 48ccf13b" [level=2]
+    - text: "2.º · Tabla general 0 pts 0G · 0E · 1P Últimos 5 partidos, el más reciente al final: Derrota"
+  - region "Resultados oficiales":
+    - heading "Resultados oficiales" [level=3]
+    - article "Último resultado oficial":
+      - paragraph: Último resultado oficial
+      - paragraph: Jornada 1
+      - text: Club 1 48ccf13b 2–0 · 1–4 Club 2 48ccf13b
+      - time: dom, 27 dic, 10:00 · UTC
+  - region "Plantilla":
+    - heading "Plantilla" [level=3]
+    - list:
+      - listitem: P148ccf13b
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== equipos ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Equipos Secciones
+- main:
+  - region "2 equipos":
+    - heading "2 equipos" [level=2]
+    - list:
+      - listitem:
+        - link "Club 1 48ccf13b 2.º · Tabla general":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/Y3C25t2Ug9oW5_53
+        - text: "0 pts 0G · 0E · 1P Últimos 5 partidos, el más reciente al final: Derrota"
+        - link "Ver partidos de Club 1 48ccf13b":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar?team=Club+1+48ccf13b
+      - listitem:
+        - link "Club 2 48ccf13b 1.º · Tabla general":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/43ovACZTrZVTSjNa
+        - text: "3 pts 1G · 0E · 0P Últimos 5 partidos, el más reciente al final: Victoria"
+        - link "Ver partidos de Club 2 48ccf13b":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar?team=Club+2+48ccf13b
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== escudo-publico ===
+/copa-48ccf13b
+{"width":1366,"scroll":1366,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - button "Compartir"
+  - img "Escudo de Liga Costa QA"
+  - paragraph: Organización
+  - heading "Liga Costa QA" [level=1]
+- main:
+  - region "Competiciones":
+    - heading "1 competición" [level=2]
+    - list "Competiciones":
+      - listitem:
+        - link "Liga 48ccf13b Publicada Liga Sin fechas publicadas":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+          - heading "Liga 48ccf13b" [level=3]
+          - text: Publicada Liga Sin fechas publicadas
+        - link "Ver partidos de Liga 48ccf13b":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar
+          - text: Partidos
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+- region "Notificaciones"
+
+=== escudo ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Organización\nLiga Costa QA",190,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Actividad",231,36],["Competiciones",231,36],["Equipos",231,36],["Miembros y roles",231,36],["Plan y uso",231,36],["Auditoría",231,36],["Ajustes",231,36],["Buscar o ir a… (⌘K)",290,36]]}
+- status "Cargando perfil…"
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Escudo de Liga Costa QA Liga Costa QA":
+    - img "Escudo de Liga Costa QA"
+    - text: Liga Costa QA
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/activity
+    - listitem:
+      - link "Competiciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/teams
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Miembros y roles":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+    - listitem:
+      - link "Plan y uso":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+    - listitem:
+      - link "Ajustes":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga Costa QA Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Ajustes de la organización" [level=1]
+- region "Notificaciones"
+
+=== estadisticas ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Cara a cara",122,36],["Equipo",362,36],["Partidos",63,36],["Minutos",99,36],["Goles",144,36],["Asistencias",179,36],["Tiros",95,36],["Club 2 48ccf13b",362,40],["Club 1 48ccf13b",362,40]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Estadísticas de equipos" [level=1]
+  - paragraph:
+    - text: Resultados oficiales · 2 equipos
+    - time: · 27 dic 2026, 08:46
+  - text: Mostrar cifras
+  - radiogroup "Mostrar cifras":
+    - radio "Totales" [checked]
+    - radio "Por partido"
+    - radio "Por 90 min"
+  - button "Cara a cara"
+  - region "Resumen de estadísticas de equipos":
+    - text: Más goles 4
+    - paragraph: Club 2 48ccf13b
+    - text: Más asistencias 1
+    - paragraph: 2 equipos
+    - text: Mejor rating 8,25
+    - paragraph: Club 1 48ccf13b
+  - group "Categoría de estadísticas":
+    - button "Ataque" [pressed]
+    - button "Pases"
+    - button "Defensa"
+    - button "Disciplina"
+    - button "Premios"
+  - group "Estadísticas de equipos":
+    - 'table "Estadísticas oficiales por equipo: Totales"':
+      - rowgroup:
+        - row "Equipo Partidos Minutos Goles Asistencias Tiros":
+          - columnheader "Equipo":
+            - button "Equipo"
+          - columnheader "Partidos":
+            - button "Partidos": PJ
+          - columnheader "Minutos":
+            - button "Minutos": Min
+          - columnheader "Goles":
+            - button "Goles": Goles orden descendente
+          - columnheader "Asistencias":
+            - button "Asistencias"
+          - columnheader "Tiros":
+            - button "Tiros"
+      - rowgroup:
+        - row "Club 2 48ccf13b 2 180 4 1 9":
+          - rowheader "Club 2 48ccf13b":
+            - button "Club 2 48ccf13b"
+          - cell "2"
+          - cell "180"
+          - cell "4"
+          - cell "1"
+          - cell "9"
+        - row "Club 1 48ccf13b 2 180 3 1 8":
+          - rowheader "Club 1 48ccf13b":
+            - button "Club 1 48ccf13b"
+          - cell "2"
+          - cell "180"
+          - cell "3"
+          - cell "1"
+          - cell "8"
+  - text: — Sin datos Rating promedio
+- region "Notificaciones"
+
+=== invitacion ===
+/onboarding/invitation
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Idioma",99,36]]}
+- status
+- main:
+  - text: Futrob
+  - navigation "Progreso del onboarding":
+    - list:
+      - listitem: Inicio
+      - listitem: Invitación
+      - listitem: Cuenta
+      - listitem: Confirmar
+  - button "Volver"
+  - combobox "Idioma": Español
+  - heading "¿Tienes una invitación?" [level=1]
+  - paragraph: Pega el código para ver a qué competición te invitaron. Tú decides si te unes.
+  - text: Código de invitación
+  - textbox "Código de invitación":
+    - /placeholder: Pega el código que recibiste
+  - paragraph: Verificaremos el código sin guardarlo en tu borrador.
+  - button "Revisar invitación"
+  - button "Continuar como jugador"
+- region "Notificaciones"
+
+=== invitado ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver todos",72,36],["Ver todos",72,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": SC Staff Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Staff
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - region "Indicadores de la competición": Equipos aprobados 1/1 Oficializados 0 Próximos enfrentamientos Por resolver
+  - region "Enfrentamientos definidos · 1 de 1 oficiales":
+    - progressbar "Enfrentamientos definidos · 1 de 1 oficiales": Enfrentamientos definidos · 1 de 1 oficiales x
+  - region "Últimos oficiales":
+    - heading "Últimos oficiales" [level=2]
+    - link "Ver todos":
+      - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - list "Últimos oficiales":
+      - listitem:
+        - link "Abrir Club 1 48ccf13b vs Club 2 48ccf13b":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters/f1583ca9-7b93-4b6e-84ea-9c8235bad461%3Arules%3A1%3Ageneration%3A1%3Afp%3A32f4c2ff%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1
+          - text: Club 1 48ccf13b Club 2 48ccf13b Resultado oficial 2–0 · 1–4 Jornada 1 de 1 · 27 dic
+  - region "Pendientes":
+    - heading "Pendientes" [level=2]
+    - status "Cargando pendientes"
+  - region "Equipos":
+    - heading "Equipos" [level=2]
+    - link "Ver todos":
+      - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - list "Equipos":
+      - listitem:
+        - link "Club 2 48ccf13b Club EA vinculado 1 de 12 jugadores Aprobado":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams?teamId=60855e32-a99b-45ae-83e1-81c9bbb7477a
+          - text: Club 2 48ccf13b Club EA vinculado 1 / 12 Aprobado
+      - listitem:
+        - link "Club 1 48ccf13b Club EA vinculado 1 de 12 jugadores Aprobado":
+          - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams?teamId=d5646e7f-9627-4189-b245-0c128c60b65c
+          - text: Club 1 48ccf13b Club EA vinculado 1 / 12 Aprobado
+- region "Notificaciones"
+
+=== miembros-lista ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Organización\nLiga Costa QA",190,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Actividad",231,36],["Competiciones",231,36],["Equipos",231,36],["Miembros y roles",231,36],["Plan y uso",231,36],["Auditoría",231,36],["Ajustes",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver auditoría",128,36],["Invitar miembro",147,36],["Miembros",103,36],["Invitaciones",89,36],["Rol",164,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Escudo de Liga Costa QA Liga Costa QA":
+    - img "Escudo de Liga Costa QA"
+    - text: Liga Costa QA
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/activity
+    - listitem:
+      - link "Competiciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/teams
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Miembros y roles":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+    - listitem:
+      - link "Plan y uso":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+    - listitem:
+      - link "Ajustes":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga Costa QA Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Miembros y roles" [level=1]
+  - paragraph: Liga Costa QA
+  - link "Ver auditoría":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+  - button "Invitar miembro"
+  - tablist "Miembros y roles":
+    - tab "Miembros" [selected]: Miembros 2
+    - tab "Invitaciones"
+  - tabpanel "Miembros":
+    - region "Miembros":
+      - searchbox "Buscar miembros"
+      - combobox "Rol": Todos los roles
+      - heading "Organizadores 1" [level=2]:
+        - button "Organizadores 1" [expanded]
+      - button "Liga Costa [correo de ensayo] Todas las competiciones"
+      - heading "Miembros 1" [level=2]:
+        - button "Miembros 1" [expanded]
+      - button "Staff Costa [correo de ensayo] 1 competición"
+- region "Notificaciones"
+
+=== org ===
+/copa-48ccf13b
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - group: Compartir
+  - paragraph: Organización
+  - heading "Copa 48ccf13b" [level=1]
+- main:
+  - region "Competiciones":
+    - heading "1 competición" [level=2]
+    - list "Competiciones":
+      - listitem:
+        - link "Liga 48ccf13b Publicada Liga Sin fechas publicadas":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+          - heading "Liga 48ccf13b" [level=3]
+          - text: Publicada Liga Sin fechas publicadas
+        - link "Ver partidos de Liga 48ccf13b":
+          - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar
+          - text: Partidos
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== perfil-revision ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["C4\nOrganización\nCopa 48ccf13b",191,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Actividad",231,36],["Competiciones",231,36],["Equipos",231,36],["Miembros y roles",231,36],["Plan y uso",231,36],["Auditoría",231,36],["Ajustes",231,36],["Buscar o ir a… (⌘K)",290,36],["Quitar escudo",116,36],["Abrir portal",120,36],["UTC",523,36],["Descartar",89,36],["Revisar cambios",150,36],["Volver",66,36],["Guardar cambios",137,36]]}
+- status
+- region "Notificaciones"
+- dialog "Revisar cambios":
+  - heading "Revisar cambios" [level=2]
+  - term:
+    - paragraph: Nombre de la organización
+  - definition:
+    - deletion: Copa 48ccf13b
+    - img "Cambia a"
+    - text: Liga Costa QA
+  - term:
+    - paragraph: Escudo
+  - definition:
+    - deletion: Monograma automático
+    - img "Cambia a"
+    - text: icon-192.png
+  - button "Volver"
+  - button "Guardar cambios"
+  - button "Cerrar"
+
+=== permiso ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Organización\nLiga Costa QA",190,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Actividad",231,36],["Competiciones",231,36],["Equipos",231,36],["Miembros y roles",231,36],["Plan y uso",231,36],["Auditoría",231,36],["Ajustes",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver auditoría",128,36],["Invitar miembro",147,36],["Miembros",103,36],["Invitaciones",89,36],["Rol",164,36],["Cambiar rol",121,36],["Revocar «Aprobar resultados y resolver disputas» en Liga 48ccf13b",78,36],["Cancelar",84,36],["Liga 48ccf13b",499,36],["Aprobar resultados y resolver disputas",499,36],["Otorgando…",106,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Escudo de Liga Costa QA Liga Costa QA":
+    - img "Escudo de Liga Costa QA"
+    - text: Liga Costa QA
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/activity
+    - listitem:
+      - link "Competiciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/teams
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Miembros y roles":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+    - listitem:
+      - link "Plan y uso":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+    - listitem:
+      - link "Ajustes":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga Costa QA Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Miembros y roles" [level=1]
+  - paragraph: Liga Costa QA
+  - link "Ver auditoría":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+  - button "Invitar miembro"
+  - tablist "Miembros y roles":
+    - tab "Miembros" [selected]: Miembros 2
+    - tab "Invitaciones"
+  - tabpanel "Miembros":
+    - region "Miembros":
+      - searchbox "Buscar miembros"
+      - combobox "Rol": Todos los roles
+      - heading "Organizadores 1" [level=2]:
+        - button "Organizadores 1" [expanded]
+      - button "Liga Costa [correo de ensayo] Todas las competiciones"
+      - heading "Miembros 1" [level=2]:
+        - button "Miembros 1" [expanded]
+      - button "Staff Costa [correo de ensayo] 1 competición" [expanded]
+      - region "Detalle del miembro":
+        - text: Miembro
+        - button "Cambiar rol"
+        - paragraph:
+          - text: Miembro desde
+          - time: 27 dic 2026
+        - heading "Accesos a competiciones" [level=3]
+        - list:
+          - listitem:
+            - text: Liga 48ccf13b
+            - paragraph: Staff
+        - region "Permisos específicos":
+          - heading "Permisos específicos" [level=3]
+          - heading "Liga 48ccf13b" [level=4]
+          - list:
+            - listitem:
+              - text: Aprobar resultados y resolver disputas Permitido
+              - paragraph: Oficializa resultados, incluidos manuales, walkovers y derrotas administrativas, y decide las disputas entre equipos.
+              - button "Revocar «Aprobar resultados y resolver disputas» en Liga 48ccf13b": Revocar
+          - button "Cancelar" [expanded]
+          - heading "Otorgar permiso" [level=4]
+          - text: Ámbito
+          - combobox "Ámbito" [disabled]: Liga 48ccf13b
+          - paragraph: Elige una competición para dar acceso solo donde hace falta.
+          - text: Permiso
+          - combobox "Permiso" [disabled]: Aprobar resultados y resolver disputas
+          - paragraph: Oficializa resultados, incluidos manuales, walkovers y derrotas administrativas, y decide las disputas entre equipos.
+          - button "Otorgando…" [disabled]
+- region "Notificaciones"
+
+=== pro-ranking ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver evidencia de Club 2 48ccf13b",949,42],["Ver evidencia de Club 1 48ccf13b",949,42],["Cómo se calcula",140,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Rendimiento de equipos" [level=1]
+  - paragraph: 0 de 2 equipos con puntuación
+  - link "Ver clasificación oficial":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+  - status
+  - region "Índice por equipo":
+    - heading "Índice por equipo" [level=2]
+    - group "Índice por equipo":
+      - table "Índice por equipo":
+        - rowgroup:
+          - row "Pos. Equipo Enf. Result. 40 % Dif. goles 20 % Forma 20 % Ataque 10 % Defensa 10 % Índice Cara a cara":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "Enf."
+            - columnheader "Result. 40 %"
+            - columnheader "Dif. goles 20 %"
+            - columnheader "Forma 20 %"
+            - columnheader "Ataque 10 %"
+            - columnheader "Defensa 10 %"
+            - columnheader "Índice"
+            - columnheader "Cara a cara"
+        - rowgroup:
+          - row "Ver evidencia de Club 2 48ccf13b Sin puntuación":
+            - cell "Ver evidencia de Club 2 48ccf13b Sin puntuación":
+              - button "Ver evidencia de Club 2 48ccf13b": "Club 2 48ccf13b Muestra insuficiente: 1 de 3 enfrentamientos"
+              - text: Sin puntuación
+          - row "Ver evidencia de Club 1 48ccf13b Sin puntuación":
+            - cell "Ver evidencia de Club 1 48ccf13b Sin puntuación":
+              - button "Ver evidencia de Club 1 48ccf13b": "Club 1 48ccf13b Muestra insuficiente: 1 de 3 enfrentamientos"
+              - text: Sin puntuación
+  - region "Criterio":
+    - heading "Criterio" [level=2]
+    - text: 1 resultado aprobado
+    - button "Cómo se calcula"
+- region "Notificaciones"
+
+=== ranking ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Rankings" [level=1]
+  - status
+- region "Notificaciones"
+
+=== rendimiento ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Rendimiento de equipos" [level=1]
+  - status
+  - heading "El ranking de rendimiento es de Pro y Liga" [level=2]
+  - paragraph: Tu plan actual no lo incluye. La tabla oficial de la competición sigue disponible para todos.
+  - link "Ver la tabla":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+  - link "Ver plan y uso":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+- region "Notificaciones"
+
+=== restaurada ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Tabla Secciones
+- main:
+  - region "Resumen de la clasificación":
+    - group:
+      - text: Líder 3 pts
+      - paragraph: Club 2 48ccf13b · +3 al 2.º
+      - text: Mejor ataque 4
+      - paragraph: Club 2 48ccf13b · 4,0/PJ
+      - text: Mejor defensa 3
+      - paragraph: Club 2 48ccf13b · 3,0/PJ
+      - text: Resultados computados 1
+      - paragraph: 2 equipos
+  - region "Clasificación oficial":
+    - heading "Clasificación oficial" [level=2]
+    - paragraph: Oficial
+    - group: Más estadísticas
+    - time: Actualizada 27 dic 2026, 13:51 · UTC
+    - group "Clasificación oficial":
+      - table:
+        - rowgroup:
+          - row "Pos. Equipo PJ DG Pts":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "PJ"
+            - columnheader "DG"
+            - columnheader "Pts"
+        - rowgroup:
+          - 'row "1 Club 2 48ccf13b Últimos 5 partidos, el más reciente al final: Victoria 1 +1 3"':
+            - cell "1"
+            - 'cell "Club 2 48ccf13b Últimos 5 partidos, el más reciente al final: Victoria"':
+              - link "Club 2 48ccf13b":
+                - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/43ovACZTrZVTSjNa
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria"
+            - cell "1"
+            - cell "+1"
+            - cell "3"
+          - 'row "2 Club 1 48ccf13b Últimos 5 partidos, el más reciente al final: Derrota 1 -1 0"':
+            - cell "2"
+            - 'cell "Club 1 48ccf13b Últimos 5 partidos, el más reciente al final: Derrota"':
+              - link "Club 1 48ccf13b":
+                - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/Y3C25t2Ug9oW5_53
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota"
+            - cell "1"
+            - cell "-1"
+            - cell "0"
+    - text: Líder actual
+    - paragraph: "Forma: últimos 5 oficiales (más reciente a la derecha)"
+    - paragraph: "Desempate: Puntos → DG → GF"
+    - paragraph: Tabla oficial, calculada solo con resultados oficializados.
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== resultado ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/results/yfUDzXV1ooQb8UYzOx-Pl_
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+- main:
+  - paragraph: Resultado oficial
+  - heading "Liga 48ccf13b" [level=1]
+  - paragraph: Liga · Jornada 1
+  - img "Liga 48ccf13b. Liga · Jornada 1. Resultado oficial. Partido 1 · Club 1 48ccf13b 2–0 Club 2 48ccf13b. Partido 2 · Club 1 48ccf13b 1–4 Club 2 48ccf13b":
+    - heading "Club 1 48ccf13b" [level=2]
+    - paragraph: Partido 1
+    - text: 2–0
+    - paragraph: Partido 2
+    - text: 1–4
+    - heading "Club 2 48ccf13b" [level=2]
+  - link "Ver calendario completo":
+    - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/calendar
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+
+=== revocado ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Organización\nLiga Costa QA",190,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Actividad",231,36],["Competiciones",231,36],["Equipos",231,36],["Miembros y roles",231,36],["Plan y uso",231,36],["Auditoría",231,36],["Ajustes",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver auditoría",128,36],["Invitar miembro",147,36],["Miembros",103,36],["Invitaciones",89,36],["Rol",164,36],["Cambiar rol",121,36],["Otorgar permiso",152,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Escudo de Liga Costa QA Liga Costa QA":
+    - img "Escudo de Liga Costa QA"
+    - text: Liga Costa QA
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/activity
+    - listitem:
+      - link "Competiciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/teams
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Miembros y roles":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+    - listitem:
+      - link "Plan y uso":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+    - listitem:
+      - link "Ajustes":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga Costa QA Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Miembros y roles" [level=1]
+  - paragraph: Liga Costa QA
+  - link "Ver auditoría":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+  - button "Invitar miembro"
+  - tablist "Miembros y roles":
+    - tab "Miembros" [selected]: Miembros 2
+    - tab "Invitaciones"
+  - tabpanel "Miembros":
+    - region "Miembros":
+      - searchbox "Buscar miembros"
+      - combobox "Rol": Todos los roles
+      - heading "Organizadores 1" [level=2]:
+        - button "Organizadores 1" [expanded]
+      - button "Liga Costa [correo de ensayo] Todas las competiciones"
+      - heading "Miembros 1" [level=2]:
+        - button "Miembros 1" [expanded]
+      - button "Staff Costa [correo de ensayo] 1 competición" [expanded]
+      - region "Detalle del miembro":
+        - text: Miembro
+        - button "Cambiar rol"
+        - paragraph:
+          - text: Miembro desde
+          - time: 27 dic 2026
+        - heading "Accesos a competiciones" [level=3]
+        - list:
+          - listitem:
+            - text: Liga 48ccf13b
+            - paragraph: Staff
+        - region "Permisos específicos":
+          - heading "Permisos específicos" [level=3]
+          - text: Sin permisos delegados
+          - paragraph: Sus accesos dependen solo de su rol.
+          - button "Otorgar permiso"
+- region "Notificaciones"
+
+=== sancion-impuesta ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Sancionar",110,36],["Todas\n1",80,36],["Vigentes\n1",96,36],["Revocadas\n0",107,36],["Filtros",90,36],["Resumen de sanción · Club 2 48ccf13b · 27 dic 2026, 8:51",36,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Sanciones" [level=1]
+  - paragraph: Consulta las sanciones de cada equipo y sus jugadores.
+  - button "Sancionar"
+  - region "Sanciones de la competición":
+    - form "Filtrar sanciones":
+      - tablist "Estado":
+        - tab "Todas" [selected]
+        - tab "Vigentes"
+        - tab "Revocadas"
+      - searchbox "Equipo, jugador o motivo"
+      - button "Filtros"
+    - heading "Club 2 48ccf13b 1 sanción · 27 dic 1 vigente" [level=2]:
+      - button "Club 2 48ccf13b 1 sanción · 27 dic 1 vigente" [expanded]:
+        - text: Club 2 48ccf13b 1 sanción ·
+        - time: 27 dic
+        - text: 1 vigente
+    - button "Equipo Descuento de puntos −2 puntos Motivo reservado QA383 27 dic Vigente":
+      - text: Equipo Descuento de puntos −2 puntos Motivo reservado QA383
+      - time: 27 dic
+      - text: Vigente
+    - button "Resumen de sanción · Club 2 48ccf13b · 27 dic 2026, 8:51"
+- region "Notificaciones"
+
+=== sancion-revocada ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Sancionar",110,36],["Todas\n1",80,36],["Vigentes\n1",96,36],["Revocadas\n0",107,36],["Filtros",90,36],["Resumen de sanción · Club 2 48ccf13b · 27 dic 2026, 8:51",36,36],["Revocar",78,36],["Cancelar",84,36],["Revocar sanción",131,36]]}
+- status
+- region "Notificaciones"
+- alertdialog "Revocar sanción":
+  - heading "Revocar sanción" [level=2]
+  - paragraph: Descuento de puntos a Club 2 48ccf13b. Seguirá en la lista como revocada, con tu nombre y el motivo.
+  - text: Motivo
+  - textbox "Motivo" [disabled]: Revisión favorable
+  - button "Cancelar" [disabled]
+  - button "Revocar sanción" [disabled]
+
+=== sancion ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Sancionar",110,36],["Cancelar",84,36],["Registrar sanción",136,36]]}
+- status
+- region "Notificaciones"
+- alertdialog "Nueva sanción":
+  - heading "Nueva sanción" [level=2]
+  - paragraph: "Queda registrada con tu nombre, el motivo y la fecha. No se puede borrar: solo revocar."
+  - text: A quién
+  - combobox "A quién": Equipo
+  - text: Tipo
+  - combobox "Tipo": Descuento de puntos
+  - text: Equipo
+  - combobox "Equipo": Club 2 48ccf13b
+  - text: Puntos a descontar
+  - spinbutton "Puntos a descontar": "2"
+  - text: Motivo
+  - textbox "Motivo": Motivo reservado QA383
+  - button "Cancelar"
+  - button "Registrar sanción"
+
+=== staff ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Organización\nLiga Costa QA",190,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Actividad",231,36],["Competiciones",231,36],["Equipos",231,36],["Miembros y roles",231,36],["Plan y uso",231,36],["Auditoría",231,36],["Ajustes",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver auditoría",128,36],["Invitar miembro",147,36],["Miembros",103,36],["Invitaciones",89,36],["Rol",164,36],["Cambiar rol",121,36],["Otorgar permiso",152,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Escudo de Liga Costa QA Liga Costa QA":
+    - img "Escudo de Liga Costa QA"
+    - text: Liga Costa QA
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/activity
+    - listitem:
+      - link "Competiciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/teams
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Miembros y roles":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/members
+    - listitem:
+      - link "Plan y uso":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+    - listitem:
+      - link "Ajustes":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga Costa QA Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Miembros y roles" [level=1]
+  - paragraph: Liga Costa QA
+  - link "Ver auditoría":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/audit
+  - button "Invitar miembro"
+  - tablist "Miembros y roles":
+    - tab "Miembros" [selected]: Miembros 2
+    - tab "Invitaciones"
+  - tabpanel "Miembros":
+    - region "Miembros":
+      - searchbox "Buscar miembros"
+      - combobox "Rol": Todos los roles
+      - heading "Organizadores 1" [level=2]:
+        - button "Organizadores 1" [expanded]
+      - button "Liga Costa [correo de ensayo] Todas las competiciones"
+      - heading "Miembros 1" [level=2]:
+        - button "Miembros 1" [expanded]
+      - button "Staff Costa [correo de ensayo] 1 competición" [expanded]
+      - region "Detalle del miembro":
+        - text: Miembro
+        - button "Cambiar rol"
+        - paragraph:
+          - text: Miembro desde
+          - time: 27 dic 2026
+        - heading "Accesos a competiciones" [level=3]
+        - list:
+          - listitem:
+            - text: Liga 48ccf13b
+            - paragraph: Staff
+        - region "Permisos específicos":
+          - heading "Permisos específicos" [level=3]
+          - text: Sin permisos delegados
+          - paragraph: Sus accesos dependen solo de su rol.
+          - button "Otorgar permiso"
+- region "Notificaciones"
+
+=== suizo-limite ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/new
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Ver plan y uso",257,39]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Liga Costa QA Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - text: Liga Costa QACompeticiones
+  - heading "Crear competición" [level=1]
+  - alert:
+    - text: Tu plan no incluye este formato. Elige liga o eliminación directa, o cambia de plan.
+    - link "Ver plan y uso":
+      - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/settings/plan
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición":
+    - /placeholder: ej. Liga Futrob Apertura
+    - text: Prueba suiza
+  - group "Plataforma":
+    - text: Plataforma
+    - radiogroup "Plataforma":
+      - radio "PlayStation" [checked]
+      - radio "Xbox"
+      - radio "PC"
+      - radio "Nintendo Switch 1": Switch 1
+      - radio "Nintendo Switch 2": Switch 2
+  - text: Región deportiva
+  - combobox "Región deportiva": América
+  - text: Zona horaria
+  - combobox "Zona horaria": UTC
+  - text: Formato inicial
+  - button "Comparar formatos"
+  - combobox "Formato inicial": Sistema suizo
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)" [checked]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual": Manual Los capitanes o la organización escriben el marcador.
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - button "Fechas Opcionales"
+  - region "Vista previa":
+    - text: Vista previa
+    - heading "Prueba suiza" [level=2]
+    - text: Liga Costa QA · FC 27
+  - text: Portada
+  - button "Ver todas las ilustraciones": Ver todas
+  - radiogroup "Portada":
+    - radio "Copa" [checked]:
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+    - radio "Supercopa":
+      - img "Supercopa"
+  - button "Subir imagen"
+  - text: Hasta 2 MB Podrás editar el borrador antes de publicar.
+  - button "Crear borrador"
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393
+  - link "Torneos":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions
+  - link "Equipos":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/teams
+  - link "Actividad":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/activity
+  - button "Más"
+- region "Notificaciones"
+
+=== suizo-pro ===
+/orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/fixture
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSuizo CLI-1798379583893",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Regenerar calendario",184,36],["Acciones de Equipo A-1798379583893 contra Equipo C-1798379583893",36,36],["Acciones de Equipo B-1798379583893 contra Equipo D-1798379583893",36,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Suizo CLI-1798379583893"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Suizo CLI-1798379583893 Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Calendario" [level=1]
+  - paragraph: Jornadas y fechas de cada enfrentamiento.
+  - button "Regenerar calendario"
+  - paragraph: Horarios en UTC
+  - text: "Rondas emparejadas: 1 de 2"
+  - region "Fase suiza":
+    - heading "Fase suiza" [level=2]
+    - region "Ronda 1":
+      - heading "Ronda 1" [level=3]
+      - button "Retirar equipo"
+      - button "Cerrar ronda sin resultado"
+      - list:
+        - listitem:
+          - link "Abrir Equipo A-1798379583893 vs Equipo C-1798379583893":
+            - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/encounters/73a6928c-472f-4d77-a8f5-615b45ef01c1%3Arules%3A1%3Ageneration%3A1%3Afp%3A2c12a9ba%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1%3Ap1?from=fixture
+            - text: 1 partido Equipo A-1798379583893 VS Equipo C-1798379583893
+            - time: dom, 3 ene, 13:53
+          - button "Acciones de Equipo A-1798379583893 contra Equipo C-1798379583893"
+        - listitem:
+          - link "Abrir Equipo B-1798379583893 vs Equipo D-1798379583893":
+            - /url: /orgs/001dbbfa-9e5d-4faf-b558-dbf7fdc635a8/competitions/73a6928c-472f-4d77-a8f5-615b45ef01c1/encounters/73a6928c-472f-4d77-a8f5-615b45ef01c1%3Arules%3A1%3Ageneration%3A1%3Afp%3A2c12a9ba%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A2%3Ap1?from=fixture
+            - text: 1 partido Equipo B-1798379583893 VS Equipo D-1798379583893
+            - time: dom, 3 ene, 13:53
+          - button "Acciones de Equipo B-1798379583893 contra Equipo D-1798379583893"
+    - region "Ronda 2":
+      - heading "Ronda 2" [level=3]
+      - text: Se empareja cuando se oficialice la ronda 1
+      - paragraph:
+        - time: "Fecha prevista: dom, 10 ene, 13:53"
+- region "Notificaciones"
+
+=== tabla-interna ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga 48ccf13b",179,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Ver enfrentamientos",179,36],["Estadísticas de Club 2 48ccf13b",26,36],["Estadísticas de Club 1 48ccf13b",26,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga 48ccf13b"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Liga 48ccf13b Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Clasificación" [level=1]
+  - text: Oficial 2 equipos · 1 resultado
+  - link "Ver enfrentamientos":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/f1583ca9-7b93-4b6e-84ea-9c8235bad461/encounters
+  - region "Líder actual":
+    - text: Líder
+    - heading "Club 2 48ccf13b" [level=2]
+    - text: 3 pts
+    - paragraph: 3 puntos de ventaja sobre el segundo.
+  - region "Tabla de posiciones":
+    - heading "Tabla de posiciones" [level=2]
+    - text: Últimos 5 · El más reciente a la derecha
+    - group "Tabla de posiciones":
+      - table:
+        - rowgroup:
+          - row "Pos. Equipo PJ G E P GF GC DG Forma Pts Resumen de la clasificación":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "PJ"
+            - columnheader "G"
+            - columnheader "E"
+            - columnheader "P"
+            - columnheader "GF"
+            - columnheader "GC"
+            - columnheader "DG"
+            - columnheader "Forma"
+            - columnheader "Pts"
+            - columnheader "Resumen de la clasificación"
+        - rowgroup:
+          - 'row "1 Club 2 48ccf13b 1 1 0 0 4 3 +1 Últimos 5 partidos, el más reciente al final: Victoria 3 Estadísticas de Club 2 48ccf13b"':
+            - cell "1"
+            - cell "Club 2 48ccf13b"
+            - cell "1"
+            - cell "1"
+            - cell "0"
+            - cell "0"
+            - cell "4"
+            - cell "3"
+            - cell "+1"
+            - 'cell "Últimos 5 partidos, el más reciente al final: Victoria"'
+            - cell "3"
+            - cell "Estadísticas de Club 2 48ccf13b":
+              - button "Estadísticas de Club 2 48ccf13b"
+          - 'row "2 Club 1 48ccf13b 1 0 0 1 3 4 -1 Últimos 5 partidos, el más reciente al final: Derrota 0 Estadísticas de Club 1 48ccf13b"':
+            - cell "2"
+            - cell "Club 1 48ccf13b"
+            - cell "1"
+            - cell "0"
+            - cell "0"
+            - cell "1"
+            - cell "3"
+            - cell "4"
+            - cell "-1"
+            - 'cell "Últimos 5 partidos, el más reciente al final: Derrota"'
+            - cell "0"
+            - cell "Estadísticas de Club 1 48ccf13b":
+              - button "Estadísticas de Club 1 48ccf13b"
+    - group: Criterios de desempate
+    - time: Actualizada 27 dic 2026, 8:46
+  - region "Resumen de la clasificación":
+    - group:
+      - text: Mejor ataque 4 GF Club 2 48ccf13b
+      - paragraph: 4,0/PJ
+      - text: Mejor defensa 3 GC Club 2 48ccf13b
+      - paragraph: 3,0/PJ
+- region "Notificaciones"
+
+=== tabla ===
+/copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/standings
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa 48ccf13b":
+    - /url: /copa-48ccf13b
+    - text: Copa 48ccf13b
+  - group: Compartir
+  - paragraph: PlayStation
+  - heading "Liga 48ccf13b" [level=1]
+  - text: Publicada
+  - group
+- navigation "Secciones de la competición":
+  - group: Tabla Secciones
+- main:
+  - region "Resumen de la clasificación":
+    - group:
+      - text: Líder 3 pts
+      - paragraph: Club 2 48ccf13b · +3 al 2.º
+      - text: Mejor ataque 4
+      - paragraph: Club 2 48ccf13b · 4,0/PJ
+      - text: Mejor defensa 3
+      - paragraph: Club 2 48ccf13b · 3,0/PJ
+      - text: Resultados computados 1
+      - paragraph: 2 equipos
+  - region "Clasificación oficial":
+    - heading "Clasificación oficial" [level=2]
+    - paragraph: Oficial
+    - group: Más estadísticas
+    - time: Actualizada 27 dic 2026, 13:46 · UTC
+    - group "Clasificación oficial":
+      - table:
+        - rowgroup:
+          - row "Pos. Equipo PJ DG Pts":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "PJ"
+            - columnheader "DG"
+            - columnheader "Pts"
+        - rowgroup:
+          - 'row "1 Club 2 48ccf13b Últimos 5 partidos, el más reciente al final: Victoria 1 +1 3"':
+            - cell "1"
+            - 'cell "Club 2 48ccf13b Últimos 5 partidos, el más reciente al final: Victoria"':
+              - link "Club 2 48ccf13b":
+                - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/43ovACZTrZVTSjNa
+              - text: "Últimos 5 partidos, el más reciente al final: Victoria"
+            - cell "1"
+            - cell "+1"
+            - cell "3"
+          - 'row "2 Club 1 48ccf13b Últimos 5 partidos, el más reciente al final: Derrota 1 -1 0"':
+            - cell "2"
+            - 'cell "Club 1 48ccf13b Últimos 5 partidos, el más reciente al final: Derrota"':
+              - link "Club 1 48ccf13b":
+                - /url: /copa-48ccf13b/f1583ca9-7b93-4b6e-84ea-9c8235bad461/teams/Y3C25t2Ug9oW5_53
+              - text: "Últimos 5 partidos, el más reciente al final: Derrota"
+            - cell "1"
+            - cell "-1"
+            - cell "0"
+    - text: Líder actual
+    - paragraph: "Forma: últimos 5 oficiales (más reciente a la derecha)"
+    - paragraph: "Desempate: Puntos → DG → GF"
+    - paragraph: Tabla oficial, calculada solo con resultados oficializados.
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /

@@ -1,0 +1,486 @@
+=== aceptada ===
+/orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters/c104f50b-4cd3-494d-a2d6-c6e854f1a978:rules:1:generation:1:fp:cb5a218c:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga e5508070",189,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n0",214,36],["Reprogramación\n1",161,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga e5508070"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga e5508070 Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 e5508070 vs Club 2 e5508070" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters
+      - listitem: Club 1 e5508070 vs Club 2 e5508070
+  - button "Actualizar"
+  - text: Liga e5508070 · Jornada 1 de 1 Programado Club 1 e5508070 Local
+  - time: 13:00
+  - text: Hora de inicio Club 2 e5508070 Visitante
+  - term: Fecha
+  - definition:
+    - time: mar, 29 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Sin partidos EA en los horarios consultados
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 0"
+    - tab "Reprogramación 1" [selected]
+  - tabpanel "Reprogramación 1":
+    - region "Reprogramaciones":
+      - heading "Reprogramaciones" [level=2]
+      - paragraph: Consulta las propuestas y resuelve las solicitudes escaladas. El silencio no acepta un cambio.
+      - button "Solicitar reprogramación"
+      - button "Actualizar reprogramaciones"
+      - status
+      - list "Reprogramaciones":
+        - listitem:
+          - text: Horario aplicado por consentimiento El partido 2 pasó del 29 dic 2026, 13:00 al 30 dic 2026, 15:00.
+          - paragraph: "Plazo de respuesta: 28 dic 2026, 1:52"
+          - text: Viaje de regreso
+          - paragraph: "Hora de la competición: UTC"
+          - button "Historial de propuestas y decisiones"
+- region "Notificaciones"
+
+=== aceptar ===
+/orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters/c104f50b-4cd3-494d-a2d6-c6e854f1a978:rules:1:generation:1:fp:cb5a218c:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga e5508070",189,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n0",214,36],["Reprogramación\n1",161,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga e5508070"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/invitations
+  - button "Abrir menú de cuenta": C2 Capitán Mi cuenta
+- banner:
+  - text: Liga e5508070 Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 e5508070 vs Club 2 e5508070" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters
+      - listitem: Club 1 e5508070 vs Club 2 e5508070
+  - button "Actualizar"
+  - text: Liga e5508070 · Jornada 1 de 1 Programado Club 1 e5508070 Local
+  - time: 13:00
+  - text: Hora de inicio Club 2 e5508070 Visitante
+  - term: Fecha
+  - definition:
+    - time: mar, 29 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Sin partidos EA en los horarios consultados
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 0"
+    - tab "Reprogramación 1" [selected]
+  - tabpanel "Reprogramación 1":
+    - region "Reprogramaciones":
+      - heading "Reprogramaciones" [level=2]
+      - paragraph: Consulta las propuestas y resuelve las solicitudes escaladas. El silencio no acepta un cambio.
+      - button "Solicitar reprogramación"
+      - button "Actualizar reprogramaciones"
+      - status
+      - list "Reprogramaciones":
+        - listitem:
+          - text: En negociación Club 1 e5508070 propone mover el partido 2 del 29 dic 2026, 13:00 al 30 dic 2026, 15:00. Responde antes del 28 dic 2026, 1:52. Viaje de regreso
+          - paragraph: "Hora de la competición: UTC"
+          - text: Respondes como Club 2 e5508070
+          - button "Aceptar" [expanded]
+          - button "Rechazar"
+          - button "Contraproponer"
+          - form "Aceptar la propuesta":
+            - heading "Aceptar la propuesta" [level=3]
+            - text: Partido 2 pasa de 29 dic 2026, 13:00 a 30 dic 2026, 15:00.
+            - button "Confirmar aceptación"
+            - button "Cancelar"
+          - button "Historial de propuestas y decisiones"
+- region "Notificaciones"
+
+=== aviso ===
+/orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters/c104f50b-4cd3-494d-a2d6-c6e854f1a978:rules:1:generation:1:fp:cb5a218c:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga e5508070",189,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n0",214,36],["Reprogramación\n0",161,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga e5508070"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga e5508070 Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 e5508070 vs Club 2 e5508070" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters
+      - listitem: Club 1 e5508070 vs Club 2 e5508070
+  - button "Actualizar" [disabled]
+  - text: Liga e5508070 · Jornada 1 de 1 Programado Club 1 e5508070 Local
+  - time: 13:00
+  - text: Hora de inicio Club 2 e5508070 Visitante
+  - term: Fecha
+  - definition:
+    - time: mar, 29 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Sin partidos EA en los horarios consultados
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 0"
+    - tab "Reprogramación 0" [selected]
+  - tabpanel "Reprogramación 0":
+    - region "Reprogramaciones":
+      - heading "Reprogramaciones" [level=2]
+      - paragraph: Consulta las propuestas y resuelve las solicitudes escaladas. El silencio no acepta un cambio.
+      - button "Solicitar reprogramación" [expanded]
+      - button "Actualizar reprogramaciones" [disabled]
+      - status
+      - form "Nueva solicitud de reprogramación":
+        - heading "Nueva solicitud de reprogramación" [level=3]
+        - text: Solicitas en nombre de Club 1 e5508070 Qué se mueve
+        - radiogroup "Qué se mueve":
+          - radio "Todo el enfrentamiento": "Todo el enfrentamiento Ahora: 29 dic 2026, 13:00"
+          - radio "Partido 1": "Partido 1 Ahora: 29 dic 2026, 13:00"
+          - radio "Partido 2" [checked]: "Partido 2 Ahora: 29 dic 2026, 13:00"
+        - text: Nueva fecha y hora
+        - textbox "Nueva fecha y hora" [invalid]: 2026-12-27T16:00
+        - button "Abrir selector de Nueva fecha y hora"
+        - paragraph: "Hora de la competición: UTC"
+        - paragraph:
+          - text: Se guardará como
+          - time: 27 dic 2026, 16:00
+        - text: La nueva fecha no respeta la antelación mínima. Elige una fecha más lejana. Motivo para el rival
+        - textbox "Motivo para el rival": Viaje de regreso
+        - paragraph: "El rival debe aceptar antes del plazo. Si no responde, la solicitud pasa al organizador: el silencio no cuenta como aceptación."
+        - button "Enviar solicitud"
+        - button "Cancelar"
+      - text: Sin solicitudes de reprogramación
+      - paragraph: Las solicitudes y sus decisiones aparecerán aquí.
+      - list "Reprogramaciones"
+- region "Notificaciones"
+
+=== cuadro ===
+/copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/bracket
+{"width":390,"scroll":390,"lang":"es","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "Ver las competiciones de Copa E5508070":
+    - /url: /copa-e5508070
+    - text: Copa E5508070
+  - button "Compartir"
+  - paragraph: PlayStation
+  - heading "Liga e5508070" [level=1]
+  - text: Publicada
+- navigation "Secciones de la competición":
+  - list:
+    - listitem:
+      - link "Portada":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978
+    - listitem:
+      - link "Calendario y resultados":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/calendar
+    - listitem:
+      - link "Tabla":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/bracket
+    - listitem:
+      - link "Equipos":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/teams
+    - listitem:
+      - link "Rankings":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/rankings
+    - listitem:
+      - link "Reglamento":
+        - /url: /copa-e5508070/c104f50b-4cd3-494d-a2d6-c6e854f1a978/rules
+  - button "Más secciones": Más
+- main:
+  - tablist "Vista de las eliminatorias":
+    - tab "Cuadro" [selected]
+    - tab "Lista"
+  - combobox "Seguir a un equipo": Equipo
+  - list "Estado de los cruces":
+    - listitem: 1 pendiente
+  - tabpanel "Cuadro":
+    - heading "Eliminatorias" [level=2]
+    - paragraph: Horarios en UTC
+    - group "Rondas · Eliminatorias":
+      - text: Rondas
+      - button "Ir a la ronda 1": "1"
+      - button "Campeón"
+    - 'region "Cuadro desplazable: Eliminatorias"':
+      - region "Ronda 1":
+        - heading "Ronda 1" [level=3]
+        - paragraph:
+          - time: 29 dic
+        - list:
+          - listitem:
+            - article:
+              - text: Cruce 1 · Ida y vuelta
+              - time: 29 dic
+              - button "Ver cruce 1 de la ronda 1 · Club 1 e5508070 · Club 2 e5508070"
+              - text: Club 1 e5508070 Club 2 e5508070 Programado
+              - time: 13:00
+      - group "Campeón · Por definir":
+        - paragraph: Campeón
+        - paragraph: Por definir
+    - list "Resumen de la etapa":
+      - listitem: 1 ronda
+      - listitem: 1 cruce
+      - listitem: Ida y vuelta
+  - paragraph: Eliminación directa · América · 2 equipos
+  - progressbar "Partidos publicados · 0 de 1 oficiales": Partidos publicados · 0 de 1 oficiales x
+- contentinfo:
+  - paragraph: Publicado con Futrob
+  - link "Conoce Futrob":
+    - /url: /
+- region "Notificaciones"
+
+=== reprogramar ===
+/orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters/c104f50b-4cd3-494d-a2d6-c6e854f1a978:rules:1:generation:1:fp:cb5a218c:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga e5508070",189,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n0",214,36],["Reprogramación\n0",161,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga e5508070"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga e5508070 Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 e5508070 vs Club 2 e5508070" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters
+      - listitem: Club 1 e5508070 vs Club 2 e5508070
+  - button "Actualizar"
+  - text: Liga e5508070 · Jornada 1 de 1 Programado Club 1 e5508070 Local
+  - time: 13:00
+  - text: Hora de inicio Club 2 e5508070 Visitante
+  - term: Fecha
+  - definition:
+    - time: mar, 29 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Sin partidos EA en los horarios consultados
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 0"
+    - tab "Reprogramación 0" [selected]
+  - tabpanel "Reprogramación 0":
+    - region "Reprogramaciones":
+      - heading "Reprogramaciones" [level=2]
+      - paragraph: Consulta las propuestas y resuelve las solicitudes escaladas. El silencio no acepta un cambio.
+      - button "Solicitar reprogramación"
+      - button "Actualizar reprogramaciones"
+      - status
+      - text: Sin solicitudes de reprogramación
+      - paragraph: Las solicitudes y sus decisiones aparecerán aquí.
+      - list "Reprogramaciones"
+- region "Notificaciones"
+
+=== solicitud ===
+/orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters/c104f50b-4cd3-494d-a2d6-c6e854f1a978:rules:1:generation:1:fp:cb5a218c:fixture:stage:1:round:1:encounter:1
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nLiga e5508070",189,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Partidos",231,36],["Mi equipo",231,36],["Plantilla",231,36],["Invitaciones del equipo",231,36],["Buscar o ir a… (⌘K)",290,36],["Enfrentamientos",85,18],["Actualizar",109,36],["Resumen",97,36],["Selección y candidatos EA\n0",214,36],["Reprogramación\n0",161,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Liga e5508070"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978
+    - listitem:
+      - link "Partidos":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/matches
+  - paragraph: Equipo
+  - list "Equipo":
+    - listitem:
+      - link "Mi equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team
+    - listitem:
+      - link "Plantilla":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/roster
+    - listitem:
+      - link "Invitaciones del equipo":
+        - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/team/invitations
+  - button "Abrir menú de cuenta": C1 Capitán Mi cuenta
+- banner:
+  - text: Liga e5508070 Capitán
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - heading "Club 1 e5508070 vs Club 2 e5508070" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/bd1f460e-30d7-472c-9b71-f5270c07840c/competitions/c104f50b-4cd3-494d-a2d6-c6e854f1a978/encounters
+      - listitem: Club 1 e5508070 vs Club 2 e5508070
+  - button "Actualizar"
+  - text: Liga e5508070 · Jornada 1 de 1 Programado Club 1 e5508070 Local
+  - time: 13:00
+  - text: Hora de inicio Club 2 e5508070 Visitante
+  - term: Fecha
+  - definition:
+    - time: mar, 29 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Sin partidos EA en los horarios consultados
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 0"
+    - tab "Reprogramación 0" [selected]
+  - tabpanel "Reprogramación 0":
+    - region "Reprogramaciones":
+      - heading "Reprogramaciones" [level=2]
+      - paragraph: Consulta las propuestas y resuelve las solicitudes escaladas. El silencio no acepta un cambio.
+      - button "Solicitar reprogramación" [expanded]
+      - button "Actualizar reprogramaciones"
+      - status
+      - form "Nueva solicitud de reprogramación":
+        - heading "Nueva solicitud de reprogramación" [level=3]
+        - text: Solicitas en nombre de Club 1 e5508070 Qué se mueve
+        - radiogroup "Qué se mueve" [disabled]:
+          - radio "Todo el enfrentamiento" [disabled]: "Todo el enfrentamiento Ahora: 29 dic 2026, 13:00"
+          - radio "Partido 1" [disabled]: "Partido 1 Ahora: 29 dic 2026, 13:00"
+          - radio "Partido 2" [checked] [disabled]: "Partido 2 Ahora: 29 dic 2026, 13:00"
+        - text: Nueva fecha y hora
+        - textbox "Nueva fecha y hora" [disabled]: 2026-12-30T15:00
+        - button "Abrir selector de Nueva fecha y hora" [disabled]
+        - paragraph: "Hora de la competición: UTC"
+        - paragraph:
+          - text: Se guardará como
+          - time: 30 dic 2026, 15:00
+        - text: Motivo para el rival
+        - textbox "Motivo para el rival" [disabled]: Viaje de regreso
+        - paragraph: "El rival debe aceptar antes del plazo. Si no responde, la solicitud pasa al organizador: el silencio no cuenta como aceptación."
+        - button "Enviando solicitud…" [disabled]
+        - button "Cancelar" [disabled]
+      - text: Sin solicitudes de reprogramación
+      - paragraph: Las solicitudes y sus decisiones aparecerán aquí.
+      - list "Reprogramaciones"
+- region "Notificaciones"

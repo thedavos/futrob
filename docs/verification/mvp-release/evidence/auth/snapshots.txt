@@ -1,0 +1,252 @@
+=== 01-en ===
+/onboarding/intention
+{"width":1366,"scroll":1366,"lang":"en","targets":[["Language",94,36]]}
+- status
+- main:
+  - text: Futrob
+  - combobox "Language": English
+  - heading "How would you like to start?" [level=1]
+  - paragraph: You can use the other options later.
+  - button "Host tournaments Create an organization for your leagues and cups."
+  - button "Use an invitation Join a competition with your link or code."
+  - button "Start as a player Set up your profile and link your club anytime."
+- region "Notifications"
+
+=== 01-registro ===
+/onboarding/intention
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Idioma",99,36]]}
+- region "Notificaciones"
+- status
+- main:
+  - text: Futrob
+  - combobox "Idioma": Español
+  - heading "¿Cómo quieres empezar?" [level=1]
+  - paragraph: Podrás usar las demás opciones más adelante.
+  - button "Organizar torneos Crea una organización para tus ligas y copas."
+  - button "Usar una invitación Únete a una competición con tu enlace o código."
+  - button "Empezar como jugador Crea tu perfil y vincula tu club cuando quieras."
+
+=== 02-verificado ===
+/verify-email
+{"width":1366,"scroll":1366,"lang":"es","targets":[]}
+- main:
+  - img "Futrob"
+  - heading "Confirma tu correo" [level=1]
+  - alert: Correo confirmado Gracias. Ya sabemos que este correo es tuyo.
+  - status: Verificando tu sesión…
+  - paragraph: Haz que tu torneo se juegue en serio.
+  - paragraph: Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia pensada para competiciones de fútbol y gaming.
+
+=== 03-jugador ===
+/player
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Espacio personal\nAñadir club",174,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Competiciones",231,36],["Datos de juego",231,36],["Mis partidos",231,36],["Mis estadísticas",231,36],["Invitaciones",231,36],["Actividad",231,36],["Buscar o ir a… (⌘K)",290,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Añadir club"
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /player
+    - listitem:
+      - link "Competiciones":
+        - /url: /player/competitions
+  - paragraph: Mi juego
+  - list "Mi juego":
+    - listitem:
+      - link "Datos de juego":
+        - /url: /player/game-accounts
+    - listitem:
+      - link "Mis partidos":
+        - /url: /player/matches
+    - listitem:
+      - link "Mis estadísticas":
+        - /url: /player/statistics
+  - paragraph: Comunidad
+  - list "Comunidad":
+    - listitem:
+      - link "Invitaciones":
+        - /url: /invitations
+    - listitem:
+      - link "Actividad":
+        - /url: /player/activity
+  - button "Abrir menú de cuenta": JP Jugador Mi cuenta
+- banner:
+  - text: Sin organización
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Inicio" [level=1]
+  - status "Cargando…"
+  - link "Actividad":
+    - /url: /player/activity
+  - paragraph: Hola, Jugador
+  - heading "Empieza con tus datos de juego" [level=2]
+  - paragraph: Registra tu identificador de EA y la plataforma en la que juegas.
+  - link "Registrar identificador":
+    - /url: /player/game-accounts
+  - link "Explorar competiciones Descubre ligas y copas con inscripciones abiertas.":
+    - /url: /player/competitions/explore
+  - heading "Actividad reciente" [level=2]
+- region "Notificaciones"
+
+=== 04-mis-partidos ===
+/player/matches
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Espacio personal\nAñadir club",174,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Competiciones",231,36],["Datos de juego",231,36],["Mis partidos",231,36],["Mis estadísticas",231,36],["Invitaciones",231,36],["Actividad",231,36],["Buscar o ir a… (⌘K)",290,36],["Añadir club",122,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Añadir club"
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /player
+    - listitem:
+      - link "Competiciones":
+        - /url: /player/competitions
+  - paragraph: Mi juego
+  - list "Mi juego":
+    - listitem:
+      - link "Datos de juego":
+        - /url: /player/game-accounts
+    - listitem:
+      - link "Mis partidos":
+        - /url: /player/matches
+    - listitem:
+      - link "Mis estadísticas":
+        - /url: /player/statistics
+  - paragraph: Comunidad
+  - list "Comunidad":
+    - listitem:
+      - link "Invitaciones":
+        - /url: /invitations
+    - listitem:
+      - link "Actividad":
+        - /url: /player/activity
+  - button "Abrir menú de cuenta": JP Jugador Mi cuenta
+- banner:
+  - text: Sin organización
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Mis partidos" [level=1]
+  - text: Hasta 50 partidos de EA del club seleccionado, incluidos los que no jugaste.
+  - link "Mis estadísticas":
+    - /url: /player/statistics
+  - heading "Asocia tu club de EA" [level=2]
+  - paragraph: Consulta hasta 50 partidos de tu club, incluidos los que no jugaste.
+  - button "Añadir club"
+- region "Notificaciones"
+
+=== 05-solicitud ===
+/forgot-password
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Volver a iniciar sesión",136,36]]}
+- main:
+  - img "Futrob"
+  - heading "Recupera tu contraseña" [level=1]
+  - paragraph: Te enviaremos un enlace para elegir una contraseña nueva.
+  - alert: Revisa tu correo Si hay una cuenta con ese correo, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora y solo funciona una vez.
+  - paragraph:
+    - link "Volver a iniciar sesión":
+      - /url: /login
+  - paragraph: Haz que tu torneo se juegue en serio.
+  - paragraph: Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia pensada para competiciones de fútbol y gaming.
+- region "Notificaciones"
+
+=== 06-actualizada ===
+/reset-password
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Iniciar sesión",82,36]]}
+- main:
+  - img "Futrob"
+  - heading "Elige una contraseña nueva" [level=1]
+  - alert: Contraseña actualizada Cerramos todas tus sesiones. Inicia sesión con tu contraseña nueva.
+  - paragraph:
+    - link "Iniciar sesión":
+      - /url: /login
+  - paragraph: Haz que tu torneo se juegue en serio.
+  - paragraph: Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia pensada para competiciones de fútbol y gaming.
+- region "Notificaciones"
+
+=== 07-login ===
+/player
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Espacio personal\nAñadir club",174,38],["Colapsar barra lateral",36,36],["Inicio",231,36],["Competiciones",231,36],["Datos de juego",231,36],["Mis partidos",231,36],["Mis estadísticas",231,36],["Invitaciones",231,36],["Actividad",231,36],["Buscar o ir a… (⌘K)",290,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Añadir club"
+  - button "Colapsar barra lateral"
+  - paragraph: General
+  - list "General":
+    - listitem:
+      - link "Inicio":
+        - /url: /player
+    - listitem:
+      - link "Competiciones":
+        - /url: /player/competitions
+  - paragraph: Mi juego
+  - list "Mi juego":
+    - listitem:
+      - link "Datos de juego":
+        - /url: /player/game-accounts
+    - listitem:
+      - link "Mis partidos":
+        - /url: /player/matches
+    - listitem:
+      - link "Mis estadísticas":
+        - /url: /player/statistics
+  - paragraph: Comunidad
+  - list "Comunidad":
+    - listitem:
+      - link "Invitaciones":
+        - /url: /invitations
+    - listitem:
+      - link "Actividad":
+        - /url: /player/activity
+  - button "Abrir menú de cuenta": JP Jugador Mi cuenta
+- banner:
+  - text: Sin organización
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Inicio" [level=1]
+  - status "Cargando…"
+  - link "Actividad":
+    - /url: /player/activity
+  - paragraph: Hola, Jugador
+  - heading "Empieza con tus datos de juego" [level=2]
+  - paragraph: Registra tu identificador de EA y la plataforma en la que juegas.
+  - link "Registrar identificador":
+    - /url: /player/game-accounts
+  - link "Explorar competiciones Descubre ligas y copas con inscripciones abiertas.":
+    - /url: /player/competitions/explore
+  - heading "Actividad reciente" [level=2]
+- region "Notificaciones"
+
+=== 08-revocada ===
+/login
+{"width":1366,"scroll":1366,"lang":"es","targets":[["¿Olvidaste tu contraseña?",163,36],["Crear una cuenta",109,36]]}
+- region "Notificaciones"
+- main:
+  - img "Futrob"
+  - heading "Inicia sesión" [level=1]
+  - paragraph: Continúa gestionando tu competición.
+  - text: Correo electrónico
+  - textbox "Correo electrónico":
+    - /placeholder: [correo de ensayo]
+  - text: Contraseña
+  - textbox "Contraseña":
+    - /placeholder: Ingresa tu contraseña
+  - button "Mostrar contraseña"
+  - link "¿Olvidaste tu contraseña?":
+    - /url: /forgot-password
+  - button "Iniciar sesión"
+  - paragraph:
+    - text: ¿Aún no tienes cuenta?
+    - link "Crear una cuenta":
+      - /url: /signup?redirectTo=%2Fplayer%2Fmatches
+  - paragraph: Haz que tu torneo se juegue en serio.
+  - paragraph: Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia pensada para competiciones de fútbol y gaming.
