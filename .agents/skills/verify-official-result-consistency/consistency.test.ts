@@ -173,6 +173,13 @@ it.each(cases)(
     }
 
     await runUntil(lookup);
+    // Later approvals can change resultId during pause, but cannot change this lookup.
+    const visibleAtLookup = lookup >= (rollback ? 2 : 1);
+    const expectedVoid = !visibleAtLookup
+      ? "results.official_result_not_found"
+      : actor === OPERATOR
+        ? "voided"
+        : "results.official_result_forbidden";
     const repo = modules.results.results;
     // Pause only the first SELECT. Return its actual row even if a commit intervenes.
     // Calls from the other command and the void use case go straight to Postgres.
@@ -182,6 +189,7 @@ it.each(cases)(
         "Review the schedule if the lookup moved inside a transaction",
       ).toBe(false);
       trace.push(`void lookup: ${row?.status ?? "missing"}`);
+      expect(row?.status ?? null, trace.join(" → ")).toBe(visibleAtLookup ? "approved" : null);
       await runUntil(resume);
       return row;
     }
@@ -205,22 +213,11 @@ it.each(cases)(
     expect(gate).toHaveBeenCalled();
     gate.mockRestore();
     expect(attempts).toBe(resume);
-    if (outcome.isOk()) {
-      expect(actor).toBe(OPERATOR);
-      expect(outcome.value.id).toBe(resultId);
-      expect(outcome.value.status).toBe("voided");
-      voided = true;
-      trace.push("void succeeded");
-    } else {
-      const known = lookup >= (rollback ? 2 : 1);
-      const denied = actor !== OPERATOR && resultId !== null;
-      const allowedErrors = [
-        ...(!known ? ["results.official_result_not_found"] : []),
-        ...(denied ? ["results.official_result_forbidden"] : []),
-      ];
-      expect(allowedErrors).toContain(outcome.error.code);
-      trace.push(outcome.error.code);
-    }
+    const actualVoid = outcome.isOk() ? outcome.value.status : outcome.error.code;
+    trace.push(actualVoid);
+    expect(actualVoid, trace.join(" → ")).toBe(expectedVoid);
+    if (outcome.isOk()) expect(outcome.value.id).toBe(resultId);
+    voided = expectedVoid === "voided";
     await checkState(trace, resultId, voided);
     await runUntil(2);
   },

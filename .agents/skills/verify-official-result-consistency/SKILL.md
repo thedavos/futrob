@@ -39,7 +39,12 @@ El primero confirma o falla por un error inyectado al proyectar. El segundo repi
 `lookup` y `resume` cuentan cuántos intentos han terminado al leer por primera vez para anular
 y al devolver esa lectura al comando. El verificador intercepta solo esa consulta, conserva
 su respuesta real y deja que terminen los intentos intermedios fuera de la transacción de
-anulación. Explora todos los pares `0 ≤ lookup ≤ resume ≤ 2` sujetos a estos límites.
+anulación. El resultado esperado queda fijado en `lookup`. Si aún no se confirmó la
+aprobación, ambos actores deben recibir `results.official_result_not_found`, incluso si
+la aprobación se confirma antes de `resume`. Si ya existe, el operador debe anularla y el
+jugador debe recibir `results.official_result_forbidden`.
+
+Se exploran todos los pares `0 ≤ lookup ≤ resume ≤ 2` sujetos a estos límites.
 
 | Destino | Primera aprobación exitosa | Primera aprobación revertida |
 | --- | --- | --- |
@@ -117,7 +122,10 @@ interrupción, las observaciones SQL y el recuento de órdenes según correspond
 de verificación. En una copia temporal de la API, elimina de la rama con bloqueos de
 `createVoidOfficialResultAndUnproject` la llamada a `projectOfficialResult.execute` y el
 control de su error. Deben aparecer fallos nuevos por `officialResultId` con el operador.
-Descarta la mutación y vuelve a ejecutar para confirmar que recuperas el resultado inicial.
+En otra copia limpia, repite la lectura por encuentro cuando la primera resulte vacía
+y deja que la segunda continúe por la transacción normal. El caso mínimo debe fallar
+aunque las estadísticas concuerden con la anulación indebida.
+Descarta las mutaciones y vuelve a ejecutar para confirmar que recuperas el resultado inicial.
 Actualiza ambas referencias al commit solo tras contrastar la cobertura con ese commit
 y reproducir la comprobación. Si queda bloqueada o hay cambios pendientes de revisar,
 conserva la referencia anterior y usa `/maintain-formal-verification-skill`.
