@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Use a fresh server even when the checkout has shared Postgres credentials.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+skill=.agents/skills/verify-official-result-consistency
+unset DATABASE_URL TEST_DATABASE_URL
+export POSTGRES_PASSWORD
+POSTGRES_PASSWORD="$(node -p 'crypto.randomUUID()')"
+container="$(docker run -d --rm --tmpfs /var/lib/postgresql/data \
+  -e POSTGRES_PASSWORD -p 127.0.0.1::5432 postgres:17.12-alpine \
+  -c jit=off)"
+trap 'docker stop "$container" >/dev/null' EXIT
+port="$(docker port "$container" 5432/tcp)"
+[[ "$port" =~ ^127\.0\.0\.1:([0-9]+)$ ]]
+export FUTROB_CHECK_PORT="${BASH_REMATCH[1]}"
+# The init server listens on the Unix socket only. Wait for the final TCP listener.
+docker exec "$container" timeout 60 sh -ec '
+  until pg_isready -q -h 127.0.0.1 -U postgres; do
+    :
+  done'
+./node_modules/.bin/vp test --run --config "$skill/vite.config.ts"
