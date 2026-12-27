@@ -369,6 +369,46 @@ describe("apps/api personal statistics routes", () => {
     ]);
   });
 
+  it("shares EA windows between the list, the profile and the detail, and retries a failed one", async () => {
+    const requests: (string | null)[] = [];
+    let failLeague = true;
+    const app = buildApp(
+      createFetch((url) => {
+        if (url.includes("/clubs/info")) return Response.json(clubInfoFixture);
+        if (url.includes("/clubs/matches")) {
+          const matchType = new URL(url).searchParams.get("matchType");
+          requests.push(matchType);
+          if (matchType === "leagueMatch" && failLeague) {
+            return new Response("not found", { status: 404 });
+          }
+          return Response.json(clubMatchesFixture);
+        }
+        return Response.json([]);
+      }),
+    );
+    const actor = "actor-shared-windows";
+    await onboardPlayerWithAccount(app, actor);
+    await associateClub(app, actor, { externalClubId: "10754", name: "Fera Enjaulada" });
+    const read = async (path: string) => {
+      const response = await app.request(`/v1/players/me/${path}?externalClubId=10754`, {
+        headers: serviceHeaders(actor),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: "ready" });
+    };
+
+    await read("recent-matches");
+    expect(requests).toEqual(["friendlyMatch", "leagueMatch", "playoffMatch"]);
+
+    failLeague = false;
+    requests.length = 0;
+    await read("game-profile");
+    expect(requests).toEqual(["leagueMatch"]);
+    await read("recent-matches/ea-clubs/336118610940060");
+    await read("recent-matches");
+    expect(requests).toEqual(["leagueMatch"]);
+  });
+
   it("validates provider and club association before provider egress", async () => {
     let matchCalls = 0;
     const app = buildApp(

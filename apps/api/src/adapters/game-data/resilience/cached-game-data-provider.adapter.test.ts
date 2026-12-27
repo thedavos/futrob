@@ -253,6 +253,90 @@ describe("CachedGameDataProviderAdapter", () => {
     expect(health.outcomes().sort()).toEqual(["cache_hit", "cache_miss"]);
   });
 
+  describe("when two replicas refresh one profile window", () => {
+    const input = {
+      externalClubId: "10754",
+      platform: "common-gen5",
+      gameEdition: "fc26",
+      matchType: "leagueMatch",
+      maxResultCount: 50,
+      purpose: "player-profile" as const,
+    };
+    const timeout = new ProviderTimeout({
+      code: "game_data.ea_clubs_timeout",
+      message: "timeout",
+      path: "/clubs/matches",
+      cause: "aborted",
+    });
+
+    function replica(
+      cache: InMemoryProviderResponseCache,
+      token: string,
+      getRecentMatches: GameDataProviderPort["getRecentMatches"],
+      sleep: () => Promise<void> = async () => undefined,
+    ) {
+      return new CachedGameDataProviderAdapter(
+        {
+          key: "ea-clubs",
+          capabilities: {
+            searchClubs: true,
+            getClubInfo: true,
+            getRecentMatches: true,
+            getPlayerStats: true,
+            getTeamStats: true,
+          },
+          searchClubs: async () => ok([]),
+          getClubInfo: async () => ok(club),
+          getRecentMatches,
+          ingestRecentMatches: async () => ok({ observations: [], matches: [] }),
+        },
+        {
+          cache,
+          clock: { now: () => new Date(0) },
+          ids: { generate: () => token },
+          sleep,
+          searchTtlMs: 30_000,
+          clubTtlMs: 300_000,
+          staleMs: 300_000,
+        },
+      );
+    }
+
+    it("serves the window another replica published between the read and the lease", async () => {
+      const cache = new InMemoryProviderResponseCache();
+      const upstream = vi.fn(async () => ok([]));
+      const publisher = replica(cache, "publisher", upstream);
+      vi.spyOn(cache, "read").mockImplementationOnce(async () => {
+        await publisher.getRecentMatches(input);
+        return null;
+      });
+
+      expect(await replica(cache, "late", upstream).getRecentMatches(input)).toEqual(ok([]));
+      expect(upstream).toHaveBeenCalledTimes(1);
+    });
+
+    it("refreshes as soon as the replica it waits for fails and releases the lease", async () => {
+      const cache = new InMemoryProviderResponseCache();
+      const gate = deferred();
+      const failing = replica(cache, "failing", async () => {
+        await gate.promise;
+        return err(timeout);
+      }).getRecentMatches(input);
+      const upstream = vi.fn(async () => ok([]));
+      const sleep = vi.fn(async () => {
+        gate.resolve();
+        await failing;
+      });
+
+      const waiting = await replica(cache, "waiting", upstream, sleep).getRecentMatches(input);
+
+      expect((await failing).isOk()).toBe(false);
+      expect(waiting).toEqual(ok([]));
+      expect(upstream).toHaveBeenCalledTimes(1);
+      expect(sleep).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("shares only fresh profile matches within a club window and retries errors", async () => {
     let time = 0;
     let calls = 0;
