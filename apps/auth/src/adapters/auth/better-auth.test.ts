@@ -117,45 +117,19 @@ describe("HTTP session reads through Better Auth", () => {
   const poolTimeout = "timeout exceeded when trying to connect";
 
   it.each([
-    { failureAt: "session", status: 200, reads: 2, limits: 1 },
-    { failureAt: "session", status: 503, reads: 1, limits: 1, aborted: true },
-    { failureAt: "session", status: 503, reads: 2, limits: 1, persistent: true },
-    { failureAt: "session", status: 503, reads: 1, limits: 1, message: poolTimeout },
-    {
-      failureAt: "session",
-      status: 500,
-      reads: 1,
-      limits: 1,
-      message: "unexpected database failure",
-    },
-    { failureAt: "limiter", status: 200, reads: 1, limits: 2 },
-    { failureAt: "limiter", status: 503, reads: 0, limits: 2, persistent: true },
-    { failureAt: "limiter", status: 503, reads: 0, limits: 1, aborted: true },
-    { failureAt: "limiter", status: 503, reads: 0, limits: 1, message: poolTimeout },
-    { failureAt: "both", status: 503, reads: 1, limits: 2 },
+    { status: 200, reads: 2 },
+    { status: 503, reads: 1, aborted: true },
+    { status: 503, reads: 2, persistent: true },
+    { status: 503, reads: 1, message: poolTimeout },
+    { status: 500, reads: 1, message: "unexpected database failure" },
   ])(
-    "$failureAt failure returns $status after $limits limiter and $reads session reads (case %#)",
-    async ({
-      failureAt,
-      status,
-      reads,
-      limits,
-      message = timeout,
-      persistent = false,
-      aborted = false,
-    }) => {
+    "session read failure returns $status after $reads reads (case %#)",
+    async ({ status, reads, message = timeout, persistent = false, aborted = false }) => {
       const reportDefect = vi.fn();
-      let limiterReads = 0;
-      let limiterWrites = 0;
+      let limiterQueries = 0;
       const client = {
         query: async ({ text }: { text: string }) => {
-          if (text.includes("auth_rate_limits")) {
-            if (text.startsWith("select")) {
-              limiterReads++;
-              if (failureAt !== "session" && (persistent || limiterReads === 1))
-                throw new Error(message);
-            } else limiterWrites++;
-          }
+          if (text.includes("auth_rate_limits")) limiterQueries++;
           const rows = text.includes("identity_subjects") ? [["actor-1"]] : [];
           return { rows, fields: [], rowCount: rows.length };
         },
@@ -174,7 +148,7 @@ describe("HTTP session reads through Better Auth", () => {
       const adapter = (await auth.$context).internalAdapter;
       const failure = new Error("Failed query", { cause: new Error(message) });
       const read = vi.spyOn(adapter, "findSession");
-      if (failureAt !== "limiter") read.mockRejectedValueOnce(failure);
+      read.mockRejectedValueOnce(failure);
       if (persistent) read.mockRejectedValue(failure);
       else {
         const now = new Date("2026-01-01T00:00:00Z");
@@ -209,8 +183,7 @@ describe("HTTP session reads through Better Auth", () => {
         signal: aborted ? AbortSignal.abort() : undefined,
       });
       expect(response.status).toBe(status);
-      expect(limiterReads).toBe(limits);
-      expect(limiterWrites).toBe(reads ? 1 : 0);
+      expect(limiterQueries).toBe(0);
       expect(read).toHaveBeenCalledTimes(reads);
       expect(handleAuth).toHaveBeenCalledOnce();
       if (status === 503) {

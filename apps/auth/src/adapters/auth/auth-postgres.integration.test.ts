@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { like } from "drizzle-orm";
 import { Client } from "pg";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { SystemClock } from "../../clock.ts";
 import { CryptoIdGenerator } from "../../id-generator.ts";
 import { buildAuthEnv } from "../../auth-env.ts";
@@ -179,7 +180,7 @@ suite("auth on product Postgres (migration 0043)", () => {
     });
   });
 
-  it("returns the provisioned actor and counts get-session once after a limiter connection timeout", async () => {
+  it("returns the provisioned actor and keeps its contact profile in sync", async () => {
     await withSchema(async ({ connect }) => {
       const client = await connect();
       const auth = createAuth({
@@ -210,29 +211,17 @@ suite("auth on product Postgres (migration 0043)", () => {
         .map((value) => value.split(";")[0])
         .join("; ");
 
-      const query = vi
-        .spyOn(client, "query")
-        .mockRejectedValueOnce(new Error("Connection terminated due to connection timeout"));
       const session = await auth.handler(
         new Request("http://localhost:3000/api/auth/get-session", {
           headers: { cookie },
         }),
       );
-      expect(query.mock.calls[0]?.[0]).toMatchObject({
-        text: expect.stringContaining("auth_rate_limits"),
-      });
-      query.mockRestore();
       expect(session.status).toBe(200);
       const body = (await session.json()) as { user: { email: string }; actorId: string | null };
       expect(body.user.email).toBe(email);
       expect(body.actorId).toEqual(expect.any(String));
 
       const db = createAuthDb(client);
-      // One sign-up and one session check, even though the first read failed.
-      expect(await db.select({ count: authRateLimits.count }).from(authRateLimits)).toEqual([
-        { count: 1 },
-        { count: 1 },
-      ]);
       const [original] = await db.select().from(actorContactProfiles);
       expect(original).toMatchObject({ actorId: body.actorId, displayName: "Captain", email });
       const update = await auth.handler(
@@ -469,6 +458,80 @@ suite("auth on product Postgres (migration 0043)", () => {
       expect((await tokenOf(links[2]!.url)).searchParams.get("error")).toBe("INVALID_TOKEN");
       const expired = await post("/reset-password", { token: expiring, newPassword: "late-pw-4" });
       expect(await expired.json()).toMatchObject({ code: "INVALID_TOKEN" });
+      await client.end();
+    });
+  });
+
+  it("never limits session checks from one IP, and still limits the other endpoints", async () => {
+    await withSchema(async ({ connect }) => {
+      const client = await connect();
+      const db = createAuthDb(client);
+      const auth = createAuth({
+        db,
+        env: buildAuthEnv({
+          APP_BASE_URL: "http://localhost:3000",
+          BETTER_AUTH_SECRET: "test-secret-at-least-32-characters!!",
+          BETTER_AUTH_TRUSTED_ORIGINS: "http://localhost:3000",
+        }),
+        clock: new SystemClock(),
+        ids: new CryptoIdGenerator(),
+        reportDefect: (cause) => {
+          throw cause;
+        },
+      });
+      const ip = "198.51.100.40";
+      const json = {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+        [CLIENT_IP_HEADER]: ip,
+      };
+      const credentials = {
+        email: `shared-ip-${randomUUID()}@futrob.test`,
+        password: "password-at-least-8",
+      };
+      const post = (path: string, body: unknown) =>
+        auth.handler(
+          new Request(`http://localhost:3000/api/auth${path}`, {
+            method: "POST",
+            headers: json,
+            body: JSON.stringify(body),
+          }),
+        );
+      const signUp = await post("/sign-up/email", { ...credentials, name: "Captain" });
+      const cookie = signUp.headers
+        .getSetCookie()
+        .map((value) => value.split(";")[0])
+        .join("; ");
+      const get = (path: string) =>
+        auth.handler(
+          new Request(`http://localhost:3000/api/auth${path}`, {
+            headers: { cookie, [CLIENT_IP_HEADER]: ip },
+          }),
+        );
+
+      for (let check = 0; check < 101; check += 1) {
+        const response = await get("/get-session");
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({ user: { email: credentials.email } });
+      }
+      const limitedPaths = async () =>
+        (await db.select({ key: authRateLimits.key }).from(authRateLimits)).map(({ key }) => key);
+      expect(await limitedPaths()).toEqual([expect.stringContaining("/sign-up/email")]);
+
+      // Any other GET keeps the default cap: this one is at 100 requests already.
+      expect((await get("/list-sessions")).status).toBe(200);
+      await db
+        .update(authRateLimits)
+        .set({ count: 100, lastRequest: Date.now() })
+        .where(like(authRateLimits.key, "%/list-sessions"));
+      expect((await get("/list-sessions")).status).toBe(429);
+
+      const signIns = [];
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        signIns.push((await post("/sign-in/email", credentials)).status);
+      }
+      expect(signIns).toEqual([200, 200, 200, 429]);
+      expect((await limitedPaths()).some((key) => key.includes("get-session"))).toBe(false);
       await client.end();
     });
   });

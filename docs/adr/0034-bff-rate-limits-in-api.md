@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-11-20
-- Actualizada: 2026-12-09 (check en una sentencia y purga periódica, #404); 2026-12-23 (medición en vivo en Railway Postgres y aislamiento por IP, #381)
+- Actualizada: 2026-12-09 (check en una sentencia y purga periódica, #404); 2026-12-23 (medición en vivo en Railway Postgres y aislamiento por IP, #381); 2026-12-26 (`get-session` sin límite por IP en auth)
 - Relacionado: [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) ·
   [ADR-0032](/docs/adr/0032-auth-node-runtime.md)
 - Reemplaza en parte: [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md),
@@ -86,9 +86,16 @@ tenía que quedar accesible desde Hyperdrive solo por esa tabla. `apps/api` ya e
   contar doble. Fuera de `NODE_ENV=development` explícito, falla cerrado con 503.
 - La sesión de esos clientes Bearer se resuelve con `POST /internal/sessions/resolve` en
   `apps/auth` (autenticado con `AUTH_INTERNAL_SECRET`), no con el `get-session` público:
-  todas las consultas llegan a auth desde la IP del API y compartirían el cupo por IP que
-  Better Auth aplica a `/api/auth/*`. El endpoint interno llama a `auth.api.getSession` en
-  proceso, fuera de ese limitador; el límite por cliente es el de `apps/api`.
+  todas las consultas llegan a auth desde la IP del API y habrían compartido el cupo por IP que
+  Better Auth aplica a `/api/auth/*` (hasta 2026-12-26, también a `get-session`). El
+  endpoint interno llama a `auth.api.getSession` en proceso, fuera de ese limitador; el límite por cliente es el de `apps/api`.
+- Desde 2026-12-26, el `get-session` público tampoco tiene límite por IP en Better Auth
+  (`"/get-session": false`). El cupo por defecto, 100 peticiones por IP, solo se reinicia
+  10 s después de la última petición admitida: varias personas detrás de una misma IP podían agotarlo y web respondía
+  `auth.unavailable` con sesiones válidas. Tampoco protegía a Postgres, porque una petición
+  rechazada costaba 3 sentencias, las mismas que una consulta sin limitador. A cambio, `apps/auth`
+  ya no frena a un cliente que repita `get-session` sin parar; un tope tendría que ponerse en el
+  borde o volver con un máximo más alto. Los demás endpoints de auth conservan sus límites.
 - Al desplegar, `RATE_LIMIT_FINGERPRINT_SECRET` se configura en el API (Railway) y se
   retira del Worker. Si se reutiliza el valor anterior, las ventanas abiertas siguen
   contando; si no, se reinician una vez.

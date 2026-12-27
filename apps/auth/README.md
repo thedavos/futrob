@@ -28,9 +28,8 @@ El proceso usa un solo pool `pg` (`database.ts`, configurable vía `AUTH_DB_POOL
 defecto 10 conexiones, con timeouts defensivos de conexión, inactividad y sentencia) sobre
 `DATABASE_URL`.
 
-En `GET /api/auth/get-session`, la lectura del limitador de peticiones y la de la sesión
-comparten un único reintento por petición (`auth.session.retry`). Solo se reintenta la lectura
-que falló al abrir la conexión a Postgres. Así, el limitador cuenta la petición una sola vez.
+En `GET /api/auth/get-session`, la lectura de la sesión tiene un único reintento por petición
+(`auth.session.retry`), solo si falló al abrir la conexión a Postgres.
 Si la petición se canceló o se agotó la espera en la cola del pool, se omite el reintento.
 Si el fallo persiste, el servicio responde 503 con `auth.unavailable` y `Cache-Control: no-store`.
 Registra `auth.session.unavailable` con la causa, sin parámetros de consulta.
@@ -74,8 +73,9 @@ el outbox de producto. Al apagarse, el servidor espera los envíos en curso.
 
 ## IP del cliente
 
-Better Auth limita por IP. El servidor escribe la IP en `x-futrob-client-ip` tras borrar
-cualquier valor recibido, en este orden:
+Better Auth limita por IP todos sus endpoints salvo `get-session`, porque quienes comparten IP
+compartirían el cupo ([ADR-0034](../../docs/adr/0034-bff-rate-limits-in-api.md)). El servidor
+escribe la IP en `x-futrob-client-ip` tras borrar cualquier valor recibido, en este orden:
 
 1. Si la request trae `x-futrob-proxy-secret` igual a `AUTH_PROXY_SECRET`, usa la IP que
    reenvía web (web la toma de `CF-Connecting-IP`).
@@ -170,5 +170,5 @@ Sin `tanstackStartCookies()`. Hono entrega a Better Auth Request/Response están
 Better Auth lee y escribe las cookies en ellos. Las sesiones duran 30 días con renovación
 deslizante cada 24 horas (`SESSION_EXPIRES_IN_SECONDS` / `SESSION_UPDATE_AGE_SECONDS`). El
 plugin `bearer()` atiende clientes nativos y `customSession()` añade el `actorId`. Better Auth persiste el rate limit en
-Postgres (`auth_rate_limits`) y lee la IP solo de `x-futrob-client-ip`, que el servidor
-escribe en cada request (ver «IP del cliente»).
+Postgres (`auth_rate_limits`, sin filas de `get-session`) y lee la IP solo de
+`x-futrob-client-ip`, que el servidor escribe en cada request (ver «IP del cliente»).
