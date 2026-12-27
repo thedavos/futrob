@@ -32,10 +32,13 @@ async function goToStep(
     route: routeForOnboardingStatus(status),
     status,
   });
-  queryClient.setQueryData<NativeOnboardingLoad>(mobileQueryKeys.onboardingFlow(generation, step), {
-    kind: "ready",
-    flow,
-  });
+  const flowKey = mobileQueryKeys.onboardingFlow(generation, step);
+  if (step === "review" && flow.draft.path === "invitation" && !flow.preview) {
+    // An invitation restored from the draft: the review inspects it while it loads.
+    await queryClient.resetQueries({ queryKey: flowKey, exact: true });
+    return;
+  }
+  queryClient.setQueryData<NativeOnboardingLoad>(flowKey, { kind: "ready", flow });
 }
 
 export function useGoToOnboardingStep() {

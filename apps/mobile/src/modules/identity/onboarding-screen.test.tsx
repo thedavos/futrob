@@ -6,17 +6,22 @@ import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { currentLocation } from "../../../test/expo-router";
 import { installFakeApi } from "../../../test/fake-api";
 import { cleanupApp, renderApp } from "../../../test/render-app";
-import { clearOnboardingDraft } from "./onboarding-draft";
+import {
+  clearOnboardingDraft,
+  emptyOnboardingDraft,
+  saveOnboardingDraft,
+} from "./onboarding-draft";
 import { clearSession, saveSession } from "./session-store";
 
 /** Keeps the progress the app saves, like the API does. */
-function installOnboardingApi() {
+function installOnboardingApi(saved: Partial<OnboardingStatusDto> = {}) {
   let status: OnboardingStatusDto = {
     completed: false,
     completedAt: null,
     version: null,
     path: null,
     currentStep: "intention",
+    ...saved,
   };
   installFakeApi({
     "/identity/onboarding": (_url, init) => {
@@ -26,6 +31,15 @@ function installOnboardingApi() {
       return Response.json(status);
     },
     "/organizations/name-availability": () => Response.json({ available: true }),
+    "/identity/onboarding/invitation/preview": () =>
+      Response.json({
+        organizationId: "org",
+        organizationName: "Liga Norte",
+        competitionId: "competition",
+        competitionName: "Copa Norte",
+        competitionRole: "player",
+        expiresAt: "2026-12-31T00:00:00.000Z",
+      }),
   });
 }
 
@@ -78,4 +92,20 @@ it("keeps the organization path on its first step", async () => {
   await user.click(screen.getByRole("button", { name: "Continuar" }));
 
   expect(await screen.findByText("Nombre de la organización: Liga Norte")).toBeInTheDocument();
+});
+
+it("checks a restored invitation when the review opens from the game account", async () => {
+  installOnboardingApi({ path: "invitation", currentStep: "game-account" });
+  await saveOnboardingDraft("ana", {
+    ...emptyOnboardingDraft(),
+    path: "invitation",
+    invitationToken: "private-token",
+  });
+  const user = userEvent.setup();
+  renderApp("/(onboarding)/game-account", { queryClient: createMobileQueryClient() });
+
+  await user.click(await screen.findByRole("button", { name: "Continuar" }));
+
+  expect(await screen.findByText("Liga Norte · Copa Norte")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled();
 });
