@@ -61,8 +61,10 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
   const [clubQuery, setClubQuery] = useState("");
   const [clubs, setClubs] = useState<readonly ExternalClubDto[]>([]);
   const refresh = () => setRevision((value) => value + 1);
-  const loadError =
-    flowQuery.error instanceof Error ? apiMessage(flowQuery.error, language, t) : error;
+  const invitationError =
+    flowQuery.data?.kind === "ready" && !flow?.preview ? flowQuery.data.invitationError : undefined;
+  const failure = flowQuery.error ?? (error ? undefined : invitationError);
+  const loadError = failure ? apiMessage(failure, language, t) : error;
 
   async function change(patch: Parameters<NativeOnboardingFlow["update"]>[0]) {
     if (!flow) return;

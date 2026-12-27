@@ -14,7 +14,18 @@ import {
 import { clearSession, saveSession } from "./session-store";
 
 /** Keeps the progress the app saves, like the API does. */
-function installOnboardingApi(saved: Partial<OnboardingStatusDto> = {}) {
+function installOnboardingApi(
+  saved: Partial<OnboardingStatusDto> = {},
+  invitationPreview = () =>
+    Response.json({
+      organizationId: "org",
+      organizationName: "Liga Norte",
+      competitionId: "competition",
+      competitionName: "Copa Norte",
+      competitionRole: "player",
+      expiresAt: "2026-12-31T00:00:00.000Z",
+    }),
+) {
   let status: OnboardingStatusDto = {
     completed: false,
     completedAt: null,
@@ -31,15 +42,7 @@ function installOnboardingApi(saved: Partial<OnboardingStatusDto> = {}) {
       return Response.json(status);
     },
     "/organizations/name-availability": () => Response.json({ available: true }),
-    "/identity/onboarding/invitation/preview": () =>
-      Response.json({
-        organizationId: "org",
-        organizationName: "Liga Norte",
-        competitionId: "competition",
-        competitionName: "Copa Norte",
-        competitionRole: "player",
-        expiresAt: "2026-12-31T00:00:00.000Z",
-      }),
+    "/identity/onboarding/invitation/preview": invitationPreview,
   });
 }
 
@@ -108,4 +111,32 @@ it("checks a restored invitation when the review opens from the game account", a
 
   expect(await screen.findByText("Liga Norte · Copa Norte")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+});
+
+it("opens the review with a way back when the restored invitation expired", async () => {
+  installOnboardingApi({ path: "invitation", currentStep: "game-account" }, () =>
+    Response.json(
+      {
+        code: "organizations.invitation_expired",
+        messageKey: "errors.organizations.invitation_expired",
+        requestId: "8ef98de4-a8ab-4e88-a864-b36857421667",
+      },
+      { status: 400 },
+    ),
+  );
+  await saveOnboardingDraft("ana", {
+    ...emptyOnboardingDraft(),
+    path: "invitation",
+    invitationToken: "private-token",
+  });
+  const user = userEvent.setup();
+  renderApp("/(onboarding)/game-account", { queryClient: createMobileQueryClient() });
+
+  await user.click(await screen.findByRole("button", { name: "Continuar" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "La invitación no es válida o ya no está disponible.",
+  );
+  expect(screen.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Atrás" })).toBeEnabled();
 });

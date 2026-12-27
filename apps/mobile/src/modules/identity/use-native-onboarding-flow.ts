@@ -11,7 +11,12 @@ import { useSessionGateQuery } from "./use-session-gate-query.ts";
 import { routeForOnboardingStatus, type GateResult } from "./session-gate.ts";
 
 export type NativeOnboardingLoad =
-  | { readonly kind: "ready"; readonly flow: NativeOnboardingFlow }
+  | {
+      readonly kind: "ready";
+      readonly flow: NativeOnboardingFlow;
+      /** Why the restored invitation could not be checked; the review still opens to change it. */
+      readonly invitationError?: Error;
+    }
   | { readonly kind: "redirect"; readonly href: string; readonly flow: NativeOnboardingFlow };
 
 /**
@@ -77,7 +82,15 @@ export function useNativeOnboardingFlow(step: OnboardingStepDto) {
         return { kind: "redirect", href: "/(onboarding)/invitation", flow: next };
       }
       if (step === "review" && next.draft.path === "invitation") {
-        await next.reinspectRestoredInvitation();
+        try {
+          await next.reinspectRestoredInvitation();
+        } catch (caught) {
+          return {
+            kind: "ready",
+            flow: next,
+            invitationError: caught instanceof Error ? caught : new Error("invitation not checked"),
+          };
+        }
       }
       return { kind: "ready", flow: next };
     },
