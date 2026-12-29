@@ -1,5 +1,6 @@
 import { CHECKOUT_VERSION } from "@futrob/billing";
 import {
+  playerStoreSchema,
   createOrganizationResponseSchema,
   listPublicPlansResponseSchema,
 } from "@futrob/api-contracts";
@@ -38,6 +39,37 @@ async function setup(clock?: { now(): Date }) {
 }
 
 describe("billing HTTP contract", () => {
+  it("requires authentication and keeps native billing off until a provider is configured", async () => {
+    const { app } = await setup();
+    const path = "/v1/players/me/plan/store";
+    expect((await app.request(path, { method: "POST" })).status).toBe(401);
+    const result = await app.request(path, { method: "POST", headers: serviceHeaders(OUTSIDER) });
+    expect(result.status).toBe(503);
+    await expectMatchesOpenApi(result, "post", "/players/me/plan/store");
+  });
+
+  it("only grants a store subscription verified for this account and rechecks it on read", async () => {
+    const active = new Set<string>();
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: { sandbox: true, active: async (id) => active.has(id) },
+    });
+    const path = "/v1/players/me/plan";
+    const open = async (actor: string) =>
+      app.request(path + "/store", { method: "POST", headers: serviceHeaders(actor) });
+    const read = async (actor: string) =>
+      (await app.request(path, { headers: serviceHeaders(actor) })).json();
+    const response = await open(OUTSIDER);
+    await expectMatchesOpenApi(response.clone(), "post", "/players/me/plan/store");
+    const store = await parseResponse(playerStoreSchema, response);
+    expect(store).toMatchObject({ active: false, canPurchase: true });
+    active.add(store.appUserId);
+    expect(await read(OUTSIDER)).toMatchObject({ active: true, personal: true });
+    expect(await read(ORGANIZER)).toMatchObject({ active: false });
+    expect(await (await open(OUTSIDER)).json()).toMatchObject({ active: true, canPurchase: false });
+    active.clear();
+    expect(await read(OUTSIDER)).toMatchObject({ active: false });
+  });
+
   it("publishes the catalog anonymously", async () => {
     const { app } = await setup();
 

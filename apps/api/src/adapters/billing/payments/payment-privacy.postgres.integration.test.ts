@@ -42,10 +42,12 @@ describe.skipIf(!db)("billing privacy", () => {
     let now = new Date("2026-12-01");
     let closed = false;
     let price = "plus";
+    let subscribedInStore = false;
     let period = new Date("2027-01-01");
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       pool,
       clock: { now: () => now },
+      mobileStore: { sandbox: true, active: async () => subscribedInStore },
       payments: {
         routes: { PE: "culqi" },
         providers: {
@@ -125,7 +127,20 @@ describe.skipIf(!db)("billing privacy", () => {
     expect((await post({ ...checkout, version: "old" })).status).toBe(409);
     expect((await post({ action: "startTrial" })).status).toBe(400);
     expect(await active()).toBe(false);
+    const openStore = async () =>
+      (
+        await app.request(path + "/store", {
+          method: "POST",
+          headers: serviceHeaders("plus-buyer"),
+        })
+      ).json();
+    expect(await openStore()).toMatchObject({ canPurchase: true });
+    subscribedInStore = true;
+    expect((await post(checkout)).status).toBe(409);
+    expect(await active()).toBe(true);
+    subscribedInStore = false;
     const attempts = await Promise.all([post(checkout), post(checkout)]);
+    expect(await openStore()).toMatchObject({ active: false, canPurchase: false });
     expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
     const orderId = (await read()).order.id;
     expect(

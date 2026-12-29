@@ -17,7 +17,11 @@ import type {
 } from "../../domain/ports/payment-provider.port.ts";
 import type { PlanChangeAuditRepository } from "../../domain/ports/subscription.repository.ts";
 import type { PlanRequestRepository } from "../../domain/ports/plan-request.repository.ts";
-import type { PlayerPlusStore } from "../player-plus/player-plus.ts";
+import {
+  mobileAccess,
+  type PlayerStorePort,
+  type PlayerPlusStore,
+} from "../player-plus/player-plus.ts";
 import { subscriptionGrantsPlan } from "../../domain/policies/effective-plan.ts";
 import type { SubscriptionSubject, SubscriptionState } from "../../domain/entities/subscription.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
@@ -77,6 +81,7 @@ export class PaymentsUseCase {
       clock: ClockPort;
       ids: IdGeneratorPort;
       subscriptions: PlayerPlusStore;
+      mobileStore?: PlayerStorePort;
       audit: PlanChangeAuditRepository;
       requests: PlanRequestRepository;
     },
@@ -139,6 +144,11 @@ export class PaymentsUseCase {
       };
     }
     if (input.action === "checkout") {
+      if (
+        subject.type === "actor" &&
+        (await mobileAccess(this.deps.mobileStore, subscriptions, actorId, this.deps.clock))
+      )
+        conflict();
       const provider = this.provider(
         settings.routes[input.country] ?? settings.routes["*"] ?? unavailable(),
       );

@@ -1,0 +1,88 @@
+# Player Plus en iOS y Android
+
+Futrob Web vende Player Plus mensual por USD 3. Las pasarelas web y sus recibos siguen siendo mensuales. Los precios base aprobados para la app son USD 3 al mes y USD 30 al año. La app muestra el importe localizado informado por la tienda. Ambos periodos dan el mismo permiso. El plan de organización y el beneficio del creador mantienen sus propias reglas.
+
+## 1. Instalar en el monorepo
+
+Desde la raíz, para reproducir la [instalación nativa](https://www.revenuecat.com/docs/getting-started/installation/reactnative) con React Native 0.86.2, usa las versiones fijadas en el lockfile.
+
+```sh
+npm install -w @futrob/mobile --save-exact react-native-purchases@11.1.1 react-native-purchases-ui@11.1.1
+```
+
+En un checkout ya actualizado basta con instalar las dependencias del proyecto. Genera una compilación nativa nueva con Expo. Expo Go y una actualización de JavaScript sobre una app antigua no sirven para validar un pago.
+
+## 2. Preparar el catálogo y la gestión
+
+1. En RevenueCat, reutiliza el entitlement `futrob_player_plus`. Vincula solo las dos suscripciones de cada tienda. Retira cualquier asociación de `lifetime` a este permiso. No modifiques compras históricas sin revisarlas.
+2. En App Store Connect, configura dos suscripciones autorrenovables del mismo nivel en un grupo. En Play Console, usa planes base mensual y anual para la suscripción de jugador. Importa los productos en RevenueCat con sus credenciales de tienda. Aprueba precios, países e idiomas antes de vender.
+3. Crea la [oferta](https://www.revenuecat.com/docs/offerings/overview) `player_plus` con los paquetes predefinidos de la tabla. Cada paquete debe resolver el producto de la plataforma del comprador. Mantén un único paquete por periodo.
+4. Para activar una pantalla alojada en RevenueCat, asocia y publica un [paywall nativo](https://www.revenuecat.com/docs/tools/paywalls/displaying-paywalls) para esa oferta. Incluye precio y periodo completos, renovación, cierre, restauración y enlaces de condiciones y privacidad en español e inglés. Comprueba que se puede continuar en Free.
+5. Configura [Customer Center](https://www.revenuecat.com/docs/tools/customer-center/customer-center-react-native) con ayuda, cancelación, gestión y restauración. Revisa la [política de restauración](https://www.revenuecat.com/docs/projects/restore-behavior) y conserva las compras en la cuenta original para evitar transferencias entre jugadores. Documenta el procedimiento de soporte para una cuenta eliminada con una compra vigente.
+
+| Producto de Test Store | Paquete de RevenueCat | Periodo | Precio base |
+| ---------------------- | --------------------- | ------- | ----------- |
+| `player_plus_monthly`  | `$rc_monthly`         | P1M     | USD 3       |
+| `player_plus_yearly`   | `$rc_annual`          | P1Y     | USD 30      |
+
+La [oferta de Futrob](https://app.revenuecat.com/projects/e92257c4/product-catalog/offerings/ofrngc241b276cd)
+contiene ambos productos de Test Store. Los dos están asociados al
+[permiso de jugador](https://app.revenuecat.com/projects/e92257c4/product-catalog/entitlements/entl49d8535eed).
+El catálogo histórico `default` sigue separado. Si falta `player_plus` la compra se bloquea.
+En Test Store el precio queda fijado al crear el producto. Para cambiarlo, crea otro producto,
+asócialo al permiso y sustituye el producto en el paquete de la oferta.
+
+La pantalla de Futrob muestra los precios de los paquetes, renovación, términos, privacidad
+y restauración. Antes de cobrar, vuelve a comprobar el producto, periodo y precio con el SDK.
+Para usar el diseño alojado en RevenueCat, primero publícalo y valídalo con los dos paquetes.
+Después establece `native_paywall` en los metadatos de la oferta como booleano `true`.
+Quita el indicador para volver a la pantalla de Futrob antes de despublicar el diseño.
+Las ofertas mixtas usan la selección de Futrob y excluyen compras vitalicias.
+
+## 3. Separar los entornos
+
+Configura primero Postgres y la API. Aplica la [migración 0096](../../api/migrations/0096_player_store_customer.sql) por el proceso de despliegue del entorno. Para desarrollo utiliza una base privada con `DATABASE_URL` comprobada. Nunca ejecutes la migración local sobre una base compartida.
+
+| Destino                                                                          | App móvil, clave pública                                                              | API, solo en el servidor                                                               |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [Test Store](https://www.revenuecat.com/docs/test-and-launch/sandbox/test-store) | `EXPO_PUBLIC_REVENUECAT_TEST_API_KEY` en `apps/mobile/.env.local`, solo en desarrollo | `REVENUECAT_ENVIRONMENT=sandbox`, `REVENUECAT_API_KEY` del proyecto de pruebas         |
+| Sandbox de Apple o Google                                                        | `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` o `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY`       | `REVENUECAT_ENVIRONMENT=sandbox` y clave privada REST v1 del proyecto                  |
+| Tienda de producción                                                             | Clave pública por plataforma, prefijo `appl_` o `goog_`                               | `REVENUECAT_ENVIRONMENT=production` y clave privada REST v1 del proyecto de producción |
+
+Para sandbox establece `WEB_BASE_URL` y el origen web de la app en localhost, 127.0.0.1 o https://staging.futrob.com. En Test Store local también se admite la clave pública de prueba en el servidor. No incluyas claves privadas en Expo ni claves de prueba en perfiles de distribución. Con la clave móvil vacía se mantiene el modo de consulta. Con la API sin configurar la tienda devuelve 503.
+
+Para preparar iOS en un Mac con Xcode y CocoaPods, una vez configurados los orígenes de API y auth de la copia aislada, ejecuta desde la raíz lo siguiente.
+
+```sh
+cd apps/mobile
+../../node_modules/.bin/expo run:ios
+```
+
+## 4. Integrar en una pantalla
+
+El ejemplo completo reutiliza la [acción de compra](../src/modules/player-insights/player-store-actions.tsx) y el [controlador del SDK](../src/modules/player-insights/player-store.ts). Móntalo dentro de los proveedores de sesión y consultas de la app. El ejemplo consulta el plan aun sin club y oculta la compra durante la carga, ante error o con acceso patrocinado.
+
+```tsx
+import { usePlayerPlusAccess } from "@/modules/player-insights/player-plus-data";
+import { storeKey } from "@/modules/player-insights/player-store";
+import { PlayerStoreActions } from "@/modules/player-insights/player-store-actions";
+
+export function PlayerSubscription() {
+  const enabled = Boolean(storeKey());
+  const { free, personal } = usePlayerPlusAccess(undefined, enabled);
+  if (!enabled || (!free && !personal)) return null;
+  return <PlayerStoreActions manage={Boolean(personal)} />;
+}
+```
+
+La aplicación ya monta estas acciones en Perfil y en la vista previa de Player Plus. No agregues otro proveedor de compras ni configures el SDK al arrancar.
+
+1. Al pulsar una acción, `client.billing.openPlayerStore()` envía el Bearer a `POST /api/v1/players/me/plan/store`. La API deriva la cuenta y entrega un [identificador opaco](https://www.revenuecat.com/docs/customers/identifying-customers). El cliente no elige el titular.
+2. El controlador usa `configure` o `logIn`, lee `getCustomerInfo()` y consulta `entitlements.active.futrob_player_plus`. Al cambiar la sesión retira el listener y cierra la sesión de compras. Las respuestas de la sesión previa se descartan.
+3. Si puede comprar, consulta `getOfferings()` y utiliza `purchasePackage` en el selector propio o `presentPaywall` cuando está habilitado para una oferta exclusiva de suscripciones. El jugador también puede elegir `restorePurchases` o gestionar su compra activa con `presentCustomerCenter`. Cancelar el diálogo conserva el plan anterior. Si el pago queda pendiente, evita repetirlo y consulta el estado o restaura la compra.
+4. El [adaptador de la API](../../api/src/adapters/billing/revenuecat.ts) consulta [Subscribers REST v1](https://www.revenuecat.com/docs/api-v1) y verifica vigencia, entorno, gracia y reembolso. La aplicación solo concede análisis cuando el plan de Futrob está activo. La verificación es bajo demanda, sin depender de un webhook. Supervisa la latencia y los límites de RevenueCat. Si falla, se bloquea la compra y no se concede acceso nuevo.
+5. Comprueba también el caso inverso. Una suscripción de tienda vigente bloquea un checkout web nuevo. Un pedido web abierto o el derecho personal o de creador bloquean otra compra desde la app. Borrar la cuenta de Futrob no cancela la renovación en Apple o Google.
+
+## 5. Verificar antes de publicar
+
+Usa dos jugadores aislados. Abre Perfil → Player Plus → Qué incluye Player Plus → Ver suscripciones. Cancela, simula un fallo y compra un mes. Comprueba el análisis, la renovación, el cierre de sesión y la restauración con el mismo jugador. Compra un año con el segundo. Revisa Perfil → Gestionar suscripción, la baja al final del periodo, la caducidad y el reembolso. Comprueba la denegación con el otro jugador y con una sesión revocada. Repite el recorrido con el paywall publicado y el sandbox de cada tienda. No autorices la venta con evidencias de Test Store únicamente.

@@ -1,3 +1,5 @@
+import { storeKey } from "./player-store";
+import { PlayerStoreActions } from "./player-store-actions";
 import { PlayerBar } from "@/modules/navigation/context-tabs-layout";
 import { theme } from "@/theme/theme";
 import { useState } from "react";
@@ -10,6 +12,14 @@ import { Avatar, Badge, Scene } from "@/ui/player-art";
 export function PlusPreview({ profile = false }: { profile?: boolean }) {
   const { language } = useMobileCopy();
   const es = language === "es";
+  const returnLabel = profile
+    ? es
+      ? "Volver a mi perfil"
+      : "Back to my profile"
+    : es
+      ? "Volver a mis estadísticas"
+      : "Back to my stats";
+  const nativeStore = Boolean(storeKey());
   const [panel, setPanel] = useState<"example" | "plans" | null>(null);
   const close = () => setPanel(null);
   return (
@@ -85,18 +95,11 @@ export function PlusPreview({ profile = false }: { profile?: boolean }) {
                   onPress={() => setPanel("plans")}
                 />
               ) : null}
+              {panel === "plans" && nativeStore ? <PlayerStoreActions /> : null}
               <Button
                 variant={panel === "plans" ? "outline" : "ghost"}
                 style={panel === "plans" ? { marginBottom: theme.spacing[5] } : undefined}
-                label={
-                  panel === "plans"
-                    ? es
-                      ? "Volver a mis estadísticas"
-                      : "Back to my stats"
-                    : es
-                      ? "Seguir con Free"
-                      : "Stay on Free"
-                }
+                label={panel === "plans" ? returnLabel : es ? "Seguir con Free" : "Stay on Free"}
                 onPress={close}
               />
             </>
@@ -207,14 +210,16 @@ export function PlusPreview({ profile = false }: { profile?: boolean }) {
                     />
                   ))}
                 </List>
-                <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
-                  <Icon name="info" size={18} />
-                  <Text role="hint" color="muted-foreground" style={{ flex: 1 }}>
-                    {es
-                      ? "La suscripción se gestiona en Mis estadísticas de Futrob Web."
-                      : "Manage your subscription in My statistics on Futrob Web."}
-                  </Text>
-                </View>
+                {!nativeStore ? (
+                  <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+                    <Icon name="info" size={18} />
+                    <Text role="hint" color="muted-foreground" style={{ flex: 1 }}>
+                      {es
+                        ? "La suscripción se gestiona en Mis estadísticas de Futrob Web."
+                        : "Manage your subscription in My statistics on Futrob Web."}
+                    </Text>
+                  </View>
+                ) : null}
               </>
             ) : null}
           </View>

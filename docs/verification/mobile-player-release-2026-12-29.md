@@ -2,6 +2,8 @@
 
 El candidato parte de `origin/main` en `eeee498b0`. Alcance de [AC-MOB-001 a 003](../../product/acceptance-criteria.md#ac-mob-001--auth-sesión-y-onboarding-nativos). Las pruebas de integración local usaron Postgres de este worktree, Better Auth, la API de producto y el SDK. Las mutaciones de invitaciones, datos de juego y planes se ejecutaron sobre una copia desechable con EA simulado. Se eliminó la copia al terminar.
 
+Los resultados se ordenan por ronda. Consulta la [última comprobación](#última-comprobación-antes-del-pr) para el estado vigente.
+
 ## Resultado por entorno
 
 | Flujo                | Evidencia                                                                                                                                                                                                                                                                                                       | Límite                                                                                                                                                              |
@@ -33,3 +35,55 @@ El candidato parte de `origin/main` en `eeee498b0`. Alcance de [AC-MOB-001 a 003
 - `FUTROB_E2E_TARGET=staging npm run test:e2e` pasó los cuatro casos públicos. `npm run build` y `npm run bundle:budget` pasaron para web.
 - Los seis comandos de prueba sin conexión de `apps/cli` terminaron con código 0. `e2e-golden-path` completó los ocho pasos contra la copia local, incluida la generación del calendario.
 - Dos compilaciones Release de iOS y el export con source maps pasaron. `npm audit -w @futrob/mobile --omit=dev` sigue informando alertas. Falta cerrar las verificaciones indicadas antes de aprobar la publicación.
+
+## Seguimiento de staging, seguridad y suscripciones
+
+**Decisión de salida.** Mantener la fase 4 pendiente. Los resultados de la copia local y de Test Store no autorizan una publicación.
+
+- **Staging.** Volvieron a pasar los cuatro casos públicos. Se comprobó que auth y API apuntaban al Postgres del entorno. Una consulta de solo lectura contó cero cuentas con dominio de demostración, incluidas las dos que habían recibido 401. Se mantuvo la base compartida sin cambios. La configuración posterior del sandbox se detalla al final. Falta una cuenta poblada autorizada, un buzón de prueba y verificar EA, invitaciones, enlaces de correo y recuperación de red en ese entorno.
+- **Seguridad.** La entrada nativa rechaza codificaciones malformadas. Metro adapta el import CommonJS de query-string 7 al decodificador corregido 0.5.1. El mapa final de Hermes de iOS incluyó el código de esa versión y excluyó el de 0.2.2. El simulador iOS 26.3 abrió el formulario de recuperación con un parámetro válido y volvió al inicio de sesión con uno malformado. Se usaron parámetros sintéticos. La auditoría npm del árbol instalado sigue arrojando 13 alertas, cinco altas y ocho moderadas. Siguen pendientes las actualizaciones compatibles de las dependencias indirectas de Expo Router, Expo, Sentry y react-native-svg.
+- **Diagnóstico.** El export de producción de iOS generó 2641 fuentes, asignaciones e identificador de depuración. Se comprobó la ausencia de la clave Test Store en Hermes y en el mapa. La consulta a Sentry de staging volvió a dar cero errores en 14 días. Continuar con una prueba controlada de simbolicación en una distribución interna.
+- **Compras.** En el simulador iPhone 16e, compilación de desarrollo, API y Postgres aislados, dos jugadores compraron respectivamente un año y un mes en RevenueCat Test Store. La oferta inicial de prueba incluía un pago vitalicio, por lo que se usó la selección de paquetes. Se verificaron rechazo, reintento, acceso a análisis, restauración, Customer Center, desconexión y recuperación de la API, persistencia de sesión y renovación mensual. Con las respuestas de ambas suscripciones y un reloj controlado, el adaptador permitió el acceso antes de vencer y lo denegó al vencer. La caducidad natural, el paywall publicado, los reembolsos reales, la distribución y los sandbox de las tiendas siguen sin verificar. Al descartar Customer Center se registró una advertencia de desarrollo de evento onDismiss sin listener. El retorno al perfil funcionó.
+- **Contratos.** El BFF, la API, OpenAPI y el SDK incorporan la apertura de tienda autenticada. Las pruebas verificaron 401, proveedor desactivado, aislamiento entre cuentas, bloqueo de un segundo canal de compra y revocación. La migración 0096 se aplicó solo en la copia aislada. Se conservan los permisos de organización y el acceso web independiente. No se agregaron rutas de compra por enlace, notificación ni CLI.
+- **Verificación.** Pasaron 1150 pruebas de 114 archivos, incluidos móvil, facturación, autenticación, SDK, contratos, cobertura de rutas y Postgres. Pasaron typecheck, check, OpenAPI, build web y presupuesto de bundle. En la copia temporal, los comandos CLI domain-smoke, e2e-golden-path (8/8) y billing-smoke terminaron con código 0. El primer intento de billing-smoke recibió 401 al pasar de rutas de usuario a jobs. El segundo usó una API temporal con una credencial local común para ambos usos de la CLI, sin cambios en el entorno compartido.
+
+La [guía de integración y pruebas](../../apps/mobile/release/revenuecat.md) detalla la configuración de productos y los pasos previos a la venta.
+
+## Precios y validación de la oferta de jugador
+
+Se aprobaron USD 3 al mes y USD 30 al año para móvil. Las pasarelas web mantienen su cobro mensual.
+En RevenueCat Test Store se crearon dos suscripciones sin prueba gratuita y se comprobó la asociación
+de ambas a `futrob_player_plus`. La [oferta de Futrob](https://app.revenuecat.com/projects/e92257c4/product-catalog/offerings/ofrngc241b276cd)
+contiene únicamente `player_plus_monthly` y `player_plus_yearly`. La app ya no recurre a `default`.
+Se conservó el historial de pruebas anterior.
+
+| Superficie                     | Resultado de esta revisión                                                                                                                                                                                                                                                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Perfil en iPhone 16e, iOS 26.3 | Con la oferta nueva el SDK presentaba “No Paywall configured”. El selector de Futrob ya muestra US$3.00 por mes y US$30.00 por año, con opciones para restaurar y volver al perfil. La pantalla alojada en RevenueCat queda deshabilitada hasta su publicación.                                                                  |
+| Compra y retorno               | Se canceló el intento mensual y se mantuvo Free. En la prueba anual el perfil pasó a Activo. La consulta REST del servidor confirmó `player_plus_yearly` en sandbox y Customer Center mostró US$30.00. Se utilizó una copia local desechable de Postgres. No hubo cobros reales.                                                 |
+| Acceso y estados               | Sin oferta válida se rechaza la venta. Las pruebas cubren compra pendiente, cambios de precio, cancelación, falta de confirmación, restauración y cambio de cuenta. No se añadieron permisos de organización, comandos, notificaciones ni enlaces de venta. Términos y privacidad devolvieron HTTP 200.                          |
+| API y staging                  | Se guardaron y releyeron las variables `REVENUECAT_ENVIRONMENT` y `REVENUECAT_API_KEY` del servicio API de Railway solo en staging, sin redeploy. El POST público de apertura de tienda devolvió 404. Se necesita el despliegue de la API, la migración 0096 y el BFF. El flujo de despliegue web de staging exige la rama main. |
+| Pruebas                        | Pasaron 1152 pruebas de 114 archivos, los cuatro casos públicos de staging, lint y TypeScript. El export de iOS incluye 2642 fuentes, identificador de depuración y el decodificador corregido. La clave de prueba quedó fuera de Git, Hermes y su mapa de fuentes.                                                              |
+| Distribución                   | Test Store es la única tienda conectada a RevenueCat. Pendientes el acceso habilitado de App Store Connect, el catálogo real y la prueba de tienda. Sentry sigue sin eventos de error de staging en la ventana de 14 días. Las 13 alertas de dependencias instaladas siguen abiertas.                                            |
+
+La fase 4 queda pendiente. Los precios de prueba no acreditan una tarifa publicada en App Store.
+
+## Última comprobación antes del PR
+
+### Cuenta, entrega y recuperación
+
+- Se solicitó un solo mensaje de recuperación en staging. El servicio respondió 200 y el correo llegó. La copia del enlace incluía parámetros del cliente de correo y el campo de retorno codificado dos veces. Esa copia devolvió 400. Al recuperar la URL de destino con el parámetro original, el servidor devolvió 302 hacia `futrob://reset-password` y conservó el token. Se contrastó en memoria. No se cambió la contraseña ni se probó el toque directo desde el buzón.
+- La versión Release temporal sin firma mostró un error de acceso al iniciar. Al compilar con la firma de simulador de Xcode, se abrió la bienvenida. En el iPhone 16e simulado, un enlace sintético válido del esquema aislado de QA abrió «Elige una contraseña nueva» y un escape incompleto llevó a «Inicia sesión». Se retiró la instalación temporal al terminar.
+- La cuenta de prueba tenía el correo verificado y plan Free. Las ocho lecturas de perfil, plan, competiciones, plantilla, próximo encuentro, equipos, partidos recientes y perfil de juego respondieron correctamente. Sin ID de juego, club, equipos ni competiciones no se pudieron confirmar las vistas pobladas ni las invitaciones en staging. Se cerró solo la sesión de la prueba y el plan volvió a responder 401.
+- Pasaron los cuatro casos públicos de staging. El POST de apertura de tienda sigue devolviendo 404. La migración 0096 se comprobó en una copia local de Postgres. El despliegue del BFF y de la API, la migración compartida y la validación de compras contra staging quedan pendientes.
+
+### Seguridad y diagnóstico
+
+- Tras una instalación limpia, `npm audit` y `npm audit --omit=dev -w @futrob/mobile` dieron cero alertas. Se actualizaron dependencias transitivas de Expo, Sentry, SVG, gráficos web y herramientas de desarrollo.
+- El paquete privado en `apps/mobile/metro` adapta únicamente el import CommonJS de `query-string` 7 al decodificador ESM 0.5.1 que instala móvil. Se comprobó en Node y en el mapa de Hermes de iOS. Retirar el override, la dependencia directa y el adaptador cuando Expo Router ya no necesite esa versión de `query-string`. Al actualizar Expo, probar de nuevo la instalación limpia y la resolución de enlaces.
+- En iOS 26.3 se compiló una copia temporal Release con un error sintético, sin iniciar sesión. Sentry recibió el evento en staging y resolvió exactamente `app/_layout.tsx` en la línea 17. Se omitió el contenido fuente al subir el mapa, de modo que no hay fragmentos de código en el evento. La segunda compilación ya no contenía el diagnóstico. La prueba cubre JavaScript en Hermes con carga manual del mapa. Queda por validar el envío automático y la simbolicación nativa de la distribución firmada.
+- Pasaron 1235 pruebas de 124 archivos, incluidos contratos, cobertura de rutas, sesiones, facturación y adaptadores con Postgres local. También pasaron la generación y comparación de OpenAPI, el build web, los límites de tamaño y las 13 comprobaciones del Worker.
+
+### Criterio de salida
+
+Mantener la fase 4 en espera. Para completar staging se necesita el despliegue autorizado y una cuenta con datos de juego e invitaciones. El selector mensual y anual de Futrob funciona con Test Store. La pantalla alojada en RevenueCat sigue desactivada hasta su publicación. La configuración de Apple queda aplazada.

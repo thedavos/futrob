@@ -1047,5 +1047,8 @@ it("shows sample chemistry from a Free profile and returns to that profile", asy
   await user.click(await screen.findByRole("button", { name: "Free · Descubre Player Plus" }));
   expect(screen.getByText("Datos de ejemplo")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Seguir con Free" }));
+  await user.click(await screen.findByRole("button", { name: "Free · Descubre Player Plus" }));
+  await user.click(screen.getByRole("button", { name: "Qué incluye Player Plus" }));
+  await user.click(screen.getByRole("button", { name: "Volver a mi perfil" }));
   expect(await screen.findByRole("heading", { name: "Mi perfil" })).toBeInTheDocument();
 });

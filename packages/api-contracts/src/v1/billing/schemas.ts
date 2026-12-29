@@ -340,6 +340,14 @@ export const disputeResultSchema = z.discriminatedUnion("kind", [
 export type DisputeCommand = z.infer<typeof disputeCommandSchema>;
 export type DisputeRow = z.infer<typeof disputeRowSchema>;
 export type DisputeResult = z.infer<typeof disputeResultSchema>;
+export const playerStoreSchema = z.strictObject({
+  appUserId: z.string().min(1),
+  sandbox: z.boolean(),
+  active: z.boolean(),
+  canPurchase: z.boolean(),
+});
+export type PlayerStore = z.infer<typeof playerStoreSchema>;
+
 export const playerPlanSchema = z
   .object({
     personal: z.boolean(),

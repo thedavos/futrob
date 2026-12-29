@@ -14450,6 +14450,43 @@
         ]
       }
     },
+    "/players/me/plan/store": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Store customer and purchase eligibility",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerStore"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "openPlayerStore",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Open or refresh the signed-in player's store identity and verified subscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/players/me/recent-matches": {
       "get": {
         "parameters": [
@@ -53510,6 +53547,31 @@
           "mvpAwards",
           "rating"
         ]
+      },
+      "PlayerStore": {
+        "type": "object",
+        "properties": {
+          "appUserId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sandbox": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "canPurchase": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "appUserId",
+          "sandbox",
+          "active",
+          "canPurchase"
+        ],
+        "additionalProperties": false
       },
       "PreviewCompetitionFixtureResponse": {
         "type": "object",

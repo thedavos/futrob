@@ -107,11 +107,17 @@
     "@vitest/snapshot": "5.1.0",
     "@vitest/spy": "5.1.0",
     "@vitest/utils": "5.1.0",
+    "css-select": "7.0.0",
+    "glob": "14.0.9",
     "miniflare": {
       "sharp": "0.35.5",
-      "undici": "7.29.1"
+      "undici": "7.30.5"
     },
+    "minimatch": "11.0.30",
     "oxlint": "1.93.0",
+    "query-string": {
+      "decode-uri-component": "file:apps/mobile/metro"
+    },
     "react-server-dom-webpack": "~19.2.4",
     "storybook": {
       "vite-plus": "$vite-plus"

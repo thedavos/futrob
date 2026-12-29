@@ -1,8 +1,14 @@
-import { BillingForbidden, CheckoutDeclined, InvalidSubscription } from "@futrob/billing";
+import {
+  PaymentProviderUnavailable,
+  BillingForbidden,
+  CheckoutDeclined,
+  InvalidSubscription,
+} from "@futrob/billing";
 import { bodyLimit } from "hono/body-limit";
 import type { Hono } from "hono";
 import {
   playerPlusDetailsSchema,
+  playerStoreSchema,
   assignOrganizationPlanResponseSchema,
   paymentResultSchema,
   playerPaymentResultSchema,
@@ -28,6 +34,7 @@ import { createOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/
 import {
   getPlayerPlusRoute,
   getPlayerPlanRoute,
+  openPlayerStoreRoute,
   setPlayerOptInRoute,
   assignPlayerPlusRoute,
   assignOrganizationPlanRoute,
@@ -144,6 +151,15 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
       if (error instanceof CheckoutDeclined) return failureToHttp(error, 400);
       return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
     }
+  });
+  secured.openapi(openPlayerStoreRoute, async (c) => {
+    try {
+      const store = await billing.playerPlus.openStore(c.get("actorId"));
+      if (store) return jsonResponse(playerStoreSchema.parse(store));
+    } catch (cause) {
+      if (!(cause instanceof PaymentProviderUnavailable)) throw cause;
+    }
+    return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
   });
   secured.openapi(getPlayerPlanRoute, async (c) =>
     jsonResponse(await billing.playerPlus.read(c.get("actorId"))),

@@ -47,7 +47,7 @@ const es = {
   deviceApp: "App de Futrob",
   deviceOn: (client: string, os: string) => `${client} en ${os}`,
   deleteIntro:
-    "La cuenta se elimina 30 días después de pedirlo. Hasta entonces puedes cancelarlo iniciando sesión.",
+    "La cuenta se elimina 30 días después de pedirlo. Hasta entonces puedes cancelarlo iniciando sesión. Si pagas en App Store o Google Play, cancela la renovación en esa tienda por separado.",
   deleteRemovedTitle: "Qué se borra",
   deleteRemoved:
     "Tu nombre, correo, contraseña y sesiones; tus cuentas de juego y estadísticas personales; tus membresías en organizaciones y en plantillas de competiciones en curso.",
@@ -130,7 +130,7 @@ const en: AccountCopy = {
   deviceApp: "Futrob app",
   deviceOn: (client, os) => `${client} on ${os}`,
   deleteIntro:
-    "Your account is deleted 30 days after you ask. Until then you can cancel by signing in.",
+    "Your account is deleted 30 days after you ask. Until then you can cancel by signing in. Cancel any App Store or Google Play renewal separately in that store.",
   deleteRemovedTitle: "What is deleted",
   deleteRemoved:
     "Your name, email, password and sessions; your game accounts and personal statistics; your memberships in organizations and in rosters of running competitions.",

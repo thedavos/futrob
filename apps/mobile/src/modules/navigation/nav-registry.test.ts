@@ -110,6 +110,8 @@ describe("moreDestinations", () => {
 describe("player links", () => {
   it.each([
     ["futrob://orgs/org/settings", "/player"],
+    ["futrob://reset-password?token=%e0", "/player"],
+    ["futrob://reset-password?token=example%2Fok", "futrob://reset-password?token=example%2Fok"],
     ["/orgs/org/competitions/cup/more", "/player/competitions"],
     ["/orgs/org/competitions/cup/unknown", "/player/competitions"],
     ["/orgs/org/competitions/cup/fixture", "/orgs/org/competitions/cup/fixture"],

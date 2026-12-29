@@ -13,7 +13,11 @@ import type {
   ActorSubscription,
   PlanChangeAuditEntry,
 } from "../../domain/entities/subscription.ts";
-import { BillingForbidden, InvalidSubscription } from "../../domain/errors/billing.errors.ts";
+import {
+  BillingForbidden,
+  InvalidSubscription,
+  PaymentProviderUnavailable,
+} from "../../domain/errors/billing.errors.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
 import type {
   SubscriptionRepository,
@@ -27,12 +31,31 @@ import type {
 
 export interface PlayerPlusStore extends SubscriptionRepository {
   withActorLock<T>(id: ActorId, fn: () => Promise<T>): Promise<T>;
+  storeCustomer(id: ActorId): Promise<string | null>;
+  ensureStoreCustomer(id: ActorId): Promise<string | null>;
   optedIn(id: ActorId): Promise<boolean>;
   setOptIn(id: ActorId, enabled: boolean, now: Date): Promise<void>;
   actorExists(id: ActorId): Promise<boolean>;
 }
 
+export interface PlayerStorePort {
+  readonly sandbox: boolean;
+  active(customer: string, now: Date): Promise<boolean>;
+}
+
+export async function mobileAccess(
+  store: PlayerStorePort | undefined,
+  subscriptions: PlayerPlusStore,
+  actor: ActorId,
+  clock: ClockPort,
+) {
+  if (!store) return false;
+  const customer = await subscriptions.storeCustomer(actor);
+  return customer !== null && store.active(customer, clock.now());
+}
+
 interface Dependencies {
+  mobileStore?: PlayerStorePort;
   payments?: Pick<PaymentStore, "current">;
   subscriptions: PlayerPlusStore;
   clock: ClockPort;
@@ -63,8 +86,34 @@ export class PlayerPlus {
       this.deps.subscriptions.optedIn(actorId),
       this.eligible(actorId),
     ]);
-    const personal = rights.playerPremiumInsights;
+    const { mobileStore, subscriptions, clock } = this.deps;
+    // Keep independently granted access available during a store outage.
+    const personal =
+      rights.playerPremiumInsights ||
+      (await mobileAccess(mobileStore, subscriptions, actorId, clock).catch((cause: unknown) => {
+        if (cause instanceof PaymentProviderUnavailable) return false;
+        throw cause;
+      }));
     return { personal, eligible, optedIn, active: personal || (eligible && optedIn) };
+  }
+
+  async openStore(actorId: ActorId) {
+    const { mobileStore, subscriptions, payments, personal, clock } = this.deps;
+    if (!mobileStore) return null;
+    const appUserId = await subscriptions.ensureStoreCustomer(actorId);
+    if (!appUserId) return null;
+    const [active, rights, eligible, order] = await Promise.all([
+      mobileStore.active(appUserId, clock.now()),
+      personal.execute(actorId),
+      this.eligible(actorId),
+      payments?.current({ type: "actor", actorId }),
+    ]);
+    return {
+      appUserId,
+      sandbox: mobileStore.sandbox,
+      active,
+      canPurchase: !active && !order && !rights.playerPremiumInsights && !eligible,
+    };
   }
 
   async setOptIn(actorId: ActorId, enabled: boolean) {

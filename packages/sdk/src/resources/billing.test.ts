@@ -20,6 +20,20 @@ const entitlements = {
 };
 
 describe("billing SDK resource", () => {
+  it("opens the store for the authenticated actor without accepting an identity or a receipt", async () => {
+    const access = { appUserId: "opaque-id", sandbox: true, active: false, canPurchase: true };
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        expect(new URL(requestUrl(input)).pathname).toBe("/api/v1/players/me/plan/store");
+        expect(init?.method).toBe("POST");
+        expect(init?.body).toBeUndefined();
+        return Response.json(access);
+      }),
+    });
+    expect(await client.billing.openPlayerStore()).toEqual(access);
+  });
+
   it("reads personal billing status for the signed-in account without specifying an actor", async () => {
     const client = createFutrobClient({
       baseUrl: "https://app.example.com/api/v1",

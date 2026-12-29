@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   isActorAddOnKey,
   isOrganizationPlanKey,
@@ -80,6 +81,29 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     );
     return result.rows.length > 0;
   }
+  async storeCustomer(id: ActorId) {
+    const result = await getPgExecutor(this.pool).query<{ store_customer_id: string | null }>(
+      "SELECT store_customer_id FROM billing_player_plus_preferences WHERE actor_id=$1",
+      [id],
+    );
+    return result.rows[0]?.store_customer_id ?? null;
+  }
+
+  async ensureStoreCustomer(id: ActorId) {
+    const db = getPgExecutor(this.pool);
+    const existing = await this.storeCustomer(id);
+    if (existing) return existing;
+    const result = await db.query<{ store_customer_id: string }>(
+      `INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at, store_customer_id)
+       SELECT id, false, now(), $2 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE
+       ON CONFLICT (actor_id) DO UPDATE SET store_customer_id =
+         COALESCE(billing_player_plus_preferences.store_customer_id, EXCLUDED.store_customer_id)
+       RETURNING store_customer_id`,
+      [id, randomUUID()],
+    );
+    return result.rows[0]?.store_customer_id ?? null;
+  }
+
   async optedIn(id: ActorId) {
     const result = await getPgExecutor(this.pool).query<{ enabled: boolean }>(
       "SELECT enabled FROM billing_player_plus_preferences WHERE actor_id=$1",
@@ -274,6 +298,15 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
   private readonly organizations = new Map<OrganizationId, OrganizationSubscription>();
   private readonly actors = new Map<ActorId, ActorSubscription>();
   private readonly assignmentTails = new Map<string, Promise<void>>();
+  private readonly storeCustomers = new Map<ActorId, string>();
+  async storeCustomer(id: ActorId) {
+    return this.storeCustomers.get(id) ?? null;
+  }
+  async ensureStoreCustomer(id: ActorId) {
+    const customer = this.storeCustomers.get(id) ?? randomUUID();
+    this.storeCustomers.set(id, customer);
+    return customer;
+  }
   private readonly optedActors = new Set<ActorId>();
   async actorExists() {
     return true;

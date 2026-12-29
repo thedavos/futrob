@@ -1,3 +1,5 @@
+import { storeKey } from "@/modules/player-insights/player-store";
+import { PlayerStoreActions } from "@/modules/player-insights/player-store-actions";
 import { useSessionUser } from "@/modules/identity/use-session-user";
 import { playerRoute } from "@/modules/navigation/player-route";
 import { PlusPreview } from "@/modules/player-insights/plus-preview";
@@ -165,7 +167,10 @@ function PlayerIdentity() {
   ).length;
   const { language } = useMobileCopy();
   const { profile, club, clubId } = usePersonalClub();
-  const { active, free } = usePlayerPlusAccess(playerPlusScope(profile.data, clubId));
+  const { active, free, personal } = usePlayerPlusAccess(
+    playerPlusScope(profile.data, clubId),
+    Boolean(storeKey()),
+  );
   const router = useRouter();
   return (
     <>
@@ -229,6 +234,7 @@ function PlayerIdentity() {
           />
         ) : null}
       </List>
+      {personal && storeKey() ? <PlayerStoreActions manage /> : null}
     </>
   );
 }

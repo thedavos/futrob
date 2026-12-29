@@ -7,6 +7,7 @@ import {
   ManageDisputes,
   PaymentsUseCase,
   type PaymentSettings,
+  type PlayerStorePort,
   PlayerPlus,
   AssignOrganizationPlanUseCase,
   CancelOrganizationPlanRequestUseCase,
@@ -71,6 +72,7 @@ export function createBillingModule(
     readonly ids: IdGeneratorPort;
     /** Without it the catalog is read on every call. */
     readonly payments?: PaymentSettings;
+    readonly mobileStore?: PlayerStorePort;
     readonly cachePlanCatalog?: boolean;
   },
 ) {
@@ -132,6 +134,7 @@ export function createBillingModule(
           })
         : null,
     playerDeps: {
+      mobileStore: shared.mobileStore,
       payments: store,
       subscriptions,
       audit,

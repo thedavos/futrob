@@ -76,7 +76,7 @@ Capture real iPhone, iPad and Android release-candidate screenshots for the enab
 device families and create the Play feature graphic. Complete review contact, support
 contact, app-access instructions with a disposable review account, age/content ratings,
 privacy and data-safety answers using the actual services and data. Use [the public account deletion page](https://futrob.com/account/delete) for the external deletion URL. Verify the complete request flow with a disposable account. Do not submit until these owner inputs and the
-remaining required mobile flows have been verified. No purchase CTA is added.
+remaining required mobile flows have been verified. Before enabling in-app purchases, follow the [RevenueCat verification steps](revenuecat.md) for each store.
 
 ## Build, test and submit yourself
 

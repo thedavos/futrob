@@ -256,7 +256,7 @@ function setMobileLanguage(next: MobileLanguage) {
   void SecureStore.setItemAsync(LANGUAGE_KEY, next);
 }
 
-const readLanguage = () => currentLanguage;
+export const readLanguage = () => currentLanguage;
 
 export function useMobileCopy() {
   const language = useSyncExternalStore(subscribeLanguage, readLanguage, readLanguage);

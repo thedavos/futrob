@@ -9330,6 +9330,28 @@ paths:
               $ref: "#/components/schemas/PlayerOptIn"
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /players/me/plan/store:
+    post:
+      responses:
+        "200":
+          description: Store customer and purchase eligibility
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerStore"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401": &a160
+          $ref: "#/components/responses/ApiError"
+        "503": *a160
+      operationId: openPlayerStore
+      tags:
+        - billing
+      summary: Open or refresh the signed-in player's store identity and verified
+        subscription
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
   /players/me/recent-matches:
     get:
       parameters:
@@ -9352,11 +9374,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a160
+        "400": &a161
           $ref: "#/components/responses/ApiError"
-        "401": *a160
-        "403": *a160
-        "502": *a160
+        "401": *a161
+        "403": *a161
+        "502": *a161
       operationId: getMyRecentMatches
       tags:
         - players
@@ -9398,12 +9420,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a161
+        "400": &a162
           $ref: "#/components/responses/ApiError"
-        "401": *a161
-        "403": *a161
-        "502": *a161
-        "503": *a161
+        "401": *a162
+        "403": *a162
+        "502": *a162
+        "503": *a162
       operationId: getMyRecentMatch
       tags:
         - players
@@ -9581,9 +9603,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a162
+        "401": &a163
           $ref: "#/components/responses/ApiError"
-        "403": *a162
+        "403": *a163
       operationId: getMyStatistics
       tags:
         - players
@@ -9620,9 +9642,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a163
+        "400": &a164
           $ref: "#/components/responses/ApiError"
-        "401": *a163
+        "401": *a164
         "429":
           $ref: "#/components/responses/RateLimited"
         "503":
@@ -9675,9 +9697,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a164
+        "400": &a165
           $ref: "#/components/responses/ApiError"
-        "401": *a164
+        "401": *a165
         "404":
           description: The verification token is invalid/expired
             (`identity.account_deletion_token_invalid`) or the account was
@@ -10076,12 +10098,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a165
+        "400": &a166
           $ref: "#/components/responses/ApiError"
-        "404": *a165
+        "404": *a166
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a165
+        "503": *a166
       operationId: getPublicChampionGraphic
       tags:
         - public-portal
@@ -10185,9 +10207,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a166
+        "400": &a167
           $ref: "#/components/responses/ApiError"
-        "404": *a166
+        "404": *a167
       operationId: getPublicFixture
       tags:
         - public-portal
@@ -10253,12 +10275,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a167
+        "400": &a168
           $ref: "#/components/responses/ApiError"
-        "404": *a167
+        "404": *a168
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a167
+        "503": *a168
       operationId: getPublicFixtureGraphic
       tags:
         - public-portal
@@ -10454,12 +10476,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a168
+        "400": &a169
           $ref: "#/components/responses/ApiError"
-        "404": *a168
+        "404": *a169
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a168
+        "503": *a169
       operationId: getPublicResultGraphic
       tags:
         - public-portal
@@ -10634,12 +10656,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a169
+        "400": &a170
           $ref: "#/components/responses/ApiError"
-        "404": *a169
+        "404": *a170
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a169
+        "503": *a170
       operationId: getPublicStandingsGraphic
       tags:
         - public-portal
@@ -10864,12 +10886,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a170
+        "400": &a171
           $ref: "#/components/responses/ApiError"
-        "401": *a170
-        "403": *a170
-        "404": *a170
-        "409": *a170
+        "401": *a171
+        "403": *a171
+        "404": *a171
+        "409": *a171
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -10903,11 +10925,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a171
+        "400": &a172
           $ref: "#/components/responses/ApiError"
-        "401": *a171
-        "404": *a171
-        "409": *a171
+        "401": *a172
+        "404": *a172
+        "409": *a172
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -37114,6 +37136,24 @@ components:
         - redCards
         - mvpAwards
         - rating
+    PlayerStore:
+      type: object
+      properties:
+        appUserId:
+          type: string
+          minLength: 1
+        sandbox:
+          type: boolean
+        active:
+          type: boolean
+        canPurchase:
+          type: boolean
+      required:
+        - appUserId
+        - sandbox
+        - active
+        - canPurchase
+      additionalProperties: false
     PreviewCompetitionFixtureResponse:
       type: object
       properties:
@@ -42681,7 +42721,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a172
+        X-Request-ID: &a173
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -42690,7 +42730,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a172
+        X-Request-ID: *a173
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

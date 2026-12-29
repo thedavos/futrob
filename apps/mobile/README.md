@@ -6,7 +6,7 @@ Cliente nativo de Futrob para jugadores (React Native + Expo SDK 57, Expo Router
 
 - Inicio centrado en el jugador. Después del acceso y del registro se abre el espacio personal. El ID de EA y el club son opcionales. Las invitaciones pendientes se retoman al completar el registro.
 - Espacio personal: cuentas de juego, clubes EA, equipos/contexto activo, invitaciones, partidos y estadísticas.
-- En Free, Estadísticas y Perfil ofrecen una demostración local de química marcada como ejemplo. La venta se mantiene en web. Con Player Plus vigente se ofrecen forma, informe,
+- En Free, Estadísticas y Perfil ofrecen una demostración local de química marcada como ejemplo. Con [RevenueCat configurado](release/revenuecat.md) el jugador puede comprar o restaurar la suscripción personal. Con Player Plus vigente se ofrecen forma, informe,
   compañeros, rachas y tarjeta. La tarjeta se comparte como PNG; si Android no
   permite compartir archivos, se guarda en una carpeta elegida.
 - Landing y portal público permanecen web responsive y se abren mediante deep links.
@@ -117,7 +117,7 @@ apps/mobile/
         ├── competition/       # lecturas de competición (modelos puros en @futrob/sdk)
         ├── navigation/        # shell por contexto, selector, pestañas y Más
         ├── player-space/      # espacio del jugador (MOB-02); modelos puros en @futrob/sdk
-        ├── player-insights/   # Player Plus en Mis estadísticas (#473); sin CTA de compra
+        ├── player-insights/   # Player Plus en Mis estadísticas y Perfil, incluida la tienda
         └── team-organization/ # mis equipos, plantilla, miembros, ajustes y actividad (MOB-06)
 ```
 

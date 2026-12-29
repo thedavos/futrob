@@ -1,0 +1,197 @@
+import { beforeEach, afterEach, describe, it, expect, vi } from "vite-plus/test";
+import { clearSession, getSessionGeneration, saveSession } from "@/modules/identity/session-store";
+import { runPlayerStore, storeKey } from "./player-store";
+import { installFakeApi } from "../../../test/fake-api";
+
+const sdk = vi.hoisted(() => ({
+  PURCHASES_ERROR_CODE: { PAYMENT_PENDING_ERROR: "20" },
+  isConfigured: async () => true,
+  overridePreferredLocale: vi.fn(),
+  getAppUserID: async () => "customer",
+  isAnonymous: async () => false,
+  addCustomerInfoUpdateListener: vi.fn(),
+  removeCustomerInfoUpdateListener: vi.fn(),
+  logOut: vi.fn(async () => undefined),
+  getCustomerInfo: vi.fn(),
+  getOfferings: vi.fn(),
+  purchasePackage: vi.fn(),
+  restorePurchases: vi.fn(),
+  invalidateCustomerInfoCache: vi.fn(),
+}));
+const paywall = vi.hoisted(() => vi.fn());
+vi.mock("react-native-purchases", () => ({ default: sdk, LOG_LEVEL: { ERROR: "ERROR" } }));
+vi.mock("react-native-purchases-ui", () => ({
+  default: { presentPaywall: paywall },
+  PAYWALL_RESULT: {
+    CANCELLED: "CANCELLED",
+    ERROR: "ERROR",
+    PURCHASED: "PURCHASED",
+    RESTORED: "RESTORED",
+  },
+}));
+
+const monthly = {
+  packageType: "MONTHLY",
+  product: { identifier: "player_plus_monthly", subscriptionPeriod: "P1M", priceString: "$3" },
+};
+const yearly = {
+  packageType: "ANNUAL",
+  product: { identifier: "player_plus_yearly", subscriptionPeriod: "P1Y", priceString: "$30" },
+};
+const lifetime = {
+  packageType: "LIFETIME",
+  product: { identifier: "lifetime", subscriptionPeriod: null },
+};
+const inactive = { entitlements: { active: {} } };
+const active = {
+  entitlements: {
+    active: {
+      futrob_player_plus: { isActive: true, isSandbox: true, expirationDate: "2030-01-01" },
+    },
+  },
+};
+const customer = { appUserId: "customer", active: false, sandbox: true, canPurchase: true };
+const refresh = vi.fn();
+
+describe("Player Plus native store", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    vi.stubGlobal("__DEV__", true);
+    vi.stubEnv("EXPO_PUBLIC_REVENUECAT_TEST_API_KEY", "test_fixture");
+    await saveSession({
+      token: "session",
+      user: { id: "user", name: "Ada", email: "ada@example.test" },
+    });
+    installFakeApi({ "/players/me/plan/store": () => Response.json(customer) });
+    sdk.getCustomerInfo.mockResolvedValue(inactive);
+    sdk.getOfferings.mockResolvedValue({
+      all: {
+        player_plus: { metadata: { native_paywall: true }, availablePackages: [monthly, yearly] },
+      },
+    });
+  });
+  afterEach(async () => {
+    await clearSession();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  it("never configures the test store in a release", () => {
+    vi.stubGlobal("__DEV__", false);
+    expect(storeKey()).toBeUndefined();
+  });
+  it("opens a subscription-only paywall and leaves Free intact on cancellation", async () => {
+    paywall.mockResolvedValue("CANCELLED");
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("cancelled");
+    expect(paywall).toHaveBeenCalledOnce();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+  it("shows local prices without opening an unconfigured paywall, then verifies the purchase", async () => {
+    sdk.getOfferings.mockResolvedValue({
+      all: { player_plus: { metadata: {}, availablePackages: [yearly, monthly] } },
+    });
+    const generation = getSessionGeneration();
+    const choices = await runPlayerStore("subscribe", generation, refresh);
+    expect(choices).toEqual([
+      { product: "player_plus_monthly", period: "MONTHLY", price: "$3" },
+      { product: "player_plus_yearly", period: "ANNUAL", price: "$30" },
+    ]);
+    expect(paywall).not.toHaveBeenCalled();
+    sdk.purchasePackage.mockImplementationOnce(async () => {
+      sdk.getCustomerInfo.mockResolvedValue(active);
+      installFakeApi({
+        "/players/me/plan/store": () =>
+          Response.json({ ...customer, active: true, canPurchase: false }),
+      });
+      return { customerInfo: active };
+    });
+    expect(
+      await runPlayerStore(
+        { product: "player_plus_yearly", period: "ANNUAL", price: "$30" },
+        generation,
+        refresh,
+      ),
+    ).toBe("active");
+    expect(sdk.purchasePackage).toHaveBeenCalledWith(yearly);
+  });
+  it("never sells the previous default catalog when player_plus is missing", async () => {
+    sdk.getOfferings.mockResolvedValue({
+      all: {},
+      current: {
+        identifier: "default",
+        availablePackages: [
+          {
+            ...monthly,
+            product: { ...monthly.product, identifier: "monthly", priceString: "$9.99" },
+          },
+          lifetime,
+        ],
+      },
+    });
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("unavailable");
+    expect(paywall).not.toHaveBeenCalled();
+  });
+  it("excludes lifetime and refuses to charge after a price change", async () => {
+    sdk.getOfferings.mockResolvedValue({
+      all: {
+        player_plus: {
+          metadata: { native_paywall: true },
+          availablePackages: [monthly, yearly, lifetime],
+        },
+      },
+    });
+    const generation = getSessionGeneration();
+    const choices = await runPlayerStore("subscribe", generation, refresh);
+    expect(choices).toEqual([
+      { product: "player_plus_monthly", period: "MONTHLY", price: "$3" },
+      { product: "player_plus_yearly", period: "ANNUAL", price: "$30" },
+    ]);
+    expect(paywall).not.toHaveBeenCalled();
+    expect(
+      await runPlayerStore(
+        { product: "player_plus_monthly", period: "MONTHLY", price: "$1" },
+        generation,
+        refresh,
+      ),
+    ).toBe("unavailable");
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+  it("does not unlock insights on a device-only entitlement after restore", async () => {
+    sdk.restorePurchases.mockResolvedValue(active);
+    sdk.getCustomerInfo.mockResolvedValue(active);
+    expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe("waiting");
+  });
+  it("abandons a purchase when the account changes while loading packages", async () => {
+    sdk.getOfferings.mockImplementationOnce(async () => {
+      await clearSession();
+      return { all: { player_plus: { availablePackages: [monthly] } } };
+    });
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("cancelled");
+    expect(paywall).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+  it("refuses an unrelated current offering", async () => {
+    sdk.getOfferings.mockResolvedValue({
+      all: {},
+      current: { identifier: "team", availablePackages: [monthly] },
+    });
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("unavailable");
+    expect(paywall).not.toHaveBeenCalled();
+  });
+  it("prevents a second purchase if the server goes offline after payment", async () => {
+    paywall.mockImplementationOnce(async () => {
+      installFakeApi({ "/players/me/plan/store": () => new Response(null, { status: 503 }) });
+      return "PURCHASED";
+    });
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("waiting");
+  });
+  it("shows a pending payment without another charge", async () => {
+    sdk.purchasePackage.mockRejectedValueOnce({ code: "20" });
+    expect(
+      await runPlayerStore(
+        { product: "player_plus_monthly", period: "MONTHLY", price: "$3" },
+        getSessionGeneration(),
+        refresh,
+      ),
+    ).toBe("waiting");
+  });
+});

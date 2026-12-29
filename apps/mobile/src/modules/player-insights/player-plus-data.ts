@@ -42,7 +42,7 @@ export function playerPlusScope(
   };
 }
 
-const playerPlanKey = (generation: SessionGeneration) =>
+export const playerPlanKey = (generation: SessionGeneration) =>
   mobileQueryKeys.playerSpace(generation, "player-plan");
 
 /**
@@ -50,10 +50,10 @@ const playerPlanKey = (generation: SessionGeneration) =>
  * without repeatedly fetching EA match data. Losing access, or moving to another account or
  * club, drops the protected answers that no longer apply.
  */
-export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined) {
+export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined, accountOnly = false) {
   const generation = useSessionGeneration();
   const client = useQueryClient();
-  const enabled = scope !== undefined;
+  const enabled = scope !== undefined || accountOnly;
   const plan = useQuery({
     queryKey: playerPlanKey(generation),
     queryFn: ({ signal }) => getFutrobClient().billing.getPlayerPlan({ signal }),
@@ -77,7 +77,7 @@ export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined) {
   useRefreshStaleOnReturn(useMemo(() => mobileQueryKeys.playerPlus(generation), [generation]));
 
   const active = enabled && plan.isSuccess && plan.data.active;
-  const allowedScopeId = active ? scope.id : undefined;
+  const allowedScopeId = active ? scope?.id : undefined;
   useExternalSync(() => {
     const prefix = mobileQueryKeys.playerPlus(generation);
     const filters: QueryFilters = {
@@ -88,7 +88,11 @@ export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined) {
     void client.cancelQueries(filters);
     client.removeQueries(filters);
   }, [client, generation, allowedScopeId]);
-  return { active, free: enabled && plan.isSuccess && !plan.data.active };
+  return {
+    active,
+    personal: active && plan.data?.personal,
+    free: enabled && plan.isSuccess && !plan.data.active,
+  };
 }
 
 export function isClubUnavailable(error: Error | null) {

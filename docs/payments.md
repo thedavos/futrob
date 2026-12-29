@@ -1,6 +1,6 @@
 # Suscripciones web de Futrob
 
-La organización tiene una suscripción mensual. El organizador la gestiona en **Plan y uso**. Cada jugador gestiona su propio Player Plus en **Mis estadísticas**. La app móvil solo consulta los permisos. El país que declara el comprador sirve para elegir la pasarela. No acredita su residencia fiscal ni la elegibilidad del vendedor.
+La organización tiene una suscripción mensual. El organizador la gestiona en **Plan y uso**. Cada jugador gestiona su propio Player Plus en **Mis estadísticas**. La app móvil admite [suscripciones personales mensuales y anuales con RevenueCat](../apps/mobile/release/revenuecat.md). Las pasarelas y precios descritos a continuación corresponden a la web. El país que declara el comprador sirve para elegir la pasarela. No acredita su residencia fiscal ni la elegibilidad del vendedor.
 
 ## Puesta en marcha
 

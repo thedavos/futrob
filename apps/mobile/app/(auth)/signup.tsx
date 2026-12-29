@@ -1,6 +1,7 @@
 import { EmailField, PasswordField, AccountLink, FormError } from "@/modules/identity/auth-fields";
 import { useState } from "react";
-import { Linking, Text as RNText, View } from "react-native";
+import { LegalLink } from "@/modules/identity/legal-link";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { BrandBar } from "@/modules/identity/player-welcome";
 import { Button, Input, Screen, Text } from "@/ui";
@@ -13,9 +14,6 @@ import {
   validateRequired,
 } from "@/modules/identity/auth-validation";
 import { localizeAuthMessage, useMobileCopy } from "@/modules/identity/mobile-copy";
-
-const TERMS_URL = "https://futrob.com/terms";
-const PRIVACY_URL = "https://futrob.com/privacy";
 
 interface FieldErrors {
   name?: string | null;
@@ -120,28 +118,9 @@ export default function SignupScreen() {
             color="muted-foreground"
             style={{ fontFamily: theme.fontFamily.regular, lineHeight: 19 }}
           >
-            {t("signupConsentLead")}{" "}
-            <RNText
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(TERMS_URL)}
-              style={{
-                color: theme.colors["muted-foreground"],
-                textDecorationLine: "underline",
-              }}
-            >
-              {t("terms")}
-            </RNText>
+            {t("signupConsentLead")} <LegalLink document="terms" />
             {t("signupConsentJoiner")}
-            <RNText
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(PRIVACY_URL)}
-              style={{
-                color: theme.colors["muted-foreground"],
-                textDecorationLine: "underline",
-              }}
-            >
-              {t("privacy")}
-            </RNText>
+            <LegalLink document="privacy" />
             {t("signupConsentEnd")}
           </Text>
           <Button label={t("signup")} loading={submitting} onPress={handleSignup} />
