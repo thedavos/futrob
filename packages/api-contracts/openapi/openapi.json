@@ -16739,6 +16739,9 @@
           "401": {
             "$ref": "#/components/responses/ApiError"
           },
+          "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
           "404": {
             "$ref": "#/components/responses/ApiError"
           },

@@ -1,4 +1,4 @@
-import { act, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearSession, saveSession } from "./session-store";
 import { clearPendingRosterInvitation, pendingRosterInvitation } from "./roster-invitation-link";
@@ -104,5 +104,39 @@ describe("roster deep link", () => {
     await waitFor(() => expect(accept).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(currentLocation()?.pathname).toBe("/player"));
     expect(await pendingRosterInvitation()).toBeNull();
+  });
+
+  it("tells another player's session to sign in with the invited account", async () => {
+    await saveSession({
+      token: "session",
+      user: { id: "actor", name: "Ana", email: "ana@example.com" },
+    });
+    installFakeApi({
+      "/identity/onboarding": () =>
+        Response.json({
+          completed: true,
+          completedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          path: "player",
+          currentStep: null,
+        }),
+      "/identity/account/deletion": () =>
+        Response.json({ deletion: { status: "active" }, blockers: [] }),
+      "/organizations/post-auth-destination": () =>
+        Response.json({ destination: { kind: "personal" }, memberships: [] }),
+      "/roster-invitations/accept": () =>
+        Response.json(
+          {
+            code: "teams.roster_invitation_forbidden",
+            messageKey: "errors.teams.roster_invitation_forbidden",
+            requestId: "8ef98de4-a8ab-4e88-a864-b36857421667",
+          },
+          { status: 403 },
+        ),
+    });
+    renderApp("/roster-invitations/accept/roster-token");
+
+    expect(await screen.findByText("Esta invitación es para otro jugador")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
   });
 });

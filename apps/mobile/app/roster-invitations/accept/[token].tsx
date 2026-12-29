@@ -1,3 +1,4 @@
+import { FutrobApiError } from "@futrob/sdk";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
@@ -34,16 +35,23 @@ export default function RosterInvitationRoute() {
   if (query.data && !query.isFetching && !query.isError) {
     return <Redirect href={nativeRoute(query.data)} />;
   }
+  const forAnotherPlayer =
+    query.error instanceof FutrobApiError &&
+    query.error.code === "teams.roster_invitation_forbidden";
   return (
     <Screen>
       <View style={{ flex: 1, justifyContent: "center", gap: theme.spacing[4] }}>
         {query.isError ? (
           <EmptyState
-            title={t("invitationErrorTitle")}
-            description={t("invitationErrorDescription")}
+            title={t(forAnotherPlayer ? "invitationForbiddenTitle" : "invitationErrorTitle")}
+            description={t(
+              forAnotherPlayer ? "invitationForbiddenDescription" : "invitationErrorDescription",
+            )}
             action={
               <View style={{ gap: theme.spacing[2] }}>
-                <Button label={t("retry")} onPress={() => void query.refetch()} />
+                {forAnotherPlayer ? null : (
+                  <Button label={t("retry")} onPress={() => void query.refetch()} />
+                )}
                 <Button
                   variant="outline"
                   label={language === "es" ? "Salir" : "Exit"}

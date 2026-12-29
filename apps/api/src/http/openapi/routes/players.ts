@@ -180,7 +180,7 @@ export const acceptRosterInvitationRoute = defineRoute({
     description: "Roster invitation accepted",
     schema: CompetitionRosterMembership,
   },
-  errors: [400, 401, 404, 409, 429],
+  errors: [400, 401, 403, 404, 409, 429],
 });
 
 export const listMyRosterInvitationsRoute = defineRoute({

@@ -6265,6 +6265,8 @@ export const en: Catalog = {
   "rosterInvitations.accept.accepted": "You joined the roster. Redirecting…",
   "rosterInvitations.accept.deepLinkProcessing": "Processing your roster invitation…",
   "rosterInvitations.accept.error.notFound": "We couldn't find that roster invitation.",
+  "rosterInvitations.accept.error.forbidden":
+    "This invitation is for another player. Sign in with the invited account or ask your captain for one.",
   "rosterInvitations.accept.error.expired":
     "The invitation expired. Ask your captain for a new one.",
   "rosterInvitations.accept.error.revoked": "The roster invitation was revoked.",
