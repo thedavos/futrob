@@ -10,8 +10,10 @@ import {
   listMyMembershipsResponseSchema,
   listOrganizationCompetitionsResponseSchema,
   listOrganizationTeamsResponseSchema,
+  REQUEST_ID_HEADER,
   updateCompetitionDraftResponseSchema,
 } from "@futrob/api-contracts";
+import type { CorrelationLogEntry } from "@/context/request-correlation.ts";
 import {
   InvitationExhausted,
   InvitationExpired,
@@ -558,11 +560,12 @@ describe("apps/api http competitions", () => {
       headers: serviceHeaders(organizer),
     });
     expect(await teams.json()).toMatchObject({ teams: [{ name: "Alpha" }, { name: "Beta" }] });
-    const forbidden = await app.request(
+    const hiddenParticipants = await app.request(
       `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
       { headers: serviceHeaders(outsider) },
     );
-    expect(forbidden.status).toBe(403);
+    expect(hiddenParticipants.status).toBe(404);
+    expect(await hiddenParticipants.json()).toMatchObject({ code: "competitions.not_found" });
 
     const published = await app.request(
       `/v1/organizations/${organizationId}/competitions/${competitionId}/publish`,
@@ -951,5 +954,422 @@ describe("apps/api http competitions", () => {
     );
     expect(participantsPage2.participants).toHaveLength(1);
     expect(participantsPage2.nextCursor).toBeNull();
+  });
+
+  it("competitions: hides draft, published, missing and mismatched competition reads behind identical 404s while keeping internal diagnostics (#561)", async () => {
+    const logEntries: CorrelationLogEntry[] = [];
+    const { app, modules } = buildAppWithModules(stubFetch, logEntries);
+    const ownerA = "actor-isolation-owner-a";
+    const ownerB = "actor-isolation-owner-b";
+    const staffB = "actor-isolation-staff-b";
+
+    const orgA = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(ownerA),
+      body: JSON.stringify({
+        name: "Org A Isolation",
+        competition: { ...onboardingCompetition, name: "Copa Org A" },
+        gameAccount: null,
+      }),
+    });
+    const orgB = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(ownerB),
+      body: JSON.stringify({
+        name: "Org B Isolation",
+        competition: { ...onboardingCompetition, name: "Borrador Privado B" },
+        gameAccount: null,
+      }),
+    });
+    const draftBId = orgB.competition.competition.id;
+    const draftAId = orgA.competition.competition.id;
+
+    // Allow Org B to hold a second active competition so we test both draft and published states.
+    await assignOrganizationPlanForTest(modules, {
+      organizationId: asOrganizationId(orgB.organizationId),
+      actorId: asActorId(ownerB),
+    });
+    const secondDraft = await app.request(`/v1/organizations/${orgB.organizationId}/competitions`, {
+      method: "POST",
+      headers: serviceHeaders(ownerB),
+      body: JSON.stringify({ ...onboardingCompetition, name: "Liga Publicada B" }),
+    });
+    expect(secondDraft.status).toBe(201);
+    const publishedBId = getCompetitionDraftResponseSchema.parse(await secondDraft.json())
+      .competition.id;
+    for (const [name, creationKey] of [
+      ["Norte FC", "iso-norte"],
+      ["Sur FC", "iso-sur"],
+    ] as const) {
+      const added = await app.request(
+        `/v1/organizations/${orgB.organizationId}/competitions/${publishedBId}/participants`,
+        {
+          method: "POST",
+          headers: serviceHeaders(ownerB),
+          body: JSON.stringify({ kind: "new-team", name, creationKey }),
+        },
+      );
+      expect(added.status).toBe(201);
+    }
+    const publishedRes = await app.request(
+      `/v1/organizations/${orgB.organizationId}/competitions/${publishedBId}/publish`,
+      { method: "POST", headers: serviceHeaders(ownerB) },
+    );
+    expect(publishedRes.status).toBe(200);
+
+    // Unauthenticated reads still fail with 401 before reaching the route handler.
+    const unauthenticated = await app.request(
+      `/v1/organizations/${orgB.organizationId}/competitions/${draftBId}`,
+    );
+    expect(unauthenticated.status).toBe(401);
+
+    const missingId = "00000000-0000-4000-8000-000000000999";
+    const readHidden = async (
+      actor: string,
+      path: string,
+      requestId: string,
+    ): Promise<{ status: number; rawBody: unknown; requestId: string }> => {
+      const res = await app.request(path, {
+        headers: { ...serviceHeaders(actor), [REQUEST_ID_HEADER]: requestId },
+      });
+      const rawBody: unknown = await res.json();
+      return { status: res.status, rawBody, requestId };
+    };
+
+    const reqDraft = "11111111-1111-4111-8111-111111111101";
+    const reqPublished = "11111111-1111-4111-8111-111111111102";
+    const reqMissing = "11111111-1111-4111-8111-111111111103";
+    const reqMismatch = "11111111-1111-4111-8111-111111111104";
+    const reqStaffDeny = "11111111-1111-4111-8111-111111111105";
+    const reqParticipantsDraft = "11111111-1111-4111-8111-111111111106";
+    const reqParticipantsMissing = "11111111-1111-4111-8111-111111111107";
+    const reqParticipantsPublished = "11111111-1111-4111-8111-111111111108";
+    const reqParticipantsMismatch = "11111111-1111-4111-8111-111111111109";
+
+    const detailPath = (competitionId: string) =>
+      `/v1/organizations/${orgB.organizationId}/competitions/${competitionId}`;
+    const participantsPath = (competitionId: string) => `${detailPath(competitionId)}/participants`;
+
+    const detailRouteTemplate = "/v1/organizations/:organizationId/competitions/:competitionId";
+    const participantsRouteTemplate =
+      "/v1/organizations/:organizationId/competitions/:competitionId/participants";
+
+    const hiddenOutcomes = [
+      {
+        outcome: await readHidden(ownerA, detailPath(draftBId), reqDraft),
+        expectedLog: { permission: "competitions.read", reason: "no-assignment" },
+        routeTemplate: detailRouteTemplate,
+        rawIds: [orgB.organizationId, draftBId],
+      },
+      {
+        outcome: await readHidden(ownerA, detailPath(publishedBId), reqPublished),
+        expectedLog: { permission: "competitions.read", reason: "no-assignment" },
+        routeTemplate: detailRouteTemplate,
+        rawIds: [orgB.organizationId, publishedBId],
+      },
+      {
+        outcome: await readHidden(ownerA, detailPath(missingId), reqMissing),
+        expectedLog: { permission: "competitions.read", reason: "scope-not-found" },
+        routeTemplate: detailRouteTemplate,
+        rawIds: [orgB.organizationId, missingId],
+      },
+      {
+        outcome: await readHidden(ownerA, detailPath(draftAId), reqMismatch),
+        expectedLog: { permission: "competitions.read", reason: "scope-not-found" },
+        routeTemplate: detailRouteTemplate,
+        rawIds: [orgB.organizationId, draftAId],
+      },
+      {
+        outcome: await readHidden(ownerA, participantsPath(draftBId), reqParticipantsDraft),
+        expectedLog: {
+          permission: "competitions.participants.read",
+          reason: "no-assignment",
+          visibilityReason: "no-assignment",
+        },
+        routeTemplate: participantsRouteTemplate,
+        rawIds: [orgB.organizationId, draftBId],
+      },
+      {
+        outcome: await readHidden(ownerA, participantsPath(publishedBId), reqParticipantsPublished),
+        expectedLog: {
+          permission: "competitions.participants.read",
+          reason: "no-assignment",
+          visibilityReason: "no-assignment",
+        },
+        routeTemplate: participantsRouteTemplate,
+        rawIds: [orgB.organizationId, publishedBId],
+      },
+      {
+        outcome: await readHidden(ownerA, participantsPath(missingId), reqParticipantsMissing),
+        expectedLog: {
+          permission: "competitions.participants.read",
+          reason: "scope-not-found",
+        },
+        routeTemplate: participantsRouteTemplate,
+        rawIds: [orgB.organizationId, missingId],
+      },
+      {
+        outcome: await readHidden(ownerA, participantsPath(draftAId), reqParticipantsMismatch),
+        expectedLog: {
+          permission: "competitions.participants.read",
+          reason: "scope-not-found",
+        },
+        routeTemplate: participantsRouteTemplate,
+        rawIds: [orgB.organizationId, draftAId],
+      },
+    ] as const;
+
+    const hiddenReasonFor = (requestId: string) =>
+      logEntries.find(
+        (entry) => entry.event === "competitions.read.hidden" && entry.requestId === requestId,
+      );
+
+    // Assert exact raw JSON shape (no schema stripping) and all correlated log events free of raw IDs.
+    for (const { outcome, expectedLog, routeTemplate, rawIds } of hiddenOutcomes) {
+      expect(outcome.status).toBe(404);
+      expect(outcome.rawBody).toEqual({
+        code: "competitions.not_found",
+        messageKey: "errors.competitions.not_found",
+        requestId: outcome.requestId,
+      });
+      expect(hiddenReasonFor(outcome.requestId)).toEqual({
+        event: "competitions.read.hidden",
+        requestId: outcome.requestId,
+        ...expectedLog,
+      });
+      const requestLogs = logEntries.filter((entry) => entry.requestId === outcome.requestId);
+      expect(requestLogs).toContainEqual(
+        expect.objectContaining({
+          event: "http.request.completed",
+          requestId: outcome.requestId,
+          path: routeTemplate,
+          route: routeTemplate,
+          status: 404,
+        }),
+      );
+      const serializedLogs = JSON.stringify(requestLogs);
+      for (const rawId of rawIds) {
+        expect(serializedLogs).not.toContain(rawId);
+      }
+    }
+
+    // Staff can read authorized competitions; an explicit competition deny hides only that one.
+    const staffInvite = await app.request(`/v1/organizations/${orgB.organizationId}/invitations`, {
+      method: "POST",
+      headers: serviceHeaders(ownerB),
+      body: JSON.stringify({ role: "staff" }),
+    });
+    const { token: staffToken } = await parseResponse(createInvitationResponseSchema, staffInvite);
+    expect(
+      (
+        await app.request("/v1/organizations/invitations/accept", {
+          method: "POST",
+          headers: serviceHeaders(staffB),
+          body: JSON.stringify({ token: staffToken }),
+        })
+      ).status,
+    ).toBe(200);
+
+    expect(
+      (await app.request(detailPath(draftBId), { headers: serviceHeaders(staffB) })).status,
+    ).toBe(200);
+    expect(
+      (await app.request(participantsPath(publishedBId), { headers: serviceHeaders(staffB) }))
+        .status,
+    ).toBe(200);
+
+    expect(
+      (
+        await app.request("/v1/authorization/grants", {
+          method: "PUT",
+          headers: serviceHeaders(ownerB),
+          body: JSON.stringify({
+            targetActorId: staffB,
+            organizationId: orgB.organizationId,
+            competitionId: draftBId,
+            permission: "competitions.read",
+            effect: "deny",
+            scopeType: "competition",
+            scopeId: draftBId,
+          }),
+        })
+      ).status,
+    ).toBe(200);
+
+    const deniedStaff = await readHidden(staffB, detailPath(draftBId), reqStaffDeny);
+    expect(deniedStaff.status).toBe(404);
+    expect(deniedStaff.rawBody).toEqual({
+      code: "competitions.not_found",
+      messageKey: "errors.competitions.not_found",
+      requestId: reqStaffDeny,
+    });
+    expect(hiddenReasonFor(reqStaffDeny)).toEqual({
+      event: "competitions.read.hidden",
+      requestId: reqStaffDeny,
+      permission: "competitions.read",
+      reason: "denied",
+    });
+
+    // A member with only an explicit participants.read allow grant (no competitions.read) still
+    // reads participants with 200 while detail GET stays hidden behind 404.
+    const memberB = "actor-isolation-member-b";
+    const memberInvite = await app.request(`/v1/organizations/${orgB.organizationId}/invitations`, {
+      method: "POST",
+      headers: serviceHeaders(ownerB),
+      body: JSON.stringify({ role: "member" }),
+    });
+    const { token: memberToken } = await parseResponse(
+      createInvitationResponseSchema,
+      memberInvite,
+    );
+    expect(
+      (
+        await app.request("/v1/organizations/invitations/accept", {
+          method: "POST",
+          headers: serviceHeaders(memberB),
+          body: JSON.stringify({ token: memberToken }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await app.request(participantsPath(draftBId), { headers: serviceHeaders(memberB) })).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request("/v1/authorization/grants", {
+          method: "PUT",
+          headers: serviceHeaders(ownerB),
+          body: JSON.stringify({
+            targetActorId: memberB,
+            organizationId: orgB.organizationId,
+            competitionId: draftBId,
+            permission: "competitions.participants.read",
+            effect: "allow",
+            scopeType: "competition",
+            scopeId: draftBId,
+          }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await app.request(participantsPath(draftBId), { headers: serviceHeaders(memberB) })).status,
+    ).toBe(200);
+    expect(
+      (await app.request(detailPath(draftBId), { headers: serviceHeaders(memberB) })).status,
+    ).toBe(404);
+
+    // Explicit participants.read deny with no competitions.read assignment returns concealed 404
+    // while preserving both the original denial and the visibility reason in correlated logs.
+    expect(
+      (
+        await app.request("/v1/authorization/grants", {
+          method: "PUT",
+          headers: serviceHeaders(ownerB),
+          body: JSON.stringify({
+            targetActorId: memberB,
+            organizationId: orgB.organizationId,
+            competitionId: draftBId,
+            permission: "competitions.participants.read",
+            effect: "deny",
+            scopeType: "competition",
+            scopeId: draftBId,
+          }),
+        })
+      ).status,
+    ).toBe(200);
+    const reqMemberParticipantsDeny = "11111111-1111-4111-8111-111111111110";
+    const deniedMemberParticipants = await readHidden(
+      memberB,
+      participantsPath(draftBId),
+      reqMemberParticipantsDeny,
+    );
+    expect(deniedMemberParticipants.status).toBe(404);
+    expect(deniedMemberParticipants.rawBody).toEqual({
+      code: "competitions.not_found",
+      messageKey: "errors.competitions.not_found",
+      requestId: reqMemberParticipantsDeny,
+    });
+    expect(hiddenReasonFor(reqMemberParticipantsDeny)).toEqual({
+      event: "competitions.read.hidden",
+      requestId: reqMemberParticipantsDeny,
+      permission: "competitions.participants.read",
+      reason: "denied",
+      visibilityReason: "no-assignment",
+    });
+
+    // Staff who can still read a competition but lose participants.read receive 403 on participants.
+    expect(
+      (
+        await app.request("/v1/authorization/grants", {
+          method: "PUT",
+          headers: serviceHeaders(ownerB),
+          body: JSON.stringify({
+            targetActorId: staffB,
+            organizationId: orgB.organizationId,
+            competitionId: publishedBId,
+            permission: "competitions.participants.read",
+            effect: "deny",
+            scopeType: "competition",
+            scopeId: publishedBId,
+          }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await app.request(detailPath(publishedBId), { headers: serviceHeaders(staffB) })).status,
+    ).toBe(200);
+    const staffDeniedParticipants = await app.request(participantsPath(publishedBId), {
+      headers: serviceHeaders(staffB),
+    });
+    expect(staffDeniedParticipants.status).toBe(403);
+    expect(await staffDeniedParticipants.json()).toMatchObject({
+      code: "authorization.forbidden",
+      messageKey: "errors.authorization.forbidden",
+    });
+
+    // Cross-organization write attempts are still denied and the owner's draft stays intact.
+    expect(
+      (
+        await app.request(
+          `/v1/organizations/${orgB.organizationId}/competitions/${draftBId}/pause`,
+          { method: "POST", headers: serviceHeaders(ownerA) },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await app.request(`/v1/organizations/${orgB.organizationId}/competitions/${draftBId}`, {
+          method: "PATCH",
+          headers: serviceHeaders(ownerA),
+          body: JSON.stringify({
+            ...onboardingCompetition,
+            name: "Alterada",
+            rules: LEAGUE_RULES,
+          }),
+        })
+      ).status,
+    ).toBe(403);
+
+    const ownerReread = await app.request(
+      `/v1/organizations/${orgB.organizationId}/competitions/${draftBId}`,
+      { headers: serviceHeaders(ownerB) },
+    );
+    expect(ownerReread.status).toBe(200);
+    expect(
+      getCompetitionDraftResponseSchema.parse(await ownerReread.json()).competition,
+    ).toMatchObject({ id: draftBId, name: "Borrador Privado B", status: "draft" });
+
+    // Public portal access to the published competition stays open, while the private draft stays 404.
+    expect(
+      (
+        await app.request(
+          `/v1/public/organizations/${orgB.slug}/competitions/${publishedBId}/rules`,
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await app.request(`/v1/public/organizations/${orgB.slug}/competitions/${draftBId}/rules`))
+        .status,
+    ).toBe(404);
   });
 });

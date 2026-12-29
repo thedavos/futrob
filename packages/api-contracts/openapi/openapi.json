@@ -6803,9 +6803,6 @@
           "401": {
             "$ref": "#/components/responses/ApiError"
           },
-          "403": {
-            "$ref": "#/components/responses/ApiError"
-          },
           "404": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -6814,7 +6811,8 @@
         "tags": [
           "competitions"
         ],
-        "summary": "Get an organization-scoped competition draft"
+        "summary": "Get an organization-scoped competition draft",
+        "description": "A missing competition, a scope mismatch, and an actor without `competitions.read` on it all answer 404 `competitions.not_found` so cross-organization reads never reveal whether a competition exists."
       },
       "patch": {
         "parameters": [
@@ -8991,13 +8989,17 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
           }
         },
         "operationId": "listCompetitionParticipants",
         "tags": [
           "competitions"
         ],
-        "summary": "List draft participants"
+        "summary": "List draft participants",
+        "description": "A missing competition, a scope mismatch, and an actor with neither `competitions.participants.read` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.participants.read` answer 403 `authorization.forbidden`."
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}/participants/{entryId}": {

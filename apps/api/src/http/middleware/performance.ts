@@ -38,7 +38,7 @@ export function createPerformanceMiddleware(options: PerformanceMiddlewareOption
         queries,
         poolWaitMs,
       });
-      if (options.serverTiming) {
+      if (options.serverTiming && !spent?.concealPublicDiagnostics) {
         c.header(
           "Server-Timing",
           [
