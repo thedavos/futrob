@@ -1,5 +1,6 @@
 import {
   DEFAULT_GAME_EDITION,
+  eaSearchPlatformFromGamePlatform,
   onboardingStepsForPath,
   isOnboardingStepAllowed,
   playerGameAccountInputSchema,
@@ -173,7 +174,7 @@ export class NativeOnboardingFlow {
     if (!query.trim()) return [];
     const result = await this.gateway.gameData.clubs.search({
       query: query.trim(),
-      platform: this.draft.gameAccount.platform ?? "cross-gen",
+      platform: eaSearchPlatformFromGamePlatform(this.draft.gameAccount.platform ?? null),
       gameEdition: DEFAULT_GAME_EDITION,
     });
     return result.clubs;

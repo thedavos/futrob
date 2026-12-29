@@ -63,6 +63,23 @@ afterEach(async () => {
 });
 
 describe("native onboarding flow", () => {
+  it.each([
+    ["playstation", "ps5"],
+    ["xbox", "xbox"],
+    ["pc", "common-gen5"],
+    ["nintendo-switch-1", "nx"],
+    ["nintendo-switch-2", "nx"],
+    [undefined, "common-gen5"],
+  ] as const)("searches EA clubs on the correct platform for %s", async (platform, expected) => {
+    const { client } = gateway();
+    const flow = await NativeOnboardingFlow.load("ana", status("player", "club"), client);
+    if (platform) await flow.update({ gameAccount: { identifier: "Ana", platform } });
+    await flow.searchClubs("Peru");
+    expect(client.gameData.clubs.search).toHaveBeenCalledWith(
+      expect.objectContaining({ query: "Peru", platform: expected }),
+    );
+  });
+
   it("isolates a local draft by user and restores the server step", async () => {
     const api = gateway();
     const first = await NativeOnboardingFlow.load(
