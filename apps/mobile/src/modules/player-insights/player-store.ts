@@ -47,10 +47,15 @@ export function storeKey() {
   return undefined;
 }
 
-function hasPlayerPlus(info: Pick<CustomerInfo, "entitlements">, sandbox: boolean) {
+// Only guard against a second charge while the server says Free. The SDK's
+// isActive flag reflects the time of its last response and can outlive the term.
+function hasUnexpiredPurchase(info: Pick<CustomerInfo, "entitlements">, sandbox: boolean) {
   const entitlement = info.entitlements.active[PLAYER_PLUS_ENTITLEMENT];
   return Boolean(
-    entitlement?.isActive && entitlement.isSandbox === sandbox && entitlement.expirationDate,
+    entitlement?.isActive &&
+    entitlement.isSandbox === sandbox &&
+    entitlement.expirationDate &&
+    new Date(entitlement.expirationDate) > new Date(),
   );
 }
 
@@ -208,7 +213,7 @@ export async function runPlayerStore(
       if (!current()) return "cancelled";
       const info = await Purchases.getCustomerInfo();
       if (!current()) return "cancelled";
-      if (hasPlayerPlus(info, store.sandbox)) return "waiting";
+      if (hasUnexpiredPurchase(info, store.sandbox)) return "waiting";
       const result = await checkout(Purchases, action, current);
       if (result !== "paid" && result !== "restored") return result;
       paymentCompleted = result === "paid";
@@ -220,7 +225,7 @@ export async function runPlayerStore(
     const verified = await billing.openPlayerStore();
     if (!current() || verified.appUserId !== store.appUserId) return "cancelled";
     if (verified.active) return "active";
-    return paymentCompleted || hasPlayerPlus(info, store.sandbox) ? "waiting" : "empty";
+    return paymentCompleted || hasUnexpiredPurchase(info, store.sandbox) ? "waiting" : "empty";
   } catch (error) {
     if (!current()) return "cancelled";
     const failure = purchaseFailure.safeParse(error).data;

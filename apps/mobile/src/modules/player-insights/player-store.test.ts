@@ -56,6 +56,8 @@ const refresh = vi.fn();
 describe("Player Plus native store", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"));
     vi.stubGlobal("__DEV__", true);
     vi.stubEnv("EXPO_PUBLIC_REVENUECAT_TEST_API_KEY", "test_fixture");
     await saveSession({
@@ -71,6 +73,7 @@ describe("Player Plus native store", () => {
     });
   });
   afterEach(async () => {
+    vi.useRealTimers();
     await clearSession();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -164,6 +167,15 @@ describe("Player Plus native store", () => {
     sdk.restorePurchases.mockResolvedValueOnce(active);
     sdk.getCustomerInfo.mockResolvedValue(inactive);
     expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe("empty");
+  });
+  it("allows renewal when the SDK still marks an expired period active and the server confirms Free", async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(active);
+    sdk.getCustomerInfo.mockResolvedValue(active);
+    vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
+    const generation = getSessionGeneration();
+    expect(await runPlayerStore("restore", generation, refresh)).toBe("empty");
+    paywall.mockResolvedValue("CANCELLED");
+    expect(await runPlayerStore("subscribe", generation, refresh)).toBe("cancelled");
   });
   it("does not treat an expired restore from the paywall as a new payment", async () => {
     paywall.mockResolvedValue("RESTORED");
