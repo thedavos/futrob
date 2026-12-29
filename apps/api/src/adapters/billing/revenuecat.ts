@@ -80,6 +80,9 @@ export function revenueCatFromEnv(
         const entitlement = subscriber.entitlements.futrob_player_plus;
         const subscription =
           entitlement && subscriber.subscriptions[entitlement.product_identifier];
+        if (future(entitlement?.expires_date) && !subscription) {
+          throw new Error("Missing subscription for current entitlement");
+        }
         const active = Boolean(
           entitlement?.expires_date &&
           subscription?.expires_date &&

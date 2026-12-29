@@ -187,6 +187,7 @@ export async function runPlayerStore(
   inFlight = true;
   let pendingCode: string | undefined;
   let transaction: "paid" | "restored" | undefined;
+  let restored: CustomerInfo | undefined;
   try {
     await signOut;
     if (!current()) return "cancelled";
@@ -206,7 +207,7 @@ export async function runPlayerStore(
       await RevenueCatUI.presentCustomerCenter();
     } else if (action === "restore") {
       // Restore can return cached access from before expiry. Reconcile below.
-      await Purchases.restorePurchases();
+      restored = await Purchases.restorePurchases();
       transaction = "restored";
     } else {
       await Purchases.invalidateCustomerInfoCache();
@@ -223,9 +224,16 @@ export async function runPlayerStore(
     if (!current() || verified.appUserId !== store.appUserId) return "cancelled";
     if (verified.active) return "active";
     if (transaction === "paid") return "waiting";
-    await Purchases.invalidateCustomerInfoCache();
-    if (!current()) return "cancelled";
-    const info = await Purchases.getCustomerInfo();
+    let info: CustomerInfo;
+    try {
+      await Purchases.invalidateCustomerInfoCache();
+      if (!current()) return "cancelled";
+      info = await Purchases.getCustomerInfo();
+    } catch (error) {
+      // Only fall back to the restore receipt after the API has confirmed Free.
+      if (!restored) throw error;
+      info = restored;
+    }
     if (!current()) return "cancelled";
     return hasUnexpiredPurchase(info, store.sandbox) ? "waiting" : "empty";
   } catch (error) {

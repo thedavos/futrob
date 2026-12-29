@@ -57,6 +57,7 @@ const es = {
   deleteLoading: "Comprobando si puedes eliminar la cuenta…",
   deleteStatusError: "No pudimos comprobar el estado de tu cuenta.",
   deleteBlockedTitle: "Antes de eliminar la cuenta",
+  manageStore: (store: string) => `Gestionar en ${store}`,
   deleteBlocker: (blocker: AccountDeletionBlockerDto) =>
     blocker.kind === "player-subscription"
       ? "Resuelve el pago pendiente o cancela la renovación de Player Plus donde te suscribiste (Mis estadísticas, App Store o Google Play). Si ya lo hiciste, vuelve a intentarlo más tarde."
@@ -140,6 +141,7 @@ const en: AccountCopy = {
   deleteLoading: "Checking whether you can delete the account…",
   deleteStatusError: "We could not check your account status.",
   deleteBlockedTitle: "Before you delete the account",
+  manageStore: (store: string) => `Manage on ${store}`,
   deleteBlocker: (blocker) =>
     blocker.kind === "player-subscription"
       ? "Resolve your pending payment or cancel your Player Plus renewal where you subscribed (My statistics, App Store or Google Play). If you already did, try again later."

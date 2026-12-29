@@ -1,3 +1,4 @@
+import { Linking, Platform } from "react-native";
 import { mockAppState } from "../../../test/app-state";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,7 +24,9 @@ const SCHEDULED = {
   blockers: [],
 };
 
+const platform = Platform.OS;
 afterEach(async () => {
+  Platform.OS = platform;
   cleanupApp();
   resetInvitationLinkAcceptForTests();
   await clearPendingInvitation();
@@ -224,6 +227,30 @@ describe("account deletion on mobile", () => {
     expect(currentLocation()?.pathname).toBe("/account/deletion-scheduled");
     queryClient.clear();
   });
+
+  it.each([
+    ["ios", "App Store", "https://apps.apple.com/account/subscriptions/"],
+    ["android", "Google Play", "https://play.google.com/store/account/subscriptions"],
+  ] as const)(
+    "opens %s subscription management and rechecks cancellation before deletion",
+    async (os, store, url) => {
+      Platform.OS = os;
+      const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+      const state = {
+        deletion: { ...ACTIVE, blockers: [{ kind: "player-subscription" }] } as unknown,
+      };
+      accountApi(state);
+      await saveSession(ANA);
+      const user = userEvent.setup();
+      renderApp("/account/delete");
+      await user.click(await screen.findByRole("button", { name: "Gestionar en " + store }));
+      expect(open).toHaveBeenCalledWith(url);
+      expect(screen.queryByLabelText("Contraseña")).toBeNull();
+      state.deletion = ACTIVE;
+      await user.click(screen.getByRole("button", { name: "Reintentar" }));
+      expect(await screen.findByLabelText("Contraseña")).toBeInTheDocument();
+    },
+  );
 
   it("explains each responsibility to hand over instead of offering the request", async () => {
     accountApi({

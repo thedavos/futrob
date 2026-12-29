@@ -185,6 +185,19 @@ describe("Player Plus native store", () => {
       expect(paywall).not.toHaveBeenCalled();
     },
   );
+  it("allows another checkout after an empty restore confirmed Free when the device refresh fails", async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(inactive);
+    sdk.getCustomerInfo.mockRejectedValueOnce(new Error("Store offline"));
+    const generation = getSessionGeneration();
+    expect(await runPlayerStore("restore", generation, refresh)).toBe("empty");
+    paywall.mockResolvedValueOnce("CANCELLED");
+    expect(await runPlayerStore("subscribe", generation, refresh)).toBe("cancelled");
+  });
+  it("keeps a restored entitlement pending if verification and device refresh cannot confirm access", async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(active);
+    sdk.getCustomerInfo.mockRejectedValueOnce(new Error("Store offline"));
+    expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe("waiting");
+  });
   it("recognizes a server-confirmed restore even when the device cannot refresh its receipt", async () => {
     sdk.restorePurchases.mockImplementationOnce(async () => {
       installFakeApi({

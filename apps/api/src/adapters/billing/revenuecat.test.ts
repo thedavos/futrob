@@ -63,6 +63,22 @@ describe("verified native subscriptions", () => {
       });
     },
   );
+  it("does not authorize deletion when an unexpired entitlement lacks its subscription record", async () => {
+    const store = revenueCatFromEnv(
+      config,
+      createFetch(() =>
+        Response.json({
+          subscriber: {
+            entitlements: { futrob_player_plus: { product_identifier: "monthly", expires_date } },
+            subscriptions: {},
+          },
+        }),
+      ),
+    );
+    await expect(store?.status("opaque", now)).rejects.toMatchObject({
+      code: "billing.payment_provider_unavailable",
+    });
+  });
   it("does not mistake an unavailable provider for permission to start another checkout", async () => {
     const provider = revenueCatFromEnv(
       config,
