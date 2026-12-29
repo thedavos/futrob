@@ -42,14 +42,15 @@ describe.skipIf(!db)("billing privacy", () => {
     let now = new Date("2026-12-01");
     let closed = false;
     let price = "plus";
-    let subscribedInStore = false;
+    let storeStatus = { active: false, renewalPending: false };
+    let checkoutSessions = 0;
     let period = new Date("2027-01-01");
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       pool,
       clock: { now: () => now },
       mobileStore: {
         sandbox: true,
-        status: async () => ({ active: subscribedInStore, renewalPending: subscribedInStore }),
+        status: async () => storeStatus,
       },
       payments: {
         routes: { PE: "culqi" },
@@ -58,6 +59,7 @@ describe.skipIf(!db)("billing privacy", () => {
             key: "culqi",
             prices: { pro: "pro", league: "league", player_premium: "plus" },
             async createCheckoutSession(o) {
+              checkoutSessions++;
               expect(o.subject).toEqual({ type: "actor", actorId: "plus-buyer" });
               expect(o.price).toBe("plus");
               return {
@@ -138,14 +140,24 @@ describe.skipIf(!db)("billing privacy", () => {
         })
       ).json();
     expect(await openStore()).toMatchObject({ canPurchase: true });
-    subscribedInStore = true;
+    storeStatus = { active: true, renewalPending: false };
     expect(await blockers()).toEqual([]);
     expect((await post(checkout)).status).toBe(409);
     expect(await active()).toBe(true);
-    subscribedInStore = false;
+    // A paused subscription will resume billing, but grants no access during the pause.
+    storeStatus = { active: false, renewalPending: true };
+    expect(await active()).toBe(false);
+    expect(await openStore()).toMatchObject({ active: false, canPurchase: false });
+    expect((await post(checkout)).status).toBe(409);
+    expect((await read()).order).toBeNull();
+    expect(checkoutSessions).toBe(0);
+
+    storeStatus = { active: false, renewalPending: false };
+    expect(await openStore()).toMatchObject({ canPurchase: true });
     const attempts = await Promise.all([post(checkout), post(checkout)]);
     expect(await openStore()).toMatchObject({ active: false, canPurchase: false });
     expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(checkoutSessions).toBe(1);
     const orderId = (await read()).order.id;
     expect(
       (

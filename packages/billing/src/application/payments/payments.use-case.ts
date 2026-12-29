@@ -18,7 +18,8 @@ import type {
 import type { PlanChangeAuditRepository } from "../../domain/ports/subscription.repository.ts";
 import type { PlanRequestRepository } from "../../domain/ports/plan-request.repository.ts";
 import {
-  mobileAccess,
+  mobileStoreStatus,
+  storeBlocksPurchase,
   type PlayerStorePort,
   type PlayerPlusStore,
 } from "../player-plus/player-plus.ts";
@@ -144,11 +145,15 @@ export class PaymentsUseCase {
       };
     }
     if (input.action === "checkout") {
-      if (
-        subject.type === "actor" &&
-        (await mobileAccess(this.deps.mobileStore, subscriptions, actorId, this.deps.clock))
-      )
-        conflict();
+      if (subject.type === "actor") {
+        const status = await mobileStoreStatus(
+          this.deps.mobileStore,
+          subscriptions,
+          actorId,
+          this.deps.clock,
+        );
+        if (status && storeBlocksPurchase(status)) conflict();
+      }
       const provider = this.provider(
         settings.routes[input.country] ?? settings.routes["*"] ?? unavailable(),
       );

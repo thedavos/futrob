@@ -38,20 +38,30 @@ export interface PlayerPlusStore extends SubscriptionRepository {
   actorExists(id: ActorId): Promise<boolean>;
 }
 
-export interface PlayerStorePort {
-  readonly sandbox: boolean;
-  status(customer: string, now: Date): Promise<{ active: boolean; renewalPending: boolean }>;
+interface PlayerStoreStatus {
+  readonly active: boolean;
+  readonly renewalPending: boolean;
 }
 
-export async function mobileAccess(
+export interface PlayerStorePort {
+  readonly sandbox: boolean;
+  status(customer: string, now: Date): Promise<PlayerStoreStatus>;
+}
+
+// A paused subscription can resume billing even while access is suspended.
+export function storeBlocksPurchase(status: PlayerStoreStatus): boolean {
+  return status.active || status.renewalPending;
+}
+
+export async function mobileStoreStatus(
   store: PlayerStorePort | undefined,
   subscriptions: PlayerPlusStore,
   actor: ActorId,
   clock: ClockPort,
 ) {
-  if (!store) return false;
+  if (!store) return null;
   const customer = await subscriptions.storeCustomer(actor);
-  return customer !== null && (await store.status(customer, clock.now())).active;
+  return customer === null ? null : store.status(customer, clock.now());
 }
 
 interface Dependencies {
@@ -86,15 +96,20 @@ export class PlayerPlus {
       this.deps.subscriptions.optedIn(actorId),
       this.eligible(actorId),
     ]);
-    const { mobileStore, subscriptions, clock } = this.deps;
-    // Keep independently granted access available during a store outage.
-    const personal =
-      rights.playerPremiumInsights ||
-      (await mobileAccess(mobileStore, subscriptions, actorId, clock).catch((cause: unknown) => {
-        if (cause instanceof PaymentProviderUnavailable) return false;
-        throw cause;
-      }));
+    const personal = rights.playerPremiumInsights || (await this.hasStoreAccess(actorId));
     return { personal, eligible, optedIn, active: personal || (eligible && optedIn) };
+  }
+
+  private async hasStoreAccess(actorId: ActorId) {
+    const { mobileStore, subscriptions, clock } = this.deps;
+    try {
+      const status = await mobileStoreStatus(mobileStore, subscriptions, actorId, clock);
+      return status?.active ?? false;
+    } catch (cause) {
+      // Keep independently granted access available during a store outage.
+      if (cause instanceof PaymentProviderUnavailable) return false;
+      throw cause;
+    }
   }
 
   async openStore(actorId: ActorId, accountActive: boolean) {
@@ -102,7 +117,7 @@ export class PlayerPlus {
     if (!mobileStore) return null;
     const appUserId = await subscriptions.ensureStoreCustomer(actorId);
     if (!appUserId) return null;
-    const [{ active, renewalPending }, rights, eligible, order] = await Promise.all([
+    const [status, rights, eligible, order] = await Promise.all([
       mobileStore.status(appUserId, clock.now()),
       personal.execute(actorId),
       this.eligible(actorId),
@@ -111,11 +126,10 @@ export class PlayerPlus {
     return {
       appUserId,
       sandbox: mobileStore.sandbox,
-      active,
+      active: status.active,
       canPurchase:
         accountActive &&
-        !active &&
-        !renewalPending &&
+        !storeBlocksPurchase(status) &&
         !order &&
         !rights.playerPremiumInsights &&
         !eligible,
