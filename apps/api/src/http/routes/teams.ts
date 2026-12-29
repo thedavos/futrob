@@ -51,6 +51,7 @@ import {
 } from "@/http/openapi/routes/teams.ts";
 import { jsonResponse } from "@/utils/http-response.ts";
 import { requireApiPermission } from "@/http/require-api-permission.ts";
+import { requireCompetitionReadPermission } from "@/http/routes/competition-read-visibility.ts";
 import {
   teamRosterManagementDetailDto,
   teamRosterManagementSummaryDto,
@@ -77,12 +78,13 @@ export function registerTeamRoutes(app: Hono, deps: AppDeps): void {
     const params = c.req.valid("param");
     const organizationId = asOrganizationId(params.organizationId);
     const competitionId = asCompetitionId(params.competitionId);
-    const forbidden = await requireApiPermission(deps, {
+    const refused = await requireCompetitionReadPermission(deps, {
       actorId: asActorId(c.get("actorId")),
+      organizationId,
+      competitionId,
       permission: COMPETITION_PERMISSION.participantsRead,
-      scope: { organizationId, competitionId },
     });
-    if (forbidden) return forbidden;
+    if (refused) return refused;
     const result = await deps.modules.teamManagement.list.execute({
       actorId: asActorId(c.get("actorId")),
       organizationId,

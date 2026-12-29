@@ -6,25 +6,14 @@ import {
   productApiBffErrorResponseForError,
 } from "@/context/create-authenticated-product-api-client.ts";
 import { apiErrorResponse, jsonResponse } from "@/shared/infrastructure/http/api-response.ts";
+import { handleGetCompetitionDraftBff } from "./-competition-draft.handler.ts";
 
 export const Route = createFileRoute(
   "/api/v1/organizations/$organizationId/competitions/$competitionId",
 )({
   server: {
     handlers: {
-      GET: async ({ request, params }) => {
-        try {
-          const { client } = await createAuthenticatedProductApiClient(request);
-          return jsonResponse(
-            await client.competitions.getDraft(params.organizationId, params.competitionId),
-          );
-        } catch (error) {
-          if (!(error instanceof Error)) {
-            return productApiBffErrorResponse({ kind: "unexpected" });
-          }
-          return productApiBffErrorResponseForError(error);
-        }
-      },
+      GET: ({ request, params }) => handleGetCompetitionDraftBff(request, params),
       DELETE: async ({ request, params }) => {
         try {
           const { client } = await createAuthenticatedProductApiClient(request);

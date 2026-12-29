@@ -4460,12 +4460,14 @@ paths:
               $ref: "#/components/headers/RequestId"
         "401": &a69
           $ref: "#/components/responses/ApiError"
-        "403": *a69
         "404": *a69
       operationId: getCompetitionDraft
       tags:
         - competitions
       summary: Get an organization-scoped competition draft
+      description: A missing competition, a scope mismatch, and an actor without
+        `competitions.read` on it all answer 404 `competitions.not_found` so
+        cross-organization reads never reveal whether a competition exists.
     patch:
       parameters:
         - $ref: "#/components/parameters/RequestId"
@@ -5004,13 +5006,19 @@ paths:
           $ref: "#/components/responses/ApiError"
         "401": *a81
         "403": *a81
+        "404": *a81
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: searchEntryInvitees
       tags:
         - competitions
       summary: Search players to invite by the start of their gamertag
-      description: At least 3 characters; at most 10 players.
+      description: At least 3 characters; at most 10 players. A missing competition, a
+        scope mismatch, and an actor with neither
+        `competitions.invitations.manage` nor `competitions.read` on it all
+        answer 404 `competitions.not_found`. Actors who can read the competition
+        without `competitions.invitations.manage` answer 403
+        `authorization.forbidden`.
   /organizations/{organizationId}/competitions/{competitionId}/entry-invitations/link:
     post:
       parameters:
@@ -5800,10 +5808,16 @@ paths:
           $ref: "#/components/responses/ApiError"
         "401": *a97
         "403": *a97
+        "404": *a97
       operationId: listCompetitionParticipants
       tags:
         - competitions
       summary: List draft participants
+      description: A missing competition, a scope mismatch, and an actor with neither
+        `competitions.participants.read` nor `competitions.read` on it all
+        answer 404 `competitions.not_found`. Actors who can read the competition
+        without `competitions.participants.read` answer 403
+        `authorization.forbidden`.
   /organizations/{organizationId}/competitions/{competitionId}/participants/{entryId}:
     delete:
       parameters:
@@ -6423,11 +6437,18 @@ paths:
               $ref: "#/components/headers/RequestId"
         "400": &a109
           $ref: "#/components/responses/ApiError"
+        "401": *a109
         "403": *a109
+        "404": *a109
       operationId: listCompetitionTeamManagement
       tags:
         - teams
       summary: List competition Teams with roster management state
+      description: A missing competition, a scope mismatch, and an actor with neither
+        `competitions.participants.read` nor `competitions.read` on it all
+        answer 404 `competitions.not_found`. Actors who can read the competition
+        without `competitions.participants.read` answer 403
+        `authorization.forbidden`.
   /organizations/{organizationId}/competitions/{competitionId}/team-management/{teamId}:
     get:
       parameters:

@@ -210,9 +210,11 @@ export const getCompetitionDraftRoute = defineRoute({
   operationId: "getCompetitionDraft",
   tags: ["competitions"],
   summary: "Get an organization-scoped competition draft",
+  description:
+    "A missing competition, a scope mismatch, and an actor without `competitions.read` on it all answer 404 `competitions.not_found` so cross-organization reads never reveal whether a competition exists.",
   params: pathParams(["organizationId", "competitionId"]),
   success: { status: 200, description: "Competition and current rules", schema: CompetitionDraft },
-  errors: [401, 403, 404],
+  errors: [401, 404],
 });
 
 export const updateCompetitionDraftRoute = defineRoute({
@@ -234,6 +236,8 @@ export const listCompetitionParticipantsRoute = defineRoute({
   operationId: "listCompetitionParticipants",
   tags: ["competitions"],
   summary: "List draft participants",
+  description:
+    "A missing competition, a scope mismatch, and an actor with neither `competitions.participants.read` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.participants.read` answer 403 `authorization.forbidden`.",
   params: pathParams(["organizationId", "competitionId"]),
   query: listCompetitionParticipantsQuerySchema,
   success: {
@@ -241,7 +245,7 @@ export const listCompetitionParticipantsRoute = defineRoute({
     description: "Participants",
     schema: listCompetitionParticipantsResponseSchema,
   },
-  errors: [400, 401, 403],
+  errors: [400, 401, 403, 404],
 });
 
 export const addCompetitionParticipantRoute = defineRoute({

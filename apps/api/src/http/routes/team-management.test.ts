@@ -116,6 +116,10 @@ describe("apps/api http team-management", () => {
       `/v1/organizations/${organizationId}/competitions/${competitionId}/team-management`,
       { headers: serviceHeaders("actor-team-management-outsider") },
     );
-    expect(outsider.status).toBe(403);
+    expect(outsider.status).toBe(404);
+    expect(await outsider.json()).toMatchObject({
+      code: "competitions.not_found",
+      messageKey: "errors.competitions.not_found",
+    });
   });
 });
