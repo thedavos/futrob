@@ -72,12 +72,13 @@ export function hasTeamCollision(plan: FixturePlan, candidate: FixtureEncounter)
   return false;
 }
 
+/** Whether another Encounter of the same stage pairs these Teams; stages may repeat a pairing. */
 export function hasDuplicateMatchup(plan: FixturePlan, candidate: FixtureEncounter): boolean {
   if (candidate.home.kind !== "team" || candidate.away.kind !== "team") return false;
   const home = candidate.home.teamId;
   const away = candidate.away.teamId;
   for (const encounter of planEncounters(plan)) {
-    if (encounter.id === candidate.id) continue;
+    if (encounter.id === candidate.id || encounter.stageId !== candidate.stageId) continue;
     if (encounter.home.kind !== "team" || encounter.away.kind !== "team") continue;
     if (encounter.home.teamId === home && encounter.away.teamId === away) return true;
     if (!plan.homeAndAway && encounter.home.teamId === away && encounter.away.teamId === home) {
