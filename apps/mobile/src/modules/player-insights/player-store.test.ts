@@ -44,6 +44,7 @@ const lifetime = {
 };
 const inactive = { entitlements: { active: {} } };
 const active = {
+  requestDate: "2026-12-29T17:00:00Z",
   entitlements: {
     active: {
       futrob_player_plus: { isActive: true, isSandbox: true, expirationDate: "2030-01-01" },
@@ -56,8 +57,6 @@ const refresh = vi.fn();
 describe("Player Plus native store", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-29T17:00:00Z"));
     vi.stubGlobal("__DEV__", true);
     vi.stubEnv("EXPO_PUBLIC_REVENUECAT_TEST_API_KEY", "test_fixture");
     await saveSession({
@@ -170,12 +169,32 @@ describe("Player Plus native store", () => {
   });
   it("allows renewal when the SDK still marks an expired period active and the server confirms Free", async () => {
     sdk.restorePurchases.mockResolvedValueOnce(active);
-    sdk.getCustomerInfo.mockResolvedValue(active);
-    vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
+    sdk.getCustomerInfo.mockResolvedValue({ ...active, requestDate: "2030-01-01T00:00:00Z" });
     const generation = getSessionGeneration();
     expect(await runPlayerStore("restore", generation, refresh)).toBe("empty");
     paywall.mockResolvedValue("CANCELLED");
     expect(await runPlayerStore("subscribe", generation, refresh)).toBe("cancelled");
+  });
+  it.each(["2026-12-29T17:00:00Z", "2031-01-01T00:00:00Z"])(
+    "prevents repurchase during verification with the device clock at %s",
+    async (deviceTime) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(deviceTime));
+      sdk.getCustomerInfo.mockResolvedValue(active);
+      expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("waiting");
+      expect(paywall).not.toHaveBeenCalled();
+    },
+  );
+  it("recognizes a server-confirmed restore even when the device cannot refresh its receipt", async () => {
+    sdk.restorePurchases.mockImplementationOnce(async () => {
+      installFakeApi({
+        "/players/me/plan/store": () =>
+          Response.json({ ...customer, active: true, canPurchase: false }),
+      });
+      return active;
+    });
+    sdk.getCustomerInfo.mockRejectedValue(new Error("Store offline"));
+    expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe("active");
   });
   it("does not treat an expired restore from the paywall as a new payment", async () => {
     paywall.mockResolvedValue("RESTORED");

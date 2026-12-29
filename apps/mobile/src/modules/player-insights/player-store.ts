@@ -47,16 +47,15 @@ export function storeKey() {
   return undefined;
 }
 
-// Only guard against a second charge while the server says Free. The SDK's
-// isActive flag reflects the time of its last response and can outlive the term.
-function hasUnexpiredPurchase(info: Pick<CustomerInfo, "entitlements">, sandbox: boolean) {
+// Guard against a second charge using RevenueCat's clock, even if the phone is ahead.
+function hasUnexpiredPurchase(info: CustomerInfo, sandbox: boolean) {
   const entitlement = info.entitlements.active[PLAYER_PLUS_ENTITLEMENT];
-  return Boolean(
-    entitlement?.isActive &&
-    entitlement.isSandbox === sandbox &&
-    entitlement.expirationDate &&
-    new Date(entitlement.expirationDate) > new Date(),
-  );
+  if (!entitlement?.isActive || entitlement.isSandbox !== sandbox || !entitlement.expirationDate)
+    return false;
+  const expires = Date.parse(entitlement.expirationDate);
+  const requested = Date.parse(info.requestDate);
+  // An unreadable timestamp cannot establish that a second purchase is safe.
+  return !Number.isFinite(expires) || !Number.isFinite(requested) || expires > requested;
 }
 
 // The native paywall resolves an entire offering by ID, even if its JS object is filtered.
@@ -187,7 +186,7 @@ export async function runPlayerStore(
   if (!key || !current() || inFlight) return "unavailable";
   inFlight = true;
   let pendingCode: string | undefined;
-  let paymentCompleted = false;
+  let transaction: "paid" | "restored" | undefined;
   try {
     await signOut;
     if (!current()) return "cancelled";
@@ -208,6 +207,7 @@ export async function runPlayerStore(
     } else if (action === "restore") {
       // Restore can return cached access from before expiry. Reconcile below.
       await Purchases.restorePurchases();
+      transaction = "restored";
     } else {
       await Purchases.invalidateCustomerInfoCache();
       if (!current()) return "cancelled";
@@ -216,20 +216,22 @@ export async function runPlayerStore(
       if (hasUnexpiredPurchase(info, store.sandbox)) return "waiting";
       const result = await checkout(Purchases, action, current);
       if (result !== "paid" && result !== "restored") return result;
-      paymentCompleted = result === "paid";
+      transaction = result;
     }
-    if (!current()) return "cancelled";
-    await Purchases.invalidateCustomerInfoCache();
-    const info = await Purchases.getCustomerInfo();
     if (!current()) return "cancelled";
     const verified = await billing.openPlayerStore();
     if (!current() || verified.appUserId !== store.appUserId) return "cancelled";
     if (verified.active) return "active";
-    return paymentCompleted || hasUnexpiredPurchase(info, store.sandbox) ? "waiting" : "empty";
+    if (transaction === "paid") return "waiting";
+    await Purchases.invalidateCustomerInfoCache();
+    if (!current()) return "cancelled";
+    const info = await Purchases.getCustomerInfo();
+    if (!current()) return "cancelled";
+    return hasUnexpiredPurchase(info, store.sandbox) ? "waiting" : "empty";
   } catch (error) {
     if (!current()) return "cancelled";
     const failure = purchaseFailure.safeParse(error).data;
-    if (paymentCompleted || (pendingCode && failure?.code === pendingCode)) return "waiting";
+    if (transaction || (pendingCode && failure?.code === pendingCode)) return "waiting";
     return failure?.userCancelled ? "cancelled" : "unavailable";
   } finally {
     inFlight = false;
