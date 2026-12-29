@@ -1,3 +1,4 @@
+import { useSessionUser } from "@/modules/identity/use-session-user";
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -14,9 +15,11 @@ import { getSession } from "@/modules/identity/session-store";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { theme } from "@/theme/theme";
-import { Button, EmptyState, Input, Text } from "@/ui";
+import { List, ListItem, Icon, Button, EmptyState, Input, Text } from "@/ui";
 import {
   AccountAuthError,
+  changeAccountName,
+  getAccountEmailStatus,
   changeAccountPassword,
   listDeviceSessions,
   requestAccountEmailChange,
@@ -26,33 +29,111 @@ import {
 import { deviceName, type AccountCopy } from "./account-copy.ts";
 import { AccountFrame, Loading, Problem, Status, useAccountCopy } from "./account-frame.tsx";
 
-/** `/account`: the four sections; language applies on the spot like the web modal. */
+function AccountProfile({ name, email }: { name: string; email: string }) {
+  const { language } = useAccountCopy();
+  const es = language === "es";
+  const [draft, setDraft] = useState(name);
+  const client = useQueryClient();
+  const generation = useSessionGeneration();
+  const status = useQuery({
+    queryKey: mobileQueryKeys.emailVerification(generation),
+    queryFn: getAccountEmailStatus,
+  });
+  const update = useMutation({
+    mutationFn: changeAccountName,
+    onSuccess: async (_, saved) => {
+      setDraft(saved);
+      await client.invalidateQueries({
+        queryKey: mobileQueryKeys.playerSpace(generation, "session-user"),
+      });
+    },
+  });
+  const verified = status.data?.verified && status.data.email === email;
+  return (
+    <>
+      <Input
+        label={es ? "Nombre" : "Name"}
+        value={draft}
+        icon="person"
+        editable={!update.isPending}
+        onChangeText={(value) => {
+          update.reset();
+          setDraft(value);
+        }}
+      />
+      <Input
+        label={
+          verified
+            ? es
+              ? "Correo verificado"
+              : "Verified email"
+            : es
+              ? "Correo electrónico"
+              : "Email"
+        }
+        value={email}
+        trailing={verified ? <Icon name="verified" size={18} color="success" /> : undefined}
+        icon="mail"
+        readOnly
+      />
+      <Button
+        label={es ? "Guardar cambios" : "Save changes"}
+        loading={update.isPending}
+        disabled={!draft.trim() || draft.trim() === name}
+        onPress={() => update.mutate(draft.trim())}
+      />
+      {update.isError ? (
+        <Problem>
+          {es
+            ? "No pudimos guardar el nombre. Vuelve a intentarlo."
+            : "Could not save your name. Try again."}
+        </Problem>
+      ) : null}
+      {update.isSuccess ? <Status>{es ? "Cambios guardados" : "Changes saved"}</Status> : null}
+    </>
+  );
+}
 export function AccountMenuScreen() {
   const router = useRouter();
-  const { copy, toggleLanguage } = useAccountCopy();
+  const user = useSessionUser();
+  const { copy, language } = useAccountCopy();
   const go = (route: string) => router.push(nativeRoute(route));
   return (
     <GateBoundary mode="ready">
-      <AccountFrame title={copy.title} backHref="/">
-        <View style={{ gap: theme.spacing[2] }}>
-          <Text role="title" accessibilityRole="header">
-            {copy.preferences}
-          </Text>
-          <Text>
-            {copy.language}: {copy.languageValue}
-          </Text>
-          <Button variant="outline" label={copy.languageSwitch} onPress={toggleLanguage} />
-          <Text role="caption" color="muted-foreground">
-            {copy.languageHint}
-          </Text>
-        </View>
-        <Button variant="outline" label={copy.security} onPress={() => go("/account/security")} />
-        <Button variant="outline" label={copy.sessions} onPress={() => go("/account/sessions")} />
-        <Button
-          variant="outline"
-          label={copy.deleteAccount}
-          onPress={() => go("/account/delete")}
-        />
+      <AccountFrame
+        title={language === "es" ? "Mi cuenta" : "My account"}
+        backHref="/"
+        accessibilityLabel={copy.title}
+      >
+        {user ? <AccountProfile name={user.name} email={user.email} /> : null}
+        <Text role="title" style={{ marginTop: -1 }}>
+          {copy.security}
+        </Text>
+        <List>
+          <ListItem
+            leading={<Icon name="lock" size={22} />}
+            accessibilityLabel={copy.security}
+            title={language === "es" ? "Cambiar contraseña" : "Change password"}
+            onPress={() => go("/account/security")}
+          />
+          <ListItem
+            leading={<Icon name="devices" size={22} />}
+            accessibilityLabel={copy.sessions}
+            title={language === "es" ? "Sesiones abiertas" : "Active sessions"}
+            onPress={() => go("/account/sessions")}
+          />
+        </List>
+        <Text role="title" style={{ marginTop: -1 }}>
+          {language === "es" ? "Privacidad" : "Privacy"}
+        </Text>
+        <List>
+          <ListItem
+            leading={<Icon name="trash" size={22} color="danger" />}
+            destructive
+            title={copy.deleteAccount}
+            onPress={() => go("/account/delete")}
+          />
+        </List>
       </AccountFrame>
     </GateBoundary>
   );

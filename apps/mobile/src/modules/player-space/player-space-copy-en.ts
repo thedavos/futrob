@@ -51,7 +51,15 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     summary: "Summary",
     players: "Players",
     yourMatch: "Your match",
+    data: "Data",
+    comparison: "Team comparison",
+    filterStats: "Filter statistics",
+    allStats: "All",
+    passAccuracy: "Pass accuracy",
+    statsSource: "Stats for players recorded by EA.",
     stats: {
+      redCards: "Red cards",
+      yellowCards: "Yellow cards",
       minutes: "Minutes",
       goals: "Goals",
       assists: "Assists",
@@ -108,7 +116,7 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     },
   },
   competitions: {
-    title: "My competitions",
+    title: "My tournaments",
     description: "Competitions you play in with a team.",
     loading: "Loading competitions…",
     error: "We couldn't load the competitions",
@@ -147,7 +155,6 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
       teams: "Registered teams",
     },
     open: "Go to competition",
-    manage: "Manage",
     participating: "Your team takes part",
   },
   gameAccounts: {

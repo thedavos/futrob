@@ -1,3 +1,6 @@
+import { createMobileQueryClient } from "@/modules/query/create-query-client";
+import { Linking } from "react-native";
+import { WEB_ORIGIN } from "@/config/env";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
@@ -93,6 +96,11 @@ function playerApi() {
   });
 }
 
+function expectLastMatch(score: string, title = "Último partido") {
+  expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
+  expect(screen.getByLabelText(score)).toBeInTheDocument();
+}
+
 /** The card that a section heading titles. */
 function section(title: string) {
   return within(screen.getByRole("heading", { name: title }).parentElement!);
@@ -109,7 +117,76 @@ afterEach(async () => {
   cleanupApp();
   await clearSession();
   await SecureStore.deleteItemAsync(LANGUAGE_KEY);
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("player invitations", () => {
+  it("validates competition links and opens the review without accepting the invitation", async () => {
+    const api = playerApi();
+    api.routes["/players/me/entry-invitations"] = json({ invitations: [] });
+    const user = userEvent.setup();
+    const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    renderApp("/player/invitations");
+    await user.click(await screen.findByRole("button", { name: "Canjear código" }));
+    const field = screen.getByLabelText("Código o enlace");
+    const review = screen.getByRole("button", { name: "Revisar invitación" });
+    await user.click(review);
+    expect(screen.getByText("Comprueba el código o enlace de Futrob.")).toBeInTheDocument();
+    await user.type(field, "https://example.org/entry-invitations/link/Ab_9-xyz");
+    await user.click(review);
+    expect(open).not.toHaveBeenCalled();
+    await user.clear(field);
+    const url = WEB_ORIGIN + "/entry-invitations/link/Ab_9-xyz";
+    open.mockRejectedValueOnce(new Error("browser unavailable"));
+    await user.type(field, "Ab_9-xyz");
+    await user.click(review);
+    expect(await screen.findByText("No se pudo abrir la invitación.")).toBeInTheDocument();
+    expect(open).toHaveBeenCalledWith(url);
+    await user.clear(field);
+    await user.type(field, url);
+    await user.click(review);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenLastCalledWith(url);
+  });
+
+  it("separates incoming competition invites from resolved ones alongside team invites", async () => {
+    const api = playerApi();
+    const user = userEvent.setup();
+    api.routes["/players/me/entry-invitations"] = json({
+      invitations: ["pending", "declined"].map((status, index) => ({
+        id: "invite-" + index,
+        status,
+        message: null,
+        createdAt: "2026-10-01T00:00:00Z",
+        expiresAt: null,
+        competition: {
+          id: "cup-" + index,
+          organizationId: "org-1",
+          name: index ? "Copa anterior" : "Copa del Pacífico",
+          platform: "playstation",
+          gameEdition: "FC 26",
+        },
+      })),
+    });
+    renderApp("/player/invitations");
+    expect(await screen.findByRole("button", { name: "Copa del Pacífico" })).toBeInTheDocument();
+    expect(await screen.findAllByRole("button", { name: /Revisar invitación de/ })).toHaveLength(2);
+    expect(screen.queryByText("Copa anterior")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Historial" }));
+    expect(await screen.findByText("Copa anterior")).toBeInTheDocument();
+    expect(screen.queryByText("Copa del Pacífico")).toBeNull();
+  });
+
+  it("keeps roster invitations available when the competition inbox fails", async () => {
+    const api = playerApi();
+    api.routes["/players/me/entry-invitations"] = () => apiError(403);
+    renderApp("/player/invitations");
+    expect(
+      await screen.findByText("No se pudieron cargar las invitaciones de competición"),
+    ).toBeInTheDocument();
+    expect(await screen.findAllByRole("button", { name: /Revisar invitación de/ })).toHaveLength(2);
+  });
 });
 
 describe("player home on /player", () => {
@@ -162,7 +239,7 @@ describe("player home on /player", () => {
 
     expect(await screen.findByText("Sin enfrentamientos programados")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Tu próximo enfrentamiento" })).toBeNull();
-    expect(section("Último partido").getByText("6 – 0")).toBeInTheDocument();
+    expectLastMatch("6 – 0");
     expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
   });
 
@@ -175,7 +252,7 @@ describe("player home on /player", () => {
     await screen.findByRole("heading", { name: "Invitaciones" });
     expect(section("Invitaciones").getByText("No se pudo cargar")).toBeInTheDocument();
     expect(section("Tu próximo enfrentamiento").getByText("Tigres FC")).toBeInTheDocument();
-    expect(section("Último partido").getByText("6 – 0")).toBeInTheDocument();
+    expectLastMatch("6 – 0");
 
     const recovered = Promise.withResolvers<Response>();
     api.routes["/players/me/roster-invitations"] = () => recovered.promise;
@@ -187,7 +264,7 @@ describe("player home on /player", () => {
     recovered.resolve(Response.json({ invitations: [invitation("invite-1", "pending")] }));
     expect(await screen.findByText("1 invitación por responder")).toBeInTheDocument();
     expect(screen.queryByText("No se pudo cargar")).toBeNull();
-    expect(section("Último partido").getByText("6 – 0")).toBeInTheDocument();
+    expectLastMatch("6 – 0");
   });
 
   it("keeps pending invitations and the last match when switching ES and EN", async () => {
@@ -197,27 +274,27 @@ describe("player home on /player", () => {
 
     await screen.findByRole("heading", { name: "Invitaciones" });
     expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
-    expect(section("Último partido").getByText("6 – 0")).toBeInTheDocument();
+    expectLastMatch("6 – 0");
     expect(screen.getByText(fixtureKickoff)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Más" }));
+    await user.click(screen.getByRole("tab", { name: "Perfil" }));
     await user.click(await screen.findByRole("button", { name: "English" }));
     await user.click(screen.getByRole("tab", { name: "Home" }));
 
     expect(await screen.findByRole("heading", { name: "Invitations" })).toBeInTheDocument();
     expect(section("Invitations").getByText("2 invitations to answer")).toBeInTheDocument();
-    expect(section("Last match").getByText("6 – 0")).toBeInTheDocument();
+    expectLastMatch("6 – 0", "Last match");
     expect(screen.getByText(fixtureKickoffEn)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View competition" })).toBeInTheDocument();
     expect(screen.getByText("Your activity with Cuervos FC1")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "More" }));
+    await user.click(screen.getByRole("tab", { name: "Profile" }));
     await user.click(await screen.findByRole("button", { name: "Español" }));
     await user.click(screen.getByRole("tab", { name: "Inicio" }));
 
     expect(await screen.findByRole("heading", { name: "Invitaciones" })).toBeInTheDocument();
     expect(section("Invitaciones").getByText("2 invitaciones por responder")).toBeInTheDocument();
-    expect(section("Último partido").getByText("6 – 0")).toBeInTheDocument();
+    expectLastMatch("6 – 0");
   });
 
   it("starts with the first associated club and never labels club B data as club A", async () => {
@@ -227,8 +304,8 @@ describe("player home on /player", () => {
 
     expect(await screen.findByText("Tu actividad con Cuervos FC1")).toBeInTheDocument();
     expect(currentLocation()?.params).toEqual({ club: "club-cuervos" });
-    expect(section("Último partido").getByText("6 – 0")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Selecciona un club" })).toBeNull();
+    expectLastMatch("6 – 0");
+    expect(screen.queryByRole("heading", { name: "¿Dónde juegas?" })).toBeNull();
 
     const maderas = Promise.withResolvers<Response>();
     const served = api.routes["/players/me/recent-matches"]!;
@@ -241,16 +318,18 @@ describe("player home on /player", () => {
 
     maderas.resolve(Response.json({ status: "ready", matches: [maderasMatch] }));
     expect(await screen.findByText("Tu actividad con MADERAS FC")).toBeInTheDocument();
-    expect(section("Último partido").getByText("2 – 1")).toBeInTheDocument();
+    expectLastMatch("2 – 1");
     expect(screen.queryByText("6 – 0")).toBeNull();
   });
 
   it("loads the home snapshot once when entering without a club", async () => {
     const api = playerApi();
-    renderApp("/player");
+    renderApp("/player", { queryClient: createMobileQueryClient() });
 
     expect(await screen.findByText("Tu actividad con Cuervos FC1")).toBeInTheDocument();
     const reads = (path: string) => api.requests.filter((request) => request.path === path);
+    expect(reads("/me/bootstrap")).toHaveLength(1);
+    expect(reads("/players/me")).toHaveLength(0);
     expect(reads("/players/me/recent-matches")).toHaveLength(1);
     expect(reads("/players/me/game-profile")).toHaveLength(1);
     expect(reads("/players/me/next-encounter")).toHaveLength(1);
@@ -293,12 +372,27 @@ describe("player home on /player", () => {
     expect(screen.queryByText("6 – 0")).toBeNull();
   });
 
+  it("shows the manual schedule without asking a manual-only player to find an EA club", async () => {
+    const api = playerApi();
+    api.routes["/players/me"] = json({ ...profile, externalClubs: [], gameAccounts: [] });
+    api.routes["/competitions/mine"] = json({
+      competitions: competitions.competitions.map(({ competition, role }) => ({
+        role,
+        competition: { ...competition, resultSource: "manual" },
+      })),
+    });
+    renderApp("/player");
+
+    expect(await screen.findByText(fixtureKickoff)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Buscar mi club" })).toBeNull();
+  });
+
   it("asks for a club when the profile has none associated", async () => {
     const api = playerApi();
     api.routes["/players/me"] = json({ ...profile, externalClubs: [] });
     renderApp("/player");
 
-    expect(await screen.findByRole("heading", { name: "Selecciona un club" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "¿Dónde juegas?" })).toBeInTheDocument();
     expect(screen.queryByText(/^Tu actividad con/)).toBeNull();
     expect(currentLocation()?.params).toEqual({});
   });
@@ -310,7 +404,7 @@ describe("player home on /player", () => {
       api.routes["/players/me"] = () => apiError(401);
       renderApp(href);
 
-      expect(await screen.findByText("Bienvenido de nuevo")).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
       expect(screen.queryByText("Tu actividad con Cuervos FC1")).toBeNull();
       expect(await getSession()).toBeNull();
     },
@@ -326,7 +420,7 @@ describe("player home on /player", () => {
     const user = userEvent.setup();
     renderApp("/player?club=club-cuervos");
 
-    expect(await screen.findByText("Bienvenido de nuevo")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
     expect(await getSession()).toBeNull();
 
     api.routes["/players/me"] = json(profile);
@@ -398,8 +492,12 @@ describe("roster invitation responses", () => {
     api.routes["/roster-invitations/invite-1/respond"] = respond;
     renderApp("/player?club=club-cuervos");
     const user = userEvent.setup();
-    const buttons = await screen.findAllByRole("button", { name: label });
-    await user.click(buttons[0]!);
+    const invitations = await screen.findAllByRole("button", { name: /Revisar invitación de/ });
+    await user.click(invitations[0]!);
+    const dialog = screen.getByRole("dialog", { name: "Invitación de equipo" });
+    expect(within(dialog).getByText(/Ana te invita a jugar/)).toBeInTheDocument();
+    expect(respond).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: label }));
     await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
   });
 });

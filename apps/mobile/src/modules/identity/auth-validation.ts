@@ -9,7 +9,7 @@ const PASSWORD_HAS_NUMBER = /\d/;
 
 export const AUTH_VALIDATION_REQUIRED = "Este campo es obligatorio.";
 export const AUTH_VALIDATION_EMAIL = "Ingresa un correo electrónico válido.";
-export const AUTH_PASSWORD_HINT = "Mínimo 8 caracteres, incluyendo letras y números.";
+export const AUTH_PASSWORD_HINT = "Mínimo 8 caracteres, con letras y números.";
 export const AUTH_VALIDATION_PASSWORD_LENGTH = "Usa al menos 8 caracteres.";
 export const AUTH_VALIDATION_PASSWORD_LETTER = "Incluye al menos una letra.";
 export const AUTH_VALIDATION_PASSWORD_NUMBER = "Incluye al menos un número.";

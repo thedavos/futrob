@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  acceptRosterInvitationLink,
-  clearPendingRosterInvitation,
-  pendingRosterInvitation,
-} from "./roster-invitation-link";
+import { acceptRosterInvitationLink } from "./roster-invitation-link";
+import { clearPendingRosterInvitation, pendingRosterInvitation } from "./onboarding-draft";
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn(), accept: vi.fn() }));
 vi.mock("./session-gate", () => ({ resolveSessionGate: mocks.gate }));

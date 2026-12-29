@@ -1,18 +1,18 @@
-import { usePreloadMatchCenter } from "@/modules/match-center/match-center-query";
-import type { ReactNode } from "react";
+import { StatTiles } from "./stat-tiles";
+import { NextEncounter } from "./next-encounter";
+import { Illustration } from "@/ui/player-art";
+import { LastMatchScore } from "./last-match-score";
+
 import { Pressable, View } from "react-native";
 import type {
   AccessibleCompetitionDto,
-  NextEncounterDto,
   PlayerExternalClubAssociationDto,
-  PlayerGameProfileDto,
-  PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
 import { resultSourceCopy } from "@/modules/competition/result-source";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { theme } from "@/theme/theme";
-import { Button, EmptyState, Text } from "@/ui";
-import { formatEncounterWhen, formatMatchDate, type playerHomeCopy } from "./player-home-copy";
+import { Button, Card, EmptyState, Text } from "@/ui";
+import { type playerHomeCopy } from "./player-home-copy";
 import type { PlayerHomeModel } from "./player-home-model";
 
 type Copy = ReturnType<typeof playerHomeCopy>;
@@ -23,28 +23,6 @@ export type SlotProps = {
   retry: () => void;
   refreshing: boolean;
 };
-
-function Card({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <View
-      style={{
-        backgroundColor: theme.colors.surface,
-        borderColor: theme.colors.border,
-        borderWidth: 1,
-        borderRadius: theme.corner.lg,
-        padding: theme.spacing[5],
-        gap: theme.spacing[3],
-      }}
-    >
-      {title ? (
-        <Text accessibilityRole="header" role="title">
-          {title}
-        </Text>
-      ) : null}
-      {children}
-    </View>
-  );
-}
 
 function SectionError({ title, copy, retry, refreshing }: SlotProps & { title: string }) {
   return (
@@ -97,72 +75,20 @@ export function Hero({
   model,
   clubs,
   onSelect,
-  onOpenCompetition,
-  onOpenEncounter,
+
   ...slot
 }: SlotProps & {
   model: PlayerHomeModel;
   clubs: readonly PlayerExternalClubAssociationDto[];
   onSelect: (externalClubId: string) => void;
-  onOpenCompetition: (encounter: NextEncounterDto) => void;
-  onOpenEncounter: (encounter: NextEncounterDto) => void;
 }) {
-  const { copy, language } = slot;
-  const preload = usePreloadMatchCenter();
+  const { copy } = slot;
   const hero = model.hero;
   switch (hero.kind) {
-    case "next-encounter": {
-      const { encounter } = hero;
+    case "next-encounter":
       return (
-        <Card title={copy.nextTitle}>
-          <Text role="caption" color="muted-foreground">
-            {encounter.round
-              ? copy.round(encounter.competition.name, encounter.round.number)
-              : encounter.competition.name}
-          </Text>
-          <View style={{ gap: theme.spacing[1], alignItems: "center" }}>
-            <Text role="body" style={{ fontFamily: theme.fontFamily.semibold }}>
-              {encounter.home.name}
-            </Text>
-            <Text role="label" color="muted-foreground">
-              {copy.vs}
-            </Text>
-            <Text role="body" style={{ fontFamily: theme.fontFamily.semibold }}>
-              {encounter.away.name}
-            </Text>
-          </View>
-          <Text style={{ fontFamily: theme.fontFamily.medium, textAlign: "center" }}>
-            {formatEncounterWhen(
-              encounter.scheduledStartAt,
-              encounter.competition.timeZone,
-              language,
-            )}
-          </Text>
-          <Text role="caption" color="muted-foreground" style={{ textAlign: "center" }}>
-            {copy.pending}
-          </Text>
-          <Button
-            label={copy.viewEncounter}
-            onIntent={() =>
-              preload(
-                {
-                  organizationId: encounter.competition.organizationId,
-                  competitionId: encounter.competition.id,
-                  encounterId: encounter.encounterId,
-                },
-                { home: encounter.home.name, away: encounter.away.name },
-              )
-            }
-            onPress={() => onOpenEncounter(encounter)}
-          />
-          <Button
-            variant="outline"
-            label={copy.viewCompetition}
-            onPress={() => onOpenCompetition(encounter)}
-          />
-        </Card>
+        <NextEncounter encounter={hero.encounter} clubId={model.selectedClub?.externalClubId} />
       );
-    }
     case "no-upcoming":
       return <EmptyState title={copy.noUpcomingTitle} description={copy.noUpcomingDescription} />;
     case "no-competitions":
@@ -180,7 +106,12 @@ export function Hero({
         </Card>
       );
     case "onboarding":
-      return <EmptyState title={copy.onboardingTitle} description={copy.onboardingDescription} />;
+      return (
+        <>
+          <Illustration name="team" size={140} />
+          <EmptyState title={copy.onboardingTitle} description={copy.onboardingDescription} />
+        </>
+      );
     case "error":
       return <SectionError title={copy.nextTitle} {...slot} />;
   }
@@ -235,9 +166,51 @@ export function Performance({
       return null;
     case "stats":
       return (
-        <Card title={copy.performanceTitle}>
+        <View style={{ gap: 18 }}>
+          <View
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+          >
+            <Text role="title">
+              {language === "es" ? "Forma reciente · EA" : "Recent form · EA"}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 5 }}>
+              {slot.profile.evolution.slice(-5).map(({ outcome, occurredAt }, index) => {
+                const color = (
+                  {
+                    win: "success",
+                    draw: "warning",
+                    loss: "danger",
+                    unknown: "muted-foreground",
+                  } as const
+                )[outcome];
+                return (
+                  <Text
+                    key={occurredAt + index}
+                    role="tiny"
+                    color={color}
+                    style={{
+                      paddingVertical: 4,
+                      fontFamily: theme.fontFamily.bold,
+                      lineHeight: 16,
+                      textAlign: "center",
+                      minWidth: 24,
+                      backgroundColor: theme.colors[color] + "1a",
+                      borderRadius: 6,
+                    }}
+                  >
+                    {
+                      (language === "es"
+                        ? { win: "V", draw: "E", loss: "D", unknown: "—" }
+                        : { win: "W", draw: "D", loss: "L", unknown: "—" }
+                      )[outcome]
+                    }
+                  </Text>
+                );
+              })}
+            </View>
+          </View>
           <StatTiles profile={slot.profile} copy={copy} language={language} />
-        </Card>
+        </View>
       );
     case "empty-matches":
       return (
@@ -254,43 +227,6 @@ export function Performance({
         </Card>
       );
   }
-}
-
-function StatTiles({
-  profile,
-  copy,
-  language,
-}: {
-  profile: PlayerGameProfileDto;
-  copy: Copy;
-  language: MobileLanguage;
-}) {
-  const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
-  const { summary } = profile;
-  const rating = summary.averages.rating;
-  const stats = [
-    [copy.matches, number.format(summary.matchesPlayed)],
-    [copy.wins, number.format(summary.wins)],
-    [copy.rating, rating === null ? "—" : number.format(rating)],
-    [copy.goalsAssists, number.format(summary.totals.goals + summary.totals.assists)],
-  ] as const;
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing[4] }}>
-      {stats.map(([label, value]) => (
-        <View
-          key={label}
-          accessible
-          accessibilityLabel={`${label}: ${value}`}
-          style={{ minWidth: 120, flexGrow: 1, flexBasis: 0, gap: theme.spacing[1] }}
-        >
-          <Text role="label" color="muted-foreground">
-            {label}
-          </Text>
-          <Text role="score">{value}</Text>
-        </View>
-      ))}
-    </View>
-  );
 }
 
 export function LastMatch({ slot, ...props }: SlotProps & { slot: PlayerHomeModel["bottomLeft"] }) {
@@ -317,40 +253,6 @@ export function LastMatch({ slot, ...props }: SlotProps & { slot: PlayerHomeMode
         </Card>
       );
   }
-}
-
-function LastMatchScore({
-  last,
-  copy,
-  language,
-}: SlotProps & { last: PlayerRecentProviderMatchDto }) {
-  const { home, away, occurredAt } = last.match;
-  const score = `${home.goals} – ${away.goals}`;
-  return (
-    <Card title={copy.lastMatchTitle}>
-      <Text role="caption" color="muted-foreground">
-        {copy.finished} · {formatMatchDate(occurredAt, language)}
-      </Text>
-      <View
-        accessible
-        accessibilityLabel={`${home.name} ${home.goals}, ${away.name} ${away.goals}`}
-        style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing[3] }}
-      >
-        <Text role="caption" numberOfLines={1} style={{ flex: 1, textAlign: "right" }}>
-          {home.name}
-        </Text>
-        <Text role="score">{score}</Text>
-        <Text role="caption" numberOfLines={1} style={{ flex: 1 }}>
-          {away.name}
-        </Text>
-      </View>
-      {last.kind === "played" ? null : (
-        <Text role="caption" color="muted-foreground">
-          {copy.didNotPlay}
-        </Text>
-      )}
-    </Card>
-  );
 }
 
 export function Competitions({

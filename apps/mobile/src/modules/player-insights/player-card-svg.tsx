@@ -1,18 +1,23 @@
+import { svgTextStyle } from "@/ui/text";
+import background from "../../../assets/player/background-default.png";
+import { imageSource } from "@/ui/player-art";
 import { useState, type Ref } from "react";
-import Svg, { Circle, ClipPath, Defs, G, Image, Path, Rect, Text } from "react-native-svg";
+import Svg, { Circle, G, Image, Path, Rect, Text } from "react-native-svg";
 import type { PlayerCardDto } from "@futrob/api-contracts";
 import { theme } from "@/theme/theme";
+import { RadarPlot } from "./radar-chart";
 import { LOGO_PATH } from "@/ui/logo";
-import { insightsFormat, MISSING } from "./insights-format";
+import { compactPeriod, insightsFormat, MISSING } from "./insights-format";
 import { PLAYER_CARD_THEMES, type PlayerCardThemeId } from "./player-card-themes";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 
 /** Drawing units; the 4:5 portrait is shared at the size it is laid out. */
 const WIDTH = 1080;
 const HEIGHT = 1350;
-const MARGIN = 80;
+const MARGIN = 55;
 const INNER = WIDTH - MARGIN * 2;
-const CREST = { x: MARGIN + 90, y: 330, r: 90 };
+const RATING_CENTER = WIDTH - MARGIN - 163;
+const CREST = { x: WIDTH - MARGIN - 61, y: 342, r: 76 };
 export const PLAYER_CARD_RATIO = HEIGHT / WIDTH;
 
 /** SVG text does not wrap: shrink long names to the width they have, then cut them. */
@@ -30,12 +35,14 @@ function fit(text: string, size: number, width: number, smallest = size * 0.6) {
  */
 export function PlayerCardSvg({
   card,
+  radar,
   themeId,
   copy,
   width,
   ref,
 }: {
   card: PlayerCardDto;
+  radar: boolean;
   themeId: PlayerCardThemeId;
   copy: PlayerInsightsCopy;
   width: number;
@@ -48,21 +55,21 @@ export function PlayerCardSvg({
   const format = insightsFormat(copy);
   const preset = PLAYER_CARD_THEMES[themeId];
   const color = (part: keyof typeof preset) => theme.colors[preset[part]];
-  const bold = theme.fontFamily.bold;
-  const medium = theme.fontFamily.medium;
 
-  const namesX = CREST.x + CREST.r + 40;
-  const gamertag = fit(card.gamertag, 76, WIDTH - MARGIN - namesX);
-  const club = fit(name, 42, WIDTH - MARGIN - namesX);
-  const footer = fit(
-    copy.card.footer(copy.matches(card.matches), card.period ? format.period(card.period) : null),
-    30,
-    INNER,
-  );
+  const namesX = MARGIN;
+  const gamertag = fit(card.gamertag, 68, INNER - 170);
+  const club = fit([name, copy.roles[card.role]].filter(Boolean).join(" · "), 44, INNER - 170);
+  const date = card.period
+    ? compactPeriod(copy.locale, card.period, true)
+    : copy.matches(card.matches);
+  const footer = fit(date + " · FC Clubs", 43, INNER);
   const totals = [
     [copy.card.matches, format.number(card.matches)],
     [copy.card.goals, format.number(card.goals.total)],
-    [copy.card.assists, format.number(card.assists.total)],
+    [
+      copy.locale.startsWith("es") ? "Asist." : copy.card.assists,
+      format.number(card.assists.total),
+    ],
   ] as const;
 
   return (
@@ -72,18 +79,29 @@ export function PlayerCardSvg({
       height={width * PLAYER_CARD_RATIO}
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
     >
-      <Defs>
-        <ClipPath id="player-card-crest">
-          <Circle cx={CREST.x} cy={CREST.y} r={CREST.r - 14} />
-        </ClipPath>
-      </Defs>
       <Rect width={WIDTH} height={HEIGHT} fill={color("background")} />
-      <Rect width={WIDTH} height={16} fill={color("accent")} />
+      {themeId === "graphite" ? (
+        <Image
+          href={imageSource(background)}
+          x={0}
+          y={0}
+          width={WIDTH}
+          height={HEIGHT}
+          preserveAspectRatio="xMidYMid slice"
+        />
+      ) : (
+        <Path d="M495 1350 1080 765 M965 310 1080 195" stroke={color("accent")} strokeWidth={5} />
+      )}
 
-      <G transform={`translate(${MARGIN} 90) scale(0.14) translate(-240 -197)`}>
+      <G transform={`translate(${MARGIN + 8} 92) scale(0.15) translate(-240 -197)`}>
         <Path d={LOGO_PATH} fillRule="evenodd" fill={color("accent")} />
       </G>
-      <Text x={MARGIN + 100} y={150} fill={color("text")} fontFamily={bold} fontSize={48}>
+      <Text
+        x={MARGIN + 129}
+        y={167}
+        {...svgTextStyle("display", 76, color("text"))}
+        letterSpacing={0.75}
+      >
         Futrob
       </Text>
 
@@ -91,16 +109,14 @@ export function PlayerCardSvg({
         cx={CREST.x}
         cy={CREST.y}
         r={CREST.r}
-        fill={crestReady ? theme.colors.foreground : theme.colors.muted}
+        fill={crestReady ? "none" : theme.colors.muted}
       />
       {crestReady ? null : (
         <Text
           x={CREST.x}
           y={CREST.y + 22}
           textAnchor="middle"
-          fill={theme.colors.foreground}
-          fontFamily={bold}
-          fontSize={60}
+          {...svgTextStyle("bold", 60, theme.colors.foreground)}
         >
           {initials}
         </Text>
@@ -113,96 +129,105 @@ export function PlayerCardSvg({
           width={(CREST.r - 14) * 2}
           height={(CREST.r - 14) * 2}
           preserveAspectRatio="xMidYMid meet"
-          clipPath="url(#player-card-crest)"
           onLoad={() => setLoadedCrest(crestUrl)}
         />
       ) : null}
-      <Text x={namesX} y={316} fill={color("text")} fontFamily={bold} fontSize={gamertag.fontSize}>
+      <Text
+        x={namesX}
+        y={328}
+        letterSpacing={gamertag.fontSize * 0.055}
+        {...svgTextStyle("display", gamertag.fontSize, color("text"))}
+      >
         {gamertag.text}
       </Text>
-      <Text x={namesX} y={370} fill={color("text")} fontFamily={medium} fontSize={club.fontSize}>
+      <Text
+        x={namesX}
+        y={407}
+        letterSpacing={club.fontSize * 0.017}
+        {...svgTextStyle("medium", club.fontSize, color("secondaryText"))}
+      >
         {club.text}
       </Text>
-      <Text x={namesX} y={418} fill={color("secondaryText")} fontFamily={medium} fontSize={34}>
-        {[card.position, copy.roles[card.role]].filter(Boolean).join(" · ")}
-      </Text>
-
-      <Text x={MARGIN} y={610} fill={color("accent")} fontFamily={bold} fontSize={180}>
-        {card.futrobRating.status === "ready" ? String(card.futrobRating.value) : MISSING}
-      </Text>
-      <Text x={MARGIN + 240} y={560} fill={color("text")} fontFamily={bold} fontSize={44}>
+      <Text
+        x={RATING_CENTER}
+        y={99}
+        textAnchor="middle"
+        {...svgTextStyle("medium", 40, color("secondaryText"))}
+      >
         {copy.card.rating}
       </Text>
       <Text
-        x={MARGIN + 240}
-        y={608}
-        fill={color("secondaryText")}
-        fontFamily={medium}
-        fontSize={34}
+        x={RATING_CENTER}
+        y={209}
+        letterSpacing={4}
+        textAnchor="middle"
+        {...svgTextStyle("bold", 104, color("text"))}
       >
-        0–99
+        {card.futrobRating.status === "ready" ? String(card.futrobRating.value) : MISSING}
       </Text>
-
-      {card.attributes.map(({ attribute, score }, index) => {
-        const y = 710 + index * 78;
-        return (
-          <G key={attribute}>
-            <Text x={MARGIN} y={y} fill={color("text")} fontFamily={medium} fontSize={36}>
-              {copy.attributes[attribute]}
-            </Text>
-            <Text
-              x={WIDTH - MARGIN}
-              y={y}
-              textAnchor="end"
-              fill={color("text")}
-              fontFamily={bold}
-              fontSize={36}
-            >
-              {format.number(score === null ? null : Math.round(score))}
-            </Text>
-            <Rect x={MARGIN} y={y + 16} width={INNER} height={12} rx={6} fill={color("track")} />
-            {score ? (
-              <Rect
-                x={MARGIN}
-                y={y + 16}
-                width={(INNER * score) / 100}
-                height={12}
-                rx={6}
-                fill={color("accent")}
-              />
-            ) : null}
-          </G>
-        );
-      })}
+      {radar ? (
+        <G transform={`translate(${WIDTH / 2} 728) scale(2.72)`}>
+          <RadarPlot
+            axes={card.attributes.map(({ attribute, score }) => ({
+              score,
+              label: copy.attributes[attribute].slice(0, 3).toUpperCase(),
+            }))}
+            accent={color("accent")}
+            track={color("secondaryText")}
+            text={color("text")}
+          />
+        </G>
+      ) : (
+        card.attributes.map(({ attribute, score }, index) => {
+          const y = 470 + index * 117;
+          return (
+            <G key={attribute}>
+              <Text x={MARGIN} y={y} {...svgTextStyle("medium", 36, color("text"))}>
+                {copy.attributes[attribute]}
+              </Text>
+              <Text
+                x={WIDTH - MARGIN}
+                y={y}
+                textAnchor="end"
+                {...svgTextStyle("bold", 36, color("text"))}
+              >
+                {format.number(score === null ? null : Math.round(score))}
+              </Text>
+              <Rect x={MARGIN} y={y + 16} width={INNER} height={12} rx={6} fill={color("track")} />
+              {score ? (
+                <Rect
+                  x={MARGIN}
+                  y={y + 16}
+                  width={(INNER * score) / 100}
+                  height={12}
+                  rx={6}
+                  fill={color("accent")}
+                />
+              ) : null}
+            </G>
+          );
+        })
+      )}
 
       {totals.map(([label, value], index) => (
         <G key={label}>
           <Text
-            x={MARGIN + (INNER / 3) * index}
-            y={1170}
-            fill={color("text")}
-            fontFamily={bold}
-            fontSize={76}
+            x={index === 0 ? MARGIN + 3 : index === 1 ? WIDTH * 0.55 : WIDTH - MARGIN}
+            textAnchor={index === 0 ? "start" : index === 1 ? "middle" : "end"}
+            y={1080}
+            letterSpacing={2.6}
+            {...svgTextStyle("bold", 52, color("text"))}
           >
-            {value}
-          </Text>
-          <Text
-            x={MARGIN + (INNER / 3) * index}
-            y={1216}
-            fill={color("secondaryText")}
-            fontFamily={medium}
-            fontSize={34}
-          >
-            {label}
+            {value + " " + label.toLowerCase()}
           </Text>
         </G>
       ))}
       <Text
-        x={MARGIN}
-        y={1290}
-        fill={color("secondaryText")}
-        fontFamily={medium}
-        fontSize={footer.fontSize}
+        x={WIDTH / 2}
+        textAnchor="middle"
+        y={1177}
+        letterSpacing={footer.fontSize * 0.014}
+        {...svgTextStyle("medium", footer.fontSize, color("secondaryText"))}
       >
         {footer.text}
       </Text>

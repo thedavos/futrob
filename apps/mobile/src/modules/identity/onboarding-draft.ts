@@ -92,16 +92,24 @@ export async function savePendingInvitation(token: string): Promise<void> {
   await SecureStore.setItemAsync(INVITATION_KEY, token.trim());
 }
 
-export async function takePendingInvitation(): Promise<string | null> {
-  const token = await SecureStore.getItemAsync(INVITATION_KEY);
-  if (token) await SecureStore.deleteItemAsync(INVITATION_KEY);
-  return token;
-}
-
 export async function peekPendingInvitation(): Promise<string | null> {
   return SecureStore.getItemAsync(INVITATION_KEY);
 }
 
 export async function clearPendingInvitation(): Promise<void> {
   await SecureStore.deleteItemAsync(INVITATION_KEY);
+}
+
+const ROSTER_INVITATION_KEY = "futrob.pending-roster-invitation";
+
+export async function pendingRosterInvitation(): Promise<string | null> {
+  return SecureStore.getItemAsync(ROSTER_INVITATION_KEY);
+}
+
+export async function clearPendingRosterInvitation(): Promise<void> {
+  await SecureStore.deleteItemAsync(ROSTER_INVITATION_KEY);
+}
+
+export async function savePendingRosterInvitation(token: string): Promise<void> {
+  await SecureStore.setItemAsync(ROSTER_INVITATION_KEY, token);
 }

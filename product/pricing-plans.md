@@ -65,8 +65,8 @@ La comparación no oficializa partidos ni genera trabajos de sincronización adi
 
 ### Análisis personal · fase 1 (#473)
 
-Los análisis usan la misma ventana reciente de EA y están disponibles en la web, en Mis
-estadísticas. La app móvil no los anuncia hasta incluir sus pantallas. Fórmulas, umbrales y
+Los análisis usan la misma ventana reciente de EA y están disponibles en Mis
+estadísticas en web y móvil. En Free, la app muestra una demostración de química con datos de ejemplo. Fórmulas, umbrales y
 estados: [análisis personal de Player Plus](/docs/architecture/player-plus-analytics.md).
 
 - Comparación con un compañero, solo en los partidos compartidos.

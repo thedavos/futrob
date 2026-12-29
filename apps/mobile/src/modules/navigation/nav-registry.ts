@@ -26,6 +26,7 @@ export type ContextTabDefinition = {
   /** Path below the context root; empty for the root itself. */
   readonly path: string;
   readonly requiredPermission?: PermissionDto;
+  readonly alternativePermission?: PermissionDto;
 };
 
 export type ContextTab = {
@@ -55,8 +56,13 @@ export const CONTEXT_TABS = {
   ],
   competition: [
     { id: "overview", path: "" },
-    { id: "fixture", path: "/fixture", requiredPermission: MOBILE_PERMISSION.competitionsRead },
-    { id: "standings", path: "/standings", requiredPermission: MOBILE_PERMISSION.competitionsRead },
+    { id: "standings", path: "/standings", requiredPermission: MOBILE_PERMISSION.statisticsRead },
+    {
+      id: "fixture",
+      path: "/fixture",
+      requiredPermission: MOBILE_PERMISSION.encountersRead,
+      alternativePermission: MOBILE_PERMISSION.competitionsRead,
+    },
     MORE,
   ],
 } as const satisfies Record<WorkspaceContext["kind"], readonly ContextTabDefinition[]>;
@@ -81,7 +87,9 @@ export function contextTabs(
     href: `${root}${definition.path}`,
     allowed:
       definition.requiredPermission === undefined ||
-      allowedPermissions?.has(definition.requiredPermission) === true,
+      allowedPermissions?.has(definition.requiredPermission) === true ||
+      (definition.alternativePermission !== undefined &&
+        allowedPermissions?.has(definition.alternativePermission) === true),
   }));
 }
 
@@ -89,7 +97,7 @@ export function contextTabs(
  * Context destinations that do not earn a tab. «Más» lists them and each opens a stack screen
  * above the shell. Same permission as the web navigation item; hidden while access is unknown.
  */
-export type ContextLinkId = "bracket" | "rankings" | "teams" | "rules" | "disputes" | "sanctions";
+export type ContextLinkId = "bracket" | "rankings" | "teams" | "rules" | "sanctions";
 
 export type ContextLink = { readonly id: ContextLinkId; readonly href: string };
 
@@ -105,11 +113,6 @@ const CONTEXT_LINKS = {
       id: "sanctions",
       path: "/sanctions",
       requiredPermission: MOBILE_PERMISSION.competitionsSanctionsRead,
-    },
-    {
-      id: "disputes",
-      path: "/disputes",
-      requiredPermission: MOBILE_PERMISSION.encountersResultsApprove,
     },
   ],
 } as const satisfies Record<
@@ -162,9 +165,6 @@ export type MoreDestination = { readonly id: MoreDestinationId; readonly href: s
 export const MORE_DESTINATIONS = {
   personal: [
     { id: "teams", path: "/teams" },
-    { id: "activity", path: "/activity" },
-    { id: "ea-clubs", path: "/ea-clubs" },
-    { id: "game-accounts", path: "/game-accounts" },
     { id: "explore", path: "/explore" },
   ],
   organization: [

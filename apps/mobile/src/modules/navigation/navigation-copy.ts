@@ -3,6 +3,7 @@ import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import type { ContextLinkId, ContextTabId, MoreDestinationId } from "./nav-registry";
 
 const es = {
+  playerTabs: { more: "Perfil", competitions: "Torneos" },
   tabs: {
     home: "Inicio",
     matches: "Partidos",
@@ -19,7 +20,6 @@ const es = {
     teams: "Equipos",
     rules: "Reglamento",
     sanctions: "Sanciones",
-    disputes: "Disputas",
   },
   tabBar: "Navegación",
   context: {
@@ -72,6 +72,7 @@ const es = {
 } satisfies NavigationCopy;
 
 const en = {
+  playerTabs: { more: "Profile", competitions: "Tournaments" },
   tabs: {
     home: "Home",
     matches: "Matches",
@@ -88,7 +89,6 @@ const en = {
     teams: "Teams",
     rules: "Rules",
     sanctions: "Sanctions",
-    disputes: "Disputes",
   },
   tabBar: "Navigation",
   context: {
@@ -141,6 +141,7 @@ const en = {
 } satisfies NavigationCopy;
 
 type NavigationCopy = {
+  playerTabs: Record<"more" | "competitions", string>;
   tabs: Record<ContextTabId, string>;
   links: Record<ContextLinkId, string>;
   tabBar: string;

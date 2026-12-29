@@ -1,7 +1,11 @@
+import { LOGIN_ROUTE } from "./session-gate";
+import { EmailField, FormError } from "./auth-fields";
 import { useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Button, EmptyState, Input, Logo, Screen, Text } from "@/ui";
+import { BrandBar } from "./player-welcome";
+import { OnboardingArt, StadiumBackdrop } from "@/ui/player-art";
+import { Button, EmptyState, Input, Screen, Text } from "@/ui";
 import { theme } from "@/theme/theme";
 import {
   AUTH_ERROR_GENERIC,
@@ -13,27 +17,6 @@ import {
 import { AUTH_PASSWORD_HINT, validateEmail, validatePassword } from "./auth-validation";
 import { localizeAuthMessage, useMobileCopy, type MobileCopyKey } from "./mobile-copy";
 
-function FormError({ message }: { message: string | null }) {
-  if (!message) return null;
-  return (
-    <View
-      accessibilityRole="alert"
-      style={{
-        borderRadius: theme.corner.md,
-        borderWidth: 1,
-        borderColor: theme.colors.danger,
-        backgroundColor: `${theme.colors.danger}1a`,
-        paddingHorizontal: theme.spacing[3],
-        paddingVertical: theme.spacing[2],
-      }}
-    >
-      <Text role="caption" color="danger">
-        {message}
-      </Text>
-    </View>
-  );
-}
-
 function Frame({
   title,
   subtitle,
@@ -43,14 +26,20 @@ function Frame({
   subtitle?: string;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   return (
-    <Screen scroll>
-      <View style={{ gap: theme.spacing[8], maxWidth: 400, width: "100%", alignSelf: "center" }}>
-        <View style={{ alignItems: "center", gap: theme.spacing[4] }}>
-          <Logo height={72} accessibilityLabel="Futrob" />
-          <Text role="heading">{title}</Text>
+    <Screen scroll centered={false} gutter={24} background={<StadiumBackdrop />}>
+      <View style={{ gap: theme.spacing[5], maxWidth: 400, width: "100%", alignSelf: "center" }}>
+        <View style={{ gap: theme.spacing[2] }}>
+          <BrandBar
+            back={() => (router.canGoBack() ? router.back() : router.replace(LOGIN_ROUTE))}
+          />
+          <View style={{ marginTop: theme.spacing[5], marginBottom: theme.spacing[3] }}>
+            <OnboardingArt name="permissions" size={116} />
+          </View>
+          <Text role="page">{title}</Text>
           {subtitle ? (
-            <Text role="subtitle" color="muted-foreground" style={{ textAlign: "center" }}>
+            <Text role="description" style={{ marginTop: -4 }} color="muted-foreground">
               {subtitle}
             </Text>
           ) : null}
@@ -74,7 +63,7 @@ export function ForgotPasswordScreen() {
     <Button
       variant="ghost"
       label={t("backToLogin")}
-      onPress={() => router.replace("/(auth)/login")}
+      onPress={() => router.dismissTo(LOGIN_ROUTE)}
     />
   );
 
@@ -110,19 +99,8 @@ export function ForgotPasswordScreen() {
   return (
     <Frame title={t("forgotTitle")} subtitle={t("forgotSubtitle")}>
       <FormError message={formError} />
-      <Input
-        label={t("email")}
-        placeholder={t("emailPlaceholder")}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        editable={!submitting}
-        error={emailError}
-        value={email}
-        onChangeText={setEmail}
-      />
-      <View style={{ gap: theme.spacing[4] }}>
+      <EmailField editable={!submitting} error={emailError} value={email} onChangeText={setEmail} />
+      <View style={{ gap: theme.spacing[5] }}>
         <Button label={t("sendLink")} loading={submitting} onPress={handleSubmit} />
         {backToLogin}
       </View>
@@ -169,7 +147,7 @@ export function ResetPasswordScreen() {
     return notice(
       "passwordUpdatedTitle",
       "passwordUpdated",
-      <Button label={t("login")} onPress={() => router.replace("/(auth)/login")} />,
+      <Button label={t("login")} onPress={() => router.replace(LOGIN_ROUTE)} />,
     );
   }
 

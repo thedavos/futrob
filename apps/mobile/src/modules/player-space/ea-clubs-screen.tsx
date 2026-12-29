@@ -1,3 +1,8 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
+import { ClubChoices } from "@/modules/navigation/club-choices";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { nativeRoute } from "@/modules/identity/native-route";
+import { Badge, ClubMark } from "@/ui/player-art";
 import { useState } from "react";
 import { View } from "react-native";
 import {
@@ -12,6 +17,7 @@ import { rememberPersonalClub } from "@/modules/navigation/personal-club";
 import { StackFrame } from "@/modules/navigation/stack-frame";
 import { theme } from "@/theme/theme";
 import {
+  Icon,
   Button,
   Dialog,
   EmptyState,
@@ -23,13 +29,8 @@ import {
   LoadingState,
   Text,
 } from "@/ui";
-import { playerSpaceCopy } from "./player-space-copy";
-import {
-  isUnauthorized,
-  useAssociateClub,
-  useClubSearch,
-  usePersonalClub,
-} from "./player-space-data";
+import { clubPlatformLabel, playerSpaceCopy } from "./player-space-copy";
+import { useAssociateClub, useClubSearch, usePersonalClub } from "./player-space-data";
 import { LoginRedirect } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
@@ -37,22 +38,29 @@ type Copy = ReturnType<typeof playerSpaceCopy>;
 /** Hard cap on clubs shown after a search, as on web. */
 const MAX_RESULTS = 3;
 
-function platformLabel(platform: string): string {
-  return EA_SEARCH_PLATFORM_OPTIONS.find((option) => option.value === platform)?.label ?? platform;
-}
-
 /**
  * Clubes EA: the clubs associated with the player. Choosing one makes it the personal space's
  * club for every personal tab; «Añadir club» searches EA and associates a new one.
  */
 export function EaClubsScreen() {
+  const router = useRouter();
   const { language } = useMobileCopy();
   const copy = playerSpaceCopy(language);
-  const personal = usePersonalClub();
-  const [adding, setAdding] = useState(false);
+  const params = useLocalSearchParams<{ add?: string; choose?: string }>();
+  const choosing = params.choose === "1";
+  const personal = usePersonalClub(choosing);
+  const es = language === "es";
+  const [switching, setSwitching] = useState(false);
+  const account = personal.profile.data?.gameAccounts[0];
+  const [adding, setAdding] = useState(params.add === "1");
 
   if (isUnauthorized(personal.profile.error)) return <LoginRedirect />;
 
+  function selectClub(id: string) {
+    rememberPersonalClub(id);
+    setSwitching(false);
+    if (choosing) router.replace(nativeRoute("/player/statistics"));
+  }
   function body() {
     if (personal.profile.isError) {
       return (
@@ -65,7 +73,8 @@ export function EaClubsScreen() {
         />
       );
     }
-    if (personal.profile.isPending) return <LoadingState label={copy.clubs.loading} />;
+    if (personal.profile.isPending || (choosing && personal.profile.isFetching))
+      return <LoadingState label={copy.clubs.loading} />;
     const add = (
       <Button
         variant={personal.clubs.length === 0 ? "primary" : "secondary"}
@@ -90,27 +99,115 @@ export function EaClubsScreen() {
             return (
               <ListItem
                 key={club.externalClubId}
+                leading={
+                  <ClubMark
+                    size={26}
+                    club={{ name: club.externalClubName, imageUrl: club.imageUrl }}
+                  />
+                }
                 title={club.externalClubName}
-                description={[
-                  selected ? copy.clubs.selectedHint : null,
-                  platformLabel(club.platform),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                description={
+                  "ID " +
+                  club.externalClubId +
+                  " · " +
+                  clubPlatformLabel(club.platform, copy.platforms)
+                }
+                trailing={selected ? <Badge accent>{es ? "Activo" : "Active"}</Badge> : undefined}
                 selected={selected}
-                onPress={() => rememberPersonalClub(club.externalClubId)}
+                onPress={() => selectClub(club.externalClubId)}
               />
             );
           })}
         </List>
-        <View style={{ alignItems: "flex-start" }}>{add}</View>
+        <Button
+          variant="outline"
+          label={es ? "Cambiar de club" : "Switch club"}
+          onPress={() => setSwitching(true)}
+        />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Icon name="info" size={18} />
+          <Text
+            role="small"
+            color="muted-foreground"
+            style={{ flex: 1, fontFamily: theme.fontFamily.regular }}
+          >
+            {es
+              ? "Cambiar de club actualiza Inicio, Partidos y Estadísticas."
+              : "Changing clubs updates Home, Matches and Stats."}
+          </Text>
+        </View>
+        <Dialog
+          title={es ? "Cambiar de club" : "Switch club"}
+          customHeader
+          open={switching}
+          closeLabel={es ? "Cerrar" : "Close"}
+          onClose={() => setSwitching(false)}
+          actions={
+            <>
+              <Button
+                variant="outline"
+                label={es ? "Añadir otro club" : "Add another club"}
+                onPress={() => {
+                  setSwitching(false);
+                  setAdding(true);
+                }}
+              />
+              <Button
+                variant="ghost"
+                label={es ? "Cancelar" : "Cancel"}
+                onPress={() => setSwitching(false)}
+              />
+            </>
+          }
+        >
+          <Text role="heading">{es ? "Cambiar de club" : "Switch club"}</Text>
+          <ClubChoices
+            clubs={personal.clubs.map((c) => ({ ...c, name: c.externalClubName }))}
+            selected={personal.clubId}
+            onSelect={(c) => selectClub(c.externalClubId)}
+          />
+        </Dialog>
       </>
     );
   }
 
   return (
-    <StackFrame title={copy.clubs.title} fallbackHref="/player/more">
-      <Text color="muted-foreground">{copy.clubs.description}</Text>
+    <StackFrame
+      title={language === "es" ? "Datos de juego" : "Game data"}
+      fallbackHref="/player/more"
+    >
+      <Text role="title" style={{ lineHeight: 22.5 }}>
+        {language === "es" ? "Cuenta de EA" : "EA account"}
+      </Text>
+      <List>
+        <ListItem
+          leading={<Icon name="gamepad" size={22} />}
+          trailing={<Icon name="edit" size={18} />}
+          title={account?.identifier ?? copy.gameAccounts.title}
+          description={account ? copy.platforms[account.platform] : copy.gameAccounts.title}
+          onPress={() => router.push(nativeRoute("/player/game-accounts"))}
+        />
+      </List>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginVertical: -10,
+        }}
+      >
+        <Text role="title">{es ? "Mis clubes" : "My clubs"}</Text>
+        {personal.clubs.length ? (
+          <Button
+            variant="ghost"
+            accessibilityLabel={copy.clubs.add}
+            label={es ? "Añadir" : "Add"}
+            accent
+            endIcon="chevron-right"
+            onPress={() => setAdding(true)}
+          />
+        ) : null}
+      </View>
       {body()}
       {adding ? (
         <AddClubDialog
@@ -189,8 +286,13 @@ function AddClubDialog({
           return (
             <ListItem
               key={club.externalClubId}
+              leading={<ClubMark club={club} />}
               title={club.name}
-              description={associated ? copy.clubs.associated : platformLabel(club.platform)}
+              description={
+                associated
+                  ? copy.clubs.associated
+                  : clubPlatformLabel(club.platform, copy.platforms)
+              }
               disabled={associated || associate.isPending}
               onPress={() => choose(club)}
             />

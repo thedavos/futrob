@@ -56,11 +56,11 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
   },
   form: {
     title: "Player Plus · Last 10 matches",
-    previous: "Previous 5 → Latest 5 · EA averages",
+    previous: "Total goals and assists in each block of 5 matches.",
     error: "We couldn't load the Player Plus comparison.",
     rating: "Average rating",
-    goals: "Goals per match",
-    assists: "Assists per match",
+    goals: "Goals",
+    assists: "Assists",
     accuracy: "Pass accuracy",
     points: (value) => `${value} pp`,
     row: (label, previous, current, change) =>
@@ -242,7 +242,7 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
     title: "Player card",
     description: "Nothing is published until you share it.",
     themeLabel: "Card design",
-    themes: { graphite: "Graphite", lime: "Lime", blue: "Blue" },
+    themes: { graphite: "Graphite", lime: "Lime", olive: "Olive" },
     rating: "Futrob Rating",
     ratingUnavailable: "No rating: an attribute is missing.",
     formula: (weights) =>

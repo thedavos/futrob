@@ -1,3 +1,4 @@
+import { EA_SEARCH_PLATFORM_OPTIONS, gamePlatformSchema } from "@futrob/api-contracts";
 import type {
   CompetitionDto,
   GamePlatformDto,
@@ -87,13 +88,21 @@ const es = {
     summary: "Resumen",
     players: "Jugadores",
     yourMatch: "Tu partido",
+    data: "Datos",
+    comparison: "Comparación de equipos",
+    filterStats: "Filtrar estadísticas",
+    allStats: "Todo",
+    passAccuracy: "Precisión de pase",
+    statsSource: "Datos de los jugadores registrados por EA.",
     stats: {
+      redCards: "Tarjetas rojas",
+      yellowCards: "Tarjetas amarillas",
       minutes: "Minutos",
       goals: "Goles",
       assists: "Asistencias",
       shots: "Tiros",
       passes: "Pases completados",
-      tackles: "Entradas ganadas",
+      tackles: "Entradas completadas",
       saves: "Paradas",
       rating: "Rating",
     },
@@ -110,11 +119,12 @@ const es = {
     error: "No pudimos cargar tus estadísticas",
     emptyTitle: "Aún no hay apariciones tuyas",
     emptyDescription: "Solo vemos los últimos 50 partidos que EA tiene ahora.",
-    needsClubTitle: "Asocia un club para reconocer tus partidos",
+    needsClubTitle: "Club sin asociar",
     needsClubDescription:
-      "Tu perfil se arma con tus apariciones. Un club asociado nos deja encontrarlas.",
-    needsGameAccountTitle: "Registra tu identificador de juego",
-    needsGameAccountDescription: "Sin cuenta de juego no podemos reconocerte en los partidos.",
+      "Para ver estas estadísticas, elige un club de tu perfil o añade el club de EA.",
+    needsGameAccountTitle: "Falta tu ID de EA",
+    needsGameAccountDescription:
+      "Añade tu identificador para reconocer los partidos que jugaste con tu club.",
     official: {
       title: "Estadísticas oficiales",
       description: "Suma de los resultados aprobados en tus competiciones.",
@@ -145,7 +155,7 @@ const es = {
     },
   },
   competitions: {
-    title: "Mis competiciones",
+    title: "Mis torneos",
     description: "Competiciones en las que participas con un equipo.",
     loading: "Cargando competiciones…",
     error: "No pudimos cargar las competiciones",
@@ -184,7 +194,6 @@ const es = {
       teams: "Equipos inscritos",
     },
     open: "Ir a la competición",
-    manage: "Gestionar",
     participating: "Tu equipo participa",
   },
   gameAccounts: {
@@ -277,4 +286,11 @@ export type PlayerSpaceCopy = typeof es;
 
 export function playerSpaceCopy(language: MobileLanguage): PlayerSpaceCopy {
   return language === "es" ? es : playerSpaceCopyEn;
+}
+
+/** Club records may use either a game account platform or an EA search platform. */
+export function clubPlatformLabel(platform: string, labels: PlayerSpaceCopy["platforms"]): string {
+  const game = gamePlatformSchema.safeParse(platform);
+  if (game.success) return labels[game.data];
+  return EA_SEARCH_PLATFORM_OPTIONS.find((option) => option.value === platform)?.label ?? platform;
 }

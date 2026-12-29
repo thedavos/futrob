@@ -7,7 +7,7 @@
 
 ## 1. Objetivo y resultado del MVP
 
-Futrob debe permitir que un organizador opere de extremo a extremo una competición de **EA SPORTS FC Clubs** desde la web responsive y la aplicación móvil nativa: desde organización y equipos hasta fixture, sincronización con EA, selección de partidos oficiales, confirmación, estadísticas y rankings. La landing y el portal público permanecen como superficies web responsive.
+Futrob Web permite a un organizador operar una competición de **EA SPORTS FC Clubs** de principio a fin. La aplicación nativa ofrece el espacio de jugador. La landing y el portal público permanecen en web responsive.
 
 El MVP se considera funcional cuando se puede completar el recorrido E2E descrito en `AC-E2E-001` de [acceptance-criteria.md](/product/acceptance-criteria.md), incluidos aislamiento por organización, auditoría y publicación.
 
@@ -117,15 +117,15 @@ El MVP se considera funcional cuando se puede completar el recorrido E2E descrit
 
 ### 3.9 Superficies web, mobile y notificaciones
 
-| ID          | Requisito verificable                                                                                                                                                                                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FTR-WEB-001 | Landing pública responsive con propuesta de valor FC Clubs / datos EA, creación y acceso.                                                                                                                                                                                                                                    |
-| FTR-WEB-002 | Shell autenticado con espacio personal, organización, competición, Match Center, fixtures, standings/bracket, equipos, disputas, rendimiento de equipos y settings según permiso (`/analytics` queda oculto y diferido a v1.1).                                                                                              |
-| FTR-MOB-001 | Entregar `apps/mobile` como aplicación nativa React Native + Expo del MVP, con los flujos autenticados Must aplicables a jugador, capitán/subcapitán y organizador/staff. Landing y portal público no requieren duplicación nativa.                                                                                          |
-| FTR-MOB-002 | Registro, login y onboarding mobile deben respetar las mismas decisiones y destinos que web: registro → onboarding; login → comprobar onboarding → resolver espacio personal, organización o competición. Los deep links de invitación deben conservar el token y reanudar el flujo tras autenticarse.                       |
-| FTR-MOB-003 | Mobile consume `/api/v1` exclusivamente mediante `@futrob/sdk`, usa los mismos contratos y permisos efectivos que web y no importa bounded contexts, adapters ni persistencia. La sesión de usuario llega al BFF como Bearer; el secreto interno y `ActorId` nunca se distribuyen en el binario.                             |
-| FTR-MOB-004 | La navegación nativa ofrece espacio personal y contextos de organización/competición, estados loading/vacío/error/éxito, cierre de sesión remoto, reintento seguro, ES/EN, safe areas y targets de al menos 44 dp. Las acciones se ocultan o bloquean con `EffectiveAccess`; el backend conserva la barrera de autorización. |
-| FTR-NTF-001 | Notificar por web y correo: inscripción, partido próximo, reprogramación, candidatos EA, selección propuesta, resultado/disputa, decisión del organizador y sanciones. Push nativo no es requisito del MVP.                                                                                                                  |
+| ID          | Requisito verificable                                                                                                                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| FTR-WEB-001 | Landing pública responsive con propuesta de valor FC Clubs / datos EA, creación y acceso.                                                                                                                                                                                                                          |
+| FTR-WEB-002 | Shell autenticado con espacio personal, organización, competición, Match Center, fixtures, standings/bracket, equipos, disputas, rendimiento de equipos y settings según permiso (`/analytics` queda oculto y diferido a v1.1).                                                                                    |
+| FTR-MOB-001 | Entregar una app nativa React Native + Expo exclusiva para jugadores. Una cuenta con varios roles conserva el espacio personal en mobile y opera como capitán, organizador o staff en web.                                                                                                                         |
+| FTR-MOB-002 | Tras el registro iniciar el onboarding de jugador. Al entrar, reanudar el paso pendiente o abrir el espacio personal. Respetar la eliminación programada y retomar las invitaciones pendientes tras autenticarse.                                                                                                  |
+| FTR-MOB-003 | Mobile consume `/api/v1` exclusivamente mediante `@futrob/sdk`, usa los mismos contratos y permisos efectivos que web y no importa bounded contexts, adapters ni persistencia. La sesión de usuario llega al BFF como Bearer; el secreto interno y `ActorId` nunca se distribuyen en el binario.                   |
+| FTR-MOB-004 | Inicio, Partidos, Estadísticas, Torneos y Perfil ofrecen carga, vacío, error, reintento, ES/EN, áreas seguras y controles de 44 dp. Permitir salir y revocar sesiones. La API valida permisos y plan. Free conserva sus lecturas y ve ejemplos identificados. Player Plus habilita análisis mientras esté vigente. |
+| FTR-NTF-001 | Notificar por web y correo: inscripción, partido próximo, reprogramación, candidatos EA, selección propuesta, resultado/disputa, decisión del organizador y sanciones. Push nativo no es requisito del MVP.                                                                                                        |
 
 ## 4. Requisitos Should
 
@@ -186,7 +186,7 @@ Entidades conceptuales mínimas (nombres de persistencia orientativos):
 ## 8. Roadmap por fases
 
 1. **Fundamentos** — auth, onboarding y shells web/mobile; perfiles personales de jugador, organizaciones, roles, competiciones, equipos y plantillas.
-2. **Operación competitiva** — flujos web/mobile de fixtures, enfrentamientos, reprogramaciones y Match Center; portal web.
+2. **Operación competitiva** — gestión de fixtures, enfrentamientos, reprogramaciones y Match Center en web. El jugador consulta los torneos desde mobile.
 3. **EA Data Layer** — vinculación, sync, almacenamiento, normalización, observabilidad.
 4. **Resultados oficiales** — candidatos, selección, confirmación, disputas, agregado, proyecciones.
 5. **Estadísticas y premium** — rankings, premios, analíticas.

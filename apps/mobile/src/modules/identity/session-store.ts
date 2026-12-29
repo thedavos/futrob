@@ -146,6 +146,19 @@ function parseStoredUser(userJson: string | null): SessionUser | null {
   return storedUserSchema.safeParse(rawUser).data ?? null;
 }
 
+/** A profile edit must never overwrite the next account after a sign-out or session rotation. */
+export function renameSessionUserIfCurrent(expectedToken: string, name: string): Promise<boolean> {
+  return serializeWrite(async () => {
+    const store = credentials;
+    const { token, session } = await currentCredentials(store);
+    if (!session || token !== expectedToken) return false;
+    const user = { ...session.user, name };
+    await store.setItemAsync(USER_KEY, JSON.stringify(user));
+    remember(store, { token, session: { token, user } });
+    return true;
+  });
+}
+
 export function saveSession(session: Session): Promise<void> {
   return serializeWrite(async () => {
     const store = credentials;

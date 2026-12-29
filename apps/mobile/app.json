@@ -59,18 +59,9 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
+          "ios": { "imageWidth": 122 },
           "resizeMode": "contain",
           "backgroundColor": "#101214"
-        }
-      ],
-      [
-        "expo-font",
-        {
-          "fonts": [
-            "./assets/fonts/Satoshi-Regular.ttf",
-            "./assets/fonts/Satoshi-Medium.ttf",
-            "./assets/fonts/Satoshi-Bold.ttf"
-          ]
         }
       ]
     ],

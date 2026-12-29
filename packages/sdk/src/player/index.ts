@@ -8,6 +8,7 @@ export {
   isDnfMatch,
   matchOutcome,
   matchRosters,
+  matchTeamStats,
   matchesForView,
   opponentClubName,
   playerMatchSide,

@@ -1,3 +1,4 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useState } from "react";
 import { View } from "react-native";
@@ -19,7 +20,7 @@ import {
   Text,
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
-import { isUnauthorized, usePlayerProfile, useSaveGameAccount } from "./player-space-data";
+import { usePlayerProfile, useSaveGameAccount } from "./player-space-data";
 import { LoginRedirect } from "./player-space-states";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;

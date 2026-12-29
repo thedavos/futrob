@@ -212,6 +212,6 @@ La Fase 0 se mantiene como opción predeterminada. La [integración de pagos de 
   `npm run cli -- billing-smoke --actor <organizer> --superuser <superuser>`.
 - Web: página «Plan y uso» (`/orgs/:orgId/settings/plan`, con «Solicitar plan»), panel de
   superusuario `/admin/billing` (cola de solicitudes y asignación), estados de upsell y `/pricing`.
-  Mobile no ofrece compra ni lee todavía los entitlements de la organización; el lector
-  fail-closed queda listo en [plan-features.ts](/apps/mobile/src/modules/billing/plan-features.ts).
+  Mobile no ofrece compra ni consulta los planes de organización. [Player Plus](/apps/mobile/src/modules/player-insights/player-plus-data.ts)
+  consulta el plan personal del jugador.
 - Pendiente de prueba en navegador con `verify-futrob` sobre un stack propio.

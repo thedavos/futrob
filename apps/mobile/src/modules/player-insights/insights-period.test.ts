@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { compactPeriod } from "./insights-format";
 import { insightsPeriod } from "./insights-period";
 
 describe("insightsPeriod", () => {
@@ -18,5 +19,22 @@ describe("insightsPeriod", () => {
     expect(insightsPeriod("month", new Date(2026, 8, 10, 0, 1))).toEqual(
       insightsPeriod("month", new Date(2026, 8, 10, 23, 59)),
     );
+  });
+});
+
+describe("statistics period labels", () => {
+  const localDay = (year: number, month: number, date: number) =>
+    new Date(year, month - 1, date, 12).toISOString();
+  const to = localDay(2026, 12, 25);
+  it("keeps the day order and states the month only once in both languages", () => {
+    const period = { from: localDay(2026, 12, 12), to };
+    expect(compactPeriod("es", period)).toBe("12 – 25 dic");
+    expect(compactPeriod("en", period, true)).toBe("Dec 12 – 25, 2026");
+    expect(compactPeriod("es", { from: to, to })).toBe("25 dic");
+  });
+  it("preserves dates across month and year boundaries", () => {
+    expect(compactPeriod("es", { from: localDay(2026, 11, 30), to })).toBe("30 nov – 25 dic");
+    const label = compactPeriod("es", { from: localDay(2025, 12, 31), to });
+    expect(label).toMatch(/31.*dic.*2025.*25.*dic.*2026/);
   });
 });

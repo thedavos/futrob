@@ -75,9 +75,7 @@ logo and tokens, with no new brand artwork.
 Capture real iPhone, iPad and Android release-candidate screenshots for the enabled
 device families and create the Play feature graphic. Complete review contact, support
 contact, app-access instructions with a disposable review account, age/content ratings,
-privacy and data-safety answers using the actual services and data. Supply the store's
-external account-deletion URL; the current app has in-app deletion, but this task does
-not add a public deletion-request page. Do not submit until these owner inputs and the
+privacy and data-safety answers using the actual services and data. Use [the public account deletion page](https://futrob.com/account/delete) for the external deletion URL. Verify the complete request flow with a disposable account. Do not submit until these owner inputs and the
 remaining required mobile flows have been verified. No purchase CTA is added.
 
 ## Build, test and submit yourself
@@ -101,6 +99,26 @@ not replace the store listing or the owner's final release decision. No automati
 submission workflow is configured.
 
 Verify account settings, remote session revocation, deletion and cancellation on both
-platforms, along with the required role flows and link matrix. Use VoiceOver and TalkBack,
+platforms, along with the player flows for single-role and multi-role accounts and link matrix. Use VoiceOver and TalkBack,
 ES and EN, native keyboard, safe areas and 44 dp controls. `verify-futrob` currently maps
 web only. Neither mocked tests nor browser screenshots satisfy native `AC-MOB-*`.
+
+## Verify session continuity and diagnostics
+
+Install the candidate over the last distributed build on the same test device using
+the same signing team, bundle identifier and keychain access groups. Keep the app
+installed between builds. Check both a valid session and a previously revoked session.
+Verify that onboarding resumes only for its owner and that switching accounts clears
+the previous player's data, pending links and analysis. Repeat while offline, then
+reconnect. Confirm the next authenticated request returns the right player's data or
+prompts for sign-in. A simulator reinstall cannot validate store signing or keychain
+migration.
+
+For a distributed QA build, set `EXPO_PUBLIC_SENTRY_ENVIRONMENT` to `staging` and
+use the mobile project's public DSN. Keep upload credentials in the build environment.
+Check that the build uploaded the matching JavaScript source map and iOS debug
+symbols. With a synthetic account, verify a controlled error in the staging project,
+including the release, build number and original file and line. Inspect the event,
+breadcrumb URLs and trace for sensitive data. Keep personal data, invitation codes,
+password reset links and session credentials out of the evidence. Record the build
+and the result separately from local export checks.

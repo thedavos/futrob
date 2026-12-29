@@ -1,3 +1,4 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import { useState } from "react";
 import { View } from "react-native";
 import type {
@@ -14,7 +15,6 @@ import { Button, EmptyState, ErrorState, Input, LoadingState, Text } from "@/ui"
 import { teamOrganizationCopy, type TeamOrganizationCopy } from "./team-organization-copy";
 import {
   errorCode,
-  isUnauthorized,
   useOrganizationProfile,
   useUpdateOrganizationProfile,
 } from "./team-organization-data";

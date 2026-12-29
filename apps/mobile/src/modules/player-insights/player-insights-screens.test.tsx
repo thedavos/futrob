@@ -93,6 +93,7 @@ function switchLanguage() {
 
 async function openTab(name: string) {
   const user = userEvent.setup();
+  if (name === "7 días") await user.click(await screen.findByRole("button", { name: "Periodo" }));
   await user.click(await screen.findByRole("tab", { name }));
   return user;
 }
@@ -147,7 +148,7 @@ afterEach(async () => {
 });
 
 describe("Player Plus access", () => {
-  it("shows a free player their statistics with no trace of the plan or a purchase", async () => {
+  it("lets a free player explore sample chemistry and return without buying or fetching insights", async () => {
     const api = insightsApi(FREE);
     renderApp("/player/statistics");
 
@@ -155,12 +156,33 @@ describe("Player Plus access", () => {
     await waitFor(() =>
       expect(api.requests.some(({ path }) => path === "/players/me/plan")).toBe(true),
     );
-    expect(document.body).not.toHaveTextContent(
-      /Player Plus|USD|precio|suscri|comprar|contratar|obtener|mejorar? (de )?plan/i,
-    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Descubre Player Plus" }));
+    expect(await screen.findByText("Datos de ejemplo")).toBeInTheDocument();
+    expect(screen.getByText("8 victorias en 10 partidos")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Qué incluye Player Plus" }));
+    expect(screen.getByText("Química con compañeros")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/USD|comprar|contratar/i);
+    await user.click(screen.getByRole("button", { name: "Volver a mis estadísticas" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
     expect(api.requests.some(({ path }) => path.startsWith(INSIGHTS))).toBe(false);
   });
 
+  it("opens the player analysis menu and returns from regularity to the menu and statistics", async () => {
+    insightsApi(PERSONAL);
+    renderApp("/player/statistics?plus=1");
+    expect(await screen.findByText("Rating medio de tus últimos 5")).toBeInTheDocument();
+    expect(screen.getByText("7,4")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Regularidad/ }));
+    expect(await screen.findByText("Consistencia")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Racha actual: 2, 2 partidos/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mis análisis" }));
+    expect(await screen.findByText("Tus análisis")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Volver a mis estadísticas" }));
+    expect(await screen.findByRole("heading", { name: "Mis estadísticas" })).toBeInTheDocument();
+  });
   it.each([
     ["a personal subscription", PERSONAL],
     ["the organizer benefit", ORGANIZER_BENEFIT],
@@ -218,7 +240,9 @@ describe("Player Plus access", () => {
 
     act(() => rememberPersonalClub("club-maderas"));
     // A new club starts from the first tab.
-    expect(await screen.findByText(/Últimos 10 partidos/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("tab", { name: "Comparación", selected: true }),
+    ).toBeInTheDocument();
     await waitFor(() => {
       const kept = protectedQueries(queryClient).map(({ queryKey }) => JSON.stringify(queryKey));
       expect(kept).toHaveLength(1);
@@ -283,13 +307,29 @@ describe("Form comparison", () => {
     expect(
       await screen.findByLabelText("Rating promedio: antes 7, ahora 7,4, cambio +0,4"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Goles por partido: antes 1, ahora 0,8, cambio −0,2"),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Goles: antes 5, ahora 4, cambio −1")).toBeInTheDocument();
     expect(
       screen.getByLabelText("Precisión de pase: antes 70 %, ahora 80 %, cambio +10 p. p."),
     ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: "Posiciones" }));
     expect(screen.getByText("Sin posición")).toBeInTheDocument();
+  });
+
+  it("keeps a missing assist total distinct from a five-match block with none", async () => {
+    const api = insightsApi(PERSONAL);
+    api.routes["/players/me/game-profile"] = json({
+      status: "ready",
+      profile: gameProfile,
+      insights: {
+        ...comparison,
+        current: { ...comparison.current, assists: null },
+        previous: { ...comparison.previous, assists: 0 },
+        delta: { ...comparison.delta, assists: null },
+      },
+    });
+    renderApp("/player/statistics");
+    expect(await screen.findByLabelText("Asistencias: antes 0, ahora —")).toBeInTheDocument();
   });
 
   it("explains the missing appearances and widens the period", async () => {
@@ -383,14 +423,63 @@ describe("Performance report", () => {
       screen.getByText("Es una fortaleza en ataque. Referencia para mantenerla: 30 %."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Descarga de cara antes de girarte hasta llegar al 75 %."),
+      screen.getByText("Descarga de cara antes de girarte hasta llegar al 75 % de acierto."),
     ).toBeInTheDocument();
     expect(screen.getByText("EA no envió este dato")).toBeInTheDocument();
+    // A partial assist count cannot be presented as a whole-period average.
+    expect(screen.queryByText(/goles o asistencias por partido/)).toBeNull();
     // Assists were reported in 6 of the 8 matches.
     expect(screen.getByLabelText("Asistencias: 3, 6 de 8 partidos")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^vs MADERAS FC, Rating 9,4 · 6–0/ }));
     expect(currentLocation()?.pathname).toBe("/player/matches/ea-clubs/ea-1");
+  });
+
+  it.each([true, false])(
+    "labels a complete contribution average according to the API strength finding (%s)",
+    async (strength) => {
+      const api = insightsApi(PERSONAL);
+      const [first] = insights.findings.strengths;
+      if (!first) throw new Error("A strength is required for this scenario");
+      const contribution = {
+        ...first,
+        metric: "goalInvolvementsPerMatch",
+        unit: "per_match",
+        value: 1.25,
+        attempts: null,
+        recommendation: {
+          ...first.recommendation,
+          metric: "goalInvolvementsPerMatch",
+          unit: "per_match",
+          current: 1.25,
+          target: 1,
+        },
+      };
+      api.routes[INSIGHTS] = json({
+        ...insights,
+        report: { ...insights.report, assists: { total: 4, sampleCount: 8, perMatch: 0.5 } },
+        findings: { ...insights.findings, strengths: strength ? [contribution] : [first] },
+      });
+      renderApp("/player/statistics");
+      await openTab("Informe");
+      expect(await screen.findByText("1,25 goles o asistencias por partido")).toBeInTheDocument();
+      expect(screen.getByText(strength ? "Punto fuerte" : "Tu promedio")).toBeInTheDocument();
+      expect(screen.queryByText(strength ? "Tu promedio" : "Punto fuerte")).toBeNull();
+    },
+  );
+
+  it("distinguishes a complete goalless period from a missing contribution average", async () => {
+    const api = insightsApi(PERSONAL);
+    const none = { total: 0, sampleCount: 8, perMatch: 0 };
+    api.routes[INSIGHTS] = json({
+      ...insights,
+      report: { ...insights.report, goals: none, assists: none, bestMatch: null },
+      findings: { ...insights.findings, strengths: [] },
+    });
+    renderApp("/player/statistics");
+    await openTab("Informe");
+    expect(await screen.findByText("0 goles o asistencias por partido")).toBeInTheDocument();
+    expect(screen.queryByText("Punto fuerte")).toBeNull();
   });
 
   it("says a best match has no score instead of printing null or 0–0", async () => {
@@ -421,6 +510,24 @@ describe("Performance report", () => {
 });
 
 describe("Teammates", () => {
+  it("opens chemistry and the comparison sample without losing the selected teammate", async () => {
+    insightsApi(PERSONAL);
+    renderApp("/player/statistics?plus=1");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Compañeros/ }));
+    await user.click(await screen.findByRole("button", { name: "Química" }));
+    expect(await screen.findByText(/Es una asociación, no una causa/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Química" }));
+    await user.click(screen.getByRole("button", { name: /^Lucho10, 6 partidos juntos/ }));
+    const details = await screen.findByRole("button", { name: "Tú y Lucho10" });
+    await user.click(details);
+    expect(
+      screen.getByLabelText("Precisión de pase: tú 80 %, Lucho10 80 %. Muestra: 4 de 6 partidos"),
+    ).toBeInTheDocument();
+    await user.click(details);
+    expect(screen.getByRole("button", { name: "Cambiar compañero" })).toBeInTheDocument();
+  });
+
   it("highlights the best pair and compares shared matches with each metric's sample", async () => {
     insightsApi(PERSONAL);
     renderApp("/player/statistics");
@@ -489,6 +596,36 @@ describe("Teammates", () => {
 });
 
 describe("Streaks and consistency", () => {
+  const measured = {
+    status: "ready",
+    formula: "population_standard_deviation",
+    deviation: 0.62,
+    mean: 7.2,
+    lowest: 6,
+    highest: 9.4,
+    sampleCount: 8,
+    required: 5,
+  } as const;
+
+  it("keeps the three current streaks visible when expanding and collapsing records", async () => {
+    const api = insightsApi(PERSONAL);
+    api.routes[INSIGHTS] = json({ ...insights, consistency: measured });
+    const user = userEvent.setup();
+    renderApp("/player/statistics?plus=1");
+    await user.click(await screen.findByRole("button", { name: /^Regularidad/ }));
+    const details = await screen.findByRole("button", { name: "Rachas" });
+    expect(screen.getByText("Victorias seguidas")).toBeInTheDocument();
+    expect(screen.getByText("Partidos marcando")).toBeInTheDocument();
+    expect(screen.getByText("Partidos asistiendo")).toBeInTheDocument();
+    expect(screen.queryByText("Partidos sin perder")).toBeNull();
+    await user.click(details);
+    expect(screen.getByLabelText("Mínimo y máximo: 6 – 9,4")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Mejor: 3, Al menos 3 partidos/)).toBeInTheDocument();
+    await user.click(details);
+    expect(screen.queryByLabelText(/Mínimo y máximo/)).toBeNull();
+    expect(screen.getByLabelText(/^Racha actual: 2, 2 partidos/)).toBeInTheDocument();
+  });
+
   it("tells a known zero from an unknown streak and explains a short sample", async () => {
     insightsApi(PERSONAL);
     renderApp("/player/statistics");
@@ -496,8 +633,8 @@ describe("Streaks and consistency", () => {
 
     expect(await screen.findByText(/Récords de los partidos recientes/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Mejor: 3, Al menos 3 partidos · /)).toBeInTheDocument();
-    expect(screen.getByLabelText("Actual: 0, Sin racha")).toBeInTheDocument();
-    expect(screen.getByLabelText("Actual: —, No se puede confirmar")).toBeInTheDocument();
+    expect(screen.getByLabelText("Racha actual: 0, Sin racha")).toBeInTheDocument();
+    expect(screen.getByLabelText("Racha actual: —, No se puede confirmar")).toBeInTheDocument();
     expect(screen.getByText("Necesitas 5 partidos con rating. Tienes 3.")).toBeInTheDocument();
   });
 
@@ -506,16 +643,7 @@ describe("Streaks and consistency", () => {
     api.routes[INSIGHTS] = json({
       ...insights,
       streaks: { status: "unavailable", reason: "incomplete_window" },
-      consistency: {
-        status: "ready",
-        formula: "population_standard_deviation",
-        deviation: 0.62,
-        mean: 7.2,
-        lowest: 6,
-        highest: 9.4,
-        sampleCount: 8,
-        required: 5,
-      },
+      consistency: measured,
     });
     renderApp("/player/statistics");
     await openTab("Rachas");
@@ -540,6 +668,9 @@ describe("Player card", () => {
     expect(screen.getByText(/No es una valoración de EA/)).toBeInTheDocument();
     expect(share).not.toHaveBeenCalled();
 
+    expect(screen.getByRole("tab", { name: "Radar" })).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("tab", { name: "Barras" }));
+    expect(screen.getByRole("tab", { name: "Barras" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("tab", { name: "Lima" }));
     await user.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
 

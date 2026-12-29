@@ -3,7 +3,7 @@ import { buildWorkspaceOptions } from "@futrob/sdk";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { seedUnchangedQueries } from "@/modules/query/seed-query-data";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
-import { pendingRosterInvitation } from "./roster-invitation-link.ts";
+import { pendingRosterInvitation } from "./onboarding-draft.ts";
 import { resolveSessionGate } from "./session-gate.ts";
 
 export function useSessionGateQuery() {

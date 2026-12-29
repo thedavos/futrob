@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { CompetitionDto, MembershipSummaryDto } from "@futrob/api-contracts";
-import { FutrobApiError } from "@futrob/sdk";
-import { getFutrobClient } from "@/modules/api/futrob-client";
+import { getFutrobClient, isUnauthorized } from "@/modules/api/futrob-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { allowedPermissionSet, SHELL_PERMISSIONS, scopeForDestination } from "./permissions.ts";
@@ -44,7 +43,7 @@ async function loadDestination(destination: Destination): Promise<DestinationDat
       accessUnavailable: false,
     };
   } catch (error) {
-    if (error instanceof FutrobApiError && error.status === 401) throw error;
+    if (error instanceof Error && isUnauthorized(error)) throw error;
     return {
       memberships: mine.memberships,
       competitions: competitions.competitions.map((entry) => entry.competition),
@@ -67,8 +66,4 @@ export function useNativeDestination(destination: Destination) {
     queryFn: () => loadDestination(destination),
     retry: false,
   });
-}
-
-export function isUnauthorizedDestination(error: Error | null): boolean {
-  return error instanceof FutrobApiError && error.status === 401;
 }

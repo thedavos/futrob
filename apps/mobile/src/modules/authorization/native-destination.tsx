@@ -1,3 +1,4 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import { View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
@@ -24,11 +25,7 @@ import {
 } from "@/ui";
 import { theme } from "@/theme/theme";
 import { MOBILE_PERMISSION } from "./permissions.ts";
-import {
-  isUnauthorizedDestination,
-  useNativeDestination,
-  type Destination,
-} from "./use-native-destination.ts";
+import { useNativeDestination, type Destination } from "./use-native-destination.ts";
 
 export function NativeDestination({ destination }: { destination: Destination }) {
   return (
@@ -61,13 +58,21 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
   );
   const standalone = isStandalone(destination);
 
-  if (isUnauthorizedDestination(query.error ?? null)) {
+  if (isUnauthorized(query.error ?? null)) {
     return <Redirect href={LOGIN_ROUTE} />;
   }
 
   return (
     <Screen scroll edges={standalone ? undefined : ["left", "right"]} centered={standalone}>
-      <View style={{ gap: theme.spacing[5], maxWidth: 520, width: "100%", alignSelf: "center" }}>
+      <View
+        style={{
+          flexGrow: destination.kind === "player" ? 1 : 0,
+          gap: theme.spacing[5],
+          maxWidth: 520,
+          width: "100%",
+          alignSelf: "center",
+        }}
+      >
         {standalone ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing[3] }}>
@@ -81,7 +86,7 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
             />
           </>
         ) : null}
-        <EmailVerificationNotice />
+        <EmailVerificationNotice player={destination.kind === "player"} />
         {query.isError ? (
           <ErrorState
             title={label("No pudimos cargar este espacio", "We couldn't load this space")}

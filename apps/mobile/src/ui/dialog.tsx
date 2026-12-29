@@ -30,6 +30,12 @@ export interface DialogProps {
   children?: ReactNode;
   /** Buttons, primary first; stacked full width. */
   actions?: ReactNode;
+  fullScreen?: boolean;
+  /** The sheet content supplies its own heading and explicit dismissal action. */
+  customHeader?: boolean;
+  header?: ReactNode;
+  background?: ReactNode;
+  footer?: ReactNode;
 }
 
 export function Dialog({
@@ -40,8 +46,14 @@ export function Dialog({
   closeLabel,
   children,
   actions,
+  fullScreen = false,
+  customHeader = false,
+  header,
+  background,
+  footer,
 }: DialogProps) {
   const insets = useSafeAreaInsets();
+  const gutter = fullScreen && !footer ? 24 : customHeader ? 22 : 16;
   const scroll = useRef<ScrollView>(null);
   const body = useRef<View>(null);
   // Wait for the keyboard animation to finish before measuring the space above the footer.
@@ -82,8 +94,8 @@ export function Dialog({
             right: 0,
             bottom: 0,
             left: 0,
-            backgroundColor: theme.colors.background,
-            opacity: 0.65,
+            backgroundColor: "black",
+            opacity: 0.6,
           }}
         />
         <View
@@ -92,46 +104,76 @@ export function Dialog({
           role="dialog"
           aria-label={title}
           style={{
-            maxHeight: "85%",
-            borderTopLeftRadius: theme.corner["2xl"],
-            borderTopRightRadius: theme.corner["2xl"],
-            borderWidth: 1,
+            maxHeight: fullScreen ? "100%" : "85%",
+            flex: fullScreen ? 1 : undefined,
+            borderTopLeftRadius: fullScreen ? 0 : theme.corner["2xl"],
+            borderTopRightRadius: fullScreen ? 0 : theme.corner["2xl"],
+            borderWidth: fullScreen || customHeader ? 0 : 1,
             borderBottomWidth: 0,
             borderColor: theme.colors.border,
-            backgroundColor: theme.colors["surface-raised"],
-            paddingTop: theme.spacing[4],
-            paddingBottom: Math.max(insets.bottom, theme.spacing[4]),
-            paddingLeft: Math.max(insets.left, theme.spacing[5]),
-            paddingRight: Math.max(insets.right, theme.spacing[5]),
+            backgroundColor: fullScreen ? theme.colors.background : theme.colors["surface-raised"],
+            paddingTop: fullScreen
+              ? Math.max(insets.top + 8, theme.spacing[4])
+              : customHeader
+                ? 10
+                : theme.spacing[4],
+            paddingBottom: footer
+              ? 0
+              : Math.max(insets.bottom, customHeader || fullScreen ? 38 : theme.spacing[4]),
+            paddingLeft: Math.max(insets.left, gutter),
+            paddingRight: Math.max(insets.right, gutter),
             gap: theme.spacing[4],
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: theme.spacing[3] }}>
-            <View style={{ flex: 1, gap: theme.spacing[1], paddingTop: theme.spacing[2] }}>
-              <Text role="heading" accessibilityRole="header">
-                {title}
-              </Text>
-              {description ? <Text color="muted-foreground">{description}</Text> : null}
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={closeLabel}
-              onPress={onClose}
-              style={{
-                width: theme.controlHeight,
-                height: theme.controlHeight,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: theme.corner.lg,
-              }}
-            >
-              <Icon name="close" size={20} color="foreground" />
-            </Pressable>
-          </View>
+          {background}
+          {header ??
+            (customHeader ? (
+              <View
+                style={{
+                  height: 4,
+                  width: 38,
+                  marginBottom: 8,
+                  borderRadius: 2,
+                  backgroundColor: theme.colors["muted-foreground"],
+                  alignSelf: "center",
+                }}
+              />
+            ) : (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  gap: theme.spacing[3],
+                  marginHorizontal: fullScreen ? theme.spacing[4] - gutter : 0,
+                }}
+              >
+                <View style={{ flex: 1, gap: theme.spacing[1], paddingTop: theme.spacing[2] }}>
+                  <Text role={fullScreen ? "title" : "heading"} accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {description ? <Text color="muted-foreground">{description}</Text> : null}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={closeLabel}
+                  onPress={onClose}
+                  style={{
+                    width: theme.controlHeight,
+                    marginRight: fullScreen ? -theme.spacing[3] : 0,
+                    height: theme.controlHeight,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: theme.corner.lg,
+                  }}
+                >
+                  <Icon name="close" size={20} color="foreground" />
+                </Pressable>
+              </View>
+            ))}
           {children ? (
             <ScrollView
               ref={scroll}
-              style={{ flexGrow: 0 }}
+              style={{ flexGrow: fullScreen ? 1 : 0 }}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
             >
@@ -140,7 +182,12 @@ export function Dialog({
               </View>
             </ScrollView>
           ) : null}
-          {actions ? <View style={{ gap: theme.spacing[2] }}>{actions}</View> : null}
+          {actions ? (
+            <View style={{ gap: customHeader ? theme.spacing[4] : theme.spacing[2] }}>
+              {actions}
+            </View>
+          ) : null}
+          {footer ? <View style={{ marginHorizontal: -gutter }}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>

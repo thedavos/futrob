@@ -1,6 +1,9 @@
+import { PlayerMatchHeader, PlayerMatchDetails } from "./player-match-details";
+import { PlayerFixture } from "@/modules/competition/player-fixture";
+import { PlayerBar } from "@/modules/navigation/context-tabs-layout";
 import { useReducer, useState } from "react";
 import { View } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import type { ManualCandidateDto } from "@futrob/api-contracts";
 import { EMPTY_TEAM_DRAFT, NO_ASSIGNMENTS, referenceKey, teamDraftReducer } from "@futrob/sdk";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
@@ -9,6 +12,7 @@ import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { EncounterScheduleChanges } from "@/modules/scheduling/schedule-changes-section";
+import { Scene } from "@/ui/player-art";
 import { theme } from "@/theme/theme";
 import { Button, EmptyState, ErrorState, LoadingState, Screen, Text } from "@/ui";
 import { formatInCompetitionZone, matchCenterCopy } from "./match-center-copy";
@@ -72,15 +76,19 @@ function MatchCenterContent(params: RouteParams) {
 
 function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter }) {
   const router = useRouter();
+  const readOnly = useLocalSearchParams<{ view?: string }>().view === "player";
   const { language } = useMobileCopy();
   const { manual } = state;
   const copy = matchCenterCopy(language, manual !== null);
   const capture = useManualCapture(route);
   const [seeded, setSeeded] = useState<readonly ManualCandidateDto[] | null>(null);
   const [draft, dispatch] = useReducer(teamDraftReducer, EMPTY_TEAM_DRAFT);
-  const { candidates, team, review } = state;
+  const { candidates } = state;
+  const team = readOnly ? { kind: "hidden" as const } : state.team;
+  const review = readOnly ? { kind: "hidden" as const } : state.review;
   const encounter = state.cover ?? state.encounter;
-  const sanction = useSanctionEntry();
+  const entry = useSanctionEntry();
+  const sanction = readOnly ? null : entry;
   const canReturnToFixture = useFixtureFallbackAccess(
     route,
     encounter.kind === "ready" && !sanction && !router.canGoBack(),
@@ -139,6 +147,10 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
       command: author?.kind === "team" && author.answering ? "propose_alternative" : "propose",
     });
   }
+  const scheduled =
+    readOnly && view && !decision?.status && new Date(view.scheduledStartAt) > new Date();
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace(nativeRoute(fallbackRoute));
   // Responders need the rival’s evidence first. New proposals start with the available EA games.
   const draftFirst =
     decision?.allowed.includes("propose") && team.kind === "visible" && team.sides.length === 1;
@@ -194,17 +206,28 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
       </View>
     ) : null;
   return (
-    <Screen scroll centered={false} footer={footer}>
-      <View style={{ gap: theme.spacing[6], maxWidth: 560, width: "100%", alignSelf: "center" }}>
-        <View style={{ alignItems: "flex-start" }}>
-          <Button
-            variant="ghost"
-            label={copy.back}
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace(nativeRoute(fallbackRoute))
-            }
-          />
-        </View>
+    <Screen
+      scroll
+      centered={false}
+      contentPadding={readOnly ? 6 : undefined}
+      bottomBar={readOnly ? <PlayerBar active="competitions" /> : null}
+      footer={readOnly ? null : footer}
+    >
+      <View
+        style={{
+          gap: readOnly ? 16 : theme.spacing[6],
+          maxWidth: 560,
+          width: "100%",
+          alignSelf: "center",
+        }}
+      >
+        {readOnly ? (
+          <PlayerMatchHeader upcoming={scheduled && !covered ? view : null} goBack={goBack} />
+        ) : (
+          <View style={{ alignItems: "flex-start" }}>
+            <Button variant="ghost" label={copy.back} onPress={goBack} />
+          </View>
+        )}
         {encounter.kind === "loading" ? (
           <>
             {encounter.header ? (
@@ -226,7 +249,15 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
         ) : null}
         {view && shared && decision ? (
           <>
-            {!covered ? <EncounterHeader view={view} copy={copy} at={shared.at} /> : null}
+            {!covered ? (
+              scheduled ? (
+                <PlayerFixture encounter={view} detail />
+              ) : (
+                <Scene variant="match">
+                  <EncounterHeader view={view} copy={copy} at={shared.at} />
+                </Scene>
+              )
+            ) : null}
             {sanction && organizationReview?.read.kind === "ready" ? (
               <SanctionControl
                 covered={covered}
@@ -236,7 +267,7 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
                 entry={sanction}
               />
             ) : null}
-            {!covered ? (
+            {!covered && !scheduled ? (
               <View accessibilityLiveRegion="polite" style={{ gap: theme.spacing[2] }}>
                 {!primary && decision.next ? <Text role="label">{decision.next}</Text> : null}
                 {decision.status === "approved" ? (
@@ -266,6 +297,16 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
                 ) : null}
               </View>
             ) : null}
+            {!covered && readOnly ? (
+              <>
+                <PlayerMatchDetails view={view} />
+                <Button
+                  label={language === "es" ? "Volver al calendario" : "Back to schedule"}
+                  variant="outline"
+                  onPress={() => router.push(nativeRoute(competitionHref(route, "/fixture")))}
+                />
+              </>
+            ) : null}
             {!draftFirst ? panels : null}
             {!covered && decision.canAssign && hasEvidence ? (
               <SlotsSection
@@ -274,7 +315,7 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
                 onClear={(slot) => dispatch({ type: "clear_slot", slot })}
               />
             ) : null}
-            {!covered && manual ? (
+            {!covered && !readOnly && manual ? (
               <ManualCaptureSection
                 state={manual}
                 author={author}
@@ -288,7 +329,7 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
                 at={at}
               />
             ) : null}
-            {!covered && !manual ? (
+            {!covered && !readOnly && !manual ? (
               <CandidatesSection
                 {...shared}
                 state={candidates}
@@ -301,23 +342,25 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
               />
             ) : null}
             {draftFirst ? panels : null}
-            <EncounterScheduleChanges
-              covered={covered}
-              changes={state.changes}
-              view={view}
-              renderWalkover={(requestId, winningTeamId) =>
-                organizationReview?.read.kind === "ready" ? (
-                  <WalkoverControl
-                    covered={covered}
-                    key={JSON.stringify([requestId, winningTeamId])}
-                    {...shared}
-                    read={organizationReview.read}
-                    requestId={requestId}
-                    winningTeamId={winningTeamId}
-                  />
-                ) : null
-              }
-            />
+            {!readOnly ? (
+              <EncounterScheduleChanges
+                covered={covered}
+                changes={state.changes}
+                view={view}
+                renderWalkover={(requestId, winningTeamId) =>
+                  organizationReview?.read.kind === "ready" ? (
+                    <WalkoverControl
+                      covered={covered}
+                      key={JSON.stringify([requestId, winningTeamId])}
+                      {...shared}
+                      read={organizationReview.read}
+                      requestId={requestId}
+                      winningTeamId={winningTeamId}
+                    />
+                  ) : null
+                }
+              />
+            ) : null}
           </>
         ) : null}
       </View>

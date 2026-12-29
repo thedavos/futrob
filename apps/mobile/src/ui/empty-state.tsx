@@ -1,3 +1,4 @@
+import { Illustration } from "./player-art";
 import { View, type ViewProps } from "react-native";
 import { Text } from "@/ui/text";
 import { theme } from "@/theme/theme";
@@ -39,6 +40,48 @@ export function EmptyState({ title, description, action, style, ...props }: Empt
         </Text>
       ) : null}
       {action ? <View style={{ marginTop: theme.spacing[3] }}>{action}</View> : null}
+    </View>
+  );
+}
+
+/** Player screens keep the illustration and both recovery actions together at any text size. */
+export function PlayerEmptyState({
+  illustration,
+  title,
+  description,
+  children,
+}: {
+  illustration: React.ComponentProps<typeof Illustration>["name"];
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        flexGrow: 1,
+        justifyContent: "center",
+        paddingHorizontal: 16,
+        paddingBottom: theme.spacing[12],
+        gap: 10,
+      }}
+    >
+      <Illustration name={illustration} size={150} />
+      <Text
+        role="heading"
+        accessibilityRole="header"
+        style={{ marginTop: theme.spacing[8], textAlign: "center" }}
+      >
+        {title}
+      </Text>
+      <Text
+        color="muted-foreground"
+        role="description"
+        style={{ textAlign: "center", marginBottom: 18 }}
+      >
+        {description}
+      </Text>
+      {children}
     </View>
   );
 }

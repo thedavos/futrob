@@ -1,33 +1,22 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
+import { AppearanceSummary, AppearanceCard, Lineups } from "./match-players";
+import { TeamStats } from "./team-stats";
+import { formatMatchDate } from "@/modules/player-home/player-home-copy";
+import { OutcomeBadge } from "./match-day";
+import { ClubMark, MatchScore, Scene, Scoreline } from "@/ui/player-art";
 import { useState } from "react";
-import { View } from "react-native";
-import {
-  matchOutcome,
-  matchRosters,
-  providerMatchMode,
-  type ProviderPlayerMatchStatsDto,
-} from "@futrob/sdk";
+import { Alert, Pressable, Share, View } from "react-native";
+import { matchOutcome, matchRosters, providerMatchMode } from "@futrob/sdk";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { StackFrame } from "@/modules/navigation/stack-frame";
-import { theme } from "@/theme/theme";
-import {
-  Card,
-  EmptyState,
-  ErrorState,
-  List,
-  ListItem,
-  ListSection,
-  LoadingState,
-  Tabs,
-  Text,
-} from "@/ui";
+import { Card, EmptyState, ErrorState, Icon, LoadingState, Tabs, Text } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
-import { isUnauthorized, usePersonalClub, useRecentMatch } from "./player-space-data";
+import { usePersonalClub, useRecentMatch } from "./player-space-data";
 import { EaPrerequisite } from "./manual-player-states";
 import { LoginRedirect, PrerequisiteState } from "./player-space-states";
 
-type Copy = ReturnType<typeof playerSpaceCopy>;
-type Section = "summary" | "players";
+type Section = "summary" | "players" | "data";
 
 /**
  * Detail of one provider match from Mis partidos. It reads its own resource for the full
@@ -63,6 +52,8 @@ export function MatchDetailScreen({
       href="/player/competitions"
     />
   );
+  const match = query.data?.status === "ready" ? query.data.match.match : null;
+  const es = language === "es";
 
   function body() {
     if (query.isError) {
@@ -111,137 +102,120 @@ export function MatchDetailScreen({
     const detail = result.match;
     const mode = providerMatchMode(detail);
     const rosters = matchRosters(detail);
-    const when = new Intl.DateTimeFormat(copy.locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(detail.match.occurredAt));
-
+    const when = formatMatchDate(detail.match.occurredAt, copy.locale);
     return (
       <>
-        <Card>
-          <Text
-            role="score"
-            accessibilityLabel={`${detail.match.home.name} ${detail.match.home.goals}, ${detail.match.away.name} ${detail.match.away.goals}`}
+        <Scene variant="match" teams={[detail.match.home, detail.match.away]}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 4,
+            }}
           >
-            {detail.match.home.goals} – {detail.match.away.goals}
-          </Text>
-          <Text role="label">
-            {detail.match.home.name} · {detail.match.away.name}
-          </Text>
-          <Text role="caption" color="muted-foreground">
-            {[
-              copy.matches.outcomes[matchOutcome(detail)],
-              mode ? copy.matches.types[mode] : null,
-              when,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
-        </Card>
+            <Text role="small" color="muted-foreground">
+              {[
+                when,
+                mode === "leagueMatch"
+                  ? copy.matches.types[mode] + " EA"
+                  : mode
+                    ? copy.matches.types[mode]
+                    : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+            <OutcomeBadge outcome={matchOutcome(detail)} copy={copy} />
+          </View>
+          <View style={{ marginBottom: 6 }}>
+            <Scoreline
+              markSize={52}
+              home={detail.match.home}
+              away={detail.match.away}
+              score={
+                <MatchScore
+                  size={30}
+                  home={detail.match.home.goals}
+                  away={detail.match.away.goals}
+                />
+              }
+            />
+          </View>
+        </Scene>
         <Tabs
           variant="pills"
+          stretch
           label={copy.match.tabsLabel}
           value={section}
           onChange={setSection}
           items={[
             { id: "summary", label: copy.match.summary },
             { id: "players", label: copy.match.players },
+            { id: "data", label: copy.match.data },
           ]}
         />
-        {section === "summary" ? (
-          detail.kind === "played" ? (
-            <AppearanceCard appearance={detail.appearance} copy={copy} />
-          ) : (
-            <EmptyState title={copy.matches.notPlayed} />
-          )
+        {section === "data" ? (
+          <>
+            <TeamStats teams={rosters} copy={copy} />
+            {detail.kind === "played" ? (
+              <AppearanceCard appearance={detail.appearance} copy={copy} />
+            ) : null}
+          </>
+        ) : section === "summary" ? (
+          <>
+            {detail.kind === "played" ? (
+              <AppearanceSummary appearance={detail.appearance} copy={copy} />
+            ) : (
+              <Card>
+                <Text role="strong">{copy.matches.notPlayed}</Text>
+              </Card>
+            )}
+            <TeamStats teams={rosters} copy={copy} summary />
+          </>
         ) : (
-          rosters.map((roster) => (
-            <ListSection key={roster.side} title={`${roster.name} · ${roster.goals}`}>
-              <List>
-                {roster.players.map((player) => (
-                  <ListItem
-                    key={player.externalPlayerId}
-                    title={
-                      player.isMvp
-                        ? `${player.displayName} · ${copy.match.mvp}`
-                        : player.displayName
-                    }
-                    description={copy.match.playerLine(
-                      player.position,
-                      formatRating(player.rating, copy),
-                    )}
-                  />
-                ))}
-              </List>
-            </ListSection>
-          ))
+          <Lineups
+            appearance={detail.kind === "played" ? detail.appearance : undefined}
+            teams={rosters}
+            copy={copy}
+            clubMark={(side) => <ClubMark club={detail.match[side]} size={26} />}
+          />
         )}
       </>
     );
   }
 
   return (
-    <StackFrame title={copy.match.title} fallbackHref="/player/matches">
+    <StackFrame
+      title={
+        query.data?.status === "ready" && query.data.match.kind === "played"
+          ? language === "es"
+            ? "Mi partido"
+            : "My match"
+          : copy.match.title
+      }
+      action={
+        match ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={es ? "Compartir partido" : "Share match"}
+            style={{ minHeight: 44, width: 44, alignItems: "flex-end", justifyContent: "center" }}
+            onPress={() => {
+              const { home, away } = match;
+              void Share.share({
+                message: home.name + " " + home.goals + "–" + away.goals + " " + away.name,
+              }).catch(() =>
+                Alert.alert(es ? "No se pudo compartir el partido" : "Could not share match"),
+              );
+            }}
+          >
+            <Icon name="share" size={21} color="foreground" />
+          </Pressable>
+        ) : undefined
+      }
+      fallbackHref="/player/matches"
+    >
       {body()}
     </StackFrame>
-  );
-}
-
-function formatRating(rating: number | null, copy: Copy): string | null {
-  return rating === null
-    ? null
-    : new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 1 }).format(rating);
-}
-
-/** The player's own line. Unknown values stay «—»; they are never shown as zero. */
-function AppearanceCard({
-  appearance,
-  copy,
-}: {
-  appearance: ProviderPlayerMatchStatsDto;
-  copy: Copy;
-}) {
-  const value = (number: number | null) =>
-    number === null ? copy.match.unknown : new Intl.NumberFormat(copy.locale).format(number);
-  const rows: [string, string][] = [
-    [copy.match.stats.minutes, value(appearance.minutesPlayed)],
-    [copy.match.stats.goals, value(appearance.goals)],
-    [copy.match.stats.assists, value(appearance.assists)],
-    [copy.match.stats.shots, value(appearance.shots)],
-    [
-      copy.match.stats.passes,
-      appearance.passesMade === null || appearance.passAttempts === null
-        ? copy.match.unknown
-        : `${appearance.passesMade}/${appearance.passAttempts}`,
-    ],
-    [
-      copy.match.stats.tackles,
-      appearance.tacklesMade === null || appearance.tackleAttempts === null
-        ? copy.match.unknown
-        : `${appearance.tacklesMade}/${appearance.tackleAttempts}`,
-    ],
-    [copy.match.stats.saves, value(appearance.saves)],
-    [copy.match.stats.rating, formatRating(appearance.rating, copy) ?? copy.match.unknown],
-  ];
-  return (
-    <Card
-      title={
-        appearance.isMvp ? `${copy.match.yourMatch} · ${copy.match.mvp}` : copy.match.yourMatch
-      }
-    >
-      {rows.map(([label, display]) => (
-        <View
-          key={label}
-          accessible
-          accessibilityLabel={`${label}: ${display}`}
-          style={{ flexDirection: "row", justifyContent: "space-between", gap: theme.spacing[3] }}
-        >
-          <Text color="muted-foreground">{label}</Text>
-          <Text role="label" style={{ fontVariant: ["tabular-nums"] }}>
-            {display}
-          </Text>
-        </View>
-      ))}
-    </Card>
   );
 }

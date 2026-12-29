@@ -1,10 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
-import {
-  acceptRosterInvitationLink,
-  clearPendingRosterInvitation,
-} from "@/modules/identity/roster-invitation-link";
+import { acceptRosterInvitationLink } from "@/modules/identity/roster-invitation-link";
+import { clearPendingRosterInvitation } from "@/modules/identity/onboarding-draft";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { nativeRoute } from "@/modules/identity/native-route";

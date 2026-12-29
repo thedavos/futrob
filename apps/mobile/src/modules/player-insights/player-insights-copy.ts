@@ -34,7 +34,7 @@ const advice: AdviceByCode = {
   },
   improve_pass_accuracy: {
     any: (target) => `Elige el pase seguro bajo presión hasta llegar al ${target}.`,
-    attack: (target) => `Descarga de cara antes de girarte hasta llegar al ${target}.`,
+    attack: (target) => `Descarga de cara antes de girarte hasta llegar al ${target} de acierto.`,
     midfield: (target) => `Busca apoyos cortos antes del pase largo hasta llegar al ${target}.`,
     defense: (target) => `Sal con pases cortos por banda hasta llegar al ${target}.`,
     goalkeeper: (target) => `Saca en corto cuando haya un central libre hasta llegar al ${target}.`,
@@ -111,7 +111,7 @@ const es = {
   } satisfies Record<Attribute, string>,
   roles: {
     attack: "Ataque",
-    midfield: "Mediocampo",
+    midfield: "Medio",
     defense: "Defensa",
     goalkeeper: "Portería",
     unknown: "Sin posición",
@@ -131,11 +131,11 @@ const es = {
   },
   form: {
     title: "Player Plus · Últimos 10 partidos",
-    previous: "5 anteriores → 5 últimos · Promedios de EA",
+    previous: "Goles y asistencias totales en cada bloque de 5 partidos.",
     error: "No pudimos cargar la comparativa de Player Plus.",
     rating: "Rating promedio",
-    goals: "Goles por partido",
-    assists: "Asistencias por partido",
+    goals: "Goles",
+    assists: "Asistencias",
     accuracy: "Precisión de pase",
     points: (value: string) => `${value} p. p.`,
     row: (label: string, previous: string, current: string, change: string | null) =>
@@ -249,8 +249,12 @@ const es = {
   streaks: {
     title: "Rachas",
     recent: "Récords de los partidos recientes de EA, no de toda tu carrera.",
-    kinds: { wins: "Ganando", scoring: "Marcando", assisting: "Asistiendo" },
-    current: "Actual",
+    kinds: {
+      wins: "Victorias seguidas",
+      scoring: "Partidos marcando",
+      assisting: "Partidos asistiendo",
+    },
+    current: "Racha actual",
     longest: "Mejor",
     atLeast: (value: string) => `Al menos ${value}`,
     unknown: "No se puede confirmar",
@@ -265,7 +269,7 @@ const es = {
     range: "Mínimo y máximo",
     sampleLabel: "Muestra",
     ratings: (count: number) => (count === 1 ? "1 rating" : `${count} ratings`),
-    formula: "Desviación estándar del rating. Cuanto más baja, más regular.",
+    formula: "Cuanto menor sea el valor, más regular es tu rating.",
     insufficient: (count: number, required: number) =>
       `Necesitas ${required} partidos con rating. Tienes ${count}.`,
     missing: "EA no envió ratings en este periodo.",
@@ -274,7 +278,7 @@ const es = {
     title: "Tarjeta de jugador",
     description: "Nada se publica hasta que la compartas.",
     themeLabel: "Diseño de la tarjeta",
-    themes: { graphite: "Grafito", lime: "Lima", blue: "Azul" } satisfies Record<
+    themes: { graphite: "Grafito", lime: "Lima", olive: "Oliva" } satisfies Record<
       PlayerCardThemeId,
       string
     >,

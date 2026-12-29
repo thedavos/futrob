@@ -1,25 +1,21 @@
+import { StandingsSection, rowStyle } from "./standings-section";
+import { useNextEncounter } from "@/modules/player-space/player-space-data";
+import { Avatar } from "@/ui/player-art";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import type {
-  CompetitionStandingTableDto,
-  RankingKindDto,
-  RankingRowDto,
-} from "@futrob/api-contracts";
+import type { RankingKindDto, RankingRowDto } from "@futrob/api-contracts";
 import {
   DEFAULT_RANKING_KIND,
   RANKING_KINDS,
-  playoffCut,
   rankingNamesFromSnapshots,
   rankingPlayerName,
   rankingTeamIds,
   selectRankingSnapshot,
   standingsAreEmpty,
   standingsTableKey,
-  standingsTableRows,
   standingsTables,
   standingsTeamNamesFromSnapshot,
   swissStandingsProgress,
-  type StandingsTableRow,
   type SwissStandingsProgress,
 } from "@futrob/sdk";
 import { MOBILE_PERMISSION } from "@/modules/authorization/permissions";
@@ -56,7 +52,7 @@ export function StandingsScreen() {
     description: copy.standings.forbiddenDescription,
   };
   return (
-    <CompetitionTabScreen title={copy.standings.title}>
+    <CompetitionTabScreen section="standings" title={copy.standings.title}>
       <AccessGate
         scope={scope}
         permission={MOBILE_PERMISSION.statisticsRead}
@@ -85,6 +81,12 @@ function StandingsTable({
     !standingsAreEmpty(snapshot) && serverNames === null,
   );
   const names = serverNames ?? fallbackNames;
+  const upcoming = useNextEncounter(true).data?.encounter;
+  const next =
+    upcoming?.competition.id === scope.competitionId &&
+    upcoming.competition.organizationId === scope.organizationId
+      ? upcoming
+      : undefined;
   return (
     <ReadState query={query} copy={copy.standings} forbidden={forbidden}>
       {({ standings }) => {
@@ -99,56 +101,32 @@ function StandingsTable({
         const progress = swissStandingsProgress(standings.swiss);
         return (
           <>
-            <Text role="caption" color="muted-foreground">
-              {[
-                progress ? swissLine(progress, copy) : null,
-                copy.standings.updated(formatDateTime(standings.updatedAt, copy.locale)),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-            {standingsTables(standings).map((table) => (
-              <StandingsSection key={standingsTableKey(table)} table={table} names={names} />
+            {standingsTables(standings).map((table, index, tables) => (
+              <StandingsSection
+                showNotice={index === tables.length - 1}
+                next={next}
+                key={standingsTableKey(table)}
+                table={table}
+                names={names}
+              />
             ))}
+            {progress ||
+            !standings.tables.some(
+              (table) => table.stageKind === "league" && table.rows.length > 5,
+            ) ? (
+              <Text role="caption" color="muted-foreground">
+                {[
+                  progress ? swissLine(progress, copy) : null,
+                  copy.standings.updated(formatDateTime(standings.updatedAt, copy.locale)),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            ) : null}
           </>
         );
       }}
     </ReadState>
-  );
-}
-
-/** One table: a league or Swiss stage, or one group with its own positions and cut (#359). */
-function StandingsSection({
-  table,
-  names,
-}: {
-  table: CompetitionStandingTableDto;
-  names: ReadonlyMap<string, string> | undefined;
-}) {
-  const copy = useCompetitionCopy();
-  const cut = playoffCut(table);
-  const title = table.groupLabel ? copy.standings.groupTitle(table.groupLabel) : null;
-  return (
-    <View style={{ gap: theme.spacing[3] }}>
-      {title ? (
-        <Text role="subtitle" accessibilityRole="header">
-          {title}
-        </Text>
-      ) : null}
-      <List label={title ?? copy.standings.title}>
-        <StandingsHeader />
-        {standingsTableRows(table, names).map((row) => (
-          <StandingsRow key={row.row.teamId} row={row} />
-        ))}
-      </List>
-      {cut !== null ? (
-        <Text role="caption" color="muted-foreground">
-          {table.stageKind === "groups"
-            ? copy.standings.groupCut(cut)
-            : copy.standings.playoffCut(cut)}
-        </Text>
-      ) : null}
-    </View>
   );
 }
 
@@ -164,80 +142,6 @@ function swissLine(
     case "between":
       return copy.standings.swissBetween(progress.completed, progress.total);
   }
-}
-
-const NUMBER_COLUMN = {
-  width: 40,
-  textAlign: "right" as const,
-  fontVariant: ["tabular-nums" as const],
-};
-
-function StandingsHeader() {
-  const { columns } = useCompetitionCopy().standings;
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={rowStyle}
-    >
-      <Text role="caption" color="muted-foreground" style={{ flex: 1 }}>
-        {" "}
-      </Text>
-      {[columns.played, columns.goalDifference, columns.points].map((label) => (
-        <Text key={label} role="caption" color="muted-foreground" style={NUMBER_COLUMN}>
-          {label}
-        </Text>
-      ))}
-    </View>
-  );
-}
-
-const rowStyle = {
-  minHeight: theme.controlHeight,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: theme.spacing[2],
-  paddingHorizontal: theme.spacing[4],
-  paddingVertical: theme.spacing[2],
-};
-
-function StandingsRow({ row: { row, teamName, lastAboveCut } }: { row: StandingsTableRow }) {
-  const copy = useCompetitionCopy();
-  const team = teamName ?? copy.standings.teamUnresolved;
-  const withdrawn = row.swiss?.withdrawn === true;
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${copy.standings.row({
-        position: row.position,
-        team,
-        played: row.played,
-        goalDifference: row.goalDifference,
-        points: row.points,
-      })}${withdrawn ? `. ${copy.standings.withdrawn}` : ""}`}
-      style={[
-        rowStyle,
-        lastAboveCut ? { borderBottomWidth: 2, borderBottomColor: theme.colors.primary } : null,
-      ]}
-    >
-      <Text role="label" style={{ width: 28 }}>
-        {row.position}
-      </Text>
-      <View style={{ flex: 1 }}>
-        <Text role="label" numberOfLines={1} color={teamName ? "foreground" : "muted-foreground"}>
-          {team}
-        </Text>
-        {withdrawn ? (
-          <Text role="caption" color="muted-foreground">
-            {copy.standings.withdrawn}
-          </Text>
-        ) : null}
-      </View>
-      <Text style={NUMBER_COLUMN}>{row.played}</Text>
-      <Text style={NUMBER_COLUMN}>{row.goalDifference}</Text>
-      <Text style={[NUMBER_COLUMN, { fontFamily: theme.fontFamily.semibold }]}>{row.points}</Text>
-    </View>
-  );
 }
 
 /** «Rankings»: player rankings by kind, named through each team's roster. */
@@ -390,6 +294,7 @@ function RankingRow({
       <Text role="label" style={{ width: 28 }}>
         {row.position}
       </Text>
+      <Avatar name={team} size={26} />
       <View style={{ flex: 1, gap: theme.spacing[1] }}>
         <Text role="label" numberOfLines={1}>
           {player}

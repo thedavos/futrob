@@ -1,3 +1,5 @@
+import { competitionHref } from "@/modules/competition/competition-read-frame";
+import { PlayerEmptyState } from "@/ui/empty-state";
 import { ActivityIndicator, View } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
@@ -22,10 +24,6 @@ import {
 } from "./player-home-sections";
 import { RosterInvitationActions } from "./roster-invitation-actions";
 import { usePlayerHome } from "./use-player-home";
-
-function competitionRoute(organizationId: string, competitionId: string): string {
-  return `/orgs/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`;
-}
 
 /**
  * Personal home on `/player`. The `club` route param selects the club; without it the club this
@@ -72,17 +70,57 @@ export function PlayerHomeScreen({ language }: { language: MobileLanguage }) {
     home.snapshot.profile.kind === "ready" ? home.snapshot.profile.data.externalClubs : [];
   const slot = { copy, language, retry: home.retry, refreshing: home.loading };
 
-  return (
-    <View style={{ gap: theme.spacing[4] }}>
-      <View style={{ gap: theme.spacing[1] }}>
-        <Text role="heading" accessibilityRole="header">
+  if (!clubs.length && model.kind === "select-club") {
+    const es = language === "es";
+    return (
+      <View style={{ gap: 12, paddingTop: 8, flexGrow: 1 }}>
+        <Text role="page" accessibilityRole="header">
           {copy.title}
         </Text>
-        {model.selectedClub ? (
-          <Text role="subtitle" color="muted-foreground">
-            {copy.activity(model.selectedClub.externalClubName)}
+        <PlayerEmptyState
+          illustration="team"
+          title={es ? "¿Dónde juegas?" : "Where do you play?"}
+          description={
+            es
+              ? "Añade tu club de EA para ver sus partidos. Después podrás registrar tu ID para ver tu rendimiento."
+              : "Add your EA club to see its matches. Then add your ID to see your performance."
+          }
+        >
+          <Button
+            label={es ? "Buscar mi club" : "Find my club"}
+            onPress={() => open("/player/ea-clubs")}
+          />
+          <Button
+            variant="ghost"
+            label={es ? "Tengo una invitación" : "I have an invitation"}
+            onPress={() => open("/player/invitations")}
+          />
+        </PlayerEmptyState>
+      </View>
+    );
+  }
+  const next = model.hero.kind === "next-encounter" ? model.hero.encounter : null;
+  const kickoff = next?.scheduledStartAt ? new Date(next.scheduledStartAt).getTime() : null;
+  const now = new Date().getTime();
+  const preview = kickoff !== null && kickoff >= now && kickoff - now <= 120 * 60 * 1000;
+  const last = <LastMatch slot={model.bottomLeft} {...slot} />;
+  return (
+    <View style={{ gap: 18 }}>
+      <View style={{ gap: theme.spacing[1], paddingTop: 2, marginBottom: -6 }}>
+        <View
+          style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+        >
+          <Text role="page" accessibilityRole="header">
+            {copy.title}
           </Text>
-        ) : null}
+          <Button
+            accent
+            endIcon="chevron-right"
+            label={language === "es" ? "Actividad" : "Activity"}
+            variant="ghost"
+            onPress={() => open("/player/activity")}
+          />
+        </View>
         {home.loading ? (
           <Text role="caption" color="muted-foreground" accessibilityLiveRegion="polite">
             {copy.updating}
@@ -92,28 +130,25 @@ export function PlayerHomeScreen({ language }: { language: MobileLanguage }) {
       {model.headerCta === "refresh-matches" ? (
         <Button label={copy.refreshMatches} loading={home.loading} onPress={home.retry} />
       ) : null}
-      {clubs.length > 0 && model.kind === "dashboard" ? (
-        <ClubChoices
-          clubs={clubs}
-          copy={copy}
-          selected={model.selectedClub?.externalClubId}
-          onSelect={selectClub}
+      {!preview ? last : null}
+      <Hero model={model} clubs={clubs} onSelect={selectClub} {...slot} />
+      {preview ? last : null}
+      <Performance slot={model.performance} {...slot} />
+      {model.performance.kind === "stats" ? (
+        <Button
+          variant="outline"
+          endIcon="arrow"
+          style={{ marginBottom: theme.spacing[8] }}
+          label={language === "es" ? "Ver mis estadísticas" : "View my statistics"}
+          onPress={() => open("/player/statistics")}
         />
       ) : null}
-      <Hero
-        model={model}
-        clubs={clubs}
-        onSelect={selectClub}
-        onOpenCompetition={(encounter) =>
-          open(competitionRoute(encounter.competition.organizationId, encounter.competition.id))
-        }
-        onOpenEncounter={(encounter) =>
-          open(
-            `${competitionRoute(encounter.competition.organizationId, encounter.competition.id)}/encounters/${encodeURIComponent(encounter.encounterId)}`,
-          )
-        }
-        {...slot}
-      />
+      {!model.selectedClub && model.kind !== "dashboard" ? (
+        <Button
+          label={language === "es" ? "Buscar mi club" : "Find my club"}
+          onPress={() => open("/player/ea-clubs")}
+        />
+      ) : null}
       <Invitations slot={model.invitations} {...slot} />
       {home.snapshot.invitations.kind === "ready" ? (
         <RosterInvitationActions
@@ -122,12 +157,29 @@ export function PlayerHomeScreen({ language }: { language: MobileLanguage }) {
           refresh={home.retry}
         />
       ) : null}
+      {model.selectedClub ? (
+        <Text role="title">{copy.activity(model.selectedClub.externalClubName)}</Text>
+      ) : null}
       <EaCard slot={model.eaCard} {...slot} />
-      <Performance slot={model.performance} {...slot} />
-      <LastMatch slot={model.bottomLeft} {...slot} />
+      {clubs.length > 0 && model.kind === "dashboard" ? (
+        <ClubChoices
+          clubs={clubs}
+          copy={copy}
+          selected={model.selectedClub?.externalClubId}
+          onSelect={selectClub}
+        />
+      ) : null}
+
       <Competitions
         slot={model.bottomRight}
-        onOpen={(competition) => open(competitionRoute(competition.organizationId, competition.id))}
+        onOpen={(competition) =>
+          open(
+            competitionHref({
+              organizationId: competition.organizationId,
+              competitionId: competition.id,
+            }),
+          )
+        }
         {...slot}
       />
     </View>

@@ -2,11 +2,11 @@ import { authSessionListSchema, type AuthSession } from "@futrob/sdk";
 import { AUTH_BASE_URL, AUTH_ORIGIN } from "@/config/env";
 import { z } from "zod";
 import {
-  clearSessionIfCurrent,
   getSession,
   replaceSessionTokenIfCurrent,
+  renameSessionUserIfCurrent,
 } from "@/modules/identity/session-store";
-import { clearOnboardingDraft } from "@/modules/identity/onboarding-draft";
+import { onProductUnauthorizedFor } from "@/modules/identity/session-lifecycle";
 
 /**
  * Better Auth account endpoints (`/api/auth/*`) called with this device's bearer. Revoking a
@@ -44,8 +44,8 @@ async function callAuth(path: string, init: { method: "GET" | "POST"; body?: unk
   } catch {
     throw new AccountAuthError("auth.network");
   }
-  if (response.status === 401 && (await clearSessionIfCurrent(session.token))) {
-    await clearOnboardingDraft();
+  if (response.status === 401) {
+    await onProductUnauthorizedFor(session.token);
   }
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -54,6 +54,13 @@ async function callAuth(path: string, init: { method: "GET" | "POST"; body?: unk
     throw new AccountAuthError(code, response.status);
   }
   return { payload, token: session.token };
+}
+
+export async function changeAccountName(name: string): Promise<void> {
+  const { token, payload } = await callAuth("/update-user", { method: "POST", body: { name } });
+  z.object({ status: z.literal(true) }).parse(payload);
+  if (!(await renameSessionUserIfCurrent(token, name)))
+    throw new AccountAuthError("auth.session_changed");
 }
 
 export interface DeviceSessions {

@@ -1,121 +1,92 @@
+import { svgTextStyle } from "@/ui/text";
 import { View } from "react-native";
-import Svg, { Circle, Line, Polygon, Text as SvgText } from "react-native-svg";
-import type { ComparedPlayerDto, PlayerFindingDto } from "@futrob/api-contracts";
+import Svg, { Circle, G, Line, Polygon, Text as SvgText } from "react-native-svg";
 import { theme } from "@/theme/theme";
 
-type Attribute = PlayerFindingDto["attribute"];
-export interface RadarSeries {
-  readonly id: string;
-  readonly radar: ComparedPlayerDto["radar"];
-  readonly color: "chart-1" | "chart-2";
-  /** The second series is also dashed, so it never depends on color alone. */
-  readonly dashed?: boolean;
-}
+type Axis = { readonly score: number | null; readonly label?: string };
 
-const SIZE = 280;
-const CENTER = SIZE / 2;
-const RADIUS = 88;
-const RINGS = [0.25, 0.5, 0.75, 1];
+const RADIUS = 91;
+const RINGS = [18, 36, 54, 72, RADIUS];
 
-function point(index: number, count: number, distance: number) {
-  const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
-  return { x: CENTER + Math.cos(angle) * distance, y: CENTER + Math.sin(angle) * distance };
-}
-
-const toPoints = (points: readonly { x: number; y: number }[]) =>
-  points.map(({ x, y }) => `${x},${y}`).join(" ");
-
-/** Attributes every series has: a missing score would draw a false zero. */
-export function comparableAttributes(series: readonly RadarSeries[]): Attribute[] {
-  const [first] = series;
-  if (!first) return [];
-  return first.radar
-    .map(({ attribute }) => attribute)
-    .filter((attribute) =>
-      series.every(({ radar }) =>
-        radar.some((item) => item.attribute === attribute && item.score !== null),
-      ),
-    );
-}
-
-/** Overlaid 0–100 radars. Decorative: the rows beside it carry the same values as text. */
-export function RadarChart({
-  series,
-  labels,
+/** Centered at the origin so the same plot can be embedded in the exported card. */
+export function RadarPlot({
+  axes,
+  accent = theme.colors.primary,
+  track = theme.colors["muted-foreground"],
+  text = theme.colors.foreground,
 }: {
-  series: readonly RadarSeries[];
-  labels: Record<Attribute, string>;
+  axes: readonly Axis[];
+  accent?: string;
+  track?: string;
+  text?: string;
 }) {
-  const axes = comparableAttributes(series);
-  if (axes.length < 3) return null;
-  const ring = (scale: number) =>
-    toPoints(axes.map((_, index) => point(index, axes.length, RADIUS * scale)));
-
+  // A missing score does not mean zero.
+  const values = axes.flatMap(({ score, label }) => (score === null ? [] : [{ score, label }]));
+  if (values.length < 3) return null;
+  function point(index: number, radius: number) {
+    const angle = (index / values.length) * 2 * Math.PI;
+    return { x: Math.sin(angle) * radius, y: -Math.cos(angle) * radius };
+  }
+  function polygon(radius?: number) {
+    return values
+      .map(({ score }, i) => {
+        const { x, y } = point(i, radius ?? (RADIUS * score) / 100);
+        return x + "," + y;
+      })
+      .join(" ");
+  }
   return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      aria-hidden
-      style={{ alignItems: "center" }}
-    >
-      <Svg width="100%" height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
-        {RINGS.map((scale) => (
-          <Polygon
-            key={scale}
-            points={ring(scale)}
-            fill="none"
-            stroke={theme.colors.border}
-            strokeWidth={1}
-          />
-        ))}
-        {axes.map((attribute, index) => {
-          const end = point(index, axes.length, RADIUS);
-          const label = point(index, axes.length, RADIUS + 20);
-          const side =
-            Math.abs(label.x - CENTER) < 8 ? "middle" : label.x > CENTER ? "start" : "end";
-          return [
-            <Line
-              key={`${attribute}-axis`}
-              x1={CENTER}
-              y1={CENTER}
-              x2={end.x}
-              y2={end.y}
-              stroke={theme.colors.border}
-              strokeWidth={1}
-            />,
-            <SvgText
-              key={`${attribute}-label`}
-              x={side === "start" ? label.x - 12 : side === "end" ? label.x + 12 : label.x}
-              y={label.y + 4}
-              textAnchor={side}
-              fill={theme.colors["muted-foreground"]}
-              fontFamily={theme.fontFamily.medium}
-              fontSize={12}
-            >
-              {labels[attribute]}
-            </SvgText>,
-          ];
-        })}
-        {series.map(({ id, radar, color, dashed }) => {
-          const vertices = axes.map((attribute, index) => {
-            const score = radar.find((item) => item.attribute === attribute)?.score ?? 0;
-            return point(index, axes.length, (score / 100) * RADIUS);
-          });
-          return [
-            <Polygon
-              key={`${id}-area`}
-              points={toPoints(vertices)}
-              fill={theme.colors[color]}
-              fillOpacity={0.16}
-              stroke={theme.colors[color]}
-              strokeWidth={2}
-              strokeDasharray={dashed ? "6 4" : undefined}
-            />,
-            ...vertices.map(({ x, y }, index) => (
-              <Circle key={`${id}-${axes[index]}`} cx={x} cy={y} r={3} fill={theme.colors[color]} />
-            )),
-          ];
-        })}
+    <G>
+      {RINGS.map((radius) => (
+        <Polygon
+          key={radius}
+          points={polygon(radius)}
+          fill="none"
+          stroke={track}
+          strokeOpacity={1 / 3}
+        />
+      ))}
+      {values.map((_, i) => {
+        const { x, y } = point(i, RADIUS);
+        return <Line key={i} x1={0} y1={0} x2={x} y2={y} stroke={track} strokeOpacity={1 / 3} />;
+      })}
+      <Polygon
+        points={polygon()}
+        fill={accent}
+        fillOpacity={0.19}
+        stroke={accent}
+        strokeWidth={2.5}
+      />
+      {values.map(({ label, score }, i) => {
+        const { x, y } = point(i, (RADIUS * score) / 100);
+        const caption = point(i, 101);
+        return (
+          <G key={i}>
+            <Circle cx={x} cy={y} r={4} fill={accent} />
+            {label ? (
+              <SvgText
+                x={caption.x}
+                y={caption.y + 4}
+                textAnchor="middle"
+                {...svgTextStyle("bold", 12, text)}
+              >
+                {label}
+              </SvgText>
+            ) : null}
+          </G>
+        );
+      })}
+    </G>
+  );
+}
+
+/** Decorative. The list alongside it includes every attribute and score. */
+export function RadarChart({ axes }: { axes: readonly Axis[] }) {
+  if (axes.filter((axis) => axis.score !== null).length < 3) return null;
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+      <Svg width="100%" height={157} viewBox="-110 -106 220 210">
+        <RadarPlot axes={axes} />
       </Svg>
     </View>
   );

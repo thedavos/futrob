@@ -118,6 +118,11 @@ const es = {
   activity: {
     title: "Actividad",
     organizationDescription: "Todo lo que pasó en la organización, lo más reciente primero.",
+    personalTitles: {
+      "decision.scheduleSet": "Horario actualizado",
+      "invitation.pending": "Invitación de plantilla",
+      officialResult: "Resultado aprobado",
+    } satisfies Partial<Record<ActivityTitle, string>>,
     personalDescription: "Tus invitaciones y la actividad de tus equipos, lo más reciente primero.",
     loading: "Cargando actividad…",
     error: "No se pudo cargar la actividad",
@@ -285,6 +290,11 @@ const en: TeamOrganizationCopy = {
   activity: {
     title: "Activity",
     organizationDescription: "Everything that happened in the organization, newest first.",
+    personalTitles: {
+      "decision.scheduleSet": "Schedule updated",
+      "invitation.pending": "Roster invitation",
+      officialResult: "Result approved",
+    } satisfies Partial<Record<ActivityTitle, string>>,
     personalDescription: "Your invitations and your teams' activity, newest first.",
     loading: "Loading activity…",
     error: "Activity could not be loaded",

@@ -1,6 +1,7 @@
 import {
   GEOMETRY_TOKENS,
   LIGHT_THEME,
+  MOTION_TOKENS,
   TYPOGRAPHY_TOKENS,
   themeToHexColors,
   type TokenValue,
@@ -102,6 +103,7 @@ export function typoStyle(role: TypoRole): TextStyle {
 
 export interface FutrobTheme {
   readonly colors: typeof themeColors;
+  readonly navigationDurationMs: number;
   readonly spacing: {
     0: number;
     1: number;
@@ -141,6 +143,7 @@ export interface FutrobTheme {
 
 export const theme: FutrobTheme = {
   colors: themeColors,
+  navigationDurationMs: Number.parseFloat(rawValue(MOTION_TOKENS["duration-normal"])),
 
   spacing: {
     0: lengthToDp(rawValue(GEOMETRY_TOKENS["space-0"])),

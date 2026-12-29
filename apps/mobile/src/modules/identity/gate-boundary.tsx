@@ -1,9 +1,10 @@
+import { PlayerWelcome } from "./player-welcome";
 import { useCallback, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import { AppState, ActivityIndicator, View } from "react-native";
 import { Redirect, useFocusEffect } from "expo-router";
-import { Button, EmptyState, Screen, Text } from "@/ui";
+import { Button, EmptyState, Screen, Text, Logo } from "@/ui";
 import { theme } from "@/theme/theme";
 import { DEFAULT_QUERY_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
@@ -54,13 +55,20 @@ export function GateBoundary({
   const result = query.data;
   if (!result || query.isPending) {
     return (
-      <Screen>
+      <Screen edges={[]}>
         <View style={{ flex: 1, justifyContent: "center" }}>
-          <ActivityIndicator color={theme.colors.primary} />
+          {mode === "entry" ? (
+            <View style={{ alignItems: "center", gap: 16 }}>
+              <Logo accessibilityLabel="Futrob" height={100} />
+            </View>
+          ) : (
+            <ActivityIndicator color={theme.colors.primary} />
+          )}
         </View>
       </Screen>
     );
   }
+  if (mode === "entry" && result.kind === "login") return <PlayerWelcome />;
   if (result.kind === "error") {
     return (
       <Screen>

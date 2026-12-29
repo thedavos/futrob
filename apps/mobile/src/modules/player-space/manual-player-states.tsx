@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { GetMyStatisticsResponse } from "@futrob/api-contracts";
-import { getFutrobClient } from "@/modules/api/futrob-client";
+import { getFutrobClient, isUnauthorized } from "@/modules/api/futrob-client";
 import {
   hasManualCompetition,
   hasOnlyManualHistory,
@@ -13,7 +13,7 @@ import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-re
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { Card, EmptyState, ErrorState, LoadingState, Text } from "@/ui";
 import type { PlayerSpaceCopy } from "./player-space-copy";
-import { guarded, isUnauthorized, useMyCompetitions } from "./player-space-data";
+import { useMyCompetitions } from "./player-space-data";
 import { LoginRedirect } from "./player-space-states";
 
 /**
@@ -70,8 +70,7 @@ export function OfficialStatistics({ copy }: { copy: PlayerSpaceCopy }) {
   useRefreshStaleOnReturn(queryKey);
   const query = useQuery({
     queryKey,
-    queryFn: ({ signal }) =>
-      guarded(() => getFutrobClient().statistics.getMyStatistics({}, { signal })),
+    queryFn: ({ signal }) => getFutrobClient().statistics.getMyStatistics({}, { signal }),
     retry: false,
   });
   if (isUnauthorized(query.error)) return <LoginRedirect />;

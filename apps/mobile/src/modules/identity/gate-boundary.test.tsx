@@ -14,6 +14,21 @@ import { GateBoundary } from "./gate-boundary";
 import { clearSession, saveSession } from "./session-store";
 import { useSessionGateQuery } from "./use-session-gate-query";
 
+import * as SplashScreen from "expo-splash-screen";
+import RootLayout from "../../../app/_layout";
+
+vi.mock("expo-font", () => ({ useFonts: () => [false, new Error("Font unavailable")] }));
+vi.mock("expo-splash-screen", () => ({
+  preventAutoHideAsync: async () => {},
+  hideAsync: vi.fn(async () => {}),
+}));
+vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+
+it("releases the native splash when the bundled font fails", () => {
+  render(<RootLayout />);
+  expect(SplashScreen.hideAsync).toHaveBeenCalled();
+});
+
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 0, left: 0, right: 0, bottom: 0 },

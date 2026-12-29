@@ -1,5 +1,10 @@
+import { type ReactNode, useState } from "react";
+import { PlayerFixture, OfficialResults } from "./player-fixture";
+import { useNextEncounter } from "@/modules/player-space/player-space-data";
+import { Scene, Scoreline } from "@/ui/player-art";
+import { playerRoute } from "@/modules/navigation/player-route";
 import { usePreloadMatchCenter } from "@/modules/match-center/match-center-query";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   bracketStages,
@@ -29,7 +34,7 @@ export function FixtureScreen() {
   const copy = useCompetitionCopy();
   const scope = useCompetitionScope();
   return (
-    <CompetitionTabScreen title={copy.fixture.title}>
+    <CompetitionTabScreen section="fixture" title={copy.fixture.title}>
       <AccessGate
         scope={scope}
         permission={MOBILE_PERMISSION.encountersRead}
@@ -40,6 +45,14 @@ export function FixtureScreen() {
         <FullSchedule />
       </AccessGate>
     </CompetitionTabScreen>
+  );
+}
+
+function MatchList({ children }: { children: ReactNode }) {
+  return (
+    <View accessibilityRole="list" style={{ gap: theme.spacing[3] }}>
+      {children}
+    </View>
   );
 }
 
@@ -61,11 +74,13 @@ function TeamSchedule() {
               {copy.fixture.timeZone(competition.timeZone)}
             </Text>
             <ListSection title={copy.fixture.teamSchedule}>
-              <List>
+              <MatchList>
                 {encounters.map((match) => (
                   <MatchRow
                     key={match.encounterId}
                     encounterId={match.encounterId}
+                    date={match.scheduledStartAt}
+                    timeZone={competition.timeZone}
                     home={match.home.name}
                     away={match.away.name}
                     description={[
@@ -76,7 +91,7 @@ function TeamSchedule() {
                     ].join(" · ")}
                   />
                 ))}
-              </List>
+              </MatchList>
             </ListSection>
           </>
         )
@@ -87,7 +102,17 @@ function TeamSchedule() {
 
 function FullSchedule() {
   const copy = useCompetitionCopy();
-  const query = useCompetitionFixture(useCompetitionScope());
+  const scope = useCompetitionScope();
+  const query = useCompetitionFixture(scope);
+  const encounters = useCompetitionEncounters(scope);
+  const [expanded, setExpanded] = useState(false);
+  const next = useNextEncounter(true).data?.encounter;
+  const upcoming =
+    next?.competition.id === scope.competitionId &&
+    next.competition.organizationId === scope.organizationId
+      ? next
+      : undefined;
+  const schedule = encounters.data && "encounters" in encounters.data ? encounters.data : undefined;
   return (
     <ReadState query={query} copy={copy.fixture}>
       {(response) => {
@@ -102,12 +127,31 @@ function FullSchedule() {
         }
         return (
           <>
-            <Text role="caption" color="muted-foreground">
-              {copy.fixture.timeZone(view.timeZone)}
-            </Text>
-            {view.stages.map((stage) => (
-              <StageRounds key={stage.id} stage={stage} timeZone={view.timeZone} />
-            ))}
+            {upcoming ? (
+              <PlayerFixture
+                encounter={upcoming}
+                schedule={{ expanded, toggle: () => setExpanded(!expanded) }}
+              />
+            ) : null}
+            {schedule ? (
+              <OfficialResults
+                scope={scope}
+                matches={schedule.encounters}
+                timeZone={view.timeZone}
+                next={upcoming}
+              />
+            ) : null}
+            {!upcoming || expanded ? (
+              <>
+                <Text role="title">{copy.fixture.title}</Text>
+                <Text role="caption" color="muted-foreground">
+                  {copy.fixture.timeZone(view.timeZone)}
+                </Text>
+                {view.stages.map((stage) => (
+                  <StageRounds key={stage.id} stage={stage} timeZone={view.timeZone} />
+                ))}
+              </>
+            ) : null}
           </>
         );
       }}
@@ -214,7 +258,7 @@ function Round({
           {copy.fixture.roundPending}
         </Text>
       ) : (
-        <List>
+        <MatchList>
           {round.encounters.map((encounter) => (
             <EncounterRow
               key={encounter.id}
@@ -223,7 +267,7 @@ function Round({
               timeZone={timeZone}
             />
           ))}
-        </List>
+        </MatchList>
       )}
     </ListSection>
   );
@@ -243,7 +287,11 @@ function EncounterRow({
   const away = copy.side(encounter.away);
   if (encounter.kind === "bye") {
     const resting = encounter.home.kind === "bye" ? away : home;
-    return <ListItem title={copy.fixture.bye(resting)} description={groupLine(encounter, copy)} />;
+    return (
+      <List>
+        <ListItem title={copy.fixture.bye(resting)} description={groupLine(encounter, copy)} />
+      </List>
+    );
   }
   const withdrawn = [encounter.home, encounter.away].some(
     (side) => side.kind === "team" && side.withdrawn,
@@ -263,16 +311,33 @@ function EncounterRow({
     encounter.home.kind !== "team" ||
     encounter.away.kind !== "team"
   )
-    return <ListItem title={copy.fixture.matchup(home, away)} description={description} />;
-  return <MatchRow encounterId={encounter.id} home={home} away={away} description={description} />;
+    return (
+      <List>
+        <ListItem title={copy.fixture.matchup(home, away)} description={description} />
+      </List>
+    );
+  return (
+    <MatchRow
+      date={encounter.scheduledStartAt}
+      timeZone={timeZone}
+      encounterId={encounter.id}
+      home={home}
+      away={away}
+      description={description}
+    />
+  );
 }
 
 function MatchRow({
+  date,
+  timeZone,
   encounterId,
   home,
   away,
   description,
 }: {
+  date: string;
+  timeZone: string;
   encounterId: string;
   home: string;
   away: string;
@@ -282,17 +347,42 @@ function MatchRow({
   const router = useRouter();
   const scope = useCompetitionScope();
   const preload = usePreloadMatchCenter();
+  const title = copy.fixture.matchup(home, away);
+  const kickoff = new Intl.DateTimeFormat(copy.locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(date));
   return (
-    <ListItem
-      title={copy.fixture.matchup(home, away)}
-      description={description}
-      onIntent={() => preload({ ...scope, encounterId }, { home, away })}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={description}
+      onPressIn={() => preload({ ...scope, encounterId }, { home, away })}
       onPress={() =>
         router.push(
-          nativeRoute(competitionHref(scope, `/encounters/${encodeURIComponent(encounterId)}`)),
+          nativeRoute(
+            playerRoute(competitionHref(scope, `/encounters/${encodeURIComponent(encounterId)}`)),
+          ),
         )
       }
-    />
+    >
+      <Scene variant="match">
+        <Text role="label">{title}</Text>
+        <Scoreline
+          home={{ name: home }}
+          away={{ name: away }}
+          score={
+            <Text role="score" style={{ fontSize: 30, lineHeight: 34 }}>
+              {kickoff}
+            </Text>
+          }
+        />
+        <Text role="caption" color="muted-foreground">
+          {description}
+        </Text>
+      </Scene>
+    </Pressable>
   );
 }
 

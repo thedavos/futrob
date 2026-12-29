@@ -1,17 +1,20 @@
+import { OnboardingArt, StadiumBackdrop } from "@/ui/player-art";
+import { BrandBar } from "./player-welcome";
+import { useSessionGateQuery } from "./use-session-gate-query";
 import { useState } from "react";
 import { View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import type { ExternalClubDto, OnboardingStepDto } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { theme } from "@/theme/theme";
-import { Button, EmptyState, Logo, Screen, Text } from "@/ui";
+import { Button, EmptyState, Screen, Text } from "@/ui";
 import { GateBoundary } from "./gate-boundary.tsx";
 import type { NativeOnboardingFlow } from "./onboarding-flow.ts";
 import { stepsForPath, accountIsValid, missingRequiredStep } from "./onboarding-flow.ts";
 import { useMobileCopy, type MobileCopyKey, type MobileLanguage } from "./mobile-copy.ts";
 import { OnboardingFields } from "./onboarding-fields.tsx";
 import { nativeRoute } from "./native-route.ts";
-import { useNativeOnboardingFlow } from "./use-native-onboarding-flow.ts";
+import { useNativeOnboardingFlow, useAdvanceOnboarding } from "./use-native-onboarding-flow.ts";
 
 function apiMessage(
   error: Error,
@@ -51,9 +54,11 @@ function apiMessage(
 
 export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
   const router = useRouter();
-  const { language, t, toggleLanguage } = useMobileCopy();
+  const { language, t } = useMobileCopy();
+  const gate = useSessionGateQuery();
   const flowQuery = useNativeOnboardingFlow(step);
-  const flow = flowQuery.data?.flow ?? null;
+  const advance = useAdvanceOnboarding();
+  const flow = flowQuery.data ?? null;
   const [, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,8 +99,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
 
   async function goTo(nextStep: OnboardingStepDto) {
     if (!flow) return;
-    await flow.goTo(nextStep);
-    router.replace(nativeRoute(`/(onboarding)/${nextStep === "intention" ? "welcome" : nextStep}`));
+    await advance(flow, nextStep);
   }
 
   function previousStep(): OnboardingStepDto | null {
@@ -149,23 +153,70 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
     } as const satisfies Record<OnboardingStepDto, MobileCopyKey>;
     return (
       <View style={{ gap: theme.spacing[3] }}>
-        <Logo height={36} accessibilityLabel="Futrob" />
-        <Text role="heading" accessibilityRole="header">
-          {t(titleKey[step])}
-        </Text>
-        {flow?.draft.path ? (
-          <Text role="caption" color="muted-foreground">
-            {stepsForPath(flow.draft.path, flow.draft.organizationAccountStep).indexOf(step) + 1} /{" "}
-            {stepsForPath(flow.draft.path, flow.draft.organizationAccountStep).length}
-          </Text>
+        <BrandBar
+          step={
+            flow?.draft.path === "player" && step !== "intention"
+              ? stepsForPath("player").indexOf(step)
+              : undefined
+          }
+          back={previousStep() ? () => void run(() => goTo(previousStep()!)) : undefined}
+        />
+        {flow?.draft.path === "player" && step !== "intention" ? (
+          <View
+            style={{
+              flexDirection: "row",
+              gap: 6,
+              marginTop: theme.spacing[1],
+              marginBottom: theme.spacing[2],
+            }}
+          >
+            {stepsForPath("player")
+              .slice(1)
+              .map((id, index) => (
+                <View
+                  key={id}
+                  style={{
+                    flex: 1,
+                    height: 3,
+                    borderRadius: theme.corner.full,
+                    backgroundColor:
+                      index < stepsForPath("player").indexOf(step)
+                        ? theme.colors.primary
+                        : theme.colors.border,
+                  }}
+                />
+              ))}
+          </View>
         ) : null}
-        <Button variant="ghost" label={t("language")} onPress={toggleLanguage} />
+        <OnboardingArt
+          size={step === "club" ? 94 : step === "review" ? 128 : 106}
+          name={
+            step === "game-account"
+              ? "shirt"
+              : step === "club"
+                ? "team"
+                : step === "invitation"
+                  ? "invitation"
+                  : "registration"
+          }
+        />
+        <Text
+          role="page"
+          style={{ marginTop: theme.spacing[2], marginBottom: -theme.spacing[1] }}
+          accessibilityRole="header"
+        >
+          {step === "game-account"
+            ? language === "es"
+              ? "¿Cómo apareces en EA?"
+              : "What's your EA ID?"
+            : step === "club"
+              ? language === "es"
+                ? "¿En qué club juegas?"
+                : "Which club do you play for?"
+              : t(titleKey[step])}
+        </Text>
       </View>
     );
-  }
-
-  if (flowQuery.data?.kind === "redirect") {
-    return <Redirect href={nativeRoute(flowQuery.data.href)} />;
   }
 
   return (
@@ -173,8 +224,16 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
       mode="onboarding"
       route={`/(onboarding)/${step === "intention" ? "welcome" : step}`}
     >
-      <Screen scroll>
-        <View style={{ gap: theme.spacing[6], maxWidth: 420, width: "100%", alignSelf: "center" }}>
+      <Screen scroll centered={false} gutter={24} background={<StadiumBackdrop />}>
+        <View
+          style={{
+            flexGrow: 1,
+            gap: theme.spacing[2],
+            maxWidth: 420,
+            width: "100%",
+            alignSelf: "center",
+          }}
+        >
           {header()}
           {loadError ? (
             <Text color="danger" accessibilityRole="alert">
@@ -194,7 +253,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
               setClubs={setClubs}
               change={change}
               run={run}
-              continueFlow={continueFlow}
+
               goTo={goTo}
               refresh={refresh}
             />
@@ -205,7 +264,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
             />
           )}
           {flow && step !== "intention" ? (
-            <View style={{ gap: theme.spacing[2] }}>
+            <View style={{ marginTop: "auto", gap: theme.spacing[2] }}>
               <View
                 style={{
                   flexDirection: step === "organization" ? "row" : "column",
@@ -214,7 +273,13 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
               >
                 {step === "review" ? (
                   <Button
-                    label={t("confirm")}
+                    label={
+                      flow.draft.path === "player"
+                        ? language === "es"
+                          ? "Entrar a Futrob"
+                          : "Enter Futrob"
+                        : t("confirm")
+                    }
                     loading={busy}
                     disabled={
                       missingRequiredStep(flow.draft) !== null ||
@@ -223,6 +288,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
                     onPress={() =>
                       void run(async () => {
                         const result = await flow.finish();
+                        await gate.refetch();
                         router.replace(nativeRoute(result.route));
                       })
                     }
@@ -230,7 +296,11 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
                 ) : (
                   <Button
                     style={step === "organization" ? { flex: 1 } : undefined}
-                    label={t("continue")}
+                    label={
+                      step === "club" && flow.draft.club
+                        ? (language === "es" ? "Elegir " : "Select ") + flow.draft.club.name
+                        : t("continue")
+                    }
                     loading={busy}
                     onPress={() => void run(() => continueFlow())}
                   />
@@ -245,12 +315,24 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
                   />
                 ) : null}
               </View>
-              {previousStep() ? (
+              {step === "game-account" || step === "club" ? (
                 <Button
                   variant="ghost"
-                  label={t("back")}
+                  label={
+                    language === "es"
+                      ? step === "club"
+                        ? "Omitir por ahora"
+                        : "Ahora no"
+                      : t("skip")
+                  }
                   disabled={busy}
-                  onPress={() => void run(() => goTo(previousStep()!))}
+                  onPress={() =>
+                    void run(async () => {
+                      await flow.update(step === "club" ? { club: null } : { gameAccount: {} });
+                      refresh();
+                      await continueFlow();
+                    })
+                  }
                 />
               ) : null}
             </View>

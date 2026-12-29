@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { MOBILE_PERMISSION } from "@/modules/authorization/permissions";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { usePreloadMatchCenter } from "@/modules/match-center/match-center-query";
@@ -26,6 +26,7 @@ function SanctionsList() {
   const scope = useCompetitionScope();
   const { sanctions: copy, locale } = useCompetitionCopy();
   const router = useRouter();
+  const readOnly = useLocalSearchParams<{ view?: string }>().view === "player";
   const preload = usePreloadMatchCenter();
   const access = useContextAccess({ kind: "competition", ...scope });
   return (
@@ -61,7 +62,9 @@ function SanctionsList() {
                   </Text>
                 ) : null}
                 {encounterId ? <Text role="caption">{copy.defeatHint}</Text> : null}
-                {encounterId && access?.has(MOBILE_PERMISSION.encountersResultsApprove) ? (
+                {!readOnly &&
+                encounterId &&
+                access?.has(MOBILE_PERMISSION.encountersResultsApprove) ? (
                   <Button
                     variant="outline"
                     label={copy.officialize}

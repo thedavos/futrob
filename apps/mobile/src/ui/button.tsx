@@ -1,5 +1,7 @@
+import { Text } from "./text";
+import { Icon, type IconName } from "./icon";
 import { forwardRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text as RNText, View, type ViewProps } from "react-native";
+import { ActivityIndicator, Pressable, View, type ViewProps } from "react-native";
 import { theme } from "@/theme/theme";
 import type { ThemeColorName } from "@/theme/theme";
 
@@ -13,6 +15,8 @@ export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "des
 export interface ButtonProps extends Omit<ViewProps, "children"> {
   variant?: ButtonVariant;
   label: string;
+  endIcon?: IconName;
+  accent?: boolean;
   onPress?: () => void;
   onIntent?: () => void;
   disabled?: boolean;
@@ -40,16 +44,16 @@ const SKINS = {
     textColor: "secondary-foreground",
   },
   outline: {
-    background: theme.colors.surface,
+    background: theme.colors.sidebar,
     pressedBackground: theme.colors.muted,
-    border: theme.colors["border-strong"],
+    border: theme.colors.border,
     textColor: "foreground",
   },
   ghost: {
     background: undefined,
     pressedBackground: theme.colors.muted,
     border: undefined,
-    textColor: "foreground",
+    textColor: "muted-foreground",
   },
   destructive: {
     background: theme.colors.danger,
@@ -63,6 +67,8 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
   {
     variant = "primary",
     label,
+    endIcon,
+    accent,
     onPress,
     onIntent,
     disabled = false,
@@ -97,10 +103,13 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
         style={[
           {
             minHeight: theme.controlHeight,
-            borderRadius: theme.corner.lg,
+            borderRadius: theme.corner.md,
+            flexDirection: "row",
+            gap: accent ? theme.spacing[2] : 9,
             alignItems: "center",
             justifyContent: "center",
-            paddingHorizontal: theme.spacing[4],
+            paddingHorizontal: accent ? 0 : 14,
+            minWidth: theme.controlHeight,
             backgroundColor: isInactive
               ? skin.background === undefined
                 ? "transparent"
@@ -121,20 +130,26 @@ export const Button = forwardRef<View, ButtonProps>(function Button(
         {loading ? (
           <ActivityIndicator color={theme.colors["muted-foreground"]} />
         ) : (
-          <RNText
-            style={{
-              fontFamily: theme.fontFamily.semibold,
-              fontSize: theme.textSizes.sm,
-              lineHeight: 20,
-              color: isInactive
-                ? skin.background === undefined
-                  ? theme.colors["text-disabled"]
-                  : theme.colors["muted-foreground"]
-                : theme.colors[skin.textColor],
-            }}
-          >
-            {label}
-          </RNText>
+          <>
+            <Text
+              role={accent ? "link" : "strong"}
+              style={{ flexShrink: 1 }}
+              color={
+                isInactive
+                  ? skin.background === undefined
+                    ? "text-disabled"
+                    : "muted-foreground"
+                  : accent
+                    ? "primary"
+                    : skin.textColor
+              }
+            >
+              {label}
+            </Text>
+            {endIcon ? (
+              <Icon name={endIcon} color={accent ? "primary" : skin.textColor} size={18} />
+            ) : null}
+          </>
         )}
       </Pressable>
     </View>

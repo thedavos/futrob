@@ -34,16 +34,7 @@ export function routeForOnboardingStatus(status: OnboardingStatusDto): string {
 }
 
 export function routeForPostAuthDestination(destination: PostAuthDestinationDto): string {
-  switch (destination.kind) {
-    case "personal":
-      return "/player";
-    case "organization":
-      return `/orgs/${encodeURIComponent(destination.organizationId)}`;
-    case "organizationPicker":
-      return "/orgs";
-    case "onboarding":
-      return ONBOARDING_ROUTE;
-  }
+  return destination.kind === "onboarding" ? ONBOARDING_ROUTE : "/player";
 }
 
 /**

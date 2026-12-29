@@ -1,4 +1,4 @@
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, Share, type AppStateStatus } from "react-native";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
@@ -53,6 +53,10 @@ const rivalLine = {
   ...ownLine,
   externalPlayerId: "rival-9",
   displayName: "rival9",
+  yellowCards: null,
+  redCards: 1,
+  passAttempts: 0,
+  passesMade: 0,
   externalClubId: "club-maderas",
   isMvp: false,
   rating: 6.1,
@@ -93,6 +97,7 @@ function playerApi() {
     "/players/me/plan": json({ active: false, personal: false, eligible: false, optedIn: false }),
     "/players/me/game-profile": json({ status: "ready", profile: gameProfile }),
     "/competitions/mine": json(competitions),
+    "/players/me/next-encounter": json({ encounter: null }),
     "/competitions/explore": json({ items: [explored], total: 1, nextCursor: null }),
     "/competitions/explore/competition-copa": json(explored),
   });
@@ -169,7 +174,7 @@ describe("a player of manual competitions alone", () => {
     renderApp("/player/matches");
     expect(await screen.findByText("Tus resultados se registran a mano")).toBeInTheDocument();
     expect(screen.queryByText("Asocia un club para ver tus partidos")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Mis competiciones" }));
+    await user.click(screen.getByRole("button", { name: "Mis torneos" }));
     expect(await screen.findByText(/Resultados: Manual/)).toBeInTheDocument();
   });
 
@@ -246,6 +251,30 @@ describe("a player of manual competitions alone", () => {
 });
 
 describe("Mis partidos", () => {
+  it.each([
+    ["forward", "Ataque"],
+    ["midfielder", "Medio"],
+    ["defender", "Defensa"],
+    ["goalkeeper", "Portero"],
+  ])("localizes the EA position %s in the summary and lineup", async (position, label) => {
+    const api = playerApi();
+    const user = userEvent.setup();
+    const appearance = { ...ownLine, position, goals: 0, assists: 0 };
+    api.routes["/players/me/recent-matches/ea-clubs/ea-1"] = json({
+      status: "ready",
+      match: {
+        ...lastMatch,
+        appearance,
+        match: { ...lastMatch.match, players: [appearance, rivalLine] },
+      },
+    });
+    renderApp("/player/matches/ea-clubs/ea-1");
+    expect(await screen.findByText("Comparación de equipos")).toBeInTheDocument();
+    expect(screen.getByText(label)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Jugadores" }));
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
   it("lists the club's matches from its side and opens the match detail", async () => {
     const api = playerApi();
     const user = userEvent.setup();
@@ -254,7 +283,8 @@ describe("Mis partidos", () => {
     expect(await screen.findByRole("heading", { name: "Mis partidos" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Partidos" })).toHaveAttribute("aria-selected", "true");
     const row = await screen.findByRole("button", { name: /^vs MADERAS FC/ });
-    expect(row).toHaveTextContent("Victoria 6–0");
+    expect(row).toHaveAccessibleName(/Victoria 6–0/);
+    expect(row).toHaveTextContent(/6\s*–\s*0/);
     expect(api.requests.some((request) => request.path === "/players/me/recent-matches")).toBe(
       true,
     );
@@ -262,15 +292,72 @@ describe("Mis partidos", () => {
     await user.click(row);
 
     expect(currentLocation()?.pathname).toBe("/player/matches/ea-clubs/ea-1");
+    expect(await screen.findByText("Comparación de equipos")).toBeInTheDocument();
+    expect(screen.getByText("MVP")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Precisión de pase: Cuervos FC1 67 %, MADERAS FC —"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Datos" }));
     expect(await screen.findByText("Tu partido · MVP")).toBeInTheDocument();
     expect(screen.getByLabelText("Asistencias: 1")).toBeInTheDocument();
     expect(screen.getByLabelText("Paradas: —")).toBeInTheDocument();
-
+    expect(screen.getByLabelText("Goles: Cuervos FC1 6, MADERAS FC 0")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Tarjetas rojas: Cuervos FC1 0, MADERAS FC 1"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Tarjetas amarillas: Cuervos FC1 0, MADERAS FC —"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Asistencias: Cuervos FC1 1, MADERAS FC 1")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Defensa" }));
+    expect(screen.queryByLabelText(/^Goles: Cuervos/)).toBeNull();
+    expect(screen.getByLabelText("Goles: 0")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Tarjetas rojas: Cuervos FC1 0, MADERAS FC 1"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Pase" }));
+    expect(
+      screen.getByLabelText("Precisión de pase: Cuervos FC1 67 %, MADERAS FC —"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Tarjetas rojas:/)).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Ataque" }));
+    expect(screen.getByLabelText("Asistencias: Cuervos FC1 1, MADERAS FC 1")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Precisión de pase:/)).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Todo" }));
+    expect(screen.getByLabelText(/^Tarjetas amarillas:/)).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Jugadores" }));
+    expect(screen.queryByText("rival9")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cuervos FC1" }));
+    await user.click(screen.getByRole("button", { name: "MADERAS FC" }));
     expect(screen.getByText("rival9")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ver plantilla completa" }));
+    expect(screen.getByText(ownLine.displayName)).toBeInTheDocument();
+    expect(screen.getByText("rival9")).toBeInTheDocument();
+
+    const share = vi.spyOn(Share, "share").mockResolvedValue({ action: Share.dismissedAction });
+    await user.click(screen.getByRole("button", { name: "Compartir partido" }));
+    expect(share).toHaveBeenCalledWith({ message: "Cuervos FC1 6–0 MADERAS FC" });
 
     await user.click(screen.getByRole("button", { name: "Atrás" }));
     expect(currentLocation()?.pathname).toBe("/player/matches");
+  });
+
+  it("shows the clubs' comparison without personal stats when I did not play", async () => {
+    const api = playerApi();
+    api.routes["/players/me/recent-matches/ea-clubs/ea-1"] = json({
+      status: "ready",
+      match: {
+        kind: "not_played",
+        listedExternalClubId: lastMatch.listedExternalClubId,
+        match: { ...lastMatch.match, players: [rivalLine] },
+      },
+    });
+    renderApp("/player/matches/ea-clubs/ea-1");
+    expect(await screen.findByText("No jugaste")).toBeInTheDocument();
+    expect(screen.getByLabelText("Goles: Cuervos FC1 6, MADERAS FC 0")).toBeInTheDocument();
+    expect(screen.queryByText(/Tu partido/)).toBeNull();
+    expect(screen.queryByLabelText(/^Paradas:/)).toBeNull();
   });
 
   it("says when a match type has none and returns to every match", async () => {
@@ -279,6 +366,7 @@ describe("Mis partidos", () => {
     renderApp("/player/matches");
 
     await screen.findByRole("button", { name: /^vs MADERAS FC/ });
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
     await user.click(screen.getByRole("tab", { name: "Amistosos" }));
 
     expect(await screen.findByText("No hay amistosos")).toBeInTheDocument();
@@ -314,12 +402,48 @@ describe("Mis partidos", () => {
     api.routes["/players/me/recent-matches"] = () => apiError(401);
     renderApp("/player/matches");
 
-    expect(await screen.findByText("Bienvenido de nuevo")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Iniciar sesión" })).toBeInTheDocument();
     expect(await getSession()).toBeNull();
   });
 });
 
 describe("Mis estadísticas", () => {
+  it("keeps the recent period from Home while statistics load and replaces it with fresh dates", async () => {
+    const api = playerApi();
+    const user = userEvent.setup();
+    const result = (end: string) => ({
+      status: "ready",
+      profile: {
+        ...gameProfile,
+        sampleSize: 2,
+        evolution: ["2026-12-12", end].map((day) => ({
+          occurredAt: day + "T17:00:00Z",
+          rating: 8,
+          outcome: "win",
+        })),
+      },
+    });
+    api.routes["/players/me/game-profile"] = json(result("2026-12-25"));
+    api.routes["/players/me/roster-invitations"] = json({ invitations: [] });
+    renderApp("/player", { queryClient: createMobileQueryClient() });
+    const link = await screen.findByRole("button", { name: "Ver mis estadísticas" });
+    const pending = Promise.withResolvers<Response>();
+    api.routes["/players/me/game-profile"] = () => pending.promise;
+    await user.click(link);
+    await screen.findByText("Actualizando…");
+    expect(await screen.findByText("12 – 25 dic")).toBeInTheDocument();
+    pending.resolve(Response.json(result("2026-12-26")));
+    expect(await screen.findByText("12 – 26 dic")).toBeInTheDocument();
+
+    const otherClub = Promise.withResolvers<Response>();
+    api.routes["/players/me/game-profile"] = () => otherClub.promise;
+    act(() => rememberPersonalClub("club-maderas"));
+    await screen.findByText("Actualizando…");
+    expect(screen.getByText("Reciente")).toBeInTheDocument();
+    otherClub.resolve(Response.json(result("2026-12-27")));
+    expect(await screen.findByText("12 – 27 dic")).toBeInTheDocument();
+  });
+
   it("refreshes a free profile after a grant and hides comparisons on revocation", async () => {
     const listeners = new Set<(state: AppStateStatus) => void>();
     vi.spyOn(AppState, "addEventListener").mockImplementation((_event, listener) => {
@@ -443,6 +567,92 @@ describe("Mis estadísticas", () => {
     expect(await screen.findByText("EA devolvió datos incompletos.")).toBeInTheDocument();
   });
 
+  it("opens game account management directly when the club is no longer linked", async () => {
+    const api = playerApi();
+    api.routes["/players/me/game-profile"] = json({ status: "needs_club" });
+    renderApp("/player/statistics");
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Cuentas de juego" }));
+    expect(currentLocation()?.pathname).toBe("/player/game-accounts");
+    expect(await screen.findByRole("button", { name: /^davos282/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Añadir cuenta" })).toBeInTheDocument();
+  });
+
+  it("withdraws the club summary when the association is lost and offers another club", async () => {
+    const api = playerApi();
+    const client = createTestMobileQueryClient();
+    renderApp("/player/statistics", { queryClient: client });
+    await screen.findByLabelText("MVP: 1");
+    api.routes["/players/me/game-profile"] = () =>
+      Response.json(
+        {
+          code: "api.validation_error",
+          messageKey: "errors.api.validation_error",
+          details: {
+            issues: [
+              {
+                code: "custom",
+                path: ["externalClubId"],
+                message: "externalClubId must match an associated club",
+              },
+            ],
+          },
+        },
+        { status: 400 },
+      );
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    expect(await screen.findByText("Club sin asociar")).toBeInTheDocument();
+    expect(screen.queryByLabelText("MVP: 1")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Periodo" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Elegir otro club" }));
+    expect(await screen.findByRole("button", { name: /MADERAS FC/ })).toBeInTheDocument();
+  });
+
+  it("keeps available appearances when EA omits a lineup and clears the warning on recovery", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = json({
+      active: true,
+      personal: true,
+      eligible: false,
+      optedIn: false,
+    });
+    let missing = true;
+    api.routes["/players/me/game-profile"] = (url) =>
+      Response.json({
+        status: "ready",
+        profile: {
+          ...gameProfile,
+          attributes: [{ category: "attack", score: 85, components: [] }],
+          summary: {
+            ...gameProfile.summary,
+            partial: { ...gameProfile.summary.partial, rating: missing, assists: missing },
+          },
+        },
+        insights: url.searchParams.has("includeInsights")
+          ? missing
+            ? { status: "partial", reason: "missing_lineup" }
+            : { status: "insufficient", count: 1 }
+          : undefined,
+      });
+    renderApp("/player/statistics");
+    expect(await screen.findByText("Faltan alineaciones de EA")).toBeInTheDocument();
+    expect(screen.getByLabelText("MVP: 1")).toBeInTheDocument();
+    expect(screen.getByText("Balance")).toBeInTheDocument();
+    expect(screen.queryByText(/^Media /)).toBeNull();
+    expect(screen.queryByText("1 por partido")).toBeNull();
+    expect(screen.getByText("0 por partido")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Ver atributos" }));
+    expect(screen.getByRole("list", { name: "Atributos" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Resumen" }));
+    missing = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(screen.queryByText("Faltan alineaciones de EA")).toBeNull());
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Resumen" }));
+    expect(screen.getByText("1 por partido")).toBeInTheDocument();
+  });
+
   it("keeps current Plus statistics on a failed refresh but drops them on denial", async () => {
     const api = playerApi();
     const queryClient = createTestMobileQueryClient();
@@ -483,19 +693,79 @@ describe("Mis estadísticas", () => {
     expect(screen.queryByLabelText("MVP: 1")).toBeNull();
   });
 
-  it("asks for a game account and links to Cuentas de juego", async () => {
+  it("shows the EA profile of the selected club while the plan read is pending", async () => {
+    const api = playerApi();
+    api.routes["/players/me/plan"] = () => new Promise(() => undefined);
+    renderApp("/player/statistics");
+
+    expect(await screen.findByRole("heading", { name: "Mis estadísticas" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("MVP: 1")).toBeInTheDocument();
+  });
+
+  it("offers club matches and a way to add the missing EA ID", async () => {
     const api = playerApi();
     api.routes["/players/me/game-profile"] = json({ status: "needs_game_account" });
     const user = userEvent.setup();
     renderApp("/player/statistics");
 
-    await user.click(await screen.findByRole("button", { name: "Cuentas de juego" }));
+    expect(
+      await screen.findByRole("button", { name: "Ver partidos del club" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Añadir mi ID" }));
     expect(currentLocation()?.pathname).toBe("/player/game-accounts");
     expect(await screen.findByRole("button", { name: /^davos282/ })).toBeInTheDocument();
   });
 });
 
 describe("Mis competiciones y Explorar", () => {
+  it.each([
+    { permissions: ["encounters.read"], section: "fixture" },
+    { permissions: ["competitions.read"], section: "fixture" },
+    { permissions: ["competitions.read", "statistics.read"], section: "standings" },
+  ])("opens the permitted $section from Ver torneo", async ({ permissions, section }) => {
+    const api = playerApi();
+    api.routes["/authorization/effective-access"] = json({
+      actorId: "actor-1",
+      scope: { organizationId: liga.organizationId, competitionId: liga.id },
+      roles: [],
+      permissions: permissions.map((permission) => ({
+        permission,
+        allowed: true,
+        decidedAt: "competition",
+      })),
+    });
+    const user = userEvent.setup();
+    renderApp("/player/competitions");
+    await user.click(await screen.findByRole("button", { name: "Ver torneo" }));
+    await waitFor(() =>
+      expect(currentLocation()?.pathname).toBe(
+        `/orgs/org-1/competitions/competition-liga/${section}`,
+      ),
+    );
+  });
+
+  it("separates finished tournaments and excludes staff-only competitions", async () => {
+    const api = playerApi();
+    api.routes["/competitions/mine"] = json({
+      competitions: [
+        ...competitions.competitions,
+        { role: "staff", competition: { ...liga, id: "staff", name: "Solo staff" } },
+        {
+          role: "player",
+          competition: { ...liga, id: "past", name: "Liga anterior", status: "finished" },
+        },
+      ],
+    });
+    const next = snapshot().nextEncounter;
+    if (next.kind === "ready") api.routes["/players/me/next-encounter"] = json(next.data);
+    const user = userEvent.setup();
+    renderApp("/player/competitions");
+    expect(await screen.findByRole("button", { name: "Liga Futrob" })).toBeInTheDocument();
+    expect(screen.queryByText("Solo staff")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Finalizados" }));
+    expect(screen.getByText("Liga anterior")).toBeInTheDocument();
+    expect(screen.queryByText("Liga Futrob")).toBeNull();
+  });
   it("lists the team's competitions and opens one in its context", async () => {
     playerApi();
     const user = userEvent.setup();
@@ -565,9 +835,8 @@ describe("Mis competiciones y Explorar", () => {
     client.clear();
   });
 
-  it("shows an explored competition and lets its organizer manage it", async () => {
+  it("keeps tournament discovery in player mode even for an organizer", async () => {
     const api = playerApi();
-    const user = userEvent.setup();
     renderApp("/player/explore/competition-copa");
 
     expect(await screen.findByLabelText("Organizador: Liga Sur")).toBeInTheDocument();
@@ -587,8 +856,8 @@ describe("Mis competiciones y Explorar", () => {
       ],
     });
     renderApp("/player/explore/competition-copa");
-    await user.click(await screen.findByRole("button", { name: "Gestionar" }));
-    expect(currentLocation()?.pathname).toBe("/orgs/org-2/competitions/competition-copa");
+    expect(await screen.findByLabelText("Organizador: Liga Sur")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Gestionar" })).toBeNull();
   });
 });
 
@@ -668,6 +937,10 @@ describe("Cuentas de juego y Clubes EA", () => {
 
   it("switches the personal club and associates a club found in EA", async () => {
     const api = playerApi();
+    api.routes["/players/me"] = json({
+      ...profile,
+      externalClubs: profile.externalClubs.map((club) => ({ ...club, platform: "playstation" })),
+    });
     let associated: unknown;
     api.routes["/game-data/clubs/search"] = json({
       clubs: [
@@ -696,6 +969,7 @@ describe("Cuentas de juego y Clubes EA", () => {
       "aria-selected",
       "true",
     );
+    expect(maderas).toHaveTextContent("PlayStation");
     await user.click(maderas);
     expect(screen.getByRole("button", { name: /^MADERAS FC/ })).toHaveAttribute(
       "aria-selected",
@@ -729,4 +1003,49 @@ describe("«Más» in the personal space", () => {
     await user.click(await screen.findByRole("button", { name: /^Explorar competiciones/ }));
     expect(currentLocation()?.pathname).toBe("/player/explore");
   });
+});
+
+it("opens the matching EA appearance from Evolution and keeps the free summary accessible", async () => {
+  const api = playerApi();
+  api.routes["/players/me/game-profile"] = json({
+    status: "ready",
+    profile: {
+      ...gameProfile,
+      attributes: [
+        { category: "attack", score: 85, components: [] },
+        { category: "pass", score: 80, components: [] },
+        { category: "defense", score: 67, components: [] },
+        { category: "discipline", score: 90, components: [] },
+        { category: "impact", score: 74, components: [] },
+      ],
+    },
+  });
+  const user = userEvent.setup();
+  renderApp("/player/statistics");
+  expect(await screen.findByRole("tab", { name: "Evolución" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await user.click(screen.getByRole("tab", { name: "Resumen" }));
+  expect(screen.getByLabelText(/^Goles: 0(?:,|$)/)).toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Atributos" }));
+  const attributes = within(screen.getByRole("list", { name: "Atributos" }));
+  expect(attributes.getByText("Ataque")).toBeInTheDocument();
+  expect(attributes.getByText("85")).toBeInTheDocument();
+  expect(screen.getByText("Tu atributo más alto")).toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Evolución" }));
+  await user.click(await screen.findByRole("button", { name: "Ver mi partido" }));
+  expect(await screen.findByText("Comparación de equipos")).toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Datos" }));
+  expect(await screen.findByText("Tu partido · MVP")).toBeInTheDocument();
+});
+
+it("shows sample chemistry from a Free profile and returns to that profile", async () => {
+  playerApi();
+  const user = userEvent.setup();
+  renderApp("/player/more");
+  await user.click(await screen.findByRole("button", { name: "Free · Descubre Player Plus" }));
+  expect(screen.getByText("Datos de ejemplo")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Seguir con Free" }));
+  expect(await screen.findByRole("heading", { name: "Mi perfil" })).toBeInTheDocument();
 });

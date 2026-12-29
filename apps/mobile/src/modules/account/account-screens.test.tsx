@@ -74,6 +74,32 @@ function accountApi(state: { deletion: unknown }, extra: Record<string, FakeRout
 }
 
 describe("account navigation on mobile", () => {
+  it("saves the player name only after the account service accepts the change", async () => {
+    const changes: unknown[] = [];
+    accountApi(
+      { deletion: ACTIVE },
+      {
+        "/api/auth/update-user": (_url, init) => {
+          changes.push(JSON.parse(String(init?.body)));
+          return changes.length === 1
+            ? Response.json({ code: "UNAVAILABLE" }, { status: 503 })
+            : Response.json({ status: true });
+        },
+      },
+    );
+    await saveSession(ANA);
+    const user = userEvent.setup();
+    renderApp("/account");
+    const name = await screen.findByDisplayValue("Ana");
+    await user.type(name, " Rojas ");
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    await user.click(save);
+    await screen.findByRole("alert");
+    expect((await getSession())?.user.name).toBe("Ana");
+    await user.click(save);
+    await waitFor(async () => expect((await getSession())?.user.name).toBe("Ana Rojas"));
+    expect(changes).toEqual([{ name: "Ana Rojas" }, { name: "Ana Rojas" }]);
+  });
   it("leaves a directly opened account menu through the destination gate", async () => {
     accountApi({ deletion: ACTIVE });
     await saveSession(ANA);
@@ -231,7 +257,7 @@ describe("account deletion on mobile", () => {
 
     await screen.findByText("Tu cuenta se eliminará el 10 de diciembre de 2026");
     await user.click(screen.getByRole("button", { name: "Cancelar eliminación" }));
-    await user.click(await screen.findByRole("tab", { name: "Más" }));
+    await user.click(await screen.findByRole("tab", { name: "Perfil" }));
     await user.click(await screen.findByRole("button", { name: "Cuenta" }));
     await user.click(await screen.findByRole("button", { name: "Eliminar cuenta" }));
 
@@ -364,8 +390,8 @@ describe("email verification on mobile", () => {
     const user = userEvent.setup();
     renderApp("/player");
 
-    expect(await screen.findByText(/Te enviamos un enlace a ana@club.mx/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
+    expect(await screen.findByText(/enviamos un enlace a ana@club\.mx/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     expect(
       await screen.findByText("Te enviamos otro enlace. Vence en 1 hora."),
@@ -390,7 +416,7 @@ describe("email verification on mobile", () => {
 
     await checked.promise;
     // The personal shell rendered, yet no reminder.
-    expect(await screen.findAllByText("Espacio personal")).not.toHaveLength(0);
+    expect(await screen.findByRole("button", { name: /Cambiar de contexto/ })).toBeInTheDocument();
     expect(screen.queryByText("Confirma tu correo")).toBeNull();
   });
 
