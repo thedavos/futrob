@@ -266,9 +266,28 @@ describe("onboardingStateForHandoff", () => {
 });
 
 describe("handOffInvitationToOnboarding", () => {
-  it("sends an actor who has not finished onboarding to the invitation path with the code", async () => {
-    const caught = await handOffInvitationToOnboarding("invite-token", async () =>
-      status(false),
+  const competitionPreview = async () => ({
+    kind: "competition" as const,
+    organizationId: "org-1",
+    organizationName: "Liga",
+    competitionId: "comp-1",
+    competitionName: "Copa",
+    competitionRole: "player" as const,
+    expiresAt: "2026-12-31T00:00:00.000Z",
+  });
+  const organizationPreview = async () => ({
+    kind: "organization" as const,
+    organizationId: "org-1",
+    organizationName: "Liga",
+    role: "staff" as const,
+    expiresAt: "2026-12-31T00:00:00.000Z",
+  });
+
+  it("sends an actor who has not finished onboarding to the competition invitation path for competition tokens", async () => {
+    const caught = await handOffInvitationToOnboarding(
+      "invite-token",
+      async () => status(false),
+      competitionPreview,
     ).catch((error: unknown) => error);
 
     expect(isRedirect(caught)).toBe(true);
@@ -277,14 +296,54 @@ describe("handOffInvitationToOnboarding", () => {
     });
   });
 
+  it("routes unfinished onboarding on organization links through personal onboarding and resumes acceptance (#565)", async () => {
+    const caught = await handOffInvitationToOnboarding(
+      "org-staff-token",
+      async () => status(false),
+      organizationPreview,
+    ).catch((error: unknown) => error);
+
+    expect(isRedirect(caught)).toBe(true);
+    expect(caught).toMatchObject({
+      options: { to: "/onboarding/review", search: { orgInvitation: "org-staff-token" } },
+    });
+
+    const handoff = fromUrlSearch("?orgInvitation=org-staff-token");
+    expect(handoff).toEqual({ kind: "organization-invitation", code: "org-staff-token" });
+    if (!handoff) throw new Error("Expected organization-invitation handoff");
+    const resolved = await resolveOnboardingHandoff(handoff, vi.fn());
+    const state = onboardingStateForHandoff(resolved, null);
+    expect(state).toMatchObject({
+      path: "player",
+      step: "review",
+      draft: { pendingOrganizationInvitationToken: "org-staff-token" },
+    });
+
+    await expect(
+      finishOnboardingPath.player(createFakeOnboardingGateway(), state.draft),
+    ).resolves.toMatchObject({
+      path: "player",
+      destination: {
+        to: "/invitations/accept/$plainToken",
+        params: { plainToken: "org-staff-token" },
+      },
+    });
+  });
+
   it("lets a finished actor continue and fails when the status cannot be read", async () => {
+    const preview = vi.fn(organizationPreview);
     await expect(
-      handOffInvitationToOnboarding("invite-token", async () => status(true)),
+      handOffInvitationToOnboarding("invite-token", async () => status(true), preview),
     ).resolves.toBeUndefined();
+    expect(preview).not.toHaveBeenCalled();
     await expect(
-      handOffInvitationToOnboarding("invite-token", async () => {
-        throw new Error("network");
-      }),
+      handOffInvitationToOnboarding(
+        "invite-token",
+        async () => {
+          throw new Error("network");
+        },
+        preview,
+      ),
     ).rejects.toThrow("network");
   });
 });

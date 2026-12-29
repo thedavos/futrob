@@ -18,6 +18,8 @@ export function invitationAcceptErrorKey(error: FutrobApiError | null): Paramete
       return "invitations.accept.error.exhausted";
     case "organizations.invitation_invalid":
       return "invitations.accept.error.invalid";
+    case "organizations.staff_limit_reached":
+      return "invitations.accept.error.staffLimit";
     default:
       return "invitations.accept.error.generic";
   }
