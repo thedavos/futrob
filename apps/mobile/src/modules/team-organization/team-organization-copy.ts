@@ -1,15 +1,10 @@
-import type {
-  CompetitionEntryStatusDto,
-  OrgMembershipRoleDto,
-  RosterMembershipRoleDto,
-} from "@futrob/api-contracts";
+import type { CompetitionEntryStatusDto, OrgMembershipRoleDto } from "@futrob/api-contracts";
 import type { ActivityTitle, RosterInvitationBlock } from "@futrob/sdk";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 
 const es = {
   retry: "Reintentar",
   close: "Cerrar",
-  cancel: "Cancelar",
   errorDescription: "Comprueba la conexión e inténtalo de nuevo.",
   rosterRoles: { captain: "Capitán", vice_captain: "Subcapitán", player: "Jugador" },
   orgRoles: { organizer: "Organizador", staff: "Staff", member: "Miembro" },
@@ -177,7 +172,6 @@ type TeamOrganizationCopy = typeof es;
 const en: TeamOrganizationCopy = {
   retry: "Try again",
   close: "Close",
-  cancel: "Cancel",
   errorDescription: "Check your connection and try again.",
   rosterRoles: { captain: "Captain", vice_captain: "Vice captain", player: "Player" },
   orgRoles: { organizer: "Organizer", staff: "Staff", member: "Member" },
@@ -344,5 +338,3 @@ export function teamOrganizationCopy(language: MobileLanguage): TeamOrganization
 }
 
 export type { TeamOrganizationCopy };
-
-export type RoleLabels = Record<RosterMembershipRoleDto, string>;

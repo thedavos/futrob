@@ -155,12 +155,6 @@ const styles = stylex.create({
     width: "1rem",
     height: "1rem",
   },
-  separator: {
-    marginInline: "0.375rem",
-    marginBlock: "0.25rem",
-    height: 1,
-    backgroundColor: colors.borderSubtle,
-  },
 });
 
 const Select = SelectPrimitive.Root;
@@ -243,22 +237,6 @@ function SelectContent({
   );
 }
 
-function SelectLabel({
-  className,
-  style,
-  ...props
-}: Omit<SelectPrimitive.Label.Props, "className"> & {
-  className?: HostClassName | SelectPrimitive.Label.Props["className"];
-}) {
-  return (
-    <SelectPrimitive.Label
-      data-slot="select-label"
-      {...applyProps(className, style, typography.label, styles.label)}
-      {...props}
-    />
-  );
-}
-
 function SelectGroupLabel({
   className,
   style,
@@ -301,30 +279,12 @@ function SelectItem({
   );
 }
 
-function SelectSeparator({
-  className,
-  style,
-  ...props
-}: Omit<SelectPrimitive.Separator.Props, "className"> & {
-  className?: HostClassName | SelectPrimitive.Separator.Props["className"];
-}) {
-  return (
-    <SelectPrimitive.Separator
-      data-slot="select-separator"
-      {...applyProps(className, style, styles.separator)}
-      {...props}
-    />
-  );
-}
-
 export {
   Select,
   SelectContent,
   SelectGroup,
   SelectGroupLabel,
   SelectItem,
-  SelectLabel,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 };

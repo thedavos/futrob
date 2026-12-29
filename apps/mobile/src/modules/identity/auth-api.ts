@@ -29,7 +29,6 @@ const authSuccessSchema = z.object({
 
 const authErrorSchema = z.object({
   code: z.string().optional(),
-  message: z.string().optional(),
 });
 
 interface AuthErrorOptions {

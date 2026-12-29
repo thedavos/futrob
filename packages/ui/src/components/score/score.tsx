@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import * as stylex from "@stylexjs/stylex";
 
-import { titleWhenTruncated } from "#lib/title-when-truncated";
 import { applyProps, type HostClassName } from "#styles/apply";
 import { textTone } from "#styles/text-tone";
 import { typography, type TextTone } from "#styles/typography";
@@ -35,7 +34,6 @@ export type ScoreProps = Omit<ComponentProps<"p">, "className"> & {
   size?: ScoreSize;
   /** `muted` for unavailable values (`—`). Status color lives on `StatValue`. */
   tone?: TextTone;
-  truncate?: boolean;
 };
 
 /**
@@ -49,8 +47,6 @@ function Score({
   align = "start",
   size = "default",
   tone = "default",
-  truncate = false,
-  title,
   children,
   ...props
 }: ScoreProps) {
@@ -60,8 +56,6 @@ function Score({
       data-align={align}
       data-size={size}
       data-tone={tone}
-      data-truncate={truncate ? "true" : undefined}
-      title={titleWhenTruncated(truncate, children, title)}
       {...applyProps(
         className,
         style,
@@ -70,7 +64,6 @@ function Score({
         textTone[tone],
         alignStyles[align],
         size === "table" && styles.table,
-        truncate && typography.truncate,
       )}
       {...props}
     >

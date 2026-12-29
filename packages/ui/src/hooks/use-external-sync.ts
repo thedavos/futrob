@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, type DependencyList, type EffectCallback } from "react";
 
 /**

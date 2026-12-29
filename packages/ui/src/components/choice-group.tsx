@@ -221,10 +221,5 @@ function ChoiceGroupIndicator({
   );
 }
 
-export {
-  ChoiceGroup,
-  ChoiceGroupIndicator,
-  ChoiceGroupItem,
-  appearanceStyles as choiceGroupItemVariants,
-};
+export { ChoiceGroup, ChoiceGroupIndicator, ChoiceGroupItem };
 export type { ChoiceGroupItemProps };

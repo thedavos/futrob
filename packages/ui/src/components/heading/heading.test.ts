@@ -12,15 +12,6 @@ describe("Heading", () => {
     expect(markup).toContain('data-look="title"');
   });
 
-  it("exposes the full string when truncated", () => {
-    const markup = renderToStaticMarkup(
-      createElement(Heading, { truncate: true }, "Un título muy largo"),
-    );
-
-    expect(markup).toContain('data-truncate="true"');
-    expect(markup).toContain('title="Un título muy largo"');
-  });
-
   it("steps the look down for h4–h6", () => {
     const markup = renderToStaticMarkup(createElement(Heading, { as: "h4" }, "Detalle"));
 

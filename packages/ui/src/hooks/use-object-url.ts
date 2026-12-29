@@ -1,5 +1,3 @@
-"use client";
-
 import { useExternalSync } from "#hooks/use-external-sync";
 import { useState } from "react";
 

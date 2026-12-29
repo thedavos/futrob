@@ -7,16 +7,7 @@ import { oklchToken, type TokenMap, type TokenValue } from "./token.ts";
 import { TYPOGRAPHY_TOKENS } from "./typography.ts";
 
 export { formatOklch, mixOklab, oklch, oklchToHex, type Oklch } from "./oklch.ts";
-export {
-  fallbackRef,
-  raw,
-  ref,
-  oklchToken,
-  toCssDeclaration,
-  toCssValue,
-  type TokenMap,
-  type TokenValue,
-} from "./token.ts";
+export { toCssDeclaration, type TokenValue } from "./token.ts";
 export { BRAND_SCALE, PALETTE } from "./scales.ts";
 export { GRAPHITE_LIME_THEME } from "./theme.ts";
 export { TYPO_ROLES, TYPOGRAPHY_TOKENS, type TypoRole } from "./typography.ts";
@@ -71,10 +62,6 @@ export function resolveThemeColor(
       return token.color;
     case "ref":
       return resolveThemeColor(token.name, theme, depth + 1);
-    case "fallbackRef": {
-      const primary = resolveThemeColor(token.name, theme, depth + 1);
-      return primary ?? resolveThemeColor(token.fallbackName, theme, depth + 1);
-    }
     case "raw":
       return null;
   }

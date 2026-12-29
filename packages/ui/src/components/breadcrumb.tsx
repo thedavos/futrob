@@ -1,12 +1,11 @@
 import * as React from "react";
 import { useRender } from "@base-ui/react/use-render";
-import { CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 
 import { applyProps, type HostClassName } from "#styles/apply";
 import { colors } from "#styles/tokens.stylex";
 import { media } from "#styles/media.stylex";
-import { vis } from "#styles/sr-only";
 
 const styles = stylex.create({
   list: {
@@ -50,17 +49,6 @@ const styles = stylex.create({
   page: {
     fontWeight: 500,
     color: colors.foreground,
-  },
-  ellipsis: {
-    display: "flex",
-    width: "2rem",
-    height: "2rem",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ellipsisIcon: {
-    width: "1rem",
-    height: "1rem",
   },
 });
 
@@ -154,34 +142,8 @@ function BreadcrumbSeparator({
   );
 }
 
-function BreadcrumbEllipsis({
-  className,
-  label = "Más",
-  style,
-  ...props
-}: Omit<React.ComponentProps<"span">, "className"> & {
-  className?: HostClassName;
-  /** Accessible label for the collapsed breadcrumb segment in the active locale. */
-  label?: string;
-}) {
-  return (
-    <span
-      data-slot="breadcrumb-ellipsis"
-      {...applyProps(className, style, styles.ellipsis)}
-      {...props}
-    >
-      <DotsThreeIcon
-        aria-hidden="true"
-        {...applyProps(undefined, undefined, styles.ellipsisIcon)}
-      />
-      <span {...applyProps(undefined, undefined, vis.srOnly)}>{label}</span>
-    </span>
-  );
-}
-
 export {
   Breadcrumb,
-  BreadcrumbEllipsis,
   BreadcrumbItem,
   BreadcrumbLink,
   BreadcrumbList,

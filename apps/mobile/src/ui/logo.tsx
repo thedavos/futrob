@@ -15,7 +15,7 @@ export interface LogoProps {
 }
 
 /** Futrob shield mark, ported from `@futrob/ui` Logo for React Native SVG. */
-export function Logo({ height = 64, monochrome = false, accessibilityLabel }: LogoProps) {
+export function Logo({ height = 64, accessibilityLabel }: LogoProps) {
   const aspect = 553 / 622;
 
   return (
@@ -27,11 +27,7 @@ export function Logo({ height = 64, monochrome = false, accessibilityLabel }: Lo
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="image"
     >
-      <Path
-        d={LOGO_PATH}
-        fillRule="evenodd"
-        fill={monochrome ? theme.colors.foreground : theme.colors.primary}
-      />
+      <Path d={LOGO_PATH} fillRule="evenodd" fill={theme.colors.primary} />
     </Svg>
   );
 }

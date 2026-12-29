@@ -1,15 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import * as stylex from "@stylexjs/stylex";
-
-import { applyProps } from "#styles/apply";
-
 import { Heading } from "./heading.tsx";
-
-const styles = stylex.create({
-  narrow: {
-    maxWidth: "12rem",
-  },
-});
 
 const meta = {
   title: "Components/Typography/Heading",
@@ -19,7 +9,6 @@ const meta = {
   args: {
     children: "Clasificación oficial",
     as: "h2",
-    truncate: false,
   },
   argTypes: {
     as: {
@@ -42,18 +31,4 @@ export const Levels: Story = {
       <Heading as="h4">Nova FC vs Atlas</Heading>
     </>
   ),
-};
-
-export const Truncated: Story = {
-  args: {
-    truncate: true,
-    children: "Un título de encuentro demasiado largo para la fila",
-  },
-  decorators: [
-    (Story) => (
-      <div {...applyProps(undefined, undefined, styles.narrow)}>
-        <Story />
-      </div>
-    ),
-  ],
 };

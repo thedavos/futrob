@@ -5,7 +5,7 @@ import { LAYERING_TOKENS } from "@futrob/ui-tokens";
 
 import { z } from "#styles/tokens.stylex";
 import { Logo } from "../logo.tsx";
-import { Breadcrumb, BreadcrumbEllipsis } from "./breadcrumb.tsx";
+import { Breadcrumb } from "./breadcrumb.tsx";
 import { Button } from "./button.tsx";
 import { Stepper } from "./stepper.tsx";
 import { Table, TableBody, TableCell, TableRow } from "./table.tsx";
@@ -27,20 +27,6 @@ describe("Breadcrumb", () => {
   it("uses the caller-provided localized aria-label", () => {
     const markup = renderToStaticMarkup(createElement(Breadcrumb, { "aria-label": "Breadcrumb" }));
     expect(markup).toContain('aria-label="Breadcrumb"');
-  });
-});
-
-describe("BreadcrumbEllipsis", () => {
-  it("keeps the screen-reader label outside aria-hidden and hides only the decorative icon", () => {
-    const markup = renderToStaticMarkup(createElement(BreadcrumbEllipsis));
-
-    expect(markup).not.toMatch(/<span[^>]*aria-hidden="true"[^>]*>.*Más/);
-    expect(markup).toContain("<svg");
-    expect(markup).toMatch(/<svg[^>]*aria-hidden="true"/);
-    expect(markup).toContain(">Más</span>");
-
-    const localized = renderToStaticMarkup(createElement(BreadcrumbEllipsis, { label: "More" }));
-    expect(localized).toContain(">More</span>");
   });
 });
 
