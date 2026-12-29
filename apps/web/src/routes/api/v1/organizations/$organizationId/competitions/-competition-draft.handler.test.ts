@@ -3,6 +3,7 @@ import { REQUEST_ID_HEADER, type GetCompetitionDraftResponse } from "@futrob/api
 import { asActorId } from "@futrob/shared-kernel";
 import type { BffHandlerDeps } from "@/context/bff-route-handler.ts";
 import { createProductApiClient } from "@/context/product-api-client.ts";
+import { handleSearchEntryInvitees } from "@/modules/competitions/server/entry-invitations.handler.ts";
 import { AuthUnauthenticatedError } from "@/modules/identity/server/auth-errors.ts";
 import {
   withBffRequestCorrelation,
@@ -10,7 +11,9 @@ import {
 } from "@/shared/infrastructure/http/request-correlation.ts";
 import {
   COMPETITION_DRAFT_BFF_ROUTE_TEMPLATE,
+  COMPETITION_TEAM_MANAGEMENT_BFF_ROUTE_TEMPLATE,
   handleGetCompetitionDraftBff,
+  handleListCompetitionTeamManagementBff,
 } from "./-competition-draft.handler.ts";
 
 const ORG_B = "org-b";
@@ -235,5 +238,99 @@ describe("competition draft BFF", () => {
     const serialized = JSON.stringify(logged);
     expect(serialized).not.toContain(orgMarker);
     expect(serialized).not.toContain(compMarker);
+  });
+
+  it("forwards identical 404 competitions.not_found envelopes and template logs for team-management and entry-invitations/candidates (#561)", async () => {
+    const reqTeamDraft = "22222222-2222-4222-8222-222222222221";
+    const reqTeamMissing = "22222222-2222-4222-8222-222222222222";
+    const reqCandDraft = "22222222-2222-4222-8222-222222222223";
+    const reqCandMissing = "22222222-2222-4222-8222-222222222224";
+    const logged: BffRequestLogEntry[] = [];
+    const logger = {
+      info: (entry: BffRequestLogEntry) => logged.push(entry),
+      error: (entry: BffRequestLogEntry) => logged.push(entry),
+    };
+    const notFoundFetch: typeof fetch = async (_input, init) => {
+      const reqId = new Headers(init?.headers).get(REQUEST_ID_HEADER) ?? undefined;
+      return Response.json(
+        {
+          code: "competitions.not_found",
+          messageKey: "errors.competitions.not_found",
+          requestId: reqId,
+        },
+        { status: 404 },
+      );
+    };
+
+    for (const [competitionId, requestId] of [
+      [DRAFT_B, reqTeamDraft],
+      [MISSING_ID, reqTeamMissing],
+    ] as const) {
+      const request = new Request(
+        `https://app.futrob.test/api/v1/organizations/${ORG_B}/competitions/${competitionId}/team-management`,
+        { headers: { [REQUEST_ID_HEADER]: requestId } },
+      );
+      const response = await withBffRequestCorrelation(
+        request,
+        () =>
+          handleListCompetitionTeamManagementBff(
+            request,
+            { organizationId: ORG_B, competitionId },
+            makeDeps(notFoundFetch),
+          ),
+        { logger },
+      );
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({
+        code: "competitions.not_found",
+        messageKey: "errors.competitions.not_found",
+        requestId,
+      });
+    }
+
+    for (const [competitionId, requestId] of [
+      [DRAFT_B, reqCandDraft],
+      [MISSING_ID, reqCandMissing],
+    ] as const) {
+      const request = new Request(
+        `https://app.futrob.test/api/v1/organizations/${ORG_B}/competitions/${competitionId}/entry-invitations/candidates?q=abc`,
+        { headers: { [REQUEST_ID_HEADER]: requestId } },
+      );
+      const response = await withBffRequestCorrelation(
+        request,
+        () =>
+          handleSearchEntryInvitees(
+            request,
+            { organizationId: ORG_B, competitionId },
+            async () => ({
+              client: createProductApiClient({
+                actorId: asActorId("actor-a"),
+                internalJobSecret: "test-bff-secret",
+                baseUrl: "https://api.futrob.test/v1",
+                requestId,
+                fetchImpl: notFoundFetch,
+              }),
+            }),
+          ),
+        { logger },
+      );
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({
+        code: "competitions.not_found",
+        messageKey: "errors.competitions.not_found",
+        requestId,
+      });
+    }
+
+    expect(logged.map((entry) => entry.path)).toEqual([
+      COMPETITION_TEAM_MANAGEMENT_BFF_ROUTE_TEMPLATE,
+      COMPETITION_TEAM_MANAGEMENT_BFF_ROUTE_TEMPLATE,
+      "/api/v1/organizations/:organizationId/competitions/:competitionId/entry-invitations/candidates",
+      "/api/v1/organizations/:organizationId/competitions/:competitionId/entry-invitations/candidates",
+    ]);
+    const serialized = JSON.stringify(logged);
+    expect(serialized).not.toContain(ORG_B);
+    expect(serialized).not.toContain(DRAFT_B);
+    expect(serialized).not.toContain(MISSING_ID);
   });
 });

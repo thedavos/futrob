@@ -1045,14 +1045,26 @@ describe("apps/api http competitions", () => {
     const reqParticipantsMissing = "11111111-1111-4111-8111-111111111107";
     const reqParticipantsPublished = "11111111-1111-4111-8111-111111111108";
     const reqParticipantsMismatch = "11111111-1111-4111-8111-111111111109";
+    const reqTeamMgmtDraft = "11111111-1111-4111-8111-111111111111";
+    const reqTeamMgmtMissing = "11111111-1111-4111-8111-111111111112";
+    const reqCandidatesDraft = "11111111-1111-4111-8111-111111111113";
+    const reqCandidatesMissing = "11111111-1111-4111-8111-111111111114";
 
     const detailPath = (competitionId: string) =>
       `/v1/organizations/${orgB.organizationId}/competitions/${competitionId}`;
     const participantsPath = (competitionId: string) => `${detailPath(competitionId)}/participants`;
+    const teamManagementPath = (competitionId: string) =>
+      `${detailPath(competitionId)}/team-management`;
+    const candidatesPath = (competitionId: string) =>
+      `${detailPath(competitionId)}/entry-invitations/candidates?q=abc`;
 
     const detailRouteTemplate = "/v1/organizations/:organizationId/competitions/:competitionId";
     const participantsRouteTemplate =
       "/v1/organizations/:organizationId/competitions/:competitionId/participants";
+    const teamManagementRouteTemplate =
+      "/v1/organizations/:organizationId/competitions/:competitionId/team-management";
+    const candidatesRouteTemplate =
+      "/v1/organizations/:organizationId/competitions/:competitionId/entry-invitations/candidates";
 
     const hiddenOutcomes = [
       {
@@ -1116,6 +1128,44 @@ describe("apps/api http competitions", () => {
         },
         routeTemplate: participantsRouteTemplate,
         rawIds: [orgB.organizationId, draftAId],
+      },
+      {
+        outcome: await readHidden(ownerA, teamManagementPath(draftBId), reqTeamMgmtDraft),
+        expectedLog: {
+          permission: "competitions.participants.read",
+          reason: "no-assignment",
+          visibilityReason: "no-assignment",
+        },
+        routeTemplate: teamManagementRouteTemplate,
+        rawIds: [orgB.organizationId, draftBId],
+      },
+      {
+        outcome: await readHidden(ownerA, teamManagementPath(missingId), reqTeamMgmtMissing),
+        expectedLog: {
+          permission: "competitions.participants.read",
+          reason: "scope-not-found",
+        },
+        routeTemplate: teamManagementRouteTemplate,
+        rawIds: [orgB.organizationId, missingId],
+      },
+      {
+        outcome: await readHidden(ownerA, candidatesPath(draftBId), reqCandidatesDraft),
+        expectedLog: {
+          permission: "competitions.invitations.manage",
+          reason: "no-assignment",
+          visibilityReason: "no-assignment",
+        },
+        routeTemplate: candidatesRouteTemplate,
+        rawIds: [orgB.organizationId, draftBId],
+      },
+      {
+        outcome: await readHidden(ownerA, candidatesPath(missingId), reqCandidatesMissing),
+        expectedLog: {
+          permission: "competitions.invitations.manage",
+          reason: "scope-not-found",
+        },
+        routeTemplate: candidatesRouteTemplate,
+        rawIds: [orgB.organizationId, missingId],
       },
     ] as const;
 
@@ -1326,6 +1376,48 @@ describe("apps/api http competitions", () => {
       code: "authorization.forbidden",
       messageKey: "errors.authorization.forbidden",
     });
+
+    // The same competition-visible staff without participants.read / invitations.manage still gets
+    // 403 on team-management and entry-invitations/candidates, while the owner gets 200 on both.
+    const staffDeniedTeamMgmt = await app.request(teamManagementPath(publishedBId), {
+      headers: serviceHeaders(staffB),
+    });
+    expect(staffDeniedTeamMgmt.status).toBe(403);
+    expect(await staffDeniedTeamMgmt.json()).toMatchObject({
+      code: "authorization.forbidden",
+      messageKey: "errors.authorization.forbidden",
+    });
+    expect(
+      (
+        await app.request("/v1/authorization/grants", {
+          method: "PUT",
+          headers: serviceHeaders(ownerB),
+          body: JSON.stringify({
+            targetActorId: staffB,
+            organizationId: orgB.organizationId,
+            competitionId: publishedBId,
+            permission: "competitions.invitations.manage",
+            effect: "deny",
+            scopeType: "competition",
+            scopeId: publishedBId,
+          }),
+        })
+      ).status,
+    ).toBe(200);
+    const staffDeniedCandidates = await app.request(candidatesPath(publishedBId), {
+      headers: serviceHeaders(staffB),
+    });
+    expect(staffDeniedCandidates.status).toBe(403);
+    expect(await staffDeniedCandidates.json()).toMatchObject({
+      code: "authorization.forbidden",
+      messageKey: "errors.authorization.forbidden",
+    });
+    expect(
+      (await app.request(teamManagementPath(draftBId), { headers: serviceHeaders(ownerB) })).status,
+    ).toBe(200);
+    expect(
+      (await app.request(candidatesPath(draftBId), { headers: serviceHeaders(ownerB) })).status,
+    ).toBe(200);
 
     // Cross-organization write attempts are still denied and the owner's draft stays intact.
     expect(
