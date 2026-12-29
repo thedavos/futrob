@@ -34,7 +34,7 @@ function installOnboardingApi(
     currentStep: "intention",
     ...saved,
   };
-  installFakeApi({
+  return installFakeApi({
     "/identity/onboarding": (_url, init) => {
       if (init?.method === "PATCH") {
         status = { ...status, ...(JSON.parse(String(init.body)) as Partial<OnboardingStatusDto>) };
@@ -82,6 +82,35 @@ it("walks a new account through the player steps to the review without reloading
   await user.click(screen.getByRole("button", { name: "Continuar" }));
 
   expect(await screen.findByText("AnaEA10")).toBeInTheDocument();
+});
+
+it("selects an EA cross-play club without changing the Xbox account", async () => {
+  const api = installOnboardingApi({ path: "player", currentStep: "club" });
+  await saveOnboardingDraft("ana", {
+    ...emptyOnboardingDraft(),
+    path: "player",
+    gameAccount: { identifier: "AnaEA", platform: "xbox" },
+  });
+  const club = {
+    providerKey: "ea-clubs",
+    externalClubId: "148218",
+    name: "Peru FC",
+    platform: "common-gen5",
+    gameEdition: "fc27",
+    imageUrl: null,
+  };
+  api.routes["/game-data/clubs/search"] = (url) =>
+    Response.json({ clubs: url.searchParams.get("platform") === club.platform ? [club] : [] });
+  const user = userEvent.setup();
+  renderApp("/(onboarding)/club", { queryClient: createMobileQueryClient() });
+  await user.type(await screen.findByRole("textbox", { name: "Nombre o ID del club" }), "Peru");
+  await user.click(screen.getByRole("button", { name: "Buscar" }));
+  await user.click(await screen.findByRole("button", { name: /Peru FC · Seleccionar/ }));
+  await user.click(await screen.findByRole("button", { name: "Elegir Peru FC" }));
+
+  expect(await screen.findByText("Xbox")).toBeInTheDocument();
+  expect(screen.getByText("Peru FC")).toBeInTheDocument();
+  expect(currentLocation()?.pathname).toBe("/(onboarding)/review");
 });
 
 it("keeps the organization path on its first step", async () => {

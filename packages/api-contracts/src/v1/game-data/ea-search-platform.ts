@@ -45,12 +45,11 @@ export function eaSearchPlatformFromGamePlatform(platform: GamePlatform | null):
   switch (platform) {
     case GAME_PLATFORM.PLAYSTATION:
       return EA_SEARCH_PLATFORM.PS5;
-    case GAME_PLATFORM.XBOX:
-      return EA_SEARCH_PLATFORM.XBOX;
     case GAME_PLATFORM.NINTENDO_SWITCH_1:
     case GAME_PLATFORM.NINTENDO_SWITCH_2:
       return EA_SEARCH_PLATFORM.NINTENDO;
     case GAME_PLATFORM.PC:
+    case GAME_PLATFORM.XBOX:
     case null:
       return EA_SEARCH_PLATFORM.CROSS_GEN;
   }

@@ -65,7 +65,7 @@ afterEach(async () => {
 describe("native onboarding flow", () => {
   it.each([
     ["playstation", "ps5"],
-    ["xbox", "xbox"],
+    ["xbox", "common-gen5"],
     ["pc", "common-gen5"],
     ["nintendo-switch-1", "nx"],
     ["nintendo-switch-2", "nx"],
