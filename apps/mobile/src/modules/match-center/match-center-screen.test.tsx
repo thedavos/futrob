@@ -2021,4 +2021,68 @@ describe("Match Center entry points", () => {
     expect(await screen.findByText("Competición no disponible")).toBeTruthy();
     expect(screen.queryByText("No hay disputas pendientes")).toBeNull();
   });
+
+  it("exposes rival confirmation for a dual-role organizer+away captain and hides forbidden team noise for a pure organizer (#564)", async () => {
+    const awayPending = fx.pendingSelection([
+      "confirm",
+      "reject",
+      "propose_alternative",
+      "open_dispute",
+    ]);
+    const operatorDossier = {
+      ...fx.disputeCase(),
+      selection: awayPending.selection,
+      activeDispute: null,
+      allowedActions: [] as string[],
+    };
+    const harness = matchCenterApi({
+      access: { home: true, away: true, approve: true },
+      selection: awayPending,
+    });
+    harness.api.routes["/organizations/org-1/encounters/encounter-1/match-center"] = () =>
+      Response.json({
+        encounter: view,
+        candidates: { status: "ready", data: candidates },
+        scheduleChanges: {
+          status: "ready",
+          data: { requests: [], creation: { blockedReason: null, teams: [], scopes: [] } },
+        },
+        providerSync: null,
+        access: { homeCanPropose: true, awayCanPropose: true, canApproveResults: true },
+        teamSelections: {
+          home: { status: "forbidden" },
+          away: { status: "ready", data: awayPending },
+        },
+        operatorSelection: { status: "ready", data: operatorDossier },
+      });
+    const dual = renderApp(ROUTE);
+
+    expect(await screen.findByRole("button", { name: "Confirmar propuesta" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Revisión de la organización" })).toBeTruthy();
+    dual.unmount();
+
+    // Pure organizer with no Team representation hides the forbidden Team panel alongside review.
+    harness.api.routes["/organizations/org-1/encounters/encounter-1/match-center"] = () =>
+      Response.json({
+        encounter: view,
+        candidates: { status: "ready", data: candidates },
+        scheduleChanges: {
+          status: "ready",
+          data: { requests: [], creation: { blockedReason: null, teams: [], scopes: [] } },
+        },
+        providerSync: null,
+        access: { homeCanPropose: true, awayCanPropose: true, canApproveResults: true },
+        teamSelections: {
+          home: { status: "forbidden" },
+          away: { status: "forbidden" },
+        },
+        operatorSelection: { status: "ready", data: operatorDossier },
+      });
+    renderApp(ROUTE);
+
+    expect(
+      await screen.findByRole("heading", { name: "Revisión de la organización" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Selección oficial" })).toBeNull();
+  });
 });

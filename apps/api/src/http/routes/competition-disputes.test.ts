@@ -3,11 +3,13 @@ import {
   accessGrantSchema,
   apiErrorSchema,
   createInvitationResponseSchema,
+  getMatchCenterResponseSchema,
   listCompetitionDisputesResponseSchema,
   officialSelectionCommandResponseSchema,
 } from "@futrob/api-contracts";
+import { matchCenterTeamSides } from "@futrob/sdk";
 import { asFixtureStageId } from "@futrob/scheduling";
-import { asCompetitionId, asEncounterId } from "@futrob/shared-kernel";
+import { asActorId, asCompetitionId, asEncounterId } from "@futrob/shared-kernel";
 import { InMemoryProviderMatchRepository } from "@/adapters/game-data/persistence/in-memory.repository.ts";
 import { createApp } from "@/app.ts";
 import {
@@ -30,7 +32,7 @@ const QUEUE = `/v1/organizations/${ORG}/competitions/${COMPETITION}/disputes`;
 const SELECTION = `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/official-selection`;
 
 async function setup() {
-  const { modules } = await seedComposition({
+  const { modules, project } = await seedComposition({
     pool: undefined,
     matches: new InMemoryProviderMatchRepository(),
   });
@@ -51,7 +53,7 @@ async function setup() {
     expect(response.status).toBe(200);
     return listCompetitionDisputesResponseSchema.parse(await response.json());
   };
-  return { app, modules, send, queue };
+  return { app, modules, project, send, queue };
 }
 
 async function dispute(send: Awaited<ReturnType<typeof setup>>["send"]) {
@@ -290,5 +292,110 @@ describe("GET /organizations/:organizationId/competitions/:competitionId/dispute
     );
 
     expect((await send(OPERATOR, `${QUEUE}?limit=1&cursor=invalid`)).status).toBe(400);
+  });
+
+  it("lets a dual-role organizer and away captain read the authorized side in GET /match-center and confirm once as team_agreement (#564)", async () => {
+    const { modules, project, send } = await setup();
+    const dualOrganizer = asActorId("actor-dual-organizer-captain");
+    const now = new Date("2026-09-14T19:00:00.000Z");
+
+    // Dual-role organizer: organization organizer AND captain of AWAY (not on HOME's roster).
+    await modules.organizations.repositories.memberships.add({
+      organizationId: ORG,
+      actorId: dualOrganizer,
+      role: "organizer",
+      createdAt: now,
+    });
+    const dualProfile = await modules.teams.repositories.profiles.saveIfAbsent({
+      id: "profile-dual-organizer",
+      actorId: dualOrganizer,
+      createdAt: now,
+    });
+    await modules.teams.repositories.rosters.add({
+      id: "roster-dual-organizer",
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      teamId: AWAY,
+      playerProfileId: dualProfile.id,
+      gameAccountId: null,
+      role: "captain",
+      createdAt: now,
+    });
+
+    const proposed = await send(HOME_CAPTAIN, `${SELECTION}/proposals`, {
+      actingTeamId: HOME,
+      selections: slot("m-1"),
+      expectedVersion: 0,
+      commandKey: "dual-home-propose",
+    });
+    expect(proposed.status).toBe(200);
+    const proposalId = officialSelectionCommandResponseSchema.parse(await proposed.json()).proposal!
+      .id;
+
+    // Composite read for the dual-role organizer: org-wide propose makes both *CanPropose true,
+    // home selection is forbidden (no representation), away selection is ready with rival answers.
+    const matchCenterRes = await send(
+      dualOrganizer,
+      `/v1/organizations/${ORG}/encounters/${ENCOUNTER}/match-center`,
+    );
+    expect(matchCenterRes.status).toBe(200);
+    const matchCenter = getMatchCenterResponseSchema.parse(await matchCenterRes.json());
+    expect(matchCenter.access).toEqual({
+      homeCanPropose: true,
+      awayCanPropose: true,
+      canApproveResults: true,
+    });
+    expect(matchCenter.teamSelections.home).toEqual({ status: "forbidden" });
+    expect(matchCenter.teamSelections.away.status).toBe("ready");
+    if (matchCenter.teamSelections.away.status === "ready") {
+      expect(matchCenter.teamSelections.away.data.allowedActions).toEqual(
+        expect.arrayContaining(["confirm", "reject", "propose_alternative", "open_dispute"]),
+      );
+    }
+    expect(matchCenter.operatorSelection.status).toBe("ready");
+    expect(
+      matchCenterTeamSides({
+        access: matchCenter.access,
+        selections: matchCenter.teamSelections,
+      }),
+    ).toEqual(["away"]);
+
+    // Pure organizer without Team representation cannot confirm as AWAY.
+    const operatorDenied = await send(OPERATOR, `${SELECTION}/proposals/${proposalId}/confirm`, {
+      actingTeamId: AWAY,
+      expectedVersion: 1,
+      commandKey: "pure-operator-confirm",
+    });
+    expect(operatorDenied.status).toBe(403);
+
+    // Dual-role organizer confirms as AWAY captain; replay preserves the single approval,
+    // single standings projection and single confirmation audit action.
+    const confirmBody = {
+      actingTeamId: AWAY,
+      expectedVersion: 1,
+      commandKey: "dual-organizer-confirm",
+    };
+    const confirmed = await send(
+      dualOrganizer,
+      `${SELECTION}/proposals/${proposalId}/confirm`,
+      confirmBody,
+    );
+    expect(confirmed.status).toBe(200);
+    const first = officialSelectionCommandResponseSchema.parse(await confirmed.json());
+    expect(first.selection.status).toBe("approved");
+    expect(first.approvedResult).toMatchObject({ approvalBasis: "team_agreement" });
+    expect(first.replayed).toBe(false);
+
+    const replayed = await send(
+      dualOrganizer,
+      `${SELECTION}/proposals/${proposalId}/confirm`,
+      confirmBody,
+    );
+    expect(replayed.status).toBe(200);
+    const second = officialSelectionCommandResponseSchema.parse(await replayed.json());
+    expect(second.replayed).toBe(true);
+    expect(second.approvedResult?.id).toBe(first.approvedResult?.id);
+    expect(second.actions.filter((action) => action.type === "confirmed")).toHaveLength(1);
+    expect(project).toHaveBeenCalledTimes(1);
   });
 });

@@ -366,4 +366,56 @@ describe("Match Center with manual results", () => {
     expect(api.paths()).toEqual([]);
     expect(document.body.textContent).not.toMatch(/\bEA\b/);
   });
+
+  it("exposes rival confirmation and aligns the Overview tab hint for a dual-role manual organizer+away captain (#564)", async () => {
+    const awayPending = withManualReferences(
+      pendingSelection(["confirm", "reject", "propose_alternative", "open_dispute"]),
+    );
+    const operatorDossier = withManualReferences(pendingSelection([]));
+    const list = manualList({ candidates: [...homeCaptures], playerStatsEnabled: false });
+    const matchCenter: GetMatchCenterResponse = {
+      encounter: encounterView({
+        home: { teamId: "team-home", name: "Cuervos FC", externalClub: null },
+        away: { teamId: "team-away", name: "Maderas FC", externalClub: null },
+      }),
+      candidates: { status: "ready", data: readyCandidates([]) },
+      scheduleChanges: { status: "forbidden" },
+      providerSync: null,
+      access: { homeCanPropose: true, awayCanPropose: true, canApproveResults: true },
+      resultSource: "manual",
+      manualPlayerStatsEnabled: false,
+      teamSelections: {
+        home: { status: "forbidden" },
+        away: { status: "ready", data: awayPending },
+      },
+      operatorSelection: { status: "ready", data: operatorDossier },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "https://web.test");
+        if (url.pathname === "/api/v1/authorization/effective-access/batch")
+          return fx.accessBatch(init);
+        if (url.pathname === "/api/v1/authorization/effective-access") return responseAccess(url);
+        if (url.pathname === `${ENCOUNTER}/match-center`) return Response.json(matchCenter);
+        if (url.pathname === MANUAL) return Response.json(list);
+        return Response.json({ code: "api.not_found" }, { status: 404 });
+      }),
+    );
+
+    const user = open();
+    expect(await screen.findByRole("button", { name: "Confirmar propuesta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rechazar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Abrir disputa" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^Expediente/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^Marcadores/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: /^Resumen/ }));
+    expect(
+      screen.getByText(
+        /continúa en Marcadores para cargar, proponer o confirmar el resultado oficial/i,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Carga y confirmación/)).toBeNull();
+  });
 });

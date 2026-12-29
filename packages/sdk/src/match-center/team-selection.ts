@@ -1,4 +1,5 @@
 import type {
+  GetMatchCenterResponse,
   OfficialSelectionCommandResponse,
   OfficialSelectionViewDto,
 } from "@futrob/api-contracts";
@@ -29,6 +30,32 @@ export const TEAM_COMMANDS = [
   "open_dispute",
 ] as const;
 export type TeamCommand = (typeof TEAM_COMMANDS)[number];
+
+export type MatchCenterTeamSide = "home" | "away";
+
+const MATCH_CENTER_SIDES: readonly MatchCenterTeamSide[] = ["home", "away"];
+
+/**
+ * Resolves the Team sides an actor speaks for from the composite `GET /match-center` read (#564).
+ *
+ * Organization operators often hold org-wide `official-selection.propose` (`homeCanPropose` and
+ * `awayCanPropose` both true) while representing only one Team (or neither). Sides whose server
+ * selection read succeeded (`status === "ready"`) are authoritative: when at least one side is
+ * ready, forbidden sides are excluded so a dual-role organizer+captain lands on their authorized
+ * Team instead of hiding the panel behind an unauthorized sibling side. When no side is ready,
+ * `access.*CanPropose` stays the fallback so non-operators still see the refusal state and pure
+ * operators hide it alongside their dossier.
+ */
+export function matchCenterTeamSides(input: {
+  readonly access: Pick<GetMatchCenterResponse["access"], "homeCanPropose" | "awayCanPropose">;
+  readonly selections: GetMatchCenterResponse["teamSelections"];
+}): readonly MatchCenterTeamSide[] {
+  const ready = MATCH_CENTER_SIDES.filter((side) => input.selections[side].status === "ready");
+  if (ready.length > 0) return ready;
+  return MATCH_CENTER_SIDES.filter((side) =>
+    side === "home" ? input.access.homeCanPropose : input.access.awayCanPropose,
+  );
+}
 
 export type ReasonCommand = Extract<TeamCommand, "reject" | "propose_alternative" | "open_dispute">;
 

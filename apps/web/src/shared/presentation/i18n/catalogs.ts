@@ -449,6 +449,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly requests: number;
     readonly actions: number;
   };
+  readonly "manual.encounter.overview.pendingDescription": { readonly tab: string };
   readonly "manual.encounter.slot.clear": { readonly slot: number };
   readonly "manual.encounter.next.pick": { readonly slot: number };
   readonly "manual.encounter.selection.slot.played": { readonly time: string };
@@ -956,6 +957,7 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
     readonly requests: number;
     readonly actions: number;
   };
+  readonly "encounter.overview.pendingDescription": { readonly tab: string };
   readonly "encounter.overview.scheduleAlert": { readonly count: number };
   readonly "encounter.candidate.officialIn": { readonly slot: number };
   readonly "settings.sessionRevokeLabel": { readonly device: string };
