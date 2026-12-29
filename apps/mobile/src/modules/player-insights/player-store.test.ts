@@ -160,6 +160,29 @@ describe("Player Plus native store", () => {
     sdk.getCustomerInfo.mockResolvedValue(active);
     expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe("waiting");
   });
+  it("reports an expired subscription on the first restore when the refreshed store and server agree", async () => {
+    sdk.restorePurchases.mockResolvedValueOnce(active);
+    sdk.getCustomerInfo.mockResolvedValue(inactive);
+    expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe("empty");
+  });
+  it("does not treat an expired restore from the paywall as a new payment", async () => {
+    paywall.mockResolvedValue("RESTORED");
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("empty");
+  });
+  it("keeps a completed payment pending even when the store and server have not updated yet", async () => {
+    paywall.mockResolvedValue("PURCHASED");
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("waiting");
+  });
+  it("allows a new subscription when only the device cache still shows Plus", async () => {
+    let cached: typeof active | typeof inactive = active;
+    sdk.getCustomerInfo.mockImplementation(async () => cached);
+    sdk.invalidateCustomerInfoCache.mockImplementationOnce(async () => {
+      cached = inactive;
+    });
+    paywall.mockResolvedValue("CANCELLED");
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("cancelled");
+    expect(paywall).toHaveBeenCalledOnce();
+  });
   it("abandons a purchase when the account changes while loading packages", async () => {
     sdk.getOfferings.mockImplementationOnce(async () => {
       await clearSession();

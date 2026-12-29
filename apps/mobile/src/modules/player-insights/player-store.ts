@@ -138,7 +138,7 @@ async function checkout(
   Purchases: typeof PurchasesSDK,
   action: StoreChoice | "subscribe",
   current: () => boolean,
-): Promise<StoreResult | "paid"> {
+): Promise<StoreResult | "paid" | "restored"> {
   const offering = (await Purchases.getOfferings()).all.player_plus;
   if (!offering) return "unavailable";
   const choices = subscriptions(offering);
@@ -166,8 +166,8 @@ async function checkout(
     if (!current()) return "cancelled";
     const result = await RevenueCatUI.presentPaywall({ offering, displayCloseButton: true });
     if (result === PAYWALL_RESULT.CANCELLED) return "cancelled";
-    if (result !== PAYWALL_RESULT.PURCHASED && result !== PAYWALL_RESULT.RESTORED)
-      return "unavailable";
+    if (result === PAYWALL_RESULT.RESTORED) return "restored";
+    if (result !== PAYWALL_RESULT.PURCHASED) return "unavailable";
   }
   return "paid";
 }
@@ -182,7 +182,7 @@ export async function runPlayerStore(
   if (!key || !current() || inFlight) return "unavailable";
   inFlight = true;
   let pendingCode: string | undefined;
-  let confirming = false;
+  let paymentCompleted = false;
   try {
     await signOut;
     if (!current()) return "cancelled";
@@ -201,16 +201,17 @@ export async function runPlayerStore(
       if (!current()) return "cancelled";
       await RevenueCatUI.presentCustomerCenter();
     } else if (action === "restore") {
-      const restored = await Purchases.restorePurchases();
-      if (!hasPlayerPlus(restored, store.sandbox)) return "empty";
-      confirming = true;
+      // Restore can return cached access from before expiry. Reconcile below.
+      await Purchases.restorePurchases();
     } else {
+      await Purchases.invalidateCustomerInfoCache();
+      if (!current()) return "cancelled";
       const info = await Purchases.getCustomerInfo();
-      if (!hasPlayerPlus(info, store.sandbox)) {
-        const result = await checkout(Purchases, action, current);
-        if (result !== "paid") return result;
-      }
-      confirming = true;
+      if (!current()) return "cancelled";
+      if (hasPlayerPlus(info, store.sandbox)) return "waiting";
+      const result = await checkout(Purchases, action, current);
+      if (result !== "paid" && result !== "restored") return result;
+      paymentCompleted = result === "paid";
     }
     if (!current()) return "cancelled";
     await Purchases.invalidateCustomerInfoCache();
@@ -219,11 +220,11 @@ export async function runPlayerStore(
     const verified = await billing.openPlayerStore();
     if (!current() || verified.appUserId !== store.appUserId) return "cancelled";
     if (verified.active) return "active";
-    return confirming || hasPlayerPlus(info, store.sandbox) ? "waiting" : "empty";
+    return paymentCompleted || hasPlayerPlus(info, store.sandbox) ? "waiting" : "empty";
   } catch (error) {
     if (!current()) return "cancelled";
     const failure = purchaseFailure.safeParse(error).data;
-    if (confirming || (pendingCode && failure?.code === pendingCode)) return "waiting";
+    if (paymentCompleted || (pendingCode && failure?.code === pendingCode)) return "waiting";
     return failure?.userCancelled ? "cancelled" : "unavailable";
   } finally {
     inFlight = false;
