@@ -510,7 +510,7 @@ export const en: Catalog = {
   "settings.deleteStatusError": "We could not check your account status.",
   "settings.deleteBlockedTitle": "Before you request deletion",
   "settings.deleteBlockerOrganizer":
-    "You are the only organizer of {organization}. Give the organizer role to someone else or archive its active competitions.",
+    "You are the only organizer of {organization}. Give the organizer role to someone else, or archive its active competitions and cancel its plan payment or renewal.",
   "settings.deleteBlockerCaptain":
     "You captain {team} in {competition}. Hand the captaincy to another player.",
   "settings.deleteScheduled": "Your account will be deleted on {date}.",

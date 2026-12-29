@@ -206,6 +206,29 @@ suite("account deletion on Postgres", () => {
     expect(await count(`auth_sessions WHERE user_id = 'user-alex'`, [])).toBe(2);
   });
 
+  it("waits while an organization without another organizer keeps paying its plan", async () => {
+    const { pool } = isolated;
+    const blockers = async () => {
+      const status = await modules.accountDeletion.get.execute({ actorId: alex });
+      return status.isOk() ? status.value.blockers.map((blocker) => blocker.kind) : null;
+    };
+    await pool.query("UPDATE competitions SET status = 'finished' WHERE id = 'comp-live'");
+    expect(await blockers()).toEqual([]);
+
+    await pool.query(
+      `INSERT INTO billing_orders (id, organization_id, provider, country, plan_key, price_id, phase)
+         VALUES ('order-org', 'org-1', 'paddle', 'PE', 'pro', 'price-pro', 'active')`,
+    );
+    expect(await blockers()).toEqual(["sole-organizer"]);
+
+    // Once its cancellation is scheduled it only runs out.
+    await pool.query("UPDATE billing_orders SET ending = true WHERE id = 'order-org'");
+    expect(await blockers()).toEqual([]);
+
+    await pool.query("DELETE FROM billing_orders WHERE id = 'order-org'");
+    await pool.query("UPDATE competitions SET status = 'published' WHERE id = 'comp-live'");
+  });
+
   it("schedules after the blockers are resolved and signs out every session", async () => {
     await isolated.pool.query(
       `INSERT INTO organization_memberships (organization_id, actor_id, role, created_at)
