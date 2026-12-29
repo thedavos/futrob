@@ -4431,8 +4431,8 @@ export const es = {
   "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
     `${candidates === 1 ? "1 marcador cargado" : `${candidates} marcadores cargados`} · ${requests === 1 ? "1 reprogramación" : `${requests} reprogramaciones`} · ${actions === 1 ? "1 evento en historial" : `${actions} eventos en historial`}`,
   "manual.encounter.overview.openSelection": "Ver marcadores cargados",
-  "manual.encounter.overview.pendingDescription":
-    "Revisa los partidos programados y continúa en Carga y confirmación para cargar, proponer o confirmar el resultado oficial.",
+  "manual.encounter.overview.pendingDescription": ({ tab }) =>
+    `Revisa los partidos programados y continúa en ${tab} para cargar, proponer o confirmar el resultado oficial.`,
   "manual.encounter.selection.lockedNotice":
     "El resultado oficial ya fue aprobado. Los marcadores quedan en solo lectura.",
   "manual.encounter.slots.description": "Este es el marcador que propondrás al rival.",
@@ -4582,8 +4582,8 @@ export const es = {
   "encounter.overview.openReview": "Ver expediente",
   "encounter.overview.openSchedule": "Ver reprogramación",
   "encounter.overview.pendingTitle": "Estado del enfrentamiento",
-  "encounter.overview.pendingDescription":
-    "Revisa los partidos programados y continúa en Selección y candidatos EA para proponer o confirmar el resultado oficial.",
+  "encounter.overview.pendingDescription": ({ tab }) =>
+    `Revisa los partidos programados y continúa en ${tab} para proponer o confirmar el resultado oficial.`,
   "encounter.overview.scheduleAlert": ({ count }) =>
     count === 1
       ? "Hay 1 solicitud de reprogramación activa en este enfrentamiento."

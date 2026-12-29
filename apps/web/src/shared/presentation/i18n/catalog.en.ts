@@ -4605,8 +4605,8 @@ export const en: Catalog = {
   "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
     `${candidates === 1 ? "1 score entered" : `${candidates} scores entered`} · ${requests === 1 ? "1 reschedule request" : `${requests} reschedule requests`} · ${actions === 1 ? "1 history event" : `${actions} history events`}`,
   "manual.encounter.overview.openSelection": "View entered scores",
-  "manual.encounter.overview.pendingDescription":
-    "Review the scheduled matches and continue in Entry & confirmation to enter, propose or confirm the official result.",
+  "manual.encounter.overview.pendingDescription": ({ tab }) =>
+    `Review the scheduled matches and continue in ${tab} to enter, propose or confirm the official result.`,
   "manual.encounter.selection.lockedNotice":
     "The official result has been approved. Scores are now read-only.",
   "manual.encounter.slots.description": "This is the score you will propose to the opponent.",
@@ -4755,8 +4755,8 @@ export const en: Catalog = {
   "encounter.overview.openReview": "View case file",
   "encounter.overview.openSchedule": "View rescheduling",
   "encounter.overview.pendingTitle": "Encounter status",
-  "encounter.overview.pendingDescription":
-    "Review scheduled matches and continue in Selection & EA candidates to propose or confirm the official result.",
+  "encounter.overview.pendingDescription": ({ tab }) =>
+    `Review scheduled matches and continue in ${tab} to propose or confirm the official result.`,
   "encounter.overview.scheduleAlert": ({ count }) =>
     count === 1
       ? "There is 1 active rescheduling request on this encounter."
