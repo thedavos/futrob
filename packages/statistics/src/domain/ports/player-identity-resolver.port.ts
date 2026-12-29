@@ -9,6 +9,8 @@ export type PlayerIdentityResolution =
 
 export interface PlayerIdentityQuery {
   readonly externalPlayerId: string;
+  /** Name the provider shows for the player: the identifier the player declares (DEC-073). */
+  readonly displayName: string;
   readonly platform: string;
   readonly gameEdition: string;
   readonly organizationId?: string;

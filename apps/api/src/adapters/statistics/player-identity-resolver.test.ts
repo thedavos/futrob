@@ -72,6 +72,75 @@ describe("TeamsPlayerIdentityResolver", () => {
     });
   });
 
+  it.each([
+    { roster: "pins the account", gameAccountId: "account-1" },
+    { roster: "names no account", gameAccountId: null },
+  ])("matches EA's numeric player by its name when the roster $roster", async (roster) => {
+    const accounts = repositoryWith([
+      account({
+        identifier: "Vcaliari",
+        normalizedIdentifier: "vcaliari",
+        providerExternalPlayerId: null,
+      }),
+    ]);
+    const rosters = rosterRepositoryWith([membership({ gameAccountId: roster.gameAccountId })]);
+
+    await expect(
+      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
+        externalPlayerId: "922546779",
+        displayName: "Vcaliari",
+        platform: "common-gen5",
+        gameEdition: "fc26",
+        organizationId: "organization-1",
+        competitionId: "competition-1",
+        teamId: "team-1",
+      }),
+    ).resolves.toEqual({
+      status: "matched",
+      playerProfileId: "profile-1",
+      gameAccountId: "account-1",
+    });
+  });
+
+  it.each([
+    {
+      other: "the account with that id",
+      linked: [
+        account({
+          id: "account-2",
+          playerProfileId: "profile-2",
+          identifier: "Renamed",
+          normalizedIdentifier: "renamed",
+          providerExternalPlayerId: "922546779",
+        }),
+      ],
+      expected: { status: "matched", playerProfileId: "profile-2", gameAccountId: "account-2" },
+    },
+    { other: "nobody", linked: [], expected: { status: "unmatched" } },
+  ])("gives $other the statistics when the name's account has another EA id", async (scenario) => {
+    const accounts = repositoryWith([
+      account({
+        identifier: "Vcaliari",
+        normalizedIdentifier: "vcaliari",
+        providerExternalPlayerId: "922546780",
+      }),
+      ...scenario.linked,
+    ]);
+    const rosters = rosterRepositoryWith([membership({ gameAccountId: "account-1" })]);
+
+    await expect(
+      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
+        externalPlayerId: "922546779",
+        displayName: "Vcaliari",
+        platform: "common-gen5",
+        gameEdition: "fc26",
+        organizationId: "organization-1",
+        competitionId: "competition-1",
+        teamId: "team-1",
+      }),
+    ).resolves.toEqual(scenario.expected);
+  });
+
   it("falls back to the normalized declared identifier", async () => {
     const accounts = repositoryWith([
       account({
@@ -158,6 +227,7 @@ describe("TeamsPlayerIdentityResolver", () => {
     ]);
     const scoped = (externalPlayerId: string, teamId?: string): PlayerIdentityQuery => ({
       externalPlayerId,
+      displayName: "",
       platform: "common-gen5",
       gameEdition: "FC 26",
       organizationId: "organization-1",
@@ -175,8 +245,18 @@ describe("TeamsPlayerIdentityResolver", () => {
       scoped("ea-stolen", "team-1"),
       scoped("ea-cross", "team-1"),
       scoped("ea-unknown", "team-1"),
-      { externalPlayerId: "ea-global", platform: "playstation", gameEdition: "fc26" },
-      { externalPlayerId: "ea-pinned", platform: "unsupported", gameEdition: "fc26" },
+      {
+        externalPlayerId: "ea-global",
+        displayName: "",
+        platform: "playstation",
+        gameEdition: "fc26",
+      },
+      {
+        externalPlayerId: "ea-pinned",
+        displayName: "",
+        platform: "unsupported",
+        gameEdition: "fc26",
+      },
     ];
     const resolver = new TeamsPlayerIdentityResolver(rosters, accounts);
     const alone = [];
@@ -207,8 +287,11 @@ describe("TeamsPlayerIdentityResolver", () => {
   });
 });
 
-async function resolveOne(resolver: TeamsPlayerIdentityResolver, query: PlayerIdentityQuery) {
-  const [resolution] = await resolver.resolveMany([query]);
+async function resolveOne(
+  resolver: TeamsPlayerIdentityResolver,
+  query: Omit<PlayerIdentityQuery, "displayName"> & { readonly displayName?: string },
+) {
+  const [resolution] = await resolver.resolveMany([{ displayName: "", ...query }]);
   return resolution;
 }
 
