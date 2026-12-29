@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import type { CompetitionDto } from "@futrob/api-contracts";
 import { OperatorActivityPage } from "./competition-activity-page.tsx";

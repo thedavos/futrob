@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Button, typography } from "@futrob/ui";

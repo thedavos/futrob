@@ -1,5 +1,3 @@
-"use client";
-
 import { PageTrail } from "@/shared/presentation/page-trail.tsx";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";

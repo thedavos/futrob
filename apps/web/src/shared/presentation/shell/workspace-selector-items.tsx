@@ -1,25 +1,16 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
-import { applyStyles, Tooltip, TooltipContent, TooltipTrigger } from "@futrob/ui";
+import { applyStyles } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { BuildingsIcon, PlusIcon, TrophyIcon } from "@phosphor-icons/react";
 import { OrganizationAvatar } from "@/modules/organizations/presentation/organization-avatar.tsx";
 import { ClubCrestAvatar, WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
-import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { WORKSPACE_SELECTION_KIND, type WorkspaceSelection } from "./workspace-selection.ts";
 import {
-  type WorkspaceDisplayRole,
   type WorkspaceSelectorClubOption,
   type WorkspaceSelectorOrgOption,
 } from "./workspace-selector-model.ts";
-import { WORKSPACE_ROLE_ICONS, workspaceRoleMessageKey } from "./workspace-role-icons.ts";
 
 const styles = stylex.create({
-  icon: {
-    width: "1rem",
-    height: "1rem",
-  },
   prominentIcon: { width: "1.375rem", height: "1.375rem", color: "inherit" },
   iconMuted: {
     width: "1rem",
@@ -27,31 +18,7 @@ const styles = stylex.create({
     flexShrink: 0,
     color: colors.mutedForeground,
   },
-  roleTrigger: {
-    marginLeft: "auto",
-    display: "inline-flex",
-    flexShrink: 0,
-    color: colors.mutedForeground,
-  },
 });
-
-export function RoleIcon({ role }: { readonly role: WorkspaceDisplayRole }) {
-  const { t } = useI18n();
-  const Icon = WORKSPACE_ROLE_ICONS[role];
-  const label = t(workspaceRoleMessageKey(role));
-  const trigger = applyStyles(styles.roleTrigger);
-  const icon = applyStyles(styles.icon);
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<span className={trigger.className} style={trigger.style} tabIndex={-1} />}
-      >
-        <Icon aria-hidden="true" className={icon.className} style={icon.style} />
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 export function SelectorTriggerIcon({
   selection,

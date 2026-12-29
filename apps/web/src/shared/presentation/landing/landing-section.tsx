@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Body, Display, typography } from "@futrob/ui";

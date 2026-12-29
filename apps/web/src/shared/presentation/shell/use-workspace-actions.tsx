@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";

@@ -3,7 +3,6 @@ import {
   isSameProviderPlayer,
   listedProviderPlayers,
   matchLeader,
-  matchMvpPlayer,
   type ProviderMatchRosterModel,
   type ProviderPlayer,
   type ProviderRosterPlayer,
@@ -81,7 +80,6 @@ export const ROSTER_COLUMNS = [
 export type RosterColumn = (typeof ROSTER_COLUMNS)[number];
 
 export interface MatchRosterAwards {
-  readonly mvp: ProviderPlayer | null;
   readonly scorer: ProviderPlayer | null;
   readonly playmaker: ProviderPlayer | null;
   readonly assister: ProviderPlayer | null;
@@ -93,7 +91,6 @@ export type RatingTone = "normal" | "good" | "excellent";
 export function matchRosterAwards(sides: ProviderMatchRosterModel): MatchRosterAwards {
   const players = listedProviderPlayers(sides);
   return {
-    mvp: matchMvpPlayer(players),
     scorer: matchLeader(players, (player) => player.goals),
     playmaker: matchRatioLeader(
       players,

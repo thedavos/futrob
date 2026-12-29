@@ -1,5 +1,3 @@
-"use client";
-
 import { FixtureEditFields } from "./fixture-edit-fields.tsx";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";

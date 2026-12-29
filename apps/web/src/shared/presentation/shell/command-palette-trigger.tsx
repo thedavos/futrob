@@ -1,5 +1,3 @@
-"use client";
-
 import { useSyncExternalStore } from "react";
 import { applyStyles, Button } from "@futrob/ui";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react";

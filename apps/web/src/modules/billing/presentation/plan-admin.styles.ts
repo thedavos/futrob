@@ -4,36 +4,6 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 const small = "@container (width < 38rem)";
 const tiny = "@container (width < 22rem)";
 export const styles = stylex.create({
-  report: {
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-    maxHeight: "32rem",
-    overflowY: "auto",
-    lineHeight: 1.6,
-  },
-
-  body: { display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1rem" },
-
-  header: { padding: "1.25rem", gap: "0.5rem" },
-  content: {
-    paddingInline: "1.25rem",
-    paddingBottom: "1.25rem",
-    display: "flex",
-    flexDirection: "column",
-    gap: "1rem",
-    minWidth: 0,
-  },
-  form: { display: "flex", flexDirection: "column", gap: "1rem", maxWidth: "32rem" },
-  choices: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.5rem",
-    border: 0,
-    padding: 0,
-    margin: 0,
-  },
-
-  actions: { display: "flex", flexWrap: "wrap", gap: "0.75rem" },
   muted: { color: colors.mutedForeground },
   pageHeader: {
     display: "flex",

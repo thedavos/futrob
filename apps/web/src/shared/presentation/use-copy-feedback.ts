@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef } from "react";
 import { useCopyToClipboard, useExternalSync, useToast } from "@futrob/ui";
 import { useI18n } from "./i18n/i18n-provider.tsx";

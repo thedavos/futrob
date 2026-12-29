@@ -73,7 +73,7 @@ The PRD describes target scope, not completed functionality. Verify claims again
 
 - `design.md` is the sole design contract. Grafito + Lima is the current palette for both theme selectors; do not introduce a separate light palette. Use shared tokens, typography roles and primitives instead of local substitutes. Web uses StyleX; mobile uses native primitives and `@futrob/ui-tokens`.
 
-- Runtime web translations come from `apps/web/src/shared/presentation/i18n/catalogs.ts` through `I18nProvider` and `useI18n`; adding entries only to root `messages/*.json` does not localize a component.
+- Runtime web translations come from `apps/web/src/shared/presentation/i18n/catalogs.ts` through `I18nProvider` and `useI18n`.
 - Cursor-paginated web data should use the existing `useInfiniteQuery` and `getNextPageParam` pattern, then flatten the returned pages; rendering only the first response drops data when `nextCursor` is non-null.
 
 ## Player Statistics

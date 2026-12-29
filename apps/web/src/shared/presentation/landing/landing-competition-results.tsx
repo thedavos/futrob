@@ -1,5 +1,3 @@
-"use client";
-
 import type { ExploreCompetitionDto } from "@futrob/api-contracts";
 import { applyStyles, Button, Caption, Text } from "@futrob/ui";
 import { competitionCoverSrc } from "@/modules/competitions/presentation/competition-cover-assets.ts";

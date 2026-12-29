@@ -31,8 +31,6 @@ export function normalizePlayerMatchesSearch(search: PlayerMatchesSearch) {
   };
 }
 
-export type NormalizedPlayerMatchesSearch = ReturnType<typeof normalizePlayerMatchesSearch>;
-
 export function matchesInPeriod(
   matches: readonly PlayerRecentProviderMatchDto[],
   { from, to }: PlayerMatchContext,

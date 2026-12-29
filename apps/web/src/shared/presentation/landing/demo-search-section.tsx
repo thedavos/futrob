@@ -1,5 +1,3 @@
-"use client";
-
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LandingSearch } from "@/shared/presentation/landing/landing-search.tsx";
 import { LandingSection } from "@/shared/presentation/landing/landing-section.tsx";

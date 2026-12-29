@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { NotePencilIcon, TrophyIcon, UsersThreeIcon } from "@phosphor-icons/react";

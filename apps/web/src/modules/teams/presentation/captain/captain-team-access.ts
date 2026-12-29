@@ -30,7 +30,6 @@ export function isRosterWritable(status: CompetitionEntryStatusDto): boolean {
  * Presentation gate only: the API enforces the same permissions on every call.
  */
 export function resolveCaptainTeamAccess(input: {
-  readonly competitionId: string;
   /** Organization from the route; `null` on personal routes, where the membership provides it. */
   readonly organizationId: string | null;
   readonly teamsStatus: "pending" | "error" | "success";

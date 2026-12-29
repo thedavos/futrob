@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import type {
   CompetitionDraftDto,
   CompetitionExploreListingDto,
-  CompetitionParticipantInput,
   CreateCompetitionDraftRequest,
   ListCompetitionParticipantsResponse,
   UpdateCompetitionDraftRequest,
@@ -22,7 +21,6 @@ import {
   updateCompetitionDraft,
   listCompetitionParticipants,
   listOrganizationTeams,
-  addCompetitionParticipant,
   removeCompetitionParticipant,
   publishCompetition,
   setCompetitionRegistration,
@@ -142,44 +140,6 @@ export function useUpdateCompetitionDraftMutation(organizationId: string, compet
         queryKey: queryKeys.competitions.rules(organizationId, competitionId),
       });
       void invalidateExploreCatalog(queryClient);
-    },
-  });
-}
-
-export function useAddCompetitionParticipantMutation(
-  organizationId: string,
-  competitionId: string,
-) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: CompetitionParticipantInput) =>
-      addCompetitionParticipant(organizationId, competitionId, input),
-    onSuccess: async (entry) => {
-      const participantsKey = queryKeys.competitions.participants(organizationId, competitionId);
-      await queryClient.cancelQueries({ queryKey: participantsKey, exact: true });
-      const hadCachedList =
-        queryClient.getQueryData<ListCompetitionParticipantsResponse>(participantsKey) !==
-        undefined;
-      queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, (current) => {
-        if (!current) return { participants: [entry] };
-        const exists = current.participants.some((item) => item.id === entry.id);
-        return {
-          ...current,
-          participants: exists
-            ? current.participants.map((item) => (item.id === entry.id ? entry : item))
-            : [...current.participants, entry],
-        };
-      });
-      await Promise.all([
-        ...(hadCachedList
-          ? []
-          : [queryClient.invalidateQueries({ queryKey: participantsKey, exact: true })]),
-        invalidateOrganizationCompetitions(queryClient, organizationId),
-        queryClient.invalidateQueries({ queryKey: queryKeys.competitions.teams(organizationId) }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.teams.competitionManagement(organizationId, competitionId),
-        }),
-      ]);
     },
   });
 }

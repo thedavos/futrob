@@ -49,9 +49,6 @@ async function createAppPlugins(isServe: boolean, isPreview = false) {
  */
 export default defineConfig(({ command, isPreview }) => ({
   root: rootDir,
-  staged: {
-    "*": "vp check --fix",
-  },
   fmt: {
     ignorePatterns: ["src/routeTree.gen.ts"],
   },

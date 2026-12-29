@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import {
   AdaptiveDialog,

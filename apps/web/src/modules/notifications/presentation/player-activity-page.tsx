@@ -1,5 +1,3 @@
-"use client";
-
 import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";

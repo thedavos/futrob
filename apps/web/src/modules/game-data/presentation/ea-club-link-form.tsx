@@ -62,7 +62,6 @@ type ClubSearchState =
       readonly query: string;
       readonly messageKey: "onboarding.club.search.rateLimited" | "onboarding.club.search.failed";
       readonly requestId?: RequestId;
-      readonly retryAfterSeconds?: number;
     };
 
 export type EaClubLinkSelection = {
@@ -163,7 +162,6 @@ export function EaClubLinkForm({
           ? "onboarding.club.search.rateLimited"
           : "onboarding.club.search.failed",
         requestId: GameDataClientError.is(cause) ? cause.requestId : undefined,
-        retryAfterSeconds,
       });
     }
   }

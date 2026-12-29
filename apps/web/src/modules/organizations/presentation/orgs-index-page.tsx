@@ -1,5 +1,3 @@
-"use client";
-
 import { PlusIcon, TicketIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { Link, Navigate } from "@tanstack/react-router";

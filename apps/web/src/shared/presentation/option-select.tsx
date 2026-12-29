@@ -7,17 +7,10 @@ import { useI18n } from "./i18n/i18n-provider.tsx";
 const styles = stylex.create({ crest: { width: "1.375rem", height: "1.375rem", flexShrink: 0 } });
 type Props = Omit<ComponentProps<typeof SearchableSelect>, "emptyLabel" | "searchLabel"> & {
   readonly teamOptions?: boolean;
-  readonly crestByValue?: ReadonlyMap<string, string>;
   readonly allTeamsValue?: string;
 };
 
-export function OptionSelect({
-  teamOptions,
-  crestByValue,
-  allTeamsValue,
-  dense = false,
-  ...props
-}: Props) {
+export function OptionSelect({ teamOptions, allTeamsValue, dense = false, ...props }: Props) {
   const { t } = useI18n();
   const selected =
     teamOptions && props.value !== allTeamsValue
@@ -27,11 +20,7 @@ export function OptionSelect({
     <SearchableSelect
       icon={
         selected && !props.children ? (
-          <WorkspaceClubCrest
-            name={selected.label}
-            imageUrl={crestByValue?.get(selected.value) ?? null}
-            className={styles.crest}
-          />
+          <WorkspaceClubCrest name={selected.label} imageUrl={null} className={styles.crest} />
         ) : undefined
       }
       dense={dense}
@@ -41,11 +30,7 @@ export function OptionSelect({
         teamOptions
           ? (item) =>
               item.value === allTeamsValue ? null : (
-                <WorkspaceClubCrest
-                  name={item.label}
-                  imageUrl={crestByValue?.get(item.value) ?? null}
-                  className={styles.crest}
-                />
+                <WorkspaceClubCrest name={item.label} imageUrl={null} className={styles.crest} />
               )
           : undefined
       }

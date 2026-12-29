@@ -129,9 +129,6 @@ const styles = stylex.create({
   },
 });
 
-export { MobileNav } from "./mobile-navigation.tsx";
-export { DesktopSidebar } from "@/shared/presentation/shell/shell-sidebar-nav.tsx";
-
 export function AuthenticatedShell({ children }: { readonly children: ReactNode }) {
   return (
     <WorkspaceSelectionProvider>

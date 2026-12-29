@@ -21,11 +21,6 @@ export function auditActorSubject(entry: OrganizationAuditEntryDto, t: Translato
   return t(entry.actorId ? "audit.narrative.someone" : "audit.narrative.unrecorded");
 }
 
-/** The actor as a list cell reads it: the name, else «Actor no registrado». */
-export function auditActorLabel(entry: OrganizationAuditEntryDto, t: Translator): string {
-  return entry.actorName ?? entry.actorId ?? t("audit.systemActor");
-}
-
 /** The affected object by name, or by its kind («Sanción sin nombre»), never by its ID. */
 export function auditObjectLabel(entry: OrganizationAuditEntryDto, t: Translator): string {
   if (entry.object.label) return entry.object.label;

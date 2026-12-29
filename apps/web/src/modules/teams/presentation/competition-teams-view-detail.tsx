@@ -1,5 +1,3 @@
-"use client";
-
 import { isRosterWritable } from "@futrob/sdk";
 import {
   Alert,

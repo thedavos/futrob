@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import { CheckCircleIcon, ClockIcon, MinusCircleIcon } from "@phosphor-icons/react";

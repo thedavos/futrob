@@ -1,5 +1,3 @@
-"use client";
-
 import { UsersThreeIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import {

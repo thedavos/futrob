@@ -1,5 +1,3 @@
-"use client";
-
 import { applyStyles, Button, typography } from "@futrob/ui";
 import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";

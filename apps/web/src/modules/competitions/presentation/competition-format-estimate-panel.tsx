@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import type { CompetitionFormatDto } from "@futrob/api-contracts";
 import { applyStyles, Stat, StatLabel, typography } from "@futrob/ui";

@@ -5,7 +5,6 @@ import {
   countDraftCompetitions,
   homeCompetitions,
   organizationHomeSearchSchema,
-  recentOrganizationActivity,
   recentOrganizationCompetitions,
 } from "./organization-home-model.ts";
 
@@ -28,14 +27,6 @@ function competition(
     schedule: { startsOn: null, endsOn: null },
     cover: { kind: "preset", preset: "league" },
     createdAt: "2026-08-01T00:00:00.000Z",
-    ...overrides,
-  };
-}
-
-function team(overrides: Pick<TeamDto, "id" | "createdAt"> & Partial<TeamDto>): TeamDto {
-  return {
-    organizationId: "org-1",
-    name: overrides.id,
     ...overrides,
   };
 }
@@ -90,31 +81,5 @@ describe("organization home summary", () => {
     expect(homeCompetitions(items, "drafts").map((c) => c.id)).toEqual(["draft", "old-draft"]);
     expect(homeCompetitions(items, "all")).toHaveLength(items.length);
     expect(organizationHomeSearchSchema.parse({ homeTab: "obsolete" }).homeTab).toBeUndefined();
-  });
-
-  it("merges competitions and teams by time without inventing an actor", () => {
-    const teams = [team({ id: "cuervos", name: "Cuervos", createdAt: "2026-10-03T00:00:00.000Z" })];
-    expect(recentOrganizationActivity(competitions, teams, 3)).toEqual([
-      {
-        kind: "competition",
-        id: "draft",
-        name: "draft",
-        status: "draft",
-        at: "2026-10-04T00:00:00.000Z",
-      },
-      {
-        kind: "team",
-        id: "cuervos",
-        name: "Cuervos",
-        at: "2026-10-03T00:00:00.000Z",
-      },
-      {
-        kind: "competition",
-        id: "active",
-        name: "active",
-        status: "published",
-        at: "2026-10-02T00:00:00.000Z",
-      },
-    ]);
   });
 });

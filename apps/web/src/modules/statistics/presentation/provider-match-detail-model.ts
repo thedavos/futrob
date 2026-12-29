@@ -65,57 +65,8 @@ export interface TeamComparisonModel {
 
 export type MatchHighlightKind = MatchHighlight["kind"];
 
-export type ProviderPlayerMetricKey =
-  | "position"
-  | "minutesPlayed"
-  | "goals"
-  | "assists"
-  | "shots"
-  | "passAttempts"
-  | "passesMade"
-  | "tackleAttempts"
-  | "tacklesMade"
-  | "saves"
-  | "yellowCards"
-  | "redCards"
-  | "rating";
-
-interface TextProviderPlayerMetric {
-  readonly kind: "text";
-  readonly key: "position";
-  readonly labelKey: ParameterlessMessageKey;
-}
-
-interface NumberProviderPlayerMetric {
-  readonly kind: "number";
-  readonly key: Exclude<ProviderPlayerMetricKey, "position">;
-  readonly labelKey: ParameterlessMessageKey;
-}
-
-export type ProviderPlayerMetric = TextProviderPlayerMetric | NumberProviderPlayerMetric;
-
-export const PROVIDER_PLAYER_METRICS = [
-  { kind: "text", key: "position", labelKey: "player.matchDetail.metric.position" },
-  { kind: "number", key: "minutesPlayed", labelKey: "player.metric.minutes" },
-  { kind: "number", key: "goals", labelKey: "player.metric.goals" },
-  { kind: "number", key: "assists", labelKey: "player.metric.assists" },
-  { kind: "number", key: "shots", labelKey: "player.metric.shots" },
-  { kind: "number", key: "passAttempts", labelKey: "player.metric.passAttempts" },
-  { kind: "number", key: "passesMade", labelKey: "player.metric.passesMade" },
-  { kind: "number", key: "tackleAttempts", labelKey: "player.metric.tackleAttempts" },
-  { kind: "number", key: "tacklesMade", labelKey: "player.metric.tacklesMade" },
-  { kind: "number", key: "saves", labelKey: "player.metric.saves" },
-  { kind: "number", key: "yellowCards", labelKey: "player.metric.yellowCards" },
-  { kind: "number", key: "redCards", labelKey: "player.metric.redCards" },
-  { kind: "number", key: "rating", labelKey: "player.metric.rating" },
-] as const satisfies readonly ProviderPlayerMetric[];
-
 export function providerPositionLabelKey(value: string): ParameterlessMessageKey | null {
   return providerPositionCopy(value)?.full ?? null;
-}
-
-export function providerPositionShortLabelKey(value: string): ParameterlessMessageKey | null {
-  return providerPositionCopy(value)?.short ?? null;
 }
 
 export function providerPositionCopy(
@@ -181,7 +132,6 @@ export type PlayedAppearance = Extract<
 >["appearance"];
 
 export interface ProviderMatchDetailModel {
-  readonly listed: PlayerRecentProviderMatchDto;
   readonly sides: ProviderMatchRosterModel;
   readonly comparison: TeamComparisonModel;
   readonly highlights: MatchHighlightsModel;
@@ -193,7 +143,6 @@ export function providerMatchDetailModel(
 ): ProviderMatchDetailModel {
   const sides = providerMatchRosterModel(detail);
   return {
-    listed: listedMatchFromDetail(detail),
     sides,
     comparison: {
       selected: {

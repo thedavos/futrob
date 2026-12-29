@@ -1,5 +1,3 @@
-"use client";
-
 import { NotePencilIcon } from "@phosphor-icons/react";
 import {
   createContext,

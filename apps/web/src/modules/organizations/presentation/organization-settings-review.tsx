@@ -1,5 +1,3 @@
-"use client";
-
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {

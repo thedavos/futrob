@@ -1,5 +1,3 @@
-"use client";
-
 import { PageHeading } from "@/shared/presentation/page-heading.tsx";
 import { useId, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";

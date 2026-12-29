@@ -20,7 +20,6 @@ import { identityBrowserClient } from "@/modules/identity/presentation/identity-
 import { useSaveEmailPreferencesMutation } from "@/modules/notifications/presentation/email-queries.ts";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import {
-  useAddCompetitionParticipantMutation,
   useUpdateCompetitionDraftMutation,
   useUpdateCompetitionExploreListingMutation,
 } from "@/modules/competitions/presentation/competition-queries.ts";
@@ -477,50 +476,6 @@ describe("server-confirmed setQueryData and targeted invalidation for server-inv
     expect(queryClient.getQueryData<typeof pendingDetail>(detailKey)?.entry.status).toBe(
       "approved",
     );
-  });
-
-  it("waits for server confirmation before writing an added participant into cache", async () => {
-    const serverEntry = {
-      id: "entry-new",
-      organizationId: "org-1",
-      competitionId: "competition-1",
-      teamId: "team-new",
-      status: "approved" as const,
-      createdAt: "2026-10-20T00:00:00.000Z",
-    };
-    const pending = deferred<Response>();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => pending.promise),
-    );
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { staleTime: Infinity }, mutations: { retry: false } },
-    });
-    const participantsKey = queryKeys.competitions.participants("org-1", "competition-1");
-    queryClient.setQueryData<ListCompetitionParticipantsResponse>(participantsKey, {
-      participants: [],
-    });
-
-    const { result } = renderHook(
-      () => useAddCompetitionParticipantMutation("org-1", "competition-1"),
-      { wrapper: createWrapper(queryClient) },
-    );
-
-    act(() => result.current.mutate({ kind: "existing-team", teamId: "team-new" }));
-    await waitFor(() => expect(result.current.isPending).toBe(true));
-    // No optimistic insert while pending
-    expect(
-      queryClient.getQueryData<ListCompetitionParticipantsResponse>(participantsKey)?.participants,
-    ).toEqual([]);
-
-    await act(async () => {
-      pending.resolve(Response.json(serverEntry));
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(
-      queryClient.getQueryData<ListCompetitionParticipantsResponse>(participantsKey)?.participants,
-    ).toEqual([serverEntry]);
   });
 
   it("updates member grants via setQueryData only after server confirmation", async () => {

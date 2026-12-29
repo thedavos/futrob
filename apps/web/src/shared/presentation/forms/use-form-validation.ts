@@ -1,5 +1,3 @@
-"use client";
-
 import { createRef, useCallback, useRef, useState, type FocusEvent, type RefObject } from "react";
 import type { FieldActions, FormErrors } from "@futrob/ui";
 
@@ -79,6 +77,5 @@ export function useFormValidation<Field extends string>() {
     clearServerErrors,
     formErrors,
     getFieldValidationProps,
-    touchedFields,
   };
 }

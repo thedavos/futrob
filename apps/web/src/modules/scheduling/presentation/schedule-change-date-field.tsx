@@ -1,5 +1,3 @@
-"use client";
-
 import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
 import type { Ref } from "react";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@futrob/ui";

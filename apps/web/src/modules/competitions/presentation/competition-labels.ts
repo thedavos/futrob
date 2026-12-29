@@ -10,14 +10,6 @@ import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalog
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
-import {
-  COMPETITION_STATUS_BADGE,
-  type CompetitionBadgeVariant,
-} from "@/shared/presentation/status/status-badge-maps.ts";
-
-export type CompetitionMark = "league" | "cup";
-export type CompetitionBadgeTone = CompetitionBadgeVariant;
-
 export function competitionStatusLabel(status: CompetitionStatusDto, t: Translator): string {
   return t(competitionStatusKey(status));
 }
@@ -38,26 +30,6 @@ export function competitionPlatformLabel(platform: GamePlatformDto): string {
     [GAME_PLATFORM.NINTENDO_SWITCH_1]: "Nintendo Switch 1",
     [GAME_PLATFORM.NINTENDO_SWITCH_2]: "Nintendo Switch 2",
   }[platform];
-}
-
-export function competitionMark(format: CompetitionFormatDto): CompetitionMark {
-  switch (format) {
-    case "league":
-    case "league-playoffs":
-    case "swiss":
-      return "league";
-    case "knockout":
-    case "groups-knockout":
-      return "cup";
-    default: {
-      const _exhaustive: never = format;
-      return _exhaustive;
-    }
-  }
-}
-
-export function competitionListBadgeVariant(status: CompetitionStatusDto): CompetitionBadgeTone {
-  return COMPETITION_STATUS_BADGE[status].variant;
 }
 
 function competitionStatusKey(status: CompetitionStatusDto): ParameterlessMessageKey {

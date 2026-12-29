@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { CaretDownIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import type { OrganizationAuditEntryDto } from "@futrob/api-contracts";

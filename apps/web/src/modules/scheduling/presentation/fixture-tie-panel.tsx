@@ -1,5 +1,3 @@
-"use client";
-
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ScalesIcon, TrophyIcon } from "@phosphor-icons/react";

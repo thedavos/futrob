@@ -93,7 +93,6 @@ export function PaymentControls({
     : queryKeys.billing.payments(organizationId);
   const status = useQuery<PaymentStatus | PlayerPaymentStatus>({
     queryKey: [...paymentsKey, country],
-    enabled: client.getQueryDefaults(paymentsKey).enabled !== false,
     refetchInterval: (query) => (query.state.data?.order?.phase === "pending" ? 15000 : false),
     retry: false,
     queryFn: async ({ signal }) => {

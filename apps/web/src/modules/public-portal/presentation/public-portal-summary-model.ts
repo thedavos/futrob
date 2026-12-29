@@ -157,16 +157,6 @@ export function publicStandingsSummary(
 }
 
 export interface PublicRankingSummary {
-  readonly leader: {
-    readonly playerName: string;
-    readonly teamName: string | null;
-    readonly value: number;
-    readonly lead: number | null;
-  } | null;
-  readonly runnerUp: {
-    readonly playerName: string;
-    readonly teamName: string | null;
-  } | null;
   readonly playerCount: number;
   readonly teamCount: number;
   readonly bestPerMatch: {
@@ -204,8 +194,6 @@ export function publicRankingSummary(
   ranking: GetPublicRankingResponse["ranking"],
 ): PublicRankingSummary {
   const { kind, rows } = ranking;
-  const first = rows[0] ?? null;
-  const second = rows[1] ?? null;
   const teams = new Set(
     rows.map((row) => row.teamName).filter((name): name is string => name !== null),
   );
@@ -222,15 +210,6 @@ export function publicRankingSummary(
   }
 
   return {
-    leader: first
-      ? {
-          playerName: first.playerName,
-          teamName: first.teamName,
-          value: first.value,
-          lead: second ? rankingLead(first.value, second.value) : null,
-        }
-      : null,
-    runnerUp: second ? { playerName: second.playerName, teamName: second.teamName } : null,
     playerCount: rows.length,
     teamCount: teams.size,
     bestPerMatch,

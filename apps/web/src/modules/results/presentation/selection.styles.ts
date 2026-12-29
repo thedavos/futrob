@@ -45,7 +45,6 @@ export const styles = stylex.create({
     minHeight: "var(--control-height)",
   },
   checkLabel: { flexGrow: 1, paddingBlock: "0.75rem", cursor: "pointer" },
-  tabs: { minWidth: 0 },
   list: {
     display: "flex",
     flexDirection: "column",

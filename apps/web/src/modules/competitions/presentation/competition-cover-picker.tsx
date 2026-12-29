@@ -1,4 +1,3 @@
-"use client";
 import { useState, useRef, useId, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import type { CompetitionCoverPresetDto } from "@futrob/api-contracts";

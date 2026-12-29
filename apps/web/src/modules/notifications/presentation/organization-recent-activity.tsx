@@ -1,5 +1,3 @@
-"use client";
-
 import { SectionHeading, SectionLink } from "@/shared/presentation/section-heading.tsx";
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";

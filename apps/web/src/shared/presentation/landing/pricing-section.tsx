@@ -1,5 +1,3 @@
-"use client";
-
 import type { OrganizationPlan } from "@futrob/api-contracts";
 
 import { PricingPlanGrid } from "@/modules/billing/presentation/pricing-plan-grid.tsx";

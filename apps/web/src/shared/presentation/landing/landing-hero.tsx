@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Body, Button, ButtonIcon, Caption, typography } from "@futrob/ui";
 import { media } from "@futrob/ui/styles/media.stylex";
