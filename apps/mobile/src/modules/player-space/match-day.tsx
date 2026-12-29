@@ -5,7 +5,6 @@ import {
   appearanceScoringFeat,
   isDnfMatch,
   matchOutcome,
-  opponentClubName,
   playerMatchSide,
   providerMatchMode,
   type MatchDayGroup,
@@ -63,17 +62,19 @@ function MatchRow({
   showType: boolean;
   onOpen: () => void;
 }) {
-  const side = playerMatchSide(item);
-  const ours = side === "away" ? item.match.away.goals : item.match.home.goals;
-  const theirs = side === "away" ? item.match.home.goals : item.match.away.goals;
-  const opponent = opponentClubName(item) ?? item.match.away.name;
+  const [club, rival] =
+    playerMatchSide(item) === "away"
+      ? [item.match.away, item.match.home]
+      : [item.match.home, item.match.away];
+  const outcome = matchOutcome(item);
   const mode = providerMatchMode(item);
   const feat = appearanceScoringFeat(item);
   const time = new Intl.DateTimeFormat(copy.locale, { hour: "2-digit", minute: "2-digit" }).format(
     new Date(item.match.occurredAt),
   );
   const details = [
-    `${copy.matches.outcomes[matchOutcome(item)]} ${ours}–${theirs}`,
+    copy.matches.versus(club.name, rival.name),
+    `${copy.matches.outcomes[outcome]} ${club.goals}–${rival.goals}`,
     showType && mode ? copy.matches.types[mode] : null,
     time,
     isDnfMatch(item) ? copy.matches.dnf : null,
@@ -87,18 +88,8 @@ function MatchRow({
   ].filter((part): part is string => part !== null);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={copy.matches.vs(opponent) + " · " + details.join(" · ")}
-      onPress={onOpen}
-    >
-      <Scene
-        variant="match"
-        gap={10}
-        teams={
-          side === "away" ? [item.match.away, item.match.home] : [item.match.home, item.match.away]
-        }
-      >
+    <Pressable accessibilityRole="button" accessibilityLabel={details.join(" · ")} onPress={onOpen}>
+      <Scene variant="match" gap={10} teams={[club, rival]}>
         <View
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
         >
@@ -106,18 +97,18 @@ function MatchRow({
             {date ? date + ", " : ""}
             {time} · {mode ? copy.matches.types[mode] : "EA"}
           </Text>
-          <OutcomeBadge outcome={matchOutcome(item)} copy={copy} />
+          <OutcomeBadge outcome={outcome} copy={copy} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 26 }}>
-          <ClubMark size={26} club={side === "away" ? item.match.away : item.match.home} />
+          <ClubMark size={26} club={club} />
           <Text style={{ flex: 1 }} role="strong">
-            {shortClubName(side === "away" ? item.match.away.name : item.match.home.name)}
+            {shortClubName(club.name)}
           </Text>
-          <MatchScore home={ours} away={theirs} size={20} />
+          <MatchScore home={club.goals} away={rival.goals} size={20} />
           <Text role="strong" style={{ flex: 1, textAlign: "right" }}>
-            {shortClubName(opponent)}
+            {shortClubName(rival.name)}
           </Text>
-          <ClubMark size={26} club={side === "away" ? item.match.home : item.match.away} />
+          <ClubMark size={26} club={rival} />
         </View>
         <View
           style={{

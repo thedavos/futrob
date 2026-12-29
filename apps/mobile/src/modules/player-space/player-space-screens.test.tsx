@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type {
   ExploreCompetitionDto,
   ListAccessibleCompetitionsResponse,
+  PlayerRecentProviderMatchDto,
 } from "@futrob/api-contracts";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -275,6 +276,34 @@ describe("Mis partidos", () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
+  it("announces both clubs and an interrupted away loss without claiming a win", async () => {
+    const api = playerApi();
+    const { home, away, metadata } = lastMatch.match;
+    api.routes["/players/me/recent-matches"] = json({
+      status: "ready",
+      matches: [
+        {
+          kind: "not_played",
+          listedExternalClubId: home.externalClubId,
+          listedMvpDisplayName: null,
+          match: {
+            ...lastMatch.match,
+            home: { ...away, goals: 4 },
+            away: { ...home, goals: 0 },
+            metadata: { ...metadata, wasDisconnected: true },
+          },
+        } satisfies PlayerRecentProviderMatchDto,
+      ],
+    });
+    renderApp("/player/matches");
+
+    const row = await screen.findByRole("button", { name: /Derrota 0–4/ });
+    expect(row).not.toHaveAccessibleName(/Ganado|Victoria/);
+    expect(row).toHaveAccessibleName(
+      /Cuervos FC1 contra MADERAS FC.*Partido interrumpido.*No jugaste/,
+    );
+  });
+
   it("lists the club's matches from its side and opens the match detail", async () => {
     const api = playerApi();
     const user = userEvent.setup();
@@ -282,7 +311,7 @@ describe("Mis partidos", () => {
 
     expect(await screen.findByRole("heading", { name: "Mis partidos" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Partidos" })).toHaveAttribute("aria-selected", "true");
-    const row = await screen.findByRole("button", { name: /^vs MADERAS FC/ });
+    const row = await screen.findByRole("button", { name: /MADERAS FC/ });
     expect(row).toHaveAccessibleName(/Victoria 6–0/);
     expect(row).toHaveTextContent(/6\s*–\s*0/);
     expect(api.requests.some((request) => request.path === "/players/me/recent-matches")).toBe(
@@ -365,15 +394,15 @@ describe("Mis partidos", () => {
     const user = userEvent.setup();
     renderApp("/player/matches");
 
-    await screen.findByRole("button", { name: /^vs MADERAS FC/ });
+    await screen.findByRole("button", { name: /MADERAS FC/ });
     await user.click(screen.getByRole("button", { name: "Filtros" }));
     await user.click(screen.getByRole("tab", { name: "Amistosos" }));
 
     expect(await screen.findByText("No hay amistosos")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^vs MADERAS FC/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /MADERAS FC/ })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Ver todos" }));
-    expect(await screen.findByRole("button", { name: /^vs MADERAS FC/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /MADERAS FC/ })).toBeInTheDocument();
   });
 
   it("asks for a club when none is associated and links to Clubes EA", async () => {

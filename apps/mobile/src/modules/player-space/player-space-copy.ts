@@ -56,8 +56,8 @@ const es = {
       string
     >,
     notPlayed: "No jugaste",
-    dnf: "Ganado por desconexión",
-    vs: (opponent: string) => `vs ${opponent}`,
+    dnf: "Partido interrumpido",
+    versus: (club: string, opponent: string) => `${club} contra ${opponent}`,
     goals: (count: number) => (count === 1 ? "1 gol" : `${count} goles`),
     needsClubTitle: "Asocia un club para ver tus partidos",
     needsClubDescription:

@@ -19,8 +19,8 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     outcomes: { win: "Win", draw: "Draw", loss: "Loss", unknown: "No result" },
     feats: { hatTrick: "Hat-trick", poker: "Four goals", repoker: "Five goals" },
     notPlayed: "You did not play",
-    dnf: "Won by disconnection",
-    vs: (opponent: string) => `vs ${opponent}`,
+    dnf: "Match ended early",
+    versus: (club: string, opponent: string) => `${club} versus ${opponent}`,
     goals: (count: number) => (count === 1 ? "1 goal" : `${count} goals`),
     needsClubTitle: "Add a club to see your matches",
     needsClubDescription:
