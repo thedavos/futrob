@@ -13,6 +13,10 @@ import {
   jsonResponse,
   queryRecord,
 } from "@/shared/infrastructure/http/api-response.ts";
+import { setBffLogPathTemplate } from "@/shared/infrastructure/http/request-correlation.ts";
+
+const COMPETITION_PARTICIPANTS_BFF_ROUTE_TEMPLATE =
+  "/api/v1/organizations/:organizationId/competitions/:competitionId/participants";
 
 export const Route = createFileRoute(
   "/api/v1/organizations/$organizationId/competitions/$competitionId/participants",
@@ -20,6 +24,7 @@ export const Route = createFileRoute(
   server: {
     handlers: {
       GET: async ({ request, params }) => {
+        setBffLogPathTemplate(request, COMPETITION_PARTICIPANTS_BFF_ROUTE_TEMPLATE);
         try {
           const parsed = listCompetitionParticipantsQuerySchema.safeParse(
             queryRecord(new URL(request.url)),

@@ -93,11 +93,12 @@ export const searchEntryInviteesRoute = defineRoute({
   operationId: "searchEntryInvitees",
   tags: ["competitions"],
   summary: "Search players to invite by the start of their gamertag",
-  description: "At least 3 characters; at most 10 players.",
+  description:
+    "At least 3 characters; at most 10 players. A missing competition, a scope mismatch, and an actor with neither `competitions.invitations.manage` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.invitations.manage` answer 403 `authorization.forbidden`.",
   params: pathParams(scopeParams),
   query: searchEntryInviteesQuerySchema,
   success: { status: 200, description: "Players", schema: SearchEntryInviteesResponse },
-  errors: [400, 401, 403, 429],
+  errors: [400, 401, 403, 404, 429],
 });
 
 export const listMyEntryInvitationsRoute = defineRoute({

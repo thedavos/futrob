@@ -21,7 +21,7 @@ import { COMPETITION_PERMISSION } from "@futrob/competitions";
 import { TEAM_PERMISSION } from "@futrob/teams";
 import { asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
-import { apiErrorResponse, failureToHttp } from "@/http/errors.ts";
+import { failureToHttp } from "@/http/errors.ts";
 import { createBffOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   applyToCompetitionRoute,
@@ -49,6 +49,10 @@ import {
   competitionApplicationDto,
   competitionEntryDto,
 } from "@/http/mappers/competition-entry.ts";
+import {
+  hiddenCompetitionReadResponse,
+  requireVisibleCompetitionRead,
+} from "@/http/routes/competition-read-visibility.ts";
 import { registerCompetitionStatisticsRoutes } from "@/http/routes/competition-statistics.ts";
 import {
   decodeCursorToken,
@@ -363,25 +367,23 @@ export function registerCompetitionRoutes(app: Hono, deps: AppDeps): void {
   });
 
   secured.openapi(getCompetitionDraftRoute, async (c) => {
+    const actorId = c.get("actorId");
     const params = c.req.valid("param");
     const organizationId = asOrganizationId(params.organizationId);
     const competitionId = asCompetitionId(params.competitionId);
-    const forbidden = await requireApiPermission(deps, {
-      actorId: c.get("actorId"),
-      permission: COMPETITION_PERMISSION.read,
-      scope: { organizationId, competitionId },
+    const hidden = await requireVisibleCompetitionRead(deps, {
+      actorId,
+      organizationId,
+      competitionId,
     });
-    if (forbidden) return forbidden;
+    if (hidden) return hidden;
 
     const draft = await deps.modules.competitions.getDraft.execute({
       organizationId,
       competitionId,
     });
     if (!draft) {
-      return apiErrorResponse(404, {
-        code: "competitions.not_found",
-        messageKey: "errors.competitions.not_found",
-      });
+      return hiddenCompetitionReadResponse("not-found");
     }
     return jsonResponse(getCompetitionDraftResponseSchema.parse(competitionDraftDto(draft)));
   });

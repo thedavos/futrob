@@ -470,6 +470,10 @@ describe("apps/api http entry invitations", () => {
     });
 
     expect(link.status).toBe(403);
-    expect(search.status).toBe(403);
+    expect(search.status).toBe(404);
+    expect(await search.json()).toMatchObject({
+      code: "competitions.not_found",
+      messageKey: "errors.competitions.not_found",
+    });
   });
 });

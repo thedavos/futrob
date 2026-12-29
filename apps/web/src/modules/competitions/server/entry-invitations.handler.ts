@@ -22,6 +22,10 @@ import {
   jsonResponse,
   type JsonSerializable,
 } from "@/shared/infrastructure/http/api-response.ts";
+import { setBffLogPathTemplate } from "@/shared/infrastructure/http/request-correlation.ts";
+
+const SEARCH_ENTRY_INVITEES_BFF_ROUTE_TEMPLATE =
+  "/api/v1/organizations/:organizationId/competitions/:competitionId/entry-invitations/candidates";
 
 /** Resolves the session actor and a product API client that speaks for it. */
 export type ConnectProductApi = (request: Request) => Promise<{ readonly client: FutrobClient }>;
@@ -103,6 +107,7 @@ export function handleSearchEntryInvitees(
   params: CompetitionParams,
   connect: ConnectProductApi,
 ): Promise<Response> {
+  setBffLogPathTemplate(request, SEARCH_ENTRY_INVITEES_BFF_ROUTE_TEMPLATE);
   const query = searchEntryInviteesQuerySchema.safeParse({
     q: new URL(request.url).searchParams.get("q") ?? "",
   });

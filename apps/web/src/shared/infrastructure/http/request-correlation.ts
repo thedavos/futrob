@@ -32,6 +32,12 @@ const consoleBffRequestLogger: BffRequestLogger = {
 };
 
 const requestCorrelations = new WeakMap<Request, RequestCorrelation>();
+const requestLogPaths = new WeakMap<Request, string>();
+
+/** Replaces the raw URL path in BFF completion/failure logs with a safe route template. */
+export function setBffLogPathTemplate(request: Request, routeTemplate: string): void {
+  requestLogPaths.set(request, routeTemplate);
+}
 
 export function createBffRequestCorrelation(
   request: Request,
@@ -56,7 +62,8 @@ export async function withBffRequestCorrelation(
   const correlation = createBffRequestCorrelation(request, options.generateRequestId);
   const startedAt = performance.now();
   const logger = options.logger ?? consoleBffRequestLogger;
-  const path = new URL(request.url).pathname;
+  const rawPath = new URL(request.url).pathname;
+  const loggedPath = () => requestLogPaths.get(request) ?? rawPath;
 
   let response: Response;
   try {
@@ -67,7 +74,7 @@ export async function withBffRequestCorrelation(
       event: "bff.request.failed",
       requestId: correlation.requestId,
       method: request.method,
-      path,
+      path: loggedPath(),
       status: 500,
       durationMs: Math.round(performance.now() - startedAt),
       errorName,
@@ -85,7 +92,7 @@ export async function withBffRequestCorrelation(
     event: "bff.request.completed",
     requestId: correlation.requestId,
     method: request.method,
-    path,
+    path: loggedPath(),
     status: response.status,
     durationMs: Math.round(performance.now() - startedAt),
   });
