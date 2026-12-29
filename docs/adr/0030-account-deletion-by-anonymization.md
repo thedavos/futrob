@@ -2,7 +2,7 @@
 
 - Estado: Aceptada
 - Fecha: 2026-11-10
-- Actualización: 2026-12-15
+- Actualización: 2026-12-29
 - Relacionado: [ADR-0011](/docs/adr/0011-tagged-errors.md) · [ADR-0013](/docs/adr/0013-ea-egress-api-only.md) · [ADR-0015](/docs/adr/0015-auth-worker.md) · [ADR-0021](/docs/adr/0021-auth-and-actors-in-product-postgres.md)
 - Índice: [Registro de decisiones](/docs/adr/README.md)
 - Verificación: [ciclo completo en Postgres](/apps/api/src/di/account-deletion.postgres.integration.test.ts)
@@ -97,16 +97,32 @@ Antes de programar, y de nuevo al ejecutar, se comprueban tres bloqueos y se dev
   una suscripción renovable (`sole-organizer`): transferir el rol, o archivar y cancelar la
   renovación. Sin organizador nadie podría cancelar el cobro.
 - Capitán de un equipo en una competición activa: ceder la capitanía.
-- Pedido personal pendiente o suscripción renovable de Player Plus (`player-subscription`).
-  El titular resuelve el pago pendiente o cancela la renovación en Mis estadísticas para la web
-  o en la tienda donde compró la suscripción móvil. Si hay vínculo con RevenueCat y no se puede
-  confirmar el estado de renovación, se conserva la cuenta y se vuelve a comprobar en el siguiente intento.
-  Una suscripción activa con baja programada permite el borrado.
-  Billing conserva el historial financiero según la [política de conservación](../payments.md#consentimiento-correo-y-conservación).
+- Pedido web personal pendiente o suscripción web renovable de Player Plus (`player-subscription`).
+  El titular resuelve el pago o cancela la renovación en Mis estadísticas. Una baja ya programada
+  permite el borrado. Billing conserva el historial financiero según la
+  [política de conservación](../payments.md#consentimiento-correo-y-conservación).
 
 Si un bloqueo aparece durante el plazo, el job **pospone** esa cuenta: sigue programada y se
 reintenta en cada ejecución. No se resuelve de forma automática, porque transferir o archivar
 afecta a otras personas.
+
+### Suscripciones de App Store y Google Play
+
+El titular mantiene el control de la renovación en la tienda incluso después de perder el acceso
+a Futrob. Condicionar la eliminación a que la tienda confirme la baja impediría iniciar el trámite
+con una renovación activa y haría depender el arranque de RevenueCat. Los bloqueos de la solicitud,
+la confirmación pública y el job solo consultan datos locales.
+
+Antes de confirmar, móvil y web (incluido el enlace por correo) advierten que la tienda seguirá
+cobrando si no se cancela la renovación. Móvil ofrece ambas tiendas porque el dispositivo actual
+puede diferir del usado para comprar. El titular puede iniciar el trámite de inmediato aunque
+siga renovando. El plazo normal de 30 días es independiente del vencimiento del plan.
+Véase la [guía de Apple sobre eliminación de cuentas](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/).
+
+Durante ese plazo se conserva el vínculo con la tienda para que cancelar la eliminación mantenga
+la misma cuenta. Al anonimizar, billing borra `store_customer_id` junto con la preferencia personal.
+Futrob no cancela la compra ni reasigna el identificador al nuevo actor si el correo se registra
+de nuevo. La tienda conserva el control del cobro.
 
 ### Periodo de gracia
 

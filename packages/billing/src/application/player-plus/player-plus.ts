@@ -97,20 +97,6 @@ export class PlayerPlus {
     return { personal, eligible, optedIn, active: personal || (eligible && optedIn) };
   }
 
-  async hasStoreRenewal(actorId: ActorId): Promise<boolean> {
-    const { subscriptions, mobileStore, clock } = this.deps;
-    const customer = await subscriptions.storeCustomer(actorId);
-    if (!customer) return false;
-    // Never erase the link to a potential renewal when the provider cannot confirm it.
-    if (!mobileStore) return true;
-    try {
-      return (await mobileStore.status(customer, clock.now())).renewalPending;
-    } catch (cause) {
-      if (cause instanceof PaymentProviderUnavailable) return true;
-      throw cause;
-    }
-  }
-
   async openStore(actorId: ActorId, accountActive: boolean) {
     const { mobileStore, subscriptions, payments, personal, clock } = this.deps;
     if (!mobileStore) return null;

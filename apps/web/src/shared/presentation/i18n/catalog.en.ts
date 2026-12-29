@@ -518,6 +518,8 @@ export const en: Catalog = {
   "settings.deleteConfirmTitle": "Schedule account deletion?",
   "settings.deleteSessions": "You’ll be signed out everywhere, including here.",
   "settings.deleteConfirmDescription": "Your account will be deleted on {date}.",
+  "settings.deleteStoreNotice":
+    "If you pay for Player Plus through the App Store or Google Play, the store will keep billing you after account deletion. Cancel renewal in the store where you subscribed before continuing.",
   "settings.deleteCanCancel": "Until then, you can sign back in and cancel the deletion.",
   "settings.deletePassword": "Current password",
   "settings.deleteConfirm": "Schedule deletion",
@@ -768,7 +770,7 @@ export const en: Catalog = {
   "pricing.title": "Plans for every competition",
   "pricing.plus.audience": "For players",
   "settings.deleteBlockerPlayer":
-    "Resolve your pending payment or cancel your Player Plus renewal where you subscribed (My statistics, App Store or Google Play). If you already did, try again later.",
+    "Resolve the pending payment or cancel your Player Plus renewal in My statistics on the Futrob website.",
   "pricing.plus.price": "USD {price}/month",
   "pricing.plus.get": "Get Player Plus",
   "plus.unavailable": "Online payment for Player Plus is unavailable here.",

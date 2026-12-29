@@ -47,7 +47,7 @@ const es = {
   deviceApp: "App de Futrob",
   deviceOn: (client: string, os: string) => `${client} en ${os}`,
   deleteIntro:
-    "La cuenta se elimina 30 días después de pedirlo. Hasta entonces puedes cancelarlo iniciando sesión. Si pagas en App Store o Google Play, cancela la renovación en esa tienda por separado.",
+    "La cuenta se elimina 30 días después de pedirlo. Hasta entonces puedes cancelarlo iniciando sesión.",
   deleteRemovedTitle: "Qué se borra",
   deleteRemoved:
     "Tu nombre, correo, contraseña y sesiones; tus cuentas de juego y estadísticas personales; tus membresías en organizaciones y en plantillas de competiciones en curso.",
@@ -57,10 +57,12 @@ const es = {
   deleteLoading: "Comprobando si puedes eliminar la cuenta…",
   deleteStatusError: "No pudimos comprobar el estado de tu cuenta.",
   deleteBlockedTitle: "Antes de eliminar la cuenta",
+  deleteStoreNotice:
+    "Si pagas Player Plus en App Store o Google Play, la tienda seguirá cobrando aunque elimines tu cuenta. Cancela la renovación en la tienda donde te suscribiste antes de continuar.",
   manageStore: (store: string) => `Gestionar en ${store}`,
   deleteBlocker: (blocker: AccountDeletionBlockerDto) =>
     blocker.kind === "player-subscription"
-      ? "Resuelve el pago pendiente o cancela la renovación de Player Plus donde te suscribiste (Mis estadísticas, App Store o Google Play). Si ya lo hiciste, vuelve a intentarlo más tarde."
+      ? "Resuelve el pago pendiente o cancela la renovación de Player Plus en Mis estadísticas de Futrob web."
       : blocker.kind === "sole-organizer"
         ? `Eres el único organizador de ${blocker.organizationName}. Da el rol de organizador a otra persona, o archiva sus competiciones activas y cancela el pago o la renovación de su plan.`
         : `Eres capitán de ${blocker.teamName} en ${blocker.competitionName}. Cede la capitanía a otro jugador.`,
@@ -131,7 +133,7 @@ const en: AccountCopy = {
   deviceApp: "Futrob app",
   deviceOn: (client, os) => `${client} on ${os}`,
   deleteIntro:
-    "Your account is deleted 30 days after you ask. Until then you can cancel by signing in. Cancel any App Store or Google Play renewal separately in that store.",
+    "Your account is deleted 30 days after you ask. Until then you can cancel by signing in.",
   deleteRemovedTitle: "What is deleted",
   deleteRemoved:
     "Your name, email, password and sessions; your game accounts and personal statistics; your memberships in organizations and in rosters of running competitions.",
@@ -141,10 +143,12 @@ const en: AccountCopy = {
   deleteLoading: "Checking whether you can delete the account…",
   deleteStatusError: "We could not check your account status.",
   deleteBlockedTitle: "Before you delete the account",
+  deleteStoreNotice:
+    "If you pay for Player Plus through the App Store or Google Play, the store will keep billing you after account deletion. Cancel renewal in the store where you subscribed before continuing.",
   manageStore: (store: string) => `Manage on ${store}`,
   deleteBlocker: (blocker) =>
     blocker.kind === "player-subscription"
-      ? "Resolve your pending payment or cancel your Player Plus renewal where you subscribed (My statistics, App Store or Google Play). If you already did, try again later."
+      ? "Resolve the pending payment or cancel your Player Plus renewal in My statistics on the Futrob website."
       : blocker.kind === "sole-organizer"
         ? `You are the only organizer of ${blocker.organizationName}. Give the organizer role to someone else, or archive its active competitions and cancel its plan payment or renewal.`
         : `You captain ${blocker.teamName} in ${blocker.competitionName}. Hand the captaincy to another player.`,

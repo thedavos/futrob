@@ -229,26 +229,26 @@ describe("account deletion on mobile", () => {
   });
 
   it.each([
-    ["ios", "App Store", "https://apps.apple.com/account/subscriptions/"],
-    ["android", "Google Play", "https://play.google.com/store/account/subscriptions"],
+    ["ios", "Google Play", "https://play.google.com/store/account/subscriptions"],
+    ["android", "App Store", "https://apps.apple.com/account/subscriptions/"],
   ] as const)(
-    "opens %s subscription management and rechecks cancellation before deletion",
+    "warns about continued billing on %s and lets the owner delete even with a subscription from %s",
     async (os, store, url) => {
       Platform.OS = os;
       const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
-      const state = {
-        deletion: { ...ACTIVE, blockers: [{ kind: "player-subscription" }] } as unknown,
-      };
+      const state = { deletion: ACTIVE as unknown };
       accountApi(state);
       await saveSession(ANA);
       const user = userEvent.setup();
       renderApp("/account/delete");
-      await user.click(await screen.findByRole("button", { name: "Gestionar en " + store }));
+      const password = await screen.findByLabelText("Contraseña");
+      expect(screen.getByText(/seguirá cobrando/)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Gestionar en " + store }));
       expect(open).toHaveBeenCalledWith(url);
-      expect(screen.queryByLabelText("Contraseña")).toBeNull();
-      state.deletion = ACTIVE;
-      await user.click(screen.getByRole("button", { name: "Reintentar" }));
-      expect(await screen.findByLabelText("Contraseña")).toBeInTheDocument();
+      await user.type(password, "secret-pass");
+      await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
+      await waitFor(() => expect(currentLocation()?.pathname).toBe("/(auth)/login"));
+      expect(state.deletion).toEqual(SCHEDULED);
     },
   );
 

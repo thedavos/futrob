@@ -1233,6 +1233,7 @@ describe("account dialog", () => {
       }
       await user.click(review);
       const dialog = within(await screen.findByRole("alertdialog"));
+      expect(dialog.getByText(/seguirá cobrando/)).toBeVisible();
       expect(dialog.getByRole("button", { name: "Programar eliminación" })).toBeDisabled();
       await user.type(dialog.getByLabelText("Contraseña actual"), "discard");
       await user.click(dialog.getByRole("button", { name: "Mantener mi cuenta" }));

@@ -32,11 +32,9 @@ const PINNED = JSON.stringify({
 suite("account deletion on Postgres", () => {
   let isolated: IsolatedSchema;
   let now = REQUESTED;
-  let renewal: "on" | "off" | "unavailable" = "on";
   const mobileStore = revenueCatFromEnv(
     { REVENUECAT_ENVIRONMENT: "production", REVENUECAT_API_KEY: "sk_fixture" },
     createFetch(() => {
-      if (renewal === "unavailable") return new Response(null, { status: 503 });
       const expires_date = "2027-01-01T00:00:00Z";
       return Response.json({
         subscriber: {
@@ -45,7 +43,7 @@ suite("account deletion on Postgres", () => {
             yearly: {
               is_sandbox: false,
               expires_date,
-              unsubscribe_detected_at: renewal === "off" ? REQUESTED.toISOString() : null,
+              unsubscribe_detected_at: null,
             },
           },
         },
@@ -252,7 +250,7 @@ suite("account deletion on Postgres", () => {
     await pool.query("UPDATE competitions SET status = 'published' WHERE id = 'comp-live'");
   });
 
-  it("schedules after the blockers are resolved and signs out every session", async () => {
+  it("schedules with an active store renewal after resolving other blockers and signs out every session", async () => {
     await isolated.pool.query(
       `INSERT INTO organization_memberships (organization_id, actor_id, role, created_at)
          VALUES ('org-1', 'actor-bea', 'organizer', now());
@@ -261,16 +259,6 @@ suite("account deletion on Postgres", () => {
 
     const plus = modules.billing.playerPlus;
     expect(await plus.openStore(alex, true)).toMatchObject({ active: true, canPurchase: false });
-    const blocked = await modules.accountDeletion.request.execute({
-      actorId: alex,
-      password: PASSWORD,
-    });
-    expect(blocked.isErr() && blocked.error).toMatchObject({
-      code: "identity.account_deletion_blocked",
-      details: { blockers: [{ kind: "player-subscription" }] },
-    });
-    expect(await count(`auth_sessions WHERE user_id = 'user-alex'`, [])).toBe(2);
-    renewal = "off";
     expect(await plus.read(alex)).toMatchObject({ personal: true });
     const scheduled = await modules.accountDeletion.request.execute({
       actorId: alex,
@@ -312,22 +300,14 @@ suite("account deletion on Postgres", () => {
 
     expect(await store.optedIn(alex)).toBe(true);
     now = DEADLINE;
-    for (const state of ["on", "unavailable"] as const) {
-      renewal = state;
-      await expect(modules.accountDeletion.run.execute()).resolves.toMatchObject({
-        deleted: 0,
-        postponed: 1,
-      });
-      expect(await count(`auth_users WHERE id = 'user-alex'`, [])).toBe(1);
-      expect(await store.storeCustomer(alex)).not.toBeNull();
-    }
-    renewal = "off";
+    expect(await store.storeCustomer(alex)).not.toBeNull();
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 1,
       postponed: 0,
       revocationsFailed: 0,
     });
 
+    expect(await store.storeCustomer(alex)).toBeNull();
     // Identity: no way to sign in, no name or email.
     expect(await count(`auth_users WHERE id = 'user-alex'`, [])).toBe(0);
     expect(await count(`auth_accounts WHERE user_id = 'user-alex'`, [])).toBe(0);

@@ -139,7 +139,7 @@ describe.skipIf(!db)("billing privacy", () => {
       ).json();
     expect(await openStore()).toMatchObject({ canPurchase: true });
     subscribedInStore = true;
-    expect(await blockers()).toContainEqual({ kind: "player-subscription" });
+    expect(await blockers()).toEqual([]);
     expect((await post(checkout)).status).toBe(409);
     expect(await active()).toBe(true);
     subscribedInStore = false;

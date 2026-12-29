@@ -1,4 +1,3 @@
-import type { PlayerPlus } from "@futrob/billing";
 import {
   ACTOR_DELETED_EVENT,
   type ActorDeletedEvent,
@@ -100,7 +99,6 @@ export function postgresActorDeletedReactions(pool: Pool): ActorDeletedReaction[
 }
 
 export function createAccountDeletion(input: {
-  readonly playerPlus: Pick<PlayerPlus, "hasStoreRenewal">;
   readonly pool: Pool | undefined;
   readonly clock: ClockPort;
   readonly ids: IdGeneratorPort;
@@ -127,11 +125,11 @@ export function createAccountDeletion(input: {
   };
   const blockers: AccountDeletionBlockersPort = {
     async listBlockers(actorId) {
-      const renewing =
-        (pool && (await hasPlayerRenewal(pool, actorId))) ||
-        (await input.playerPlus.hasStoreRenewal(actorId));
-      const personal = renewing ? [{ kind: "player-subscription" as const }] : [];
-      if (!pool) return personal;
+      if (!pool) return [];
+      // Store billing is managed outside Futrob and survives account deletion (ADR-0030).
+      const personal = (await hasPlayerRenewal(pool, actorId))
+        ? [{ kind: "player-subscription" as const }]
+        : [];
       return [
         ...personal,
         ...(await listSoleOrganizerBlockers(pool, actorId, (organizationIds) =>

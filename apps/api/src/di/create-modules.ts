@@ -204,7 +204,6 @@ export function createModules(input: CreateModulesInput): AppModules {
       settings: input.rateLimit,
     }),
     accountDeletion: createAccountDeletion({
-      playerPlus: billingWithUsage.playerPlus,
       pool,
       clock,
       ids,

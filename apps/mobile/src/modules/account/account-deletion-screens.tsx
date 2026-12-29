@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Linking, Platform, View } from "react-native";
+import { Alert, Linking, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -39,13 +39,13 @@ function deletionRefused(error: Error): boolean {
   );
 }
 
+const subscriptionStores = [
+  { name: "App Store", url: "https://apps.apple.com/account/subscriptions/" },
+  { name: "Google Play", url: "https://play.google.com/store/account/subscriptions" },
+];
+
 export function DeleteAccountScreen() {
   const router = useRouter();
-  const subscriptionStore =
-    Platform.OS === "android"
-      ? { name: "Google Play", url: "https://play.google.com/store/account/subscriptions" }
-      : { name: "App Store", url: "https://apps.apple.com/account/subscriptions/" };
-
   const { copy, language, t } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
@@ -75,6 +75,19 @@ export function DeleteAccountScreen() {
       <AccountFrame title={copy.deleteAccount}>
         <Text>{copy.deleteIntro}</Text>
         <View style={{ gap: theme.spacing[2] }}>
+          <Text>{copy.deleteStoreNotice}</Text>
+          {subscriptionStores.map(({ name, url }) => (
+            <Button
+              key={name}
+              variant="outline"
+              label={copy.manageStore(name)}
+              onPress={() =>
+                void Linking.openURL(url).catch(() => Alert.alert(name, t("genericError")))
+              }
+            />
+          ))}
+        </View>
+        <View style={{ gap: theme.spacing[2] }}>
           <Text role="label">{copy.deleteRemovedTitle}</Text>
           <Text color="muted-foreground">{copy.deleteRemoved}</Text>
           <Text role="label">{copy.deleteKeptTitle}</Text>
@@ -103,25 +116,6 @@ export function DeleteAccountScreen() {
                 • {copy.deleteBlocker(blocker)}
               </Text>
             ))}
-            {availability.blockers.some((blocker) => blocker.kind === "player-subscription") ? (
-              <>
-                <Button
-                  variant="outline"
-                  label={copy.manageStore(subscriptionStore.name)}
-                  onPress={() =>
-                    void Linking.openURL(subscriptionStore.url).catch(() =>
-                      Alert.alert(subscriptionStore.name, t("genericError")),
-                    )
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  label={copy.retry}
-                  loading={status.isFetching}
-                  onPress={() => void status.refetch()}
-                />
-              </>
-            ) : null}
             {request.isError ? <Problem>{copy.deleteBlocked}</Problem> : null}
           </View>
         ) : availability.kind === "scheduled" ? (

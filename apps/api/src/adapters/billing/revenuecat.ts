@@ -64,8 +64,7 @@ export function revenueCatFromEnv(
         const current = now.getTime();
         const future = (date: string | null | undefined) =>
           Boolean(date && Date.parse(date) > current);
-        // Deletion removes the entire store customer link. Check every subscription,
-        // including renewals still in billing retry after entitlement access lapsed.
+        // Prevent a duplicate checkout while another subscription can still renew or retry.
         const renewalPending = Object.values(subscriber.subscriptions).some(
           (item) =>
             item.is_sandbox === sandbox &&

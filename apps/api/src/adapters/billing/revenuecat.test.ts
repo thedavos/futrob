@@ -43,27 +43,24 @@ describe("verified native subscriptions", () => {
     [{ expires_date: now.toISOString() }, false],
     [{ expires_date: now.toISOString(), billing_issues_detected_at: now.toISOString() }, true],
     [{ expires_date: now.toISOString(), auto_resume_date: expires_date }, true],
-  ] as const)(
-    "protects the account link for outstanding renewals even without access %o",
-    async (patch, expected) => {
-      const store = revenueCatFromEnv(
-        config,
-        createFetch(() =>
-          Response.json({
-            subscriber: {
-              entitlements: {},
-              subscriptions: { monthly: { is_sandbox: false, expires_date, ...patch } },
-            },
-          }),
-        ),
-      );
-      expect(await store?.status("opaque", now)).toEqual({
-        active: false,
-        renewalPending: expected,
-      });
-    },
-  );
-  it("does not authorize deletion when an unexpired entitlement lacks its subscription record", async () => {
+  ] as const)("detects outstanding renewals even without access %o", async (patch, expected) => {
+    const store = revenueCatFromEnv(
+      config,
+      createFetch(() =>
+        Response.json({
+          subscriber: {
+            entitlements: {},
+            subscriptions: { monthly: { is_sandbox: false, expires_date, ...patch } },
+          },
+        }),
+      ),
+    );
+    expect(await store?.status("opaque", now)).toEqual({
+      active: false,
+      renewalPending: expected,
+    });
+  });
+  it("rejects an incomplete store response when an unexpired entitlement lacks its subscription record", async () => {
     const store = revenueCatFromEnv(
       config,
       createFetch(() =>

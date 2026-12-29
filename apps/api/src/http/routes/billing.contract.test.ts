@@ -15,6 +15,7 @@ import {
   stubFetch,
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
+import { deferred } from "@/testing/deferred.ts";
 
 const ORGANIZER = "actor-billing-organizer";
 const SUPERUSER = "actor-billing-superuser";
@@ -46,6 +47,38 @@ describe("billing HTTP contract", () => {
     const result = await app.request(path, { method: "POST", headers: serviceHeaders(OUTSIDER) });
     expect(result.status).toBe(503);
     await expectMatchesOpenApi(result, "post", "/players/me/plan/store");
+  });
+
+  it("returns bootstrap while RevenueCat is unavailable after opening the store", async () => {
+    const pending = deferred();
+    const lookup = deferred();
+    let offline = false;
+    const free = { active: false, renewalPending: false };
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        sandbox: true,
+        async status() {
+          if (offline) {
+            lookup.resolve();
+            await pending.promise;
+          }
+          return free;
+        },
+      },
+    });
+    const headers = serviceHeaders(OUTSIDER);
+    const opened = await app.request("/v1/players/me/plan/store", { method: "POST", headers });
+    expect(opened.status).toBe(200);
+    offline = true;
+    const bootstrap = app.request("/v1/me/bootstrap", { headers });
+    try {
+      const first = await Promise.race([bootstrap, lookup.promise]);
+      expect(first?.status).toBe(200);
+      expect(await first?.json()).toMatchObject({ deletion: { deletion: { status: "active" } } });
+    } finally {
+      pending.resolve();
+      await bootstrap;
+    }
   });
 
   it("only grants a store subscription verified for this account and rechecks it on read", async () => {

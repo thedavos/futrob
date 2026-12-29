@@ -521,6 +521,8 @@ export const es = {
   "settings.deleteConfirmTitle": "¿Programar la eliminación de tu cuenta?",
   "settings.deleteSessions": "Se cerrarán todas tus sesiones, incluida esta.",
   "settings.deleteConfirmDescription": "Tu cuenta se eliminará el {date}.",
+  "settings.deleteStoreNotice":
+    "Si pagas Player Plus en App Store o Google Play, la tienda seguirá cobrando aunque elimines tu cuenta. Cancela la renovación en la tienda donde te suscribiste antes de continuar.",
   "settings.deleteCanCancel": "Hasta entonces, puedes iniciar sesión y cancelar la eliminación.",
   "settings.deletePassword": "Contraseña actual",
   "settings.deleteConfirm": "Programar eliminación",
@@ -775,7 +777,7 @@ export const es = {
   "pricing.title": "Planes para cada competición",
   "pricing.plus.audience": "Para jugadores",
   "settings.deleteBlockerPlayer":
-    "Resuelve el pago pendiente o cancela la renovación de Player Plus donde te suscribiste (Mis estadísticas, App Store o Google Play). Si ya lo hiciste, vuelve a intentarlo más tarde.",
+    "Resuelve el pago pendiente o cancela la renovación de Player Plus en Mis estadísticas de Futrob web.",
   "pricing.plus.price": "USD {price}/mes",
   "pricing.plus.get": "Obtener Player Plus",
   "plus.unavailable": "El pago en línea de Player Plus no está disponible aquí.",
