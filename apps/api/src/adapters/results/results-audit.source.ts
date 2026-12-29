@@ -37,10 +37,6 @@ export class ResultsAuditSource implements OrganizationAuditSourcePort {
     this.source = new PostgresAuditSource(pool, RESULTS_AUDIT_BRANCHES);
   }
 
-  supportsAction(action: string): boolean {
-    return this.source.supportsAction(action);
-  }
-
   supportsQuery(query: OrganizationAuditReadQuery): boolean {
     return this.source.supportsQuery(query);
   }

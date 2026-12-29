@@ -58,6 +58,4 @@ export type ConfirmOfficialSelectionError =
   | ReferenceAlreadyClaimed
   | CommandKeyReused;
 
-export type ApproveOfficialResultError = ConfirmOfficialSelectionError;
-
 export type VoidOfficialResultError = OfficialResultForbidden | OfficialResultNotFound;

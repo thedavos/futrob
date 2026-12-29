@@ -78,7 +78,6 @@ import type { TeamsModule } from "./teams.module.ts";
 export interface NotificationsModule {
   readonly activities: ActivityEntryRepository & RecordedActivityReader;
   readonly recordActivity: RecordActivityUseCase;
-  readonly closeActivity: CloseActivityUseCase;
   readonly listActivities: ListActivitiesUseCase;
   readonly email: EmailChannel;
   /**
@@ -114,7 +113,6 @@ export interface EmailChannel {
   readonly getPreferences: GetEmailPreferencesUseCase;
   readonly savePreferences: SaveEmailPreferencesUseCase;
   readonly unsubscribe: UnsubscribeEmailUseCase;
-  readonly recordWebhookEvent: RecordEmailWebhookEventUseCase;
   readonly receiveResendWebhook: (input: {
     readonly rawBody: string;
     readonly headers: SvixHeaders;
@@ -209,7 +207,6 @@ export function createNotificationsModule(input: {
     getPreferences: new GetEmailPreferencesUseCase(preferenceDeps),
     savePreferences: new SaveEmailPreferencesUseCase(preferenceDeps),
     unsubscribe: new UnsubscribeEmailUseCase(preferenceDeps),
-    recordWebhookEvent,
     async receiveResendWebhook({ rawBody, headers }) {
       if (!webhookSecret) return { kind: "unconfigured" };
       if (
@@ -245,7 +242,6 @@ export function createNotificationsModule(input: {
   return {
     activities,
     recordActivity,
-    closeActivity,
     listActivities: new ListActivitiesUseCase({ activities, clock: input.clock }),
     email,
     writer: {

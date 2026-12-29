@@ -26,7 +26,6 @@ export interface RecordEmailWebhookEventOutcome {
  */
 export interface EmailSuppressionRepository {
   isSuppressed(email: string): Promise<boolean>;
-  findSuppressedEmails(emails: readonly string[]): Promise<ReadonlySet<string>>;
   recordWebhookEvent(
     command: RecordEmailWebhookEventCommand,
   ): Promise<RecordEmailWebhookEventOutcome>;

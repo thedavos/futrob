@@ -11,7 +11,6 @@ import {
   GetProviderHealthUseCase,
   GetProviderSyncStatusUseCase,
   ListManualCapturesUseCase,
-  ListMatchesBetweenClubsUseCase,
   ListPlayerRecentProviderMatchesUseCase,
   RequestProviderSyncUseCase,
   SearchExternalClubsUseCase,
@@ -176,7 +175,6 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     getPlayerRecentProviderMatch: new GetPlayerRecentProviderMatchUseCase(registry),
     getPlayerGameProfile: new GetPlayerGameProfileUseCase(registry),
     getProviderHealth: new GetProviderHealthUseCase(deps.health),
-    listMatchesBetweenClubs: new ListMatchesBetweenClubsUseCase(deps.providerMatches),
     syncRecentProviderMatches,
     /** Associates a completed sync's matches with Encounters, as each sync job does. */
     syncCompletion,

@@ -11,8 +11,6 @@ import { RBAC_MATRIX_CASES } from "./rbac-matrix.cases.ts";
 import { InMemoryAccessGrantRepository } from "./in-memory.repository.ts";
 
 function scopeIdFor(fixture: RbacMatrixFixture, seed: RbacGrantSeed): string {
-  if (seed.scopeIdFrom === "platform") return "platform";
-  if (seed.scopeIdFrom === "actor-org") return fixture.ids.orgA;
   const scope = fixture.scope(seed.scopeIdFrom);
   switch (seed.scopeType) {
     case "platform":

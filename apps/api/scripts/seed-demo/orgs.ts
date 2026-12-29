@@ -70,7 +70,7 @@ export async function seedBarrioFc(
   context: SeedContext,
   people: People,
   onboardPlayer: OnboardPlayer,
-): Promise<OrgHandle> {
+): Promise<void> {
   context.log("• Barrio FC (plan Free al límite)");
   const random = seededRandom(11);
   const org = await openOrganization(context, people, {
@@ -129,7 +129,6 @@ export async function seedBarrioFc(
       [org.id, `demo-quota-fill-${index}`, periodKey(context.now), context.now],
     );
   }
-  return org;
 }
 
 function periodKey(at: Date): string {
@@ -243,7 +242,7 @@ export async function seedMegaLiga(context: SeedContext, people: People): Promis
 }
 
 /** Club Multi: multi-rol's own organization, on a Pro trial. */
-export async function seedClubMulti(context: SeedContext, people: People): Promise<OrgHandle> {
+export async function seedClubMulti(context: SeedContext, people: People): Promise<void> {
   context.log("• Club Multi (Pro en prueba)");
   const organizer = people.named.multiRol;
   const client = context.as(organizer);
@@ -272,5 +271,4 @@ export async function seedClubMulti(context: SeedContext, people: People): Promi
     startsOn: new Date(context.now.getTime() + 20 * DAY_MS),
     endsOn: null,
   });
-  return org;
 }

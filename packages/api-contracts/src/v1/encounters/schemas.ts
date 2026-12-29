@@ -394,7 +394,6 @@ export const competitionEncounterSchema = z.object({
 });
 
 export const listCompetitionEncountersQuerySchema = optInCursorPaginationQuerySchema;
-export type ListCompetitionEncountersQuery = z.infer<typeof listCompetitionEncountersQuerySchema>;
 
 /** Encounters of the competition's active fixture the actor may read, earliest first. */
 export const listCompetitionEncountersResponseSchema = z.object({

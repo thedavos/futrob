@@ -29,10 +29,6 @@ class ContributionRepository implements PlayerMatchContributionRepository {
     }
   }
 
-  async deleteByOfficialResultRevision(): Promise<void> {
-    throw new Error("not used");
-  }
-
   async deleteByEncounterRevision(): Promise<void> {
     throw new Error("not used");
   }
@@ -41,18 +37,10 @@ class ContributionRepository implements PlayerMatchContributionRepository {
     throw new Error("not used");
   }
 
-  async listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]> {
-    return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
-  }
-
   async listByPlayerProfiles(playerProfileIds: readonly string[]) {
     return [...this.rows.values()].filter(
       (row) => row.playerProfileId !== null && playerProfileIds.includes(row.playerProfileId),
     );
-  }
-
-  async listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]> {
-    return [...this.rows.values()].filter((row) => row.officialResultId === officialResultId);
   }
 
   async listByEncounter(
@@ -121,10 +109,6 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
     throw new Error("not used");
   }
 
-  async deleteByPlayerProfile(): Promise<void> {
-    throw new Error("not used");
-  }
-
   async deleteByPlayerProfiles(): Promise<void> {
     throw new Error("not used");
   }
@@ -146,14 +130,7 @@ class CompetitionStatsRepository implements PlayerCompetitionStatsRepository {
     return this.rows.get(`${playerProfileId}:${competitionId}`) ?? null;
   }
 
-  async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
-    return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
-  }
   async upsertMany(): Promise<void> {
-    throw new Error("not used");
-  }
-
-  async deleteByPlayerAndCompetition(): Promise<void> {
     throw new Error("not used");
   }
 

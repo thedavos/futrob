@@ -153,7 +153,6 @@ export function createAccountDeletion(input: {
   return {
     accounts,
     credentials,
-    publicTokens,
     get: new GetAccountDeletionStatusUseCase(accounts, blockers),
     request: new RequestAccountDeletionUseCase({
       accounts,

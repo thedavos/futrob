@@ -32,20 +32,6 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
     }
   }
 
-  async deleteByOfficialResultRevision(input: {
-    readonly officialResultId: string;
-    readonly revision: number | "all";
-  }): Promise<void> {
-    for (const [key, contribution] of this.rows) {
-      if (
-        contribution.officialResultId === input.officialResultId &&
-        (input.revision === "all" || contribution.revision === input.revision)
-      ) {
-        this.rows.delete(key);
-      }
-    }
-  }
-
   async deleteByEncounterRevision(input: {
     readonly encounterId: EncounterId;
     readonly revision: number | "all";
@@ -74,12 +60,6 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
     }
   }
 
-  async listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]> {
-    return [...this.rows.values()].filter(
-      (contribution) => contribution.playerProfileId === playerProfileId,
-    );
-  }
-
   async listByPlayerProfiles(
     playerProfileIds: readonly string[],
   ): Promise<PlayerMatchContribution[]> {
@@ -87,12 +67,6 @@ export class InMemoryPlayerMatchContributionRepository implements PlayerMatchCon
     return [...this.rows.values()].filter(
       (contribution) =>
         contribution.playerProfileId !== null && wanted.has(contribution.playerProfileId),
-    );
-  }
-
-  async listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]> {
-    return [...this.rows.values()].filter(
-      (contribution) => contribution.officialResultId === officialResultId,
     );
   }
 
@@ -170,17 +144,6 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
     return this.rows.get(competitionStatsKey(playerProfileId, competitionId)) ?? null;
   }
 
-  async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
-    return [...this.rows.values()].filter((stats) => stats.playerProfileId === playerProfileId);
-  }
-  async deleteByPlayerAndCompetition(
-    playerProfileId: string,
-    competitionId: CompetitionId,
-    organizationId: OrganizationId,
-  ): Promise<void> {
-    await this.deleteByPlayersAndCompetition([playerProfileId], competitionId, organizationId);
-  }
-
   async deleteByCompetition(
     competitionId: CompetitionId,
     organizationId: OrganizationId,
@@ -196,10 +159,6 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
 export class InMemoryPlayerPersonalStatsRepository implements PlayerPersonalStatsRepository {
   private readonly rows = new Map<string, PlayerPersonalStats>();
 
-  async upsert(stats: PlayerPersonalStats): Promise<void> {
-    this.rows.set(stats.playerProfileId, stats);
-  }
-
   async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
     for (const row of stats) this.rows.set(row.playerProfileId, row);
   }
@@ -210,9 +169,6 @@ export class InMemoryPlayerPersonalStatsRepository implements PlayerPersonalStat
 
   async findByPlayerProfile(playerProfileId: string): Promise<PlayerPersonalStats | null> {
     return this.rows.get(playerProfileId) ?? null;
-  }
-  async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
-    this.rows.delete(playerProfileId);
   }
 }
 
@@ -255,10 +211,6 @@ export class InMemoryTeamMatchContributionRepository implements TeamMatchContrib
     }
   }
 
-  async listByTeam(teamId: TeamId): Promise<TeamMatchContribution[]> {
-    return [...this.rows.values()].filter((contribution) => contribution.teamId === teamId);
-  }
-
   async listByEncounter(encounterId: EncounterId): Promise<TeamMatchContribution[]> {
     return [...this.rows.values()].filter(
       (contribution) => contribution.encounterId === encounterId,
@@ -285,15 +237,6 @@ export class InMemoryTeamCompetitionStatsRepository implements TeamCompetitionSt
     const existing = this.rows.get(key);
     if (existing && existing.organizationId !== stats.organizationId) return;
     this.rows.set(key, stats);
-  }
-
-  async findByTeamAndCompetition(
-    teamId: TeamId,
-    competitionId: CompetitionId,
-    organizationId: OrganizationId,
-  ): Promise<TeamCompetitionStats | null> {
-    const row = this.rows.get(`${teamId}:${competitionId}`) ?? null;
-    return row && row.organizationId === organizationId ? row : null;
   }
 
   async listByCompetition(

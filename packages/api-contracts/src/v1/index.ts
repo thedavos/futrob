@@ -52,10 +52,6 @@ export * from "./results/index.ts";
 export * from "./notifications/index.ts";
 export * from "./billing/index.ts";
 
-export const apiV1 = {
-  version: "v1" as const,
-};
-
 export { runConfirmationExpiryResponseSchema } from "./results-confirmation-expiry.ts";
 export { runCandidateRecalculationResponseSchema } from "./results-candidate-recalculation.ts";
 export {

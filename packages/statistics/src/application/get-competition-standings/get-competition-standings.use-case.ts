@@ -14,8 +14,6 @@ import {
 } from "../../domain/policies/compose-competition-standings.ts";
 import { STATISTICS_PERMISSION } from "../../domain/policies/statistics-permissions.ts";
 
-export type { CompetitionStandings };
-
 export interface GetCompetitionStandingsInput {
   readonly actorId: ActorId;
   readonly organizationId: OrganizationId;

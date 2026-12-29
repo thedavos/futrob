@@ -6,7 +6,6 @@ export type CompetitionId = Brand<string, "CompetitionId">;
 export type TeamId = Brand<string, "TeamId">;
 export type EncounterId = Brand<string, "EncounterId">;
 export type OfficialMatchSlotId = Brand<string, "OfficialMatchSlotId">;
-export type ProviderMatchId = Brand<string, "ProviderMatchId">;
 
 export function asActorId(value: string): ActorId {
   // SAFETY: Compile-time brand marker; caller validates string shape at the I/O boundary.

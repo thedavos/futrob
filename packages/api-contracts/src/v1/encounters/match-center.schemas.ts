@@ -18,7 +18,6 @@ export const matchCenterCandidatesSectionSchema = z.discriminatedUnion("status",
   z.object({ status: z.literal("forbidden") }),
   z.object({ status: z.literal("unavailable") }),
 ]);
-export type MatchCenterCandidatesSectionDto = z.infer<typeof matchCenterCandidatesSectionSchema>;
 
 export const matchCenterScheduleChangesSectionSchema = z.discriminatedUnion("status", [
   z.object({
@@ -46,7 +45,6 @@ export const matchCenterAccessSchema = z.object({
   awayCanPropose: z.boolean(),
   canApproveResults: z.boolean(),
 });
-export type MatchCenterAccessDto = z.infer<typeof matchCenterAccessSchema>;
 
 export const getMatchCenterResponseSchema = z.object({
   encounter: encounterViewSchema,

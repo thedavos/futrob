@@ -33,13 +33,10 @@ import {
   withVerificationCallback,
 } from "./email-verification.ts";
 
-export type { AuthEnv };
-
 /**
  * Where a reset link lands after the auth server checks its token: the web page, or the
  * native app through its `futrob://` scheme. Clients pass one of these as `redirectTo`.
  */
-export const PASSWORD_RESET_WEB_CALLBACK = "/reset-password";
 export const PASSWORD_RESET_APP_CALLBACK = "futrob://reset-password";
 
 /** Sliding session lifetime (30 days) and refresh interval (24 hours) for web & mobile. */
@@ -339,5 +336,3 @@ export function createAuth(input: {
   };
   return { ...auth, handler, fetch: handler };
 }
-
-export type FutrobAuth = ReturnType<typeof createAuth>;

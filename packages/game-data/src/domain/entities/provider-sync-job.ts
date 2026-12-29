@@ -54,11 +54,6 @@ export type ProviderSyncJob =
   | SucceededProviderSyncJob
   | DeadProviderSyncJob;
 
-export type ActiveProviderSyncJob =
-  | QueuedProviderSyncJob
-  | RetryScheduledProviderSyncJob
-  | RunningProviderSyncJob;
-
 export function providerSyncDedupeKey(input: {
   readonly providerKey: GameDataProviderKey;
   readonly sync: GetRecentMatchesInput;

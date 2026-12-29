@@ -41,7 +41,6 @@ export {
   type ListOrganizationInvitationsQuery,
   type ListOrganizationInvitationsResponse,
   type OrgMembershipRoleDto,
-  type InviteRoleDto,
   type MembershipSummaryDto,
   type OrganizationLogoDto,
   type OrganizationProfileDto,
@@ -62,7 +61,6 @@ export {
   type AcceptInvitationResponse,
   type PostAuthDestinationDto,
   type ResolvePostAuthDestinationResponse,
-  type RedeemPolicyDto,
 } from "./schemas.ts";
 export {
   AUDIT_ACTOR_ID_MAX_LENGTH,

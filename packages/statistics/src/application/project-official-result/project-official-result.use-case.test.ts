@@ -68,17 +68,6 @@ class ContributionRepository implements PlayerMatchContributionRepository {
     }
   }
 
-  async deleteByOfficialResultRevision(input: {
-    readonly officialResultId: string;
-    readonly revision: number | "all";
-  }): Promise<void> {
-    this.deleteMatching(
-      (row) =>
-        row.officialResultId === input.officialResultId &&
-        (input.revision === "all" || row.revision === input.revision),
-    );
-  }
-
   async deleteByEncounterRevision(input: {
     readonly encounterId: PlayerMatchContribution["encounterId"];
     readonly revision: number | "all";
@@ -94,10 +83,6 @@ class ContributionRepository implements PlayerMatchContributionRepository {
     competitionId: PlayerMatchContribution["competitionId"],
   ): Promise<void> {
     this.deleteMatching((row) => row.competitionId === competitionId);
-  }
-
-  async listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]> {
-    return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
   }
 
   async listByPlayerProfiles(playerProfileIds: readonly string[]) {
@@ -175,10 +160,6 @@ class CompetitionStatsRepository implements PlayerCompetitionStatsRepository {
     return this.rows.get(`${playerProfileId}:${competitionId}`) ?? null;
   }
 
-  async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
-    return [...this.rows.values()].filter((row) => row.playerProfileId === playerProfileId);
-  }
-
   async deleteByPlayerAndCompetition(
     playerProfileId: string,
     competitionId: PlayerCompetitionStats["competitionId"],
@@ -215,10 +196,6 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
 
   async findByPlayerProfile(playerProfileId: string): Promise<PlayerPersonalStats | null> {
     return this.rows.get(playerProfileId) ?? null;
-  }
-
-  async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
-    this.rows.delete(playerProfileId);
   }
 
   async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
@@ -265,12 +242,6 @@ class TeamContributionRepository implements TeamMatchContributionRepository {
         this.rows.delete(key);
       }
     }
-  }
-
-  async listByTeam(
-    teamId: NonNullable<TeamMatchContribution["teamId"]>,
-  ): Promise<TeamMatchContribution[]> {
-    return [...this.rows.values()].filter((row) => row.teamId === teamId);
   }
 
   async listByEncounter(
@@ -438,13 +409,6 @@ function makeHarness(input: {
 }) {
   const byId = new Map(input.results.map((result) => [result.id, result]));
   const officialResults: OfficialResultReaderPort = {
-    async getApprovedByEncounter(encounterId) {
-      return (
-        [...byId.values()]
-          .filter((result) => result.encounterId === encounterId && result.status === "approved")
-          .sort((left, right) => right.revision - left.revision)[0] ?? null
-      );
-    },
     async getLatestByEncounter(encounterId) {
       return (
         [...byId.values()]

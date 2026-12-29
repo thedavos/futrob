@@ -4,11 +4,7 @@ import { resolveVariable } from "../../shared/resolve-variable.ts";
 
 import type { ESTree, SourceCode } from "vite-plus/lint/plugins";
 
-const ALLOWED_PARSE_HELPERS = new Set([
-  "parseResponse",
-  "parseJsonColumn",
-  "parseJsonColumnOrNull",
-]);
+const ALLOWED_PARSE_HELPERS = new Set(["parseResponse", "parseJsonColumn"]);
 
 function isJsonBoundaryCall(node: ESTree.CallExpression): boolean {
   const callee = node.callee;

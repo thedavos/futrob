@@ -24,8 +24,6 @@ export const eaCustomKitSchema = z
   })
   .passthrough();
 
-export type EaCustomKit = z.infer<typeof eaCustomKitSchema>;
-
 export const eaClubInfoSchema = z
   .object({
     name: z.string(),
@@ -52,8 +50,6 @@ export type EaLeaderboardEntry = z.infer<typeof eaLeaderboardEntrySchema>;
 export const eaSearchClubsResponseSchema = z.array(eaLeaderboardEntrySchema);
 
 export const eaClubInfoMapSchema = z.record(z.string(), eaClubInfoSchema);
-
-export type EaClubInfoMap = z.infer<typeof eaClubInfoMapSchema>;
 
 export const eaMatchClubDetailsSchema = z
   .object({
@@ -96,8 +92,6 @@ export const eaPlayerMatchStatsSchema = z
     secondsplayed: eaNumeric,
   })
   .passthrough();
-
-export type EaPlayerMatchStats = z.infer<typeof eaPlayerMatchStatsSchema>;
 
 export const eaClubMatchSchema = z
   .object({

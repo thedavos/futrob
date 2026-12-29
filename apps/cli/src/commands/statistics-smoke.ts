@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import {
   GetMyPersonalStatisticsUseCase,
   STATISTICS_PERMISSION,
-  type PlayerCompetitionStats,
   type PlayerMatchContribution,
   type PlayerPersonalStats,
   type PlayerStatisticRates,
@@ -98,30 +97,22 @@ const clock: ClockPort = { now: () => new Date("2026-08-21T00:00:00.000Z") };
 async function smoke(): Promise<number> {
   const useCase = new GetMyPersonalStatisticsUseCase({
     personalStats: {
-      upsert: () => Promise.resolve(),
       findByPlayerProfile: (playerProfileId: string) =>
         Promise.resolve(playerProfileId === "profile_1" ? fakePersonalStats : null),
-      deleteByPlayerProfile: () => Promise.resolve(),
       upsertMany: () => Promise.resolve(),
       deleteByPlayerProfiles: () => Promise.resolve(),
     },
     competitionStats: {
-      upsert: (_stats: PlayerCompetitionStats) => Promise.resolve(),
       findByPlayerAndCompetition: () => Promise.resolve(null),
-      listByPlayer: () => Promise.resolve([]),
-      deleteByPlayerAndCompetition: () => Promise.resolve(),
       deleteByCompetition: () => Promise.resolve(),
       upsertMany: () => Promise.resolve(),
       deleteByPlayersAndCompetition: () => Promise.resolve(),
     },
     contributions: {
       saveMany: (_contributions: readonly PlayerMatchContribution[]) => Promise.resolve(),
-      deleteByOfficialResultRevision: () => Promise.resolve(),
       deleteByEncounterRevision: () => Promise.resolve(),
       deleteByCompetition: () => Promise.resolve(),
-      listByPlayerProfile: () => Promise.resolve([]),
       listByPlayerProfiles: () => Promise.resolve([]),
-      listByOfficialResult: () => Promise.resolve([]),
       listByEncounter: () => Promise.resolve([]),
       listByCompetition: () => Promise.resolve([]),
       listMatched: () => Promise.resolve([]),

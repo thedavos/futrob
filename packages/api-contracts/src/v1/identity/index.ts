@@ -2,9 +2,7 @@ export {
   getMeBootstrapQuerySchema,
   getMeBootstrapResponseSchema,
   organizationCompetitionsGroupSchema,
-  type GetMeBootstrapQuery,
   type GetMeBootstrapResponse,
-  type OrganizationCompetitionsGroupDto,
 } from "./bootstrap.schemas.ts";
 export {
   accountDeletionBlockerSchema,
@@ -20,7 +18,6 @@ export {
   confirmPublicAccountDeletionResponseSchema,
   runAccountDeletionResponseSchema,
   type AccountDeletionBlockerDto,
-  type AccountDeletionStateDto,
   type AccountDeletionStatusDto,
   type GetAccountDeletionResponse,
   type RequestAccountDeletionRequest,

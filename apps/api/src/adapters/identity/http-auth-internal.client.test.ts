@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   AuthInternalServiceError,
   createHttpAuthInternalAdapters,
-  createHttpBearerSessionVerifier,
+  createHttpBearerSessionResolver,
   createUnconfiguredAuthInternalAdapters,
 } from "./http-auth-internal.client.ts";
 
@@ -93,15 +93,15 @@ describe("createHttpAuthInternalAdapters", () => {
   });
 });
 
-describe("createHttpBearerSessionVerifier", () => {
+describe("createHttpBearerSessionResolver", () => {
   const baseUrl = "http://auth.internal:8788";
   const internalSecret = "internal-auth-secret-of-at-least-32-chars";
 
   it("resolves the ActorId through the service-authenticated internal endpoint", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => Response.json({ actorId: "actor-9" }));
-    const verify = createHttpBearerSessionVerifier({ baseUrl, internalSecret, fetcher });
+    const resolve = createHttpBearerSessionResolver({ baseUrl, internalSecret, fetcher });
 
-    await expect(verify("session-token-123")).resolves.toBe("actor-9");
+    await expect(resolve("session-token-123")).resolves.toMatchObject({ actorId: "actor-9" });
     const [url, init] = fetcher.mock.calls[0] ?? [];
     // Not the public `get-session`: Better Auth's per-IP quota would be shared by every client.
     expect(url instanceof URL ? url.href : String(url)).toBe(
@@ -114,9 +114,11 @@ describe("createHttpBearerSessionVerifier", () => {
 
   it("returns null for an unknown session and fails closed on refusals or bad payloads", async () => {
     const respond = (response: Response) =>
-      createHttpBearerSessionVerifier({ baseUrl, internalSecret, fetcher: async () => response });
+      createHttpBearerSessionResolver({ baseUrl, internalSecret, fetcher: async () => response });
 
-    await expect(respond(Response.json({ actorId: null }))("expired")).resolves.toBeNull();
+    await expect(respond(Response.json({ actorId: null }))("expired")).resolves.toMatchObject({
+      actorId: null,
+    });
     for (const response of [
       new Response(null, { status: 401 }),
       new Response("down", { status: 502 }),

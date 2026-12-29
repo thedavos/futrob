@@ -22,12 +22,10 @@ export interface TeamPerformanceMetrics {
 export type TeamPerformanceScore =
   | {
       readonly status: "scored";
-      readonly formulaVersion: typeof TEAM_PERFORMANCE_FORMULA_VERSION;
       readonly score: number;
     }
   | {
       readonly status: "incomplete";
-      readonly formulaVersion: typeof TEAM_PERFORMANCE_FORMULA_VERSION;
       readonly missing: readonly TeamPerformanceMetric[];
     };
 
@@ -48,7 +46,6 @@ export function scoreTeamPerformance(metrics: TeamPerformanceMetrics): TeamPerfo
   if (missing.length > 0) {
     return {
       status: "incomplete",
-      formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
       missing,
     };
   }
@@ -59,7 +56,6 @@ export function scoreTeamPerformance(metrics: TeamPerformanceMetrics): TeamPerfo
     if (!isPresentScore(value)) {
       return {
         status: "incomplete",
-        formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
         missing: [metric],
       };
     }
@@ -68,7 +64,6 @@ export function scoreTeamPerformance(metrics: TeamPerformanceMetrics): TeamPerfo
 
   return {
     status: "scored",
-    formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
     score: clampedScore(Math.round(weighted)),
   };
 }

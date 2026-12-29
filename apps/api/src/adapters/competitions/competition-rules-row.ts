@@ -10,7 +10,6 @@ export interface CompetitionRulesRow {
   version: number;
   regular_stage: CompetitionMatchRules | null;
   knockout_stage: CompetitionMatchRules | null;
-  away_goals_enabled?: boolean;
   max_roster_size: number | null;
   ranking_minimum_matches?: number | null;
   ranking_minimum_team_minutes_ratio?: number | null;

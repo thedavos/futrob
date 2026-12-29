@@ -4,7 +4,6 @@ import {
   asEncounterId,
   asOrganizationId,
   asTeamId,
-  type ActorId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import type { MatchDispute } from "../../domain/entities/match-dispute.ts";
