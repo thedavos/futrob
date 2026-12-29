@@ -4,6 +4,7 @@ import {
   applySentryEventPolicy,
   applySentryTransactionPolicy,
   isExpectedFailure,
+  scrubSentryEnvelope,
   sentrySdkOptions,
 } from "@futrob/logger";
 
@@ -31,6 +32,15 @@ export function initMobileSentry(): void {
     tracesSampleRate: options.tracesSampleRate,
     sendDefaultPii: false,
     initialScope: { tags: { ...options.initialScope.tags } },
+    integrations: (defaults) => [
+      ...defaults,
+      {
+        name: "FutrobEnvelopeScrubber",
+        setup(client) {
+          client.on("beforeEnvelope", scrubSentryEnvelope);
+        },
+      },
+    ],
     beforeSend(event, hint) {
       return applySentryEventPolicy(event, hint);
     },
@@ -50,7 +60,7 @@ export function bindSentryActor(actorId: string | null): void {
 }
 
 export function wrapRootLayout(component: ComponentType): ComponentType {
-  return Sentry.wrap(component);
+  return Sentry.getClient() ? Sentry.wrap(component) : component;
 }
 
 export function captureUnexpectedError(cause: unknown): void {

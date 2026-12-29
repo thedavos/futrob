@@ -205,6 +205,23 @@ describe("event scrubbing", () => {
     expect(JSON.stringify(scrubbed)).not.toMatch(/SYNTHETIC_INVITE_TOKEN/);
   });
 
+  it("keeps route and error context without sending recovery or invitation credentials", () => {
+    const event = applySentryEventPolicy({
+      message:
+        "Reset failed for player@example.test at futrob://reset-password?token=private-reset",
+      transaction: "/invitations/accept/private-invite",
+      request: {
+        url: "https://auth.example.test/api/auth/reset-password/private-link?callbackURL=/reset-password",
+      },
+      contexts: { trace: { data: { "url.full": "futrob://reset-password?token=private-reset" } } },
+      breadcrumbs: [{ message: "GET /roster-invitations/accept/private-roster" }],
+    });
+    expect(event?.message).toContain("Reset failed");
+    expect(event?.transaction).toBe("/invitations/accept/[Filtered]");
+    expect(JSON.stringify(event)).not.toContain("private-link");
+    expect(JSON.stringify(event)).not.toMatch(/private-|player@example/);
+  });
+
   it("redacts invitation tokens in transaction names, spans, and trace context", () => {
     const url = "https://app.futrob.com/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
     const scrubbed = applySentryTransactionPolicy({

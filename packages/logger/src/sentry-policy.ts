@@ -90,16 +90,12 @@ const contextsSchema = z
     trace: z.object({ data: attributesSchema.optional() }).passthrough().optional(),
   })
   .passthrough();
-const transactionBagSchema = z
-  .object({
-    spans: z.array(spanSchema).optional().catch(undefined),
-    contexts: contextsSchema.optional().catch(undefined),
-  })
-  .passthrough();
 const exceptionValueSchema = z.object({ value: z.string().optional() }).passthrough();
 const exceptionSchema = z.object({ values: z.array(exceptionValueSchema) }).passthrough();
 const eventBagSchema = z
   .object({
+    contexts: contextsSchema.optional().catch(undefined),
+    spans: z.array(spanSchema).optional().catch(undefined),
     extra: extraSchema.optional().catch(undefined),
     breadcrumbs: z.array(breadcrumbSchema).optional().catch(undefined),
     exception: exceptionSchema.optional().catch(undefined),
@@ -148,6 +144,8 @@ export interface SentryUserLike {
 }
 
 export interface SentryEventLike {
+  message?: string;
+  transaction?: string;
   request?: SentryRequestLike;
   user?: SentryUserLike | null;
   extra?: object;
@@ -158,7 +156,6 @@ export interface SentryEventLike {
 
 /** Transaction envelopes carry the request URL in the name, spans and trace context. */
 export interface SentryTransactionLike extends SentryEventLike {
-  transaction?: string;
   spans?: readonly object[];
   contexts?: object;
 }
@@ -242,16 +239,7 @@ export function applySentryEventPolicy<T extends SentryEventLike>(
  * so invite tokens in route names and span URL attributes are filtered too.
  */
 export function applySentryTransactionPolicy<T extends SentryTransactionLike>(event: T): T {
-  const scrubbed = scrubSentryEvent(event);
-  const bag = transactionBagSchema.safeParse(event);
-  const spans = bag.success ? bag.data.spans?.map(scrubSpan) : undefined;
-  const contexts = bag.success ? scrubContexts(bag.data.contexts) : undefined;
-  return {
-    ...scrubbed,
-    transaction: scrubUrl(event.transaction),
-    spans,
-    contexts,
-  };
+  return scrubSentryEvent(event);
 }
 
 export function requestIdFromSentryEvent(event: SentryEventLike): string | undefined {
@@ -288,6 +276,10 @@ export function scrubSentryEvent<T extends SentryEventLike>(event: T): T {
       : undefined;
   return {
     ...event,
+    message: event.message === undefined ? undefined : scrubErrorMessage(event.message),
+    transaction: scrubUrl(event.transaction),
+    spans: bag.success ? bag.data.spans?.map(scrubSpan) : undefined,
+    contexts: bag.success ? scrubContexts(bag.data.contexts) : undefined,
     request: scrubRequest(event.request),
     user: scrubUser(event.user),
     extra,
@@ -336,7 +328,7 @@ function scrubUrl(url: string | undefined): string | undefined;
 function scrubUrl(url: string | undefined): string | undefined {
   if (!url) return url;
   return url
-    .replace(/\/(accept|link)\/[^/?#]+/gi, "/$1/[Filtered]")
+    .replace(/\/(accept|link|reset-password)\/[^/?#]+/gi, "/$1/[Filtered]")
     .replace(
       /([?&])([^&=]*(?:token|authorization|bearer|secret|password|cookie|email|credential)[^&=]*)=[^&]*/gi,
       "$1$2=[Filtered]",
