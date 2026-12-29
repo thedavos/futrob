@@ -50,8 +50,11 @@ describe("billing HTTP contract", () => {
 
   it("only grants a store subscription verified for this account and rechecks it on read", async () => {
     const active = new Set<string>();
-    const { app } = buildAppWithModules(stubFetch, [], {
-      mobileStore: { sandbox: true, active: async (id) => active.has(id) },
+    const { app, modules } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        sandbox: true,
+        status: async (id) => ({ active: active.has(id), renewalPending: active.has(id) }),
+      },
     });
     const path = "/v1/players/me/plan";
     const open = async (actor: string) =>
@@ -68,6 +71,14 @@ describe("billing HTTP contract", () => {
     expect(await (await open(OUTSIDER)).json()).toMatchObject({ active: true, canPurchase: false });
     active.clear();
     expect(await read(OUTSIDER)).toMatchObject({ active: false });
+    await modules.accountDeletion.accounts.schedule({
+      actorId: asActorId(OUTSIDER),
+      requestedAt: new Date("2026-11-01T00:00:00Z"),
+      scheduledFor: new Date("2026-12-01T00:00:00Z"),
+    });
+    expect(await (await open(OUTSIDER)).json()).toMatchObject({ canPurchase: false });
+    await modules.accountDeletion.cancel.execute({ actorId: asActorId(OUTSIDER) });
+    expect(await (await open(OUTSIDER)).json()).toMatchObject({ canPurchase: true });
   });
 
   it("publishes the catalog anonymously", async () => {

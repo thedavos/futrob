@@ -33,14 +33,42 @@ describe("verified native subscriptions", () => {
         });
       }),
     );
-    expect(await provider?.active("opaque", now)).toBe(expected);
+    expect((await provider?.status("opaque", now))?.active).toBe(expected);
   });
+  it.each([
+    [{}, true],
+    [{ unsubscribe_detected_at: now.toISOString() }, false],
+    [{ refunded_at: now.toISOString() }, false],
+    [{ is_sandbox: true }, false],
+    [{ expires_date: now.toISOString() }, false],
+    [{ expires_date: now.toISOString(), billing_issues_detected_at: now.toISOString() }, true],
+    [{ expires_date: now.toISOString(), auto_resume_date: expires_date }, true],
+  ] as const)(
+    "protects the account link for outstanding renewals even without access %o",
+    async (patch, expected) => {
+      const store = revenueCatFromEnv(
+        config,
+        createFetch(() =>
+          Response.json({
+            subscriber: {
+              entitlements: {},
+              subscriptions: { monthly: { is_sandbox: false, expires_date, ...patch } },
+            },
+          }),
+        ),
+      );
+      expect(await store?.status("opaque", now)).toEqual({
+        active: false,
+        renewalPending: expected,
+      });
+    },
+  );
   it("does not mistake an unavailable provider for permission to start another checkout", async () => {
     const provider = revenueCatFromEnv(
       config,
       createFetch(() => new Response(null, { status: 503 })),
     );
-    await expect(provider?.active("opaque", now)).rejects.toMatchObject({
+    await expect(provider?.status("opaque", now)).rejects.toMatchObject({
       code: "billing.payment_provider_unavailable",
     });
   });

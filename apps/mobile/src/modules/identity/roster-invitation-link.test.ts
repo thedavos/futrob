@@ -3,7 +3,7 @@ import { acceptRosterInvitationLink } from "./roster-invitation-link";
 import { clearPendingRosterInvitation, pendingRosterInvitation } from "./onboarding-draft";
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn(), accept: vi.fn() }));
-vi.mock("./session-gate", () => ({ resolveSessionGate: mocks.gate }));
+vi.mock("./session-gate", () => ({ LOGIN_ROUTE: "/(auth)/login", resolveSessionGate: mocks.gate }));
 vi.mock("@/modules/api/futrob-client", () => ({
   getFutrobClient: () => ({ teams: { rosterInvitations: { accept: mocks.accept } } }),
 }));

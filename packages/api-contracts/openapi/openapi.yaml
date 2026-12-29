@@ -10928,6 +10928,7 @@ paths:
         "400": &a172
           $ref: "#/components/responses/ApiError"
         "401": *a172
+        "403": *a172
         "404": *a172
         "409": *a172
         "429":

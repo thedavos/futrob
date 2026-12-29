@@ -513,7 +513,7 @@ export const es = {
   "settings.deleteStatusError": "No pudimos comprobar el estado de tu cuenta.",
   "settings.deleteBlockedTitle": "Antes de solicitar la eliminación",
   "settings.deleteBlockerOrganizer":
-    "Eres el único organizador de {organization}. Da el rol de organizador a otra persona o archiva sus competiciones activas.",
+    "Eres el único organizador de {organization}. Da el rol de organizador a otra persona, o archiva sus competiciones activas y cancela el pago o la renovación de su plan.",
   "settings.deleteBlockerCaptain":
     "Eres capitán de {team} en {competition}. Cede la capitanía a otro jugador.",
   "settings.deleteScheduled": "Tu cuenta se eliminará el {date}.",
@@ -775,7 +775,7 @@ export const es = {
   "pricing.title": "Planes para cada competición",
   "pricing.plus.audience": "Para jugadores",
   "settings.deleteBlockerPlayer":
-    "Cancela el pago pendiente o la renovación de Player Plus en Mis estadísticas antes de eliminar tu cuenta.",
+    "Resuelve el pago pendiente o cancela la renovación de Player Plus donde te suscribiste (Mis estadísticas, App Store o Google Play). Si ya lo hiciste, vuelve a intentarlo más tarde.",
   "pricing.plus.price": "USD {price}/mes",
   "pricing.plus.get": "Obtener Player Plus",
   "plus.unavailable": "El pago en línea de Player Plus no está disponible aquí.",
@@ -6371,6 +6371,8 @@ export const es = {
   "rosterInvitations.accept.accepted": "Te uniste a la plantilla. Redirigiendo…",
   "rosterInvitations.accept.deepLinkProcessing": "Procesando tu invitación a la plantilla…",
   "rosterInvitations.accept.error.notFound": "No encontramos esa invitación a la plantilla.",
+  "rosterInvitations.accept.error.forbidden":
+    "Esta invitación es para otro jugador. Entra con la cuenta invitada o pídele una al capitán.",
   "rosterInvitations.accept.error.expired": "La invitación caducó. Pídele otra al capitán.",
   "rosterInvitations.accept.error.revoked": "La invitación a la plantilla fue revocada.",
   "rosterInvitations.accept.error.rosterFull":

@@ -40,7 +40,7 @@ export interface PlayerPlusStore extends SubscriptionRepository {
 
 export interface PlayerStorePort {
   readonly sandbox: boolean;
-  active(customer: string, now: Date): Promise<boolean>;
+  status(customer: string, now: Date): Promise<{ active: boolean; renewalPending: boolean }>;
 }
 
 export async function mobileAccess(
@@ -51,7 +51,7 @@ export async function mobileAccess(
 ) {
   if (!store) return false;
   const customer = await subscriptions.storeCustomer(actor);
-  return customer !== null && store.active(customer, clock.now());
+  return customer !== null && (await store.status(customer, clock.now())).active;
 }
 
 interface Dependencies {
@@ -97,13 +97,27 @@ export class PlayerPlus {
     return { personal, eligible, optedIn, active: personal || (eligible && optedIn) };
   }
 
-  async openStore(actorId: ActorId) {
+  async hasStoreRenewal(actorId: ActorId): Promise<boolean> {
+    const { subscriptions, mobileStore, clock } = this.deps;
+    const customer = await subscriptions.storeCustomer(actorId);
+    if (!customer) return false;
+    // Never erase the link to a potential renewal when the provider cannot confirm it.
+    if (!mobileStore) return true;
+    try {
+      return (await mobileStore.status(customer, clock.now())).renewalPending;
+    } catch (cause) {
+      if (cause instanceof PaymentProviderUnavailable) return true;
+      throw cause;
+    }
+  }
+
+  async openStore(actorId: ActorId, accountActive: boolean) {
     const { mobileStore, subscriptions, payments, personal, clock } = this.deps;
     if (!mobileStore) return null;
     const appUserId = await subscriptions.ensureStoreCustomer(actorId);
     if (!appUserId) return null;
-    const [active, rights, eligible, order] = await Promise.all([
-      mobileStore.active(appUserId, clock.now()),
+    const [{ active, renewalPending }, rights, eligible, order] = await Promise.all([
+      mobileStore.status(appUserId, clock.now()),
       personal.execute(actorId),
       this.eligible(actorId),
       payments?.current({ type: "actor", actorId }),
@@ -112,7 +126,13 @@ export class PlayerPlus {
       appUserId,
       sandbox: mobileStore.sandbox,
       active,
-      canPurchase: !active && !order && !rights.playerPremiumInsights && !eligible,
+      canPurchase:
+        accountActive &&
+        !active &&
+        !renewalPending &&
+        !order &&
+        !rights.playerPremiumInsights &&
+        !eligible,
     };
   }
 

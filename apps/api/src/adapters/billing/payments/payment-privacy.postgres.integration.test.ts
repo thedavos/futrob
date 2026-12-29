@@ -47,7 +47,10 @@ describe.skipIf(!db)("billing privacy", () => {
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       pool,
       clock: { now: () => now },
-      mobileStore: { sandbox: true, active: async () => subscribedInStore },
+      mobileStore: {
+        sandbox: true,
+        status: async () => ({ active: subscribedInStore, renewalPending: subscribedInStore }),
+      },
       payments: {
         routes: { PE: "culqi" },
         providers: {
@@ -136,6 +139,7 @@ describe.skipIf(!db)("billing privacy", () => {
       ).json();
     expect(await openStore()).toMatchObject({ canPurchase: true });
     subscribedInStore = true;
+    expect(await blockers()).toContainEqual({ kind: "player-subscription" });
     expect((await post(checkout)).status).toBe(409);
     expect(await active()).toBe(true);
     subscribedInStore = false;

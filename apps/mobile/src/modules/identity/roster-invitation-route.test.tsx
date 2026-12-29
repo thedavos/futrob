@@ -1,9 +1,9 @@
 import userEvent from "@testing-library/user-event";
-import { screen } from "@testing-library/react";
-import { act, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearSession, saveSession } from "./session-store";
 import { clearPendingRosterInvitation, pendingRosterInvitation } from "./onboarding-draft";
+import { acceptRosterInvitationLink } from "./roster-invitation-link";
 import { installFakeApi } from "../../../test/fake-api";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { currentLocation, useRouter } from "../../../test/expo-router";
@@ -25,6 +25,27 @@ describe("roster deep link", () => {
     installFakeApi({});
     renderApp("/roster-invitations/accept/roster-token");
     await waitFor(() => expect(currentLocation()?.pathname).toBe("/(auth)/login"));
+    expect(await pendingRosterInvitation()).toBe("roster-token");
+  });
+
+  it("keeps the link if the session expires during acceptance", async () => {
+    await saveSession({
+      token: "revoked",
+      user: { id: "ana", name: "Ana", email: "ana@example.test" },
+    });
+    installFakeApi({
+      "/identity/onboarding": () =>
+        Response.json({
+          completed: true,
+          completedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          path: "player",
+          currentStep: null,
+        }),
+      "/roster-invitations/accept": () =>
+        Response.json({ code: "api.unauthorized" }, { status: 401 }),
+    });
+    await expect(acceptRosterInvitationLink("roster-token")).resolves.toBe("/(auth)/login");
     expect(await pendingRosterInvitation()).toBe("roster-token");
   });
 
@@ -73,13 +94,19 @@ describe("roster deep link", () => {
     expect(await pendingRosterInvitation()).toBeNull();
   });
 
-  it.each(["link", "code", "pasted link"])(
+  it.each(["link", "code", "pasted link", "link after session expiry"])(
     "accepts a roster %s and navigates to the player home",
     async (source) => {
-      await saveSession({
-        token: "session",
-        user: { id: "actor", name: "Ana", email: "ana@example.com" },
-      });
+      const account = { id: "actor", name: "Ana", email: "ana@example.com" };
+      if (source === "link after session expiry") {
+        await saveSession({ token: "revoked", user: account });
+        installFakeApi({
+          "/me/bootstrap": () => Response.json({ code: "api.unauthorized" }, { status: 401 }),
+        });
+        expect(await acceptRosterInvitationLink("roster-token")).toBe("/(auth)/login");
+        expect(await pendingRosterInvitation()).toBe("roster-token");
+      }
+      await saveSession({ token: "session", user: account });
       const accept = vi.fn((_url: URL, init?: RequestInit) => {
         expect(JSON.parse(String(init?.body))).toEqual({ token: "roster-token" });
         return Response.json({
@@ -108,7 +135,8 @@ describe("roster deep link", () => {
           Response.json({ destination: { kind: "personal" }, memberships: [] }),
         "/roster-invitations/accept": accept,
       });
-      if (source !== "link") {
+      if (source === "link after session expiry") renderApp("/");
+      else if (source !== "link") {
         const user = userEvent.setup();
         renderApp("/player/activity");
         await user.click(await screen.findByRole("tab", { name: "Pendiente" }));
@@ -131,4 +159,37 @@ describe("roster deep link", () => {
       expect(await pendingRosterInvitation()).toBeNull();
     },
   );
+  it("tells another player's session to sign in with the invited account", async () => {
+    await saveSession({
+      token: "session",
+      user: { id: "actor", name: "Ana", email: "ana@example.com" },
+    });
+    installFakeApi({
+      "/identity/onboarding": () =>
+        Response.json({
+          completed: true,
+          completedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          path: "player",
+          currentStep: null,
+        }),
+      "/identity/account/deletion": () =>
+        Response.json({ deletion: { status: "active" }, blockers: [] }),
+      "/organizations/post-auth-destination": () =>
+        Response.json({ destination: { kind: "personal" }, memberships: [] }),
+      "/roster-invitations/accept": () =>
+        Response.json(
+          {
+            code: "teams.roster_invitation_forbidden",
+            messageKey: "errors.teams.roster_invitation_forbidden",
+            requestId: "8ef98de4-a8ab-4e88-a864-b36857421667",
+          },
+          { status: 403 },
+        ),
+    });
+    renderApp("/roster-invitations/accept/roster-token");
+
+    expect(await screen.findByText("Esta invitación es para otro jugador")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
+  });
 });

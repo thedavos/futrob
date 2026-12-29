@@ -510,7 +510,7 @@ export const en: Catalog = {
   "settings.deleteStatusError": "We could not check your account status.",
   "settings.deleteBlockedTitle": "Before you request deletion",
   "settings.deleteBlockerOrganizer":
-    "You are the only organizer of {organization}. Give the organizer role to someone else or archive its active competitions.",
+    "You are the only organizer of {organization}. Give the organizer role to someone else, or archive its active competitions and cancel its plan payment or renewal.",
   "settings.deleteBlockerCaptain":
     "You captain {team} in {competition}. Hand the captaincy to another player.",
   "settings.deleteScheduled": "Your account will be deleted on {date}.",
@@ -768,7 +768,7 @@ export const en: Catalog = {
   "pricing.title": "Plans for every competition",
   "pricing.plus.audience": "For players",
   "settings.deleteBlockerPlayer":
-    "Cancel your pending checkout or Player Plus renewal in My statistics before deleting your account.",
+    "Resolve your pending payment or cancel your Player Plus renewal where you subscribed (My statistics, App Store or Google Play). If you already did, try again later.",
   "pricing.plus.price": "USD {price}/month",
   "pricing.plus.get": "Get Player Plus",
   "plus.unavailable": "Online payment for Player Plus is unavailable here.",
@@ -6265,6 +6265,8 @@ export const en: Catalog = {
   "rosterInvitations.accept.accepted": "You joined the roster. Redirecting…",
   "rosterInvitations.accept.deepLinkProcessing": "Processing your roster invitation…",
   "rosterInvitations.accept.error.notFound": "We couldn't find that roster invitation.",
+  "rosterInvitations.accept.error.forbidden":
+    "This invitation is for another player. Sign in with the invited account or ask your captain for one.",
   "rosterInvitations.accept.error.expired":
     "The invitation expired. Ask your captain for a new one.",
   "rosterInvitations.accept.error.revoked": "The roster invitation was revoked.",

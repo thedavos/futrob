@@ -129,7 +129,8 @@ export class NativeOnboardingFlow {
     return this.writeQueue;
   }
 
-  async goTo(step: OnboardingStepDto) {
+  /** Saves the step and returns the progress the server now has. */
+  async goTo(step: OnboardingStepDto): Promise<OnboardingStatusDto> {
     if (this.active) throw new Error("Espera a que termine la operación actual.");
     const path = this.draft.path;
     if (path === null && step !== "intention") throw new Error("Elige cómo continuar.");

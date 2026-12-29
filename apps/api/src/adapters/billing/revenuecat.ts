@@ -17,6 +17,9 @@ const subscriberResponse = z.object({
         is_sandbox: z.boolean(),
         expires_date: expiry,
         refunded_at: expiry.optional(),
+        unsubscribe_detected_at: expiry.optional(),
+        billing_issues_detected_at: expiry.optional(),
+        auto_resume_date: expiry.optional(),
         grace_period_expires_date: expiry.optional(),
       }),
     ),
@@ -46,7 +49,7 @@ export function revenueCatFromEnv(
 
   return {
     sandbox,
-    async active(customer, now) {
+    async status(customer, now) {
       try {
         const result = await fetcher(
           "https://api.revenuecat.com/v1/subscribers/" + encodeURIComponent(customer),
@@ -58,22 +61,34 @@ export function revenueCatFromEnv(
         );
         if (!result.ok) throw new Error("Subscriber lookup failed");
         const { subscriber } = subscriberResponse.parse(await result.json());
-        const entitlement = subscriber.entitlements.futrob_player_plus;
-        if (!entitlement?.expires_date) return false;
-        const subscription = subscriber.subscriptions[entitlement.product_identifier];
-        if (
-          !subscription?.expires_date ||
-          subscription.is_sandbox !== sandbox ||
-          subscription.refunded_at
-        )
-          return false;
-        // A canceled renewal retains access until the paid term or billing grace ends.
-        const paidUntil = Math.min(
-          Date.parse(entitlement.expires_date),
-          Date.parse(subscription.expires_date),
+        const current = now.getTime();
+        const future = (date: string | null | undefined) =>
+          Boolean(date && Date.parse(date) > current);
+        // Deletion removes the entire store customer link. Check every subscription,
+        // including renewals still in billing retry after entitlement access lapsed.
+        const renewalPending = Object.values(subscriber.subscriptions).some(
+          (item) =>
+            item.is_sandbox === sandbox &&
+            !item.refunded_at &&
+            !item.unsubscribe_detected_at &&
+            Boolean(item.expires_date) &&
+            (future(item.expires_date) ||
+              future(item.grace_period_expires_date) ||
+              future(item.auto_resume_date) ||
+              Boolean(item.billing_issues_detected_at)),
         );
-        const grace = subscription.grace_period_expires_date;
-        return paidUntil > now.getTime() || Boolean(grace && Date.parse(grace) > now.getTime());
+        const entitlement = subscriber.entitlements.futrob_player_plus;
+        const subscription =
+          entitlement && subscriber.subscriptions[entitlement.product_identifier];
+        const active = Boolean(
+          entitlement?.expires_date &&
+          subscription?.expires_date &&
+          subscription.is_sandbox === sandbox &&
+          !subscription.refunded_at &&
+          ((future(entitlement.expires_date) && future(subscription.expires_date)) ||
+            future(subscription.grace_period_expires_date)),
+        );
+        return { active, renewalPending };
       } catch {
         throw new PaymentProviderUnavailable({
           code: "billing.payment_provider_unavailable",

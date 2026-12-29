@@ -14,7 +14,7 @@ import { stepsForPath, accountIsValid, missingRequiredStep } from "./onboarding-
 import { useMobileCopy, type MobileCopyKey, type MobileLanguage } from "./mobile-copy.ts";
 import { OnboardingFields } from "./onboarding-fields.tsx";
 import { nativeRoute } from "./native-route.ts";
-import { useNativeOnboardingFlow, useAdvanceOnboarding } from "./use-native-onboarding-flow.ts";
+import { useGoToOnboardingStep, useNativeOnboardingFlow } from "./use-native-onboarding-flow.ts";
 
 function apiMessage(
   error: Error,
@@ -57,16 +57,17 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
   const { language, t } = useMobileCopy();
   const gate = useSessionGateQuery();
   const flowQuery = useNativeOnboardingFlow(step);
-  const advance = useAdvanceOnboarding();
-  const flow = flowQuery.data ?? null;
+  const goToStep = useGoToOnboardingStep();
+  const flow = flowQuery.data?.flow ?? null;
   const [, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clubQuery, setClubQuery] = useState("");
   const [clubs, setClubs] = useState<readonly ExternalClubDto[]>([]);
   const refresh = () => setRevision((value) => value + 1);
-  const loadError =
-    flowQuery.error instanceof Error ? apiMessage(flowQuery.error, language, t) : error;
+  const invitationError = !flow?.preview ? flowQuery.data?.invitationError : undefined;
+  const failure = flowQuery.error ?? (error ? undefined : invitationError);
+  const loadError = failure ? apiMessage(failure, language, t) : error;
 
   async function change(patch: Parameters<NativeOnboardingFlow["update"]>[0]) {
     if (!flow) return;
@@ -99,7 +100,7 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
 
   async function goTo(nextStep: OnboardingStepDto) {
     if (!flow) return;
-    await advance(flow, nextStep);
+    await goToStep(flow, nextStep);
   }
 
   function previousStep(): OnboardingStepDto | null {

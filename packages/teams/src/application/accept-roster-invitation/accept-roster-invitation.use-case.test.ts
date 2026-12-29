@@ -9,6 +9,7 @@ import type { Team } from "../../domain/entities/team.ts";
 import { ROSTER_INVITATION_STATUS } from "../../domain/entities/roster-invitation.ts";
 import {
   RosterInvitationExpired,
+  RosterInvitationForbidden,
   RosterInvitationInvalid,
   RosterInvitationRevoked,
 } from "../../domain/errors/roster-invitation.errors.ts";
@@ -383,6 +384,38 @@ describe("AcceptRosterInvitationUseCase", () => {
     expect(result.isOk()).toBe(false);
     if (result.isOk()) return;
     expect(RosterInvitationRevoked.is(result.error)).toBe(true);
+  });
+
+  it("lets only the invited player accept the link of a directed invitation", async () => {
+    const ctx = buildHarness();
+    const { orgId, teamId, competitionId } = await seedTeam(ctx);
+    const invitee = ctx.actor("invitee");
+    const invite = await ctx.createInvitation.execute({
+      organizationId: orgId,
+      competitionId,
+      teamId,
+      invitedByActorId: ctx.actor("staff-1"),
+      role: "captain",
+    });
+    expect(invite.isOk()).toBe(true);
+    if (!invite.isOk()) return;
+    const stored = await ctx.invitations.findByTokenHash(ctx.tokens.hashToken(invite.value.token));
+    if (!stored) throw new Error("The invitation was not stored");
+    await ctx.invitations.create({ ...stored, inviteeActorId: invitee });
+
+    const stranger = await ctx.acceptInvitation.execute({
+      token: invite.value.token,
+      actorId: ctx.actor("stranger"),
+    });
+
+    expect(RosterInvitationForbidden.is(unwrapErr(stranger))).toBe(true);
+    expect(ctx.rosters.rows).toHaveLength(0);
+
+    const accepted = await ctx.acceptInvitation.execute({
+      token: invite.value.token,
+      actorId: invitee,
+    });
+    expect(accepted.isOk() && accepted.value.role).toBe("captain");
   });
 
   it("rejects a second distinct actor after the invitation was accepted", async () => {

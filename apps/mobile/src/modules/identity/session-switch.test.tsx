@@ -186,6 +186,18 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("signs in with a password that the sign-up policy would reject", async () => {
+  const { ana, beto } = accounts();
+  installAccountsApi({ ana, beto });
+  const user = userEvent.setup();
+  renderSignedInApp();
+
+  await user.click(await screen.findByRole("button", { name: "Iniciar sesión" }));
+  await signIn(user, ana, "sinnumeros");
+
+  expect(await screen.findByText("2 invitaciones por responder")).toBeInTheDocument();
+});
+
 describe("switching accounts on one device", () => {
   it("shows the next account only its own profile and home", async () => {
     const { ana, beto } = accounts();

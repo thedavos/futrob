@@ -154,7 +154,9 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
   });
   secured.openapi(openPlayerStoreRoute, async (c) => {
     try {
-      const store = await billing.playerPlus.openStore(c.get("actorId"));
+      const actorId = c.get("actorId");
+      const account = await deps.modules.accountDeletion.accounts.findState(actorId);
+      const store = await billing.playerPlus.openStore(actorId, account.kind === "active");
       if (store) return jsonResponse(playerStoreSchema.parse(store));
     } catch (cause) {
       if (!(cause instanceof PaymentProviderUnavailable)) throw cause;

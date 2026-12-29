@@ -93,11 +93,14 @@ Antes de programar, y de nuevo al ejecutar, se comprueban tres bloqueos y se dev
 `AccountDeletionBlocked` (`identity.account_deletion_blocked`, HTTP 409) con la lista en
 `details.blockers`:
 
-- Único organizador de una organización con competiciones activas: transferir el rol o
-  archivar.
+- Único organizador de una organización con competiciones activas, o con un pago pendiente o
+  una suscripción renovable (`sole-organizer`): transferir el rol, o archivar y cancelar la
+  renovación. Sin organizador nadie podría cancelar el cobro.
 - Capitán de un equipo en una competición activa: ceder la capitanía.
 - Pedido personal pendiente o suscripción renovable de Player Plus (`player-subscription`).
-  El titular resuelve el pago pendiente o cancela la renovación en Mis estadísticas.
+  El titular resuelve el pago pendiente o cancela la renovación en Mis estadísticas para la web
+  o en la tienda donde compró la suscripción móvil. Si hay vínculo con RevenueCat y no se puede
+  confirmar el estado de renovación, se conserva la cuenta y se vuelve a comprobar en el siguiente intento.
   Una suscripción activa con baja programada permite el borrado.
   Billing conserva el historial financiero según la [política de conservación](../payments.md#consentimiento-correo-y-conservación).
 

@@ -29,6 +29,8 @@ export function rosterInvitationErrorKey(code: string): ParameterlessMessageKey 
   switch (code) {
     case "teams.roster_invitation_not_found":
       return "rosterInvitations.accept.error.notFound";
+    case "teams.roster_invitation_forbidden":
+      return "rosterInvitations.accept.error.forbidden";
     case "teams.roster_invitation_expired":
       return "rosterInvitations.accept.error.expired";
     case "teams.roster_invitation_revoked":

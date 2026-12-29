@@ -1,3 +1,4 @@
+import type { PlayerPlus } from "@futrob/billing";
 import {
   ACTOR_DELETED_EVENT,
   type ActorDeletedEvent,
@@ -22,7 +23,11 @@ import {
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
-import { hasPlayerRenewal, removeDeletedActorBilling } from "@/adapters/billing/subscriptions.ts";
+import {
+  hasPlayerRenewal,
+  listOrganizationsWithRenewal,
+  removeDeletedActorBilling,
+} from "@/adapters/billing/subscriptions.ts";
 import { removeDeletedActorFromCompetitions } from "@/adapters/competitions/account-deletion.cleanup.ts";
 import {
   InMemoryAccountDeletionRepository,
@@ -95,6 +100,7 @@ export function postgresActorDeletedReactions(pool: Pool): ActorDeletedReaction[
 }
 
 export function createAccountDeletion(input: {
+  readonly playerPlus: Pick<PlayerPlus, "hasStoreRenewal">;
   readonly pool: Pool | undefined;
   readonly clock: ClockPort;
   readonly ids: IdGeneratorPort;
@@ -119,18 +125,22 @@ export function createAccountDeletion(input: {
   const identityEraser: ActorIdentityEraserPort = authAdapters?.identityEraser ?? {
     eraseIdentity: async () => undefined,
   };
-  // Without Postgres there are no organizations or rosters that outlive the process.
-  const blockers: AccountDeletionBlockersPort = pool
-    ? {
-        listBlockers: async (actorId) => [
-          ...((await hasPlayerRenewal(pool, actorId))
-            ? [{ kind: "player-subscription" as const }]
-            : []),
-          ...(await listSoleOrganizerBlockers(pool, actorId)),
-          ...(await listActiveCaptainBlockers(pool, actorId)),
-        ],
-      }
-    : { listBlockers: async () => [] };
+  const blockers: AccountDeletionBlockersPort = {
+    async listBlockers(actorId) {
+      const renewing =
+        (pool && (await hasPlayerRenewal(pool, actorId))) ||
+        (await input.playerPlus.hasStoreRenewal(actorId));
+      const personal = renewing ? [{ kind: "player-subscription" as const }] : [];
+      if (!pool) return personal;
+      return [
+        ...personal,
+        ...(await listSoleOrganizerBlockers(pool, actorId, (organizationIds) =>
+          listOrganizationsWithRenewal(pool, organizationIds),
+        )),
+        ...(await listActiveCaptainBlockers(pool, actorId)),
+      ];
+    },
+  };
   const events = new InProcessActorDeletedPublisher(
     pool ? postgresActorDeletedReactions(pool) : [],
   );
