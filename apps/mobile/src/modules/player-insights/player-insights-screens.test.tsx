@@ -671,7 +671,11 @@ describe("Player card", () => {
     expect(screen.getByRole("tab", { name: "Radar" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("tab", { name: "Barras" }));
     expect(screen.getByRole("tab", { name: "Barras" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "Lima" }));
+    expect(screen.getByRole("tab", { name: "Grafito", selected: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Lima", selected: false }));
+    expect(screen.getByRole("tab", { name: "Lima", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Grafito", selected: false })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Barras", selected: true })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));

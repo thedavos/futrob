@@ -5,11 +5,9 @@ import { Text } from "./text";
 /**
  * Mobile Tabs — the closed variants of `@futrob/ui` Tabs for switching views inside a screen:
  * `line` (2dp lime indicator, default) and `pills` (filled segment).
- * A compact chips variant uses the same touch targets for inline choices. Active tabs are
- * semibold and announced as selected, so it never depends on color alone. Scrolls horizontally
- * when narrow.
+ * Active tabs are announced as selected. Both variants scroll horizontally when narrow.
  */
-export type TabsVariant = "line" | "pills" | "chips";
+export type TabsVariant = "line" | "pills";
 
 export interface TabsItem<Id extends string> {
   id: Id;
@@ -34,8 +32,7 @@ export function Tabs<Id extends string>({
   variant = "line",
   stretch = false,
 }: TabsProps<Id>) {
-  const chips = variant === "chips";
-  const pills = variant !== "line";
+  const pills = variant === "pills";
   const equalWidth = stretch || (!pills && items.length <= 3);
   const fixedLine = stretch && !pills;
   return (
@@ -61,9 +58,9 @@ export function Tabs<Id extends string>({
                 flexDirection: "row",
                 gap: theme.spacing[1],
                 flexGrow: stretch ? 1 : 0,
-                padding: stretch || chips ? 0 : theme.spacing[1],
+                padding: stretch ? 0 : theme.spacing[1],
                 borderRadius: theme.corner.lg,
-                backgroundColor: stretch || chips ? "transparent" : theme.colors.muted,
+                backgroundColor: stretch ? "transparent" : theme.colors.muted,
                 alignSelf: "flex-start",
               }
             : {
@@ -96,20 +93,17 @@ export function Tabs<Id extends string>({
                 },
                 pills
                   ? {
-                      paddingHorizontal: chips ? 0 : theme.spacing[3],
+                      paddingHorizontal: theme.spacing[3],
                       borderRadius: theme.corner.md,
                       borderWidth: 1,
-                      borderColor:
-                        selected && !chips && !stretch ? theme.colors.border : "transparent",
-                      backgroundColor: chips
-                        ? "transparent"
-                        : stretch
-                          ? selected
-                            ? theme.colors.accent
-                            : theme.colors.surface
-                          : selected
-                            ? theme.colors.background
-                            : "transparent",
+                      borderColor: selected && !stretch ? theme.colors.border : "transparent",
+                      backgroundColor: stretch
+                        ? selected
+                          ? theme.colors.accent
+                          : theme.colors.surface
+                        : selected
+                          ? theme.colors.background
+                          : "transparent",
                     }
                   : {
                       borderBottomWidth: 2,
@@ -118,35 +112,17 @@ export function Tabs<Id extends string>({
               ]}
             >
               <Text
-                role={chips ? "tiny" : pills ? "smallStrong" : "link"}
+                role={pills ? "smallStrong" : "link"}
                 color={
-                  selected
-                    ? pills && !stretch && !chips
-                      ? "foreground"
-                      : "primary"
-                    : chips
-                      ? "foreground"
-                      : "muted-foreground"
+                  selected ? (pills && !stretch ? "foreground" : "primary") : "muted-foreground"
                 }
-                style={[
-                  chips
-                    ? {
-                        overflow: "hidden",
-                        borderRadius: 14,
-                        paddingHorizontal: 10,
-                        paddingVertical: 3,
-                        backgroundColor: selected ? theme.colors.accent : theme.colors.muted,
-                      }
-                    : undefined,
-                  {
-                    fontFamily:
-                      variant === "pills" && !stretch && !selected
-                        ? theme.fontFamily.medium
-                        : theme.fontFamily.bold,
-                  },
-                ]}
+                style={{
+                  fontFamily:
+                    pills && !stretch && !selected
+                      ? theme.fontFamily.medium
+                      : theme.fontFamily.bold,
+                }}
               >
-                {chips && selected ? "✓ " : ""}
                 {item.label}
               </Text>
             </Pressable>

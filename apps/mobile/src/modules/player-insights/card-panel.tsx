@@ -232,14 +232,13 @@ function ShareableCard({
             alignItems: "center",
             justifyContent: "space-between",
             flexWrap: "wrap",
-            marginVertical: -3,
           }}
         >
           <Text role="small" color="muted-foreground">
             Color
           </Text>
           <Tabs
-            variant="chips"
+            variant="pills"
             label={copy.card.themeLabel}
             value={themeId}
             onChange={(id) => {
