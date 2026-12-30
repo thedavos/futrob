@@ -52,6 +52,42 @@ function localDatabase() {
   return db;
 }
 
+// Each series owns a fresh organization. Count durable effects across all audiences,
+// including deliveries and contributions that an individual session cannot list.
+export async function replayCounts(orgId: string) {
+  const db = new pg.Client({ connectionString: localDatabase().href });
+  await db.connect();
+  try {
+    const { rows } = await db.query<{
+      candidates: number;
+      matches: number;
+      results: number;
+      players: number;
+      teams: number;
+      activities: number;
+      emails: number;
+      actions: number;
+      operations: number;
+    }>(
+      `SELECT
+        (SELECT count(*)::int FROM provider_matches m JOIN encounter_candidates c
+          USING (provider_key, external_match_id) WHERE c.organization_id = $1) AS candidates,
+        (SELECT count(*)::int FROM official_matches WHERE organization_id = $1) AS matches,
+        (SELECT count(*)::int FROM official_results WHERE organization_id = $1) AS results,
+        (SELECT count(*)::int FROM player_match_contributions WHERE organization_id = $1) AS players,
+        (SELECT count(*)::int FROM team_match_contributions WHERE organization_id = $1) AS teams,
+        (SELECT count(*)::int FROM activity_entries WHERE organization_id = $1) AS activities,
+        (SELECT count(*)::int FROM email_outbox WHERE organization_id = $1) AS emails,
+        (SELECT count(*)::int FROM official_selection_actions WHERE organization_id = $1) AS actions,
+        (SELECT count(*)::int FROM organization_operation_audit WHERE organization_id = $1) AS operations`,
+      [orgId],
+    );
+    return rows[0];
+  } finally {
+    await db.end();
+  }
+}
+
 export async function register(name: string, password = "F1-" + randomUUID()) {
   const email = "e2e-" + randomUUID() + "@futrob.test";
   return authenticate("sign-up", { name, email, password });
@@ -119,24 +155,23 @@ async function authenticate(
       actorId: sessionData.actorId,
     };
   };
-  // INT-01: compare the same actor via BFF cookie, direct Bearer and the rollout alias.
+  // INT-01: compare the same actor via BFF cookie and direct Bearer on /v1.
   async function checkTransports() {
     const expected = await client.identity.getOnboardingStatus();
     assert.ok(expected.completed);
-    for (const path of ["/v1", "/api/v1"]) {
-      const baseUrl = "http://localhost:8787" + path;
-      const direct = createFutrobClient({ baseUrl, getAccessToken: () => token });
-      assert.deepEqual(await direct.identity.getOnboardingStatus(), expected);
-      await denied(createFutrobClient({ baseUrl }).identity.getOnboardingStatus(), [401]);
-      const schema = await fetch(baseUrl + "/openapi.json", { redirect: "error" });
-      assert.equal(schema.status, 200);
-      const spec = await schema.json();
-      assert.equal(spec.openapi, "3.1.0");
-      assert.ok(spec.paths["/identity/onboarding"].get);
-    }
+    assert.deepEqual(await direct.identity.getOnboardingStatus(), expected);
+    await denied(createFutrobClient({ baseUrl }).identity.getOnboardingStatus(), [401]);
+    const schema = await fetch(baseUrl + "/openapi.json", { redirect: "error" });
+    assert.equal(schema.status, 200);
+    const spec = await schema.json();
+    assert.equal(spec.openapi, "3.1.0");
+    assert.ok(spec.paths["/identity/onboarding"].get);
+    const retired = await fetch("http://localhost:8787/api/v1/openapi.json", { redirect: "error" });
+    assert.equal(retired.status, 404);
   }
+  const baseUrl = "http://localhost:8787/v1";
   const direct = createFutrobClient({
-    baseUrl: "http://localhost:8787/v1",
+    baseUrl,
     getAccessToken: () => token,
   });
   return {

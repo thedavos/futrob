@@ -1,0 +1,120 @@
+Versión | base | tablas públicas antes de migrar
+PostgreSQL 17.12 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit|futrob_e2e|0
+
+$ npm run migrate -w @futrob/api
+> @futrob/api@0.1.0 migrate
+> tsx src/migrate.ts
+
+[2026-12-27 13:40:56.599] INFO api:migrate.applied file=0001_organizations.sql
+[2026-12-27 13:40:56.603] INFO api:migrate.applied file=0002_actor_onboarding.sql
+[2026-12-27 13:40:56.606] INFO api:migrate.applied file=0003_actor_onboarding_progress.sql
+[2026-12-27 13:40:56.614] INFO api:migrate.applied file=0004_onboarding_integrity.sql
+[2026-12-27 13:40:56.615] INFO api:migrate.applied file=0005_player_game_account_declared_identity.sql
+[2026-12-27 13:40:56.616] INFO api:migrate.applied file=0006_nintendo_switch_platforms.sql
+[2026-12-27 13:40:56.622] INFO api:migrate.applied file=0007_onboarding_competition.sql
+[2026-12-27 13:40:56.628] INFO api:migrate.applied file=0008_organization_names_and_competition_access.sql
+[2026-12-27 13:40:56.630] INFO api:migrate.applied file=0009_competition_america_region.sql
+[2026-12-27 13:40:56.640] INFO api:migrate.applied file=0010_teams_roster_active.sql
+[2026-12-27 13:40:56.644] INFO api:migrate.applied file=0011_player_external_club_onboarding.sql
+[2026-12-27 13:40:56.647] INFO api:migrate.applied file=0012_invitation_redeem_policy.sql
+[2026-12-27 13:40:56.653] INFO api:migrate.applied file=0013_roster_base_and_team_club.sql
+[2026-12-27 13:40:56.657] INFO api:migrate.applied file=0014_roster_invitations.sql
+[2026-12-27 13:40:56.660] INFO api:migrate.applied file=0015_roster_invitation_redemptions.sql
+[2026-12-27 13:40:56.661] INFO api:migrate.applied file=0016_player_external_club_image_url.sql
+[2026-12-27 13:40:56.669] INFO api:migrate.applied file=0017_contextual_authorization.sql
+[2026-12-27 13:40:56.673] INFO api:migrate.applied file=0018_encounter_schedule_snapshots.sql
+[2026-12-27 13:40:56.678] INFO api:migrate.applied file=0019_provider_observations_and_matches.sql
+[2026-12-27 13:40:56.680] INFO api:migrate.applied file=0020_player_game_account_provider_external_id.sql
+[2026-12-27 13:40:56.683] INFO api:migrate.applied file=0021_official_matches.sql
+[2026-12-27 13:40:56.689] INFO api:migrate.applied file=0022_official_results.sql
+[2026-12-27 13:40:56.698] INFO api:migrate.applied file=0023_player_statistics.sql
+[2026-12-27 13:40:56.700] INFO api:migrate.applied file=0024_roster_mutation_guards.sql
+[2026-12-27 13:40:56.718] INFO api:migrate.applied file=0025_competition_fixtures.sql
+[2026-12-27 13:40:56.722] INFO api:migrate.applied file=0026_provider_sync_jobs.sql
+[2026-12-27 13:40:56.726] INFO api:migrate.applied file=0027_provider_resilience.sql
+[2026-12-27 13:40:56.729] INFO api:migrate.applied file=0028_provider_health.sql
+[2026-12-27 13:40:56.731] INFO api:migrate.applied file=0029_onboarding_club_step.sql
+[2026-12-27 13:40:56.733] INFO api:migrate.applied file=0030_player_match_contribution_team_id.sql
+[2026-12-27 13:40:56.741] INFO api:migrate.applied file=0031_team_competition_stats_standings.sql
+[2026-12-27 13:40:56.745] INFO api:migrate.applied file=0032_ranking_snapshots.sql
+[2026-12-27 13:40:56.747] INFO api:migrate.applied file=0033_player_external_club_associations_composite_pk.sql
+[2026-12-27 13:40:56.750] INFO api:migrate.applied file=0034_directed_roster_invitations.sql
+[2026-12-27 13:40:56.752] INFO api:migrate.applied file=0035_encounter_schedule_team_start_index.sql
+[2026-12-27 13:40:56.755] INFO api:migrate.applied file=0036_encounter_schedule_stage.sql
+[2026-12-27 13:40:56.763] INFO api:migrate.applied file=0037_schedule_change_requests.sql
+[2026-12-27 13:40:56.765] INFO api:migrate.applied file=0038_competition_discovery_index.sql
+[2026-12-27 13:40:56.767] INFO api:migrate.applied file=0039_competition_registration_status.sql
+[2026-12-27 13:40:56.769] INFO api:migrate.applied file=0040_competition_capacity_and_start.sql
+[2026-12-27 13:40:56.772] INFO api:migrate.applied file=0041_competition_profile.sql
+[2026-12-27 13:40:56.775] INFO api:migrate.applied file=0042_competition_discovery_query_indexes.sql
+[2026-12-27 13:40:56.787] INFO api:migrate.applied file=0043_auth_and_actors.sql
+[2026-12-27 13:40:56.803] INFO api:migrate.applied file=0044_actor_foreign_keys.sql
+[2026-12-27 13:40:56.823] INFO api:migrate.applied file=0045_official_selection_disputes.sql
+[2026-12-27 13:40:56.827] INFO api:migrate.applied file=0045_organization_profile.sql
+[2026-12-27 13:40:56.831] INFO api:migrate.applied file=0046_encounter_candidates.sql
+[2026-12-27 13:40:56.835] INFO api:migrate.applied file=0047_team_performance_rankings.sql
+[2026-12-27 13:40:56.844] INFO api:migrate.applied file=0048_schedule_change_negotiation.sql
+[2026-12-27 13:40:56.846] INFO api:migrate.applied file=0049_provider_sync_ingestion_checkpoint.sql
+[2026-12-27 13:40:56.850] INFO api:migrate.applied file=0051_official_selection_confirmation_deadlines.sql
+[2026-12-27 13:40:56.856] INFO api:migrate.applied file=0052_schedule_change_application.sql
+[2026-12-27 13:40:56.859] INFO api:migrate.applied file=0053_schedule_change_application_acknowledgements.sql
+[2026-12-27 13:40:56.869] INFO api:migrate.applied file=0054_activity_entries.sql
+[2026-12-27 13:40:56.875] INFO api:migrate.applied file=0055_competition_entry_invitations.sql
+[2026-12-27 13:40:56.885] INFO api:migrate.applied file=0055_schedule_change_expiry_resolution.sql
+[2026-12-27 13:40:56.888] INFO api:migrate.applied file=0056_actor_contact_profiles.sql
+[2026-12-27 13:40:56.890] INFO api:migrate.applied file=0057_competition_ranking_eligibility.sql
+[2026-12-27 13:40:56.893] INFO api:migrate.applied file=0058_provider_sync_job_latest_lookup.sql
+[2026-12-27 13:40:56.895] INFO api:migrate.applied file=0059_activity_entry_schedule_decision_entry_kinds.sql
+[2026-12-27 13:40:56.907] INFO api:migrate.applied file=0060_billing_plans_and_entitlements.sql
+[2026-12-27 13:40:56.910] INFO api:migrate.applied file=0061_retire_legacy_onboarding_game_step.sql
+[2026-12-27 13:40:56.914] INFO api:migrate.applied file=0062_actor_onboarding_events.sql
+[2026-12-27 13:40:56.917] INFO api:migrate.applied file=0063_remove_onboarding_competition_step.sql
+[2026-12-27 13:40:56.924] INFO api:migrate.applied file=0064_swiss_format.sql
+[2026-12-27 13:40:56.927] INFO api:migrate.applied file=0065_actor_preferences.sql
+[2026-12-27 13:40:56.933] INFO api:migrate.applied file=0066_competition_sanctions.sql
+[2026-12-27 13:40:56.938] INFO api:migrate.applied file=0066_email_outbox_and_preferences.sql
+[2026-12-27 13:40:56.941] INFO api:migrate.applied file=0067_account_deletion.sql
+[2026-12-27 13:40:56.942] INFO api:migrate.applied file=0067_email_outbox_pinned_message.sql
+[2026-12-27 13:40:56.946] INFO api:migrate.applied file=0067_organization_operation_audit.sql
+[2026-12-27 13:40:56.950] INFO api:migrate.applied file=0068_billing_plan_requests.sql
+[2026-12-27 13:40:56.951] INFO api:migrate.applied file=0069_actor_contact_email_verified.sql
+[2026-12-27 13:40:56.953] INFO api:migrate.applied file=0070_competition_explore_listing.sql
+[2026-12-27 13:40:56.954] INFO api:migrate.applied file=0071_account_deletion_progress.sql
+[2026-12-27 13:40:56.955] INFO api:migrate.applied file=0072_competition_standing_tables.sql
+[2026-12-27 13:40:56.957] INFO api:migrate.applied file=0073_fixture_tie_resolution.sql
+[2026-12-27 13:40:56.962] INFO api:migrate.applied file=0074_fixture_encounter_reschedule_handoff.sql
+[2026-12-27 13:40:56.965] INFO api:migrate.applied file=0075_administrative_official_results.sql
+[2026-12-27 13:40:56.968] INFO api:migrate.applied file=0076_activity_entry_match_notice_kinds.sql
+[2026-12-27 13:40:56.974] INFO api:migrate.applied file=0077_hot_path_composite_indexes.sql
+[2026-12-27 13:40:56.976] INFO api:migrate.applied file=0078_email_outbox_indexes.sql
+[2026-12-27 13:40:56.978] INFO api:migrate.applied file=0079_team_external_club_crest.sql
+[2026-12-27 13:40:56.985] INFO api:migrate.applied file=0080_billing_payments.sql
+[2026-12-27 13:40:56.989] INFO api:migrate.applied file=0080_fixture_encounter_keyset.sql
+[2026-12-27 13:40:56.992] INFO api:migrate.applied file=0080_player_plus_preferences.sql
+[2026-12-27 13:40:56.995] INFO api:migrate.applied file=0081_auth_session_revocations.sql
+[2026-12-27 13:40:57.012] INFO api:migrate.applied file=0081_billing_disputes.sql
+[2026-12-27 13:40:57.013] INFO api:migrate.applied file=0082_billing_dispute_provider_status.sql
+[2026-12-27 13:40:57.016] INFO api:migrate.applied file=0083_player_plus_orders.sql
+[2026-12-27 13:40:57.020] INFO api:migrate.applied file=0084_email_suppressions.sql
+[2026-12-27 13:40:57.023] INFO api:migrate.applied file=0085_public_account_deletion_tokens.sql
+[2026-12-27 13:40:57.024] INFO api:migrate.applied file=0086_raw_observation_archive.sql
+[2026-12-27 13:40:57.025] INFO api:migrate.applied file=0087_validate_raw_observation_payload_location.sql
+[2026-12-27 13:40:57.027] INFO api:migrate.applied file=0088_raw_observation_inline_index.sql
+[2026-12-27 13:40:57.028] INFO api:migrate.applied file=0089_provider_response_cache_purge_index.sql
+[2026-12-27 13:40:57.030] INFO api:migrate.applied file=0090_competition_result_source.sql
+[2026-12-27 13:40:57.031] INFO api:migrate.applied file=0091_validate_competition_result_source.sql
+[2026-12-27 13:40:57.035] INFO api:migrate.applied file=0092_manual_match_captures.sql
+[2026-12-27 13:40:57.037] INFO api:migrate.applied file=0093_manual_player_contributions.sql
+[2026-12-27 13:40:57.038] INFO api:migrate.applied file=0094_validate_manual_player_contributions.sql
+[2026-12-27 13:40:57.039] INFO api:migrate.applied file=0095_immutable_observations_and_onboarding_events.sql
+[2026-12-27 13:40:57.039] INFO api:migrate.done applied=102 total=102
+exit 0
+
+$ npm run migrate -w @futrob/api
+> @futrob/api@0.1.0 migrate
+> tsx src/migrate.ts
+
+[2026-12-27 13:40:57.331] INFO api:migrate.done applied=0 total=102
+exit 0
+
+Filas de schema_migrations tras aplicar el historial = 102

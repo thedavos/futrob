@@ -1,0 +1,1962 @@
+=== 01-sync ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters/d0e97329-12fd-498c-a887-8b06a5c7b43d:rules:1:generation:1:fp:e19a46a8:fixture:stage:1:round:1:encounter:1
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Actualizar",40,44]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- navigation "Navegación principal":
+  - button "Abrir navegación"
+- button "Cambiar de espacio Liga 1831ba4c Capitán"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": C1
+- status
+- main:
+  - heading "Club 1 1831ba4c vs Club 2 1831ba4c" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+    - button "Ir a…"
+  - button "Actualizar"
+  - text: Jornada 1 de 1 Programado Club 1 1831ba4c Local
+  - time: 10:00
+  - text: Hora de inicio Club 2 1831ba4c Visitante
+  - term: Fecha
+  - definition:
+    - time: dom, 27 dic 2026
+  - term: Zona horaria
+  - definition: UTC
+  - term: Formato
+  - definition: Serie a 2 partidos · Global
+  - status:
+    - text: Partido 1 · Elige el registro de EA · dom, 27 dic, 10:00
+    - paragraph: Solo un resultado aprobado cuenta para la tabla y las estadísticas oficiales.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Resumen"
+    - tab "Selección y candidatos EA 3" [selected]
+    - tab "Reprogramación 0"
+  - button "Más"
+  - tabpanel "Selección y candidatos EA 3":
+    - region "Partidos EA candidatos":
+      - heading "Partidos EA candidatos" [level=2]
+      - text: "3"
+      - button "Actualizar candidatos"
+      - text: Sincronizado con EA a las 13:47
+      - paragraph: Compara la hora, el marcador y la referencia de EA.
+      - button "Sincronizar desde las 13:52" [disabled]
+      - group: Lista consultada a las 13:47 ¿Qué actualiza cada acción?
+      - paragraph: Buscados entre dom, 27 dic, 04:00 y dom, 27 dic, 16:00
+      - list "Partidos EA candidatos":
+        - listitem "Club 2 1831ba4c contra Club 1 1831ba4c, dom, 27 dic, 10:10 · Partido EA 77703508941000":
+          - time: dom, 27 dic, 10:10
+          - text: Sin asignar aquí Club 1 1831ba4c 2–0 Club 2 1831ba4c
+          - paragraph: Localía invertida en EA · Club 2 1831ba4c 0–2 Club 1 1831ba4c
+          - paragraph: Partido EA 77703508941000
+          - text: 10 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 2 1831ba4c contra Club 1 1831ba4c, dom, 27 dic, 10:35 · Partido EA 77703508941001":
+          - time: dom, 27 dic, 10:35
+          - text: Sin asignar aquí Club 1 1831ba4c 1–4 Club 2 1831ba4c
+          - paragraph: Localía invertida en EA · Club 2 1831ba4c 4–1 Club 1 1831ba4c
+          - paragraph: Partido EA 77703508941001
+          - text: 35 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+        - listitem "Club 2 1831ba4c contra Club 1 1831ba4c, dom, 27 dic, 11:00 · Partido EA 77703508941002":
+          - time: dom, 27 dic, 11:00
+          - text: Sin asignar aquí Club 1 1831ba4c 3–3 Club 2 1831ba4c
+          - paragraph: Localía invertida en EA · Club 2 1831ba4c 3–3 Club 1 1831ba4c
+          - paragraph: Partido EA 77703508941002
+          - text: 60 min después Duración desconocida 2 jugadores registrados
+          - button "Usar en partido 1": Partido 1
+          - button "Usar en partido 2": Partido 2
+    - region "Partidos oficiales":
+      - heading "Partidos oficiales" [level=2]
+      - paragraph: Cada partido tiene su propio horario. Asigna un partido EA para ver el resultado antes de proponerlo.
+      - list:
+        - listitem "Partido 1":
+          - heading "Partido 1" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+        - listitem "Partido 2":
+          - heading "Partido 2" [level=3]
+          - time: dom, 27 dic, 10:00
+          - paragraph: Sin partido EA asignado
+      - region "Vista previa":
+        - heading "Vista previa" [level=3]
+        - paragraph: Asigna un partido EA a cada partido oficial para ver la serie.
+        - paragraph: Vista previa local. No se envía nada hasta que confirmes el envío.
+    - region "Selección oficial":
+      - heading "Selección oficial" [level=2]
+      - status
+      - button "Actualizar selección"
+      - text: "Actúas por: Club 1 1831ba4c Sin propuesta Aún no hay propuesta"
+      - paragraph: Asigna un partido EA a cada partido oficial y propón la selección al rival.
+- button "Proponer selección" [disabled]
+- region "Notificaciones"
+
+=== 02-plan ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/settings/plan
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Competiciones activas",175,17],["Staff",70,17],["Sincronizaciones con EA este mes",161,17],["Ver planes",55,19],["2 formatos de competición",185,22]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Copa 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - heading "Plan y uso" [level=1]
+  - paragraph: Copa 1831ba4c
+  - region "Plan actual":
+    - heading "Plan actual" [level=2]
+    - text: Gratis Plan por defecto
+    - button "Comparar planes"
+    - heading "Uso" [level=3]
+    - list:
+      - listitem:
+        - button "Competiciones activas"
+        - text: 1 de 1
+        - progressbar "Competiciones activas": x
+        - text: Límite alcanzado
+      - listitem:
+        - button "Staff"
+        - text: 1 de 2
+        - progressbar "Staff": x
+        - text: Queda 1
+      - listitem:
+        - button "Sincronizaciones con EA este mes": Sincronizaciones EA
+        - text: 6 de 60
+        - progressbar "Sincronizaciones con EA este mes": x
+        - text: Quedan 54
+    - alert: Llegaste al límite de competiciones activas. Finaliza o archiva una para crear otra.
+    - paragraph: El cupo de EA se reinicia el 1 ene 2027 (UTC)
+    - link "Ver planes":
+      - /url: /pricing
+  - text: País de facturación
+  - combobox "País de facturación": Perú
+  - region "Incluido en tu plan":
+    - heading "Incluido en tu plan" [level=2]
+    - heading "Disponibles en tu plan" [level=3]
+    - list:
+      - listitem:
+        - button "2 formatos de competición"
+      - listitem: Hasta 12 equipos por competición (Incluido)
+      - listitem: "Notificaciones: web (Incluido)"
+      - listitem: Portal público con marca Futrob (Incluido)
+    - group:
+      - heading "En planes superiores" [level=3]
+  - region "Cambios de plan":
+    - heading "Cambios de plan" [level=2]
+    - paragraph: Todavía no hubo cambios de plan.
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Torneos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Equipos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Actividad":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "Más"
+- region "Notificaciones"
+
+=== 03-crear ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/new
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Copa 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - text: Copa 1831ba4cCompeticiones
+  - heading "Crear competición" [level=1]
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición":
+    - /placeholder: ej. Liga Futrob Apertura
+  - group "Plataforma":
+    - text: Plataforma
+    - radiogroup "Plataforma":
+      - radio "PlayStation"
+      - radio "Xbox"
+      - radio "PC"
+      - radio "Nintendo Switch 1": Switch 1
+      - radio "Nintendo Switch 2": Switch 2
+  - text: Región deportiva
+  - combobox "Región deportiva": Selecciona una región
+  - text: Zona horaria
+  - combobox "Zona horaria": UTC
+  - text: Formato inicial
+  - button "Comparar formatos"
+  - combobox "Formato inicial": Selecciona un formato
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)" [checked]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual": Manual Los capitanes o la organización escriben el marcador.
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - button "Fechas Opcionales"
+  - region "Vista previa":
+    - text: Vista previa
+    - heading "Tu competición" [level=2]
+    - text: Copa 1831ba4c · FC 27
+  - text: Portada
+  - button "Ver todas las ilustraciones": Ver todas
+  - radiogroup "Portada":
+    - radio "Copa" [checked]:
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+    - radio "Supercopa":
+      - img "Supercopa"
+  - button "Subir imagen"
+  - text: Hasta 2 MB Podrás editar el borrador antes de publicar.
+  - button "Crear borrador"
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Torneos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Equipos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Actividad":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "Más"
+- region "Notificaciones"
+
+=== 04-walkover ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters/d0e97329-12fd-498c-a887-8b06a5c7b43d:rules:1:generation:1:fp:e19a46a8:fixture:stage:1:round:1:encounter:1
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Actualizar",40,44]]}
+- status
+- status
+- main:
+  - tabpanel "Expediente":
+    - region "Revisión de la organización"
+- region "Notificaciones"
+- dialog "Oficializar sin acuerdo de los equipos":
+  - heading "Oficializar sin acuerdo de los equipos" [level=2]
+  - paragraph: El resultado se aplica de inmediato a tablas, cuadro y notificaciones, y queda en la auditoría con tu motivo.
+  - group "Tipo de decisión":
+    - text: Tipo de decisión
+    - radiogroup "Tipo de decisión":
+      - radio "Resultado manual Marcador acordado fuera de EA o corregido por la organización."
+      - radio "Walkover Un equipo no se presentó." [checked]
+      - radio "Derrota administrativa Una sanción da el enfrentamiento por perdido."
+  - group "Equipo ganador":
+    - text: Equipo ganador
+    - radiogroup "Equipo ganador":
+      - radio "Club 1 1831ba4c" [checked]
+      - radio "Club 2 1831ba4c"
+  - group "Partido oficial 1":
+    - text: Partido oficial 1
+    - radiogroup "Origen del marcador":
+      - radio "Marcador administrativo" [checked]
+      - radio "Partido EA"
+    - text: Goles de Club 1 1831ba4c
+    - spinbutton "Goles de Club 1 1831ba4c": "3"
+    - text: Goles de Club 2 1831ba4c
+    - spinbutton "Goles de Club 2 1831ba4c": "0"
+  - group "Partido oficial 2":
+    - text: Partido oficial 2
+    - radiogroup "Origen del marcador":
+      - radio "Marcador administrativo" [checked]
+      - radio "Partido EA"
+    - text: Goles de Club 1 1831ba4c
+    - spinbutton "Goles de Club 1 1831ba4c": "3"
+    - text: Goles de Club 2 1831ba4c
+    - spinbutton "Goles de Club 2 1831ba4c": "0"
+  - paragraph: Los marcadores administrativos cuentan para tablas y cuadro, pero no suman estadísticas de jugadores ni del equipo.
+  - text: Motivo
+  - textbox "Motivo": Ausencia privada QA383
+  - paragraph: Explica la decisión. Solo la ven quienes aprueban resultados.
+  - checkbox "Entiendo que se aplica de inmediato y que solo se deshace anulando el resultado." [checked]
+  - text: Entiendo que se aplica de inmediato y que solo se deshace anulando el resultado.
+  - button "Cancelar"
+  - button "Oficializar resultado"
+  - button "Cerrar"
+
+=== 05-walkover-oficial ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters/d0e97329-12fd-498c-a887-8b06a5c7b43d:rules:1:generation:1:fp:e19a46a8:fixture:stage:1:round:1:encounter:1
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Actualizar",40,44]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Liga 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- status
+- main:
+  - heading "Club 1 1831ba4c vs Club 2 1831ba4c" [level=1]
+  - navigation "Ruta del enfrentamiento":
+    - list:
+      - listitem:
+        - link "Enfrentamientos":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+    - button "Ir a…"
+  - button "Actualizar"
+  - text: Liga 1831ba4c · Jornada 1 de 1 Resultado oficial aprobado Club 1 1831ba4c Local 6–0 Global oficial · Gana Club 1 1831ba4c Club 2 1831ba4c Visitante
+  - time: dom, 27 dic 2026 · 10:00
+  - text: UTC Serie a 2 partidos · Global
+  - status:
+    - paragraph: Resultado oficial · Ya cuenta para la clasificación.
+    - paragraph: Para corregir un resultado aprobado, la organización debe anularlo y registrar uno nuevo.
+  - tablist "Secciones del enfrentamiento":
+    - tab "Expediente 1"
+    - tab "Partidos EA 3"
+    - tab "Horario"
+    - tab "Resumen" [selected]
+  - tabpanel "Resumen":
+    - region "Resultado oficial aprobado":
+      - heading "Resultado oficial aprobado" [level=2]
+      - paragraph: Walkover · por decisión administrativa de la organización
+      - text: Aprobada
+      - table:
+        - rowgroup:
+          - row "Partido oficial Respaldo EA Marcador oficial":
+            - columnheader "Partido oficial"
+            - columnheader "Respaldo EA"
+            - columnheader "Marcador oficial"
+        - rowgroup:
+          - row "Partido 1 dom, 27 dic, 10:00 Marcador administrativo Sin estadísticas de jugadores Marcador oficial 3 a 0":
+            - cell "Partido 1 dom, 27 dic, 10:00":
+              - text: Partido 1
+              - paragraph:
+                - time: dom, 27 dic, 10:00
+            - cell "Marcador administrativo Sin estadísticas de jugadores":
+              - text: Marcador administrativo
+              - paragraph: Sin estadísticas de jugadores
+            - cell "Marcador oficial 3 a 0"
+          - row "Partido 2 dom, 27 dic, 10:00 Marcador administrativo Sin estadísticas de jugadores Marcador oficial 3 a 0":
+            - cell "Partido 2 dom, 27 dic, 10:00":
+              - text: Partido 2
+              - paragraph:
+                - time: dom, 27 dic, 10:00
+            - cell "Marcador administrativo Sin estadísticas de jugadores":
+              - text: Marcador administrativo
+              - paragraph: Sin estadísticas de jugadores
+            - cell "Marcador oficial 3 a 0"
+          - row "Marcador global Gana Club 1 1831ba4c Marcador oficial 6 a 0":
+            - cell "Marcador global"
+            - cell "Gana Club 1 1831ba4c":
+              - paragraph: Gana Club 1 1831ba4c
+            - cell "Marcador oficial 6 a 0"
+      - paragraph: "Horario protegido: no se admiten reprogramaciones tras la aprobación."
+      - button "Anular resultado"
+    - region "Resumen operativo":
+      - heading "Resumen operativo" [level=2]
+      - paragraph: 3 candidatos EA · 0 reprogramaciones · 1 evento en historial
+      - button "Ver selección y candidatos"
+      - button "Ver expediente"
+- navigation "Navegación principal":
+  - link "Resumen":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+  - link "Calendario":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/fixture
+  - link "Tabla":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/standings
+  - link "Cruces":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+  - button "Más"
+- region "Notificaciones"
+
+=== 06-fin ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1]]}
+- status
+- main:
+  - region "Publicación y alcance":
+    - paragraph: Cualquiera puede encontrarla en Explorar.
+- region "Notificaciones"
+- alertdialog "¿Finalizar la competición?":
+  - heading "¿Finalizar la competición?" [level=2]
+  - text: Liga 1831ba4c · Publicada
+  - paragraph: La competición y sus resultados seguirán visibles en el portal público. Se liberará un cupo en tu plan. No podrás reanudar la competición.
+  - text: Motivo (opcional)
+  - textbox "Motivo (opcional)"
+  - paragraph: Queda en la auditoría de la organización.
+  - button "Cancelar"
+  - button "Finalizar"
+
+=== 07-finalizada ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Liga 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - text: Finalizada
+  - heading "Liga 1831ba4c" [level=1]
+  - paragraph: Liga · PlayStation · 2 equipos
+  - link "Ver portal público":
+    - /url: /copa-1831ba4c/d0e97329-12fd-498c-a887-8b06a5c7b43d
+  - region "Publicación y alcance":
+    - text: Mostrar en Explorar
+    - paragraph: Cualquiera puede encontrarla en Explorar.
+    - switch "Mostrar en Explorar" [checked]
+    - button "Gestionar"
+  - region "Indicadores de la competición": 2 Equipos aprobados 1/1 Oficializados 0 Próximos enfrentamientos 0 Por resolver
+  - region "Competición finalizada · 1 de 1 enfrentamientos oficiales":
+    - progressbar "Competición finalizada · 1 de 1 enfrentamientos oficiales": Competición finalizada · 1 de 1 enfrentamientos oficiales x
+  - region "Últimos oficiales":
+    - heading "Últimos oficiales" [level=2]
+    - link "Ver todos":
+      - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+    - list "Últimos oficiales":
+      - listitem:
+        - link "Abrir Club 1 1831ba4c vs Club 2 1831ba4c":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters/d0e97329-12fd-498c-a887-8b06a5c7b43d%3Arules%3A1%3Ageneration%3A1%3Afp%3Ae19a46a8%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1
+          - text: Club 1 1831ba4c Club 2 1831ba4c Resultado oficial 3–0 · 3–0 Jornada 1 de 1 27 dic
+  - region "Pendientes":
+    - heading "Pendientes" [level=2]
+    - text: Todo al día
+    - paragraph: No hay inscripciones, resultados ni disputas esperando tu revisión.
+  - region "Equipos":
+    - heading "Equipos" [level=2]
+    - link "Ver todos":
+      - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams
+    - list "Equipos":
+      - listitem:
+        - link "Club 2 1831ba4c Club EA vinculado 1 de 12 jugadores Aprobado":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams?teamId=82e27b1a-130d-4afe-b368-db6bd35aeb81
+          - text: Club 2 1831ba4c Club EA vinculado 1 / 12 Aprobado
+      - listitem:
+        - link "Club 1 1831ba4c Club EA vinculado 1 de 12 jugadores Aprobado":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams?teamId=0040dcf0-fb83-48c5-81ac-856177155d7a
+          - text: Club 1 1831ba4c Club EA vinculado 1 / 12 Aprobado
+- navigation "Navegación principal":
+  - link "Resumen":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+  - link "Calendario":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/fixture
+  - link "Tabla":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/standings
+  - link "Cruces":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+  - button "Más"
+- region "Notificaciones"
+
+=== 08-libre ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/settings/plan
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Competiciones activas",175,17],["Staff",70,17],["Sincronizaciones con EA este mes",161,17],["Ver planes",55,19],["2 formatos de competición",185,22]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Copa 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - heading "Plan y uso" [level=1]
+  - paragraph: Copa 1831ba4c
+  - region "Plan actual":
+    - heading "Plan actual" [level=2]
+    - text: Gratis Plan por defecto
+    - button "Comparar y solicitar plan"
+    - heading "Uso" [level=3]
+    - list:
+      - listitem:
+        - button "Competiciones activas"
+        - text: 0 de 1
+        - progressbar "Competiciones activas": x
+        - text: Queda 1
+      - listitem:
+        - button "Staff"
+        - text: 1 de 2
+        - progressbar "Staff": x
+        - text: Queda 1
+      - listitem:
+        - button "Sincronizaciones con EA este mes": Sincronizaciones EA
+        - text: 6 de 60
+        - progressbar "Sincronizaciones con EA este mes": x
+        - text: Quedan 54
+    - paragraph: El cupo de EA se reinicia el 1 ene 2027 (UTC)
+    - link "Ver planes":
+      - /url: /pricing
+  - region "Incluido en tu plan":
+    - heading "Incluido en tu plan" [level=2]
+    - heading "Disponibles en tu plan" [level=3]
+    - list:
+      - listitem:
+        - button "2 formatos de competición"
+      - listitem: Hasta 12 equipos por competición (Incluido)
+      - listitem: "Notificaciones: web (Incluido)"
+      - listitem: Portal público con marca Futrob (Incluido)
+    - group:
+      - heading "En planes superiores" [level=3]
+  - region "Cambios de plan":
+    - heading "Cambios de plan" [level=2]
+    - paragraph: Todavía no hubo cambios de plan.
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Torneos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Equipos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Actividad":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "Más"
+- region "Notificaciones"
+
+=== automatico ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["PlayStation",618,36],["América",301,36],["UTC",301,36],["Abrir selector de Fecha de inicio",36,36],["Abrir selector de Fecha de fin",36,36],["Ver todas las ilustraciones",350,36],["Subir imagen",350,36],["Anterior",108,36],["Guardar borrador",162,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Información general" [level=2]
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición": Segunda Liga Costa
+  - text: Plataforma
+  - combobox "Plataforma": PlayStation
+  - text: Región
+  - combobox "Región": América
+  - text: Zona horaria
+  - combobox "Zona horaria": UTC
+  - separator
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)" [checked]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual": Manual Los capitanes o la organización escriben el marcador.
+  - separator
+  - heading "Participantes" [level=2]
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - separator
+  - heading "Fechas" [level=2]
+  - text: Opcional Fecha de inicio
+  - textbox "Fecha de inicio"
+  - button "Abrir selector de Fecha de inicio"
+  - text: Fecha de fin
+  - textbox "Fecha de fin"
+  - button "Abrir selector de Fecha de fin"
+  - heading "Identidad visual" [level=2]
+  - paragraph: Segunda Liga Costa
+  - text: PlayStation · América
+  - paragraph: Portada
+  - radiogroup "Portada":
+    - radio "Copa":
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+  - button "Ver todas las ilustraciones"
+  - button "Subir imagen"
+  - paragraph: Si no eliges una imagen, se usará la copa.
+- text: Paso 1 de 5
+- button "Anterior" [disabled]
+- button "Guardar borrador"
+- button "Continuar"
+- region "Notificaciones"
+
+=== crear-draft ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/new
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Copa 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - text: OrganizaciónCompeticiones
+  - heading "Crear competición" [level=1]
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición":
+    - /placeholder: ej. Liga Futrob Apertura
+    - text: Segunda Liga Costa
+  - group "Plataforma":
+    - text: Plataforma
+    - radiogroup "Plataforma":
+      - radio "PlayStation" [checked]
+      - radio "Xbox"
+      - radio "PC"
+      - radio "Nintendo Switch 1": Switch 1
+      - radio "Nintendo Switch 2": Switch 2
+  - text: Región deportiva
+  - combobox "Región deportiva": América
+  - text: Zona horaria
+  - combobox "Zona horaria": Selecciona una zona horaria
+  - text: Formato inicial
+  - button "Comparar formatos"
+  - combobox "Formato inicial": Liga
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)" [checked]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual": Manual Los capitanes o la organización escriben el marcador.
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - button "Fechas Opcionales"
+  - region "Vista previa":
+    - text: Vista previa
+    - heading "Segunda Liga Costa" [level=2]
+    - text: Organización · FC 27
+  - text: Portada
+  - button "Ver todas las ilustraciones": Ver todas
+  - radiogroup "Portada":
+    - radio "Copa" [checked]:
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+    - radio "Supercopa":
+      - img "Supercopa"
+  - button "Subir imagen"
+  - text: Hasta 2 MB Podrás editar el borrador antes de publicar.
+  - button "Crear borrador" [disabled]
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Torneos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Equipos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Actividad":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "Más"
+- region "Notificaciones"
+- listbox:
+  - option "Liga" [selected]
+  - option "Eliminación directa"
+  - option "Grupos + eliminación"
+  - option "Liga + playoffs"
+  - option "Sistema suizo"
+
+=== cupo ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/new
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Ver plan y uso",86,17]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Copa 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - text: Copa 1831ba4cCompeticiones
+  - heading "Crear competición" [level=1]
+  - alert:
+    - text: Tu plan no admite más competiciones activas. Finaliza o archiva una, o cambia de plan.
+    - link "Ver plan y uso":
+      - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/settings/plan
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición":
+    - /placeholder: ej. Liga Futrob Apertura
+    - text: Segunda Liga Costa
+  - group "Plataforma":
+    - text: Plataforma
+    - radiogroup "Plataforma":
+      - radio "PlayStation" [checked]
+      - radio "Xbox"
+      - radio "PC"
+      - radio "Nintendo Switch 1": Switch 1
+      - radio "Nintendo Switch 2": Switch 2
+  - text: Región deportiva
+  - combobox "Región deportiva": América
+  - text: Zona horaria
+  - combobox "Zona horaria": UTC
+  - text: Formato inicial
+  - button "Comparar formatos"
+  - combobox "Formato inicial": Liga
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)" [checked]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual": Manual Los capitanes o la organización escriben el marcador.
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - button "Fechas Opcionales"
+  - region "Vista previa":
+    - text: Vista previa
+    - heading "Segunda Liga Costa" [level=2]
+    - text: Copa 1831ba4c · FC 27
+  - text: Portada
+  - button "Ver todas las ilustraciones": Ver todas
+  - radiogroup "Portada":
+    - radio "Copa" [checked]:
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+    - radio "Supercopa":
+      - img "Supercopa"
+  - button "Subir imagen"
+  - text: Hasta 2 MB Podrás editar el borrador antes de publicar.
+  - button "Crear borrador"
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Torneos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Equipos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Actividad":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "Más"
+- region "Notificaciones"
+
+=== fin-en ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+{"width":390,"scroll":390,"lang":"en","targets":[["Skip to content",1,1]]}
+- status
+- link "Skip to content":
+  - /url: "#app-main"
+- button "Switch workspace Liga 1831ba4c Organizer"
+- button "Search or jump to…"
+- button "Open account menu": LC
+- main:
+  - text: Finished
+  - heading "Liga 1831ba4c" [level=1]
+  - paragraph: League · PlayStation · 2 teams
+  - link "View public portal":
+    - /url: /copa-1831ba4c/d0e97329-12fd-498c-a887-8b06a5c7b43d
+  - region "Publishing and reach":
+    - text: Show in Explore
+    - paragraph: Anyone can find it in Explore.
+    - switch "Show in Explore" [checked]
+    - button "Manage"
+  - region "Competition indicators": 2 Approved teams 1/1 Officialized 0 Upcoming encounters 0 To resolve
+  - region "Competition finished · 1 of 1 official encounters":
+    - progressbar "Competition finished · 1 of 1 official encounters": Competition finished · 1 of 1 official encounters x
+  - region "Latest official results":
+    - heading "Latest official results" [level=2]
+    - link "View all":
+      - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+    - list "Latest official results":
+      - listitem:
+        - link "Open Club 1 1831ba4c vs Club 2 1831ba4c":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters/d0e97329-12fd-498c-a887-8b06a5c7b43d%3Arules%3A1%3Ageneration%3A1%3Afp%3Ae19a46a8%3Afixture%3Astage%3A1%3Around%3A1%3Aencounter%3A1
+          - text: Club 1 1831ba4c Club 2 1831ba4c Official score 3–0 · 3–0 Matchday 1 of 1 Dec 27
+  - region "Pending":
+    - heading "Pending" [level=2]
+    - text: All caught up
+    - paragraph: No entries, results or disputes are waiting for your review.
+  - region "Teams":
+    - heading "Teams" [level=2]
+    - link "View all":
+      - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams
+    - list "Teams":
+      - listitem:
+        - link "Club 2 1831ba4c EA club linked 1 of 12 players Approved":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams?teamId=82e27b1a-130d-4afe-b368-db6bd35aeb81
+          - text: Club 2 1831ba4c EA club linked 1 / 12 Approved
+      - listitem:
+        - link "Club 1 1831ba4c EA club linked 1 of 12 players Approved":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams?teamId=0040dcf0-fb83-48c5-81ac-856177155d7a
+          - text: Club 1 1831ba4c EA club linked 1 / 12 Approved
+- navigation "Primary navigation":
+  - link "Overview":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+  - link "Schedule":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/fixture
+  - link "Table":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/standings
+  - link "Matchups":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+  - button "More"
+- region "Notifications"
+
+=== formato ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["1 partido",323,36],["Anterior",108,36],["Guardar borrador",162,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Formato de competición" [level=2]
+  - radiogroup "Formato de competición":
+    - radio "Liga · Todos contra todos" [checked]: Liga
+    - radio "Eliminatoria · Avanza el ganador": Eliminatoria
+    - radio "Grupos + eliminatoria · Dos fases": Grupos + eliminatoria
+    - radio "Liga + playoffs · Liga y luego playoffs": Liga + playoffs
+    - radio "Sistema suizo · Rondas emparejadas por resultados": Sistema suizo
+  - text: Equipos previstos
+  - spinbutton "Equipos previstos": "8"
+  - text: Vueltas
+  - radiogroup "Vueltas":
+    - radio "Vueltas": Una vuelta
+    - radio "Vueltas" [checked]: Ida y vuelta
+  - text: Partidos por cruce
+  - combobox "Partidos por cruce": 1 partido
+  - paragraph: Cada equipo se enfrenta dos veces a cada rival, de local y de visitante. Cada enfrentamiento es un partido.
+  - heading "Así se jugará" [level=2]
+  - text: Estimación con 8 equipos. Liga
+  - strong: "56"
+  - text: Partidos 8 Equipos 14 Jornadas 56 Cruces
+  - paragraph: Esta estimación cambia cuando confirmes los participantes.
+  - paragraph: Los equipos previstos y las vueltas solo sirven para estimar el calendario.
+- text: Paso 2 de 5
+- button "Anterior"
+- button "Guardar borrador"
+- button "Continuar"
+- region "Notificaciones"
+
+=== manual-equipos ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Invitar equipo",134,36],["Anterior",108,36],["Guardar borrador",162,36],["Abrir inscripciones",146,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Equipos participantes" [level=2]
+  - text: "0"
+  - paragraph: Revisa los equipos inscritos en la competición.
+  - heading "Aún no hay equipos" [level=2]
+  - paragraph: Invita equipos de Futrob o comparte un enlace. También aparecerán aquí quienes se postulen con las inscripciones abiertas.
+  - button "Invitar equipo"
+  - complementary:
+    - heading "Participación" [level=2]
+    - progressbar "Mínimo requerido"
+    - term: Confirmados
+    - definition: "0"
+    - term: Pendientes
+    - definition: "0"
+    - term: Rechazados
+    - definition: "0"
+    - term: Mínimo requerido
+    - definition: "2"
+    - term: Máximo
+    - definition: Sin límite
+    - paragraph: Faltan 2 equipos para el mínimo.
+- text: Paso 4 de 5
+- button "Anterior"
+- button "Guardar borrador"
+- button "Abrir inscripciones"
+- button "Continuar"
+- region "Notificaciones"
+
+=== manual ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["PlayStation",618,36],["América",301,36],["UTC",301,36],["Abrir selector de Fecha de inicio",36,36],["Abrir selector de Fecha de fin",36,36],["Ver todas las ilustraciones",350,36],["Subir imagen",350,36],["Anterior",108,36],["Guardar borrador",162,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Información general" [level=2]
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición": Segunda Liga Costa
+  - text: Plataforma
+  - combobox "Plataforma": PlayStation
+  - text: Región
+  - combobox "Región": América
+  - text: Zona horaria
+  - combobox "Zona horaria": UTC
+  - separator
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)": Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual" [checked]: Manual Los capitanes o la organización escriben el marcador.
+    - checkbox "Registrar estadísticas básicas por jugador" [checked]
+    - text: Registrar estadísticas básicas por jugador Goles, asistencias y tarjetas de quienes jugaron. Sin esto solo se carga el marcador.
+  - separator
+  - heading "Participantes" [level=2]
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - separator
+  - heading "Fechas" [level=2]
+  - text: Opcional Fecha de inicio
+  - textbox "Fecha de inicio"
+  - button "Abrir selector de Fecha de inicio"
+  - text: Fecha de fin
+  - textbox "Fecha de fin"
+  - button "Abrir selector de Fecha de fin"
+  - heading "Identidad visual" [level=2]
+  - paragraph: Segunda Liga Costa
+  - text: PlayStation · América
+  - paragraph: Portada
+  - radiogroup "Portada":
+    - radio "Copa":
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+  - button "Ver todas las ilustraciones"
+  - button "Subir imagen"
+  - paragraph: Si no eliges una imagen, se usará la copa.
+- text: Paso 1 de 5
+- button "Anterior" [disabled]
+- button "Guardar borrador"
+- button "Continuar"
+- region "Notificaciones"
+
+=== participantes ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Invitar equipo",134,36],["Anterior",108,36],["Guardar borrador",162,36],["Abrir inscripciones",146,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Equipos participantes" [level=2]
+  - text: "0"
+  - paragraph: Revisa los equipos inscritos en la competición.
+  - heading "Aún no hay equipos" [level=2]
+  - paragraph: Invita equipos de Futrob o comparte un enlace. También aparecerán aquí quienes se postulen con las inscripciones abiertas.
+  - button "Invitar equipo"
+  - complementary:
+    - heading "Participación" [level=2]
+    - progressbar "Mínimo requerido"
+    - term: Confirmados
+    - definition: "0"
+    - term: Pendientes
+    - definition: "0"
+    - term: Rechazados
+    - definition: "0"
+    - term: Mínimo requerido
+    - definition: "2"
+    - term: Máximo
+    - definition: Sin límite
+    - paragraph: Faltan 2 equipos para el mínimo.
+    - separator
+    - heading "Asociación con EA" [level=2]
+    - paragraph: PlayStation
+    - paragraph: Conectar un club es declarativo y no comprueba que el club sea de ese equipo.
+- text: Paso 4 de 5
+- button "Anterior"
+- button "Guardar borrador"
+- button "Abrir inscripciones"
+- button "Continuar"
+- region "Notificaciones"
+
+=== plan-en ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/settings/plan
+{"width":390,"scroll":390,"lang":"en","targets":[["Skip to content",1,1],["Active competitions",158,17],["Staff",70,17],["EA syncs this month",95,17],["Compare plans",80,19],["2 competition formats",154,22]]}
+- status
+- link "Skip to content":
+  - /url: "#app-main"
+- button "Switch workspace Copa 1831ba4c Organizer"
+- button "Search or jump to…"
+- button "Open account menu": LC
+- main:
+  - heading "Plan and usage" [level=1]
+  - paragraph: Copa 1831ba4c
+  - region "Current plan":
+    - heading "Current plan" [level=2]
+    - text: Free Default plan
+    - button "Compare and request plan"
+    - heading "Usage" [level=3]
+    - list:
+      - listitem:
+        - button "Active competitions"
+        - text: 1 of 1
+        - progressbar "Active competitions": x
+        - text: Limit reached
+      - listitem:
+        - button "Staff"
+        - text: 1 of 2
+        - progressbar "Staff": x
+        - text: 1 left
+      - listitem:
+        - button "EA syncs this month": EA syncs
+        - text: 6 of 60
+        - progressbar "EA syncs this month": x
+        - text: 54 left
+    - alert: You reached the active competition limit. Finish or archive one to create another.
+    - paragraph: EA syncs reset on Jan 1, 2027 (UTC)
+    - link "Compare plans":
+      - /url: /pricing
+  - region "Included in your plan":
+    - heading "Included in your plan" [level=2]
+    - heading "Available on your plan" [level=3]
+    - list:
+      - listitem:
+        - button "2 competition formats"
+      - listitem: Up to 12 teams per competition (Included)
+      - listitem: "Notifications: web (Included)"
+      - listitem: Public portal with Futrob branding (Included)
+    - group:
+      - heading "On higher plans" [level=3]
+  - region "Plan changes":
+    - heading "Plan changes" [level=2]
+    - paragraph: No plan changes yet.
+- navigation "Primary navigation":
+  - link "Home":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Tournaments":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Teams":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Activity":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "More"
+- region "Notifications"
+
+=== plan-touch ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/settings/plan
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1],["Competiciones activas",175,17],["Staff",70,17],["Sincronizaciones con EA este mes",161,17],["Ver planes",55,19],["2 formatos de competición",185,22]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- button "Cambiar de espacio Copa 1831ba4c Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- main:
+  - heading "Plan y uso" [level=1]
+  - paragraph: Copa 1831ba4c
+  - region "Plan actual":
+    - heading "Plan actual" [level=2]
+    - text: Gratis Plan por defecto
+    - button "Comparar y solicitar plan"
+    - heading "Uso" [level=3]
+    - list:
+      - listitem:
+        - button "Competiciones activas"
+        - text: 1 de 1
+        - progressbar "Competiciones activas": x
+        - text: Límite alcanzado
+      - listitem:
+        - button "Staff"
+        - text: 1 de 2
+        - progressbar "Staff": x
+        - text: Queda 1
+      - listitem:
+        - button "Sincronizaciones con EA este mes": Sincronizaciones EA
+        - text: 6 de 60
+        - progressbar "Sincronizaciones con EA este mes": x
+        - text: Quedan 54
+    - alert: Llegaste al límite de competiciones activas. Finaliza o archiva una para crear otra.
+    - paragraph: El cupo de EA se reinicia el 1 ene 2027 (UTC)
+    - link "Ver planes":
+      - /url: /pricing
+  - region "Incluido en tu plan":
+    - heading "Incluido en tu plan" [level=2]
+    - heading "Disponibles en tu plan" [level=3]
+    - list:
+      - listitem:
+        - button "2 formatos de competición"
+      - listitem: Hasta 12 equipos por competición (Incluido)
+      - listitem: "Notificaciones: web (Incluido)"
+      - listitem: Portal público con marca Futrob (Incluido)
+    - group:
+      - heading "En planes superiores" [level=3]
+  - region "Cambios de plan":
+    - heading "Cambios de plan" [level=2]
+    - paragraph: Todavía no hubo cambios de plan.
+- navigation "Navegación principal":
+  - link "Inicio":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b
+  - link "Torneos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions
+  - link "Equipos":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/teams
+  - link "Actividad":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/activity
+  - button "Más"
+- region "Notificaciones"
+
+=== portada-guardada ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["PlayStation",618,36],["América",301,36],["UTC",301,36],["Abrir selector de Fecha de inicio",36,36],["Abrir selector de Fecha de fin",36,36],["Ver todas las ilustraciones",350,36],["Subir imagen",350,36],["Anterior",108,36],["Guardar borrador",162,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Información general" [level=2]
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición": Segunda Liga Costa
+  - text: Plataforma
+  - combobox "Plataforma": PlayStation
+  - text: Región
+  - combobox "Región": América
+  - text: Zona horaria
+  - combobox "Zona horaria": UTC
+  - separator
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados":
+      - radio "Automático (EA Clubs)" [checked]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual": Manual Los capitanes o la organización escriben el marcador.
+  - separator
+  - heading "Participantes" [level=2]
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos": "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos"
+  - separator
+  - heading "Fechas" [level=2]
+  - text: Opcional Fecha de inicio
+  - textbox "Fecha de inicio"
+  - button "Abrir selector de Fecha de inicio"
+  - text: Fecha de fin
+  - textbox "Fecha de fin"
+  - button "Abrir selector de Fecha de fin"
+  - heading "Identidad visual" [level=2]
+  - paragraph: Segunda Liga Costa
+  - text: PlayStation · América
+  - paragraph: Portada
+  - radiogroup "Portada":
+    - radio "Copa":
+      - img "Copa"
+    - radio "Liga":
+      - img "Liga"
+    - radio "Grupos":
+      - img "Grupos"
+    - radio "Playoffs":
+      - img "Playoffs"
+  - button "Ver todas las ilustraciones"
+  - button "Subir imagen"
+  - paragraph: Si no eliges una imagen, se usará la copa.
+- text: Paso 1 de 5
+- button "Anterior" [disabled]
+- button "Guardar borrador"
+- button "Continuar"
+- region "Notificaciones"
+
+=== reglas ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["1 partido",302,36],["Independiente",302,36],["Anterior",108,36],["Guardar borrador",162,36],["Continuar",112,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Puntuación" [level=2]
+  - paragraph: Puntos de cada resultado.
+  - text: Victoria
+  - spinbutton "Victoria": "3"
+  - text: Empate
+  - spinbutton "Empate": "1"
+  - text: Derrota
+  - spinbutton "Derrota": "0"
+  - separator
+  - heading "Enfrentamiento" [level=2]
+  - paragraph: Partidos del cruce y cómo se resuelve.
+  - text: Partidos por cruce
+  - combobox "Partidos por cruce": 1 partido
+  - text: Resolución
+  - combobox "Resolución" [disabled]: Independiente
+  - separator
+  - button "Reprogramación"
+  - separator
+  - heading "Plantilla" [level=2]
+  - paragraph: Si lo dejas vacío, el tope es 11.
+  - text: Máximo de jugadores
+  - spinbutton "Máximo de jugadores"
+  - complementary:
+    - heading "Criterios de desempate" [level=2]
+    - paragraph: Se aplicarán en este orden.
+    - list:
+      - listitem: 1 Puntos
+      - listitem: 2 Diferencia de goles
+      - listitem: 3 Goles a favor
+    - separator
+    - heading "Validación de resultados" [level=2]
+    - paragraph: El rival confirma el resultado dentro de este plazo.
+    - term: Confirmación
+    - definition: El rival
+    - term: Plazo para responder
+    - definition: 24 horas
+    - paragraph: Si no responde a tiempo, el resultado pasa a revisión del organizador.
+    - paragraph: Solo un resultado oficial aprobado entra en la clasificación y los rankings.
+- text: Paso 3 de 5
+- button "Anterior"
+- button "Guardar borrador"
+- button "Continuar"
+- region "Notificaciones"
+
+=== revision-recarga ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nSegunda Liga Costa",191,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Editar Información general",70,36],["Editar Formato",70,36],["Editar Reglas",70,36],["Editar Participantes",70,36],["Anterior",108,36],["Guardar borrador",162,36],["Abrir inscripciones",146,36],["Publicar competición",162,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Segunda Liga Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Segunda Liga Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5": Formato
+    - button "Reglas · Paso 3 de 5": Reglas
+    - button "Participantes · Paso 4 de 5": Participantes
+    - button "Revisión · Paso 5 de 5": Revisión
+  - heading "Resumen de configuración" [level=2]
+  - paragraph: Solo aparece lo que quedó guardado.
+  - heading "Información general" [level=3]
+  - button "Editar Información general": Editar
+  - text: Nombre Segunda Liga Costa Plataforma PlayStation Región América Zona horaria UTC Fuente de resultados Automático (EA Clubs) Fechas Sin definir
+  - separator
+  - heading "Formato" [level=3]
+  - button "Editar Formato": Editar
+  - text: Tipo Liga Cruces 1 partido por enfrentamiento
+  - separator
+  - heading "Reglas" [level=3]
+  - button "Editar Reglas": Editar
+  - text: Puntuación Victoria 3 · Empate 1 · Derrota 0 Desempate Puntos → Diferencia de goles → Goles a favor Validación El rival confirma · 24 horas
+  - separator
+  - heading "Participantes" [level=3]
+  - button "Editar Participantes": Editar
+  - text: Confirmados 0 equipos
+  - paragraph: Aún no hay equipos confirmados.
+  - complementary:
+    - heading "Vista previa" [level=2]
+    - paragraph: Segunda Liga Costa
+    - text: PlayStation · Liga · 0 equipos
+    - separator
+    - heading "Lista para publicar" [level=2]
+    - list:
+      - listitem: Información completa Listo
+      - listitem: Formato y reglas definidos Listo
+      - listitem: Mínimo de equipos cumplido Pendiente
+    - paragraph: Faltan 2 equipos para el mínimo.
+    - paragraph: Las fechas se pueden definir después.
+    - paragraph: Al publicar, la estructura de la competición queda fija.
+- text: Paso 5 de 5
+- button "Anterior"
+- button "Guardar borrador"
+- button "Abrir inscripciones"
+- button "Publicar competición" [disabled]
+- region "Notificaciones"
+
+=== segundo ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/a203010c-6d14-4874-a3c8-d513650d2035/setup
+{"width":390,"scroll":390,"lang":"es","targets":[["Saltar al contenido",1,1]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- navigation "Navegación principal":
+  - button "Abrir navegación"
+- button "Cambiar de espacio Segunda Liga Costa Organizador"
+- button "Buscar o ir a…"
+- button "Abrir menú de cuenta": LC
+- status
+- main:
+  - text: Segunda Liga Costa Configuración
+  - heading "Configurar competición" [level=1]
+  - text: Borrador
+  - navigation "Configuración de competición":
+    - button "Información · Paso 1 de 5": Información
+    - button "Formato · Paso 2 de 5"
+    - button "Reglas · Paso 3 de 5"
+    - button "Participantes · Paso 4 de 5"
+    - button "Revisión · Paso 5 de 5"
+  - heading "Información general" [level=2]
+  - text: Nombre de la competición
+  - textbox "Nombre de la competición" [disabled]: Segunda Liga Costa
+  - text: Plataforma
+  - combobox "Plataforma" [disabled]: PlayStation
+  - text: Región
+  - combobox "Región" [disabled]: América
+  - text: Zona horaria
+  - combobox "Zona horaria" [disabled]: UTC
+  - separator
+  - group "Fuente de resultados":
+    - text: Fuente de resultados
+    - radiogroup "Fuente de resultados" [disabled]:
+      - radio "Automático (EA Clubs)" [checked] [disabled]: Automático (EA Clubs) Futrob busca los partidos en EA y los capitanes eligen.
+      - radio "Manual" [disabled]: Manual Los capitanes o la organización escriben el marcador.
+  - separator
+  - heading "Participantes" [level=2]
+  - text: Mínimo de equipos
+  - spinbutton "Mínimo de equipos" [disabled]: "2"
+  - text: Máximo de equipos
+  - spinbutton "Máximo de equipos" [disabled]
+  - separator
+  - heading "Fechas" [level=2]
+  - text: Opcional Fecha de inicio
+  - textbox "Fecha de inicio" [disabled]
+  - button "Abrir selector de Fecha de inicio" [disabled]
+  - text: Fecha de fin
+  - textbox "Fecha de fin" [disabled]
+  - button "Abrir selector de Fecha de fin" [disabled]
+  - heading "Identidad visual" [level=2]
+  - paragraph: Segunda Liga Costa
+  - text: PlayStation · América
+  - paragraph: Portada
+  - radiogroup "Portada" [disabled]:
+    - radio "Copa" [checked] [disabled]:
+      - img "Copa"
+    - radio "Liga" [disabled]:
+      - img "Liga"
+    - radio "Grupos" [disabled]:
+      - img "Grupos"
+    - radio "Playoffs" [disabled]:
+      - img "Playoffs"
+  - button "Ver todas las ilustraciones" [disabled]
+  - button "Subir imagen" [disabled]
+  - paragraph: Si no eliges una imagen, se usará la copa.
+- button "Anterior" [disabled]
+- button "Guardar borrador" [disabled]: Guardar
+- button "Continuar"
+- region "Notificaciones"
+
+=== tabla-en ===
+/copa-1831ba4c/d0e97329-12fd-498c-a887-8b06a5c7b43d/standings
+{"width":390,"scroll":390,"lang":"en","targets":[]}
+- banner:
+  - link "Futrob":
+    - /url: /
+  - link "See Copa 1831ba4c's competitions":
+    - /url: /copa-1831ba4c
+    - text: Copa 1831ba4c
+  - group: Share
+  - paragraph: PlayStation
+  - heading "Liga 1831ba4c" [level=1]
+  - text: "Finished Champion: Club 1 1831ba4c"
+  - group
+- navigation "Competition sections":
+  - group: Table Sections
+- main:
+  - region "Standings summary":
+    - group:
+      - text: Leader 3 pts
+      - paragraph: Club 1 1831ba4c · +3 ahead of 2nd
+      - text: Best attack 6
+      - paragraph: Club 1 1831ba4c · 6.0/P
+      - text: Best defense 0
+      - paragraph: Club 1 1831ba4c · 0.0/P
+      - text: Results counted 1
+      - paragraph: 2 teams
+  - region "Official standings":
+    - heading "Official standings" [level=2]
+    - paragraph: Official
+    - group: More stats
+    - time: Updated Dec 27, 2026, 1:49 PM · UTC
+    - group "Official standings":
+      - table:
+        - rowgroup:
+          - row "Pos. Team P GD Pts":
+            - columnheader "Pos."
+            - columnheader "Team"
+            - columnheader "P"
+            - columnheader "GD"
+            - columnheader "Pts"
+        - rowgroup:
+          - 'row "1 Club 1 1831ba4c Last 5 matches, most recent last: Win 1 +6 3"':
+            - cell "1"
+            - 'cell "Club 1 1831ba4c Last 5 matches, most recent last: Win"':
+              - link "Club 1 1831ba4c":
+                - /url: /copa-1831ba4c/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams/nOfE-EqYulz7g20e
+              - text: "Last 5 matches, most recent last: Win"
+            - cell "1"
+            - cell "+6"
+            - cell "3"
+          - 'row "2 Club 2 1831ba4c Last 5 matches, most recent last: Loss 1 -6 0"':
+            - cell "2"
+            - 'cell "Club 2 1831ba4c Last 5 matches, most recent last: Loss"':
+              - link "Club 2 1831ba4c":
+                - /url: /copa-1831ba4c/d0e97329-12fd-498c-a887-8b06a5c7b43d/teams/RlAMGLuVDiDX3rJf
+              - text: "Last 5 matches, most recent last: Loss"
+            - cell "1"
+            - cell "-6"
+            - cell "0"
+    - text: Current leader
+    - paragraph: "Form: last 5 official matches (most recent on the right)"
+    - paragraph: "Tiebreaker: Points → GD → GF"
+    - paragraph: Only approved results count toward the standings.
+- contentinfo:
+  - paragraph: Published with Futrob
+  - link "Discover Futrob":
+    - /url: /
+
+=== walk-en ===
+/orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters/d0e97329-12fd-498c-a887-8b06a5c7b43d:rules:1:generation:1:fp:e19a46a8:fixture:stage:1:round:1:encounter:1
+{"width":390,"scroll":390,"lang":"en","targets":[["Skip to content",1,1],["Refresh",40,44]]}
+- status
+- link "Skip to content":
+  - /url: "#app-main"
+- button "Switch workspace Liga 1831ba4c Organizer"
+- button "Search or jump to…"
+- button "Open account menu": LC
+- status
+- main:
+  - heading "Club 1 1831ba4c vs Club 2 1831ba4c" [level=1]
+  - navigation "Encounter path":
+    - list:
+      - listitem:
+        - link "Encounters":
+          - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+    - button "Go to…"
+  - button "Refresh"
+  - text: Liga 1831ba4c · Matchday 1 of 1 Official result approved Club 1 1831ba4c Home 6–0 Official aggregate · Club 1 1831ba4c wins Club 2 1831ba4c Away
+  - time: Sun, Dec 27, 2026 · 10:00
+  - text: UTC 2-match series · Aggregate
+  - status:
+    - paragraph: Official result · Counts toward the standings.
+    - paragraph: To correct an approved result, the organizer must void it and record a new one.
+  - tablist "Encounter sections":
+    - tab "Case file 1"
+    - tab "EA matches 3"
+    - tab "Schedule"
+    - tab "Overview" [selected]
+  - tabpanel "Overview":
+    - region "Official result approved":
+      - heading "Official result approved" [level=2]
+      - paragraph: Walkover · by an administrative decision of the organization
+      - text: Approved
+      - table:
+        - rowgroup:
+          - row "Official match EA match Official score":
+            - columnheader "Official match"
+            - columnheader "EA match"
+            - columnheader "Official score"
+        - rowgroup:
+          - row "Match 1 Sun, Dec 27, 10:00 AM Administrative score No player statistics Official score 3 to 0":
+            - cell "Match 1 Sun, Dec 27, 10:00 AM":
+              - text: Match 1
+              - paragraph:
+                - time: Sun, Dec 27, 10:00 AM
+            - cell "Administrative score No player statistics":
+              - text: Administrative score
+              - paragraph: No player statistics
+            - cell "Official score 3 to 0"
+          - row "Match 2 Sun, Dec 27, 10:00 AM Administrative score No player statistics Official score 3 to 0":
+            - cell "Match 2 Sun, Dec 27, 10:00 AM":
+              - text: Match 2
+              - paragraph:
+                - time: Sun, Dec 27, 10:00 AM
+            - cell "Administrative score No player statistics":
+              - text: Administrative score
+              - paragraph: No player statistics
+            - cell "Official score 3 to 0"
+          - row "Aggregate score Club 1 1831ba4c wins Official score 6 to 0":
+            - cell "Aggregate score"
+            - cell "Club 1 1831ba4c wins":
+              - paragraph: Club 1 1831ba4c wins
+            - cell "Official score 6 to 0"
+      - paragraph: "Schedule locked: rescheduling is disabled after approval."
+      - button "Void result"
+    - region "Operational summary":
+      - heading "Operational summary" [level=2]
+      - paragraph: 3 EA candidates · 0 reschedule requests · 1 history event
+      - button "View selection & candidates"
+      - button "View case file"
+- navigation "Primary navigation":
+  - link "Overview":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d
+  - link "Schedule":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/fixture
+  - link "Table":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/standings
+  - link "Matchups":
+    - /url: /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/competitions/d0e97329-12fd-498c-a887-8b06a5c7b43d/encounters
+  - button "More"
+- region "Notifications"

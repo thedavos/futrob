@@ -41,3 +41,7 @@ Proof: ARIA snapshot and screenshot per step, the audit rows, and the actor used
 - Competition staff do not approve results by default (ADR-0017); organization `staff` do in every competition, so delegating it to them changes nothing. Use competition staff for the scope check.
 - A 404 `authorization.grant_not_found` on revoke means someone revoked it first; the list refreshes and reads `Este permiso ya no existía. Actualizamos la lista.`
 - Staff seats count each person once per organization, including competition-only staff (#366); exceeding the plan answers 402.
+
+### Organization invitation (#565)
+
+From `Miembros y roles`, generate a staff link and open it in a second verified session without an organization role. Check the acceptance route, HTTP status and destination. An organization invitation must reach the organization acceptance endpoint. Keep the code, address bar and member emails out of the evidence. On success, reload both sessions, check the staff role, delegate and revoke a permission scoped to one competition, then return the test account to member. Verify the denied members read and any existing captain role separately. This flow does not test competition invitation onboarding.

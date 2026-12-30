@@ -1,0 +1,14 @@
+#root document "Iniciar sesión | Futrob"
+ #n6011 main
+  #n6012 image "Futrob"
+  #n6013 heading "Inicia sesión"
+  #n6014 text="Continúa gestionando tu competición."
+  #n6015 text="Correo electrónico"
+  #n6016 textbox "Correo electrónico"
+  #n6017 text="Contraseña"
+  #n6018 textbox "Contraseña" value=<secure> purpose=password [secure]
+  #n6019 button "Mostrar contraseña"
+  #n6020 link "¿Olvidaste tu contraseña?" href="/forgot-password"
+  #n6021 button "Iniciar sesión"
+  #n6022 text="¿Aún no tienes cuenta? Crear una cuenta"
+   #n6023 link "Crear una cuenta" href="/signup"

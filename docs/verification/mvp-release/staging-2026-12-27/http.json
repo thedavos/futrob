@@ -1,0 +1,391 @@
+{
+  "date": "2026-12-27 UTC",
+  "checks": [
+    {
+      "origin": "https://staging.futrob.com",
+      "out": [
+        {
+          "cache": "no-store",
+          "path": "/api/v1/meta/ping",
+          "result": {
+            "ok": true,
+            "service": "futrob"
+          },
+          "status": 200
+        },
+        {
+          "cache": "no-store",
+          "path": "/api/auth/get-session",
+          "result": null,
+          "status": 200
+        },
+        {
+          "cache": "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
+          "path": "/api/v1/public/plans",
+          "result": {
+            "plans": 3
+          },
+          "status": 200
+        },
+        {
+          "cache": "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
+          "path": "/api/v1/public/competitions/explore",
+          "result": {
+            "items": 0
+          },
+          "status": 200
+        },
+        {
+          "cache": "no-store",
+          "path": "/api/v1/identity/onboarding",
+          "result": "auth.unauthenticated",
+          "status": 401
+        },
+        {
+          "cache": "no-store",
+          "path": "/api/v1/organizations/mine",
+          "result": "auth.unauthenticated",
+          "status": 401
+        },
+        {
+          "cache": "no-store",
+          "path": "/api/v1/players/me/statistics",
+          "result": "auth.unauthenticated",
+          "status": 401
+        },
+        {
+          "cache": "no-store",
+          "path": "/api/v1/players/me/matches",
+          "result": "auth.unauthenticated",
+          "status": 401
+        },
+        {
+          "cache": "public, max-age=300, s-maxage=300",
+          "path": "/sitemap.xml",
+          "result": ["/", "/pricing"],
+          "status": 200
+        },
+        {
+          "cache": "public, max-age=3600",
+          "path": "/robots.txt",
+          "status": 200
+        },
+        {
+          "cache": null,
+          "path": "/player",
+          "status": 200
+        },
+        {
+          "cache": null,
+          "path": "/orgs",
+          "status": 200
+        },
+        {
+          "cache": null,
+          "path": "/onboarding/intention",
+          "status": 500
+        },
+        {
+          "cache": null,
+          "path": "/qa383-sin-organizacion",
+          "status": 404
+        },
+        {
+          "cache": null,
+          "path": "/privacy",
+          "status": 200
+        },
+        {
+          "cache": null,
+          "path": "/terms",
+          "status": 200
+        },
+        {
+          "cache": null,
+          "path": "/refunds",
+          "status": 200
+        },
+        {
+          "cache": null,
+          "path": "/account/delete",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "origin": "https://api.staging.futrob.com",
+      "out": [
+        {
+          "cache": "no-store",
+          "path": "/v1/meta/ping",
+          "result": {
+            "ok": true,
+            "service": "futrob"
+          },
+          "status": 200
+        },
+        {
+          "cache": "no-store",
+          "path": "/v1/meta/health",
+          "result": {
+            "db": "ok",
+            "ok": true,
+            "service": "futrob"
+          },
+          "status": 200
+        },
+        {
+          "cache": "no-store",
+          "path": "/v1/identity/onboarding",
+          "result": "api.unauthorized",
+          "status": 401
+        },
+        {
+          "cache": "no-store",
+          "path": "/v1/organizations/mine",
+          "result": "api.unauthorized",
+          "status": 401
+        },
+        {
+          "cache": "public, max-age=0, s-maxage=30, stale-while-revalidate=60",
+          "path": "/v1/public/plans",
+          "result": {
+            "plans": 3
+          },
+          "status": 200
+        },
+        {
+          "cache": "no-store",
+          "path": "/v1/public/organizations/qa383-sin-organizacion",
+          "result": "public_portal.organization_not_found",
+          "status": 404
+        }
+      ]
+    },
+    {
+      "origin": "https://auth.staging.futrob.com",
+      "out": [
+        {
+          "cache": null,
+          "path": "/meta/health",
+          "result": {
+            "ok": true,
+            "service": "futrob-auth"
+          },
+          "status": 200
+        },
+        {
+          "cache": "no-store",
+          "path": "/api/auth/get-session",
+          "result": null,
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "openapi": {
+    "digest": "0f330882528963af41d83d4388265063fd214d102dab40c7163bc405ae969539",
+    "http": 200,
+    "paths": 188,
+    "version": "3.1.0"
+  },
+  "anonymousDocuments": [
+    {
+      "path": "/onboarding/intention",
+      "status": 500,
+      "ray": "a708fb3e0b05ff94-GIG",
+      "checking": true,
+      "login": false
+    },
+    {
+      "path": "/onboarding/organization",
+      "status": 500,
+      "ray": "a708fb400b8eff94-GIG",
+      "checking": true,
+      "login": false
+    },
+    {
+      "path": "/onboarding/invitation",
+      "status": 500,
+      "ray": "a708fb43dc3aff94-GIG",
+      "checking": true,
+      "login": false
+    },
+    {
+      "path": "/onboarding/review",
+      "status": 500,
+      "ray": "a708fb45cc93ff94-GIG",
+      "checking": true,
+      "login": false
+    },
+    {
+      "path": "/player",
+      "status": 200,
+      "ray": "a708fb47ad09ff94-GIG",
+      "checking": true,
+      "login": false
+    },
+    {
+      "path": "/orgs",
+      "status": 200,
+      "ray": "a708fb487d2bff94-GIG",
+      "checking": true,
+      "login": false
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "ray": "a708fb494d59ff94-GIG",
+      "checking": false,
+      "login": true
+    }
+  ],
+  "views": [
+    {
+      "buttons": ["Abrir navegación"],
+      "coming": 6,
+      "headings": [
+        "Planes para cada competición",
+        "Gratis",
+        "Pro",
+        "Liga",
+        "Player Plus",
+        "La integridad competitiva no depende del plan"
+      ],
+      "lang": "es",
+      "links": [
+        ["Iniciar sesión", "/login"],
+        [
+          "Crear competición",
+          "/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer"
+        ],
+        ["Empezar gratis", "/signup"],
+        ["Crear cuenta", "/signup"],
+        ["Crear cuenta", "/signup"],
+        ["Obtener Player Plus", "/signup?redirectTo=%2Fonboarding%2Freview%3Fintent%3Dplayer-plus"],
+        ["Crear competición", "/signup"]
+      ],
+      "path": "/pricing",
+      "scroll": 390,
+      "width": 390
+    },
+    {
+      "buttons": ["Open navigation"],
+      "coming": 6,
+      "headings": [
+        "Plans for every competition",
+        "Free",
+        "Pro",
+        "League",
+        "Player Plus",
+        "Competitive integrity doesn't depend on your plan"
+      ],
+      "lang": "en",
+      "links": [
+        ["Log in", "/login"],
+        [
+          "Create competition",
+          "/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer"
+        ],
+        ["Start free", "/signup"],
+        ["Create account", "/signup"],
+        ["Create account", "/signup"],
+        ["Get Player Plus", "/signup?redirectTo=%2Fonboarding%2Freview%3Fintent%3Dplayer-plus"],
+        ["Create competition", "/signup"]
+      ],
+      "path": "/pricing",
+      "scroll": 390,
+      "width": 390
+    },
+    {
+      "buttons": ["Mostrar contraseña", "Mostrar contraseña repetida", "Crear cuenta"],
+      "coming": 0,
+      "headings": ["Crea tu cuenta"],
+      "lang": "es",
+      "links": [
+        ["Iniciar sesión", "/login?redirectTo=%2Fonboarding%2Freview%3Fintent%3Dplayer-plus"]
+      ],
+      "path": "/signup",
+      "scroll": 390,
+      "width": 390
+    },
+    {
+      "buttons": ["Enviar enlace"],
+      "coming": 0,
+      "headings": ["Recupera tu contraseña"],
+      "lang": "es",
+      "links": [["Volver a iniciar sesión", "/login"]],
+      "path": "/forgot-password",
+      "scroll": 390,
+      "width": 390
+    },
+    {
+      "buttons": [],
+      "coming": 0,
+      "headings": ["Elige una contraseña nueva"],
+      "lang": "es",
+      "links": [],
+      "path": "/reset-password",
+      "scroll": 390,
+      "width": 390
+    },
+    {
+      "buttons": [
+        "Open navigation",
+        "Select the 2–1 win",
+        "Organizers",
+        "Captains",
+        "Players",
+        "Cup bracket",
+        "League table",
+        "Unión Barrio · Round of 16 · lost 1–3"
+      ],
+      "coming": 6,
+      "headings": [
+        "RUN YOUR OWN\nCLUBS LEAGUE.",
+        "Three matches. One final.",
+        "Your role in the competition",
+        "A home for your fans",
+        "Find your club or competition",
+        "Start free, grow when you need to",
+        "Free",
+        "Pro",
+        "League",
+        "Player Plus"
+      ],
+      "lang": "en",
+      "links": [
+        ["Log in", "/login"],
+        [
+          "Create competition",
+          "/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer"
+        ],
+        [
+          "Create competition",
+          "/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer"
+        ],
+        [
+          "Create your competition",
+          "/signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer"
+        ],
+        ["Start free", "/signup"],
+        ["Create account", "/signup"],
+        ["Create account", "/signup"],
+        ["Get Player Plus", "/signup?redirectTo=%2Fonboarding%2Freview%3Fintent%3Dplayer-plus"]
+      ],
+      "path": "/",
+      "scroll": 390,
+      "width": 390
+    },
+    {
+      "buttons": ["Show password", "Sign in"],
+      "coming": 0,
+      "headings": ["Sign in"],
+      "lang": "en",
+      "links": [["Create an account", "/signup"]],
+      "path": "/login",
+      "scroll": 390,
+      "width": 390
+    }
+  ]
+}

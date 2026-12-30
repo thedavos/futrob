@@ -1,0 +1,147 @@
+=== rendimiento ===
+/orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/team-performance
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Saltar al contenido",1,1],["Competición\nÍndice Costa",168,38],["Colapsar barra lateral",36,36],["Resumen",231,36],["Calendario",231,36],["Enfrentamientos",231,36],["Clasificación",231,36],["Bracket",231,36],["Rankings",231,36],["Estadísticas de equipos",231,36],["Rendimiento de equipos",231,36],["Equipos",231,36],["Disputas",231,36],["Actividad",231,36],["Auditoría",231,36],["Sanciones",231,36],["Reglamento",231,36],["Buscar o ir a… (⌘K)",290,36],["Cambiar A",82,30],["Cambiar B",82,30],["Ver evidencia de Costa Sur 4",321,32],["Elegir equipo A",44,32],["Ver evidencia de Costa Sur 1",321,32],["Elegir equipo B",44,32],["Ver evidencia de Costa Sur 3",321,32],["Comparar Costa Sur 3 como equipo B",44,32],["Ver evidencia de Costa Sur 2",321,32],["Comparar Costa Sur 2 como equipo B",44,32],["Cómo se calcula",140,36]]}
+- status
+- link "Saltar al contenido":
+  - /url: "#app-main"
+- complementary "Navegación principal":
+  - button "Índice Costa"
+  - button "Colapsar barra lateral"
+  - paragraph: Competición
+  - list "Competición":
+    - listitem:
+      - link "Resumen":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7
+    - listitem:
+      - link "Calendario":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/fixture
+    - listitem:
+      - link "Enfrentamientos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/encounters
+    - listitem:
+      - link "Clasificación":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/standings
+    - listitem:
+      - link "Bracket":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/bracket
+    - listitem:
+      - link "Rankings":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/rankings
+    - listitem:
+      - link "Estadísticas de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/stats
+    - listitem:
+      - link "Rendimiento de equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/team-performance
+  - paragraph: Administración
+  - list "Administración":
+    - listitem:
+      - link "Equipos":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/teams
+    - listitem:
+      - link "Disputas":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/disputes
+    - listitem:
+      - link "Actividad":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/activity
+    - listitem:
+      - link "Auditoría":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/audit
+    - listitem:
+      - link "Sanciones":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/sanctions
+    - listitem:
+      - link "Reglamento":
+        - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/rules
+  - button "Abrir menú de cuenta": LC Liga Mi cuenta
+- banner:
+  - text: Índice Costa Organizador
+  - button "Buscar o ir a… (⌘K)": Buscar o ir a…
+- main:
+  - heading "Rendimiento de equipos" [level=1]
+  - paragraph: 4 de 4 equipos con puntuación
+  - link "Ver clasificación oficial":
+    - /url: /orgs/69116753-88af-4bac-9cd4-ce3bc3019393/competitions/12b3fd3e-9779-422d-9726-df6d63e6a9a7/standings
+  - status
+  - region "Cara a cara":
+    - button "Cambiar equipo A, Costa Sur 4": Costa Sur 4 1.º · 3 enf.
+    - button "Cambiar equipo B, Costa Sur 1": Costa Sur 1 2.º · 3 enf.
+    - text: 71 Índice 67 66,7 Resultados 66,7 100 Dif. goles 80 66,7 Forma reciente 66,7 50 Ataque 46,7 63,6 Defensa 58,3 Costa Sur 4 saca 4 puntos. La mayor ventaja está en «Diferencia de goles».
+    - button "Ver aportes"
+  - region "Índice por equipo":
+    - heading "Índice por equipo" [level=2]
+    - group "Cara a cara":
+      - button "Cambiar A"
+      - button "Cambiar B" [pressed]
+    - group "Índice por equipo":
+      - table "Índice por equipo":
+        - rowgroup:
+          - row "Pos. Equipo Enf. Result. 40 % Dif. goles 20 % Forma 20 % Ataque 10 % Defensa 10 % Índice Cara a cara":
+            - columnheader "Pos."
+            - columnheader "Equipo"
+            - columnheader "Enf."
+            - columnheader "Result. 40 %"
+            - columnheader "Dif. goles 20 %"
+            - columnheader "Forma 20 %"
+            - columnheader "Ataque 10 %"
+            - columnheader "Defensa 10 %"
+            - columnheader "Índice"
+            - columnheader "Cara a cara"
+        - rowgroup:
+          - row "1 Ver evidencia de Costa Sur 4 3 66,7 100 66,7 50 63,6 71 Elegir equipo A":
+            - cell "1"
+            - cell "Ver evidencia de Costa Sur 4":
+              - button "Ver evidencia de Costa Sur 4": Costa Sur 4
+            - cell "3"
+            - cell "66,7"
+            - cell "100"
+            - cell "66,7"
+            - cell "50"
+            - cell "63,6"
+            - cell "71"
+            - cell "Elegir equipo A":
+              - button "Elegir equipo A": A
+          - row "2 Ver evidencia de Costa Sur 1 3 66,7 80 66,7 46,7 58,3 67 Elegir equipo B":
+            - cell "2"
+            - cell "Ver evidencia de Costa Sur 1":
+              - button "Ver evidencia de Costa Sur 1": Costa Sur 1
+            - cell "3"
+            - cell "66,7"
+            - cell "80"
+            - cell "66,7"
+            - cell "46,7"
+            - cell "58,3"
+            - cell "67"
+            - cell "Elegir equipo B":
+              - button "Elegir equipo B" [pressed]: B
+          - row "3 Ver evidencia de Costa Sur 3 3 66,7 60 66,7 46,2 53,8 62 Comparar Costa Sur 3 como equipo B":
+            - cell "3"
+            - cell "Ver evidencia de Costa Sur 3":
+              - button "Ver evidencia de Costa Sur 3": Costa Sur 3
+            - cell "3"
+            - cell "66,7"
+            - cell "60"
+            - cell "66,7"
+            - cell "46,2"
+            - cell "53,8"
+            - cell "62"
+            - cell "Comparar Costa Sur 3 como equipo B":
+              - button "Comparar Costa Sur 3 como equipo B"
+          - row "4 Ver evidencia de Costa Sur 2 3 0 0 0 33,3 47,1 8 Comparar Costa Sur 2 como equipo B":
+            - cell "4"
+            - cell "Ver evidencia de Costa Sur 2":
+              - button "Ver evidencia de Costa Sur 2": Costa Sur 2
+            - cell "3"
+            - cell "0"
+            - cell "0"
+            - cell "0"
+            - cell "33,3"
+            - cell "47,1"
+            - cell "8"
+            - cell "Comparar Costa Sur 2 como equipo B":
+              - button "Comparar Costa Sur 2 como equipo B"
+  - region "Criterio":
+    - heading "Criterio" [level=2]
+    - text: 6 resultados aprobados
+    - button "Cómo se calcula"
+- region "Notificaciones"

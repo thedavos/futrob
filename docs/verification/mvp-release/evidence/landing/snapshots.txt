@@ -1,0 +1,977 @@
+=== 01-inicio ===
+/
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Organizadores",104,36],["Capitanes",79,36],["Jugadores",82,36],["Cuadro de copa",113,36],["Tabla de liga",93,36],["Crea tu competición",107,36],["Funciones",53,36],["Cómo funciona",81,36],["Preguntas frecuentes",111,36],["Precios",44,36],["Términos de servicio",107,36],["Política de privacidad",112,36],["Reembolsos",64,36]]}
+- main:
+  - link "Futrob":
+    - /url: /
+  - navigation "Secciones":
+    - button "Cómo funciona"
+    - button "Funciones"
+    - button "Precios"
+    - button "Preguntas"
+  - navigation "Acceso":
+    - button "Iniciar sesión"
+    - button "Crear competición"
+  - paragraph: Para EA SPORTS FC
+  - heading "Organiza tu liga de Clubs." [level=1]
+  - paragraph: Futrob importa los partidos de EA. Los capitanes eligen cuáles cuentan y tú apruebas los resultados que van a la tabla.
+  - button "Crear competición"
+  - button "Buscar mi club"
+  - list "Condiciones para empezar":
+    - listitem: Primera competición gratis
+    - listitem: Sin tarjeta
+  - link "Copa Futrob · Final Ver portal Real Cuervos 2 – 1 Oficial Atlético Norte":
+    - /url: "#portal"
+  - list "Formato de competición":
+    - listitem: Liga
+    - listitem: Eliminatoria
+    - listitem: Grupos + eliminatoria
+    - listitem: Liga + playoffs
+    - listitem: Sistema suizo
+  - paragraph: Cómo funciona
+  - heading "Tres partidos. Una sola final." [level=2]
+  - paragraph: Los mismos rivales jugaron dos amistosos y una final. Sigue el ejemplo para ver cómo los capitanes y la organización deciden qué resultado se publica.
+  - text: Copa Futrob · Final Ejemplo interactivo Real Cuervos vs Atlético Norte
+  - list:
+    - listitem: 20:30 0–0
+    - listitem: 21:00 2–1
+    - listitem: 21:30 1–3
+  - text: Partidos de EA
+  - paragraph: Futrob encontró tres partidos entre estos clubs. La final se jugó a las 21:00. Todavía no hay un resultado oficial.
+  - button "Elegir el 2–1"
+  - paragraph: Funciones
+  - heading "Tu papel en la competición" [level=2]
+  - paragraph: Organiza la liga, dirige a tu club o sigue tu rendimiento partido a partido.
+  - tablist "Tu papel en la competición":
+    - tab "Organizadores" [selected]
+    - tab "Capitanes"
+    - tab "Jugadores"
+  - tabpanel "Organizadores":
+    - list:
+      - listitem:
+        - heading "Aprueba resultados en una sola cola" [level=3]
+        - paragraph: Todo lo pendiente de tu competición, en un mismo lugar.
+      - listitem:
+        - heading "Resuelve disputas con los datos de EA" [level=3]
+        - paragraph: Ves los partidos candidatos de ambos clubs antes de decidir.
+      - listitem:
+        - heading "Aplica sanciones con historial" [level=3]
+        - paragraph: Consulta quién tomó cada decisión y cuándo.
+      - listitem:
+        - heading "Reparte el trabajo con tu staff" [level=3]
+        - paragraph: "Permisos por tarea: calendario, resultados, disputas, sanciones o anuncios."
+      - listitem:
+        - heading "Publica cuando esté listo" [level=3]
+        - paragraph: El portal solo muestra resultados aprobados.
+    - region "Ejemplo de resultados pendientes de aprobación":
+      - heading "Pendientes de aprobación" [level=4]
+      - list:
+        - listitem: Racing Centro 2–1 Atlético Norte Confirmado por ambos
+        - listitem: Sporting Lomas vs CD Estrella En selección
+        - listitem: Halcones vs Olímpico Sur En disputa
+  - paragraph: Portal público
+  - heading "Una página para toda tu afición" [level=2]
+  - paragraph: Comparte el enlace de tu competición. Cualquiera puede seguir el camino al título sin crear una cuenta.
+  - list:
+    - listitem: Equipos y calendario siempre al día
+    - listitem: Resultados y tabla oficiales
+    - listitem: Rankings de jugadores y equipos
+  - tablist "Una página para toda tu afición":
+    - tab "Cuadro de copa" [selected]
+    - tab "Tabla de liga"
+  - tabpanel "Cuadro de copa":
+    - figure "Ejemplo de cuadro de copa en Futrob":
+      - list:
+        - listitem:
+          - button "Unión Barrio · Octavos · perdió 1–3"
+        - listitem:
+          - button "Real Cuervos · Campeón · ganó 2–1"
+        - listitem:
+          - button "Rayo Austral · Octavos · perdió 0–1"
+        - listitem:
+          - button "FC Titanes · Cuartos · perdió 1–2"
+        - listitem:
+          - button "Deportivo Sur · Semifinalista · perdió 0–2"
+        - listitem:
+          - button "Sporting Lomas · Octavos · perdió 1–2"
+        - listitem:
+          - button "CD Estrella · Cuartos · perdió 0–1"
+        - listitem:
+          - button "Inter Costa · Octavos · perdió 0–2"
+        - listitem:
+          - button "Halcones Rojos · Cuartos · perdió 1–3"
+        - listitem:
+          - button "Academia Mirador · Octavos · perdió 2–3"
+        - listitem:
+          - button "Atlético Norte · Finalista · perdió 1–2"
+        - listitem:
+          - button "Juventud Central · Octavos · perdió 0–2"
+        - listitem:
+          - button "Olímpico Sur · Octavos · perdió 1–2"
+        - listitem:
+          - button "Real Bahía · Semifinalista · perdió 1–2"
+        - listitem:
+          - button "Los Cóndores · Cuartos · perdió 2–3"
+        - listitem:
+          - button "Atlético Puerto · Octavos · perdió 0–3"
+      - text: Real Cuervos, campeón Final 2–1 ante Atlético Norte · oficial
+  - heading "Busca tu club o tu competición" [level=2]
+  - paragraph: Encuentra tu club tal como aparece en EA SPORTS FC Clubs, o una competición con inscripción abierta, y crea tu cuenta desde ahí.
+  - search:
+    - searchbox "Nombre del club"
+    - button "Buscar"
+    - combobox "Buscar": Clubes
+    - combobox "Plataforma": Cross-gen
+  - paragraph: Datos en vivo de EA SPORTS FC Clubs. Buscar no requiere cuenta.
+  - paragraph: ¿Organizas un torneo?
+  - link "Crea tu competición":
+    - /url: /signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer
+  - paragraph: Precios
+  - heading "Empieza gratis, crece cuando lo necesites" [level=2]
+  - paragraph: Todos los planes incluyen selección oficial, confirmación entre capitanes, disputas y reprogramación.
+  - list "Empieza gratis, crece cuando lo necesites":
+    - listitem:
+      - region "Gratis":
+        - heading "Gratis" [level=2]
+        - paragraph: Para tu primera competición.
+        - paragraph: $0
+        - paragraph: USD al mes
+        - button "Empezar gratis"
+        - paragraph: No necesitas tarjeta.
+        - separator
+        - list:
+          - listitem: 1 competición activa
+          - listitem: Hasta 12 equipos por competición
+          - listitem: Hasta 2 personas de staff
+          - listitem: 60 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador (No incluido)
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación (No incluido)"
+          - listitem: "Formato: Liga + playoffs (No incluido)"
+          - listitem: "Formato: Sistema suizo (No incluido)"
+          - listitem: Sincronización automática con EA (No incluido)
+          - listitem: Ranking de rendimiento 0–100 (No incluido)
+          - listitem: Analíticas de competición por equipo y jugador (No incluido)
+          - listitem: Analítica de organizador (No incluido)
+          - listitem: Portal público con marca Futrob
+    - listitem:
+      - region "Pro":
+        - heading "Pro" [level=2]
+        - text: Recomendado
+        - paragraph: Para organizaciones con varias competiciones.
+        - paragraph: $9
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Pro desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: 5 competiciones activas
+          - listitem: Hasta 32 equipos por competición
+          - listitem: Hasta 10 personas de staff
+          - listitem: 600 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador básica Próximamente
+          - listitem: Portal público con tu logo y colores Próximamente
+    - listitem:
+      - region "Liga":
+        - heading "Liga" [level=2]
+        - paragraph: Para operaciones grandes y de varias ligas.
+        - paragraph: $29
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Liga desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: Competiciones activas sin límite
+          - listitem: Equipos por competición sin límite
+          - listitem: Staff sin límite
+          - listitem: 5000 sincronizaciones al mes (uso justo)
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador completa Próximamente
+          - listitem: Portal público con branding avanzado Próximamente
+  - region "Player Plus":
+    - paragraph: Para jugadores
+    - heading "Player Plus" [level=2]
+    - paragraph: USD 3/mes
+    - paragraph: Compara tu forma reciente y tu rendimiento con cada compañero, descubre fortalezas y rachas, y comparte tu tarjeta de jugador.
+    - paragraph: Incluido si creaste una organización Pro o Liga y sigues siendo organizador.
+    - button "Obtener Player Plus"
+  - paragraph: Preguntas frecuentes
+  - heading "Antes de crear tu competición" [level=2]
+  - paragraph: Lo que suelen preguntar organizadores y capitanes.
+  - group:
+    - heading "¿Futrob es un producto de EA?" [level=3]
+  - group:
+    - heading "¿Qué pasa si los capitanes no se ponen de acuerdo?" [level=3]
+  - group:
+    - heading "¿Los capitanes tienen que instalar algo?" [level=3]
+  - group:
+    - heading "¿Se puede mover un partido ya programado?" [level=3]
+  - group:
+    - heading "¿Qué pasa si bajo de plan?" [level=3]
+  - heading "Tu competición, oficial." [level=2]
+  - paragraph: Crea tu organización, invita a los capitanes y publica tu primera jornada.
+  - button "Crear competición"
+  - button "Ver precios"
+  - text: Preciso para operar. Claro para competir. Futrob es creado por Davion Software.
+  - navigation "Producto":
+    - text: Producto
+    - list:
+      - listitem:
+        - link "Funciones":
+          - /url: /#funciones
+      - listitem:
+        - link "Cómo funciona":
+          - /url: /#mecanismo
+      - listitem:
+        - link "Preguntas frecuentes":
+          - /url: /#preguntas
+      - listitem:
+        - link "Precios":
+          - /url: /pricing
+  - navigation "Documentos legales":
+    - link "Términos de servicio":
+      - /url: /terms
+    - link "Política de privacidad":
+      - /url: /privacy
+    - link "Reembolsos":
+      - /url: /refunds
+  - text: © 2026 Futrob
+  - paragraph: Futrob no está afiliado a Electronic Arts. EA SPORTS FC es una marca de Electronic Arts Inc.
+- region "Notificaciones"
+
+=== 02-club ===
+/
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Organizadores",104,36],["Capitanes",79,36],["Jugadores",82,36],["Cuadro de copa",113,36],["Tabla de liga",93,36],["Crea tu competición",107,36],["Funciones",53,36],["Cómo funciona",81,36],["Preguntas frecuentes",111,36],["Precios",44,36],["Términos de servicio",107,36],["Política de privacidad",112,36],["Reembolsos",64,36]]}
+- main:
+  - link "Futrob":
+    - /url: /
+  - navigation "Secciones":
+    - button "Cómo funciona"
+    - button "Funciones"
+    - button "Precios"
+    - button "Preguntas"
+  - navigation "Acceso":
+    - button "Iniciar sesión"
+    - button "Crear competición"
+  - paragraph: Para EA SPORTS FC
+  - heading "Organiza tu liga de Clubs." [level=1]
+  - paragraph: Futrob importa los partidos de EA. Los capitanes eligen cuáles cuentan y tú apruebas los resultados que van a la tabla.
+  - button "Crear competición"
+  - button "Buscar mi club"
+  - list "Condiciones para empezar":
+    - listitem: Primera competición gratis
+    - listitem: Sin tarjeta
+  - link "Copa Futrob · Final Ver portal Real Cuervos 2 – 1 Oficial Atlético Norte":
+    - /url: "#portal"
+  - list "Formato de competición":
+    - listitem: Liga
+    - listitem: Eliminatoria
+    - listitem: Grupos + eliminatoria
+    - listitem: Liga + playoffs
+    - listitem: Sistema suizo
+  - paragraph: Cómo funciona
+  - heading "Tres partidos. Una sola final." [level=2]
+  - paragraph: Los mismos rivales jugaron dos amistosos y una final. Sigue el ejemplo para ver cómo los capitanes y la organización deciden qué resultado se publica.
+  - text: Copa Futrob · Final Ejemplo interactivo Real Cuervos vs Atlético Norte
+  - list:
+    - listitem: 20:30 0–0
+    - listitem: 21:00 2–1
+    - listitem: 21:30 1–3
+  - text: Partidos de EA
+  - paragraph: Futrob encontró tres partidos entre estos clubs. La final se jugó a las 21:00. Todavía no hay un resultado oficial.
+  - button "Elegir el 2–1"
+  - paragraph: Funciones
+  - heading "Tu papel en la competición" [level=2]
+  - paragraph: Organiza la liga, dirige a tu club o sigue tu rendimiento partido a partido.
+  - tablist "Tu papel en la competición":
+    - tab "Organizadores" [selected]
+    - tab "Capitanes"
+    - tab "Jugadores"
+  - tabpanel "Organizadores":
+    - list:
+      - listitem:
+        - heading "Aprueba resultados en una sola cola" [level=3]
+        - paragraph: Todo lo pendiente de tu competición, en un mismo lugar.
+      - listitem:
+        - heading "Resuelve disputas con los datos de EA" [level=3]
+        - paragraph: Ves los partidos candidatos de ambos clubs antes de decidir.
+      - listitem:
+        - heading "Aplica sanciones con historial" [level=3]
+        - paragraph: Consulta quién tomó cada decisión y cuándo.
+      - listitem:
+        - heading "Reparte el trabajo con tu staff" [level=3]
+        - paragraph: "Permisos por tarea: calendario, resultados, disputas, sanciones o anuncios."
+      - listitem:
+        - heading "Publica cuando esté listo" [level=3]
+        - paragraph: El portal solo muestra resultados aprobados.
+    - region "Ejemplo de resultados pendientes de aprobación":
+      - heading "Pendientes de aprobación" [level=4]
+      - list:
+        - listitem: Racing Centro 2–1 Atlético Norte Confirmado por ambos
+        - listitem: Sporting Lomas vs CD Estrella En selección
+        - listitem: Halcones vs Olímpico Sur En disputa
+  - paragraph: Portal público
+  - heading "Una página para toda tu afición" [level=2]
+  - paragraph: Comparte el enlace de tu competición. Cualquiera puede seguir el camino al título sin crear una cuenta.
+  - list:
+    - listitem: Equipos y calendario siempre al día
+    - listitem: Resultados y tabla oficiales
+    - listitem: Rankings de jugadores y equipos
+  - tablist "Una página para toda tu afición":
+    - tab "Cuadro de copa" [selected]
+    - tab "Tabla de liga"
+  - tabpanel "Cuadro de copa":
+    - figure "Ejemplo de cuadro de copa en Futrob":
+      - list:
+        - listitem:
+          - button "Unión Barrio · Octavos · perdió 1–3"
+        - listitem:
+          - button "Real Cuervos · Campeón · ganó 2–1"
+        - listitem:
+          - button "Rayo Austral · Octavos · perdió 0–1"
+        - listitem:
+          - button "FC Titanes · Cuartos · perdió 1–2"
+        - listitem:
+          - button "Deportivo Sur · Semifinalista · perdió 0–2"
+        - listitem:
+          - button "Sporting Lomas · Octavos · perdió 1–2"
+        - listitem:
+          - button "CD Estrella · Cuartos · perdió 0–1"
+        - listitem:
+          - button "Inter Costa · Octavos · perdió 0–2"
+        - listitem:
+          - button "Halcones Rojos · Cuartos · perdió 1–3"
+        - listitem:
+          - button "Academia Mirador · Octavos · perdió 2–3"
+        - listitem:
+          - button "Atlético Norte · Finalista · perdió 1–2"
+        - listitem:
+          - button "Juventud Central · Octavos · perdió 0–2"
+        - listitem:
+          - button "Olímpico Sur · Octavos · perdió 1–2"
+        - listitem:
+          - button "Real Bahía · Semifinalista · perdió 1–2"
+        - listitem:
+          - button "Los Cóndores · Cuartos · perdió 2–3"
+        - listitem:
+          - button "Atlético Puerto · Octavos · perdió 0–3"
+      - text: Real Cuervos, campeón Final 2–1 ante Atlético Norte · oficial
+  - heading "Busca tu club o tu competición" [level=2]
+  - paragraph: Encuentra tu club tal como aparece en EA SPORTS FC Clubs, o una competición con inscripción abierta, y crea tu cuenta desde ahí.
+  - search:
+    - searchbox "Nombre del club": Club
+    - button "Buscar"
+    - combobox "Buscar": Clubes
+    - combobox "Plataforma": Cross-gen
+  - paragraph: 4 clubes en Cross-gen
+  - paragraph: "Fuente: EA SPORTS FC"
+  - list "Clubes encontrados":
+    - listitem:
+      - link "Crear cuenta con Club 1 1831ba4c":
+        - /url: /signup?redirectTo=%2Fonboarding%2Fclub%3Fclub%3D%25227770350895%2522%26platform%3Dcommon-gen5
+        - text: Club 1 1831ba4c Cross-gen · ID EA 7770350895 Crear cuenta
+    - listitem:
+      - link "Crear cuenta con Club 2 1831ba4c":
+        - /url: /signup?redirectTo=%2Fonboarding%2Fclub%3Fclub%3D%25227770350896%2522%26platform%3Dcommon-gen5
+        - text: Club 2 1831ba4c Cross-gen · ID EA 7770350896 Crear cuenta
+    - listitem:
+      - link "Crear cuenta con Club 1 48ccf13b":
+        - /url: /signup?redirectTo=%2Fonboarding%2Fclub%3Fclub%3D%25227770423290%2522%26platform%3Dcommon-gen5
+        - text: Club 1 48ccf13b Cross-gen · ID EA 7770423290 Crear cuenta
+    - listitem:
+      - link "Crear cuenta con Club 2 48ccf13b":
+        - /url: /signup?redirectTo=%2Fonboarding%2Fclub%3Fclub%3D%25227770423291%2522%26platform%3Dcommon-gen5
+        - text: Club 2 48ccf13b Cross-gen · ID EA 7770423291 Crear cuenta
+  - paragraph: ¿Organizas un torneo?
+  - link "Crea tu competición":
+    - /url: /signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer
+  - paragraph: Precios
+  - heading "Empieza gratis, crece cuando lo necesites" [level=2]
+  - paragraph: Todos los planes incluyen selección oficial, confirmación entre capitanes, disputas y reprogramación.
+  - list "Empieza gratis, crece cuando lo necesites":
+    - listitem:
+      - region "Gratis":
+        - heading "Gratis" [level=2]
+        - paragraph: Para tu primera competición.
+        - paragraph: $0
+        - paragraph: USD al mes
+        - button "Empezar gratis"
+        - paragraph: No necesitas tarjeta.
+        - separator
+        - list:
+          - listitem: 1 competición activa
+          - listitem: Hasta 12 equipos por competición
+          - listitem: Hasta 2 personas de staff
+          - listitem: 60 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador (No incluido)
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación (No incluido)"
+          - listitem: "Formato: Liga + playoffs (No incluido)"
+          - listitem: "Formato: Sistema suizo (No incluido)"
+          - listitem: Sincronización automática con EA (No incluido)
+          - listitem: Ranking de rendimiento 0–100 (No incluido)
+          - listitem: Analíticas de competición por equipo y jugador (No incluido)
+          - listitem: Analítica de organizador (No incluido)
+          - listitem: Portal público con marca Futrob
+    - listitem:
+      - region "Pro":
+        - heading "Pro" [level=2]
+        - text: Recomendado
+        - paragraph: Para organizaciones con varias competiciones.
+        - paragraph: $9
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Pro desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: 5 competiciones activas
+          - listitem: Hasta 32 equipos por competición
+          - listitem: Hasta 10 personas de staff
+          - listitem: 600 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador básica Próximamente
+          - listitem: Portal público con tu logo y colores Próximamente
+    - listitem:
+      - region "Liga":
+        - heading "Liga" [level=2]
+        - paragraph: Para operaciones grandes y de varias ligas.
+        - paragraph: $29
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Liga desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: Competiciones activas sin límite
+          - listitem: Equipos por competición sin límite
+          - listitem: Staff sin límite
+          - listitem: 5000 sincronizaciones al mes (uso justo)
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador completa Próximamente
+          - listitem: Portal público con branding avanzado Próximamente
+  - region "Player Plus":
+    - paragraph: Para jugadores
+    - heading "Player Plus" [level=2]
+    - paragraph: USD 3/mes
+    - paragraph: Compara tu forma reciente y tu rendimiento con cada compañero, descubre fortalezas y rachas, y comparte tu tarjeta de jugador.
+    - paragraph: Incluido si creaste una organización Pro o Liga y sigues siendo organizador.
+    - button "Obtener Player Plus"
+  - paragraph: Preguntas frecuentes
+  - heading "Antes de crear tu competición" [level=2]
+  - paragraph: Lo que suelen preguntar organizadores y capitanes.
+  - group:
+    - heading "¿Futrob es un producto de EA?" [level=3]
+  - group:
+    - heading "¿Qué pasa si los capitanes no se ponen de acuerdo?" [level=3]
+  - group:
+    - heading "¿Los capitanes tienen que instalar algo?" [level=3]
+  - group:
+    - heading "¿Se puede mover un partido ya programado?" [level=3]
+  - group:
+    - heading "¿Qué pasa si bajo de plan?" [level=3]
+  - heading "Tu competición, oficial." [level=2]
+  - paragraph: Crea tu organización, invita a los capitanes y publica tu primera jornada.
+  - button "Crear competición"
+  - button "Ver precios"
+  - text: Preciso para operar. Claro para competir. Futrob es creado por Davion Software.
+  - navigation "Producto":
+    - text: Producto
+    - list:
+      - listitem:
+        - link "Funciones":
+          - /url: /#funciones
+      - listitem:
+        - link "Cómo funciona":
+          - /url: /#mecanismo
+      - listitem:
+        - link "Preguntas frecuentes":
+          - /url: /#preguntas
+      - listitem:
+        - link "Precios":
+          - /url: /pricing
+  - navigation "Documentos legales":
+    - link "Términos de servicio":
+      - /url: /terms
+    - link "Política de privacidad":
+      - /url: /privacy
+    - link "Reembolsos":
+      - /url: /refunds
+  - text: © 2026 Futrob
+  - paragraph: Futrob no está afiliado a Electronic Arts. EA SPORTS FC es una marca de Electronic Arts Inc.
+- region "Notificaciones"
+
+=== 03-unirme ===
+/
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Organizadores",104,36],["Capitanes",79,36],["Jugadores",82,36],["Cuadro de copa",113,36],["Tabla de liga",93,36],["Crea tu competición",107,36],["Funciones",53,36],["Cómo funciona",81,36],["Preguntas frecuentes",111,36],["Precios",44,36],["Términos de servicio",107,36],["Política de privacidad",112,36],["Reembolsos",64,36]]}
+- main:
+  - link "Futrob":
+    - /url: /
+  - navigation "Secciones":
+    - button "Cómo funciona"
+    - button "Funciones"
+    - button "Precios"
+    - button "Preguntas"
+  - navigation "Acceso":
+    - button "Iniciar sesión"
+    - button "Crear competición"
+  - paragraph: Para EA SPORTS FC
+  - heading "Organiza tu liga de Clubs." [level=1]
+  - paragraph: Futrob importa los partidos de EA. Los capitanes eligen cuáles cuentan y tú apruebas los resultados que van a la tabla.
+  - button "Crear competición"
+  - button "Buscar mi club"
+  - list "Condiciones para empezar":
+    - listitem: Primera competición gratis
+    - listitem: Sin tarjeta
+  - link "Copa Futrob · Final Ver portal Real Cuervos 2 – 1 Oficial Atlético Norte":
+    - /url: "#portal"
+  - list "Formato de competición":
+    - listitem: Liga
+    - listitem: Eliminatoria
+    - listitem: Grupos + eliminatoria
+    - listitem: Liga + playoffs
+    - listitem: Sistema suizo
+  - paragraph: Cómo funciona
+  - heading "Tres partidos. Una sola final." [level=2]
+  - paragraph: Los mismos rivales jugaron dos amistosos y una final. Sigue el ejemplo para ver cómo los capitanes y la organización deciden qué resultado se publica.
+  - text: Copa Futrob · Final Ejemplo interactivo Real Cuervos vs Atlético Norte
+  - list:
+    - listitem: 20:30 0–0
+    - listitem: 21:00 2–1
+    - listitem: 21:30 1–3
+  - text: Partidos de EA
+  - paragraph: Futrob encontró tres partidos entre estos clubs. La final se jugó a las 21:00. Todavía no hay un resultado oficial.
+  - button "Elegir el 2–1"
+  - paragraph: Funciones
+  - heading "Tu papel en la competición" [level=2]
+  - paragraph: Organiza la liga, dirige a tu club o sigue tu rendimiento partido a partido.
+  - tablist "Tu papel en la competición":
+    - tab "Organizadores" [selected]
+    - tab "Capitanes"
+    - tab "Jugadores"
+  - tabpanel "Organizadores":
+    - list:
+      - listitem:
+        - heading "Aprueba resultados en una sola cola" [level=3]
+        - paragraph: Todo lo pendiente de tu competición, en un mismo lugar.
+      - listitem:
+        - heading "Resuelve disputas con los datos de EA" [level=3]
+        - paragraph: Ves los partidos candidatos de ambos clubs antes de decidir.
+      - listitem:
+        - heading "Aplica sanciones con historial" [level=3]
+        - paragraph: Consulta quién tomó cada decisión y cuándo.
+      - listitem:
+        - heading "Reparte el trabajo con tu staff" [level=3]
+        - paragraph: "Permisos por tarea: calendario, resultados, disputas, sanciones o anuncios."
+      - listitem:
+        - heading "Publica cuando esté listo" [level=3]
+        - paragraph: El portal solo muestra resultados aprobados.
+    - region "Ejemplo de resultados pendientes de aprobación":
+      - heading "Pendientes de aprobación" [level=4]
+      - list:
+        - listitem: Racing Centro 2–1 Atlético Norte Confirmado por ambos
+        - listitem: Sporting Lomas vs CD Estrella En selección
+        - listitem: Halcones vs Olímpico Sur En disputa
+  - paragraph: Portal público
+  - heading "Una página para toda tu afición" [level=2]
+  - paragraph: Comparte el enlace de tu competición. Cualquiera puede seguir el camino al título sin crear una cuenta.
+  - list:
+    - listitem: Equipos y calendario siempre al día
+    - listitem: Resultados y tabla oficiales
+    - listitem: Rankings de jugadores y equipos
+  - tablist "Una página para toda tu afición":
+    - tab "Cuadro de copa" [selected]
+    - tab "Tabla de liga"
+  - tabpanel "Cuadro de copa":
+    - figure "Ejemplo de cuadro de copa en Futrob":
+      - list:
+        - listitem:
+          - button "Unión Barrio · Octavos · perdió 1–3"
+        - listitem:
+          - button "Real Cuervos · Campeón · ganó 2–1"
+        - listitem:
+          - button "Rayo Austral · Octavos · perdió 0–1"
+        - listitem:
+          - button "FC Titanes · Cuartos · perdió 1–2"
+        - listitem:
+          - button "Deportivo Sur · Semifinalista · perdió 0–2"
+        - listitem:
+          - button "Sporting Lomas · Octavos · perdió 1–2"
+        - listitem:
+          - button "CD Estrella · Cuartos · perdió 0–1"
+        - listitem:
+          - button "Inter Costa · Octavos · perdió 0–2"
+        - listitem:
+          - button "Halcones Rojos · Cuartos · perdió 1–3"
+        - listitem:
+          - button "Academia Mirador · Octavos · perdió 2–3"
+        - listitem:
+          - button "Atlético Norte · Finalista · perdió 1–2"
+        - listitem:
+          - button "Juventud Central · Octavos · perdió 0–2"
+        - listitem:
+          - button "Olímpico Sur · Octavos · perdió 1–2"
+        - listitem:
+          - button "Real Bahía · Semifinalista · perdió 1–2"
+        - listitem:
+          - button "Los Cóndores · Cuartos · perdió 2–3"
+        - listitem:
+          - button "Atlético Puerto · Octavos · perdió 0–3"
+      - text: Real Cuervos, campeón Final 2–1 ante Atlético Norte · oficial
+  - heading "Busca tu club o tu competición" [level=2]
+  - paragraph: Encuentra tu club tal como aparece en EA SPORTS FC Clubs, o una competición con inscripción abierta, y crea tu cuenta desde ahí.
+  - search:
+    - searchbox "Nombre de la competición"
+    - button "Buscar"
+    - combobox "Buscar": Competiciones
+    - combobox "Plataforma": Todas
+  - paragraph: Competiciones que aceptan equipos ahora.
+  - list "Inscripciones abiertas":
+    - listitem:
+      - link "Unirme a Liga 137dc8fb":
+        - /url: /signup?redirectTo=%2Fonboarding%2Freview%3Fcompetition%3D2e96ab10-fd52-487c-881d-5142a2c334c0
+        - text: Liga 137dc8fb PlayStation Copa 137dc8fb · Competición oficial 2 equipos Unirme
+  - paragraph: ¿Organizas un torneo?
+  - link "Crea tu competición":
+    - /url: /signup?redirectTo=%2Fonboarding%2Forganization%3Fintent%3Dorganizer
+  - paragraph: Precios
+  - heading "Empieza gratis, crece cuando lo necesites" [level=2]
+  - paragraph: Todos los planes incluyen selección oficial, confirmación entre capitanes, disputas y reprogramación.
+  - list "Empieza gratis, crece cuando lo necesites":
+    - listitem:
+      - region "Gratis":
+        - heading "Gratis" [level=2]
+        - paragraph: Para tu primera competición.
+        - paragraph: $0
+        - paragraph: USD al mes
+        - button "Empezar gratis"
+        - paragraph: No necesitas tarjeta.
+        - separator
+        - list:
+          - listitem: 1 competición activa
+          - listitem: Hasta 12 equipos por competición
+          - listitem: Hasta 2 personas de staff
+          - listitem: 60 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador (No incluido)
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación (No incluido)"
+          - listitem: "Formato: Liga + playoffs (No incluido)"
+          - listitem: "Formato: Sistema suizo (No incluido)"
+          - listitem: Sincronización automática con EA (No incluido)
+          - listitem: Ranking de rendimiento 0–100 (No incluido)
+          - listitem: Analíticas de competición por equipo y jugador (No incluido)
+          - listitem: Analítica de organizador (No incluido)
+          - listitem: Portal público con marca Futrob
+    - listitem:
+      - region "Pro":
+        - heading "Pro" [level=2]
+        - text: Recomendado
+        - paragraph: Para organizaciones con varias competiciones.
+        - paragraph: $9
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Pro desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: 5 competiciones activas
+          - listitem: Hasta 32 equipos por competición
+          - listitem: Hasta 10 personas de staff
+          - listitem: 600 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador básica Próximamente
+          - listitem: Portal público con tu logo y colores Próximamente
+    - listitem:
+      - region "Liga":
+        - heading "Liga" [level=2]
+        - paragraph: Para operaciones grandes y de varias ligas.
+        - paragraph: $29
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Liga desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: Competiciones activas sin límite
+          - listitem: Equipos por competición sin límite
+          - listitem: Staff sin límite
+          - listitem: 5000 sincronizaciones al mes (uso justo)
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador completa Próximamente
+          - listitem: Portal público con branding avanzado Próximamente
+  - region "Player Plus":
+    - paragraph: Para jugadores
+    - heading "Player Plus" [level=2]
+    - paragraph: USD 3/mes
+    - paragraph: Compara tu forma reciente y tu rendimiento con cada compañero, descubre fortalezas y rachas, y comparte tu tarjeta de jugador.
+    - paragraph: Incluido si creaste una organización Pro o Liga y sigues siendo organizador.
+    - button "Obtener Player Plus"
+  - paragraph: Preguntas frecuentes
+  - heading "Antes de crear tu competición" [level=2]
+  - paragraph: Lo que suelen preguntar organizadores y capitanes.
+  - group:
+    - heading "¿Futrob es un producto de EA?" [level=3]
+  - group:
+    - heading "¿Qué pasa si los capitanes no se ponen de acuerdo?" [level=3]
+  - group:
+    - heading "¿Los capitanes tienen que instalar algo?" [level=3]
+  - group:
+    - heading "¿Se puede mover un partido ya programado?" [level=3]
+  - group:
+    - heading "¿Qué pasa si bajo de plan?" [level=3]
+  - heading "Tu competición, oficial." [level=2]
+  - paragraph: Crea tu organización, invita a los capitanes y publica tu primera jornada.
+  - button "Crear competición"
+  - button "Ver precios"
+  - text: Preciso para operar. Claro para competir. Futrob es creado por Davion Software.
+  - navigation "Producto":
+    - text: Producto
+    - list:
+      - listitem:
+        - link "Funciones":
+          - /url: /#funciones
+      - listitem:
+        - link "Cómo funciona":
+          - /url: /#mecanismo
+      - listitem:
+        - link "Preguntas frecuentes":
+          - /url: /#preguntas
+      - listitem:
+        - link "Precios":
+          - /url: /pricing
+  - navigation "Documentos legales":
+    - link "Términos de servicio":
+      - /url: /terms
+    - link "Política de privacidad":
+      - /url: /privacy
+    - link "Reembolsos":
+      - /url: /refunds
+  - text: © 2026 Futrob
+  - paragraph: Futrob no está afiliado a Electronic Arts. EA SPORTS FC es una marca de Electronic Arts Inc.
+- region "Notificaciones"
+
+=== 04-alta ===
+/signup
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Términos de servicio",107,15],["Política de privacidad",337,35],["Iniciar sesión",70,36]]}
+- region "Notificaciones"
+- main:
+  - img "Futrob"
+  - heading "Crea tu cuenta" [level=1]
+  - paragraph: Empieza gratis y organiza tu competición con más control, orden y transparencia.
+  - text: Nombre completo
+  - textbox "Nombre completo":
+    - /placeholder: Ingresa tu nombre completo
+  - text: Correo electrónico
+  - textbox "Correo electrónico":
+    - /placeholder: [correo de ensayo]
+  - text: Contraseña
+  - textbox "Contraseña":
+    - /placeholder: Crea una contraseña
+  - button "Mostrar contraseña"
+  - paragraph: Mínimo 8 caracteres, incluyendo letras y números.
+  - text: Repetir contraseña
+  - textbox "Repetir contraseña":
+    - /placeholder: Repite tu contraseña
+  - button "Mostrar contraseña repetida":
+    - img
+  - paragraph:
+    - text: Al crear una cuenta aceptas los
+    - link "Términos de servicio":
+      - /url: /terms
+    - text: y la
+    - link "Política de privacidad":
+      - /url: /privacy
+    - text: .
+  - button "Crear cuenta"
+  - paragraph:
+    - text: ¿Ya tienes una cuenta?
+    - link "Iniciar sesión":
+      - /url: /login?redirectTo=%2Fonboarding%2Freview%3Fcompetition%3D2e96ab10-fd52-487c-881d-5142a2c334c0
+  - paragraph: Haz que tu torneo se juegue en serio.
+  - paragraph: Organiza partidos, valida resultados y mantén tu tabla al día con una experiencia pensada para competiciones de fútbol y gaming.
+
+=== 05-precios ===
+/pricing
+{"width":1366,"scroll":1366,"lang":"es","targets":[["Funciones",53,36],["Cómo funciona",81,36],["Preguntas frecuentes",111,36],["Precios",44,36],["Términos de servicio",107,36],["Política de privacidad",112,36],["Reembolsos",64,36]]}
+- main:
+  - link "Futrob":
+    - /url: /
+  - navigation "Secciones":
+    - button "Cómo funciona"
+    - button "Funciones"
+    - button "Precios"
+    - button "Preguntas"
+  - navigation "Acceso":
+    - button "Iniciar sesión"
+    - button "Crear competición"
+  - heading "Planes para cada competición" [level=1]
+  - paragraph: Empieza gratis y sube de plan cuando tu operación crezca.
+  - list "Planes para cada competición":
+    - listitem:
+      - region "Gratis":
+        - heading "Gratis" [level=2]
+        - paragraph: Para tu primera competición.
+        - paragraph: $0
+        - paragraph: USD al mes
+        - button "Empezar gratis"
+        - paragraph: No necesitas tarjeta.
+        - separator
+        - list:
+          - listitem: 1 competición activa
+          - listitem: Hasta 12 equipos por competición
+          - listitem: Hasta 2 personas de staff
+          - listitem: 60 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador (No incluido)
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación (No incluido)"
+          - listitem: "Formato: Liga + playoffs (No incluido)"
+          - listitem: "Formato: Sistema suizo (No incluido)"
+          - listitem: Sincronización automática con EA (No incluido)
+          - listitem: Ranking de rendimiento 0–100 (No incluido)
+          - listitem: Analíticas de competición por equipo y jugador (No incluido)
+          - listitem: Analítica de organizador (No incluido)
+          - listitem: Portal público con marca Futrob
+    - listitem:
+      - region "Pro":
+        - heading "Pro" [level=2]
+        - text: Recomendado
+        - paragraph: Para organizaciones con varias competiciones.
+        - paragraph: $9
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Pro desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: 5 competiciones activas
+          - listitem: Hasta 32 equipos por competición
+          - listitem: Hasta 10 personas de staff
+          - listitem: 600 sincronizaciones al mes
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador básica Próximamente
+          - listitem: Portal público con tu logo y colores Próximamente
+    - listitem:
+      - region "Liga":
+        - heading "Liga" [level=2]
+        - paragraph: Para operaciones grandes y de varias ligas.
+        - paragraph: $29
+        - paragraph: USD al mes
+        - button "Crear cuenta"
+        - paragraph: Empiezas en Gratis, pides Liga desde tu organización y lo activamos a mano.
+        - separator
+        - list:
+          - listitem: Competiciones activas sin límite
+          - listitem: Equipos por competición sin límite
+          - listitem: Staff sin límite
+          - listitem: 5000 sincronizaciones al mes (uso justo)
+          - listitem: Player Plus para el creador que conserve el rol de organizador
+          - listitem: "Formato: Liga"
+          - listitem: "Formato: Eliminación directa"
+          - listitem: "Formato: Grupos + eliminación"
+          - listitem: "Formato: Liga + playoffs"
+          - listitem: "Formato: Sistema suizo"
+          - listitem: Sincronización automática con EA
+          - listitem: Ranking de rendimiento 0–100
+          - listitem: Analíticas de competición por equipo y jugador Próximamente
+          - listitem: Analítica de organizador completa Próximamente
+          - listitem: Portal público con branding avanzado Próximamente
+  - region "Player Plus":
+    - paragraph: Para jugadores
+    - heading "Player Plus" [level=2]
+    - paragraph: USD 3/mes
+    - paragraph: Compara tu forma reciente y tu rendimiento con cada compañero, descubre fortalezas y rachas, y comparte tu tarjeta de jugador.
+    - paragraph: Incluido si creaste una organización Pro o Liga y sigues siendo organizador.
+    - button "Obtener Player Plus"
+  - heading "La integridad competitiva no depende del plan" [level=2]
+  - paragraph: Todo lo que decide un resultado oficial funciona igual en Gratis, Pro y Liga.
+  - button "Crear competición"
+  - list "Incluido en todos los planes":
+    - listitem: Selección oficial de partidos
+    - listitem: Confirmación entre capitanes
+    - listitem: Disputas
+    - listitem: Reprogramación
+    - listitem: Oficialización de resultados
+  - separator
+  - paragraph: Si bajas de plan o agotas el cupo, solo se bloquean las acciones nuevas. Las competiciones en curso terminan igual.
+  - text: Preciso para operar. Claro para competir. Futrob es creado por Davion Software.
+  - navigation "Producto":
+    - text: Producto
+    - list:
+      - listitem:
+        - link "Funciones":
+          - /url: /#funciones
+      - listitem:
+        - link "Cómo funciona":
+          - /url: /#mecanismo
+      - listitem:
+        - link "Preguntas frecuentes":
+          - /url: /#preguntas
+      - listitem:
+        - link "Precios":
+          - /url: /pricing
+  - navigation "Documentos legales":
+    - link "Términos de servicio":
+      - /url: /terms
+    - link "Política de privacidad":
+      - /url: /privacy
+    - link "Reembolsos":
+      - /url: /refunds
+  - text: © 2026 Futrob
+  - paragraph: Futrob no está afiliado a Electronic Arts. EA SPORTS FC es una marca de Electronic Arts Inc.
+- region "Notificaciones"

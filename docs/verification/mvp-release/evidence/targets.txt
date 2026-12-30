@@ -1,0 +1,22 @@
+200 /orgs/d30d112a-395a-4b9e-bd41-23b4d426871b/settings/plan
+plan-touch 390 390 es
+[
+  [
+    'Competiciones activas',
+    17,
+    [ 'none', 'auto', 'auto', 'auto' ],
+    [ '""', '88.5938px', '0px', '0px' ]
+  ],
+  [
+    'Staff',
+    17,
+    [ 'none', 'auto', 'auto', 'auto' ],
+    [ '""', '88.5938px', '0px', '0px' ]
+  ],
+  [
+    'Ver planes',
+    18.59375,
+    [ 'none', 'auto', 'auto', 'auto' ],
+    [ 'none', 'auto', 'auto', 'auto' ]
+  ]
+]

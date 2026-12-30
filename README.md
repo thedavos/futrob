@@ -32,18 +32,13 @@ La sincronización con EA por sí sola no convierte un partido en oficial. Esta 
 
 ## Estado del MVP
 
-**En desarrollo.** El repositorio contiene implementaciones de las siguientes áreas; su presencia no equivale a aceptación completa ni a verificación en producción.
+**Salida bloqueada.** La [certificación del 27 de diciembre de 2026](docs/verification/mvp-release/README.md) cubre Web, API y Auth en `eeee498b0110`. Un actor de otra organización puede distinguir un borrador privado de un recurso inexistente por la respuesta HTTP (403 frente a 404). En web móvil, «Ver planes» tampoco alcanza los 44 px de alto.
 
-| Área                      | Implementación en el repositorio                                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Identidad                 | Registro, login, sesiones y onboarding; perfiles personales y destinos según membresías.                                           |
-| Organizaciones            | Organizaciones, membresías e invitaciones con persistencia en Postgres.                                                            |
-| Competiciones             | Borradores y configuración, participantes, equipos, plantillas y generación de fixtures en la API.                                 |
-| EA Clubs                  | Búsqueda de clubes y acceso a datos del proveedor desde la API de producto.                                                        |
-| Resultados y estadísticas | Selección y confirmación oficial, proyección de estadísticas, tabla y endpoints de rankings; página web de rendimiento de equipos. |
-| Móvil                     | Auth, onboarding mediante el SDK y destinos nativos mínimos.                                                                       |
+Los controles técnicos pasaron en local. Se aplicaron 102 migraciones sobre Postgres 17 vacío y la suite ejecutó 9.436 pruebas con éxito. El único caso omitido en memoria pasó en Postgres. En Chromium se verificaron los tres caminos de onboarding, la selección y confirmación de dos partidos, las repeticiones sin duplicados, el portal anónimo y la liberación del cupo Free.
 
-Quedan por completar y aceptar los flujos del MVP de competiciones, calendario y resultados, la entrega durable de eventos entre módulos, las analíticas premium, el portal público y la cobertura de funcionalidades autenticadas en móvil. El [README móvil](apps/mobile/README.md) detalla su alcance actual.
+En la [certificación de staging](docs/verification/mvp-release/staging-2026-12-27/README.md) pasaron las cuatro pruebas automatizadas. Cuatro rutas de onboarding devolvieron HTTP 500 en la primera respuesta sin sesión. Con sesión se reprodujeron el fallo de aislamiento y el área táctil insuficiente. Se verificaron los dos correos de ensayo y se inscribieron dos equipos por enlace. En la liga manual, el capitán que también organiza no pudo confirmar desde la web [#564](https://github.com/thedavos/futrob/issues/564). La confirmación por API y su repetición conservaron un único resultado. El enlace de staff falló en web [#565](https://github.com/thedavos/futrob/issues/565). Falta la serie con EA real.
+
+La prueba local usó cuentas ficticias, correo local y un proveedor EA simulado. Quedan [criterios con evidencia incompleta](docs/verification/mvp-release/README.md#matriz) y las pruebas nativas de [iOS y Android](apps/mobile/README.md) se difieren al track móvil.
 
 El [PRD](product/prd.md) define el producto objetivo. Los [requisitos](product/mvp-requirements.md), los [criterios de aceptación](product/acceptance-criteria.md) y las [decisiones abiertas](product/open-decisions.md) describen el alcance y cómo validarlo.
 

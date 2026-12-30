@@ -1,0 +1,20 @@
+$ npm run smoke:worker
+> futrob@0.1.0 smoke:worker
+> node apps/web/scripts/smoke-worker-artifact.mjs
+
+ok - build: futrob-web (mode production) declares both Crons, Queue and DLQ
+ok - without Sentry: both Crons and the Queue consumer reached the product API
+ok - fetch: an unknown /api path renders the translated error shell on a cold isolate
+ok - fetch: SSR renders /
+ok - assets: hashed files are immutable; rewritten, unhashed and missing ones are not
+ok - fetch: BFF /api/v1/public/plans reached the product API (answered 503)
+ok - scheduled: "* * * * *" ran only the jobs due in each of 3 minutes
+ok - scheduled: "7,22,37,52 * * * *" ran account_deletion
+ok - queue: published job consumed with its X-Request-ID
+ok - queue: persistent 500 retried 3 times, each attempt logged with jobId and requestId
+ok - sentry: 4 events per failing job, tagged job/job_id/request_id
+ok - queue: both failing messages moved to futrob-job-dlq after maxRetries
+ok - logs: no require/Illegal invocation/uncaught errors
+
+Worker artifact smoke passed (13 checks).
+exit 0

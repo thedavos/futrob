@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { capture } from "../evidence.ts";
-import { checkEnvironment, denied } from "./session.ts";
+import { checkEnvironment, denied, replayCounts } from "./session.ts";
 import { league } from "./league.ts";
 import { sync, type League } from "./provider.ts";
 
@@ -94,6 +94,7 @@ test(
     assert.ok(decision.approvedResult);
     assert.equal(decision.approvedResult.approvalBasis, "team_agreement");
     const snapshot = async () => ({
+      counts: await replayCounts(orgId),
       actions: (await admin.results.getOperatorOfficialSelection(orgId, encounter)).actions
         .map((a) => a.id)
         .sort(),
@@ -101,6 +102,11 @@ test(
       activities: (await away.client.activities.listMine()).activities.map((a) => a.id).sort(),
     });
     const beforeReplay = await snapshot();
+    assert.equal(beforeReplay.counts.matches, 2);
+    assert.equal(beforeReplay.counts.results, 1);
+    assert.equal(beforeReplay.counts.players, 4);
+    assert.equal(beforeReplay.counts.teams, 4);
+    assert.ok(beforeReplay.counts.emails > 0);
     assert.ok(beforeReplay.actions.length > 0 && beforeReplay.activities.length > 0);
     const approvals = beforeReplay.audit.filter((entry) => entry.action === "results.approved");
     assert.equal(approvals.length, 1);
@@ -153,6 +159,8 @@ test(
     assert.doesNotMatch(JSON.stringify(calendar), /externalId|providerMatchRef|commandKey/);
     await app.open("/" + ref.organizationSlug + "/" + id + "/standings");
     const winner = screen.getByRole("row").filter({ hasText: away.name });
+    await expect(winner.getByRole("cell").last()).toHaveText("3");
+    await browser.reload();
     await expect(winner.getByRole("cell").last()).toHaveText("3");
     await capture(app, screen, "E2E-01-tabla");
     const original = decision.approvedResult.id;

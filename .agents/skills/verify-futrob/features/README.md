@@ -42,6 +42,7 @@ Each feature file starts with an H1 and one paragraph. Then exactly four H2s: `S
 - [Email unsubscribe](./email-unsubscribe.md) covers the anonymous email link, disclosure, opt-out, retry and return to preferences.
 - [Missing routes](./not-found.md) covers unmatched URLs (HTTP 404) and the global unexpected-error page.
 - [Auth](./auth.md) covers login, signup, signup consent links, email verification, password reset, session gate, secret-mismatch failure and the organization picker at `/orgs` for multiple memberships.
+- [Organizer and invitation onboarding](./onboarding-organization-invitation.md) covers the choice, landing redirect, recipient verification, acceptance and membership readbacks.
 - [Onboarding (player)](./onboarding-player.md) covers intention → optional account/club → `/player`, and the landing club handoff.
 - [Player game accounts](./player-game-accounts.md) covers the top bar, sidebar navigation in both layouts, Eliminar cuenta (including the public request page), Sesiones, Seguridad and Preferencias in Cuenta, Perfil in Cuenta and at `/player/profile`, Datos de juego, EA identifier setup and editing, adding and switching clubs, and personal destinations.
 - [Player competitions](./player-competitions.md) covers roster cards, search, filters, the next match, official player statistics, the invitation form and empty states.
@@ -62,10 +63,16 @@ Each feature file starts with an H1 and one paragraph. Then exactly four H2s: `S
 - [Member permissions](./member-grants.md) covers delegating and revoking staff permissions by scope from the member detail on `Miembros y roles`, its errors and the denied path.
 - [Activity feed](./activity-feed.md) covers organization and personal home/full feeds, competition activity, Pending, audiences, replay, and the FEED-01 action lifecycle.
 
+## Release journey from a clean database
+
+1. [Organizer and invited staff](./onboarding-organization-invitation.md) → [competition setup](./competition-setup.md) → [fixture](./fixture-management.md). Keep two organizations and independent browser sessions.
+2. [Staff grants](./member-grants.md) → [manual EA sync and confirmation](./results-match-center.md) → [audit](./audit.md). Check denial before and after delegation, including a request from the other organization.
+3. [Public organization, competition, team and result](./public-portal.md) in a new anonymous session. Check the same official scores after reload.
+4. [Free plan](./billing-plan.md) → [competition lifecycle](./competition-lifecycle.md). Check the occupied slot, finish, and create another draft. Repeat on a narrow viewport and record the locale.
+
 ## Not mapped yet (do not fake-drive)
 
 - Full native coverage. Some recipes include native checks. `AC-MOB-*` requires iOS/Android builds, including for the activity feeds.
-- Full organizer and invitation onboarding. Verifying player onboarding or the landing redirect only covers those entry points.
 - The authenticated entry-invitation page `/entry-invitations/$invitationId`. For competition codes see [Player competitions](./player-competitions.md). For roster codes see [Team invitations](./team-invitations.md). Successful claims require disposable invitations.
 - Teams console `/orgs/$orgId/competitions/$competitionId/teams` and the complete organization home. [Competition setup](./competition-setup.md) covers the index and wizard. [Organization teams](./organization-teams.md) covers the directory and links into the console.
 - Organization members `/orgs/$orgId/settings/members` (`Miembros y roles`) — shipped; visible in the org shell. Expand a role group and a member to inspect access. Managers can open the `Invitaciones` tab (`#invitations`: status filter, `Revocar`) and, with `organizations.audit.read`, the `Ver auditoría` link. Its `Permisos específicos` section is mapped in [member-grants](./member-grants.md). The old URLs are not in the sidebar: `/orgs/$orgId/players` redirects to `Equipos`, and `/orgs/$orgId/invitations` redirects a manager to `/orgs/$orgId/settings/members#invitations` and shows access denied to anyone else.
