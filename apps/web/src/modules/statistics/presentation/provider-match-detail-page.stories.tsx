@@ -234,6 +234,9 @@ export const Rosters: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("tab", { name: "Jugadores" }));
+    await expect(
+      await canvas.findByRole("heading", { name: "Plantillas del partido" }),
+    ).toBeVisible();
   },
 };
 

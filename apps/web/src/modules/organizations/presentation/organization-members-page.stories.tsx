@@ -527,7 +527,8 @@ export const SelectMember: Story = {
         name: /Lucía Pérez/,
       },
     );
-    await userEvent.click(member);
+    member.focus();
+    await userEvent.keyboard("{Enter}");
     const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
     await expect(member).toHaveAttribute("aria-expanded", "true");
     await expect(detail.getByRole("heading", { name: "Accesos a competiciones" })).toBeVisible();
