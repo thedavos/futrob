@@ -4,7 +4,7 @@ import type {
   InviteTeamCaptainUseCase,
   RevokeEntryInvitationUseCase,
 } from "@futrob/competitions";
-import type { ActorId, TransactionPort } from "@futrob/shared-kernel";
+import { err, ok, type ActorId, type TransactionPort } from "@futrob/shared-kernel";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
 import { competitionName, type ActivitySubjectReaders } from "./activity-subjects.ts";
 
@@ -78,8 +78,11 @@ export function createEntryInvitationCommands(deps: {
       execute: (input: InviteInput) =>
         transaction.runInTransaction(async () => {
           const result = await deps.invite.execute(input);
-          if (result.isOk()) await activity.invited(result.value);
-          return result;
+          if (!result.isOk()) return err(result.error);
+          const { invitation, replaced } = result.value;
+          if (replaced) await activity.answered(replaced, input.actorId);
+          await activity.invited(invitation);
+          return ok(invitation);
         }),
     },
     revoke: {

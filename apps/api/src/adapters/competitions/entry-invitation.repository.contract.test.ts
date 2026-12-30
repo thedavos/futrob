@@ -106,15 +106,22 @@ function contract(name: string, repository: () => EntryInvitationRepository) {
       }
 
       const invited = (competitionId: CompetitionId, ...actorIds: ActorId[]) =>
-        invitations.listActorsWithPendingDirected(ORG, competitionId, actorIds);
+        invitations.listActorsWithPendingDirected(ORG, competitionId, actorIds, at(59));
       expect(await invited(CMP, RICARDO, CONDOR, CONDOR)).toEqual([CONDOR]);
       expect(await invited(OTHER_CMP, RICARDO, CONDOR)).toEqual([RICARDO]);
       expect(await invited(CMP)).toEqual([]);
       expect(
-        await invitations.listActorsWithPendingDirected(asOrganizationId("org-other"), CMP, [
-          CONDOR,
-        ]),
+        await invitations.listActorsWithPendingDirected(
+          asOrganizationId("org-other"),
+          CMP,
+          [CONDOR],
+          at(59),
+        ),
       ).toEqual([]);
+      // `directed` expires at minute 60.
+      expect(await invitations.listActorsWithPendingDirected(ORG, CMP, [CONDOR], at(60))).toEqual(
+        [],
+      );
     });
 
     it("answers a pending invitation once", async () => {

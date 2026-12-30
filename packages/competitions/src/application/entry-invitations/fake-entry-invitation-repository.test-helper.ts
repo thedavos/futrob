@@ -10,6 +10,7 @@ import {
   ENTRY_INVITATION_STATUS,
   type EntryInvitation,
 } from "../../domain/entities/entry-invitation.ts";
+import { isEntryInvitationExpired } from "../../domain/policies/entry-invitation-eligibility.ts";
 import type { EntryInvitationRepository } from "../../domain/ports/entry-invitation.repository.ts";
 
 const newestFirst = compareByTime<EntryInvitation>(
@@ -65,13 +66,16 @@ export class FakeEntryInvitationRepository implements EntryInvitationRepository 
     organizationId: OrganizationId,
     competitionId: CompetitionId,
     inviteeActorIds: readonly ActorId[],
+    now: Date,
   ) {
     const pending = await Promise.all(
       [...new Set(inviteeActorIds)].map((actorId) =>
         this.findPendingDirected(organizationId, competitionId, actorId),
       ),
     );
-    return pending.flatMap((row) => row?.inviteeActorId ?? []);
+    return pending.flatMap((row) =>
+      row?.inviteeActorId && !isEntryInvitationExpired(row, now) ? [row.inviteeActorId] : [],
+    );
   }
 
   async listDirectedByCompetition(organizationId: OrganizationId, competitionId: CompetitionId) {

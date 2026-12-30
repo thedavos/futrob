@@ -138,6 +138,7 @@ export {
   type EntryInvitationChannel,
   type EntryInvitationStatus,
 } from "./domain/entities/entry-invitation.ts";
+export { isEntryInvitationExpired } from "./domain/policies/entry-invitation-eligibility.ts";
 export {
   EntryInvitationAlreadyDecided,
   type PublicEntryInvitationLinkError,
@@ -148,6 +149,7 @@ export type { EntryInvitationCodePort } from "./domain/ports/entry-invitation-co
 export {
   InviteTeamCaptainUseCase,
   type InviteTeamCaptainInput,
+  type InviteTeamCaptainOutput,
 } from "./application/entry-invitations/invite-team-captain.use-case.ts";
 export {
   EnsureEntryInvitationLinkUseCase,

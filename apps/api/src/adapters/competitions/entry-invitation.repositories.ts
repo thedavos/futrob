@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import {
   ENTRY_INVITATION_CHANNEL,
   ENTRY_INVITATION_STATUS,
+  isEntryInvitationExpired,
   type EntryInvitation,
   type EntryInvitationChannel,
   type EntryInvitationCodePort,
@@ -85,13 +86,16 @@ export class InMemoryEntryInvitationRepository implements EntryInvitationReposit
     organizationId: OrganizationId,
     competitionId: CompetitionId,
     inviteeActorIds: readonly ActorId[],
+    now: Date,
   ): Promise<readonly ActorId[]> {
     const pending = await Promise.all(
       [...new Set(inviteeActorIds)].map((actorId) =>
         this.findPendingDirected(organizationId, competitionId, actorId),
       ),
     );
-    return pending.flatMap((row) => row?.inviteeActorId ?? []);
+    return pending.flatMap((row) =>
+      row?.inviteeActorId && !isEntryInvitationExpired(row, now) ? [row.inviteeActorId] : [],
+    );
   }
 
   async listDirectedByCompetition(
@@ -217,13 +221,15 @@ export class PostgresEntryInvitationRepository implements EntryInvitationReposit
     organizationId: OrganizationId,
     competitionId: CompetitionId,
     inviteeActorIds: readonly ActorId[],
+    now: Date,
   ): Promise<readonly ActorId[]> {
     if (inviteeActorIds.length === 0) return [];
     const result = await getPgExecutor(this.pool).query<{ invitee_actor_id: string }>(
       `SELECT invitee_actor_id FROM competition_entry_invitations
        WHERE organization_id = $1 AND competition_id = $2 AND invitee_actor_id = ANY($3::text[])
-         AND channel = 'directed' AND status = 'pending'`,
-      [organizationId, competitionId, [...new Set(inviteeActorIds)]],
+         AND channel = 'directed' AND status = 'pending'
+         AND (expires_at IS NULL OR expires_at > $4)`,
+      [organizationId, competitionId, [...new Set(inviteeActorIds)], now.toISOString()],
     );
     return result.rows.map((row) => asActorId(row.invitee_actor_id));
   }

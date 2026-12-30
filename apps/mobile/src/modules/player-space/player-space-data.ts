@@ -13,7 +13,11 @@ import type {
   AssociateMyPlayerExternalClubRequest,
   PlayerGameAccountInputDto,
 } from "@futrob/api-contracts";
-import { FutrobApiError, resolvePersonalExternalClubId } from "@futrob/sdk";
+import {
+  entryInvitationDisplayStatus,
+  FutrobApiError,
+  resolvePersonalExternalClubId,
+} from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { getSessionGeneration, type SessionGeneration } from "@/modules/identity/session-store";
 import {
@@ -241,5 +245,14 @@ export function useEntryInvitations() {
   return useQuery({
     queryKey: mobileQueryKeys.playerSpace(generation, "entry-invitations"),
     queryFn: ({ signal }) => getFutrobClient().entryInvitations.listMine({ signal }),
+    select: (data) => {
+      const now = new Date();
+      return {
+        invitations: data.invitations.map((item) => ({
+          ...item,
+          status: entryInvitationDisplayStatus(item, now),
+        })),
+      };
+    },
   });
 }

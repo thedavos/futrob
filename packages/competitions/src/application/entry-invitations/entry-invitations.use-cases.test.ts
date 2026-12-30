@@ -115,7 +115,7 @@ async function inviteCondor(app: ReturnType<typeof harness>, message?: string) {
     message,
   });
   if (!sent.isOk()) throw new Error(`invite failed: ${sent.error.code}`);
-  return sent.value;
+  return sent.value.invitation;
 }
 
 function errorCode(result: { isOk(): boolean; error?: unknown }): string | undefined {
@@ -176,6 +176,45 @@ describe("directed entry invitations", () => {
     expect(again.isOk()).toBe(true);
   });
 
+  it("make way for a new one once they expire unanswered", async () => {
+    const app = harness();
+    const first = await inviteCondor(app);
+
+    app.advanceDays(14);
+    const second = await inviteCondor(app);
+    const sent = await app.listSent.execute(scope);
+    const resolved = await app.resolve.execute({
+      actorId: condor,
+      reference: { invitationId: second.id },
+    });
+
+    expect(sent.isOk() && sent.value.map(({ id, status }) => [id, status])).toEqual([
+      [second.id, "pending"],
+      [first.id, "revoked"],
+    ]);
+    expect(resolved.isOk()).toBe(true);
+  });
+
+  it("answer with a conflict when another request replaced the expired one first", async () => {
+    const app = harness();
+    await inviteCondor(app);
+    app.advanceDays(14);
+
+    const invite = () =>
+      app.invite.execute({ ...scope, inviteeActorId: condor, inviteeLabel: "condor10" });
+    const results = await Promise.all([invite(), invite()]);
+    const sent = await app.listSent.execute(scope);
+
+    expect(results.map(errorCode)).toEqual([
+      undefined,
+      "competitions.entry_invitation_pending_conflict",
+    ]);
+    expect(sent.isOk() && sent.value.map(({ status }) => status).sort()).toEqual([
+      "pending",
+      "revoked",
+    ]);
+  });
+
   it("reject a message longer than 280 characters and accept one of 280", async () => {
     const app = harness();
 
@@ -193,7 +232,7 @@ describe("directed entry invitations", () => {
     });
 
     expect(errorCode(tooLong)).toBe("competitions.invalid_entry_invitation_message");
-    expect(atLimit.isOk() && atLimit.value.message?.length).toBe(280);
+    expect(atLimit.isOk() && atLimit.value.invitation.message?.length).toBe(280);
   });
 
   it("expire 14 days after being sent", async () => {
