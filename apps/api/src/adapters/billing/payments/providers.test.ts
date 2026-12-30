@@ -288,6 +288,41 @@ describe("processor adapters", () => {
       expect(calls).toEqual(["/v2/recurrent/plans/price_pro"]);
     },
   );
+  it.each([
+    { step: "the plan check", path: "/v2/recurrent/plans/price_pro", status: 401 },
+    { step: "the card", path: "/v2/cards", status: 429 },
+    { step: "the subscription", path: "/v2/recurrent/subscriptions/create", status: 403 },
+  ])("reports a Culqi $status on $step as unavailable, not declined", async ({ path, status }) => {
+    const calls: string[] = [];
+    const gateway = culqi(
+      async (url) => {
+        const { pathname } = new URL(String(url));
+        calls.push(pathname);
+        if (pathname === path) return Response.json({}, { status });
+        return Response.json(
+          pathname.includes("/plans/")
+            ? {
+                ...monthlyPlan,
+                initial_cycles: {
+                  count: 0,
+                  has_initial_charge: false,
+                  amount: 0,
+                  interval_unit_time: 1,
+                },
+              }
+            : { id: "obj_a" },
+        );
+      },
+      prices,
+      "secret",
+      "public",
+    );
+    await expect(gateway.createCheckoutSession(order, card)).rejects.toMatchObject({
+      code: "billing.payment_provider_unavailable",
+      rejected: true,
+    });
+    expect(calls.at(-1)).toBe(path);
+  });
   it("validates the monthly Culqi plan and requires a successful charge", async () => {
     const responses = [
       {

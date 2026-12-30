@@ -9,7 +9,7 @@ describe("Cron account deletion wake-up", () => {
       internalJobSecret: "job-secret",
       fetcher: async (url, init) => {
         sent.push({ url: String(url), init });
-        return Response.json({ deleted: 0, postponed: 0, revocationsFailed: 0 });
+        return Response.json({ deleted: 0, postponed: 0, revocationsFailed: 0, erasuresFailed: 0 });
       },
     });
     expect(sent).toEqual([
@@ -44,13 +44,18 @@ describe("Cron account deletion wake-up", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("reports unconfirmed session revocations even though the rest of the run succeeded", async () => {
+  it.each([
+    { revocationsFailed: 1, erasuresFailed: 0 },
+    { revocationsFailed: 0, erasuresFailed: 1 },
+  ])("reports a partial failure even though the rest of the run succeeded: %j", async (failed) => {
     await expect(
       runDueAccountDeletions({
         apiBaseUrl: "https://api.futrob.test/v1",
         internalJobSecret: "job-secret",
-        fetcher: async () => Response.json({ deleted: 1, postponed: 0, revocationsFailed: 1 }),
+        fetcher: async () => Response.json({ deleted: 1, postponed: 0, ...failed }),
       }),
-    ).rejects.toThrow("Account deletion run left 1 session revocations unconfirmed");
+    ).rejects.toThrow(
+      `left ${failed.revocationsFailed} session revocations unconfirmed and ${failed.erasuresFailed} accounts to erase`,
+    );
   });
 });

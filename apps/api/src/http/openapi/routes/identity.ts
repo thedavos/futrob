@@ -246,11 +246,11 @@ export const runAccountDeletionRoute = defineRoute({
   tags: ["identity"],
   summary: "Anonymize up to 25 accounts whose deletion grace period has ended",
   description:
-    "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock. Each account is anonymized with every context's cleanup in one transaction; accounts with a blocker stay scheduled. Re-running finds no work twice.",
+    "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock. Each account is anonymized with every context's cleanup in one transaction; accounts with a blocker stay scheduled, and a failed one does not stop the others. Re-running finds no work twice.",
   success: {
     status: 200,
     description:
-      "Deleted and postponed accounts in this batch, and session revocations still unconfirmed",
+      "Deleted and postponed accounts in this batch, session revocations still unconfirmed, and erasures to retry",
     schema: RunAccountDeletionResponse,
   },
   errors: [401],

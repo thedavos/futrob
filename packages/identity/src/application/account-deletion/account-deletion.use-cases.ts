@@ -175,6 +175,8 @@ export interface ExecuteAccountDeletionResult {
   readonly deleted: number;
   /** Session revocations auth did not confirm this run; retried next run (ADR-0030). */
   readonly revocationsFailed: number;
+  /** Accounts whose erasure failed this run; retried next run without stopping the others. */
+  readonly erasuresFailed: number;
   /** Due accounts kept scheduled because a blocker appeared during the grace period. */
   readonly postponed: number;
 }
@@ -188,7 +190,7 @@ export interface ExecuteAccountDeletionResult {
  * 2. Erase the auth-owned identity in `apps/auth` (idempotent, outside any DB lock).
  * 3. In one product transaction, mark `deleted_at` and clean up every context.
  *
- * A failure after step 1 leaves the account `erasing`; the next run resumes at step 2 without
+ * A failure stops only that account. After step 1 it stays `erasing`; the next run resumes at step 2 without
  * re-checking blockers, because the account holder no longer has credentials to resolve them.
  */
 export class ExecuteAccountDeletionUseCase {
@@ -202,6 +204,8 @@ export class ExecuteAccountDeletionUseCase {
       readonly sessions: ActorSessionsPort;
       /** Erases auth-owned users, sessions and identity mappings through `apps/auth`. */
       readonly identityEraser: ActorIdentityEraserPort;
+      /** Reports a failed erasure, which the run otherwise only counts. */
+      readonly onErasureError?: (cause: unknown) => void;
       readonly batchSize?: number;
     },
   ) {}
@@ -220,15 +224,29 @@ export class ExecuteAccountDeletionUseCase {
     }
 
     const now = this.deps.clock.now();
-    const due = await this.deps.accounts.listDue({ now, limit });
+    const visited: ActorId[] = [];
     let deleted = 0;
     let postponed = 0;
-    for (const actorId of due) {
-      const outcome = await this.deleteOne(actorId, now);
-      if (outcome === "deleted") deleted += 1;
-      if (outcome === "postponed") postponed += 1;
+    let erasuresFailed = 0;
+    // Postponed accounts keep their old date, so they always come first: only attempted
+    // erasures use up the batch, and the run reads past the rest.
+    while (deleted + erasuresFailed < limit) {
+      const due = await this.deps.accounts.listDue({ now, limit, exclude: visited });
+      if (due.length === 0) break;
+      for (const actorId of due) {
+        if (deleted + erasuresFailed >= limit) break;
+        visited.push(actorId);
+        try {
+          const outcome = await this.deleteOne(actorId, now);
+          if (outcome === "deleted") deleted += 1;
+          if (outcome === "postponed") postponed += 1;
+        } catch (cause) {
+          erasuresFailed += 1;
+          this.deps.onErasureError?.(cause);
+        }
+      }
     }
-    return { deleted, postponed, revocationsFailed };
+    return { deleted, postponed, revocationsFailed, erasuresFailed };
   }
 
   private async deleteOne(

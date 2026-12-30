@@ -72,9 +72,14 @@ export interface HttpRequestInput<T> {
   readonly requestId?: string;
   readonly options?: RequestOptions;
   readonly parse: (data: HttpResponseBody) => T;
+  /** Error status whose body is still the resource, such as a health report sent with 503. */
+  readonly resourceStatus?: number;
 }
 
-type BinaryRequest<T> = Omit<HttpRequestInput<T>, "parse" | "method" | "body"> & {
+type BinaryRequest<T> = Omit<
+  HttpRequestInput<T>,
+  "parse" | "method" | "body" | "resourceStatus"
+> & {
   readonly method: "GET";
   readonly body?: never;
   readonly accept: "image/png";
@@ -218,6 +223,14 @@ export class HttpClient {
       if (response.status === 304) {
         // Without a validator of ours there is no body to answer with.
         throw this.toApiError(response, null);
+      }
+
+      if ("parse" in input && response.status === input.resourceStatus) {
+        try {
+          return input.parse(raw);
+        } catch {
+          // A proxy in front of the API answers the same status with a body of its own.
+        }
       }
 
       if (!response.ok) {

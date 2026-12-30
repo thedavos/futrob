@@ -1,6 +1,6 @@
 import { CHECKOUT_VERSION } from "@futrob/billing";
 import { verifiedActorEmail } from "@/adapters/identity/actor-contact.reader.ts";
-import { asActorId } from "@futrob/shared-kernel";
+import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { observeBillingMail, dispatchBillingMail, purgeOldEvidence } from "./communications.ts";
 import { InMemoryEmailSender } from "@/adapters/notifications/in-memory-email-sender.ts";
 import { disputeResultSchema } from "@futrob/api-contracts";
@@ -147,7 +147,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     });
   });
 
-  it("PAG-03 releases a declined order but preserves an ambiguous checkout across restarts", async ({
+  it("PAG-03 releases a refused order but preserves an ambiguous checkout across restarts", async ({
     onTestFinished,
   }) => {
     const batch = await createIsolatedSchema(db!, "ambiguous_checkout");
@@ -166,7 +166,10 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         expect(new URL(String(input)).pathname).toBe("/v1/checkout/sessions");
         attempts.push(new Headers(init?.headers).get("Idempotency-Key") ?? "");
         if (attempts.length === 1) return Response.json({}, { status: 402 });
-        // The provider received a second checkout, but its reply never reached the API.
+        if (attempts.length <= 4) {
+          return Response.json({}, { status: [401, 403, 429][attempts.length - 2] });
+        }
+        // The provider received the last checkout, but its reply never reached the API.
         throw new TypeError("Connection closed");
       },
     );
@@ -197,19 +200,95 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(declined.status).toBe(400);
     expect(await declined.json()).toMatchObject({ code: "billing.checkout_declined" });
     expect((await status()).order).toBeNull();
+    // Bad credentials and rate limits never reach the checkout, so each one can be retried.
+    for (const refusal of [401, 403, 429]) {
+      expect((await checkout()).status, `provider ${refusal}`).toBe(503);
+      expect((await status()).order, `provider ${refusal}`).toBeNull();
+    }
     expect((await checkout()).status).toBe(503);
     app = boot();
     expect((await checkout()).status).toBe(409);
-    expect(attempts).toHaveLength(2);
-    expect(attempts[1]).not.toEqual(attempts[0]);
-    expect((await status()).order).toMatchObject({ id: attempts[1], phase: "creating", url: null });
-    expect((await post({ action: "refresh", orderId: attempts[1] })).status).toBe(200);
+    expect(new Set(attempts).size).toBe(5);
+    const ambiguous = attempts[4];
+    expect((await status()).order).toMatchObject({ id: ambiguous, phase: "creating", url: null });
+    expect((await post({ action: "refresh", orderId: ambiguous })).status).toBe(200);
     expect((await status()).receipts).toEqual([]);
     const plan = await parseResponse(
       getOrganizationPlanResponseSchema,
       await app.request(path + "plan", { headers }),
     );
     expect(plan.plan.key).toBe("free");
+  });
+
+  it("refuses to sell a plan that a manual assignment already includes", async ({
+    onTestFinished,
+  }) => {
+    const batch = await createIsolatedSchema(db!, "manual_plan");
+    onTestFinished(() => batch.drop());
+    const { pool } = batch;
+    await migrateIsolatedSchema(pool);
+    await seedActors(pool, "organizer", "admin");
+    await pool.query(
+      "INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES ('organizer','Test','test@example.org',true,now())",
+    );
+    const sold: string[] = [];
+    const payments = paymentSettings(
+      { ...pausedStripe, BILLING_ROUTES: '{"PE":"stripe"}' },
+      "https://futrob.test",
+      async (_input, init) => {
+        const body = new URLSearchParams(String(init?.body));
+        sold.push(body.get("line_items[0][price]") ?? "");
+        return Response.json({ id: "cs_upgrade", url: "https://checkout.stripe.com/upgrade" });
+      },
+    );
+    const { app, modules } = buildAppWithModules(stubFetch, [], { pool, payments });
+    const admin = asActorId("admin");
+    await modules.organizations.repositories.platformRoles.assignSuperuser({
+      actorId: admin,
+      role: "superuser",
+      assignedByActorId: admin,
+      createdAt: new Date(),
+    });
+    const headers = serviceHeaders("organizer");
+    const created = await app.request("/v1/organizations", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "Copa Manual", timeZone: "UTC" }),
+    });
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+    const assign = async (planKey: "pro" | "league") =>
+      (
+        await modules.billing.useCases.assignOrganizationPlan.execute({
+          actorId: admin,
+          organizationId: asOrganizationId(organizationId),
+          planKey,
+          state: { status: "active" },
+          reason: "beta",
+        })
+      ).unwrap();
+    const checkout = async (plan: "pro" | "league") => {
+      const response = await app.request(`/v1/organizations/${organizationId}/billing/payments`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          action: "checkout",
+          accepted: true,
+          locale: "es",
+          version: CHECKOUT_VERSION,
+          country: "PE",
+          plan,
+        }),
+      });
+      return response.status;
+    };
+
+    await assign("league");
+    expect([await checkout("pro"), await checkout("league")]).toEqual([409, 409]);
+    await assign("pro");
+    expect(await checkout("pro")).toBe(409);
+    expect(sold).toEqual([]);
+    expect(await checkout("league")).toBe(200);
+    expect(sold).toEqual(["price_league"]);
   });
 
   it("serializes checkout, authenticates notifications and grants only a paid period", async () => {

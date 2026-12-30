@@ -207,6 +207,36 @@ describe("organization plan page", () => {
     const manual = await screen.findByRole("dialog", { name: "Comparar planes" });
     expect(await within(manual).findByRole("button", { name: "Solicitar Pro" })).toBeTruthy();
   });
+  it.each([
+    { planKey: "pro" as const, landmark: "Pago mensual con Stripe", forSale: ["Contratar Liga"] },
+    { planKey: "league" as const, landmark: "Tienes el plan más completo.", forSale: [] },
+  ])("sells only what a manual $planKey plan lacks", async ({ planKey, landmark, forSale }) => {
+    const { plan, subscription } = proPlanFixture;
+    serve({
+      allowed: true,
+      canRequest: true,
+      plan: () =>
+        Response.json({
+          ...proPlanFixture,
+          plan: { ...plan, key: planKey },
+          subscription: { ...subscription, planKey },
+        }),
+      payments: () =>
+        Response.json({
+          enabled: true,
+          provider: "stripe",
+          publicKey: null,
+          order: null,
+          receipts: [],
+        }),
+    });
+    renderRoute();
+    await screen.findByText(landmark);
+    const buttons = screen.queryAllByRole("button", { name: /^Contratar/ });
+    expect(buttons.map((button) => button.textContent?.match(/^Contratar \S+/)?.[0])).toEqual(
+      forSale,
+    );
+  });
   it("keeps the loading status mounted across ready transition and exposes the history table once loaded", async () => {
     const { rerender } = render(
       <I18nProvider initialLocale="es">

@@ -26,6 +26,7 @@ import {
 import { subscriptionGrantsPlan } from "../../domain/policies/effective-plan.ts";
 import type { SubscriptionSubject, SubscriptionState } from "../../domain/entities/subscription.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
+import { manualGrantIncludes } from "../../domain/policies/manual-grant.ts";
 import {
   BillingForbidden,
   CheckoutDeclined,
@@ -175,6 +176,9 @@ export class PaymentsUseCase {
           if (!check || !(await storeAllowsCheckout(subscriptions, actorId, check))) conflict();
           const previous = await subscriptions.findForActor(subject.actorId);
           if (previous && subscriptionGrantsPlan(previous, this.deps.clock.now())) conflict();
+        } else if (input.plan !== "player_premium") {
+          const granted = await subscriptions.findForOrganization(subject.organizationId);
+          if (granted && manualGrantIncludes(granted, input.plan)) conflict();
         }
         await store.reserve(order, {
           actorId,
@@ -189,7 +193,10 @@ export class PaymentsUseCase {
         await store.save({ ...order, ...session, phase: "pending" });
         return { url: session.url };
       } catch (error) {
-        if (error instanceof CheckoutDeclined) await store.save({ ...order, phase: "closed" });
+        const nothingCreated =
+          error instanceof CheckoutDeclined ||
+          (error instanceof PaymentProviderUnavailable && error.rejected);
+        if (nothingCreated) await store.save({ ...order, phase: "closed" });
         throw error;
       }
     }

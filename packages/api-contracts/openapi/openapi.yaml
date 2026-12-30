@@ -2778,8 +2778,8 @@ paths:
     post:
       responses:
         "200":
-          description: Deleted and postponed accounts in this batch, and session
-            revocations still unconfirmed
+          description: Deleted and postponed accounts in this batch, session revocations
+            still unconfirmed, and erasures to retry
           content:
             application/json:
               schema:
@@ -2796,7 +2796,8 @@ paths:
       description: Service-only Cron target authenticated with the internal bearer
         secret. Uses the API clock. Each account is anonymized with every
         context's cleanup in one transaction; accounts with a blocker stay
-        scheduled. Re-running finds no work twice.
+        scheduled, and a failed one does not stop the others. Re-running finds
+        no work twice.
       parameters:
         - $ref: "#/components/parameters/RequestId"
   /internal/notifications/email-dispatch/run:
@@ -3350,6 +3351,15 @@ paths:
       responses:
         "200":
           description: Current service and database health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "503":
+          description: The database does not answer
           content:
             application/json:
               schema:
@@ -40918,10 +40928,14 @@ components:
         revocationsFailed:
           type: integer
           minimum: 0
+        erasuresFailed:
+          type: integer
+          minimum: 0
       required:
         - deleted
         - postponed
         - revocationsFailed
+        - erasuresFailed
     RunCandidateRecalculationResponse:
       type: object
       properties:

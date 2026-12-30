@@ -3,6 +3,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { PaymentProviderUnavailable, CheckoutDeclined, type PaymentOrder } from "@futrob/billing";
 import { z } from "zod";
 
+/** Refused before processing: bad credentials, missing permission or rate limit. */
+const UNPROCESSED_STATUSES = [401, 403, 429];
+
 export function unavailable(): never {
   throw new PaymentProviderUnavailable({
     code: "billing.payment_provider_unavailable",
@@ -49,12 +52,17 @@ export function transport(
       body: form ? body.toString() : body ? JSON.stringify(body) : undefined,
     }).catch(unavailable);
     if (!response.ok) {
-      if ([400, 402, 422].includes(response.status) || options.beforeCharge)
+      const rejected = UNPROCESSED_STATUSES.includes(response.status);
+      if ([400, 402, 422].includes(response.status) || (options.beforeCharge && !rejected))
         throw new CheckoutDeclined({
           code: "billing.checkout_declined",
           message: "Checkout declined",
         });
-      unavailable();
+      throw new PaymentProviderUnavailable({
+        code: "billing.payment_provider_unavailable",
+        message: "Payment provider answered " + response.status,
+        rejected,
+      });
     }
     const data: unknown = await response.json().catch(unavailable);
     return data;
