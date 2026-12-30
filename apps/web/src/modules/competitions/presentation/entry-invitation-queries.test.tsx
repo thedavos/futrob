@@ -18,6 +18,7 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import {
   useEntryInvitationCommands,
   useRespondToEntryInvitation,
+  useSentEntryInvitationsQuery,
 } from "./entry-invitation-queries.ts";
 
 const getEntryInvitationLink = vi.fn<() => Promise<EntryInvitationLinkResponse>>();
@@ -71,7 +72,7 @@ function renderCommands() {
     queryClient
       .getQueryData<ListSentEntryInvitationsResponse>(sentKey)
       ?.invitations.map((sent) => [sent.id, sent.status]);
-  return { queryClient, result, statuses };
+  return { queryClient, result, statuses, wrapper };
 }
 
 afterEach(() => {
@@ -162,9 +163,19 @@ describe("revoking a sent entry invitation", () => {
     ]);
   });
 
-  it("shows the expired invitation as revoked once the player is invited again", async () => {
-    inviteTeamCaptain.mockResolvedValue({ ...invitation("a2"), inviteeActorId: "actor-a" });
-    const { result, statuses } = renderCommands();
+  it.each([
+    ["an expired invitation the server revoked", "revoked"],
+    ["an invitation the player declined meanwhile", "declined"],
+  ] as const)("shows %s once the player is invited again", async (_name, status) => {
+    const again = { ...invitation("a2"), inviteeActorId: "actor-a" };
+    const respondedAt = "2026-10-21T00:00:00.000Z";
+    inviteTeamCaptain.mockResolvedValue(again);
+    listSentEntryInvitations.mockResolvedValue({
+      invitations: [again, { ...invitation("a"), status, respondedAt }, invitation("b")],
+    });
+    const { queryClient, result, statuses, wrapper } = renderCommands();
+    renderHook(() => useSentEntryInvitationsQuery("org-1", "competition-1", true), { wrapper });
+    expect(listSentEntryInvitations).not.toHaveBeenCalled();
 
     await act(async () => {
       await result.current.invite.mutateAsync({
@@ -176,9 +187,13 @@ describe("revoking a sent entry invitation", () => {
 
     expect(statuses()).toEqual([
       ["a2", "pending"],
-      ["a", "revoked"],
+      ["a", status],
       ["b", "pending"],
     ]);
+    expect(
+      queryClient.getQueryData<ListSentEntryInvitationsResponse>(sentKey)?.invitations[1]
+        ?.respondedAt,
+    ).toBe(respondedAt);
   });
 
   it("refreshes the sent list when an invite confirms before the initial list load finishes", async () => {

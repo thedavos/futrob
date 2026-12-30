@@ -67,6 +67,7 @@ function buildHarness(options?: { maxSize?: number }) {
     tokens: harness.tokens,
     authorization,
     entryGate: { canMutateRoster: async () => true },
+    mutations,
     ...shared,
   });
   const acceptInvitation = new AcceptRosterInvitationUseCase({

@@ -42,6 +42,8 @@ function buildHarness(options?: { maxSize?: number }) {
   const accounts = new Accounts();
   const mutations = new SerialRosterMutations();
   const shared = { clock: harness.clock, ids: harness.ids };
+  /** Runs right after the invitation reads the Team's live entry. */
+  const entry: { afterCheck?: () => Promise<void> } = {};
   /** `${actorId}:${permission}` pairs the fake authorization refuses; everything else is allowed. */
   const denied = new Set<string>();
   const authorization: import("@futrob/shared-kernel").AuthorizationPort = {
@@ -59,7 +61,13 @@ function buildHarness(options?: { maxSize?: number }) {
     accounts,
     tokens: harness.tokens,
     authorization,
-    entryGate: { canMutateRoster: async () => true },
+    entryGate: {
+      canMutateRoster: async () => {
+        await entry.afterCheck?.();
+        return true;
+      },
+    },
+    mutations,
     ...shared,
   });
   const respond = new RespondToRosterInvitationUseCase({
@@ -84,6 +92,8 @@ function buildHarness(options?: { maxSize?: number }) {
     profiles,
     accounts,
     denied,
+    entry,
+    mutations,
     createInvitation,
     respond,
   };
@@ -172,6 +182,30 @@ describe("CreateRosterInvitationUseCase directed invitations", () => {
     expect(stored?.invitedByGamertag).toBe("CapiAlex");
     expect(stored?.message).toBe("Nos gustaría contar contigo en el equipo");
     expect(stored?.redeemPolicy).toBe("single");
+  });
+
+  it("leaves nothing to accept when the Team is removed while its invitation is being created", async () => {
+    const ctx = buildHarness();
+    const { orgId, teamId, competitionId } = seedTeam(ctx);
+    const scope = { organizationId: orgId, competitionId, teamId };
+    let removing: Promise<void> | undefined;
+    // The removal arrives once the invitation has seen a live entry, and gets time to finish.
+    ctx.entry.afterCheck = async () => {
+      removing = ctx.mutations.runExclusive(scope, async () => {
+        await ctx.invitations.revokeByTeam(orgId, competitionId, teamId, ctx.clock.now());
+      });
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    };
+
+    const created = await ctx.createInvitation.execute({
+      ...scope,
+      invitedByActorId: asActorId("captain-1"),
+    });
+    await removing;
+
+    if (!created.isOk()) throw created.error;
+    const stored = await ctx.invitations.findById(created.value.invitationId);
+    expect(stored?.status).toBe(ROSTER_INVITATION_STATUS.revoked);
   });
 
   it("rejects an invitee identifier that matches no registered account", async () => {

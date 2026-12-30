@@ -30,6 +30,7 @@ import type { PlayerProfileRepository } from "../../domain/ports/player-profile.
 import type { RosterEntryGatePort } from "../../domain/ports/roster-entry-gate.port.ts";
 import type { RosterInvitationRepository } from "../../domain/ports/roster-invitation.repository.ts";
 import type { RosterInvitationTokenPort } from "../../domain/ports/roster-invitation-token.port.ts";
+import type { RosterMutationPort } from "../../domain/ports/roster-mutation.port.ts";
 import type { TeamRepository } from "../../domain/ports/team.repository.ts";
 import {
   permissionToGrantRosterRole,
@@ -83,6 +84,7 @@ export class CreateRosterInvitationUseCase {
       readonly tokens: RosterInvitationTokenPort;
       readonly authorization: AuthorizationPort;
       readonly entryGate: RosterEntryGatePort;
+      readonly mutations: RosterMutationPort;
     },
   ) {}
 
@@ -125,6 +127,15 @@ export class CreateRosterInvitationUseCase {
       if (cannotGrant) return err(cannotGrant);
     }
 
+    // Removing or rejecting the Team takes the same exclusion: an invitation that already saw
+    // its entry is saved before the Team's invitations are revoked, never after.
+    return this.deps.mutations.runExclusive(input, () => this.createExclusive(input, role));
+  }
+
+  private async createExclusive(
+    input: CreateRosterInvitationInput,
+    role: RosterMembershipRole,
+  ): Promise<Result<CreateRosterInvitationResult, CreateRosterInvitationError>> {
     const team = await this.deps.teams.findById(input.organizationId, input.teamId);
     if (!team) {
       return err(
