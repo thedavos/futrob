@@ -17,6 +17,8 @@ import type {
   PlayerProfile,
   PlayerProfileBatchReader,
   PlayerProfileRepository,
+  RosterInvitation,
+  RosterInvitationRepository,
 } from "@futrob/teams";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { asPgPool } from "@/adapters/persistence/pg-test-double.ts";
@@ -42,6 +44,8 @@ import {
   InMemoryExternalClubConnectionRepository,
   PostgresExternalClubConnectionRepository,
 } from "./external-club-connection.repository.ts";
+import { InMemoryRosterInvitationRepository } from "./roster-invitation.in-memory.repository.ts";
+import { PostgresRosterInvitationRepository } from "./roster-invitation.repository.ts";
 import {
   InMemoryCompetitionRosterStateRepository,
   PostgresCompetitionRosterStateRepository,
@@ -673,6 +677,7 @@ describe.each(profileCases)("%s findByActors", (_name, createRepository) => {
 type RosterReads = {
   readonly rosters: CompetitionRosterMembershipRepository & CompetitionRosterBatchReader;
   readonly states: CompetitionRosterStateRepository & CompetitionRosterStateBatchReader;
+  readonly invitations: RosterInvitationRepository;
 };
 
 async function postgresRosterReads(): Promise<RosterReads> {
@@ -696,6 +701,7 @@ async function postgresRosterReads(): Promise<RosterReads> {
   return {
     rosters: new PostgresCompetitionRosterMembershipRepository(schema.pool),
     states: new PostgresCompetitionRosterStateRepository(schema.pool),
+    invitations: new PostgresRosterInvitationRepository(schema.pool),
   };
 }
 
@@ -705,6 +711,7 @@ const rosterReadCases: Array<[string, () => Promise<RosterReads>]> = [
     async () => ({
       rosters: new InMemoryCompetitionRosterMembershipRepository(),
       states: new InMemoryCompetitionRosterStateRepository(),
+      invitations: new InMemoryRosterInvitationRepository(),
     }),
   ],
 ];
@@ -793,5 +800,49 @@ describe.each(rosterReadCases)("%s roster reads by teams", (_name, createReposit
     expect(await rosters.listByTeam(organizationId, first, teamB)).toHaveLength(1);
     expect(await rosters.listByTeam(organizationId, second, teamA)).toHaveLength(1);
     expect((await add("m-4", "profile-1", first, teamB))?.teamId).toBe(teamB);
+  });
+
+  it("revokes one team's pending and accepted invitations in one competition", async () => {
+    const { invitations } = await createRepositories();
+    const organizationId = asOrganizationId("org-1");
+    const competitionId = asCompetitionId("competition-1");
+    const [teamA, teamB] = [asTeamId("team-a"), asTeamId("team-b")];
+    const invite = (id: string, status: RosterInvitation["status"], teamId = teamA) =>
+      invitations.create({
+        id,
+        organizationId,
+        competitionId,
+        teamId,
+        role: "player",
+        tokenHash: `hash-${id}`,
+        status,
+        invitedByActorId: asActorId("actor-1"),
+        invitedByDisplayName: null,
+        invitedByGamertag: null,
+        inviteeActorId: null,
+        inviteeIdentifier: null,
+        message: null,
+        expiresAt: new Date(createdAt.getTime() + 60_000),
+        acceptedByActorId: status === "accepted" ? asActorId("actor-2") : null,
+        respondedAt: null,
+        createdAt,
+        redeemPolicy: "single",
+      });
+    await invite("i-pending", "pending");
+    await invite("i-accepted", "accepted");
+    await invite("i-declined", "declined");
+    await invite("i-other-team", "pending", teamB);
+
+    const other = asCompetitionId("competition-2");
+    expect(await invitations.revokeByTeam(organizationId, other, teamA, createdAt)).toEqual([]);
+    const revoked = await invitations.revokeByTeam(organizationId, competitionId, teamA, createdAt);
+
+    expect([...revoked].sort()).toEqual(["i-accepted", "i-pending"]);
+    const statuses = await Promise.all(
+      ["i-pending", "i-accepted", "i-declined", "i-other-team"].map(
+        async (id) => (await invitations.findById(id))?.status,
+      ),
+    );
+    expect(statuses).toEqual(["revoked", "revoked", "declined", "pending"]);
   });
 });

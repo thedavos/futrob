@@ -5,7 +5,7 @@ import {
   type RosterInvitation,
 } from "@futrob/teams";
 import { redeemPolicySchema, rosterMembershipRoleSchema } from "@futrob/api-contracts";
-import type { ActorId } from "@futrob/shared-kernel";
+import type { ActorId, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { z } from "zod";
@@ -344,5 +344,29 @@ export class PostgresRosterInvitationRepository implements RosterInvitationRepos
     return accepted.rows[0]
       ? rehydrateRosterInvitation(rosterInvitationRowSchema.parse(accepted.rows[0]))
       : null;
+  }
+
+  async revokeByTeam(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamId: TeamId,
+    now: Date,
+  ): Promise<readonly string[]> {
+    const result = await getPgExecutor(this.pool).query<{ id: string }>(
+      `UPDATE roster_invitations
+       SET status = $5, responded_at = $4
+       WHERE organization_id = $1 AND competition_id = $2 AND team_id = $3
+         AND status = ANY($6::text[])
+       RETURNING id`,
+      [
+        organizationId,
+        competitionId,
+        teamId,
+        now.toISOString(),
+        ROSTER_INVITATION_STATUS.revoked,
+        [ROSTER_INVITATION_STATUS.pending, ROSTER_INVITATION_STATUS.accepted],
+      ],
+    );
+    return result.rows.map((row) => row.id);
   }
 }

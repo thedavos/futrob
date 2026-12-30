@@ -14,11 +14,14 @@ import {
   ok,
   type ActorId,
   type AuthorizationPort,
+  type ClockPort,
   type Result,
   type TransactionPort,
 } from "@futrob/shared-kernel";
 import type {
   CompetitionRosterMembershipRepository,
+  CompetitionRosterStateRepository,
+  RosterInvitationRepository,
   RosterMutationPort,
   RosterMutationScope,
 } from "@futrob/teams";
@@ -98,12 +101,22 @@ export class CompetitionEntryActivity {
     });
   }
 
-  /** The organizer removed the Team: nothing is left to decide about its entry. */
-  async removed(entryId: string, actorId: ActorId): Promise<void> {
+  /** The organizer removed the Team: nothing is left to answer about its entry or invitations. */
+  async removed(
+    entryId: string,
+    revokedInvitationIds: readonly string[],
+    actorId: ActorId,
+  ): Promise<void> {
     await this.deps.writer.close({
       source: { name: SOURCE, id: entryId },
       closedByActorId: actorId,
     });
+    for (const id of revokedInvitationIds) {
+      await this.deps.writer.close({
+        source: { name: "roster_invitation", id },
+        closedByActorId: actorId,
+      });
+    }
   }
 
   private async names(entry: CompetitionEntry) {
@@ -129,8 +142,9 @@ type RemoveInput = Parameters<RemoveCompetitionParticipantUseCase["execute"]>[0]
  * without waiting behind roster writes and never reaches the use case, so no rejection
  * commits outside the lock.
  *
- * Removing a Team takes the same exclusion and empties its roster with it: a player holds
- * one roster place per competition, so a leftover one would keep them out of other Teams.
+ * Removing a Team takes the same exclusion and clears its roster with it: a player holds one
+ * roster place per competition, so a leftover one would keep them out of other Teams. Its
+ * invitations are revoked and its roster reopened, so the Team starts over if it comes back.
  */
 export function createCompetitionEntryCommands(deps: {
   readonly transaction: TransactionPort;
@@ -143,6 +157,9 @@ export function createCompetitionEntryCommands(deps: {
   readonly reject: Pick<RejectCompetitionEntryUseCase, "execute">;
   readonly remove: Pick<RemoveCompetitionParticipantUseCase, "execute">;
   readonly rosters: Pick<CompetitionRosterMembershipRepository, "removeByTeam">;
+  readonly rosterStates: Pick<CompetitionRosterStateRepository, "save">;
+  readonly rosterInvitations: Pick<RosterInvitationRepository, "revokeByTeam">;
+  readonly clock: ClockPort;
 }) {
   const { transaction, activity } = deps;
   return {
@@ -186,7 +203,14 @@ export function createCompetitionEntryCommands(deps: {
             const result = await deps.remove.execute(input);
             if (result.isOk()) {
               await deps.rosters.removeByTeam(organizationId, competitionId, teamId);
-              await activity.removed(input.entryId, input.actorId);
+              await deps.rosterStates.save({ ...lockScope.value, lockedAt: null });
+              const revoked = await deps.rosterInvitations.revokeByTeam(
+                organizationId,
+                competitionId,
+                teamId,
+                deps.clock.now(),
+              );
+              await activity.removed(input.entryId, revoked, input.actorId);
             }
             return result;
           }),

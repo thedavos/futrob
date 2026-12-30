@@ -1,6 +1,7 @@
 import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  createRosterInvitationResponseSchema,
   entryInvitationLinkResponseSchema,
   listCompetitionParticipantsResponseSchema,
   listActivitiesResponseSchema,
@@ -204,6 +205,68 @@ describe("apps/api http entry invitations", () => {
     const again = await enter("Segundo", "entry-removal-0002");
     expect(again.status).toBe(201);
     expect(await again.json()).toMatchObject({ application: { teamName: "Segundo" } });
+  });
+
+  it("starts a removed team over: old invitations stop working and its roster is open", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-entry-organizer-restart";
+    const captain = "actor-entry-restart-captain";
+    const member = "actor-entry-restart-member";
+    const { organizationId, competitionId, base } = await competition(app, organizer);
+    await player(app, captain, "RestartCaptain");
+    await player(app, member, "RestartMember");
+    const invitation = await parseResponse(
+      sentEntryInvitationSchema,
+      await post(app, base, organizer, { inviteeActorId: captain, inviteeLabel: "captain" }),
+    );
+    const acceptPath = `/v1/entry-invitations/${invitation.id}/accept`;
+    const accepted = await post(app, acceptPath, captain, {
+      teamName: "Vuelve",
+      creationKey: "entry-restart-0001",
+    });
+    expect(accepted.status).toBe(201);
+    const competitionPath = `/v1/organizations/${organizationId}/competitions/${competitionId}`;
+    const { participants } = await parseResponse(
+      listCompetitionParticipantsResponseSchema,
+      await app.request(`${competitionPath}/participants`, { headers: serviceHeaders(organizer) }),
+    );
+    const teamId = participants[0]?.teamId ?? "";
+    const teamPath = `${competitionPath}/teams/${teamId}`;
+    const joinLink = async () =>
+      (
+        await parseResponse(
+          createRosterInvitationResponseSchema,
+          await post(app, `${teamPath}/roster-invitations`, organizer, { role: "player" }),
+        )
+      ).token;
+    const join = (token: string) => post(app, "/v1/roster-invitations/accept", member, { token });
+    const oldToken = await joinLink();
+    expect((await join(oldToken)).status).toBe(201);
+    expect((await post(app, `${teamPath}/roster/close`, organizer)).status).toBe(200);
+
+    const removed = await app.request(`${competitionPath}/participants/${participants[0]?.id}`, {
+      method: "DELETE",
+      headers: serviceHeaders(organizer),
+    });
+    expect(removed.status).toBe(204);
+    const returning = await post(app, acceptPath, captain, {
+      teamName: "Vuelve",
+      creationKey: "entry-restart-0001",
+    });
+    expect(returning.status).toBe(409);
+    expect(await returning.json()).toMatchObject({
+      code: "competitions.entry_invitation_already_decided",
+    });
+
+    const readded = await post(app, `${competitionPath}/participants`, organizer, {
+      kind: "existing-team",
+      teamId,
+    });
+    expect(readded.status).toBe(201);
+    expect(await (await join(oldToken)).json()).toMatchObject({
+      code: "teams.roster_invitation_revoked",
+    });
+    expect((await join(await joinLink())).status).toBe(201);
   });
 
   it("lets the invited player decline and the organizer revoke", async () => {

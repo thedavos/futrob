@@ -108,6 +108,9 @@ function setup(options: { readonly allowed: readonly boolean[] }) {
     },
     remove: { execute: async () => ok(undefined) },
     rosters: { removeByTeam: async () => undefined },
+    rosterStates: { save: async (state) => state },
+    rosterInvitations: { revokeByTeam: async () => [] },
+    clock: { now: () => entry.createdAt },
   });
 
   // A roster write that already read the entry as `pending` holds the exclusion.
