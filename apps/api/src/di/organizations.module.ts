@@ -9,6 +9,7 @@ import {
   ListMembershipsForActorUseCase,
   ListOrganizationInvitationsUseCase,
   InspectCompetitionInvitationUseCase,
+  InspectInvitationUseCase,
   RevokeOrganizationInvitationUseCase,
   SetOrganizationLogoUseCase,
   UpdateOrganizationProfileUseCase,
@@ -109,6 +110,7 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
     listOrganizationInvitations: new ListOrganizationInvitationsUseCase(ports),
     revokeOrganizationInvitation: new RevokeOrganizationInvitationUseCase(ports),
     inspectCompetitionInvitation: new InspectCompetitionInvitationUseCase(ports),
+    inspectInvitation: new InspectInvitationUseCase(ports),
     checkStaffSeat: new CheckStaffSeatUseCase(ports),
     repositories: {
       staffSeatHolders,

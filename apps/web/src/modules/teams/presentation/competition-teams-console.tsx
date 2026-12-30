@@ -1,5 +1,3 @@
-"use client";
-
 import { isHttpRefusalError } from "@/shared/presentation/query/scoped-placeholder-data.ts";
 import { useState } from "react";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";

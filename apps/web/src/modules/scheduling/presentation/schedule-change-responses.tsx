@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { EncounterViewDto, ScheduleChangeRequestDto } from "@futrob/api-contracts";

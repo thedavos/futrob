@@ -428,7 +428,7 @@ describe("organization audit HTTP", () => {
     const gates: (() => void)[] = [];
 
     const makeSource = (name: string, action: string): OrganizationAuditSourcePort => ({
-      supportsAction: (candidate) => candidate === action,
+      supportsQuery: (query) => query.action === undefined || query.action === action,
       async read(_query: OrganizationAuditReadQuery): Promise<readonly OrganizationAuditEntry[]> {
         touched.push(name);
         inFlight += 1;

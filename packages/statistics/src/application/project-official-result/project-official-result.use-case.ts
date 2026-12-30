@@ -48,7 +48,6 @@ export interface ProjectOfficialResultOutput {
   readonly officialResultId: string;
   readonly revision: number;
   readonly contributionsProjected: number;
-  readonly matchedPlayerProfiles: number;
 }
 
 export interface ProjectOfficialResultDependencies {
@@ -122,7 +121,6 @@ export class ProjectOfficialResultUseCase {
         officialResultId: officialResult.id,
         revision: officialResult.revision,
         contributionsProjected: 0,
-        matchedPlayerProfiles: 0,
       });
     }
 
@@ -200,7 +198,6 @@ export class ProjectOfficialResultUseCase {
       officialResultId: officialResult.id,
       revision: officialResult.revision,
       contributionsProjected: nextPlayers.length,
-      matchedPlayerProfiles: affectedPlayerProfiles.size,
     });
   }
 

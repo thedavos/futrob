@@ -1,12 +1,14 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { OnboardingStepDto } from "@futrob/api-contracts";
+import { FutrobApiError } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { NativeOnboardingFlow } from "./onboarding-flow.ts";
 import { clearPendingInvitation, peekPendingInvitation } from "./onboarding-draft.ts";
 import { getSession, type SessionGeneration } from "./session-store.ts";
+import { isTerminalInvitationCode } from "./invitation-link-accept.ts";
 import { useSessionGateQuery } from "./use-session-gate-query.ts";
 import { routeForOnboardingStatus, type GateResult } from "./session-gate.ts";
 
@@ -73,25 +75,36 @@ export function useNativeOnboardingFlow(step: OnboardingStepDto) {
         getFutrobClient(),
       );
       const pending = await peekPendingInvitation();
-      if (pending) {
+      let preview;
+      try {
+        if (pending) {
+          preview = await next.gateway.organizations.previewInvitation({ token: pending });
+        } else if (step === "review" && next.draft.path === "invitation") {
+          await next.reinspectRestoredInvitation();
+        }
+      } catch (caught) {
+        // An unverified recipient can recover the pending link after verifying their email.
+        if (pending && caught instanceof FutrobApiError && isTerminalInvitationCode(caught.code)) {
+          await clearPendingInvitation();
+        }
+        return {
+          flow: next,
+          invitationError: caught instanceof Error ? caught : new Error("invitation not checked"),
+        };
+      }
+      if (pending && preview?.kind === "competition") {
         await next.update({ path: "invitation", invitationToken: pending });
         await goToStep(queryClient, generation, next, "invitation");
         await clearPendingInvitation();
-        return { flow: next };
-      }
-      if (step === "intention" && !next.draft.path) {
+      } else if (preview?.kind === "organization") {
+        // The session gate resumes organization links after personal onboarding.
+        if (next.draft.path !== "player") await next.update({ path: "player" });
+        if (step !== "review" && step !== "game-account" && step !== "club") {
+          await goToStep(queryClient, generation, next, "review");
+        }
+      } else if (step === "intention" && !next.draft.path) {
         await next.update({ path: "player" });
         await goToStep(queryClient, generation, next, "game-account");
-      }
-      if (step === "review" && next.draft.path === "invitation") {
-        try {
-          await next.reinspectRestoredInvitation();
-        } catch (caught) {
-          return {
-            flow: next,
-            invitationError: caught instanceof Error ? caught : new Error("invitation not checked"),
-          };
-        }
       }
       return { flow: next };
     },

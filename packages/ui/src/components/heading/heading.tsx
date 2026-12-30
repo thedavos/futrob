@@ -1,6 +1,5 @@
 import type { ComponentProps } from "react";
 
-import { titleWhenTruncated } from "#lib/title-when-truncated";
 import { applyProps, type HostClassName } from "#styles/apply";
 import { textWeight } from "#styles/text-weight";
 import { typography } from "#styles/typography";
@@ -19,31 +18,14 @@ const looks = {
 export type HeadingProps = Omit<ComponentProps<"h2">, "className"> & {
   as?: HeadingLevel;
   className?: HostClassName;
-  truncate?: boolean;
 };
 
-function Heading({
-  as: Tag = "h2",
-  className,
-  style,
-  truncate = false,
-  title,
-  children,
-  ...props
-}: HeadingProps) {
+function Heading({ as: Tag = "h2", className, style, children, ...props }: HeadingProps) {
   return (
     <Tag
       data-slot="heading"
       data-look={looks[Tag].name}
-      data-truncate={truncate ? "true" : undefined}
-      title={titleWhenTruncated(truncate, children, title)}
-      {...applyProps(
-        className,
-        style,
-        typography.host,
-        ...looks[Tag].styles,
-        truncate && typography.truncate,
-      )}
+      {...applyProps(className, style, typography.host, ...looks[Tag].styles)}
       {...props}
     >
       {children}

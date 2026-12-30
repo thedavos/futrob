@@ -1,5 +1,3 @@
-"use client";
-
 import { getMyRecentMatchPathSchema } from "@futrob/api-contracts";
 import type { MatchSortOrder, PlayerMatchesView } from "./player-match-view.ts";
 import { ProviderMatchDetailQuery } from "./provider-match-detail-query.tsx";

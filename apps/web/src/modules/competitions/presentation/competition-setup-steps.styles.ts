@@ -38,10 +38,4 @@ export const styles = stylex.create({
     padding: "1rem",
     borderRadius: "var(--corner-xl)",
   },
-  fieldset: {
-    display: "grid",
-    gap: "1.25rem",
-    borderWidth: 0,
-    padding: 0,
-  },
 });

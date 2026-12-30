@@ -73,7 +73,6 @@ export const en: CompetitionCopy = {
   accessError: "We couldn't check your access.",
   stage: enStage,
   round: enRound,
-  ordinal: englishOrdinal,
   side: (side) => {
     switch (side.kind) {
       case "team":

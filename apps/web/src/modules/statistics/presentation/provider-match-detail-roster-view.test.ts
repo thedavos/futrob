@@ -37,7 +37,6 @@ describe("rosterPlayerBadges", () => {
     const player = rosterPlayer("Creator", { isPersonal: false, isMvp: false });
     expect(
       rosterPlayerBadges(player, {
-        mvp: null,
         scorer: null,
         playmaker: player.player,
         assister: player.player,
@@ -148,7 +147,6 @@ describe("matchRosterAwards", () => {
 
 function awardsFor(player: ProviderPlayer): MatchRosterAwards {
   return {
-    mvp: player.isMvp ? player : null,
     scorer: player,
     playmaker: player,
     assister: player,

@@ -12,11 +12,9 @@ type Action = "accept" | "reject" | "counter";
 export interface RescheduleCopy {
   title: string;
   description: string;
-  back: string;
   close: string;
   cancel: string;
   retry: string;
-  vs: string;
   loading: string;
   empty: string;
   emptyHelp: string;
@@ -108,11 +106,9 @@ const es: RescheduleCopy = {
   title: "Reprogramaciones",
   description:
     "Consulta las propuestas y resuelve las solicitudes escaladas. El silencio no acepta un cambio.",
-  back: "Atrás",
   close: "Cerrar",
   cancel: "Cancelar",
   retry: "Reintentar",
-  vs: "vs",
   loading: "Cargando reprogramaciones…",
   empty: "Sin solicitudes de reprogramación",
   emptyHelp: "Las solicitudes y sus decisiones aparecerán aquí.",

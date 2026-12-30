@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import type { ResolvePostAuthDestinationResponse } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";

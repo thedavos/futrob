@@ -1,5 +1,3 @@
-"use client";
-
 import { FilterSearch } from "@/shared/presentation/filters/filter-search.tsx";
 import { useRef, useState } from "react";
 import { ArrowRightIcon, CaretRightIcon } from "@phosphor-icons/react";

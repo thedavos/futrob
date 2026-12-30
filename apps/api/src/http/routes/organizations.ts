@@ -3,6 +3,8 @@ import {
   listOrganizationInvitationsResponseSchema,
   listOrganizationMembersResponseSchema,
   acceptInvitationResponseSchema,
+  previewInvitationResponseSchema,
+  redeemInvitationResponseSchema,
   createInvitationResponseSchema,
   createOrganizationResponseSchema,
   listMyMembershipsResponseSchema,
@@ -11,13 +13,19 @@ import {
   organizationSlugAvailabilityResponseSchema,
   resolvePostAuthDestinationResponseSchema,
 } from "@futrob/api-contracts";
-import { resolvePostAuthDestination, type OrganizationInvitation } from "@futrob/organizations";
+import {
+  InvitationInvalid,
+  resolvePostAuthDestination,
+  type OrganizationInvitation,
+} from "@futrob/organizations";
 import { asOrganizationId } from "@futrob/shared-kernel";
 import type { AppDeps } from "@/app.ts";
 import { failureToHttp, validationErrorResponse } from "@/http/errors.ts";
 import { createServiceOpenApiRouter } from "@/http/openapi/router.ts";
 import {
   acceptOrganizationInvitationRoute,
+  previewInvitationRoute,
+  redeemInvitationRoute,
   checkOrganizationNameAvailabilityRoute,
   checkOrganizationSlugAvailabilityRoute,
   createOrganizationInvitationRoute,
@@ -262,7 +270,111 @@ export function registerOrganizationRoutes(app: Hono, deps: AppDeps): void {
     );
   });
 
+  secured.openapi(previewInvitationRoute, async (c) => {
+    const body = c.req.valid("json");
+    const inspected = await organizations.inspectInvitation.execute({
+      actorId: c.get("actorId"),
+      token: body.token,
+    });
+    if (!inspected.isOk()) {
+      return failureToHttp(
+        inspected.error,
+        invitationRedemptionConflictStatus(inspected.error.code),
+      );
+    }
+
+    if (inspected.value.kind === "competition") {
+      const draft = await deps.modules.competitions.getDraft.execute({
+        organizationId: inspected.value.organizationId,
+        competitionId: inspected.value.competitionId,
+      });
+      if (!draft) {
+        return failureToHttp(
+          new InvitationInvalid({
+            code: "organizations.invitation_invalid",
+            message: "Invitation competition is unavailable",
+          }),
+          409,
+        );
+      }
+      return jsonResponse(
+        previewInvitationResponseSchema.parse({
+          kind: "competition",
+          organizationId: inspected.value.organizationId,
+          organizationName: inspected.value.organizationName,
+          competitionId: inspected.value.competitionId,
+          competitionName: draft.competition.name,
+          competitionRole: inspected.value.competitionRole,
+          expiresAt: inspected.value.expiresAt.toISOString(),
+        }),
+      );
+    }
+
+    return jsonResponse(
+      previewInvitationResponseSchema.parse({
+        kind: "organization",
+        organizationId: inspected.value.organizationId,
+        organizationName: inspected.value.organizationName,
+        role: inspected.value.role,
+        expiresAt: inspected.value.expiresAt.toISOString(),
+      }),
+    );
+  });
+
+  secured.openapi(redeemInvitationRoute, async (c) => {
+    const body = c.req.valid("json");
+    const result = await deps.modules.competitionInvitations.acceptAny({
+      actorId: c.get("actorId"),
+      token: body.token,
+    });
+    if (!result.isOk()) {
+      return failureToHttp(result.error, invitationRedemptionConflictStatus(result.error.code));
+    }
+
+    if (result.value.kind === "competition") {
+      const { invitation, competitionId, competitionName } = result.value;
+      return jsonResponse(
+        redeemInvitationResponseSchema.parse({
+          organizationId: invitation.organizationId,
+          organizationName: invitation.organizationName,
+          role: invitation.role,
+          competitionId,
+          competitionName,
+          competitionRole: invitation.competitionRole,
+          destination: {
+            kind: "competition",
+            organizationId: invitation.organizationId,
+            competitionId,
+          },
+        }),
+      );
+    }
+
+    const { invitation } = result.value;
+    return jsonResponse(
+      redeemInvitationResponseSchema.parse({
+        organizationId: invitation.organizationId,
+        organizationName: invitation.organizationName,
+        role: invitation.role,
+        competitionId: null,
+        competitionName: null,
+        competitionRole: null,
+        destination: {
+          kind: "organization",
+          organizationId: invitation.organizationId,
+        },
+      }),
+    );
+  });
+
   app.route("/", secured);
+}
+
+function invitationRedemptionConflictStatus(code: string): number | undefined {
+  return code === "organizations.invitation_invalid" ||
+    code === "organizations.invitation_exhausted"
+    ? 409
+    : undefined;
 }
 
 function organizationInvitationDto(invitation: OrganizationInvitation) {

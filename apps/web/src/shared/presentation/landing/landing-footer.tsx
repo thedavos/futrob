@@ -1,5 +1,3 @@
-"use client";
-
 import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Caption, Logo, TextLink } from "@futrob/ui";

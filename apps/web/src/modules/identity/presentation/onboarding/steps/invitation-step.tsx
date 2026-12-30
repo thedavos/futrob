@@ -1,5 +1,3 @@
-"use client";
-
 import { TicketIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Field, FieldDescription, FieldError, FieldLabel, InputWithIcon } from "@futrob/ui";

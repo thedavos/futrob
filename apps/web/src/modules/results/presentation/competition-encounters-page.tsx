@@ -1,5 +1,3 @@
-"use client";
-
 import { SoccerBallIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import type { CompetitionCoverDto, ListCompetitionEncountersResponse } from "@futrob/api-contracts";

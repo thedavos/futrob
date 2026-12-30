@@ -8,14 +8,12 @@ export const LOGO_PATH =
 export interface LogoProps {
   /** Mark height in dp; width follows the canonical aspect ratio (553/622). */
   height?: number;
-  /** Render in foreground color instead of brand lime. */
-  monochrome?: boolean;
   /** Accessible label when the mark stands alone. */
   accessibilityLabel?: string;
 }
 
 /** Futrob shield mark, ported from `@futrob/ui` Logo for React Native SVG. */
-export function Logo({ height = 64, monochrome = false, accessibilityLabel }: LogoProps) {
+export function Logo({ height = 64, accessibilityLabel }: LogoProps) {
   const aspect = 553 / 622;
 
   return (
@@ -27,11 +25,7 @@ export function Logo({ height = 64, monochrome = false, accessibilityLabel }: Lo
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="image"
     >
-      <Path
-        d={LOGO_PATH}
-        fillRule="evenodd"
-        fill={monochrome ? theme.colors.foreground : theme.colors.primary}
-      />
+      <Path d={LOGO_PATH} fillRule="evenodd" fill={theme.colors.primary} />
     </Svg>
   );
 }

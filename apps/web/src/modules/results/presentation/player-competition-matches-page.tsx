@@ -1,5 +1,3 @@
-"use client";
-
 import { useMyAccessibleCompetitionsQuery } from "@/modules/competitions/presentation/competition-queries.ts";
 import type { CompetitionEncountersFilters } from "./competition-encounters-model.ts";
 import {

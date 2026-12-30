@@ -11,10 +11,6 @@ import type {
 
 /** Storybook stand-in for `entry-invitations-browser-client`: no network, fixed data. */
 
-export type EntryInvitationReference =
-  | { readonly invitationId: string }
-  | { readonly code: string };
-
 let myInvitations: ListMyEntryInvitationsResponse = { invitations: [] };
 
 export function configureEntryInvitationsStory(next: {

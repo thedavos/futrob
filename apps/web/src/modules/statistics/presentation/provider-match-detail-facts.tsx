@@ -1,5 +1,3 @@
-"use client";
-
 import type { PlayerRecentProviderMatchDetailDto } from "@futrob/api-contracts";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, Card, CardContent, CardHeader, typography } from "@futrob/ui";

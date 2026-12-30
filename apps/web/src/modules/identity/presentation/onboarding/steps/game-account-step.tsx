@@ -1,5 +1,3 @@
-"use client";
-
 import { UserIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";

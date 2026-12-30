@@ -14,6 +14,12 @@ import { useMobileCopy } from "./mobile-copy.ts";
 import { nativeRoute } from "./native-route.ts";
 import type { GateResult } from "./session-gate.ts";
 
+function isInvitationResumeRoute(route: string): boolean {
+  return (
+    route.startsWith("/invitations/accept/") || route.startsWith("/roster-invitations/accept/")
+  );
+}
+
 export function GateBoundary({
   children,
   mode,
@@ -41,6 +47,7 @@ export function GateBoundary({
     const reusable =
       mode === "ready" &&
       cached?.state.data?.kind === "ready" &&
+      !isInvitationResumeRoute(cached.state.data.route) &&
       !cached.isStaleByTime(DEFAULT_QUERY_STALE_TIME_MS);
     if (!reusable) recheck();
   }, [queryClient, generation, mode, recheck]);
@@ -84,9 +91,10 @@ export function GateBoundary({
       </Screen>
     );
   }
+  const resumesInvitation = result.kind === "ready" && isInvitationResumeRoute(result.route);
   if (
     mode === "entry" ||
-    (result.kind === "ready" && result.route.startsWith("/roster-invitations/accept/")) ||
+    resumesInvitation ||
     result.kind !== mode ||
     (mode === "onboarding" && route && result.route !== route)
   ) {

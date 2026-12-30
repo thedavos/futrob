@@ -210,4 +210,81 @@ describe("organizations SDK issued invitations", () => {
       },
     ]);
   });
+
+  it("redeems both organization and competition invitations through POST /invitations/accept", async () => {
+    const orgPayload = {
+      organizationId: "org-1",
+      organizationName: "Liga Norte",
+      role: "staff",
+      competitionId: null,
+      competitionName: null,
+      competitionRole: null,
+      destination: { kind: "organization", organizationId: "org-1" },
+    };
+    const org = recordingClient(orgPayload);
+    const redeemedOrg = await org.client.organizations.redeemInvitation({ token: "org-staff-tok" });
+    expect(org.requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/invitations/accept",
+        method: "POST",
+        body: { token: "org-staff-tok" },
+      },
+    ]);
+    expect(redeemedOrg).toEqual(orgPayload);
+
+    const compPayload = {
+      organizationId: "org-1",
+      organizationName: "Liga Norte",
+      role: "member",
+      competitionId: "comp-1",
+      competitionName: "Copa Invierno",
+      competitionRole: "player",
+      destination: { kind: "competition", organizationId: "org-1", competitionId: "comp-1" },
+    };
+    const comp = recordingClient(compPayload);
+    const redeemedComp = await comp.client.organizations.redeemInvitation({ token: "comp-tok" });
+    expect(comp.requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/invitations/accept",
+        method: "POST",
+        body: { token: "comp-tok" },
+      },
+    ]);
+    expect(redeemedComp).toEqual(compPayload);
+  });
+
+  it("previews both organization and competition invitations through POST /invitations/preview", async () => {
+    const orgPreview = {
+      kind: "organization",
+      organizationId: "org-1",
+      organizationName: "Liga Norte",
+      role: "staff",
+      expiresAt: "2026-12-31T00:00:00.000Z",
+    };
+    const org = recordingClient(orgPreview);
+    expect(await org.client.organizations.previewInvitation({ token: "org-tok" })).toEqual(
+      orgPreview,
+    );
+    expect(org.requests).toEqual([
+      {
+        url: "https://app.example.com/api/v1/invitations/preview",
+        method: "POST",
+        body: { token: "org-tok" },
+      },
+    ]);
+
+    const compPreview = {
+      kind: "competition",
+      organizationId: "org-1",
+      organizationName: "Liga Norte",
+      competitionId: "comp-1",
+      competitionName: "Copa Invierno",
+      competitionRole: "captain",
+      expiresAt: "2026-12-31T00:00:00.000Z",
+    };
+    const comp = recordingClient(compPreview);
+    expect(await comp.client.organizations.previewInvitation({ token: "comp-tok" })).toEqual(
+      compPreview,
+    );
+  });
 });

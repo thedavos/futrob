@@ -13,10 +13,7 @@ import {
   RebuildCompetitionStatisticsUseCase,
   RefreshCompetitionStandingsUseCase,
   type CompetitionStandingSnapshotRepository,
-  type PlayerIdentityResolverPort,
-  type PlayerProfileLookupPort,
   type PerformanceRankingAccessPort,
-  type CompetitionStandingStructureReaderPort,
   type RankingSnapshotRepository,
   type CompetitionPointDeductionReaderPort,
   type EncounterStageReaderPort,
@@ -85,10 +82,7 @@ export type StatisticsModule = {
     getCompetitionRankings: GetCompetitionRankingsUseCase;
   };
   ports: {
-    standingStructure: CompetitionStandingStructureReaderPort;
     teamPerformanceLock: TeamPerformanceRankingLockPort;
-    identities: PlayerIdentityResolverPort;
-    profiles: PlayerProfileLookupPort;
     standings: CompetitionStandingSnapshotRepository;
     rankings: RankingSnapshotRepository;
   };
@@ -283,10 +277,7 @@ export function createStatisticsModule(deps: {
       }),
     },
     ports: {
-      standingStructure,
       teamPerformanceLock,
-      identities,
-      profiles,
       standings,
       rankings,
     },

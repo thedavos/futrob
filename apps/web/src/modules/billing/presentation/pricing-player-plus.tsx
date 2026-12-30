@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import { MONTHLY_PRICE_USD } from "@futrob/billing";
 import { Link } from "@tanstack/react-router";

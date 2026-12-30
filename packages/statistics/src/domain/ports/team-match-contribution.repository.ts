@@ -8,9 +8,6 @@ export interface TeamMatchContributionRepository {
     readonly revision: number | "all";
   }): Promise<void>;
   deleteByCompetition(competitionId: CompetitionId, organizationId: OrganizationId): Promise<void>;
-  listByTeam(
-    teamId: NonNullable<TeamMatchContribution["teamId"]>,
-  ): Promise<TeamMatchContribution[]>;
   listByEncounter(encounterId: EncounterId): Promise<TeamMatchContribution[]>;
   listByCompetition(
     competitionId: CompetitionId,

@@ -72,13 +72,8 @@ function InvitationStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
       path: "/orgs/$orgId/competitions/$competitionId",
       component: () => <InvitationStub label="Copa Story (stub de Storybook)" />,
     });
-    const orgRoute = createRoute({
-      getParentRoute: () => rootRoute,
-      path: "/orgs/$orgId",
-      component: () => <InvitationStub label="Organización (stub de Storybook)" />,
-    });
     return createRouter({
-      routeTree: rootRoute.addChildren([acceptRoute, competitionRoute, orgRoute, listRoute]),
+      routeTree: rootRoute.addChildren([acceptRoute, competitionRoute, listRoute]),
       history: createMemoryHistory({ initialEntries: ["/invitations/accept"] }),
     });
   }, [scenario]);

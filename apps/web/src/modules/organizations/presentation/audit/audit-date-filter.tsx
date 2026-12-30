@@ -1,5 +1,3 @@
-"use client";
-
 import { DateRangePicker } from "@/shared/presentation/date-picker/date-range-picker.tsx";
 import { CalendarDotsIcon } from "@phosphor-icons/react";
 import { daysFromNow } from "@futrob/shared-kernel";

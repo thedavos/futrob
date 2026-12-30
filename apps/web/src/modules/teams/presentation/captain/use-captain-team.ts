@@ -47,7 +47,6 @@ export function useCaptainTeam(input: {
   );
   const caps = useCapabilities(scope, CAPTAIN_CAPABILITIES);
   const access = resolveCaptainTeamAccess({
-    competitionId: input.competitionId,
     organizationId: input.organizationId,
     teamsStatus: teams.status,
     membership,

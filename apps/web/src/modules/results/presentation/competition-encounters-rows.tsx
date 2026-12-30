@@ -1,4 +1,3 @@
-"use client";
 import { MatchScore, MatchMarker } from "@/shared/presentation/match-score.tsx";
 import { rounds } from "./competition-encounters-rounds.styles.ts";
 

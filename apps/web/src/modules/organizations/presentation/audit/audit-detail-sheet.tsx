@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, type RefObject } from "react";
 import {
   ArrowUpRightIcon,

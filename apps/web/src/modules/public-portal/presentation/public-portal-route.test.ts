@@ -27,11 +27,8 @@ import type { PortalRead } from "./public-portal-model.ts";
 import { sectionData } from "./public-portal-route.tsx";
 
 const portalServer = vi.hoisted(() => ({
-  getPublicPortalBracket: vi.fn(),
-  getPublicPortalCalendar: vi.fn(),
   getPublicPortalCompetition: vi.fn(),
   getPublicPortalCover: vi.fn<() => Promise<PortalRead<GetPublicCoverResponse>>>(),
-  getPublicPortalRanking: vi.fn(),
   getPublicPortalRules: vi.fn(),
   getPublicPortalResult: vi.fn(),
   getPublicPortalStandings: vi.fn<() => Promise<PortalRead<GetPublicStandingsResponse>>>(),

@@ -73,7 +73,6 @@ export const en: Catalog = {
   "audit.filter.from": "From (UTC)",
   "audit.filter.to": "To (UTC)",
   "audit.filter.rangeError": "The end date must be on or after the start date.",
-  "audit.filter.apply": "Apply filters",
   "audit.filter.allCompetitions": "All competitions",
   "audit.filter.allActors": "All actors",
   "audit.filter.allActions": "All actions",
@@ -108,15 +107,8 @@ export const en: Catalog = {
   "audit.objectType.syncJob": "Sync",
   "audit.objectType.other": "Resource",
   "audit.table.label": "Audit history",
-  "audit.column.date": "Date",
-  "audit.column.actor": "Actor",
-  "audit.column.action": "Action",
-  "audit.column.reason": "Reason",
-  "audit.column.object": "Affected object",
-  "audit.column.details": "Detail",
   "audit.detail.filter": "Filter",
   "audit.detail.pageEvents": "Events on this page",
-  "audit.detail.open": "View detail",
   "audit.detail.openFor": ({ action }) => `View detail for ${action}`,
   "audit.detail.close": "Close detail",
   "audit.detail.reason": "Reason",
@@ -135,7 +127,6 @@ export const en: Catalog = {
   "audit.detail.copied": "Copied",
   "audit.detail.notRecorded": "Not recorded",
   "audit.systemActor": "Actor not recorded",
-  "audit.noReason": "No recorded reason",
   "audit.loading": "Loading audit",
   "audit.loadError": "We could not load the audit history.",
   "audit.refreshError": "We could not refresh the audit history. You see the last successful read.",
@@ -168,8 +159,6 @@ export const en: Catalog = {
     return n === 1 ? "1 event" : `${n} events`;
   },
   "audit.order": "Newest first",
-  "audit.competitionNavigation": "Competition views",
-  "audit.correlation": ({ id }) => `Correlation ${id}`,
   "audit.narrative.resultApproved": ({ actor }) => `${actor} approved the result`,
   "audit.narrative.disputeResolved": ({ actor }) => `${actor} resolved the dispute`,
   "audit.narrative.administrativeResultApproved": ({ actor }) =>
@@ -553,7 +542,6 @@ export const en: Catalog = {
     "It was used or expired. Ask for another and use the most recent one you receive.",
   "emailVerification.landing.signIn": "Sign in to ask for another link",
   "emailVerification.landing.continue": "Go to Futrob",
-  "profile.manageAccount": "Change email or password",
 
   "pages.organization.plan.title": "Plan and usage",
   "pages.organization.plan.subtitle":
@@ -622,7 +610,6 @@ export const en: Catalog = {
   "billing.disputes.title": "Disputes and refunds",
   "billing.disputes.new": "Record a case or refund",
   "billing.disputes.provider": "Provider",
-  "billing.disputes.externalId": "Dispute or refund ID",
   "billing.disputes.reference": "Receipt reference",
   "billing.disputes.reason": "Reason",
   "billing.disputes.amount": "Amount",
@@ -657,10 +644,8 @@ export const en: Catalog = {
     "Operation failed. Refresh the report and check the reference and deadline.",
   "billing.disputes.success": "Record updated.",
   "billing.disputes.missing": "No matching receipt",
-  "billing.disputes.urgent": "The deadline is less than 72 hours away or has passed.",
   "billing.disputes.next": "Next",
   "billing.disputes.prev": "Previous",
-  "billing.disputes.charge": "Disputed amount",
   "billing.disputes.due": "Deadline",
   "billing.disputes.verified": "Verify your account email before subscribing.",
   "billing.plan.name.free": "Free",
@@ -694,8 +679,6 @@ export const en: Catalog = {
   "billing.plan.topPlan": "You are on the most complete plan.",
   "billing.plan.compare": "Compare plans",
   "billing.usage.title": "Usage",
-  "billing.usage.description":
-    "Limits only stop new actions. Anything already under way finishes as usual.",
   "billing.usage.activeCompetitions": "Active competitions",
   "billing.usage.staffMembers": "Staff",
   "billing.usage.providerSyncJobs": "EA syncs this month",
@@ -715,7 +698,6 @@ export const en: Catalog = {
   "billing.features.formatCount": ({ count }) =>
     count === 1 ? "1 competition format" : `${count} competition formats`,
   "billing.usage.syncShort": "EA syncs",
-  "billing.features.formats": "Formats: {formats}",
   "billing.features.teamsPerCompetition": "Up to {count} teams per competition",
   "billing.features.teamsUnlimited": "No team limit per competition",
   "billing.features.automaticProviderSync": "Automatic EA sync",
@@ -826,13 +808,11 @@ export const en: Catalog = {
   "plus.lookupError": "We couldn't load this account. Check the ID or try again.",
   "plus.none": "No personal subscription",
   "plus.expired": "Trial expired",
-  "plus.currentState": "Current personal subscription",
   "plus.admin": "Personal Player Plus subscription",
   "plus.id": "Futrob account ID",
   "plus.reason": "Reason for Player Plus change",
   "plus.grant": "Activate",
   "plus.cancel": "Cancel personal access",
-  "plus.save": "Save Player Plus",
   "plus.saved": "Player Plus change saved.",
   "plus.partial": "EA returned incomplete data. Try comparing again later.",
   "plus.few": ({ missing, required }) =>
@@ -1157,7 +1137,6 @@ export const en: Catalog = {
   "competitionRules.value.points": (params) =>
     count(params) === 1 ? "1 point" : `${count(params)} points`,
   "competitionRules.format.title": "Format",
-  "competitionRules.format.label": "Competition type",
   "competitionRules.format.league": "League",
   "competitionRules.format.knockout": "Knockout",
   "competitionRules.format.groups-knockout": "Groups + knockout",
@@ -1171,7 +1150,6 @@ export const en: Catalog = {
   "competitionRules.stage.knockout": "Knockout",
   "competitionRules.stage.playoffs": "Playoffs",
   "competitionRules.stage.swiss": "Swiss stage",
-  "competitionRules.stage.description": "Match rules for this stage.",
   "competitionRules.scoring.title": "Scoring",
   "competitionRules.scoring.win": "Win",
   "competitionRules.scoring.draw": "Draw",
@@ -1188,8 +1166,6 @@ export const en: Catalog = {
   "competitionRules.value.players": (params) =>
     count(params) === 1 ? "1 player" : `${count(params)} players`,
   "competitionRules.reschedule.title": "Rescheduling",
-  "competitionRules.reschedule.allowed": "Rescheduling",
-  "competitionRules.reschedule.allowedYes": "Allowed",
   "competitionRules.reschedule.allowedNo": "Rescheduling is not allowed",
   "competitionRules.reschedule.max": "Maximum per team",
   "competitionRules.reschedule.unlimited": "No limit",
@@ -1204,9 +1180,7 @@ export const en: Catalog = {
   "competitionRules.roster.default": "Max. {players} per team (default)",
   "competitionRules.roster.limit": "Max. {players} per team",
   "competitionRules.platform.title": "Platform rules",
-  "competitionRules.platform.description": "They apply the same way in every competition.",
   "competitionRules.tiebreaks.title": "Tiebreakers",
-  "competitionRules.tiebreaks.description": "Applied in this order.",
   "competitionRules.tiebreaks.points": "Points",
   "competitionRules.tiebreaks.buchholz": "Buchholz",
   "competitionRules.tiebreaks.goalDifference": "Goal difference",
@@ -1215,7 +1189,6 @@ export const en: Catalog = {
   "competitionRules.awayGoalsOff": "Not applied",
   "competitionRules.results.title": "Result validation",
   "competitionRules.results.confirmation": "Opponent confirmation",
-  "competitionRules.results.window": "Time to respond",
   "competitionRules.results.windowValue": "24 hours",
   "competitionRules.results.fallback":
     "If the opponent doesn't respond in time, the result goes to organizer review.",
@@ -1242,7 +1215,6 @@ export const en: Catalog = {
   "reschedule.status.resolved_by_organizer": "Resolved by the organizer",
   "reschedule.scope.encounter": "Entire encounter",
   "reschedule.scope.slot": "Match {slot}",
-  "reschedule.requestedBy": "Requested by {team}",
   "reschedule.proposedBy": "Proposal from {team}",
   "reschedule.proposedStart": "Proposed kickoff",
   "reschedule.deadline": "Response deadline: {date}",
@@ -1373,12 +1345,8 @@ export const en: Catalog = {
     "The proposal changed while you were answering. Cancel and review the current proposal.",
   "errors.scheduling.schedule_change_response_window_closed":
     "The response window closed. The organizer must resolve the request.",
-  "errors.scheduling.schedule_change_not_escalated":
-    "The request has not yet escalated for resolution.",
   "errors.scheduling.invalid_schedule_change_resolution":
     "Check the outcome, reason and Team for this resolution.",
-  "errors.scheduling.schedule_change_concurrency_conflict":
-    "The request changed. Refresh the history before resolving.",
   "app.description":
     "Run EA SPORTS FC Clubs leagues and cups with match data, official results, tables, and brackets in one place.",
   "app.title": "Futrob | FC Clubs competitions",
@@ -1546,7 +1514,6 @@ export const en: Catalog = {
     "Contact the Futrob operator (Davion Software) from the account or the published support channel. Keep the charge identifier and, if applicable, the organization identifier.",
   "common.edit": "Edit",
   "common.pending": "Pending",
-  "common.seconds": ({ seconds }) => `${seconds}s`,
   "auth.session.checking": "Checking your session…",
   "auth.session.preparingSpace": "Loading your workspace…",
   "auth.session.checkFailed": "Unable to check your access",
@@ -1622,7 +1589,6 @@ export const en: Catalog = {
     count === 1 ? "1 result" : `${count} results`,
   "shell.commandPalette.hint.navigate": "Move",
   "shell.commandPalette.hint.select": "Open",
-  "shell.commandPalette.hint.close": "Close",
   "shell.workspace.role.player": "Player",
   "shell.queue.label": "Pending",
   "shell.nav.loading": "Loading navigation",
@@ -1769,7 +1735,6 @@ export const en: Catalog = {
   "errors.competitions.sanction_already_revoked": "That sanction was already revoked.",
   "errors.competitions.sanctions_closed":
     "Sanctions can't be recorded or revoked in the competition's current state.",
-  "errors.competitions.sanction_failed": "We couldn't save the sanction. Try again.",
   "errors.competitions.transition_not_allowed":
     "The competition already changed status. Reload to see the available actions.",
   "errors.competitions.finish_confirmation_required":
@@ -1820,7 +1785,6 @@ export const en: Catalog = {
   "activity.competition.open": "View pending items",
   "activity.competition.pendingError": "We couldn’t load all pending items.",
   "activity.page.title": "Activity",
-  "activity.page.description": "Everything that happened in the organization, newest first.",
   "activity.personal.invitation": "Team invitation",
   "activity.personal.schedule": "Proposed schedule change",
   "activity.personal.selectionDetail":
@@ -1860,7 +1824,6 @@ export const en: Catalog = {
   "onboarding.step.start": "Start",
   "onboarding.step.review": "Confirm",
   "onboarding.step.organization": "Organization",
-  "onboarding.step.competition": "Competition",
   "onboarding.step.account": "Account",
   "onboarding.step.invitation": "Invitation",
   "onboarding.step.club": "Club",
@@ -1922,8 +1885,6 @@ export const en: Catalog = {
   "organizations.profile.slug.useSuggestion": ({ slug }) => `Use "${slug}"`,
   "organizations.profile.timeZone.label": "Time zone",
   "organizations.profile.timeZone.placeholder": "Select a time zone",
-  "organizations.profile.timeZone.description":
-    "The starting zone for new competitions. It doesn't change existing ones.",
   "organizations.profile.logo.label": "Logo",
   "organizations.profile.logo.description":
     "PNG, JPEG or WebP up to 2 MB. Without a logo a monogram is shown.",
@@ -2106,7 +2067,6 @@ export const en: Catalog = {
   "competitions.setup.step.review": "Review",
   "competitions.setup.loadFailed": "The competition draft couldn't be loaded.",
   "competitions.setup.title": "Set up competition",
-  "competitions.setup.description": "Set up your competition. You can save and continue later.",
   "competitions.setup.stepperLabel": "Competition setup",
   "competitions.setup.saveFailed":
     "The action couldn't be completed. Check the details and try again.",
@@ -2165,7 +2125,6 @@ export const en: Catalog = {
   "competitions.setup.rules.scoringCopy": "Points for each result.",
   "competitions.setup.rules.encounterCopy": "Matches in the tie and how it is decided.",
   "competitions.setup.rules.independent": "Independent",
-  "competitions.setup.rules.rescheduleCopy": "When a match can be moved.",
   "competitions.setup.rules.allowReschedule": "Allow rescheduling",
   "competitions.setup.rules.maxReschedules": "Maximum reschedules",
   "competitions.setup.rules.noticeHours": "Minimum notice (hours)",
@@ -2240,7 +2199,6 @@ export const en: Catalog = {
   "competitions.create.submitting": "Creating…",
   "competitions.form.name": "Competition name",
   "competitions.form.namePlaceholder": "e.g. Futrob Opening League",
-  "competitions.form.platform": "Competition platform",
   "competitions.form.region": "Competition region",
   "competitions.form.regionPlaceholder": "Select a region",
   "competitions.form.timeZone": "Time zone",
@@ -2248,8 +2206,6 @@ export const en: Catalog = {
   "competitions.form.format": "Format",
   "competitions.form.initialFormat": "Initial format",
   "competitions.form.formatPlaceholder": "Select a format",
-  "competitions.form.formatDescription":
-    "Initial rules follow the format, and you can adjust them before publishing.",
   "competitions.resultSource.label": "Result source",
   "competitions.resultSource.eaClubs": "Automatic (EA Clubs)",
   "competitions.resultSource.eaClubs.help": "Futrob finds the matches in EA and captains choose.",
@@ -2270,8 +2226,6 @@ export const en: Catalog = {
   "competitions.form.endsOn": "End date",
   "competitions.form.optional": "Optional.",
   "competitions.form.cover": "Cover",
-  "competitions.form.cover.help":
-    "Pick an illustration or upload your own image. If you choose nothing, the cup is used.",
   "competitions.form.cover.previewAlt": "Cover preview",
   "competitions.form.cover.uploaded": "Uploaded image",
   "competitions.form.cover.fileHint": "PNG, JPG or WebP up to 2 MB.",
@@ -2309,19 +2263,14 @@ export const en: Catalog = {
   "competitions.form.error.coverRejected":
     "That image couldn't be used. Pick an illustration or upload another.",
   "competitions.setup.info.title": "General information",
-  "competitions.setup.info.copy": "Identity and game context.",
   "competitions.setup.info.platform": "Platform",
   "competitions.setup.info.region": "Region",
   "competitions.setup.info.participants": "Participants",
-  "competitions.setup.info.participantsCopy": "Set the competition's capacity.",
   "competitions.setup.info.dates": "Dates",
   "competitions.setup.info.optional": "Optional",
   "competitions.setup.identity.title": "Visual identity",
-  "competitions.setup.identity.copy": "This is how your competition will look.",
   "competitions.setup.identity.fallbackName": "Competition",
   "competitions.setup.format.title": "Competition format",
-  "competitions.setup.format.copy": "Choose how teams will compete.",
-  "competitions.setup.format.structure": "Competition structure",
   "competitions.setup.format.league.title": "League",
   "competitions.setup.format.league.detail": "Everyone plays everyone",
   "competitions.setup.format.knockout.title": "Knockout",
@@ -2340,12 +2289,8 @@ export const en: Catalog = {
   "competitions.setup.format.expectedTeams": "Expected teams",
   "competitions.setup.format.expectedTeams.help":
     "Changing the expected team count does not affect registration limits.",
-  "competitions.setup.format.matchesPerEncounter": "Matches per encounter",
   "competitions.setup.format.matches": ({ count }) =>
     count === 1 ? "1 match" : `${count} matches`,
-  "competitions.setup.format.matchesSplit": "{opening} {regular} · {closing} {knockout}",
-  "competitions.setup.format.resolution.one": "Each encounter is decided in one match.",
-  "competitions.setup.format.resolution.two": "Each encounter is decided over 2 matches.",
   "competitions.setup.format.roundRobin.singleOne":
     "Each team faces every opponent once, in one match.",
   "competitions.setup.format.roundRobin.singleTwo":
@@ -2384,32 +2329,6 @@ export const en: Catalog = {
   "errors.organizations.invalid_logo": "The logo isn't valid.",
   "errors.organizations.creation_key_conflict":
     "We couldn't reuse the previous request. Check the details and try again.",
-  "onboarding.competition.title": "Set up your first competition",
-  "onboarding.competition.description":
-    "Create an FC Clubs draft. You'll set up teams, the schedule, and publishing later.",
-  "onboarding.competition.account": "Set up account",
-  "onboarding.competition.name.label": "Competition name",
-  "onboarding.competition.name.placeholder": "e.g. Futrob Opening League",
-  "onboarding.competition.platform.label": "Competition platform",
-  "onboarding.competition.region.label": "Competition region",
-  "onboarding.competition.region.placeholder": "Select a region",
-  "onboarding.competition.timeZone.label": "Time zone",
-  "onboarding.competition.timeZone.placeholder": "Select a time zone",
-  "onboarding.competition.format.label": "Format",
-  "onboarding.competition.format.initial": "Initial format",
-  "onboarding.competition.format.placeholder": "Select a format",
-  "onboarding.competition.format.description":
-    "We'll assign safe starting rules for the format. You can adjust them before publishing.",
-  "onboarding.competition.validation.name.required": "Enter the competition name.",
-  "onboarding.competition.validation.name.max": "The name must be 120 characters or fewer.",
-  "onboarding.competition.validation.platform": "Select the competition platform.",
-  "onboarding.competition.validation.region": "Select the competition region.",
-  "onboarding.competition.validation.timeZone": "Select a valid time zone.",
-  "onboarding.competition.validation.format": "Select the initial competition format.",
-  "onboarding.competition.validation.formatNotInPlan":
-    "That format isn't in the Free plan. Choose another one to continue.",
-  "onboarding.competition.format.planHint":
-    "Your organization starts on the Free plan. Formats marked Pro need another plan.",
   "onboarding.region.america": "Americas",
   "onboarding.region.southAmerica": "South America",
   "onboarding.region.northCentralAmerica": "North and Central America",
@@ -2418,15 +2337,8 @@ export const en: Catalog = {
   "onboarding.region.asia": "Asia",
   "onboarding.region.middleEast": "Middle East",
   "onboarding.region.oceania": "Oceania",
-  "onboarding.format.league": "League",
-  "onboarding.format.knockout": "Single elimination",
-  "onboarding.format.groupsKnockout": "Groups and elimination",
-  "onboarding.format.leaguePlayoffs": "League and playoffs",
   "onboarding.account.title": "Which account do you play with?",
   "onboarding.account.description": "We use your EA ID to find your matches and stats.",
-  "onboarding.account.reuse.description":
-    "The account is personal, but you can use the competition's platform.",
-  "onboarding.account.reuse.action": "Use competition details",
   "onboarding.account.identifier.label": "EA identifier",
   "onboarding.account.identifier.placeholder": "e.g. gamer23",
   "onboarding.account.platform.label": "Platform",
@@ -2514,10 +2426,6 @@ export const en: Catalog = {
   "errors.organizations.name_conflict":
     "That organization name is already in use. Go back and choose another one.",
   "errors.organizations.invalid_name": "The organization name isn't valid.",
-  "errors.onboarding.formatNotInPlan":
-    "Your organization starts on the Free plan, which doesn't include that format. Go back to Competition and choose another one.",
-  "errors.onboarding.invalidCompetition":
-    "The competition details aren't valid. Review them and try again.",
   "errors.onboarding.invalidGameAccount":
     "The game account details aren't valid. Review them and try again.",
   "errors.onboarding.createOrganization": "We couldn't create the organization. Try again.",
@@ -2560,7 +2468,6 @@ export const en: Catalog = {
     "EA didn't respond when we saved your club. Your profile is ready and you can add the club later.",
   "player.home.clubAssociationFailed.action": "Go to Game data",
   "player.home.clubAssociationFailed.dismiss": "Dismiss notice",
-  "player.home.cta.matches": "View my matches",
   "player.home.cta.refreshMatches": "Refresh matches",
   "player.home.cta.competitions": "View my competitions",
   "player.home.cta.exploreCompetitions": "Browse competitions",
@@ -2578,27 +2485,18 @@ export const en: Catalog = {
   "player.home.hero.onboarding.subtitle": "Add your EA ID and the platform you play on.",
   "player.home.hero.selectClub.title": "Which club do you play for?",
   "player.home.hero.selectClub.subtitle": "Add your EA club to see your matches and stats.",
-  "player.home.hero.next.title": "Your next fixture",
   "player.home.hero.next.emptyTitle": "No fixtures scheduled",
   "player.home.hero.next.emptySubtitle":
     "Your club is already in competitions. A date for the next fixture is not set yet.",
   "player.home.hero.next.round": ({ competition, matchday }) =>
     `${competition} · Matchday ${matchday}`,
   "player.home.hero.next.vs": "VS",
-  "player.home.hero.next.pending": "Not played yet",
   "player.home.hero.jump.title": "Step into competition",
   "player.home.hero.jump.subtitle": "Your team is not in a Futrob tournament yet.",
   "player.home.invitations.pendingTitle": "Pending",
-  "player.home.invitations.emptyTitle": "No pending invitations",
-  "player.home.invitations.emptySubtitle": "When a club invites you, you can respond here.",
   "player.home.invitations.pendingCount": ({ count }) =>
     count === 1 ? "1 invitation to answer" : `${count} invitations to answer`,
-  "player.home.invitations.pendingCaption": "Respond to join\nand play with other clubs.",
-  "player.home.ea.linkedTitle": "Game identifier",
-  "player.home.ea.linkedCaption": "Registered with EA Clubs.",
-  "player.home.ea.linkedHint": "Used to recognize your appearances.",
   "player.home.ea.unlinkedTitle": "No game identifier",
-  "player.home.ea.unlinkedSubtitle": "Register your EA identifier to recognize your appearances.",
   "player.home.formSample": ({ count }) => (count === 1 ? "Last match" : `Last ${count} matches`),
   "player.home.form": "Recent form · EA",
   "player.home.stats": "View stats",
@@ -2607,25 +2505,11 @@ export const en: Catalog = {
   "player.home.stats.rating": "Rating",
   "player.home.stats.goalsAssists": "Goals + assists",
   "player.home.stats.empty": "Your statistics will appear when you have recorded matches.",
-  "player.home.stats.unavailableTitle": "Personal performance unavailable",
-  "player.home.stats.unavailableSubtitle":
-    "Register your game identifier to recognize your performance in matches.",
   "player.home.lastMatch.title": "Last match",
-  "player.home.lastMatch.viewAll": "View all",
-  "player.home.lastMatch.finished": "Finished",
   "player.home.lastMatch.didNotPlay": "You did not play",
   "player.home.lastMatch.emptyTitle": "No matches recorded yet",
-  "player.home.lastMatch.emptySubtitle": "You have no appearances in the selected club.",
-  "player.home.lastMatch.onboardingTitle": "You have no matches yet",
-  "player.home.lastMatch.onboardingSubtitle":
-    "When you play your first matches with your club,\nyou will see them here.",
-  "player.home.lastMatch.lockedTitle": "We cannot identify your performance in matches yet.",
   "player.home.competitions.title": "My competitions",
   "player.home.competitions.viewAll": "View all",
-  "player.home.competitions.emptyTitle": "No competitions yet",
-  "player.home.competitions.emptySubtitle": "You will see the tournaments your team joins here.",
-  "player.home.competitions.onboardingTitle": "Your team is not in a competition yet",
-  "player.home.competitions.onboardingSubtitle": "Browse tournaments and step into competition.",
   "player.home.competitions.status.registration": "Registration open",
   "player.home.competitions.status.published": "In progress",
   "player.home.competitions.status.draft": "Registered",
@@ -2679,7 +2563,6 @@ export const en: Catalog = {
   "player.competitions.explore.loading": "Loading competitions…",
   "player.competitions.explore.error":
     "We could not load competitions. Check your connection and try again.",
-  "player.competitions.explore.retry": "Try again",
   "player.competitions.explore.empty.filtered.title": "We could not find competitions",
   "player.competitions.explore.empty.filtered.subtitle":
     "Try a different name or widen the search filters",
@@ -2707,10 +2590,7 @@ export const en: Catalog = {
     "This competition is not published or can no longer be viewed.",
   "player.competitions.detail.notFound.cta": "Back to explore",
   "player.competitions.detail.meta.format": "Format",
-  "player.competitions.detail.meta.region": "Region",
-  "player.competitions.detail.meta.platform": "Platform",
   "player.competitions.detail.meta.timeZone": "Time zone",
-  "player.competitions.detail.meta.organizer": "Organizer",
   "player.competitions.detail.meta.teams": "Registered teams",
   "player.competitions.detail.meta.startsOn": "Dates",
   "player.competitions.detail.share": "Copy link for players",
@@ -2783,11 +2663,7 @@ export const en: Catalog = {
     "Up to 50 EA matches for the selected club, including those you missed.",
   "player.matches.loading": "Loading your matches…",
   "player.matches.error": "We could not load your matches.",
-  "player.matches.emptyTitle": "No official matches yet",
-  "player.matches.historyLabel": "Official match history",
   "player.matches.loadMore": "Load more matches",
-  "player.matches.loadMore.loading": "Loading more matches…",
-  "player.matches.open": "Open My matches",
   "player.matches.view.label": "Match type",
   "player.matches.view.all": "All",
   "player.matches.view.league": "League",
@@ -2797,9 +2673,6 @@ export const en: Catalog = {
   "player.matches.sort.newest": "Newest",
   "player.matches.sort.oldest": "Oldest",
   "player.matches.results.count": ({ count }) => (count === 1 ? "1 match" : `${count} matches`),
-  "player.matches.record.wins": "Wins",
-  "player.matches.record.draws": "Draws",
-  "player.matches.record.losses": "Losses",
   "player.matches.record.label": "Summary of this view",
   "player.matches.record.loading": "Loading the match summary…",
   "player.matches.record.balanceHint": ({ percent, total }) =>
@@ -2811,53 +2684,17 @@ export const en: Catalog = {
     `${average}/match · ${percent}% of club`,
   "player.matches.record.assistsWithGaHint": ({ average, ga }) => `${average}/match · ${ga} G+A`,
   "player.matches.record.ratingTrendHint": ({ delta, count }) => `${delta} vs last ${count}`,
-  "player.matches.stats.performance": "Performance",
-  "player.matches.stats.record": "Record",
-  "player.matches.stats.contributions": "Contributions",
-  "player.matches.contributions.composition": ({ goals, assists }) => {
-    const goalsCount = Number(goals);
-    const assistsCount = Number(assists);
-    const goalsLabel = goalsCount === 1 ? "1 goal" : `${goalsCount} goals`;
-    const assistsLabel = assistsCount === 1 ? "1 assist" : `${assistsCount} assists`;
-    return `${goalsLabel} · ${assistsLabel}`;
-  },
   "player.matches.contributions.goalsOnly": ({ count }) =>
     Number(count) === 1 ? "1 goal" : `${Number(count)} goals`,
-  "player.matches.contributions.assistsOnly": ({ count }) =>
-    Number(count) === 1 ? "1 assist" : `${Number(count)} assists`,
-  "player.matches.contributions.contributed": "With G+A",
-  "player.matches.contributions.pace": "Per match",
-  "player.matches.contributions.share": "Of club goals",
-  "player.matches.contributions.contributedValue": ({ contributed, played }) =>
-    `${contributed}/${played}`,
-  "player.matches.contributions.shareValue": ({ percent }) => `${percent}%`,
-  "player.matches.contributions.contributedTooltip": ({ contributed, played, playedCount }) => {
-    const matchWord = Number(playedCount) === 1 ? "match" : "matches";
-    return `You scored or assisted in ${contributed} of ${played} ${matchWord}. Matches without goal or assist data are not counted.`;
-  },
-  "player.matches.contributions.contributedTooltip.empty":
-    "Matches in which you scored or assisted. There are no matches with goal or assist data.",
-  "player.matches.contributions.paceTooltip": ({ rate }) => `Average of ${rate} G+A per match.`,
-  "player.matches.contributions.paceTooltip.empty":
-    "Average G+A per match. There is no goal or assist data to calculate it.",
-  "player.matches.contributions.shareTooltip": ({ percent }) =>
-    `You scored ${percent}% of the club's goals. Assists are not included.`,
-  "player.matches.contributions.shareTooltip.noClubGoals":
-    "Share of the club's goals you scored. The club has no goals in this view.",
-  "player.matches.contributions.shareTooltip.unknown":
-    "Share of the club's goals you scored. There is no goal data to calculate it.",
   "player.matches.performance.averageRating": "Average rating",
-  "player.matches.performance.vsLast": ({ count }) => `vs last ${count}`,
   "player.matches.performance.improved": "Improved",
   "player.matches.performance.declined": "Declined",
   "player.matches.performance.unchanged": "Unchanged",
   "player.matches.performance.trendAria": ({ status, delta, count }) =>
     `${status}. ${delta} vs last ${count}`,
-  "player.matches.form.label": "Recent form",
   "player.matches.form.win": ({ score, opponent }) => `Win ${score} against ${opponent}`,
   "player.matches.form.draw": ({ score, opponent }) => `Draw ${score} against ${opponent}`,
   "player.matches.form.loss": ({ score, opponent }) => `Loss ${score} against ${opponent}`,
-  "player.matches.form.unknownMatch": ({ home, score, away }) => `${home} ${score} ${away}`,
   "player.matches.form.winShort": "W",
   "player.matches.form.drawShort": "D",
   "player.matches.form.lossShort": "L",
@@ -2885,9 +2722,7 @@ export const en: Catalog = {
   "player.matchDetail.needsGameAccount.title": "Add a game account",
   "player.matchDetail.needsGameAccount.description":
     "Add your game identifier so we can recognize whether you played in the match.",
-  "player.matchDetail.yourMatch": "Your match",
   "player.matchDetail.you": "You",
-  "player.matchDetail.roster": "Roster",
   "player.matchDetail.rosters": "Match rosters",
   "player.matchDetail.rosters.registered": ({ count }) =>
     count === 1 ? "1 registered player" : `${count} registered players`,
@@ -2962,19 +2797,12 @@ export const en: Catalog = {
   "player.matches.vs": "–",
   "player.matches.appearance.goalsUnit": ({ count }) => (count === 1 ? "goal" : "goals"),
   "player.matches.appearance.assistsUnit": ({ count }) => (count === 1 ? "assist" : "assists"),
-  "player.matches.recent.title": "Recent",
-  "player.matches.recent.loading": "Loading recent matches…",
-  "player.matches.recent.error": "We could not load your recent matches.",
-  "player.matches.recent.historyLabel": "Recent matches",
   "player.matches.recent.needsClub.title": "Link your EA club",
   "player.matches.recent.needsClub.description":
     "See up to 50 of your club’s matches, including those you didn’t play in.",
   "player.matches.recent.needsGameAccount.title": "Add a game account",
   "player.matches.recent.needsGameAccount.description":
     "Associate a game identifier so your appearances in your clubs' matches can be recognized.",
-  "player.matches.recent.emptyTitle": "No recent matches",
-  "player.matches.recent.emptyDescription":
-    "There are no recent appearances in the selected club yet.",
   "player.matches.all.historyLabel": "All matches",
   "player.matches.all.emptyTitle": "No matches",
   "player.matches.all.emptyDescription": "There are no appearances in the selected club yet.",
@@ -3008,8 +2836,6 @@ export const en: Catalog = {
     "Try another match type or clear the dates to see the matches available from EA.",
   "player.matches.period.emptyTitle": "No matches for these filters",
   "player.statistics.title": "My statistics",
-  "player.statistics.description":
-    "You as a player: rating, attributes and statistics from your recent matches.",
   "player.statistics.loading": "Loading your statistics…",
   "player.statistics.error": "We could not load your statistics.",
   "player.competitionStats.detail": "Your performance",
@@ -3042,7 +2868,6 @@ export const en: Catalog = {
   "player.statistics.needsGameAccount.title": "Register your game identifier",
   "player.statistics.needsGameAccount.description":
     "Without a game account we cannot recognise you in matches.",
-  "player.statistics.open": "Open your profile",
   "player.statistics.matchesCount": ({ count }) =>
     count === 1 ? "1 match played" : `${count} matches played`,
   "player.statistics.record": "W–D–L",
@@ -3053,12 +2878,10 @@ export const en: Catalog = {
   "player.statistics.summary": "Summary",
   "player.statistics.identity": "Player",
   "player.statistics.attributes": "Attributes",
-  "player.statistics.attributes.description": "Choose a category to see the breakdown.",
   "player.statistics.attributes.select": "Attribute categories",
   "player.statistics.strength": "Strength",
   "player.statistics.toImprove": "To improve",
   "player.statistics.evolution": "Rating by match",
-  "player.statistics.evolution.description": "How it has changed from match to match.",
   "player.statistics.evolution.empty": "No matches yet to plot your rating.",
   "player.statistics.evolution.ratingUnavailable": "These matches do not include a rating.",
   "player.statistics.evolution.listLabel": "Rating by match",
@@ -3068,20 +2891,14 @@ export const en: Catalog = {
   "player.matchDetail.comparison.filter": "Filter statistics",
   "player.matchDetail.comparison.all": "All",
   "player.statistics.evolution.rating": "Rating",
-  "player.statistics.form": "Record",
-  "player.statistics.form.description": "Wins, draws and losses.",
   "player.statistics.form.empty": "No matches in this period yet.",
   "player.statistics.form.recent": "Recent matches",
-  "player.statistics.form.winShare": ({ percent }) => `${percent} wins`,
-  "player.statistics.form.winShare.percent": ({ percent }) => String(percent),
-  "player.statistics.form.winShare.label": "Wins",
   "player.statistics.form.lastFive": "Last 5 matches",
   "player.statistics.form.wins": ({ count }) => (count === 1 ? "1 win" : `${count} wins`),
   "player.statistics.form.draws": ({ count }) => (count === 1 ? "1 draw" : `${count} draws`),
   "player.statistics.form.losses": ({ count }) => (count === 1 ? "1 loss" : `${count} losses`),
   "player.statistics.form.unknowns": ({ count }) =>
     count === 1 ? "1 without a result" : `${count} without a result`,
-  "player.statistics.form.listLabel": "Result split",
   "player.statistics.outcome.short.win": "W",
   "player.statistics.outcome.short.draw": "D",
   "player.statistics.outcome.short.loss": "L",
@@ -3106,9 +2923,6 @@ export const en: Catalog = {
   "player.statistics.component.fewerRedsPerMatch": "Reds per match",
   "player.statistics.component.points": ({ points }) =>
     points === 1 ? "1 point" : `${points} points`,
-  "player.statistics.component.confidence": ({ percent }) => `${percent}% confidence`,
-  "player.statistics.component.weightedMatches": ({ count }) =>
-    count === 1 ? "1 weighted match" : `${count} weighted matches`,
   "player.gameData.review": "Review game data",
   "player.gameData.refresh": "Update data",
   "player.gameData.refreshing": "Updating…",
@@ -3148,7 +2962,6 @@ export const en: Catalog = {
   "player.gameData.identifier.conflict":
     "You already have an account with that identifier and platform.",
   "player.gameData.identifier.missing": "That account is no longer available. Refresh the page.",
-  "player.gameData.platform": "Platform",
   "player.gameData.identifier.register": "Register identifier",
   "player.gameData.identifier.registerDescription":
     "Enter your platform and EA ID. Your clubs will stay linked.",
@@ -3252,7 +3065,6 @@ export const en: Catalog = {
   "organizations.members.copy": "Copy link",
   "organizations.members.done": "Done",
   "organizations.members.list.title": "Members",
-  "organizations.members.list.description": "View organization members and their access.",
   "organizations.members.list.loading": "Loading members…",
   "organizations.members.list.error": "Unable to load the member list.",
   "organizations.members.list.denied":
@@ -3278,7 +3090,6 @@ export const en: Catalog = {
   "organizations.members.search": "Search members",
   "organizations.members.roleFilter": "Role",
   "organizations.members.allRoles": "All roles",
-  "organizations.members.member": "Member",
   "organizations.members.competitionAccess": "Competition access",
   "organizations.members.unknownName": "Unnamed member",
   "organizations.members.accessDenied": "Read access denied",
@@ -3288,8 +3099,6 @@ export const en: Catalog = {
   "organizations.members.allCompetitions": "All competitions",
   "organizations.members.noCompetitions": "No assigned access",
   "organizations.members.actions": "Actions",
-  "organizations.members.actionsFor": "Actions for {name}",
-  "organizations.members.viewDetails": "View details",
   "organizations.members.clearFilters": "Clear filters",
   "organizations.members.organizerHint":
     "Full control of the organization: members, roles, permissions and competitions.",
@@ -3452,9 +3261,6 @@ export const en: Catalog = {
   "permissions.group.sanctions": "Sanctions",
   "permissions.group.competition": "Competition",
   "organizations.members.detail.title": "Member details",
-  "organizations.members.detail.description": "Member information and scope of access.",
-  "organizations.members.detail.emptyTitle": "Select a member",
-  "organizations.members.detail.empty": "Select a row from the list to view their role and access.",
   "organizations.members.emailUnavailable": "Email unavailable",
   "organizations.members.joinedAt": "Member since",
   "organizations.members.dateUnavailable": "Date unavailable",
@@ -3466,8 +3272,6 @@ export const en: Catalog = {
     "We couldn't copy the link. You can select it and copy it manually.",
   "organizations.members.auditLink": "View audit log",
   "organizations.members.invitations.title": "Invitations",
-  "organizations.members.invitations.description":
-    "Review the invitations you created and revoke the ones that should no longer be used.",
   "organizations.members.invitations.statusFilter": "Invitation status",
   "organizations.members.invitations.status.pending": "Pending",
   "organizations.members.invitations.status.accepted": "Accepted",
@@ -3521,6 +3325,10 @@ export const en: Catalog = {
   "org.home.kpi.drafts": "Drafts",
   "org.home.empty.title": "Your organization starts here",
   "org.home.empty.description": "Create your first competition to organize teams and encounters.",
+  "org.home.member.title": "You're a member of this organization",
+  "org.home.member.description":
+    "Your current role doesn't include the organization's competition management panel. You can open your competitions from your player space.",
+  "org.home.member.action": "Go to My competitions",
   "org.home.competitions": "Competitions",
   "org.home.competitions.loading": "Loading competitions",
   "org.home.competitions.viewAll": "View all",
@@ -3534,10 +3342,6 @@ export const en: Catalog = {
   "org.home.actions.open": "Open",
   "org.home.actions.configure": "Set up",
   "org.home.actions.teams": "View teams",
-  "org.home.activity": "Recent activity",
-  "org.home.activity.empty": "No recent activity yet.",
-  "org.home.activity.team": ({ time }) => `Registered team · ${time}`,
-  "org.home.activity.competition": ({ status, time }) => `${status} · ${time}`,
   "org.home.status.draft": "Draft",
   "org.home.status.registration": "Registration open",
   "org.home.status.published": "Published",
@@ -3666,10 +3470,6 @@ export const en: Catalog = {
   "competition.rankings.noMatches.description":
     "Try another name or team. Positions don't change when you filter.",
   "competition.rankings.clearFilters": "Clear filters",
-  "competition.rankings.detail.label": "Player detail",
-  "competition.rankings.detail.emptyTitle": "Select a player",
-  "competition.rankings.detail.emptyDescription":
-    "See where they stand in every ranking of the competition.",
   "competition.rankings.detail.rankings": "Place in every ranking",
   "competition.rankings.detail.position": ({ position, total }) => `#${position} of ${total}`,
   "competition.rankings.detail.unranked": "Not ranked",
@@ -3682,8 +3482,6 @@ export const en: Catalog = {
   "pages.competition.disputes.title": "Disputes",
   "pages.competition.disputes.subtitle":
     "Selections in dispute or organizer review that are waiting on your decision.",
-  "pages.competition.analytics.title": "Analytics",
-  "pages.competition.analytics.subtitle": "Participation and activity in the competition.",
   "pages.competition.teamPerformance.title": "Team performance",
   "pages.competition.teamPerformance.subtitle":
     "A 0–100 score built only from approved official results. It does not replace the standings.",
@@ -3753,10 +3551,7 @@ export const en: Catalog = {
     voided === 0 ? `${approved} approved` : `${approved} approved · ${voided} voided (don't count)`,
   "teamPerformance.criteria.versions": ({ formula, normalization, window }) =>
     `Versions: ${formula} · ${normalization} · ${window}`,
-  "teamPerformance.criteria.toggleShow": "Formula & versions",
   "teamPerformance.criteria.toggleHide": "Hide criteria",
-  "teamPerformance.criteria.compactWindow": ({ recent }) => `Whole competition · last ${recent}`,
-  "teamPerformance.criteria.compactEligibility": ({ minimum }) => `≥ ${minimum} enc. & 5 pillars`,
   "teamPerformance.weights.label": "Formula weights",
   "teamPerformance.weight": ({ weight }) => `${weight}%`,
   "teamPerformance.summary.label": "Performance summary",
@@ -3779,19 +3574,14 @@ export const en: Catalog = {
   "teamPerformance.table.title": "Ranking",
   "teamPerformance.table.summary": ({ scored, incomplete }) =>
     `${scored} of ${Number(scored) + Number(incomplete)} ${Number(scored) + Number(incomplete) === 1 ? "team" : "teams"} scored`,
-  "teamPerformance.table.inspectHint": "Select a team row to inspect its evidence",
-  "teamPerformance.table.details": "Details",
   "teamPerformance.table.expandRow": ({ team }) => `Show evidence for ${team}`,
   "teamPerformance.table.collapseRow": ({ team }) => `Hide evidence for ${team}`,
   "teamPerformance.table.position": "Pos.",
   "teamPerformance.table.team": "Team",
-  "teamPerformance.table.score": "Score",
   "teamPerformance.table.encounters": "Encounters",
   "teamPerformance.table.encountersShort": "Enc.",
-  "teamPerformance.table.coverage": "Coverage",
   "teamPerformance.table.noValue": "No data",
   "teamPerformance.table.unranked": "No score",
-  "teamPerformance.table.scrollHint": "Scroll the table to see every component.",
   "teamPerformance.evidence.contribution": ({ points }) => `+${points} pts`,
   "teamPerformance.evidence.contributionApprox": ({ points }) => `≈ +${points} pts`,
   "teamPerformance.evidence.results": ({ points, maximum }) => `${points} / ${maximum} pts`,
@@ -3868,11 +3658,6 @@ export const en: Catalog = {
   "captain.stats.spotsFull": "Roster full",
   "captain.stats.spotsLeft": (params) =>
     count(params) === 1 ? "1 spot left" : `${count(params)} spots left`,
-  "captain.stats.state": "Status",
-  "captain.stats.open": "Open",
-  "captain.stats.closed": "Closed",
-  "captain.stats.openHint": "Accepts players by invitation",
-  "captain.stats.closedHint": "Not accepting new players",
   "captain.stats.club": "EA club",
   "captain.stats.noClub": "No EA club",
   "captain.stats.noClubHint": "Needed to look up matches",
@@ -4100,14 +3885,12 @@ export const en: Catalog = {
   "captain.roster.column.platform": "Platform",
   "captain.roster.platform.missing": "No identifier",
   "player.backToWorkspace": "Back to personal workspace",
-  "player.retry": "Try again",
   "player.partialData.description": "Some metrics were unavailable in one or more matches.",
   "player.noData": "No data",
   "player.onboarding.checking": "Loading your data…",
   "player.onboarding.failed": "We couldn't check your account",
   "player.metric.goals": "Goals",
   "player.metric.assists": "Assists",
-  "player.metric.goalsPlusAssists": "G+A",
   "player.metric.shots": "Shots",
   "player.metric.passAttempts": "Pass attempts",
   "player.metric.passesMade": "Passes completed",
@@ -4330,7 +4113,6 @@ export const en: Catalog = {
   "encounter.side.away": "Away",
   "encounter.round": ({ number }) => `Matchday ${number}`,
   "encounter.roundOf": ({ number, total }) => `Matchday ${number} of ${total}`,
-  "encounter.timeZone": ({ zone }) => `Times in ${zone}`,
   "encounter.loading": "Loading encounter",
   "encounter.error": "We couldn't load this encounter.",
   "encounter.notFound.title": "Encounter unavailable",
@@ -4391,8 +4173,6 @@ export const en: Catalog = {
     "Try another combination or clear the filters to see every encounter.",
   "encounters.list.roundProgress.official": ({ official, total }) =>
     `${official}/${total} official`,
-  "encounters.list.roundProgress.attention": ({ awaiting, official, total }) =>
-    `${awaiting} pending · ${official}/${total} official`,
   "encounters.list.roundProgress.partial": ({ official, total }) => `${official}/${total} official`,
   "encounters.list.roundProgress.scheduled": "Scheduled",
   "encounters.list.score.singleAria": ({ home, away }) => `Official score ${home} to ${away}`,
@@ -4607,8 +4387,8 @@ export const en: Catalog = {
   "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
     `${candidates === 1 ? "1 score entered" : `${candidates} scores entered`} · ${requests === 1 ? "1 reschedule request" : `${requests} reschedule requests`} · ${actions === 1 ? "1 history event" : `${actions} history events`}`,
   "manual.encounter.overview.openSelection": "View entered scores",
-  "manual.encounter.overview.pendingDescription":
-    "Review the scheduled matches and continue in Entry & confirmation to enter, propose or confirm the official result.",
+  "manual.encounter.overview.pendingDescription": ({ tab }) =>
+    `Review the scheduled matches and continue in ${tab} to enter, propose or confirm the official result.`,
   "manual.encounter.selection.lockedNotice":
     "The official result has been approved. Scores are now read-only.",
   "manual.encounter.slots.description": "This is the score you will propose to the opponent.",
@@ -4757,8 +4537,8 @@ export const en: Catalog = {
   "encounter.overview.openReview": "View case file",
   "encounter.overview.openSchedule": "View rescheduling",
   "encounter.overview.pendingTitle": "Encounter status",
-  "encounter.overview.pendingDescription":
-    "Review scheduled matches and continue in Selection & EA candidates to propose or confirm the official result.",
+  "encounter.overview.pendingDescription": ({ tab }) =>
+    `Review scheduled matches and continue in ${tab} to propose or confirm the official result.`,
   "encounter.overview.scheduleAlert": ({ count }) =>
     count === 1
       ? "There is 1 active rescheduling request on this encounter."
@@ -4766,7 +4546,6 @@ export const en: Catalog = {
   "encounter.selection.lockedNotice":
     "The official selection has been approved. Assigned matches are now read-only.",
   "encounter.selection.title": "Official selection",
-  "encounter.selection.description": "Standings change only on official approval.",
   "encounter.selection.actingAs": "Acting for",
   "encounter.selection.loading": "Loading the official selection…",
   "encounter.selection.error": "We couldn't load the official selection.",
@@ -4956,7 +4735,6 @@ export const en: Catalog = {
   "encounter.administrative.confirm":
     "I understand it applies at once and can only be undone by voiding the result.",
   "encounter.administrative.confirmRequired": "Confirm the decision to continue.",
-  "encounter.administrative.badge": ({ kind }) => `Officialized as ${kind}`,
   "encounter.administrative.metricsExcluded": "No player statistics",
   "encounter.void.trigger": "Void result",
   "encounter.void.title": "Void the official result",
@@ -4972,16 +4750,12 @@ export const en: Catalog = {
   "encounter.review.approvedTotal": "Official aggregate",
   "encounter.review.private": "Organization only",
   "encounter.review.title": "Organization review",
-  "encounter.review.description":
-    "Review the dispute, take the case and decide. Only people who approve results see this, and it's never published.",
   "encounter.review.loading": "Loading the case file…",
   "encounter.review.error": "We couldn't load the case file.",
   "encounter.review.forbidden": "You can't review disputes for this encounter.",
   "encounter.review.refresh": "Refresh case file",
   "encounter.review.refreshFailed":
     "We couldn't refresh the case file. What you see may have changed.",
-  "encounter.review.tabs.label": "Case file",
-  "encounter.review.tabs.case": "Current case",
   "encounter.review.tabs.history": "History",
   "encounter.review.empty": "No proposals in this encounter yet.",
   "encounter.review.historyEmpty": "No actions recorded yet.",
@@ -5094,14 +4868,9 @@ export const en: Catalog = {
   "billing.admin.queue.assignLabel": "Assign",
   "billing.admin.queue.assign": "Assign {plan} to {organization}",
   "billing.admin.form.title": "Assign a plan",
-  "billing.admin.form.description":
-    "Use it once payment is confirmed outside the product. The change is recorded in the organization's history.",
   "billing.admin.form.organizationId": "Organization ID",
-  "billing.admin.form.plan": "Plan",
   "billing.admin.form.reason": "Reason",
   "billing.admin.form.reasonHint": "E.g. payment received by bank transfer on November 10.",
-  "billing.admin.form.submit": "Assign plan",
-  "billing.admin.form.submitting": "Assigning…",
   "billing.admin.form.success": "We assigned the {plan} plan to organization {organizationId}.",
   "billing.admin.form.forbidden": "You don't have permission to assign plans.",
   "billing.admin.form.notFound": "We couldn't find that organization.",
@@ -5362,9 +5131,7 @@ export const en: Catalog = {
   "pages.competition.overviewMember.title": "You are part of the competition",
   "pages.competition.overviewMember.subtitle":
     "Your access is ready. Use the menu to see your matches, statistics and team.",
-  "competition.overview.status": "Competition status",
   "competition.overview.continueSetup": "Continue setup",
-  "competition.overview.exploreListing.title": "Explore visibility",
   "competition.overview.exploreListing.label": "Show in Explore",
   "competition.overview.manage": "Manage",
   "competition.overview.reviewEntries": "Review entries",
@@ -5379,10 +5146,7 @@ export const en: Catalog = {
   "competition.overview.exploreListing.error": "We couldn't change the visibility. Try again.",
   "competition.overview.publishing.title": "Publishing and reach",
   "competition.overview.publishing.portal": "Public portal",
-  "competition.overview.publishing.openPortal": "Open portal",
-  "competition.overview.publishing.timeZone": "Time zone",
   "competition.overview.publishing.rules": "Rules",
-  "competition.overview.publishing.viewRules": "View rules",
   "competition.overview.lifecycle.title": "Lifecycle",
   "competition.overview.lifecycle.state.draft":
     "Draft: uses one of your plan's active competition slots. Deleting it frees the slot, as does finishing it once published.",
@@ -5437,9 +5201,7 @@ export const en: Catalog = {
   "competition.overview.kpi.label": "Competition indicators",
   "competition.overview.kpi.teams": "Approved teams",
   "competition.overview.kpi.officialized": "Officialized",
-  "competition.overview.kpi.applications": "Entries to review",
   "competition.overview.kpi.upcoming": "Upcoming encounters",
-  "competition.overview.kpi.awaiting": "No official result",
   "competition.overview.kpi.pending": "To resolve",
   "competition.overview.pending.title": "Pending",
   "competition.overview.pending.count": ({ count }) =>
@@ -5471,10 +5233,6 @@ export const en: Catalog = {
   "competition.overview.teams.empty.description":
     "Invite captains or approve applications to fill the competition.",
   "competition.overview.teams.empty.action": "Manage teams",
-  "competition.overview.teams.column.team": "Team",
-  "competition.overview.teams.column.eaClub": "EA club",
-  "competition.overview.teams.column.roster": "Roster",
-  "competition.overview.teams.column.status": "Status",
   "competition.overview.teams.ea.linked": "EA club linked",
   "competition.overview.teams.ea.unlinked": "Not linked",
   "competition.overview.teams.roster": ({ count, max }) => `${count} of ${max} players`,
@@ -5706,26 +5464,16 @@ export const en: Catalog = {
   "fixture.agenda.nextDate": "Next date",
   "fixture.agenda.jumpTo": "Jump to date",
   "fixture.agenda.jumpLabel": "Jump to a schedule date",
-  "fixture.agenda.overview": "Schedule overview",
-  "fixture.agenda.noNextDate": "No dates ahead",
-  "fixture.agenda.dates": "Dates",
-  "fixture.agenda.encounters": "Encounters",
-  "fixture.agenda.timeZone": "Time zone",
   "fixture.month.label": "Schedule month",
   "fixture.month.previous": "Previous month",
   "fixture.month.next": "Next month",
-  "fixture.month.goToNext": "Next date",
   "fixture.month.activeDates": ({ count }) =>
     Number(count) === 1 ? "1 match date" : `${count} match dates`,
   "fixture.month.day": ({ date, count }) =>
     `${date}: ${Number(count) === 1 ? "1 encounter" : `${count} encounters`}`,
-  "fixture.month.more": ({ count }) => `+${count} more`,
   "fixture.month.emptyMonth": "No encounters this month.",
   "fixture.month.goTo": ({ month }) => `Go to ${month}`,
-  "fixture.rounds.current": "Up next",
-  "fixture.rounds.count": ({ count }) => (Number(count) === 1 ? "1 round" : `${count} rounds`),
   "fixture.rounds.emptyRound": "No encounters match these filters.",
-  "fixture.rounds.scroll": ({ stage }) => `${stage} rounds`,
   "portal.nav.sections": "Sections",
   "portal.nav.open": "More sections",
   "portal.nav.label": "Competition sections",
@@ -5973,7 +5721,6 @@ export const en: Catalog = {
   "portal.encounter.origin.walkover": "Walkover",
   "portal.encounter.origin.administrative_defeat": "Administrative defeat",
   "portal.encounter.status.official": "Official",
-  "portal.encounter.status.closed": "Closed",
   "portal.encounter.versus": "vs",
   "portal.encounter.label": ({ home, away }) => `${home} against ${away}`,
   "portal.encounter.matchShort": ({ number }) => `M${number}`,
@@ -6117,7 +5864,6 @@ export const en: Catalog = {
   "portal.rules.stage.knockout": "Knockout",
   "portal.viewTable": "View table",
   "portal.rules.bracketLink": "View bracket",
-  "portal.rules.points": "Points (win, draw, loss)",
   "portal.rules.matches": "Official matches per encounter",
   "portal.rules.pointValue": (params) =>
     Math.abs(count(params)) === 1 ? `${params.points} pt` : `${params.points} pts`,
@@ -6211,9 +5957,10 @@ export const en: Catalog = {
   "auth.resetPassword.successDescription":
     "We signed you out of all sessions. Sign in with your new password.",
   "auth.verifyEmail.documentTitle": "Confirm email",
-  "invitations.accept.title": "Join a competition",
+  "invitations.accept.title": "Accept invitation",
   "invitations.accept.pageTitle": "Accept invitation",
-  "invitations.accept.description": "Use the code or link you received to join the competition.",
+  "invitations.accept.description":
+    "Use the code or link you received to join the organization or competition.",
   "invitations.accept.inputLabel": "Invitation code or link",
   "invitations.accept.placeholder": "Code or link",
   "invitations.accept.tokenRequired": "Enter a code or paste the invitation link.",
@@ -6224,7 +5971,7 @@ export const en: Catalog = {
   "invitations.accept.recognized": "Link recognized. Confirm to join.",
   "invitations.accept.help": "Where can I find my invitation?",
   "invitations.accept.helpText":
-    "Look for the message from the competition organizer. If your invitation expired, ask for a new one.",
+    "Look for the message from whoever invited you to the organization or competition. If your invitation expired, ask for a new one.",
   "invitations.accept.submitting": "Processing…",
   "invitations.accept.retryIn": ({ seconds }) => `Retry in ${seconds}s`,
   "invitations.accept.verifyAndRetry":
@@ -6238,6 +5985,7 @@ export const en: Catalog = {
   "invitations.accept.error.revoked": "The invitation was revoked.",
   "invitations.accept.error.exhausted": "This invitation has reached its maximum number of uses.",
   "invitations.accept.error.invalid": "The invitation is no longer valid.",
+  "invitations.accept.error.staffLimit": "The organization has reached its plan's staff limit.",
   "invitations.accept.error.generic": "We couldn't accept the invitation. Try again.",
   "invitations.create.title": "Invite players",
   "invitations.create.description":
@@ -6254,7 +6002,7 @@ export const en: Catalog = {
   "rosterInvitations.accept.invalidInput":
     "Check the code or paste a roster invitation link from this site.",
   "rosterInvitations.accept.recognized": "Roster link recognized. Confirm to join.",
-  "rosterInvitations.accept.wrongKind": "This is a competition invitation.",
+  "rosterInvitations.accept.wrongKind": "This link is for an organization or competition.",
   "rosterInvitations.accept.goToCompetition": "Go to Accept invitation",
   "rosterInvitations.accept.help": "Where is my invitation?",
   "rosterInvitations.accept.helpText":
@@ -6284,7 +6032,6 @@ export const en: Catalog = {
   "player.invitations.list.searchLabel": "Search by club or person",
   "player.invitations.list.emptySearch": "No results match your search.",
   "player.invitations.detail.ariaLabel": ({ club }) => `Invitation details from ${club}`,
-  "player.invitations.detail.eyebrow": "Team invitation",
   "player.invitations.detail.invitedBy": "Invited by",
   "player.invitations.detail.recipient": "Recipient",
   "player.invitations.detail.recipientFallback": "Your account",
@@ -6329,7 +6076,6 @@ export const en: Catalog = {
   "filters.remove": ({ filter }) => `Remove filter ${filter}`,
   "disputes.filter.label": "Filter disputes",
   "disputes.filter.status": "Status",
-  "disputes.filter.allStatuses": "All statuses",
   "disputes.filter.team": "Team",
   "disputes.filter.allTeams": "All teams",
   "disputes.list.filteredEmpty.title": "No disputes match these filters",
@@ -6352,8 +6098,6 @@ export const en: Catalog = {
   "org.competitions.tabs.active": "Active",
   "org.competitions.tabs.drafts": "Drafts",
   "org.competitions.tabs.finished": "Finished",
-  "org.competitions.table.label": "Competitions list",
-  "org.competitions.table.capacity": "Capacity",
   "org.competitions.capacity.noData": "No data",
   "org.competitions.capacity.ratio": ({ approved, max }) => `${approved} / ${max}`,
   "org.competitions.actions.encounters": "Encounters",

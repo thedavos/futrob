@@ -54,13 +54,6 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     fontVariantNumeric: "tabular-nums",
   },
-  footer: {
-    borderTopWidth: 1,
-    borderTopStyle: "solid",
-    borderTopColor: colors.border,
-    backgroundColor: "transparent",
-    fontWeight: "var(--font-weight-semibold)",
-  },
   row: {
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
@@ -98,12 +91,6 @@ const styles = stylex.create({
       default: "0.75rem",
       ":has([role=checkbox])": 0,
     },
-  },
-  caption: {
-    marginTop: "0.75rem",
-    fontSize: "var(--text-sm)",
-    lineHeight: "1.25rem",
-    color: colors.mutedForeground,
   },
   empty: {
     height: "8rem",
@@ -164,16 +151,6 @@ function TableBody({
   return <tbody data-slot="table-body" {...applyProps(className, style)} {...props} />;
 }
 
-function TableFooter({
-  className,
-  style,
-  ...props
-}: Omit<React.ComponentProps<"tfoot">, "className"> & { className?: HostClassName }) {
-  return (
-    <tfoot data-slot="table-footer" {...applyProps(className, style, styles.footer)} {...props} />
-  );
-}
-
 function TableRow({
   className,
   style,
@@ -221,20 +198,6 @@ function TableCell({ className, style, align = "start", ...props }: TableCellPro
   );
 }
 
-function TableCaption({
-  className,
-  style,
-  ...props
-}: Omit<React.ComponentProps<"caption">, "className"> & { className?: HostClassName }) {
-  return (
-    <caption
-      data-slot="table-caption"
-      {...applyProps(className, style, styles.caption)}
-      {...props}
-    />
-  );
-}
-
 function TableEmpty({
   children,
   className,
@@ -257,15 +220,5 @@ function TableEmpty({
   );
 }
 
-export {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableEmpty,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-};
+export { Table, TableBody, TableCell, TableEmpty, TableHead, TableHeader, TableRow };
 export type { TableCellProps, TableHeadProps, TableProps };

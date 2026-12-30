@@ -1,6 +1,7 @@
-import type { AcceptCompetitionInvitationResponse } from "@futrob/api-contracts";
+import type { RedeemInvitationResponse } from "@futrob/api-contracts";
 import { isRedirect, redirect } from "@tanstack/react-router";
 import { FutrobApiError } from "@futrob/sdk";
+import { onAnyIdentityPurge } from "@/shared/presentation/query/identity-change.ts";
 import { createRunOnceByKey } from "@/shared/presentation/run-once-by-key.ts";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
@@ -8,13 +9,15 @@ import type { SupportError } from "@/shared/presentation/support-error-alert.tsx
 import { invitationAcceptErrorKey } from "./invitation-accept-errors.ts";
 import { organizationsBrowserClient } from "./organizations-browser-client.ts";
 
-const once = createRunOnceByKey<AcceptCompetitionInvitationResponse>();
+const once = createRunOnceByKey<RedeemInvitationResponse>();
+// Never carry one actor's invitation outcome across sign-out or account switches.
+onAnyIdentityPurge(() => once.clear());
 
 /**
  * POST accept for a deep-link token, at most once per token until `forgetInvitationAccept`.
  * The product API is idempotent for the same actor (re-accept returns the membership, not an error).
  */
-export function acceptInvitationOnce(token: string): Promise<AcceptCompetitionInvitationResponse> {
+export function acceptInvitationOnce(token: string): Promise<RedeemInvitationResponse> {
   return once.run(token, () => organizationsBrowserClient.acceptInvitation({ token }));
 }
 
@@ -26,7 +29,14 @@ export function resetInvitationAcceptOnceForTests(): void {
   once.clear();
 }
 
-export function competitionInvitationRedirect(accepted: AcceptCompetitionInvitationResponse) {
+export function invitationRedirect(accepted: RedeemInvitationResponse) {
+  if (accepted.destination.kind === "organization") {
+    return {
+      to: "/orgs/$orgId",
+      params: { orgId: accepted.destination.organizationId },
+      replace: true,
+    } as const;
+  }
   return {
     to: "/orgs/$orgId/competitions/$competitionId",
     params: {
@@ -78,20 +88,25 @@ export type InvitationAcceptLoaderResult =
 
 /**
  * `beforeAccept` runs first and may redirect elsewhere; if it fails, the link is not redeemed
- * and the page offers a retry.
+ * and the page offers a retry. `onAccepted` refreshes client caches before redirecting.
  */
-export async function loadCompetitionInvitationAccept(
+export async function loadInvitationAccept(
   token: string,
   preload: boolean,
   beforeAccept?: () => Promise<void>,
+  onAccepted?: (accepted: RedeemInvitationResponse) => Promise<void>,
 ): Promise<InvitationAcceptLoaderResult> {
   if (preload) return { kind: "preload" };
   try {
     await beforeAccept?.();
     const accepted = await acceptInvitationOnce(token);
-    throw redirect(competitionInvitationRedirect(accepted));
+    await onAccepted?.(accepted).catch(() => undefined);
+    throw redirect(invitationRedirect(accepted));
   } catch (caught) {
     if (isRedirect(caught)) throw caught;
+    if (caught instanceof FutrobApiError && caught.status === 401) {
+      forgetInvitationAccept(token);
+    }
     return {
       kind: "error",
       error: invitationAcceptFailure(caught instanceof Error ? caught : null),

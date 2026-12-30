@@ -151,9 +151,6 @@ export function createBillingModule(
         subscriptions,
         clock: deps.clock,
       }),
-      checkFeature,
-      consumeQuota,
-      releaseQuota,
       listPlans: new ListOrganizationPlansUseCase(catalog),
       getOrganizationPlan: new GetOrganizationPlanUseCase({
         authorization: deps.authorization,

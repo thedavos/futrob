@@ -332,7 +332,6 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
               r.version AS rules_version,
               r.regular_stage,
               r.knockout_stage,
-              r.away_goals_enabled,
               r.max_roster_size,
               r.ranking_minimum_matches,
               r.ranking_minimum_team_minutes_ratio,
@@ -349,7 +348,6 @@ export class PostgresCompetitionRepository implements CompetitionRepository {
         version: row.rules_version,
         regular_stage: row.regular_stage,
         knockout_stage: row.knockout_stage,
-        away_goals_enabled: row.away_goals_enabled,
         max_roster_size: row.max_roster_size,
         ranking_minimum_matches: row.ranking_minimum_matches,
         ranking_minimum_team_minutes_ratio: row.ranking_minimum_team_minutes_ratio,
@@ -364,7 +362,6 @@ export interface CompetitionRow {
   organization_id: string;
   name: string;
   status: string;
-  modality?: string;
   game_edition: string;
   platform: string;
   region: string;

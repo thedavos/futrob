@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@tanstack/react-router";
 import { CaretRightIcon, CompassIcon, SwapIcon, TrophyIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";

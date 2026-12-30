@@ -1,5 +1,3 @@
-"use client";
-
 import { useScheduleChanges } from "@/modules/scheduling/presentation/schedule-change-queries.ts";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { useDisputeReview } from "./dispute-review-queries.ts";

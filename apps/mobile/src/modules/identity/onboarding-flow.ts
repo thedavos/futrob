@@ -16,6 +16,7 @@ import {
   clearOnboardingDraft,
   emptyOnboardingDraft,
   loadOnboardingDraft,
+  peekPendingInvitation,
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "./onboarding-draft.ts";
@@ -223,8 +224,13 @@ export class NativeOnboardingFlow {
             }
           : null,
       });
+      const pendingInvitation = await peekPendingInvitation();
       await clearOnboardingDraft();
-      return { route: "/player" };
+      return {
+        route: pendingInvitation
+          ? `/invitations/accept/${encodeURIComponent(pendingInvitation)}`
+          : "/player",
+      };
     } finally {
       this.active = false;
     }

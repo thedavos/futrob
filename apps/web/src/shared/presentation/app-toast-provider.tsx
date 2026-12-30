@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { ToastProvider } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";

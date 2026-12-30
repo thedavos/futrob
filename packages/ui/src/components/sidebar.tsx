@@ -192,21 +192,6 @@ const styles = stylex.create({
   },
 });
 
-export const sidebarMenuButtonStyles = {
-  base: styles.menuButton,
-  active: styles.menuButtonActive,
-  inactive: styles.menuButtonInactive,
-  dense: styles.menuButtonDense,
-  defaultDensity: styles.menuButtonDefault,
-  compact: styles.menuButtonCompact,
-} as const;
-
-/** StyleX map for menu-button variants. Prefer `sidebarMenuButtonStyles` + `applyProps`. */
-export const sidebarMenuButtonVariants = {
-  active: styles.menuButtonActive,
-  dense: styles.menuButtonDense,
-} as const;
-
 function SidebarProvider({
   children,
   className,

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   clearOnboardingDraft,
+  clearPendingInvitation,
   emptyOnboardingDraft,
   loadOnboardingDraft,
   saveOnboardingDraft,
+  savePendingInvitation,
   type OnboardingDraft,
 } from "./onboarding-draft.ts";
 import { NativeOnboardingFlow, stepsForPath, type OnboardingGateway } from "./onboarding-flow.ts";
@@ -314,4 +316,19 @@ it("keeps the organizer's game account as an optional detour and submits it on c
     gameAccount: { identifier: "CaptainEA", platform: "xbox", gameEdition: "fc27" },
   });
   expect((await loadOnboardingDraft("organizer-optional")).path).toBeNull();
+});
+
+it("resumes a pending organization invitation after finishing personal onboarding (#565)", async () => {
+  await savePendingInvitation("org-staff-onboarding-token");
+  try {
+    const api = gateway();
+    const flow = await NativeOnboardingFlow.load("ana", status("player", "review"), api.client);
+    await expect(flow.finish()).resolves.toEqual({
+      route: "/invitations/accept/org-staff-onboarding-token",
+    });
+    expect(api.completePlayerOnboarding).toHaveBeenCalledTimes(1);
+    expect(api.completeInvitationOnboarding).not.toHaveBeenCalled();
+  } finally {
+    await clearPendingInvitation();
+  }
 });

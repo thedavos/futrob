@@ -15,7 +15,6 @@ import type {
   ConfirmationAction,
   ConfirmationActionDetails,
   ConfirmationActionType,
-  ConfirmationCapacity,
 } from "../domain/entities/confirmation-action.ts";
 import type { MatchDispute } from "../domain/entities/match-dispute.ts";
 import type {
@@ -157,15 +156,6 @@ export async function authorizeOperator(
   return decision.allowed;
 }
 
-export function rivalTeamOf(
-  encounter: EncounterScheduleSnapshot,
-  teamId: string | null,
-): TeamId | null {
-  if (teamId === encounter.homeTeamId) return encounter.awayTeamId;
-  if (teamId === encounter.awayTeamId) return encounter.homeTeamId;
-  return null;
-}
-
 /** Rejects a command the current status does not accept, with the most specific error. */
 export function statusConflict(
   selection: OfficialMatchSelection | null,
@@ -247,7 +237,6 @@ export function buildAction(
     readonly reason?: string | null;
     readonly officialResultId?: string | null;
     readonly details?: ConfirmationActionDetails | null;
-    readonly capacity?: ConfirmationCapacity;
     readonly occurredAt?: Date;
     /** Audit-only entries pass `null` so they never look like a replayable command. */
     readonly commandKey?: string | null;
@@ -267,7 +256,7 @@ export function buildAction(
     versionAfter: input.versionAfter,
     actorId: context.actor.actorId,
     teamId: context.actor.capacity === "team" ? context.actor.teamId : null,
-    capacity: input.capacity ?? context.actor.capacity,
+    capacity: context.actor.capacity,
     reason: redactOptionalAuditReason(input.reason ?? null),
     commandKey: input.commandKey === undefined ? context.commandKey : input.commandKey,
     requestFingerprint: input.commandKey === null ? null : (context.fingerprint?.opaque ?? null),

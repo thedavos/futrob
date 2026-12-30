@@ -88,7 +88,6 @@ export function createResultsModule(input: {
       : new InMemoryEncounterCandidateAssociationRepository());
 
   const officialResultReader: OfficialResultReaderPort = {
-    getApprovedByEncounter: (encounterId) => results.findApprovedByEncounter(encounterId),
     getLatestByEncounter: (encounterId) => results.findLatestByEncounter(encounterId),
     getById: (officialResultId) => results.findById(officialResultId),
     listByCompetition: (competitionId, organizationId) =>

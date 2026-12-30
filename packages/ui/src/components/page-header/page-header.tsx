@@ -6,7 +6,6 @@ import { applyProps, type HostClassName } from "#styles/apply";
 import { media } from "#styles/media.stylex";
 import { typography } from "#styles/typography";
 
-import { Eyebrow } from "../eyebrow/index.ts";
 import { Subtitle } from "../subtitle/index.ts";
 
 const styles = stylex.create({
@@ -17,9 +16,6 @@ const styles = stylex.create({
     alignItems: "start",
     columnGap: "1rem",
     rowGap: "0.25rem",
-  },
-  eyebrow: {
-    gridColumnStart: 1,
   },
   /** One ramp step (24 px) above `typography.heading` so the page h1 outranks panel h2s. */
   title: {
@@ -58,20 +54,6 @@ function PageHeader({
 }: Omit<ComponentProps<"header">, "className"> & { className?: HostClassName }) {
   return (
     <header data-slot="page-header" {...applyProps(className, style, styles.root)} {...props} />
-  );
-}
-
-function PageHeaderEyebrow({
-  className,
-  style,
-  ...props
-}: Omit<ComponentProps<"p">, "className"> & { className?: HostClassName }) {
-  return (
-    <Eyebrow
-      data-slot="page-header-eyebrow"
-      {...applyProps(className, style, styles.eyebrow)}
-      {...props}
-    />
   );
 }
 
@@ -140,4 +122,4 @@ function PageHeaderActions({
   );
 }
 
-export { PageHeader, PageHeaderActions, PageHeaderDescription, PageHeaderEyebrow, PageHeaderTitle };
+export { PageHeader, PageHeaderActions, PageHeaderDescription, PageHeaderTitle };

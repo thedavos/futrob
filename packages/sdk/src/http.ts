@@ -14,8 +14,6 @@ import {
 } from "./errors.ts";
 import type { HttpResponseBody } from "./wire-body.ts";
 
-export type { HttpResponseBody } from "./wire-body.ts";
-
 /** Per-request overrides layered on top of the client configuration. */
 export interface RequestOptions {
   /** Aborts in-flight attempts. Aborted requests are never retried. */

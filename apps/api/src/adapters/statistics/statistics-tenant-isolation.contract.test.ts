@@ -256,15 +256,12 @@ function tenantIsolationContract(name: string, createRepositories: () => Reposit
       await repos.standings.upsert(standingA);
       await repos.rankings.replaceForCompetition(COMP_A, ORG_A, [rankingA]);
       await repos.playerContributions.saveMany([playerContributionA]);
-      await repos.playerCompetitionStats.upsert(playerStatsA);
+      await repos.playerCompetitionStats.upsertMany([playerStatsA]);
     });
 
     it("hides Org A data from Org B reads and protects Org A rows from Org B deletes and replacements", async () => {
       // Reads with Org B return empty / null.
       expect(await repos.teamContributions.listByCompetition(COMP_A, ORG_B)).toEqual([]);
-      expect(
-        await repos.teamCompetitionStats.findByTeamAndCompetition(TEAM_A, COMP_A, ORG_B),
-      ).toBeNull();
       expect(await repos.teamCompetitionStats.listByCompetition(COMP_A, ORG_B)).toEqual([]);
       expect(await repos.standings.findByCompetition(COMP_A, ORG_B)).toBeNull();
       expect(await repos.rankings.listByCompetition(COMP_A, ORG_B)).toEqual([]);
@@ -291,7 +288,6 @@ function tenantIsolationContract(name: string, createRepositories: () => Reposit
         { ...rankingA, organizationId: ORG_B, sourceRevisionMax: 99 },
       ]);
       await repos.playerContributions.deleteByCompetition(COMP_A, ORG_B);
-      await repos.playerCompetitionStats.deleteByPlayerAndCompetition(PLAYER_A, COMP_A, ORG_B);
       await repos.playerCompetitionStats.deleteByPlayersAndCompetition([PLAYER_A], COMP_A, ORG_B);
       await repos.playerCompetitionStats.deleteByCompetition(COMP_A, ORG_B);
 
@@ -299,9 +295,6 @@ function tenantIsolationContract(name: string, createRepositories: () => Reposit
       expect(await repos.teamContributions.listByCompetition(COMP_A, ORG_A)).toEqual([
         teamContributionA,
       ]);
-      expect(
-        await repos.teamCompetitionStats.findByTeamAndCompetition(TEAM_A, COMP_A, ORG_A),
-      ).toEqual(teamStatsA);
       expect(await repos.teamCompetitionStats.listByCompetition(COMP_A, ORG_A)).toEqual([
         teamStatsA,
       ]);

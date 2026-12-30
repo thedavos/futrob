@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { Navigate } from "@tanstack/react-router";
 import { useOnboardingStatusQuery } from "@/modules/identity/presentation/identity-queries.ts";

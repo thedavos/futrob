@@ -207,6 +207,8 @@ export function EncounterOverviewTab({
       ? "review"
       : "selection";
 
+  const selectionTabLabel = t(hasReviewTab ? "encounter.detail.ea" : "encounter.tabs.selection");
+
   return (
     <Card aria-labelledby="encounter-overview-pending" className={styles.panelCard}>
       <div {...applyStyles(styles.panelCardHeader)}>
@@ -214,7 +216,9 @@ export function EncounterOverviewTab({
           <Heading as="h2" id="encounter-overview-pending">
             {t("encounter.overview.pendingTitle")}
           </Heading>
-          <Caption>{t("encounter.overview.pendingDescription")}</Caption>
+          <Caption>
+            {t("encounter.overview.pendingDescription", { tab: selectionTabLabel })}
+          </Caption>
         </div>
         <Button onClick={() => onNavigateTab(primaryTarget)} variant="default">
           {primaryTarget === "review"

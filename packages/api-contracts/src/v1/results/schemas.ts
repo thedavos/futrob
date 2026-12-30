@@ -344,9 +344,7 @@ export const recordAdministrativeResultRequestSchema = selectionCommandSchema.ex
 });
 
 export type AdministrativeResultKind = z.infer<typeof administrativeResultKindSchema>;
-export type AdministrativeResultSlotDto = z.infer<typeof administrativeResultSlotSchema>;
 export type AdministrativeResultOriginDto = z.infer<typeof administrativeResultOriginSchema>;
-export type OfficialSlotSource = z.infer<typeof officialSlotSourceSchema>;
 export type RecordAdministrativeResultRequest = z.input<
   typeof recordAdministrativeResultRequestSchema
 >;

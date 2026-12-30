@@ -17,7 +17,6 @@ const recipientsFieldSchema = z
 
 const resendWebhookPayloadSchema = z.object({
   type: z.string().min(1),
-  created_at: z.string().optional(),
   data: z
     .object({
       email_id: z.string().optional(),
@@ -25,8 +24,6 @@ const resendWebhookPayloadSchema = z.object({
       bounce: z
         .object({
           type: z.string().optional(),
-          subType: z.string().optional(),
-          message: z.string().optional(),
         })
         .optional(),
     })

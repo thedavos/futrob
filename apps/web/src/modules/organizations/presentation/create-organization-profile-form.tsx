@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useQueryClient } from "@tanstack/react-query";

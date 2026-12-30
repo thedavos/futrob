@@ -108,8 +108,6 @@ export function createFakeOnboardingGateway(input?: {
   completeError?: FutrobApiError;
   /** Typed name-availability failure with optional support code. */
   checkNameError?: FutrobApiError;
-  /** Typed save-progress failure with optional support code. */
-  saveError?: FutrobApiError;
   inspectError?: FutrobApiError;
   inspectInvitation?: OnboardingGateway["inspectCompetitionInvitation"];
   organizationNameAvailable?: boolean;
@@ -142,7 +140,6 @@ export function createFakeOnboardingGateway(input?: {
       return { available: input?.organizationNameAvailable ?? true };
     },
     async saveProgress(next) {
-      if (input?.saveError) throw input.saveError;
       if (input?.failSave) throw new Error("story.save_failed");
       if (input?.pendingSave) return await new Promise<OnboardingStatusDto>(() => undefined);
       path = next.path;
@@ -279,13 +276,6 @@ function createOnboardingStoryRouter(
       path: "/player",
       validateSearch: playerHomeSearchSchema,
       component: StoryPlayerHome,
-    }),
-    createRoute({
-      getParentRoute: () => rootRoute,
-      path: "/orgs",
-      component: () => (
-        <main {...applyProps(undefined, undefined, styles.stub)}>Organizaciones</main>
-      ),
     }),
     createRoute({
       getParentRoute: () => rootRoute,

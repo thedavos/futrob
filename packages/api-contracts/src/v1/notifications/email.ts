@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const emailLocaleSchema = z.enum(["es", "en"]);
-export type EmailLocaleDto = z.infer<typeof emailLocaleSchema>;
 
 /**
  * The actor's email settings. `nonCriticalEmail: false` stops reminders and updates;
@@ -26,7 +25,6 @@ export type SaveEmailPreferencesResponse = z.infer<typeof saveEmailPreferencesRe
 export const unsubscribeEmailRequestSchema = z.object({
   token: z.string().min(1).max(200),
 });
-export type UnsubscribeEmailRequest = z.infer<typeof unsubscribeEmailRequestSchema>;
 
 export const unsubscribeEmailResponseSchema = z.object({
   nonCriticalEmail: z.literal(false),

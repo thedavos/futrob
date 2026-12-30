@@ -57,8 +57,6 @@ export type CompetitionEncounter = {
   readonly administrativeKind: AdministrativeResultKind | null;
 };
 
-export type { CompetitionEncounterCursorKey } from "./paired-encounters.ts";
-
 export type CompetitionEncounters = {
   readonly competition: {
     readonly id: CompetitionId;

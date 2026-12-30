@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import * as stylex from "@stylexjs/stylex";
 
-import { titleWhenTruncated } from "#lib/title-when-truncated";
 import { applyProps, type HostClassName } from "#styles/apply";
 import { textAlign, type TextAlign } from "#styles/text-align";
 import { textTone } from "#styles/text-tone";
@@ -33,7 +32,6 @@ export type BodyProps = Omit<ComponentProps<"p">, "className"> & {
   align?: TextAlign;
   /** Cap the measure at 65ch. Off by default. */
   measure?: boolean;
-  truncate?: boolean;
 };
 
 function Body({
@@ -45,8 +43,6 @@ function Body({
   weight,
   align = "start",
   measure = false,
-  truncate = false,
-  title,
   children,
   ...props
 }: BodyProps) {
@@ -58,8 +54,6 @@ function Body({
       data-weight={weight}
       data-align={align}
       data-measure={measure ? "true" : undefined}
-      data-truncate={truncate ? "true" : undefined}
-      title={titleWhenTruncated(truncate, children, title)}
       {...applyProps(
         className,
         style,
@@ -70,7 +64,6 @@ function Body({
         weight && textWeight[weight],
         textAlign[align],
         measure && typography.measure,
-        truncate && typography.truncate,
       )}
       {...props}
     >

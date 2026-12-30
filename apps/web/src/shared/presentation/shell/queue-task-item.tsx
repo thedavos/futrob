@@ -1,5 +1,3 @@
-"use client";
-
 import type { ComponentProps } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps, applyStyles, typography, type Icon } from "@futrob/ui";

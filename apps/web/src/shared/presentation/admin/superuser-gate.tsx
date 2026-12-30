@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";

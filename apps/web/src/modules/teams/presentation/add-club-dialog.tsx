@@ -1,5 +1,3 @@
-"use client";
-
 import { useClubFeedback } from "./club-association-feedback.tsx";
 
 import { useState } from "react";

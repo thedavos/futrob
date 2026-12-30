@@ -1,5 +1,3 @@
-"use client";
-
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import type {
   GamePlatformDto,
@@ -26,6 +24,8 @@ export interface OnboardingDraft {
   readonly joiningCompetitionId: string | null;
   /** Open Player Plus billing after onboarding. Never grants access. */
   readonly playerPlus: boolean;
+  /** An organization invitation link to redeem right after finishing personal onboarding. */
+  readonly pendingOrganizationInvitationToken: string | null;
 }
 
 export function createEmptyDraft(): OnboardingDraft {
@@ -40,6 +40,7 @@ export function createEmptyDraft(): OnboardingDraft {
     selectedExternalClub: null,
     joiningCompetitionId: null,
     playerPlus: false,
+    pendingOrganizationInvitationToken: null,
   };
 }
 

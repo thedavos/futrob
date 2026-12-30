@@ -16,7 +16,6 @@ export const activityKindSchema = z.enum([
   "ea_candidates",
   "upcoming_match",
 ]);
-export type ActivityKindDto = z.infer<typeof activityKindSchema>;
 
 export const activityOutcomeSchema = z.enum([
   "entry_approved",
@@ -29,7 +28,6 @@ export const activityOutcomeSchema = z.enum([
   "result_voided",
   "selection_reopened",
 ]);
-export type ActivityOutcomeDto = z.infer<typeof activityOutcomeSchema>;
 
 export const activityStatusSchema = z.enum(["open", "closed"]);
 export type ActivityStatusDto = z.infer<typeof activityStatusSchema>;
@@ -74,7 +72,6 @@ export const listActivitiesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(ACTIVITY_PAGE_LIMIT.max).optional(),
   cursor: z.string().min(1).max(200).optional(),
 });
-export type ListActivitiesQuery = z.input<typeof listActivitiesQuerySchema>;
 
 export const listActivitiesResponseSchema = z.object({
   activities: z.array(activityEntrySchema),

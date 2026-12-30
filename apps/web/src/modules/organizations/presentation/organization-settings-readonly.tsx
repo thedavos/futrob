@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import type { OrganizationProfileDto } from "@futrob/api-contracts";
 import {

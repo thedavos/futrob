@@ -136,11 +136,3 @@ export interface ActivityEntry {
   readonly sourceName: ActivitySourceName;
   readonly sourceId: string;
 }
-
-export function isPending(entry: ActivityEntry, now: Date): boolean {
-  return (
-    entry.status === ACTIVITY_STATUS.open &&
-    entry.requiresAction &&
-    (entry.expiresAt === null || entry.expiresAt.getTime() > now.getTime())
-  );
-}

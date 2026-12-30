@@ -137,8 +137,6 @@ export const queryKeys = {
     plan: (organizationId: string) => [...queryKeys.billing.all, "plan", organizationId] as const,
     payments: (organizationId: string) =>
       [...queryKeys.billing.all, "payments", organizationId] as const,
-    paymentStatus: (organizationId: string, country: string) =>
-      [...queryKeys.billing.payments(organizationId), country] as const,
     disputes: () => [...queryKeys.billing.all, "disputes"] as const,
     disputeList: (offset: number) => [...queryKeys.billing.disputes(), "list", offset] as const,
     disputeReport: ({ provider, externalId }: Pick<DisputeRow, "provider" | "externalId">) =>

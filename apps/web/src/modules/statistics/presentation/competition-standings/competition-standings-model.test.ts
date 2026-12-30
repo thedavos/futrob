@@ -182,7 +182,6 @@ describe("standingsSummary", () => {
       bestDefense: { value: 7, perMatch: 1, teamIds: ["rv", "sq"] },
       computedResults: 9,
       teamCount: 3,
-      tableCount: 1,
     });
   });
 
@@ -212,7 +211,6 @@ describe("standingsSummary", () => {
       bestDefense: null,
       computedResults: 0,
       teamCount: 2,
-      tableCount: 1,
     });
   });
 
@@ -245,7 +243,6 @@ describe("standingsSummary", () => {
       bestDefense: { value: 0, teamIds: ["a1"] },
       computedResults: 2,
       teamCount: 4,
-      tableCount: 2,
     });
   });
 

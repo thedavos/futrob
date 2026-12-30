@@ -1,5 +1,3 @@
-"use client";
-
 import { RankingIcon, SealCheckIcon, SoccerBallIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { CompetitionStandingSnapshotDto } from "@futrob/api-contracts";

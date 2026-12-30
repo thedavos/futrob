@@ -280,20 +280,19 @@ export async function acceptReschedule(
 export async function expireDueScheduleChanges(
   context: SeedContext,
   organizationIds: ReadonlySet<string>,
-): Promise<number> {
+): Promise<void> {
   const due = await context.modules.scheduling.scheduleChangeExpiryFeed.listDue({
     dueAt: context.clock.now(),
     limit: 200,
   });
-  let expired = 0;
   for (const request of due) {
     if (!organizationIds.has(String(request.organizationId))) continue;
     const result = await context.modules.activityCommands.expireScheduleChangeProposal.execute({
       ...request,
       actorId: asActorId(context.systemActorId),
     });
-    if (result.isOk()) expired += 1;
-    else context.warn(`schedule change expiry ${request.requestId}: ${result.error.code}`);
+    if (result.isErr()) {
+      context.warn(`schedule change expiry ${request.requestId}: ${result.error.code}`);
+    }
   }
-  return expired;
 }

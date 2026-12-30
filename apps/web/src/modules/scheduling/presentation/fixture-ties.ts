@@ -2,7 +2,6 @@ import type {
   CompetitionFixtureView,
   FixtureEncounterView,
   FixtureRoundName,
-  FixtureSide,
   FixtureTieCandidate,
 } from "./competition-fixture-view.ts";
 
@@ -17,8 +16,6 @@ export type FixtureTie = {
   readonly round: FixtureRoundName;
   /** 1-based position inside its round. */
   readonly position: number;
-  /** The place as the draw names it; on a decided place, the Team now in it. */
-  readonly place: FixtureSide;
   readonly candidates: readonly FixtureTieCandidate[];
   /** The Team the organizer chose, or null while the place waits. */
   readonly decided: FixtureTieCandidate | null;
@@ -52,11 +49,10 @@ function tieOf(
     if (!place.tieBreak) return null;
     return {
       ...base,
-      place,
       candidates: place.tieBreak,
       decided: { teamId: place.teamId, name: place.name },
     };
   }
   if (place.kind === "bye" || !place.pendingTie) return null;
-  return { ...base, place, candidates: place.pendingTie, decided: null };
+  return { ...base, candidates: place.pendingTie, decided: null };
 }

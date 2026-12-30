@@ -202,9 +202,6 @@ export const styles = stylex.create({
     paddingInlineStart: "1rem",
     overflowWrap: "anywhere",
   },
-  footer: {
-    flexWrap: "wrap",
-  },
   dialogFields: {
     display: "flex",
     flexDirection: "column",

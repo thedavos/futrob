@@ -3,12 +3,9 @@ import type { ActorId, ClockPort, TeamId } from "@futrob/shared-kernel";
 import type { CompetitionRosterMembership, PlayerProfile } from "@futrob/teams";
 import {
   summarizeEncounter,
-  type EncounterSide,
   type EncounterSummary,
   type EncounterSummaryDependencies,
 } from "./encounter-summary.ts";
-
-export type NextEncounterSide = EncounterSide;
 
 export type MyNextEncounter = Omit<EncounterSummary, "resolutionMode">;
 

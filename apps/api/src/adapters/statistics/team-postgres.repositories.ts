@@ -151,14 +151,6 @@ export class PostgresTeamMatchContributionRepository implements TeamMatchContrib
     );
   }
 
-  async listByTeam(teamId: TeamId): Promise<TeamMatchContribution[]> {
-    const result = await getPgExecutor(this.pool).query<TeamContributionRow>(
-      `SELECT * FROM team_match_contributions WHERE team_id = $1`,
-      [teamId],
-    );
-    return this.rehydrateRows(result.rows);
-  }
-
   async listByEncounter(encounterId: EncounterId): Promise<TeamMatchContribution[]> {
     const result = await getPgExecutor(this.pool).query<TeamContributionRow>(
       `SELECT * FROM team_match_contributions WHERE encounter_id = $1`,
@@ -226,19 +218,6 @@ export class PostgresTeamCompetitionStatsRepository implements TeamCompetitionSt
         stats.updatedAt.toISOString(),
       ],
     );
-  }
-
-  async findByTeamAndCompetition(
-    teamId: TeamId,
-    competitionId: CompetitionId,
-    organizationId: OrganizationId,
-  ): Promise<TeamCompetitionStats | null> {
-    const result = await getPgExecutor(this.pool).query<TeamCompetitionStatsRow>(
-      `SELECT * FROM team_competition_stats WHERE team_id = $1 AND competition_id = $2 AND organization_id = $3`,
-      [teamId, competitionId, organizationId],
-    );
-    const row = result.rows[0];
-    return row ? rehydrateTeamCompetitionStats(row) : null;
   }
 
   async listByCompetition(

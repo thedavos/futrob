@@ -70,7 +70,6 @@ function createHarness(planLimits = fixedPlanLimits()) {
   return {
     competitions,
     entries,
-    shared,
     approve: new ApproveCompetitionEntryUseCase({
       planLimits,
       entries,

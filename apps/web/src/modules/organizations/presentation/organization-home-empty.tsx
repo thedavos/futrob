@@ -1,8 +1,10 @@
 "use client";
 
-import { TrophyIcon } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
+import { ShieldCheckIcon, TrophyIcon } from "@phosphor-icons/react";
 import { useId } from "react";
 import {
+  Button,
   EmptyState,
   EmptyStateActions,
   EmptyStateCopy,
@@ -34,6 +36,25 @@ export function OrganizationHomeEmpty({
           <CreateCompetitionButton compact organizationId={organizationId} />
         </EmptyStateActions>
       ) : null}
+    </EmptyState>
+  );
+}
+
+export function OrganizationHomeMemberOverview() {
+  const { t } = useI18n();
+  const titleId = useId();
+
+  return (
+    <EmptyState visual={ShieldCheckIcon} aria-labelledby={titleId}>
+      <EmptyStateCopy>
+        <EmptyStateTitle id={titleId}>{t("org.home.member.title")}</EmptyStateTitle>
+        <EmptyStateDescription>{t("org.home.member.description")}</EmptyStateDescription>
+      </EmptyStateCopy>
+      <EmptyStateActions>
+        <Button render={<Link to="/player/competitions" />} variant="secondary">
+          {t("org.home.member.action")}
+        </Button>
+      </EmptyStateActions>
     </EmptyState>
   );
 }

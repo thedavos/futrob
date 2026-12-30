@@ -123,7 +123,7 @@ export const Playground: Story = {
 export const Sides: Story = {
   render: () => (
     <div {...applyProps(undefined, undefined, styles.sides)}>
-      {(["left", "right", "top", "bottom", "adaptive"] as const).map((side) => (
+      {(["right", "bottom", "adaptive"] as const).map((side) => (
         <Sheet key={side}>
           <SheetTrigger render={<Button variant="outline" />}>{side}</SheetTrigger>
           <SheetContent side={side}>

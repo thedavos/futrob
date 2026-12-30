@@ -16,13 +16,11 @@ export const getMeBootstrapQuerySchema = z.object({
     .pipe(z.array(permissionSchema).min(1).max(200))
     .optional(),
 });
-export type GetMeBootstrapQuery = z.infer<typeof getMeBootstrapQuerySchema>;
 
 export const organizationCompetitionsGroupSchema = z.object({
   organizationId: z.string().min(1),
   competitions: z.array(competitionSchema),
 });
-export type OrganizationCompetitionsGroupDto = z.infer<typeof organizationCompetitionsGroupSchema>;
 
 export const getMeBootstrapResponseSchema = z.object({
   deletion: accountDeletionStatusSchema,

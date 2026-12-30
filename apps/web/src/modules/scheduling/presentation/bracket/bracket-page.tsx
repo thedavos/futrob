@@ -1,5 +1,3 @@
-"use client";
-
 import { TreeStructureIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import {

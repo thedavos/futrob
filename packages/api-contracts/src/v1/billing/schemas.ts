@@ -105,7 +105,6 @@ export const organizationPlanRequestSchema = z
     requestedAt: z.iso.datetime(),
   })
   .strict();
-export type OrganizationPlanRequest = z.infer<typeof organizationPlanRequestSchema>;
 
 export const getOrganizationPlanResponseSchema = z
   .object({

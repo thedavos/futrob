@@ -10,7 +10,6 @@ const meta = {
   args: {
     children: "Resultados auditados de la jornada en curso.",
     tone: "muted",
-    truncate: false,
   },
   argTypes: {
     tone: { control: "select", options: ["default", "muted"] },

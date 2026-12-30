@@ -2,15 +2,20 @@ import {
   createInvitationResponseSchema,
   createOrganizationResponseSchema,
   listOrganizationInvitationsResponseSchema,
+  listOrganizationMembersResponseSchema,
+  redeemInvitationResponseSchema,
 } from "@futrob/api-contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import {
   buildApp,
   buildAppWithModules,
+  onboardingCompetition,
   serviceHeaders,
   stubFetch,
 } from "@/http/http-app.harness.ts";
+import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
+import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
 import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 
@@ -374,5 +379,412 @@ describe("apps/api http organizations", () => {
 
     expect(res.status).toBe(401);
     expect(await res.json()).toMatchObject({ code: "api.unauthorized" });
+  });
+
+  it("unified POST /v1/invitations/accept redeems organization staff and member links without duplicating memberships (#565)", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-unified-organizer";
+    const staffActor = "actor-unified-staff";
+    const memberActor = "actor-unified-member";
+
+    const created = await app.request("/v1/organizations", {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({ name: "Liga Unificada", timeZone: "UTC" }),
+    });
+    expect(created.status).toBe(201);
+    const { organizationId } = await parseResponse(createOrganizationResponseSchema, created);
+
+    // Before redemption, the invited user cannot read organization members.
+    const beforeMembers = await app.request(`/v1/organizations/${organizationId}/members`, {
+      headers: serviceHeaders(staffActor),
+    });
+    expect(beforeMembers.status).toBe(403);
+
+    // Staff invitation (single-use)
+    const staffInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+
+    const redeemedStaff = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(staffActor),
+      body: JSON.stringify({ token: staffInvite.token }),
+    });
+    expect(redeemedStaff.status).toBe(200);
+    await expectMatchesOpenApi(redeemedStaff.clone(), "post", "/invitations/accept");
+    expect(await parseResponse(redeemInvitationResponseSchema, redeemedStaff)).toEqual({
+      organizationId,
+      organizationName: "Liga Unificada",
+      role: "staff",
+      competitionId: null,
+      competitionName: null,
+      competitionRole: null,
+      destination: { kind: "organization", organizationId },
+    });
+
+    // Repeat acceptance by the same actor is idempotent and creates no duplicates.
+    const redeemedStaffAgain = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(staffActor),
+      body: JSON.stringify({ token: staffInvite.token }),
+    });
+    expect(redeemedStaffAgain.status).toBe(200);
+    expect(await parseResponse(redeemInvitationResponseSchema, redeemedStaffAgain)).toEqual({
+      organizationId,
+      organizationName: "Liga Unificada",
+      role: "staff",
+      competitionId: null,
+      competitionName: null,
+      competitionRole: null,
+      destination: { kind: "organization", organizationId },
+    });
+
+    // Another actor trying the consumed single-use token gets 409.
+    const stolenStaff = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(memberActor),
+      body: JSON.stringify({ token: staffInvite.token }),
+    });
+    expect(stolenStaff.status).toBe(409);
+    expect(await stolenStaff.json()).toMatchObject({ code: "organizations.invitation_invalid" });
+
+    // Staff can now read organization members and sees organizer + staff (no duplicate).
+    const afterMembers = await app.request(`/v1/organizations/${organizationId}/members`, {
+      headers: serviceHeaders(staffActor),
+    });
+    expect(afterMembers.status).toBe(200);
+    const directory = await parseResponse(listOrganizationMembersResponseSchema, afterMembers);
+    expect(directory.members.map((m) => [m.actorId, m.role]).sort()).toEqual([
+      [organizer, "organizer"],
+      [staffActor, "staff"],
+    ]);
+
+    // Member invitation (multi-use)
+    const memberInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "member", redeemPolicy: "multi", maxRedemptions: 1 }),
+      }),
+    );
+
+    const redeemedMember = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(memberActor),
+      body: JSON.stringify({ token: memberInvite.token }),
+    });
+    expect(redeemedMember.status).toBe(200);
+    expect(await parseResponse(redeemInvitationResponseSchema, redeemedMember)).toEqual({
+      organizationId,
+      organizationName: "Liga Unificada",
+      role: "member",
+      competitionId: null,
+      competitionName: null,
+      competitionRole: null,
+      destination: { kind: "organization", organizationId },
+    });
+
+    // Multi-use replay by same actor succeeds; another actor hits 409 exhausted.
+    const memberReplay = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(memberActor),
+      body: JSON.stringify({ token: memberInvite.token }),
+    });
+    expect(memberReplay.status).toBe(200);
+
+    const memberExhausted = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders("actor-unified-extra"),
+      body: JSON.stringify({ token: memberInvite.token }),
+    });
+    expect(memberExhausted.status).toBe(409);
+    expect(await memberExhausted.json()).toMatchObject({
+      code: "organizations.invitation_exhausted",
+    });
+  });
+
+  it("unified POST /v1/invitations/accept redeems competition links and maps revoked, expired, and missing-competition errors (#565)", async () => {
+    const { app, modules } = buildAppWithModules(stubFetch);
+    const organizer = "actor-unified-comp-organizer";
+    const player = "actor-unified-comp-player";
+
+    const { organizationId, competition } = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        name: "Liga Mixta",
+        competition: onboardingCompetition,
+        gameAccount: null,
+      }),
+    });
+    const competitionId = competition.competition.id;
+
+    const compInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "captain" }),
+        },
+      ),
+    );
+
+    // Missing competition does not consume the invitation.
+    vi.spyOn(modules.competitions.getDraft, "execute").mockResolvedValueOnce(null);
+    const missingComp = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(player),
+      body: JSON.stringify({ token: compInvite.token }),
+    });
+    expect(missingComp.status).toBe(404);
+    expect(await missingComp.json()).toMatchObject({ code: "competitions.not_found" });
+
+    // Retrying once the competition exists succeeds and routes to the competition.
+    const redeemedComp = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(player),
+      body: JSON.stringify({ token: compInvite.token }),
+    });
+    expect(redeemedComp.status).toBe(200);
+    await expectMatchesOpenApi(redeemedComp.clone(), "post", "/invitations/accept");
+    expect(await parseResponse(redeemInvitationResponseSchema, redeemedComp)).toEqual({
+      organizationId,
+      organizationName: "Liga Mixta",
+      role: "member",
+      competitionId,
+      competitionName: "Copa Inicial",
+      competitionRole: "captain",
+      destination: { kind: "competition", organizationId, competitionId },
+    });
+
+    // Revoked organization invitation returns 400.
+    const revokedInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+    const revokeRes = await app.request(
+      `/v1/organizations/${organizationId}/invitations/${revokedInvite.invitationId}`,
+      { method: "DELETE", headers: serviceHeaders(organizer) },
+    );
+    expect(revokeRes.status).toBe(204);
+    const revokedAttempt = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders("actor-late-staff"),
+      body: JSON.stringify({ token: revokedInvite.token }),
+    });
+    expect(revokedAttempt.status).toBe(400);
+    expect(await revokedAttempt.json()).toMatchObject({ code: "organizations.invitation_revoked" });
+
+    // Expired organization invitation returns 400.
+    const expiringInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "member", expiresInMs: 1_000 }),
+      }),
+    );
+    const storedExpired = await modules.organizations.repositories.invitations.findById(
+      asOrganizationId(organizationId),
+      expiringInvite.invitationId,
+    );
+    expect(storedExpired).not.toBeNull();
+    await modules.organizations.repositories.invitations.expirePending(
+      asOrganizationId(organizationId),
+      expiringInvite.invitationId,
+      new Date(Date.parse(expiringInvite.expiresAt) + 1),
+    );
+    const expiredAttempt = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders("actor-expired-member"),
+      body: JSON.stringify({ token: expiringInvite.token }),
+    });
+    expect(expiredAttempt.status).toBe(400);
+    expect(await expiredAttempt.json()).toMatchObject({ code: "organizations.invitation_expired" });
+
+    // Staff invitation fails with 402 when the Free plan's last staff seat is already taken.
+    const staffInviteA = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+    const staffInviteB = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+    const staffWinner = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders("actor-seat-winner"),
+      body: JSON.stringify({ token: staffInviteA.token }),
+    });
+    expect(staffWinner.status).toBe(200);
+    const staffBlocked = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders("actor-seat-blocked"),
+      body: JSON.stringify({ token: staffInviteB.token }),
+    });
+    expect(staffBlocked.status).toBe(402);
+    expect(await staffBlocked.json()).toMatchObject({
+      code: "organizations.staff_limit_reached",
+    });
+
+    // Unknown token returns 404.
+    const notFound = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(player),
+      body: JSON.stringify({ token: "unknown-token" }),
+    });
+    expect(notFound.status).toBe(404);
+    expect(await notFound.json()).toMatchObject({ code: "organizations.invitation_not_found" });
+
+    // Unauthenticated returns 401.
+    const unauth = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: compInvite.token }),
+    });
+    expect(unauth.status).toBe(401);
+  });
+
+  it("previews invitation scopes read-only and returns persisted roles when accepting a second invite (#565)", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-preview-role-organizer";
+    const member = "actor-preview-role-member";
+
+    const { organizationId, competition } = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: serviceHeaders(organizer),
+      body: JSON.stringify({
+        name: "Liga Consistencia",
+        competition: onboardingCompetition,
+        gameAccount: null,
+      }),
+    });
+    const competitionId = competition.competition.id;
+
+    // Preview an organization staff invite without consuming it.
+    const orgStaffInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+    const orgPreview = await app.request("/v1/invitations/preview", {
+      method: "POST",
+      headers: serviceHeaders(member),
+      body: JSON.stringify({ token: orgStaffInvite.token }),
+    });
+    expect(orgPreview.status).toBe(200);
+    await expectMatchesOpenApi(orgPreview.clone(), "post", "/invitations/preview");
+    expect(await orgPreview.json()).toMatchObject({
+      kind: "organization",
+      organizationId,
+      organizationName: "Liga Consistencia",
+      role: "staff",
+    });
+
+    // Join the competition first as player (which also adds org membership as member).
+    const playerInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "player" }),
+        },
+      ),
+    );
+    const compPreview = await app.request("/v1/invitations/preview", {
+      method: "POST",
+      headers: serviceHeaders(member),
+      body: JSON.stringify({ token: playerInvite.token }),
+    });
+    expect(compPreview.status).toBe(200);
+    await expectMatchesOpenApi(compPreview.clone(), "post", "/invitations/preview");
+    expect(await compPreview.json()).toMatchObject({
+      kind: "competition",
+      organizationId,
+      competitionId,
+      competitionName: "Copa Inicial",
+      competitionRole: "player",
+    });
+
+    expect(
+      (
+        await app.request("/v1/invitations/accept", {
+          method: "POST",
+          headers: serviceHeaders(member),
+          body: JSON.stringify({ token: playerInvite.token }),
+        })
+      ).status,
+    ).toBe(200);
+
+    // Accepting a captain invitation as an existing player reports the persisted player role.
+    const captainInvite = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(
+        `/v1/organizations/${organizationId}/competitions/${competitionId}/invitations`,
+        {
+          method: "POST",
+          headers: serviceHeaders(organizer),
+          body: JSON.stringify({ role: "captain" }),
+        },
+      ),
+    );
+    const secondComp = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(member),
+      body: JSON.stringify({ token: captainInvite.token }),
+    });
+    expect(secondComp.status).toBe(200);
+    expect(await parseResponse(redeemInvitationResponseSchema, secondComp)).toMatchObject({
+      role: "member",
+      competitionRole: "player",
+      destination: { kind: "competition", organizationId, competitionId },
+    });
+
+    // Accepting an organization staff invitation as an existing member reports member on both first and replay.
+    const firstStaff = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(member),
+      body: JSON.stringify({ token: orgStaffInvite.token }),
+    });
+    const replayStaff = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(member),
+      body: JSON.stringify({ token: orgStaffInvite.token }),
+    });
+    expect([firstStaff.status, replayStaff.status]).toEqual([200, 200]);
+    expect(await parseResponse(redeemInvitationResponseSchema, firstStaff)).toMatchObject({
+      role: "member",
+      destination: { kind: "organization", organizationId },
+    });
+    expect(await parseResponse(redeemInvitationResponseSchema, replayStaff)).toMatchObject({
+      role: "member",
+      destination: { kind: "organization", organizationId },
+    });
   });
 });

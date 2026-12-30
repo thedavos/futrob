@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState, type FormEvent } from "react";
 import { navigationLink } from "@/shared/presentation/navigation-link.styles.ts";
 import * as stylex from "@stylexjs/stylex";

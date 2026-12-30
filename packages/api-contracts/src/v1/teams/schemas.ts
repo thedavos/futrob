@@ -18,7 +18,6 @@ export const playerProfileSchema = z.object({
   id: z.string().min(1),
   createdAt: z.string().datetime(),
 });
-export type PlayerProfileDto = z.infer<typeof playerProfileSchema>;
 
 export const playerGameAccountSchema = z.object({
   id: z.string().min(1),
@@ -72,7 +71,6 @@ export type AddMyPlayerGameAccountResponse = z.infer<typeof addMyPlayerGameAccou
 export const updateMyPlayerGameAccountParamsSchema = z.object({
   accountId: z.string().trim().min(1),
 });
-export type UpdateMyPlayerGameAccountParams = z.infer<typeof updateMyPlayerGameAccountParamsSchema>;
 
 export const updateMyPlayerGameAccountRequestSchema = playerGameAccountInputSchema.omit({
   providerExternalPlayerId: true,
@@ -122,7 +120,6 @@ export const createTeamResponseSchema = teamSchema;
 export type CreateTeamResponse = z.infer<typeof createTeamResponseSchema>;
 
 export const listOrganizationTeamsQuerySchema = optInCursorPaginationQuerySchema;
-export type ListOrganizationTeamsQuery = z.infer<typeof listOrganizationTeamsQuerySchema>;
 
 export const listOrganizationTeamsResponseSchema = z.object({
   teams: z.array(teamSchema),

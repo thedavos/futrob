@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import * as stylex from "@stylexjs/stylex";
 
-import { titleWhenTruncated } from "#lib/title-when-truncated";
 import { applyProps, type HostClassName } from "#styles/apply";
 import { media } from "#styles/media.stylex";
 import { textTone } from "#styles/text-tone";
@@ -78,30 +77,13 @@ function MetaTerm({
 
 export type MetaValueProps = Omit<ComponentProps<"dd">, "className"> & {
   className?: HostClassName;
-  truncate?: boolean;
 };
 
-function MetaValue({
-  className,
-  style,
-  truncate = false,
-  title,
-  children,
-  ...props
-}: MetaValueProps) {
+function MetaValue({ className, style, children, ...props }: MetaValueProps) {
   return (
     <dd
       data-slot="meta-value"
-      data-truncate={truncate ? "true" : undefined}
-      title={titleWhenTruncated(truncate, children, title)}
-      {...applyProps(
-        className,
-        style,
-        typography.host,
-        typography.caption,
-        textTone.default,
-        truncate && typography.truncate,
-      )}
+      {...applyProps(className, style, typography.host, typography.caption, textTone.default)}
       {...props}
     >
       {children}

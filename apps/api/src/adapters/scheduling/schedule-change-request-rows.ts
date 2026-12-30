@@ -382,5 +382,3 @@ function asProposalList(
   }
   return [first, ...rest];
 }
-
-export type RequestRow = z.infer<typeof requestRowSchema>;

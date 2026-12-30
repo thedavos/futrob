@@ -9,6 +9,7 @@ import {
   buildTeamIntent,
   EMPTY_TEAM_DRAFT,
   isTeamResponse,
+  matchCenterTeamSides,
   sendTeamIntent,
   teamCommandsFor,
   teamDraftReducer,
@@ -232,5 +233,53 @@ describe("isTeamResponse", () => {
   it("names only answers to the rival's proposal", () => {
     expect(["confirm", "reject", "propose_alternative"].every(isTeamResponse)).toBe(true);
     expect(["propose", "open_dispute", "review_dispute"].some(isTeamResponse)).toBe(false);
+  });
+});
+
+describe("matchCenterTeamSides", () => {
+  const ready = { status: "ready" as const, data: pendingSelection(["confirm"]) };
+  const forbidden = { status: "forbidden" as const };
+  const notApplicable = { status: "not_applicable" as const };
+
+  it("picks only the authorized away side for a dual-role organizer+captain when home is forbidden (#564)", () => {
+    expect(
+      matchCenterTeamSides({
+        access: { homeCanPropose: true, awayCanPropose: true },
+        selections: { home: forbidden, away: ready },
+      }),
+    ).toEqual(["away"]);
+  });
+
+  it("picks only the authorized home side when away is forbidden (#564)", () => {
+    expect(
+      matchCenterTeamSides({
+        access: { homeCanPropose: true, awayCanPropose: true },
+        selections: { home: ready, away: forbidden },
+      }),
+    ).toEqual(["home"]);
+  });
+
+  it("keeps both sides selectable when both reads are authorized", () => {
+    expect(
+      matchCenterTeamSides({
+        access: { homeCanPropose: true, awayCanPropose: true },
+        selections: { home: ready, away: ready },
+      }),
+    ).toEqual(["home", "away"]);
+  });
+
+  it("falls back to propose access when no side read is ready", () => {
+    expect(
+      matchCenterTeamSides({
+        access: { homeCanPropose: true, awayCanPropose: false },
+        selections: { home: forbidden, away: notApplicable },
+      }),
+    ).toEqual(["home"]);
+    expect(
+      matchCenterTeamSides({
+        access: { homeCanPropose: false, awayCanPropose: false },
+        selections: { home: notApplicable, away: notApplicable },
+      }),
+    ).toEqual([]);
   });
 });

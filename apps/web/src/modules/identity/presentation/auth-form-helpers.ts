@@ -46,7 +46,3 @@ export function getPasswordPolicyError(password: string): ParameterlessMessageKe
 
   return undefined;
 }
-
-export function isPasswordPolicyValid(password: string): boolean {
-  return getPasswordPolicyError(password) === undefined;
-}

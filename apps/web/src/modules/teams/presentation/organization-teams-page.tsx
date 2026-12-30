@@ -1,5 +1,3 @@
-"use client";
-
 import { OrganizationTeamsToolbar } from "./organization-teams-toolbar.tsx";
 import { useQueries } from "@tanstack/react-query";
 import { Alert, AlertDescription, applyStyles, Button, Caption, PageHeaderTitle } from "@futrob/ui";

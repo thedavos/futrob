@@ -1,5 +1,3 @@
-"use client";
-
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { useId, type ReactNode, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";

@@ -53,8 +53,12 @@ import * as standingsPoster from "./standings-poster.ts";
 import type { ReadStandings } from "./standings-poster-panel.tsx";
 import * as roundPoster from "./round-poster.ts";
 import { shareableRound, type RoundSharing } from "./round-share-button.tsx";
-import { PortalCalendarView, type PortalCalendar } from "./public-portal-calendar.tsx";
-import { coverLeadersFromRankings, PortalCoverView } from "./public-portal-cover.tsx";
+import { PortalCalendarView } from "./public-portal-calendar.tsx";
+import {
+  coverLeadersFromRankings,
+  PortalCoverView,
+  type PortalCalendar,
+} from "./public-portal-cover.tsx";
 import { PublicPortalLayout } from "./public-portal-layout.tsx";
 import { portalCalendarProgress, portalRankingSearchSchema } from "./public-portal-model.ts";
 import { PortalFrameLoading, PortalSectionLoading } from "./public-portal-skeleton.tsx";

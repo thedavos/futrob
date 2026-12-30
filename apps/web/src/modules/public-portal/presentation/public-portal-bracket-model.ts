@@ -116,16 +116,6 @@ export function publicBracketWinner(node: PublicBracketNode): PublicBracketSideK
   return encounter.status === "official" ? encounter.winner : null;
 }
 
-export function publicBracketChampionName(stage: PublicBracketStageLayout): string | null {
-  if (!stage.champion) return null;
-  const finalNode = stage.nodes.find((node) => node.id === stage.champion?.finalId);
-  if (!finalNode) return null;
-  const winner = publicBracketWinner(finalNode);
-  if (!winner) return null;
-  const side = finalNode.encounter[winner];
-  return side.kind === "team" ? side.name : null;
-}
-
 export function publicBracketMatchesTeam(
   encounter: PublicBracketEncounterDto,
   teamName: string | null,

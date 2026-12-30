@@ -1,5 +1,3 @@
-"use client";
-
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";

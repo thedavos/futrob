@@ -15,6 +15,7 @@ import {
   commandOutcomeOf,
   selectionSuccess,
   isSelectionRefusal,
+  matchCenterTeamSides,
   sendOperatorIntent,
   sendTeamIntent,
   type Attempt,
@@ -110,8 +111,6 @@ export interface MatchCenter {
   readonly review: ReviewPanelState;
 }
 
-const SIDES: readonly TeamSide[] = ["home", "away"];
-
 /**
  * 403 and 404 are refusals, never retried or shown as «no data». A 401 ends the session in the
  * transport (`getFutrobClient`), and only when the rejected bearer is still the stored one.
@@ -137,9 +136,10 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
 
   const sides: readonly TeamSide[] =
     belongsHere && matchCenter
-      ? SIDES.filter((side) =>
-          side === "home" ? matchCenter.access.homeCanPropose : matchCenter.access.awayCanPropose,
-        )
+      ? matchCenterTeamSides({
+          access: matchCenter.access,
+          selections: matchCenter.teamSelections,
+        })
       : [];
   const side = chosenSide && sides.includes(chosenSide) ? chosenSide : (sides[0] ?? null);
   const actingTeamId = belongsHere && view && side ? view[side].teamId : "";
@@ -244,7 +244,9 @@ export function useMatchCenter(scope: MatchScope): MatchCenter {
   })();
 
   const team: TeamPanelState =
-    side && actingTeamId
+    side &&
+    actingTeamId &&
+    !(operates && reviewRead.kind !== "forbidden" && teamRead.kind === "forbidden")
       ? {
           kind: "visible",
           resolve: resolve.status,

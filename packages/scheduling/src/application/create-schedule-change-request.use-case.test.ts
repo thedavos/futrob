@@ -4,7 +4,6 @@ import {
   asEncounterId,
   asOrganizationId,
   asTeamId,
-  compareTime,
   type AuthorizationPort,
   type DomainEvent,
   type EncounterId,
@@ -115,7 +114,7 @@ class FakeEncounterSchedules {
 
 class FakeScheduleChangeRequests implements Pick<
   ScheduleChangeRequestRepository,
-  "findByIdempotencyKey" | "listActiveByEncounter" | "listByEncounter" | "save"
+  "findByIdempotencyKey" | "listActiveByEncounter" | "save"
 > {
   readonly rows: ScheduleChangeRequest[] = [];
 
@@ -137,18 +136,6 @@ class FakeScheduleChangeRequests implements Pick<
         request.encounterId === targetEncounterId &&
         request.status === "open",
     );
-  }
-
-  async listByEncounter(orgId: OrganizationId, targetEncounterId: EncounterId) {
-    return this.rows
-      .filter(
-        (request) => request.organizationId === orgId && request.encounterId === targetEncounterId,
-      )
-      .sort((left, right) => {
-        const time = compareTime(left.createdAt, right.createdAt);
-        if (time !== 0) return time;
-        return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-      });
   }
 
   async save(request: ScheduleChangeRequest) {

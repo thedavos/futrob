@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, Body, Button, Caption, Card, typography } from "@futrob/ui";

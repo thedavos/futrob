@@ -9,10 +9,10 @@ const sessionScope = (generation: SessionGeneration) => [SESSION_SCOPE, generati
 export const mobileQueryKeys = {
   sessionGate: (generation: SessionGeneration) =>
     [...sessionScope(generation), "session-gate"] as const,
-  meBootstrap: (generation: SessionGeneration) =>
-    [...sessionScope(generation), "me-bootstrap"] as const,
   onboardingFlow: (generation: SessionGeneration, step: string) =>
     [...sessionScope(generation), "onboarding-flow", step] as const,
+  onboardingFlowAll: (generation: SessionGeneration) =>
+    [...sessionScope(generation), "onboarding-flow"] as const,
   playerHome: (generation: SessionGeneration, externalClubId: string | undefined) =>
     [...sessionScope(generation), "player-home", externalClubId] as const,
   /** Prefix of every player-home snapshot, for invalidation after game data changes. */

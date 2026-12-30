@@ -1,5 +1,3 @@
-"use client";
-
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { useCreateRosterInvitationMutation } from "../competition-team-queries.ts";
 import { rosterInvitationLink } from "../roster-invitation-link.ts";

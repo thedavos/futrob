@@ -1,5 +1,3 @@
-"use client";
-
 import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
 import { FilterChoices } from "@/shared/presentation/filters/filter-tabs.tsx";
 import { FilterSearch } from "@/shared/presentation/filters/filter-search.tsx";

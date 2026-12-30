@@ -1,5 +1,3 @@
-"use client";
-
 import { Link, useLocation } from "@tanstack/react-router";
 import { ArrowLeftIcon, CaretDownIcon, QuestionIcon } from "@phosphor-icons/react";
 import { applyStyles, Logo, PageHeaderTitle, TextLink, typography } from "@futrob/ui";
@@ -32,7 +30,7 @@ function InvitationReturn() {
   );
 }
 
-export function AcceptInvitationPage({ initialToken }: Readonly<{ initialToken?: string }>) {
+export function AcceptInvitationPage() {
   const { t } = useI18n();
   return (
     <main {...applyStyles(styles.main)}>
@@ -54,7 +52,7 @@ export function AcceptInvitationPage({ initialToken }: Readonly<{ initialToken?:
               {t("invitations.accept.description")}
             </p>
           </header>
-          <AcceptInvitationForm initialToken={initialToken} />
+          <AcceptInvitationForm />
           <details {...applyStyles(styles.help)}>
             <summary {...applyStyles(typography.body, styles.toggle)}>
               <QuestionIcon size={16} aria-hidden />
