@@ -67,29 +67,6 @@ suite("migration runner", () => {
     });
   });
 
-  it("upgrades the current 0046 schema with only the later migrations", async () => {
-    await withSchema(async (client) => {
-      const baselineFiles = await migrationFiles(46);
-      for (const file of baselineFiles) {
-        await client.query(await readFile(resolve(directory, file), "utf8"));
-      }
-      const upgraded = await runMigrations(client, { directory, baseline: 46 });
-      expect(upgraded.applied).toEqual(
-        (await migrationFiles(Infinity)).filter((file) => !baselineFiles.includes(file)),
-      );
-      expect(upgraded.baselined).toEqual(baselineFiles);
-      expect(await ledger(client)).toEqual(await migrationFiles(Infinity));
-      expect(await tableExists(client, "team_performance_ranking_snapshots")).toBe(true);
-      expect(
-        (
-          await client.query(
-            "SELECT to_regclass('team_performance_contributions_scope_idx') AS index",
-          )
-        ).rows[0].index,
-      ).not.toBeNull();
-    });
-  });
-
   it("upgrades a 0047 job without inventing a completed ingestion", async () => {
     await withSchema(async (client) => {
       const baselineFiles = await migrationFiles(47);

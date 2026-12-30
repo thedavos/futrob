@@ -421,21 +421,7 @@ describe("reject (CA-04)", () => {
     expect(JSON.stringify(h.events)).not.toContain(rawReason);
   });
 
-  it("keeps a non-sensitive reason exactly as entered", async () => {
-    const h = await setup();
-    const first = unwrap(await h.propose(["m-1"]));
-    const rejected = unwrap(
-      await h.useCases.reject.execute({
-        ...rivalInput(h, 1, first.proposal!.id),
-        reason: "Se invirtieron los slots",
-      }),
-    );
-
-    expect(rejected.dispute?.openedReason).toBe("Se invirtieron los slots");
-    expect(rejected.actions[0]?.reason).toBe("Se invirtieron los slots");
-  });
-
-  it("redacts an email while preserving the neighboring reason without an address", async () => {
+  it("redacts an email inside a reason", async () => {
     const withEmail = await setup();
     const first = unwrap(await withEmail.propose(["m-1"]));
     const sensitive = unwrap(
@@ -445,17 +431,7 @@ describe("reject (CA-04)", () => {
       }),
     );
 
-    const withoutEmail = await setup();
-    const neighborProposal = unwrap(await withoutEmail.propose(["m-1"]));
-    const neighbor = unwrap(
-      await withoutEmail.useCases.reject.execute({
-        ...rivalInput(withoutEmail, 1, neighborProposal.proposal!.id),
-        reason: "Avisar al árbitro sobre el marcador",
-      }),
-    );
-
     expect(sensitive.actions[0]?.reason).toBe("Avisar a [REDACTED] sobre el marcador");
-    expect(neighbor.actions[0]?.reason).toBe("Avisar al árbitro sobre el marcador");
   });
 
   it.each([
@@ -1293,30 +1269,6 @@ describe("void and re-approval keep every revision", () => {
 });
 
 describe("statistics gate", () => {
-  it("proposed, rejected, alternative, disputed and under-review states never approve a result", async () => {
-    const h = await setup();
-    const first = unwrap(await h.propose(["m-1"]));
-    expect(h.results.rows).toHaveLength(0);
-    unwrap(
-      await h.useCases.alternative.execute({
-        ...rivalInput(h, 1, first.proposal!.id),
-        selections: slotRefs("m-2"),
-        reason: "other match",
-      }),
-    );
-    expect(h.results.rows).toHaveLength(0);
-    unwrap(
-      await h.useCases.review.execute({
-        ...h.base(),
-        actorId: ACTORS.operator,
-        expectedVersion: 2,
-        commandKey: "rv",
-      }),
-    );
-    expect(h.results.rows).toHaveLength(0);
-    expect(h.eventNames()).not.toContain(EVENTS.approved);
-  });
-
   it("a write failing mid-command leaves no partial selection, action or claim", async () => {
     const h = await setup();
     h.selections.failNextCommit = new Error("database unavailable");

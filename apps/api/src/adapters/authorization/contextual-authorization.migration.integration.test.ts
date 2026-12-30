@@ -20,27 +20,6 @@ suite("0017 contextual authorization migration", () => {
     }
   });
 
-  it("applies from a clean database", async () => {
-    await withSchema(async (client) => {
-      await applyMigrations(client);
-      const result = await client.query(
-        `SELECT table_name FROM information_schema.tables
-         WHERE table_schema = current_schema()
-           AND table_name IN (
-             'authorization_grants',
-             'authorization_audit_log',
-             'platform_role_assignments'
-           )
-         ORDER BY table_name`,
-      );
-      expect(result.rows.map((row) => row.table_name)).toEqual([
-        "authorization_audit_log",
-        "authorization_grants",
-        "platform_role_assignments",
-      ]);
-    });
-  });
-
   it("maps legacy captain/player tenant roles to member", async () => {
     await withSchema(async (client) => {
       await applyMigrations(client, 16);

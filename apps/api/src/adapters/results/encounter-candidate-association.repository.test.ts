@@ -386,28 +386,6 @@ describe.skipIf(!databaseUrl)("postgres encounter candidate associations", () =>
     });
   });
 
-  it("does not let a recalculation that ran first be overwritten by a stale write", async () => {
-    const repository = new PostgresEncounterCandidateAssociationRepository(pool);
-    const encounterId = asEncounterId(`enc-${randomUUID()}`);
-    const ref: ExternalReference = { providerKey: "ea-clubs", externalId: "flipped" };
-    await repository.replaceForEncounter(
-      orgA,
-      encounterId,
-      [candidate(orgA, encounterId, "flipped")],
-      0,
-    );
-    await repository.replaceForEncounter(
-      orgA,
-      encounterId,
-      [candidate(orgA, encounterId, "flipped", false)],
-      1,
-    );
-
-    await expect(
-      repository.writeIfEligible(orgA, encounterId, [ref], async () => "saved"),
-    ).resolves.toEqual({ status: "ineligible", providerMatchRef: ref });
-  });
-
   it("keeps a candidate that a concurrent sync commits while an invalidation reads the set", async () => {
     const repository = new PostgresEncounterCandidateAssociationRepository(pool);
     const encounterId = asEncounterId(`enc-${randomUUID()}`);

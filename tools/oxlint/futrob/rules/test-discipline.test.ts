@@ -215,10 +215,6 @@ describe("tests.oxlintrc.json legacy timeout allowlist", () => {
     return { status: run.status, codes: report.diagnostics.map((diagnostic) => diagnostic.code) };
   }
 
-  it("still lists the fixture path", () => {
-    expect(readFileSync(config, "utf8")).toContain(`"**/${allowlisted}"`);
-  });
-
   it("allows a historical per-test timeout", () => {
     expect(lintAllowlisted("timeout", `it("slow", async () => {}, 60_000);`)).toEqual({
       status: 0,

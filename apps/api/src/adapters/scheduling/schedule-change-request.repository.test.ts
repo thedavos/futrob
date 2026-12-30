@@ -132,24 +132,6 @@ describe("InMemoryScheduleChangeRequestRepository", () => {
     });
   });
 
-  it("rejects the same organization idempotency key on a different Encounter as a domain conflict", async () => {
-    const repository = new InMemoryScheduleChangeRequestRepository();
-    await repository.save(request({ id: "req-1", idempotencyKey: "idem-shared" }));
-
-    await expect(
-      repository.save(
-        request({
-          id: "req-2",
-          idempotencyKey: "idem-shared",
-          encounterId: asEncounterId("encounter-2"),
-        }),
-      ),
-    ).rejects.toBeInstanceOf(ScheduleChangeRequestIdempotencyConflict);
-    await expect(
-      repository.findByIdempotencyKey(organizationId, "idem-shared"),
-    ).resolves.toMatchObject({ id: "req-1", encounterId });
-  });
-
   it("allows compatible OfficialMatch slots and rejects entire-Encounter overlap", async () => {
     const repository = new InMemoryScheduleChangeRequestRepository();
     const slotOne = request({

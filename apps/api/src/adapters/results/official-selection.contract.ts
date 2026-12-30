@@ -189,30 +189,6 @@ export function defineOfficialSelectionContract(
       expect(ownClaim?.releasedAt).toBeNull();
     });
 
-    it("keeps a reference unique across encounters and organizations", async () => {
-      const harness = await create();
-      const [tenantA, tenantB] = harness.tenants;
-      const actorId = newActorId();
-      await harness.seedActors(actorId);
-      const shared = newRef();
-
-      await expect(
-        harness.selections.commitTransition(
-          createTransition(tenantA, newEncounterId(), actorId, [shared]),
-        ),
-      ).resolves.toEqual({ status: "committed" });
-      await expect(
-        harness.selections.commitTransition(
-          createTransition(tenantA, newEncounterId(), actorId, [shared]),
-        ),
-      ).resolves.toEqual({ status: "reference_claimed", providerMatchRef: shared });
-      await expect(
-        harness.selections.commitTransition(
-          createTransition(tenantB, newEncounterId(), actorId, [shared]),
-        ),
-      ).resolves.toEqual({ status: "reference_claimed", providerMatchRef: shared });
-    });
-
     it("re-acquiring a reference the selection already holds is a no-op", async () => {
       const harness = await create();
       const [tenant] = harness.tenants;

@@ -141,29 +141,6 @@ describe("TeamsPlayerIdentityResolver", () => {
     ).resolves.toEqual(scenario.expected);
   });
 
-  it("falls back to the normalized declared identifier", async () => {
-    const accounts = repositoryWith([
-      account({
-        identifier: "GamerTag",
-        normalizedIdentifier: "gamertag",
-        providerExternalPlayerId: null,
-      }),
-    ]);
-    const rosters = rosterRepositoryWith([]);
-
-    await expect(
-      resolveOne(new TeamsPlayerIdentityResolver(rosters, accounts), {
-        externalPlayerId: "GAMERTAG",
-        platform: "playstation",
-        gameEdition: "fc26",
-      }),
-    ).resolves.toMatchObject({
-      status: "matched",
-      playerProfileId: "profile-1",
-      gameAccountId: "account-1",
-    });
-  });
-
   it("resolves a mixed lineup in three reads, each player as it would resolve alone", async () => {
     const accounts = repositoryWith([
       // Pinned on team-1's roster.

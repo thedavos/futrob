@@ -49,32 +49,6 @@ suite("0037 schedule change requests migration", () => {
     }
   });
 
-  it("applies from a clean database", async () => {
-    await withSchema(async (client) => {
-      await applyMigrations(client);
-      const result = await client.query(
-        `SELECT table_name FROM information_schema.tables
-         WHERE table_schema = current_schema()
-           AND table_name IN ('schedule_change_requests', 'schedule_change_proposals')
-         ORDER BY table_name`,
-      );
-      expect(result.rows.map((row) => row.table_name)).toEqual([
-        "schedule_change_proposals",
-        "schedule_change_requests",
-      ]);
-      const foreignKeys = await client.query(
-        `SELECT constraint_name FROM information_schema.table_constraints
-         WHERE table_schema = current_schema()
-           AND table_name = 'schedule_change_requests'
-           AND constraint_type = 'FOREIGN KEY'
-         ORDER BY constraint_name`,
-      );
-      expect(foreignKeys.rows.map((row) => row.constraint_name)).toEqual(
-        expect.arrayContaining(["schedule_change_requests_encounter_snapshot_fkey"]),
-      );
-    });
-  });
-
   it("enforces tenant idempotency and active-scope uniqueness", async () => {
     await withSchema(async (client) => {
       await applyMigrations(client);

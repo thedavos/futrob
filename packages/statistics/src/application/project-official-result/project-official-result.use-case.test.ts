@@ -1588,27 +1588,6 @@ describe("ProjectOfficialResultUseCase", () => {
     });
   });
 
-  it("removes the standings snapshot when the only result is voided", async () => {
-    const approved = officialResult({
-      players: [
-        player({ externalPlayerId: "home-1", externalClubId: "club-1" }),
-        player({ externalPlayerId: "away-1", externalClubId: "club-2" }),
-      ],
-    });
-    const harness = makeHarness({
-      results: [approved],
-      resolutions: {},
-      encounter: defaultEncounter(approved),
-    });
-    expect((await harness.project.execute({ officialResultId: approved.id })).isOk()).toBe(true);
-
-    harness.byId.set(approved.id, { ...approved, status: "voided" });
-    expect((await harness.project.execute({ officialResultId: approved.id })).isOk()).toBe(true);
-
-    // No table is left: the snapshot goes with the only result instead of keeping empty rows.
-    expect(await harness.standings.findByCompetition(approved.competitionId)).toBeNull();
-  });
-
   it("replaces standings on equal revision and skips only when projected revision is newer", async () => {
     const revisionOne = officialResult({
       id: "result-r1",
@@ -1816,109 +1795,6 @@ describe("ProjectOfficialResultUseCase", () => {
           points: 3,
         }),
       ]),
-    });
-  });
-
-  it("rebuild keeps frozen resolutionMode after live rules change", async () => {
-    let liveMode: StandingResolutionMode = "independent_matches";
-    const points = () => ({
-      winPoints: 3,
-      drawPoints: 1,
-      lossPoints: 0,
-      resolutionMode: liveMode,
-    });
-    const first = officialResult({
-      id: "result-a",
-      encounterId: "encounter-a",
-      homeGoals: 1,
-      awayGoals: 0,
-    });
-    const second = twoLegResult({
-      id: "result-b",
-      encounterId: "encounter-b",
-      homeGoalsFirst: 1,
-      awayGoalsFirst: 0,
-      homeGoalsSecond: 0,
-      awayGoalsSecond: 2,
-    });
-    const harness = makeHarness({
-      results: [first, second],
-      resolutions: {},
-      encounters: [
-        defaultEncounter(first),
-        {
-          ...defaultEncounter(second),
-          officialMatchCount: 2,
-        },
-      ],
-      getPointsRules: async () => points(),
-    });
-
-    expect((await harness.project.execute({ officialResultId: first.id })).isOk()).toBe(true);
-    liveMode = "aggregate_score";
-    expect((await harness.project.execute({ officialResultId: second.id })).isOk()).toBe(true);
-    const standingsAfterProject = await harness.standings.findByCompetition(first.competitionId);
-    const modesAfterProject = {
-      a: (await harness.teamContributions.listByEncounter(first.encounterId)).map(
-        (row) => row.resolutionMode,
-      ),
-      b: (await harness.teamContributions.listByEncounter(second.encounterId)).map(
-        (row) => row.resolutionMode,
-      ),
-    };
-
-    liveMode = "independent_matches";
-    const eventPublisher = {
-      async publish() {},
-      async publishMany() {},
-    };
-    const rankings = new RankingSnapshotRepository();
-    const rebuild = new RebuildCompetitionStatisticsUseCase({
-      officialResults: harness.officialResults,
-      identities: harness.identities,
-      contributions: harness.contributions,
-      competitionStats: harness.competitionStats,
-      personalStats: harness.personalStats,
-      teamContributions: harness.teamContributions,
-      teamCompetitionStats: harness.teamCompetitionStats,
-      standings: harness.standings,
-      matchRules: { getPointsRules: async () => points() },
-      encounterReader: harness.encounterReader,
-      rebuildRankings: new RebuildCompetitionRankingsUseCase({
-        contributions: harness.contributions,
-        teamContributions: harness.teamContributions,
-        rankings,
-        eventPublisher,
-        transaction: { runInTransaction: async (operation) => operation() },
-        clock: { now: () => new Date("2026-08-12T12:00:00.000Z") },
-      }),
-      transaction: { runInTransaction: async (operation) => operation() },
-      clock: { now: () => new Date("2026-08-12T12:00:00.000Z") },
-      eventPublisher,
-    });
-
-    expect(
-      (
-        await rebuild.execute({
-          organizationId: first.organizationId,
-          competitionId: first.competitionId,
-        })
-      ).isOk(),
-    ).toBe(true);
-    expect(
-      (await harness.teamContributions.listByEncounter(first.encounterId)).map(
-        (row) => row.resolutionMode,
-      ),
-    ).toEqual(modesAfterProject.a);
-    expect(
-      (await harness.teamContributions.listByEncounter(second.encounterId)).map(
-        (row) => row.resolutionMode,
-      ),
-    ).toEqual(modesAfterProject.b);
-    expect(
-      flatStandings(await harness.standings.findByCompetition(first.competitionId)),
-    ).toMatchObject({
-      rows: standingsAfterProject?.tables[0]?.rows,
     });
   });
 

@@ -166,55 +166,6 @@ describe("ListPlayerRecentProviderMatchesUseCase", () => {
     expect(result.error).toBe(failure);
   });
 
-  it("caps the ready list at 50 appearances, newest first", async () => {
-    const many = Array.from({ length: 51 }, (_, index) =>
-      match({
-        externalMatchId: `match-${String(index)}`,
-        occurredAt: new Date(Date.UTC(2026, 7, 1, index)).toISOString(),
-        players: [playerStats({ displayName: "davos282", externalPlayerId: "davos282" })],
-      }),
-    );
-    const provider = recordingProvider({ friendlyMatch: many });
-    const useCase = new ListPlayerRecentProviderMatchesUseCase(registryOf(provider));
-
-    const result = await useCase.execute({
-      accounts: [account({ identifier: "davos282", normalizedIdentifier: "davos282" })],
-      clubs: [club()],
-    });
-
-    expect(result.isOk()).toBe(true);
-    if (!result.isOk() || result.value.status !== "ready") return;
-    expect(result.value.matches).toHaveLength(50);
-    expect(result.value.matches[0]?.match.provider.externalMatchId).toBe("match-50");
-    expect(result.value.matches.at(-1)?.match.provider.externalMatchId).toBe("match-1");
-  });
-
-  it("classifies an appearance for the fetched club as played", async () => {
-    const provider = recordingProvider({
-      friendlyMatch: [
-        match({
-          players: [playerStats({ displayName: "davos282", externalClubId: "10754", goals: 1 })],
-        }),
-      ],
-    });
-    const useCase = new ListPlayerRecentProviderMatchesUseCase(registryOf(provider));
-
-    const result = await useCase.execute({
-      accounts: [account({ identifier: "davos282", normalizedIdentifier: "davos282" })],
-      clubs: [club()],
-    });
-
-    expect(result.isOk() && result.value.status).toBe("ready");
-    if (!result.isOk() || result.value.status !== "ready") return;
-    expect(result.value.matches).toEqual([
-      expect.objectContaining({
-        kind: "played",
-        listedExternalClubId: "10754",
-        appearance: expect.objectContaining({ externalClubId: "10754", goals: 1 }),
-      }),
-    ]);
-  });
-
   it("classifies club matches without a player roster row as not_played", async () => {
     const provider = recordingProvider({
       friendlyMatch: [

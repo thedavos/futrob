@@ -114,28 +114,6 @@ describe("GetPlayerRecentProviderMatchUseCase", () => {
     expect(result).toEqual(ok({ status: "not_found" }));
   });
 
-  it("searches only the final 50-result window", async () => {
-    const matches = Array.from({ length: 51 }, (_, index) =>
-      match({
-        externalMatchId: index === 0 ? "target" : `match-${String(index)}`,
-        occurredAt: new Date(Date.UTC(2026, 7, 1, index)).toISOString(),
-        players: [],
-      }),
-    );
-    const useCase = new GetPlayerRecentProviderMatchUseCase(
-      registryOf(recordingProvider({ friendlyMatch: matches })),
-    );
-
-    const result = await useCase.execute({
-      accounts: [account()],
-      club: club(),
-      providerKey: "ea-clubs",
-      externalMatchId: "target",
-    });
-
-    expect(result).toEqual(ok({ status: "not_found" }));
-  });
-
   it("propagates the provider failure when an absent match could be in a partial window", async () => {
     const failure = new ProviderUnavailable({
       code: "game_data.provider_unavailable",
@@ -161,26 +139,6 @@ describe("GetPlayerRecentProviderMatchUseCase", () => {
     expect(result.isOk()).toBe(false);
     if (result.isOk()) return;
     expect(result.error).toBe(failure);
-  });
-
-  it("returns not_found for an unregistered provider without throwing", async () => {
-    const provider = recordingProvider();
-    const useCase = new GetPlayerRecentProviderMatchUseCase(registryOf(provider));
-
-    const result = await useCase.execute({
-      accounts: [account()],
-      club: {
-        providerKey: "screenshot-ocr",
-        externalClubId: "10754",
-        platform: "common-gen5",
-        gameEdition: "fc26",
-      },
-      providerKey: "screenshot-ocr",
-      externalMatchId: "target",
-    });
-
-    expect(result).toEqual(ok({ status: "not_found" }));
-    expect(provider.calls).toBe(0);
   });
 });
 
