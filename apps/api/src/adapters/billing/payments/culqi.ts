@@ -1,4 +1,9 @@
-import { MONTHLY_PRICE_USD, CheckoutDeclined, type PaymentProviderPort } from "@futrob/billing";
+import {
+  MONTHLY_PRICE_USD,
+  CheckoutDeclined,
+  PaymentProviderUnavailable,
+  type PaymentProviderPort,
+} from "@futrob/billing";
 import { z } from "zod";
 import { epoch, remoteId, transport, unavailable } from "./transport.ts";
 
@@ -76,7 +81,8 @@ export function culqi(
         return { customer, saved };
       };
       // No subscription exists before the final call. Let the organizer retry a failed tokenization.
-      const { customer, saved } = await prepareCard().catch(() => {
+      const { customer, saved } = await prepareCard().catch((error) => {
+        if (error instanceof PaymentProviderUnavailable && error.rejected) throw error;
         throw new CheckoutDeclined({
           code: "billing.checkout_declined",
           message: "Unable to register this payment method",

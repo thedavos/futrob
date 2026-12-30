@@ -52,7 +52,8 @@ export function transport(
       body: form ? body.toString() : body ? JSON.stringify(body) : undefined,
     }).catch(unavailable);
     if (!response.ok) {
-      if ([400, 402, 422].includes(response.status) || options.beforeCharge)
+      const rejected = UNPROCESSED_STATUSES.includes(response.status);
+      if ([400, 402, 422].includes(response.status) || (options.beforeCharge && !rejected))
         throw new CheckoutDeclined({
           code: "billing.checkout_declined",
           message: "Checkout declined",
@@ -60,7 +61,7 @@ export function transport(
       throw new PaymentProviderUnavailable({
         code: "billing.payment_provider_unavailable",
         message: "Payment provider answered " + response.status,
-        rejected: UNPROCESSED_STATUSES.includes(response.status),
+        rejected,
       });
     }
     const data: unknown = await response.json().catch(unavailable);
