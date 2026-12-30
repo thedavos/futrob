@@ -1,18 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { FutrobApiError, type WorkspaceContext } from "@futrob/sdk";
+import { type WorkspaceContext } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
-import { allowedPermissionSet, SHELL_PERMISSIONS } from "@/modules/authorization/permissions";
-import { onProductUnauthorized } from "@/modules/identity/session-lifecycle";
+import {
+  allowedPermissionSet,
+  scopeForDestination,
+  SHELL_PERMISSIONS,
+} from "@/modules/authorization/permissions";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
-
-function scopeOf(context: WorkspaceContext) {
-  if (context.kind === "organization") return { organizationId: context.organizationId };
-  if (context.kind === "competition") {
-    return { organizationId: context.organizationId, competitionId: context.competitionId };
-  }
-  return {};
-}
 
 /**
  * `EffectiveAccess` for the context's scope, as a permission set. `undefined` while unknown or
@@ -23,27 +18,28 @@ export function useContextAccess(context: WorkspaceContext): ReadonlySet<string>
 }
 
 /** The access query itself, for screens that must tell «checking» from «could not check». */
-export function useContextAccessQuery(context: WorkspaceContext) {
+export function useContextAccessQuery(context: WorkspaceContext, enabled = true) {
   const generation = useSessionGeneration();
-  const scope = scopeOf(context);
-  return useQuery({
+  const scope = scopeForDestination(context);
+  const query = useQuery({
     queryKey: mobileQueryKeys.contextAccess(generation, scope),
     queryFn: async ({ signal }) => {
-      try {
-        const access = await getFutrobClient().authorization.getEffectiveAccess(
-          scope,
-          SHELL_PERMISSIONS,
-          { signal },
-        );
-        return allowedPermissionSet(access);
-      } catch (error) {
-        if (error instanceof FutrobApiError && error.status === 401) {
-          await onProductUnauthorized(() => undefined);
-        }
-        throw error;
-      }
+      const access = await getFutrobClient().authorization.getEffectiveAccess(
+        scope,
+        SHELL_PERMISSIONS,
+        { signal },
+      );
+      return allowedPermissionSet(access);
     },
-    enabled: context.kind !== "personal",
+    enabled: enabled && context.kind !== "personal",
     retry: false,
   });
+  // A failed refresh can retain the previous grants in the query cache.
+  return {
+    data: query.isSuccess ? query.data : undefined,
+    error: query.error,
+    isError: query.isError,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
+  };
 }

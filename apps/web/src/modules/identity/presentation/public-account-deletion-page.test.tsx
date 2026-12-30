@@ -117,6 +117,7 @@ describe("PublicAccountDeletionPage", () => {
     renderPage({ token: "valid-token", client: { initiate: vi.fn(), confirm } });
 
     const button = await screen.findByRole("button", { name: "Confirmar eliminación de cuenta" });
+    expect(screen.getByText(/seguirá cobrando/)).toBeVisible();
     expect(confirm).not.toHaveBeenCalled();
 
     await user.click(button);

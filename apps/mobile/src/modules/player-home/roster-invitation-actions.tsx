@@ -1,10 +1,13 @@
+import { View } from "react-native";
+import { teamOrganizationCopy } from "@/modules/team-organization/team-organization-copy";
+import { useMyCompetitions } from "@/modules/player-space/player-space-data";
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { RosterInvitationInboxItemDto } from "@futrob/api-contracts";
-import { View } from "react-native";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
-import { theme } from "@/theme/theme";
-import { Button, Text } from "@/ui";
+import { Button, Dialog, Text } from "@/ui";
+import { ClubMark, Scene } from "@/ui/player-art";
 
 export function RosterInvitationActions({
   invitations,
@@ -15,36 +18,138 @@ export function RosterInvitationActions({
   language: MobileLanguage;
   refresh: () => void;
 }) {
+  const es = language === "es";
+  const roles = teamOrganizationCopy(language).rosterRoles;
+  const mine = useMyCompetitions();
+  const competitionName = (invite: RosterInvitationInboxItemDto) =>
+    mine.data?.competitions.find(
+      ({ competition }) =>
+        competition.id === invite.competitionId &&
+        competition.organizationId === invite.organizationId,
+    )?.competition.name;
+  const date = new Intl.DateTimeFormat(language, { day: "numeric", month: "short" });
+  const [selected, setSelected] = useState<string | null>(null);
+  const pending = invitations.filter((item) => item.status === "pending");
+  const item = pending.find((x) => x.invitationId === selected);
   const mutation = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "accept" | "decline" }) =>
       getFutrobClient().teams.rosterInvitations.respond(id, { action }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      setSelected(null);
+      refresh();
+    },
   });
-  return invitations
-    .filter((item) => item.status === "pending")
-    .map((item) => (
-      <View key={item.invitationId} style={{ gap: theme.spacing[2] }}>
-        <Text>
-          {item.teamName} · {item.clubName}
-        </Text>
-        <Button
-          label={language === "es" ? "Aceptar" : "Accept"}
-          disabled={mutation.isPending}
-          onPress={() => mutation.mutate({ id: item.invitationId, action: "accept" })}
-        />
-        <Button
-          variant="outline"
-          label={language === "es" ? "Rechazar" : "Decline"}
-          disabled={mutation.isPending}
-          onPress={() => mutation.mutate({ id: item.invitationId, action: "decline" })}
-        />
-        {mutation.isError && mutation.variables?.id === item.invitationId ? (
-          <Text>
-            {language === "es"
-              ? "No se pudo responder. Inténtalo de nuevo."
-              : "Couldn't respond. Try again."}
+  if (!pending.length) return null;
+  const title = es ? "Invitación de equipo" : "Team invitation";
+  function close() {
+    if (!mutation.isPending) {
+      setSelected(null);
+      mutation.reset();
+    }
+  }
+  return (
+    <>
+      {pending.map((invitation) => (
+        <Scene key={invitation.invitationId}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <ClubMark
+              size={44}
+              club={{ name: invitation.teamName, imageUrl: invitation.crestUrl }}
+            />
+            <Text role="strong">{invitation.teamName}</Text>
+          </View>
+          <Text role="heading">{es ? "Únete a la plantilla" : "Join the roster"}</Text>
+          <Text role="small">
+            {[competitionName(invitation), roles[invitation.role]].filter(Boolean).join(" · ")}
           </Text>
-        ) : null}
-      </View>
-    ));
+          <Text role="small" color="muted-foreground">
+            {invitation.invitedBy.displayName} · {es ? "Vence el " : "Expires "}
+            {date.format(new Date(invitation.expiresAt))}
+          </Text>
+          <Button
+            label={es ? "Revisar invitación" : "Review invitation"}
+            accessibilityLabel={
+              (es ? "Revisar invitación de " : "Review invitation from ") + invitation.teamName
+            }
+            onPress={() => setSelected(invitation.invitationId)}
+          />
+        </Scene>
+      ))}
+      {item ? (
+        <Dialog
+          open
+          title={title}
+          customHeader
+          closeLabel={es ? "Cerrar" : "Close"}
+          onClose={close}
+          actions={
+            <>
+              {(["accept", "decline"] as const).map((action) => (
+                <Button
+                  key={action}
+                  variant={action === "accept" ? "primary" : "outline"}
+                  label={
+                    action === "accept"
+                      ? es
+                        ? "Unirme a la plantilla"
+                        : "Join roster"
+                      : es
+                        ? "Rechazar invitación"
+                        : "Decline invitation"
+                  }
+                  accessibilityLabel={
+                    action === "accept" ? (es ? "Aceptar" : "Accept") : es ? "Rechazar" : "Decline"
+                  }
+                  disabled={mutation.isPending}
+                  loading={mutation.isPending && mutation.variables.action === action}
+                  onPress={() => mutation.mutate({ id: item.invitationId, action })}
+                />
+              ))}
+              <Button
+                variant="ghost"
+                disabled={mutation.isPending}
+                label={es ? "Volver" : "Back"}
+                onPress={close}
+              />
+            </>
+          }
+        >
+          <View style={{ alignItems: "center" }}>
+            <ClubMark club={{ name: item.teamName, imageUrl: item.crestUrl }} size={56} />
+          </View>
+          <Text role="page" accessibilityRole="header" style={{ textAlign: "center" }}>
+            {es ? "¿Te unes a " + item.teamName + "?" : "Join " + item.teamName + "?"}
+          </Text>
+          {item.clubName !== item.teamName ? <Text>{item.clubName}</Text> : null}
+          <Text
+            color="muted-foreground"
+            role="description"
+            style={{
+              textAlign: "center",
+              marginTop: item.clubName === item.teamName ? -12 : 0,
+            }}
+          >
+            {item.invitedBy.displayName}
+            {es ? " te invita a jugar" : " invited you to play"}
+            {item.recipientIdentifier
+              ? (es ? " como " : " as ") + item.recipientIdentifier
+              : ""}.{" "}
+            {[
+              competitionName(item),
+              roles[item.role],
+              (es ? "Vence el " : "Expires ") + date.format(new Date(item.expiresAt)),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
+          {item.message ? <Text>{item.message}</Text> : null}
+          {mutation.isError ? (
+            <Text color="danger" accessibilityRole="alert">
+              {es ? "No se pudo responder. Inténtalo de nuevo." : "Couldn't respond. Try again."}
+            </Text>
+          ) : null}
+        </Dialog>
+      ) : null}
+    </>
+  );
 }

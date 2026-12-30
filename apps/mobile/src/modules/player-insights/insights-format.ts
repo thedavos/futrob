@@ -11,6 +11,27 @@ export const MISSING = "—";
 type Period = NonNullable<PlayerInsightsScopeDto["observedPeriod"]>;
 type Stats = ComparedPlayerDto["stats"];
 
+/** Hermes may lack Intl.DateTimeFormat.formatRange. Keep cross-year ranges unambiguous. */
+export function compactPeriod(locale: string, { from, to }: Period, includeYear = false) {
+  const start = new Date(from);
+  const end = new Date(to);
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const sameMonth = sameYear && start.getMonth() === end.getMonth();
+  const spanish = locale.startsWith("es");
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric" });
+  const month = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+  const year = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
+  if (!sameYear) return year.format(start) + " – " + year.format(end);
+  const last = includeYear ? year : month;
+  if (sameMonth && start.getDate() === end.getDate()) return last.format(end);
+  if (!spanish && sameMonth) {
+    return (
+      month.format(start) + " – " + day.format(end) + (includeYear ? ", " + end.getFullYear() : "")
+    );
+  }
+  return (sameMonth ? day : month).format(start) + " – " + last.format(end);
+}
+
 export function insightsFormat(copy: PlayerInsightsCopy) {
   const decimals = new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 2 });
   const tenths = new Intl.NumberFormat(copy.locale, { maximumFractionDigits: 1 });

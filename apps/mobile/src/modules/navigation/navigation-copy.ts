@@ -3,6 +3,7 @@ import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import type { ContextLinkId, ContextTabId, MoreDestinationId } from "./nav-registry";
 
 const es = {
+  playerTabs: { more: "Perfil", competitions: "Torneos" },
   tabs: {
     home: "Inicio",
     matches: "Partidos",
@@ -19,7 +20,6 @@ const es = {
     teams: "Equipos",
     rules: "Reglamento",
     sanctions: "Sanciones",
-    disputes: "Disputas",
   },
   tabBar: "Navegación",
   context: {
@@ -55,8 +55,6 @@ const es = {
   more: {
     title: "Más",
     account: "Cuenta",
-    accountDescription: "Perfil, seguridad y sesiones",
-    languageDescription: "Idioma de la app",
     signOut: "Cerrar sesión",
   },
   destinations: {
@@ -72,6 +70,7 @@ const es = {
 } satisfies NavigationCopy;
 
 const en = {
+  playerTabs: { more: "Profile", competitions: "Tournaments" },
   tabs: {
     home: "Home",
     matches: "Matches",
@@ -88,7 +87,6 @@ const en = {
     teams: "Teams",
     rules: "Rules",
     sanctions: "Sanctions",
-    disputes: "Disputes",
   },
   tabBar: "Navigation",
   context: {
@@ -124,8 +122,6 @@ const en = {
   more: {
     title: "More",
     account: "Account",
-    accountDescription: "Profile, security and sessions",
-    languageDescription: "App language",
     signOut: "Sign out",
   },
   destinations: {
@@ -141,6 +137,7 @@ const en = {
 } satisfies NavigationCopy;
 
 type NavigationCopy = {
+  playerTabs: Record<"more" | "competitions", string>;
   tabs: Record<ContextTabId, string>;
   links: Record<ContextLinkId, string>;
   tabBar: string;
@@ -155,10 +152,7 @@ type NavigationCopy = {
   optionsErrorTitle: string;
   optionsErrorDescription: string;
   retry: string;
-  more: Record<
-    "title" | "account" | "accountDescription" | "languageDescription" | "signOut",
-    string
-  >;
+  more: Record<"title" | "account" | "signOut", string>;
   /** Title and description of each «Más» destination. */
   destinations: Record<MoreDestinationId, readonly [title: string, description: string]>;
 };

@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { FutrobApiError, resolvePersonalExternalClubId } from "@futrob/sdk";
-import { getFutrobClient } from "@/modules/api/futrob-client";
-import { onProductUnauthorized } from "@/modules/identity/session-lifecycle";
-import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { resolvePersonalExternalClubId } from "@futrob/sdk";
+import { isUnauthorized } from "@/modules/api/futrob-client";
+import { playerProfileQuery } from "@/modules/player-space/player-space-data";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { loadPlayerHome } from "./load-player-home";
@@ -28,38 +27,22 @@ export function usePlayerHome(
   preferredClubId?: string,
 ): PlayerHomeLoad {
   const generation = useSessionGeneration();
-  const profileQuery = useQuery({
-    queryKey: mobileQueryKeys.playerProfile(generation),
-    queryFn: async ({ signal }) => {
-      try {
-        return await getFutrobClient().players.getProfile({ signal });
-      } catch (error) {
-        if (error instanceof FutrobApiError && error.status === 401) {
-          await onProductUnauthorized(() => undefined);
-        }
-        throw error;
-      }
-    },
-    enabled: externalClubId === undefined,
-    staleTime: SEMI_STATIC_STALE_TIME_MS,
-    retry: false,
-  });
+  const client = useQueryClient();
+  const profile = playerProfileQuery(generation);
+  const profileQuery = useQuery({ ...profile, enabled: externalClubId === undefined });
   const defaultClub = resolvePersonalExternalClubId(
     preferredClubId,
     profileQuery.data?.externalClubs.map((club) => club.externalClubId) ?? [],
   );
   const homeQuery = useQuery({
     queryKey: mobileQueryKeys.playerHome(generation, externalClubId),
-    queryFn: async ({ signal }) => {
-      try {
-        return await loadPlayerHome({ externalClubId, signal });
-      } catch (error) {
-        if (error instanceof FutrobApiError && error.status === 401) {
-          await onProductUnauthorized(() => undefined);
-        }
-        throw error;
-      }
-    },
+    queryFn: ({ signal }) =>
+      loadPlayerHome({
+        externalClubId,
+        signal,
+        // Reuse bootstrap and ongoing reads for the current session only.
+        loadProfile: () => client.fetchQuery(profile),
+      }),
     enabled:
       externalClubId !== undefined ||
       (profileQuery.isFetched && defaultClub === undefined && !isUnauthorized(profileQuery.error)),
@@ -81,8 +64,4 @@ export function usePlayerHome(
       void homeQuery.refetch();
     },
   };
-}
-
-function isUnauthorized(error: Error | null | undefined): boolean {
-  return error instanceof FutrobApiError && error.status === 401;
 }

@@ -1,19 +1,22 @@
+import { ComparisonTable, HeadToHead } from "./head-to-head";
+import { Avatar, Scene } from "@/ui/player-art";
 import { useState } from "react";
-import { View, type TextStyle } from "react-native";
+import { View } from "react-native";
 import { theme } from "@/theme/theme";
 import { Button, Card, Dialog, EmptyState, List, ListItem, ListSection, Text } from "@/ui";
-import { CoverageNotice, InsightState } from "./insight-parts";
+import { CoverageNotice, DetailsToggle, InsightState } from "./insight-parts";
 import { insightsFormat, MISSING, type InsightsFormat } from "./insights-format";
 import type { InsightsPeriod } from "./insights-period";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 import type { ReadyInsights, ReadyTeammateComparison } from "./player-insights-types";
 import { useMyTeammateComparison, type PlayerPlusScope } from "./player-plus-data";
-import { comparableAttributes, RadarChart, type RadarSeries } from "./radar-chart";
 
 type Teammate = ReadyInsights["chemistry"]["teammates"][number];
 
 /** Chemistry with each teammate and, once one is chosen, the shared-match comparison. */
 export function TeammatesPanel({
+  clubName,
+  player,
   insights,
   copy,
   scope,
@@ -21,6 +24,8 @@ export function TeammatesPanel({
   teammateId,
   onTeammateChange,
 }: {
+  clubName?: string;
+  player: string;
   insights: ReadyInsights;
   copy: PlayerInsightsCopy;
   scope: PlayerPlusScope;
@@ -28,10 +33,17 @@ export function TeammatesPanel({
   teammateId: string | null;
   onTeammateChange: (teammateId: string | null) => void;
 }) {
+  const [showChemistry, setShowChemistry] = useState(false);
   const [picking, setPicking] = useState(false);
   const format = insightsFormat(copy);
   const { teammates } = insights.chemistry;
 
+  const pair = insights.chemistry.bestPair;
+  const best =
+    pair.status === "ready"
+      ? teammates.find((item) => item.teammateId === pair.teammateId)
+      : undefined;
+  const es = copy.locale.startsWith("es");
   const picker = (
     <TeammateList
       teammates={teammates}
@@ -47,35 +59,75 @@ export function TeammatesPanel({
   if (teammateId === null) {
     return (
       <>
-        <Chemistry insights={insights} copy={copy} format={format} />
+        {best ? (
+          <Scene>
+            <Text role="small" color="muted-foreground">
+              {clubName && es ? "Mejor pareja" : copy.teammates.bestPair}
+            </Text>
+            <Text role="heading" tabular>
+              {player} + {best.displayName}
+            </Text>
+            <Text role="score">
+              {best.record.winRate === null
+                ? MISSING
+                : copy.percent(String(Math.round(100 * best.record.winRate)))}
+            </Text>
+            <Text role="small" tabular>
+              {es
+                ? `${best.record.wins} victorias en ${best.sharedMatches} partidos juntos`
+                : `${best.record.wins} wins in ${best.sharedMatches} games together`}
+            </Text>
+          </Scene>
+        ) : null}
         {teammates.length > 0 ? (
-          <ListSection title={copy.teammates.pick}>{picker}</ListSection>
+          <ListSection prominent title={es ? "Victorias juntos" : copy.teammates.pick}>
+            {picker}
+          </ListSection>
         ) : (
           <EmptyState
             title={copy.teammates.emptyTitle}
             description={copy.teammates.emptyDescription}
           />
         )}
+        {clubName && best && insights.scope.coverage.status !== "partial" ? (
+          <DetailsToggle
+            title={copy.teammates.chemistry}
+            expanded={showChemistry}
+            onToggle={() => setShowChemistry(!showChemistry)}
+            label={
+              es
+                ? "El rating es el tuyo cuando juegas con cada compañero. Toca un nombre para comparar."
+                : "Ratings show how you play with each teammate. Tap a name to compare."
+            }
+          />
+        ) : null}
+        {!clubName || !best || insights.scope.coverage.status === "partial" || showChemistry ? (
+          <Chemistry insights={insights} copy={copy} format={format} />
+        ) : null}
       </>
     );
   }
   return (
     <>
-      <View style={{ gap: theme.spacing[2] }}>
-        {teammates.length > 0 ? (
+      <TeammateComparison
+        clubName={clubName}
+        key={teammateId}
+        onPick={teammates.length ? () => setPicking(true) : undefined}
+        scope={scope}
+        period={period}
+        teammateId={teammateId}
+        copy={copy}
+      />
+      {!clubName ? (
+        <View style={{ gap: theme.spacing[2] }}>
           <Button
-            variant="secondary"
-            label={copy.teammates.change}
-            onPress={() => setPicking(true)}
+            variant="ghost"
+            label={copy.teammates.clear}
+            onPress={() => onTeammateChange(null)}
           />
-        ) : null}
-        <Button
-          variant="ghost"
-          label={copy.teammates.clear}
-          onPress={() => onTeammateChange(null)}
-        />
-      </View>
-      <TeammateComparison scope={scope} period={period} teammateId={teammateId} copy={copy} />
+        </View>
+      ) : null}
+
       <Dialog
         open={picking}
         onClose={() => setPicking(false)}
@@ -112,32 +164,11 @@ function Chemistry({
   format: InsightsFormat;
 }) {
   const { baseline, bestPair, teammates } = chemistry;
-  const best =
-    bestPair.status === "ready"
-      ? teammates.find(({ teammateId }) => teammateId === bestPair.teammateId)
-      : undefined;
   return (
     <Card title={copy.teammates.chemistry}>
       <Text color="muted-foreground">{copy.teammates.chemistryDescription}</Text>
       <CoverageNotice scope={scope} copy={copy} />
-      {best ? (
-        <View
-          accessible
-          style={{
-            gap: theme.spacing[1],
-            padding: theme.spacing[4],
-            borderRadius: theme.corner.lg,
-            borderWidth: 1,
-            borderColor: theme.colors.primary,
-          }}
-        >
-          <Text role="caption" color="primary">
-            {copy.teammates.bestPair}
-          </Text>
-          <Text role="title">{best.displayName}</Text>
-          <Text color="muted-foreground">{teammateSummary(best, copy, format)}</Text>
-        </View>
-      ) : bestPair.status === "insufficient_sample" && teammates.length > 0 ? (
+      {bestPair.status === "insufficient_sample" && teammates.length > 0 ? (
         <Text>
           {copy.teammates.noBestPair(bestPair.requiredSharedMatches, bestPair.mostSharedMatches)}
         </Text>
@@ -182,8 +213,20 @@ function TeammateList({
         return (
           <ListItem
             key={teammate.teammateId}
+            tabular
+            leading={<Avatar name={teammate.displayName} />}
             title={teammate.displayName}
-            description={summary}
+            description={[
+              copy.matches(teammate.sharedMatches),
+              copy.report.ratingValue(format.number(teammate.ownRating.value)),
+            ].join(" · ")}
+            trailing={
+              <Text role="strong" tabular>
+                {teammate.record.winRate == null
+                  ? MISSING
+                  : copy.percent(String(Math.round(100 * teammate.record.winRate)))}
+              </Text>
+            }
             accessibilityLabel={`${teammate.displayName}, ${summary}`}
             accessibilityHint={copy.teammates.pickHint}
             selected={teammate.teammateId === selectedId}
@@ -196,6 +239,8 @@ function TeammateList({
 }
 
 function TeammateComparison({
+  clubName,
+  onPick,
   scope,
   period,
   teammateId,
@@ -204,13 +249,18 @@ function TeammateComparison({
   scope: PlayerPlusScope;
   period: InsightsPeriod | undefined;
   teammateId: string;
+  clubName?: string;
+  onPick?: () => void;
   copy: PlayerInsightsCopy;
 }) {
   const query = useMyTeammateComparison(scope, period, teammateId);
   return (
     <InsightState query={query} copy={copy} loadingLabel={copy.teammates.loading}>
       {(data) => {
-        if (data.status === "ready") return <SharedMatches comparison={data} copy={copy} />;
+        if (data.status === "ready")
+          return (
+            <SharedMatches clubName={clubName} onPick={onPick} comparison={data} copy={copy} />
+          );
         // With gaps in EA's window, «not found» is not proof that they never played together.
         const partial = data.scope.coverage.status === "partial";
         return (
@@ -241,20 +291,19 @@ const COMMON_METRICS = [
 ] as const;
 
 function SharedMatches({
+  clubName,
+  onPick,
   comparison,
   copy,
 }: {
   comparison: ReadyTeammateComparison;
+  clubName?: string;
+  onPick?: () => void;
   copy: PlayerInsightsCopy;
 }) {
   const format = insightsFormat(copy);
+  const [expanded, setExpanded] = useState(false);
   const { player, teammate, sharedMatches, sharedPeriod, record, roleMetrics, scope } = comparison;
-  const series: RadarSeries[] = [
-    { id: "player", radar: player.radar, color: "chart-1" },
-    { id: "teammate", radar: teammate.radar, color: "chart-2", dashed: true },
-  ];
-  const score = (radar: typeof player.radar, attribute: string) =>
-    format.number(radar.find((item) => item.attribute === attribute)?.score ?? null);
   const samples = (key: keyof typeof player.stats) => {
     const [own, theirs] = [player.stats[key].sampleCount, teammate.stats[key].sampleCount];
     return own === theirs
@@ -263,110 +312,65 @@ function SharedMatches({
   };
 
   return (
-    <Card title={copy.teammates.comparison(teammate.displayName)}>
-      <Text color="muted-foreground">
-        {[
-          copy.teammates.together(sharedMatches),
-          copy.teammates.record(record.wins, record.draws, record.losses),
-          format.period(sharedPeriod),
-        ].join(" · ")}
-      </Text>
-      {scope.coverage.status === "partial" ? (
-        <CoverageNotice scope={{ ...scope, observedPeriod: null }} copy={copy} />
-      ) : null}
-      {comparableAttributes(series).length >= 3 ? (
-        <RadarChart series={series} labels={copy.attributes} />
-      ) : null}
-      <ComparisonTable
-        title={copy.teammates.attributes}
-        name={teammate.displayName}
-        copy={copy}
-        rows={player.radar.map(({ attribute }) => ({
-          label: copy.attributes[attribute],
-          own: score(player.radar, attribute),
-          theirs: score(teammate.radar, attribute),
-          sample: null,
-        }))}
-      />
-      <ComparisonTable
-        title={copy.teammates.metrics}
-        name={teammate.displayName}
-        copy={copy}
-        rows={[...COMMON_METRICS, ...roleMetrics].map((key) => ({
-          label: copy.teammates.stats[key],
-          own: format.stat(player.stats, key),
-          theirs: format.stat(teammate.stats, key),
-          sample: samples(key),
-        }))}
-      />
-    </Card>
-  );
-}
-
-interface ComparisonRow {
-  readonly label: string;
-  readonly own: string;
-  readonly theirs: string;
-  readonly sample: string | null;
-}
-
-/** The radar's text equivalent. The header is visual; every row names both players aloud. */
-function ComparisonTable({
-  title,
-  name,
-  rows,
-  copy,
-}: {
-  title: string;
-  name: string;
-  rows: readonly ComparisonRow[];
-  copy: PlayerInsightsCopy;
-}) {
-  const row = { flexDirection: "row", alignItems: "center", gap: theme.spacing[3] } as const;
-  const cell: TextStyle = { flex: 1, textAlign: "right", fontVariant: ["tabular-nums"] };
-  const spoken = (value: string) => (value === MISSING ? copy.noData : value);
-  return (
-    <View style={{ gap: theme.spacing[3] }}>
-      <Text role="label" accessibilityRole="header">
-        {title}
-      </Text>
-      <View
-        aria-hidden
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={row}
-      >
-        <View style={{ flex: 2 }} />
-        <Text role="caption" color="chart-1" style={cell}>
-          {copy.teammates.you}
-        </Text>
-        <Text role="caption" color="chart-2" numberOfLines={1} style={cell}>
-          {name}
-        </Text>
-      </View>
-      {rows.map(({ label, own, theirs, sample }) => (
-        <View
-          key={label}
-          accessible
-          accessibilityLabel={copy.teammates.row(label, spoken(own), name, spoken(theirs), sample)}
-          style={row}
-        >
-          <View style={{ flex: 2 }}>
-            <Text>{label}</Text>
-            {sample ? (
-              <Text role="caption" color="muted-foreground">
-                {sample}
-              </Text>
-            ) : null}
-          </View>
-          <Text role="label" style={cell}>
-            {own}
+    <>
+      {clubName && scope.coverage.status !== "partial" ? (
+        <DetailsToggle
+          variant="subtitle"
+          title={copy.teammates.comparison(teammate.displayName)}
+          label={
+            copy.teammates.together(sharedMatches) +
+            (copy.locale.startsWith("es") ? " en " : " for ") +
+            clubName
+          }
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        />
+      ) : (
+        <Text color="muted-foreground">{copy.teammates.together(sharedMatches)}</Text>
+      )}
+      <HeadToHead data={comparison} copy={copy} />
+      {onPick ? <Button variant="outline" label={copy.teammates.change} onPress={onPick} /> : null}
+      {!clubName || expanded || scope.coverage.status === "partial" ? (
+        <Card title={copy.teammates.comparison(teammate.displayName)}>
+          <Text color="muted-foreground">
+            {[
+              copy.teammates.together(sharedMatches),
+              copy.teammates.record(record.wins, record.draws, record.losses),
+              format.period(sharedPeriod),
+            ].join(" · ")}
           </Text>
-          <Text role="label" style={cell}>
-            {theirs}
-          </Text>
-        </View>
-      ))}
-    </View>
+          {scope.coverage.status === "partial" ? (
+            <CoverageNotice scope={{ ...scope, observedPeriod: null }} copy={copy} />
+          ) : null}
+          <ComparisonTable
+            title={copy.teammates.attributes}
+            name={teammate.displayName}
+            copy={copy}
+            rows={player.radar.map(({ attribute, score }) => {
+              const other =
+                teammate.radar.find((item) => item.attribute === attribute)?.score ?? null;
+              return {
+                label: copy.attributes[attribute],
+                own: format.number(score),
+                theirs: format.number(other),
+                sample: null,
+                bars: score !== null && other !== null ? ([score, other] as const) : null,
+              };
+            })}
+          />
+          <ComparisonTable
+            title={copy.teammates.metrics}
+            name={teammate.displayName}
+            copy={copy}
+            rows={[...COMMON_METRICS, ...roleMetrics].map((key) => ({
+              label: copy.teammates.stats[key],
+              own: format.stat(player.stats, key),
+              theirs: format.stat(teammate.stats, key),
+              sample: samples(key),
+            }))}
+          />
+        </Card>
+      ) : null}
+    </>
   );
 }

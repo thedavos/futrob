@@ -9457,6 +9457,56 @@ paths:
               $ref: "#/components/schemas/PlayerOptIn"
       parameters:
         - $ref: "#/components/parameters/RequestId"
+  /players/me/plan/store:
+    post:
+      responses:
+        "200":
+          description: Store customer and purchase eligibility
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlayerStore"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "401": &a162
+          $ref: "#/components/responses/ApiError"
+        "503": *a162
+      operationId: openPlayerStore
+      tags:
+        - billing
+      summary: Open or refresh the signed-in player's store identity and verified
+        subscription
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+    put:
+      responses:
+        "200":
+          description: Current native checkout reservation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreCheckoutResult"
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+        "400": &a163
+          $ref: "#/components/responses/ApiError"
+        "401": *a163
+        "409": *a163
+        "503": *a163
+      operationId: playerStoreCheckout
+      tags:
+        - billing
+      summary: Reserve, renew or release the signed-in player's native checkout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoreCheckoutCommand"
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
   /players/me/recent-matches:
     get:
       parameters:
@@ -9479,11 +9529,11 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a162
+        "400": &a164
           $ref: "#/components/responses/ApiError"
-        "401": *a162
-        "403": *a162
-        "502": *a162
+        "401": *a164
+        "403": *a164
+        "502": *a164
       operationId: getMyRecentMatches
       tags:
         - players
@@ -9525,12 +9575,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a163
+        "400": &a165
           $ref: "#/components/responses/ApiError"
-        "401": *a163
-        "403": *a163
-        "502": *a163
-        "503": *a163
+        "401": *a165
+        "403": *a165
+        "502": *a165
+        "503": *a165
       operationId: getMyRecentMatch
       tags:
         - players
@@ -9708,9 +9758,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "401": &a164
+        "401": &a166
           $ref: "#/components/responses/ApiError"
-        "403": *a164
+        "403": *a166
       operationId: getMyStatistics
       tags:
         - players
@@ -9747,9 +9797,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a165
+        "400": &a167
           $ref: "#/components/responses/ApiError"
-        "401": *a165
+        "401": *a167
         "429":
           $ref: "#/components/responses/RateLimited"
         "503":
@@ -9802,9 +9852,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a166
+        "400": &a168
           $ref: "#/components/responses/ApiError"
-        "401": *a166
+        "401": *a168
         "404":
           description: The verification token is invalid/expired
             (`identity.account_deletion_token_invalid`) or the account was
@@ -10203,12 +10253,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a167
+        "400": &a169
           $ref: "#/components/responses/ApiError"
-        "404": *a167
+        "404": *a169
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a167
+        "503": *a169
       operationId: getPublicChampionGraphic
       tags:
         - public-portal
@@ -10312,9 +10362,9 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a168
+        "400": &a170
           $ref: "#/components/responses/ApiError"
-        "404": *a168
+        "404": *a170
       operationId: getPublicFixture
       tags:
         - public-portal
@@ -10380,12 +10430,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a169
+        "400": &a171
           $ref: "#/components/responses/ApiError"
-        "404": *a169
+        "404": *a171
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a169
+        "503": *a171
       operationId: getPublicFixtureGraphic
       tags:
         - public-portal
@@ -10581,12 +10631,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a170
+        "400": &a172
           $ref: "#/components/responses/ApiError"
-        "404": *a170
+        "404": *a172
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a170
+        "503": *a172
       operationId: getPublicResultGraphic
       tags:
         - public-portal
@@ -10761,12 +10811,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a171
+        "400": &a173
           $ref: "#/components/responses/ApiError"
-        "404": *a171
+        "404": *a173
         "429":
           $ref: "#/components/responses/RateLimited"
-        "503": *a171
+        "503": *a173
       operationId: getPublicStandingsGraphic
       tags:
         - public-portal
@@ -10991,12 +11041,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a172
+        "400": &a174
           $ref: "#/components/responses/ApiError"
-        "401": *a172
-        "403": *a172
-        "404": *a172
-        "409": *a172
+        "401": *a174
+        "403": *a174
+        "404": *a174
+        "409": *a174
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: respondToRosterInvitation
@@ -11030,12 +11080,12 @@ paths:
           headers:
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
-        "400": &a173
+        "400": &a175
           $ref: "#/components/responses/ApiError"
-        "401": *a173
-        "403": *a173
-        "404": *a173
-        "409": *a173
+        "401": *a175
+        "403": *a175
+        "404": *a175
+        "409": *a175
         "429":
           $ref: "#/components/responses/RateLimited"
       operationId: acceptRosterInvitation
@@ -36186,6 +36236,12 @@ components:
       properties:
         personal:
           type: boolean
+        pausedStore:
+          type: string
+          enum:
+            - play_store
+            - app_store
+            - customer_center
         eligible:
           type: boolean
         optedIn:
@@ -37242,6 +37298,30 @@ components:
         - redCards
         - mvpAwards
         - rating
+    PlayerStore:
+      type: object
+      properties:
+        appUserId:
+          type: string
+          minLength: 1
+        sandbox:
+          type: boolean
+        active:
+          type: boolean
+        canPurchase:
+          type: boolean
+        pausedStore:
+          type: string
+          enum:
+            - play_store
+            - app_store
+            - customer_center
+      required:
+        - appUserId
+        - sandbox
+        - active
+        - canPurchase
+      additionalProperties: false
     PreviewCompetitionFixtureResponse:
       type: object
       properties:
@@ -41932,6 +42012,47 @@ components:
       required:
         - resultSource
         - unavailableMetrics
+    StoreCheckoutCommand:
+      anyOf:
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - reserve
+            attemptId:
+              type: string
+              format: uuid
+          required:
+            - action
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              type: string
+              enum:
+                - renew
+                - release
+            reservationId:
+              type: string
+              minLength: 1
+              maxLength: 160
+          required:
+            - action
+            - reservationId
+          additionalProperties: false
+    StoreCheckoutResult:
+      type: object
+      properties:
+        reservationId:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 160
+      required:
+        - reservationId
+      additionalProperties: false
     Team:
       type: object
       properties:
@@ -42944,7 +43065,7 @@ components:
     ApiError:
       description: API error
       headers:
-        X-Request-ID: &a174
+        X-Request-ID: &a176
           $ref: "#/components/headers/RequestId"
       content:
         application/json:
@@ -42953,7 +43074,7 @@ components:
     RateLimited:
       description: Rate limit exceeded
       headers:
-        X-Request-ID: *a174
+        X-Request-ID: *a176
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
       content:

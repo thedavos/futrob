@@ -1,27 +1,35 @@
 import { useRef, useState } from "react";
-import { Platform, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import type Svg from "react-native-svg";
 import type { PlayerCardDto } from "@futrob/api-contracts";
 import { theme } from "@/theme/theme";
-import { Button, Card, EmptyState, Tabs, Text } from "@/ui";
+import { Button, Card, Dialog, EmptyState, Icon, Text } from "@/ui";
 import { CoverageNotice, InsightState } from "./insight-parts";
 import { insightsFormat, MISSING, type InsightsFormat } from "./insights-format";
 import type { InsightsPeriod } from "./insights-period";
 import { PLAYER_CARD_RATIO, PlayerCardSvg } from "./player-card-svg";
-import { PLAYER_CARD_THEME_IDS, type PlayerCardThemeId } from "./player-card-themes";
+import {
+  PLAYER_CARD_THEME_IDS,
+  PLAYER_CARD_THEMES,
+  type PlayerCardThemeId,
+} from "./player-card-themes";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 import { useMyPlayerCard, type PlayerPlusScope } from "./player-plus-data";
 import { savePlayerCard, sharePlayerCard } from "./share-player-card";
 
-const MAX_PREVIEW_WIDTH = 360;
+const MAX_PREVIEW_WIDTH = 358;
+// Leave room for the tab bar, top inset, heading and the chart, theme and share controls.
+const CARD_SCREEN_CHROME = 400;
 const ATTRIBUTES = ["attack", "pass", "defense", "impact", "discipline"] as const;
 
 export function CardPanel({
   scope,
   period,
+  title,
   copy,
 }: {
   scope: PlayerPlusScope;
+  title?: string;
   period: InsightsPeriod | undefined;
   copy: PlayerInsightsCopy;
 }) {
@@ -30,11 +38,13 @@ export function CardPanel({
     <InsightState query={query} copy={copy}>
       {(data) => (
         <>
-          <CoverageNotice scope={data.scope} copy={copy} />
+          {data.scope.coverage.status === "partial" ? (
+            <CoverageNotice scope={data.scope} copy={copy} />
+          ) : null}
           {data.card.matches === 0 ? (
             <EmptyState title={copy.card.emptyTitle} description={copy.card.emptyDescription} />
           ) : (
-            <ShareableCard card={data.card} copy={copy} />
+            <ShareableCard card={data.card} copy={copy} title={title} />
           )}
         </>
       )}
@@ -43,7 +53,7 @@ export function CardPanel({
 }
 
 /** Everything the image shows, in words, for screen readers. */
-export function playerCardText(
+function playerCardText(
   card: PlayerCardDto,
   copy: PlayerInsightsCopy,
   format: InsightsFormat,
@@ -69,17 +79,34 @@ export function playerCardText(
 
 type ExportNotice = "shareFailed" | "shareUnavailable" | "saved" | "saveFailed";
 
-function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsightsCopy }) {
+function ShareableCard({
+  card,
+  copy,
+  title,
+}: {
+  card: PlayerCardDto;
+  copy: PlayerInsightsCopy;
+  title?: string;
+}) {
+  const [explaining, setExplaining] = useState(false);
   const format = insightsFormat(copy);
   const window = useWindowDimensions();
   const image = useRef<Svg>(null);
+  const canRadar = card.attributes.length >= 3 && card.attributes.every((a) => a.score !== null);
+  const [preferRadar, setPreferRadar] = useState(true);
   const [themeId, setThemeId] = useState<PlayerCardThemeId>("graphite");
   const [task, setTask] = useState<"share" | "save" | null>(null);
   const [notice, setNotice] = useState<ExportNotice | null>(null);
   // Offered once sharing did not work, and kept so the player can save other designs.
   const [canSave, setCanSave] = useState(false);
   // Screen padding on both sides; the card itself has none.
-  const width = Math.round(Math.min(MAX_PREVIEW_WIDTH, window.width - theme.spacing[6] * 2));
+  const width = Math.floor(
+    Math.min(
+      MAX_PREVIEW_WIDTH,
+      window.width - theme.spacing[4] * 2 - 2,
+      Math.max(240, (window.height - CARD_SCREEN_CHROME) / PLAYER_CARD_RATIO),
+    ),
+  );
   const text = playerCardText(card, copy, format);
   const { weights } = card.futrobRating.formula;
   const weighted = ATTRIBUTES.filter((attribute) => weights[attribute] > 0).map(
@@ -121,24 +148,50 @@ function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsigh
     setTask(null);
   }
 
+  const details = (
+    <View style={{ gap: 12, paddingTop: 2 }}>
+      <Text color="muted-foreground">{copy.card.description}</Text>
+      {card.futrobRating.status === "unavailable" ? (
+        <Text>{copy.card.ratingUnavailable}</Text>
+      ) : null}
+      <Text role="caption" color="muted-foreground">
+        {copy.card.formula(weighted.join(", "))}
+      </Text>
+      {incomplete.map(([label, count]) =>
+        count < card.matches ? (
+          <Text key={label} role="caption" color="muted-foreground">
+            {copy.card.partialCount(label, copy.sample(count, card.matches))}
+          </Text>
+        ) : null,
+      )}
+    </View>
+  );
   return (
     <>
-      <View style={{ gap: theme.spacing[1] }}>
-        <Text role="title" accessibilityRole="header">
-          {copy.card.title}
-        </Text>
-        <Text color="muted-foreground">{copy.card.description}</Text>
-      </View>
-      <Tabs
-        variant="pills"
-        label={copy.card.themeLabel}
-        value={themeId}
-        onChange={(id) => {
-          setThemeId(id);
-          setNotice(null);
-        }}
-        items={PLAYER_CARD_THEME_IDS.map((id) => ({ id, label: copy.card.themes[id] }))}
-      />
+      {title ? (
+        <View
+          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+        >
+          <Text role="page" style={{ paddingTop: 4, marginBottom: -4 }} accessibilityRole="header">
+            {title}
+          </Text>
+          <Pressable
+            accessibilityLabel={copy.card.title}
+            accessibilityRole="button"
+            onPress={() => setExplaining(true)}
+            style={{
+              justifyContent: "center",
+              alignItems: "flex-end",
+              minWidth: 44,
+              minHeight: 44,
+              marginTop: -3,
+              marginBottom: -11,
+            }}
+          >
+            <Icon name="info" size={22} color="foreground" />
+          </Pressable>
+        </View>
+      ) : null}
       <View
         accessible
         accessibilityRole="image"
@@ -151,22 +204,67 @@ function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsigh
           overflow: "hidden",
         }}
       >
-        <PlayerCardSvg ref={image} card={card} themeId={themeId} copy={copy} width={width} />
+        <PlayerCardSvg
+          radar={canRadar && preferRadar}
+          ref={image}
+          card={card}
+          themeId={themeId}
+          copy={copy}
+          width={width}
+        />
       </View>
-      {notice ? (
-        <Text
-          accessibilityRole="alert"
-          color={notice === "shareFailed" || notice === "saveFailed" ? "danger" : "foreground"}
+      <View style={{ gap: theme.spacing[4] }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            columnGap: theme.spacing[6],
+            rowGap: theme.spacing[2],
+          }}
         >
-          {copy.card[notice]}
-        </Text>
-      ) : null}
-      <Button
-        label={copy.card.share}
-        loading={task === "share"}
-        disabled={task === "save"}
-        onPress={() => void share()}
-      />
+          {canRadar ? (
+            <Button
+              variant="ghost"
+              accent
+              label={preferRadar ? copy.card.showBars : copy.card.showRadar}
+              endIcon={preferRadar ? "statistics" : "target"}
+              onPress={() => {
+                setPreferRadar((current) => !current);
+                setNotice(null);
+              }}
+            />
+          ) : (
+            <Text role="small" color="muted-foreground">
+              {copy.card.themeLabel}
+            </Text>
+          )}
+          <CardColors
+            copy={copy.card}
+            value={themeId}
+            onChange={(id) => {
+              setThemeId(id);
+              setNotice(null);
+            }}
+          />
+        </View>
+        {notice ? (
+          <Text
+            accessibilityRole="alert"
+            color={notice === "shareFailed" || notice === "saveFailed" ? "danger" : "foreground"}
+          >
+            {copy.card[notice]}
+          </Text>
+        ) : null}
+        <Button
+          label={copy.card.share}
+          endIcon="share"
+          loading={task === "share"}
+          disabled={task === "save"}
+          onPress={() => void share()}
+        />
+      </View>
       {canSave ? (
         <Button
           variant="secondary"
@@ -176,21 +274,86 @@ function ShareableCard({ card, copy }: { card: PlayerCardDto; copy: PlayerInsigh
           onPress={() => void save()}
         />
       ) : null}
-      <Card>
-        {card.futrobRating.status === "unavailable" ? (
-          <Text>{copy.card.ratingUnavailable}</Text>
-        ) : null}
-        <Text role="caption" color="muted-foreground">
-          {copy.card.formula(weighted.join(", "))}
-        </Text>
-        {incomplete.map(([label, count]) =>
-          count < card.matches ? (
-            <Text key={label} role="caption" color="muted-foreground">
-              {copy.card.partialCount(label, copy.sample(count, card.matches))}
-            </Text>
-          ) : null,
-        )}
-      </Card>
+      {title ? (
+        <Dialog
+          title={copy.card.title}
+          closeLabel={copy.teammates.close}
+          open={explaining}
+          onClose={() => setExplaining(false)}
+        >
+          {details}
+        </Dialog>
+      ) : (
+        <Card title={copy.card.title}>{details}</Card>
+      )}
     </>
+  );
+}
+
+function CardColors({
+  copy,
+  value,
+  onChange,
+}: {
+  copy: PlayerInsightsCopy["card"];
+  value: PlayerCardThemeId;
+  onChange: (id: PlayerCardThemeId) => void;
+}) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={copy.themeLabel}
+      style={{ flexDirection: "row", maxWidth: "100%", gap: theme.spacing[3] }}
+    >
+      {PLAYER_CARD_THEME_IDS.map((id) => {
+        const checked = id === value;
+        const palette = PLAYER_CARD_THEMES[id];
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="radio"
+            accessibilityLabel={copy.themes[id]}
+            aria-checked={checked}
+            onPress={() => {
+              if (!checked) onChange(id);
+            }}
+            style={({ pressed }) => ({
+              minWidth: theme.controlHeight,
+              minHeight: theme.controlHeight,
+              flexShrink: 1,
+              alignItems: "center",
+              paddingTop: theme.spacing[1],
+              gap: theme.spacing[2],
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: theme.corner.full,
+                backgroundColor: theme.colors[palette.background],
+                borderColor: theme.colors["muted-foreground"],
+                borderWidth: checked ? 0 : 1,
+                outlineWidth: checked ? 2 : 0,
+                outlineOffset: 3,
+                outlineColor: theme.colors.foreground,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {checked ? <Icon name="check" size={18} color={palette.text} /> : null}
+            </View>
+            <Text
+              role="small"
+              color={checked ? "foreground" : "muted-foreground"}
+              style={{ textAlign: "center" }}
+            >
+              {copy.themes[id]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

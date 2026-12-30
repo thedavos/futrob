@@ -66,8 +66,9 @@ Todos son `GET`, exigen `externalClubId` y aceptan `from` y `to` juntos.
   (`packages/analytics/src/domain/policies/player-findings.ts`). La prioridad es la distancia al
   umbral, de 0 a 1, por el peso del rol. Son criterios editoriales de Futrob, no percentiles.
 - **Consistencia:** desviación estándar poblacional del rating, `sqrt(Σ(rating − media)² / n)`.
-- **Rachas:** apariciones consecutivas. Una ausencia confirmada no corta la racha; una plantilla o
-  un dato ausente sí. `atLeast` avisa de que pudo ser más larga.
+- Las **rachas** cuentan apariciones consecutivas con victoria, con gol o con asistencia.
+  Una ausencia confirmada no corta la racha. Si falta la alineación o se desconoce el dato, la serie
+  se interrumpe y `atLeast` indica un mínimo observado.
 - **Valoración Futrob:** `round(99 × Σ(peso × atributo) ÷ 100)` con los atributos del radar. Si
   falta un atributo con peso, no hay valoración.
 

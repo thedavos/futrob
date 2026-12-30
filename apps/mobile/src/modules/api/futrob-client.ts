@@ -1,10 +1,14 @@
-import { createFutrobClient, type FutrobClient } from "@futrob/sdk";
+import { createFutrobClient, FutrobApiError, type FutrobClient } from "@futrob/sdk";
 import { randomUUID } from "expo-crypto";
 import { API_BASE_URL } from "@/config/env";
-import { clearSessionIfCurrent, getSession } from "@/modules/identity/session-store";
-import { clearOnboardingDraft } from "@/modules/identity/onboarding-draft";
+import { getSession } from "@/modules/identity/session-store";
+import { onProductUnauthorizedFor } from "@/modules/identity/session-lifecycle";
 
-export { FutrobApiError } from "@futrob/sdk";
+export { FutrobApiError };
+
+export function isUnauthorized(error: Error | null | undefined): boolean {
+  return error instanceof FutrobApiError && error.status === 401;
+}
 
 /**
  * Resolves the SDK base URL for mobile requests:
@@ -41,9 +45,10 @@ async function fetchAndClearSessionOnUnauthorized(
   init?: RequestInit,
 ): Promise<Response> {
   const response = await fetch(input, init);
+  if (response.status !== 401) return response;
   const bearer = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "");
-  if (response.status === 401 && bearer && (await clearSessionIfCurrent(bearer))) {
-    await clearOnboardingDraft();
+  if (bearer) {
+    await onProductUnauthorizedFor(bearer);
   }
   return response;
 }

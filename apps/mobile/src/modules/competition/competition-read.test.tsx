@@ -190,6 +190,10 @@ function competitionApi(allowed: readonly string[], routes: Record<string, FakeR
         decidedAt: "competition",
       })),
     }),
+    [`${COMPETITION}/encounters`]: json({
+      competition: { id: "competition-liga", name: "Liga", timeZone: "America/Lima" },
+      encounters: [],
+    }),
     ...routes,
   });
 }
@@ -291,6 +295,41 @@ describe("competition read views", () => {
     await user.click(screen.getByRole("button", { name: "Volver" }));
     expect(await screen.findByRole("button", { name: /Rayo vs Norte/ })).toBeTruthy();
     expect(api.requests.some(({ path }) => path.endsWith("/fixture"))).toBe(false);
+  });
+
+  it("shows only approved scores in the player calendar and opens the corresponding match", async () => {
+    const game = {
+      round: { id: "r1", number: 1, total: 3, stage: { id: "s1", kind: "league", order: 1 } },
+      home: { teamId: "t1", name: "Rayo" },
+      away: { teamId: "t2", name: "Norte" },
+      scheduledStartAt: at,
+      officialMatchCount: 1,
+      resolutionMode: "independent_matches",
+      administrativeKind: null,
+    };
+    competitionApi([MOBILE_PERMISSION.competitionsRead, MOBILE_PERMISSION.encountersRead], {
+      [`${COMPETITION}/fixture`]: json(fixture),
+      [`${COMPETITION}/encounters`]: json({
+        competition: { id: "competition-liga", name: "Liga", timeZone: "America/Lima" },
+        encounters: [
+          {
+            ...game,
+            encounterId: "approved",
+            status: "official",
+            score: [{ homeGoals: 2, awayGoals: 1 }],
+          },
+          { ...game, encounterId: "pending", status: "awaiting_result", score: null },
+          { ...game, encounterId: "unattributed", status: "official", score: null },
+        ],
+      }),
+      "/organizations/org-1/encounters/approved/match-center": () =>
+        Response.json({}, { status: 404 }),
+    });
+    renderApp(`${ROOT}/fixture`);
+    const result = await screen.findByRole("button", { name: /Rayo · Norte.*2 – 1/ });
+    expect(screen.queryByText("0 – 0")).toBeNull();
+    await userEvent.setup().click(result);
+    expect(currentLocation()?.pathname).toBe(`${ROOT}/encounters/approved`);
   });
 
   it("distinguishes an empty team schedule from a missing competition", async () => {

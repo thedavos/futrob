@@ -81,6 +81,10 @@ export interface PlayerHomeModel {
 /** Adapts server facts for presentation; selection and loading belong to the consumer. */
 export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel {
   const { profile, competitions, invitations } = snapshot;
+  const teams =
+    competitions.kind === "ready"
+      ? competitions.data.competitions.filter((item) => item.role !== "staff")
+      : [];
   const count =
     invitations.kind === "ready"
       ? invitations.data.invitations.filter((invitation) => invitation.status === "pending").length
@@ -94,8 +98,8 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
   const competitionSlot: PlayerHomeModel["bottomRight"] =
     competitions.kind === "error"
       ? competitions
-      : competitions.data.competitions.length > 0
-        ? { kind: "list", competitions: competitions.data.competitions }
+      : teams.length > 0
+        ? { kind: "list", competitions: teams }
         : { kind: "empty" };
 
   if (profile.kind === "error") {
@@ -128,7 +132,7 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
       kind: "dashboard",
       selectedClub: null,
       headerCta: null,
-      hero: heroSlot(snapshot),
+      hero: heroSlot(snapshot, teams),
       invitations: invitationSlot,
       eaCard: account ? eaCard : hidden,
       performance: hidden,
@@ -171,10 +175,10 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
         ? "matches"
         : lastMatch.kind === "empty-matches"
           ? "refresh-matches"
-          : !account && competitions.kind === "ready" && competitions.data.competitions.length > 0
+          : !account && competitions.kind === "ready" && teams.length > 0
             ? "competitions"
             : null,
-    hero: heroSlot(snapshot),
+    hero: heroSlot(snapshot, teams),
     invitations: invitationSlot,
     eaCard: manualOnly && !account ? hidden : eaCard,
     performance: manualOnly && needsEa(performance) ? hidden : performance,
@@ -183,11 +187,15 @@ export function resolvePlayerHome(snapshot: PlayerHomeSnapshot): PlayerHomeModel
   };
 }
 
-function heroSlot({ competitions, nextEncounter }: PlayerHomeSnapshot): PlayerHomeModel["hero"] {
+function heroSlot(
+  { competitions, nextEncounter }: PlayerHomeSnapshot,
+  teams: AccessibleCompetitionDto[],
+): PlayerHomeModel["hero"] {
   if (competitions.kind === "error") return competitions;
-  if (competitions.data.competitions.length === 0) return { kind: "no-competitions" };
+  if (teams.length === 0) return { kind: "no-competitions" };
   if (nextEncounter.kind === "error") return nextEncounter;
-  return nextEncounter.data.encounter
+  return nextEncounter.data.encounter &&
+    teams.some(({ competition }) => competition.id === nextEncounter.data.encounter?.competition.id)
     ? { kind: "next-encounter", encounter: nextEncounter.data.encounter }
     : { kind: "no-upcoming" };
 }

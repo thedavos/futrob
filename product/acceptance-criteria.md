@@ -27,7 +27,7 @@ El MVP solo puede declararse completo si:
 
 Además, reejecutar el mismo job de sync o la misma confirmación no crea partidos, stats, notificaciones ni auditorías duplicadas.
 
-El recorrido operativo autenticado debe poder completarse tanto desde `apps/web` como desde `apps/mobile` con los mismos resultados de negocio y decisiones de autorización. La publicación se verifica en el portal web responsive; no se exige duplicar el portal como pantalla nativa.
+El recorrido operativo corresponde a web. Para el espacio de jugador, web y mobile comparten los resultados de negocio y las decisiones de autorización. La publicación se verifica en el portal web responsive.
 
 ## 3. Landing, shell y portal
 
@@ -439,24 +439,20 @@ El plazo de DEC-021 no comparte regla, constante ni job con la expiración de re
 - **entonces** Better Auth crea la sesión, mobile guarda el token en SecureStore y entra directamente al onboarding sin abrir el home autenticado.
 - **Dado** un usuario existente,
 - **cuando** inicia sesión,
-- **entonces** mobile consulta primero `actor_onboarding`; si está incompleto reanuda el paso persistido y, si está completo, resuelve espacio personal, organización o competición con la misma regla que web.
-- **y** los caminos jugador, organización e invitación producen las mismas entidades y destinos que sus equivalentes web.
+- **entonces** mobile reanuda el onboarding pendiente o abre el espacio personal, incluso si la cuenta también tiene responsabilidades de gestión.
+- **y** el jugador puede omitir el identificador de juego y el club, asociarlos más tarde o elegir otro club asociado.
 - **y** cerrar sesión invalida la sesión remota y elimina las credenciales locales.
 - **y** una respuesta 401/403, un fallo de red o una sesión revocada produce un estado recuperable y seguro, nunca un home autenticado con datos stale.
 
-### AC-MOB-002 — Paridad funcional por rol
+### AC-MOB-002 — Espacio personal de jugador
 
-**Cubre:** FTR-MOB-001, FTR-MOB-004, FTR-RBAC-002, FR-01…18.
+**Cubre** FTR-MOB-001, FTR-MOB-004 y FTR-RBAC-002.
 
-- **Dado** un jugador autenticado,
-- **cuando** usa la app nativa,
-- **entonces** puede gestionar sus cuentas de juego y clubes EA, elegir equipo/contexto activo, aceptar invitaciones y consultar Mis partidos, detalle y Mis estadísticas.
-- **Dado** un capitán o subcapitán con permisos,
-- **entonces** puede gestionar su plantilla, vincular el club EA, consultar fixtures/Encounter, reprogramar y participar en la selección/confirmación oficial.
-- **Dado** un organizador o staff con permisos,
-- **entonces** puede crear y reanudar organización/competición, administrar participantes/equipos, publicar, operar fixtures y resolver selecciones o disputas.
-- **y** en todos los casos mobile muestra u oculta acciones con `EffectiveAccess`, mientras la API vuelve a autorizar cada operación.
-- **y** ejecutar una misma operación válida desde web o mobile produce el mismo estado de dominio, auditoría y proyecciones.
+- **Dado** un jugador autenticado, **cuando** navega por Inicio, Partidos, Estadísticas, Torneos y Perfil, **entonces** puede consultar sus datos, elegir equipo o club, gestionar cuentas de juego, responder a invitaciones y volver al origen.
+- **Dada** una cuenta con responsabilidades de gestión, **cuando** entra por la app o por enlace, **entonces** conserva la experiencia de jugador. La gestión y las decisiones oficiales de capitán, organizador o staff se prueban en web.
+- **Dado** un jugador Free, **cuando** abre la presentación de Player Plus, **entonces** los ejemplos se distinguen de los datos reales. Con acceso activo puede consultar sus análisis. Al expirar o denegarse el acceso vuelve a los datos gratuitos.
+- **Dada** una muestra insuficiente o cobertura parcial, **entonces** se explica el estado y se omiten los indicadores que no se pueden calcular.
+- **Y** la API comprueba los permisos de cada operación. Una acción compartida con web tiene el mismo resultado de dominio y auditoría.
 
 ### AC-MOB-003 — Contratos, accesibilidad y deep links
 

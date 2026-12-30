@@ -1,7 +1,8 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { exploreViewerRelation, FutrobApiError, workspaceContextPath } from "@futrob/sdk";
+import { FutrobApiError, workspaceContextPath } from "@futrob/sdk";
 import { resultSourceCopy } from "@/modules/competition/result-source";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
@@ -21,13 +22,11 @@ import {
 import { playerSpaceCopy } from "./player-space-copy";
 import {
   isNotFound,
-  isUnauthorized,
   useExploreCompetition,
   useExploreCompetitions,
   useMyCompetitions,
-  useMyMemberships,
 } from "./player-space-data";
-import { LoginRedirect } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 const EXPLORE_HREF = "/player/explore";
 
@@ -147,7 +146,7 @@ export function ExploreDetailScreen({ competitionId }: { competitionId: string }
   const { language } = useMobileCopy();
   const copy = playerSpaceCopy(language);
   const query = useExploreCompetition(competitionId);
-  const memberships = useMyMemberships();
+
   const mine = useMyCompetitions();
 
   if (isUnauthorized(query.error)) return <LoginRedirect />;
@@ -186,12 +185,9 @@ export function ExploreDetailScreen({ competitionId }: { competitionId: string }
     if (!query.data) return <LoadingState label={copy.explore.detailLoading} />;
 
     const { competition, organization, approvedTeamCount } = query.data;
-    const relation = exploreViewerRelation({
-      organizationId: organization.id,
-      competitionId: competition.id,
-      memberships: memberships.data?.memberships ?? [],
-      accessibleCompetitions: mine.data?.competitions ?? [],
-    });
+    const participant = mine.data?.competitions.some(
+      (item) => item.competition.id === competition.id && item.role !== "staff",
+    );
     const source = resultSourceCopy(language, competition.resultSource);
     const facts: [string, string][] = [
       [copy.explore.facts.status, copy.status[competition.status]],
@@ -236,16 +232,14 @@ export function ExploreDetailScreen({ competitionId }: { competitionId: string }
             </View>
           ))}
         </Card>
-        {relation === "visitor" ? null : (
+        {!participant ? null : (
           <View style={{ gap: theme.spacing[2] }}>
-            {relation === "participant" ? (
-              <Text role="caption" color="muted-foreground">
-                {copy.explore.participating}
-              </Text>
-            ) : null}
+            <Text role="caption" color="muted-foreground">
+              {copy.explore.participating}
+            </Text>
             <Button
               variant="secondary"
-              label={relation === "manager" ? copy.explore.manage : copy.explore.open}
+              label={copy.explore.open}
               onPress={() => router.push(nativeRoute(contextHref))}
             />
           </View>

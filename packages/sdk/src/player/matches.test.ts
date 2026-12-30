@@ -9,6 +9,7 @@ import {
   isDnfMatch,
   matchOutcome,
   matchRosters,
+  matchTeamStats,
   opponentClubName,
   presentPlayerMatches,
   scoringFeat,
@@ -205,6 +206,31 @@ describe("matchRosters", () => {
     redCards: null,
     isMvp: null,
     rating,
+  });
+
+  it("uses all pass attempts and keeps an unreported stat distinct from zero", () => {
+    const players = [
+      { ...player("a1", "club-a", 8), shots: 1, passesMade: 1, passAttempts: 1, redCards: 0 },
+      { ...player("a2", "club-a", 6), passesMade: 2, passAttempts: 5, redCards: 0 },
+    ];
+    expect(matchTeamStats({ goals: 2, players })).toMatchObject({
+      goals: 2,
+      shots: null,
+      passesMade: 3,
+      passAccuracy: 0.5,
+      redCards: 0,
+    });
+    expect(matchTeamStats({ goals: 0, players: [] })).toMatchObject({
+      goals: 0,
+      shots: null,
+      passAccuracy: null,
+    });
+    expect(
+      matchTeamStats({
+        goals: 1,
+        players: [{ ...player("b", "club-b", null), passesMade: 0, passAttempts: 0 }],
+      }).passAccuracy,
+    ).toBeNull();
   });
 
   it("lists the selected club first and orders by rating with unknown ratings last", () => {

@@ -10,7 +10,7 @@ import { getSession } from "./session-store.ts";
 
 export const LOGIN_ROUTE = "/(auth)/login" as const;
 export const HOME_ROUTE = "/(home)" as const;
-export const ONBOARDING_ROUTE = "/(onboarding)/welcome" as const;
+const ONBOARDING_ROUTE = "/(onboarding)/welcome" as const;
 export const ACCOUNT_DELETION_SCHEDULED_ROUTE = "/account/deletion-scheduled" as const;
 
 export type GateResult =
@@ -33,17 +33,8 @@ export function routeForOnboardingStatus(status: OnboardingStatusDto): string {
   return `/(onboarding)/${step}`;
 }
 
-export function routeForPostAuthDestination(destination: PostAuthDestinationDto): string {
-  switch (destination.kind) {
-    case "personal":
-      return "/player";
-    case "organization":
-      return `/orgs/${encodeURIComponent(destination.organizationId)}`;
-    case "organizationPicker":
-      return "/orgs";
-    case "onboarding":
-      return ONBOARDING_ROUTE;
-  }
+function routeForPostAuthDestination(destination: PostAuthDestinationDto): string {
+  return destination.kind === "onboarding" ? ONBOARDING_ROUTE : "/player";
 }
 
 /**

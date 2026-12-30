@@ -6,7 +6,7 @@ import { theme } from "@/theme/theme";
  * skeletons in `LoadingState` (or another labelled progress region) so the wait is announced.
  * It does not pulse: a still placeholder needs no reduced-motion handling.
  */
-export interface SkeletonProps extends ViewProps {
+interface SkeletonProps extends ViewProps {
   width?: DimensionValue;
   height?: DimensionValue;
 }

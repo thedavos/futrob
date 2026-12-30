@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { RosterInvitation } from "../../domain/entities/roster-invitation.ts";
 import { ROSTER_INVITATION_STATUS } from "../../domain/entities/roster-invitation.ts";
-import { FakeRosterInvitationRepository } from "../roster-invitation-test-harness.ts";
+import { FakeClock, FakeRosterInvitationRepository } from "../roster-invitation-test-harness.ts";
 import { ListMyRosterInvitationsUseCase } from "./list-my-roster-invitations.use-case.ts";
 
 function invitation(overrides: Partial<RosterInvitation> & { id: string }): RosterInvitation {
@@ -42,9 +42,27 @@ describe("ListMyRosterInvitationsUseCase", () => {
     );
     await invitations.create(invitation({ id: "link", inviteeActorId: null }));
 
-    const useCase = new ListMyRosterInvitationsUseCase({ invitations });
+    const useCase = new ListMyRosterInvitationsUseCase({ invitations, clock: new FakeClock() });
     const result = await useCase.execute({ actorId: asActorId("player-1") });
 
     expect(result.map((entry) => entry.id)).toEqual(["new", "old"]);
+  });
+
+  it("moves only unanswered invitations to expired at the redemption deadline", async () => {
+    const invitations = new FakeRosterInvitationRepository();
+    const clock = new FakeClock(new Date("2026-01-31T23:59:59.999Z"));
+    await invitations.create(invitation({ id: "open" }));
+    await invitations.create(
+      invitation({ id: "answered", status: ROSTER_INVITATION_STATUS.accepted }),
+    );
+    const inbox = new ListMyRosterInvitationsUseCase({ invitations, clock });
+    const actor = { actorId: asActorId("player-1") };
+    expect(await inbox.execute(actor)).toContainEqual(
+      expect.objectContaining({ id: "open", status: "pending" }),
+    );
+    clock.advanceMs(1);
+    const history = await inbox.execute(actor);
+    expect(history).toContainEqual(expect.objectContaining({ id: "open", status: "expired" }));
+    expect(history).toContainEqual(expect.objectContaining({ id: "answered", status: "accepted" }));
   });
 });

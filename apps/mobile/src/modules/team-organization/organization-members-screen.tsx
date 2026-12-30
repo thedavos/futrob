@@ -1,38 +1,24 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import { useState } from "react";
 import { View } from "react-native";
-import type {
-  CreateInvitationResponse,
-  OrganizationMemberDto,
-  OrgMembershipRoleDto,
-} from "@futrob/api-contracts";
+import type { OrganizationMemberDto, OrgMembershipRoleDto } from "@futrob/api-contracts";
 import { buildOrganizationInvitationShareUrl, workspaceContextPath } from "@futrob/sdk";
 import { MOBILE_PERMISSION } from "@/modules/authorization/permissions";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { StackFrame } from "@/modules/navigation/stack-frame";
 import { useContextAccessQuery } from "@/modules/navigation/use-context-access";
-import { theme } from "@/theme/theme";
-import {
-  Button,
-  Dialog,
-  EmptyState,
-  ErrorState,
-  Input,
-  List,
-  ListItem,
-  ListSection,
-  LoadingState,
-  Text,
-} from "@/ui";
+import { Button, Dialog, EmptyState, ErrorState, List, ListItem, LoadingState, Text } from "@/ui";
 import { teamOrganizationCopy, type TeamOrganizationCopy } from "./team-organization-copy";
 import {
   errorCode,
   errorStatus,
-  isUnauthorized,
   useChangeOrganizationRole,
   useCreateOrganizationInvitation,
   useOrganizationMembers,
 } from "./team-organization-data";
-import { INVITATION_ORIGIN, LoginRedirect, shareInvitation } from "./team-organization-states";
+import { InvitationDialog } from "./invitation-dialog";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
+import { WEB_ORIGIN } from "@/config/env";
 
 const ORG_ROLES = [
   "organizer",
@@ -191,68 +177,30 @@ function MemberInvitationDialog({
   copy: TeamOrganizationCopy;
   onClose: () => void;
 }) {
-  const { language } = useMobileCopy();
   const create = useCreateOrganizationInvitation(organizationId);
-  const [role, setRole] = useState<(typeof INVITE_ROLES)[number]>("member");
-  const created: CreateInvitationResponse | undefined = create.data;
-  const url = created
-    ? buildOrganizationInvitationShareUrl(INVITATION_ORIGIN, created.token)
-    : null;
-  // No purchase CTA on mobile (pricing-plans rule 6): the plan is reviewed on the web.
-  const planLimited = errorStatus(create.error) === 402;
-
+  const created = create.data;
   return (
-    <Dialog
-      open
-      onClose={onClose}
+    <InvitationDialog
       title={copy.members.inviteTitle}
       description={copy.members.inviteDescription}
-      closeLabel={copy.close}
-      actions={
-        url ? (
-          <Button
-            label={copy.team.share}
-            onPress={() => shareInvitation(copy.members.shareMessage(url), url)}
-          />
-        ) : (
-          <Button
-            label={copy.team.createLink}
-            loading={create.isPending}
-            onPress={() => create.mutate({ role })}
-          />
-        )
+      roles={INVITE_ROLES}
+      initialRole="member"
+      labels={copy.orgRoles}
+      hints={copy.members.roleHints}
+      message={copy.members.shareMessage}
+      errorMessage={errorStatus(create.error) === 402 ? copy.members.planLimit : undefined}
+      onClose={onClose}
+      pending={create.isPending}
+      error={create.error}
+      invitation={
+        created
+          ? {
+              url: buildOrganizationInvitationShareUrl(WEB_ORIGIN, created.token),
+              expiresAt: created.expiresAt,
+            }
+          : undefined
       }
-    >
-      {url && created ? (
-        <View style={{ gap: theme.spacing[2] }}>
-          <Text role="caption" color="muted-foreground">
-            {`${copy.team.inviteCreated} ${new Intl.DateTimeFormat(language, {
-              dateStyle: "medium",
-            }).format(new Date(created.expiresAt))}`}
-          </Text>
-          <Input label={copy.team.inviteLink} value={url} editable={false} selectTextOnFocus />
-        </View>
-      ) : (
-        <ListSection title={copy.team.inviteRole}>
-          <List label={copy.team.inviteRole}>
-            {INVITE_ROLES.map((option) => (
-              <ListItem
-                key={option}
-                title={copy.orgRoles[option]}
-                description={copy.members.roleHints[option]}
-                selected={role === option}
-                disabled={create.isPending}
-                onPress={() => setRole(option)}
-              />
-            ))}
-          </List>
-        </ListSection>
-      )}
-      {create.isError && !isUnauthorized(create.error) ? (
-        <Text role="caption" color="danger" accessibilityRole="alert">
-          {planLimited ? copy.members.planLimit : copy.team.inviteFailed}
-        </Text>
-      ) : null}
-    </Dialog>
+      onCreate={(role) => create.mutate({ role })}
+    />
   );
 }

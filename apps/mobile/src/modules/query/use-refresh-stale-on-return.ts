@@ -1,8 +1,7 @@
 import { useCallback } from "react";
-import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
+import { useOnForeground } from "./use-on-foreground";
 
 /**
  * Reads the mounted queries under `queryKey` again when the screen regains focus or the app comes
@@ -19,10 +18,5 @@ export function useRefreshStaleOnReturn(queryKey: QueryKey): void {
     void client.refetchQueries({ queryKey, type: "active", stale: true }, { cancelRefetch: false });
   }, [client, queryKey]);
   useFocusEffect(refresh);
-  useExternalSync(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
+  useOnForeground(refresh);
 }

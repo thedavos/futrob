@@ -22,6 +22,7 @@ import {
   saveSession,
 } from "@/modules/identity/session-store";
 import { formatInCompetitionZone } from "./match-center-copy";
+import { snapshot } from "@/modules/player-home/player-home.fixtures";
 import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { currentLocation, setTestScreenFocused } from "../../../test/expo-router";
 import { cleanupApp, renderApp } from "../../../test/render-app";
@@ -473,6 +474,42 @@ describe("Match Center on the Encounter route", () => {
     expect(dialog.queryByText(/first/)).toBeNull();
     expect(dialog.getByText(/Global.*2–1/)).toBeTruthy();
     expect(harness.sent).toEqual([]);
+  });
+
+  it("identifies a single league match when the player has that tournament", async () => {
+    const { competitions } = snapshot();
+    if (competitions.kind !== "ready") throw new Error("Missing league fixture");
+    const league = competitions.data.competitions[0]!;
+    matchCenterApi({
+      access: { home: true },
+      routes: {
+        "/competitions/mine": json({
+          competitions: [
+            { ...league, competition: { ...league.competition, id: view.competition.id } },
+          ],
+        }),
+        "/organizations/org-1/encounters/encounter-1": json({
+          ...view,
+          officialMatchCount: 1,
+          officialMatches: view.officialMatches.slice(0, 1),
+          resolutionMode: "independent_matches",
+        }),
+      },
+    });
+    renderApp(ROUTE + "?view=player");
+    await screen.findByRole("button", { name: "Ver mi plantilla" });
+    expect(await screen.findByText("Un partido de liga")).toBeInTheDocument();
+  });
+
+  it("shows a player the fixture without team or approval tools even with both permissions", async () => {
+    matchCenterApi({ access: { home: true, approve: true } });
+    renderApp(ROUTE + "?view=player");
+    await screen.findByRole("heading", { name: "Cuervos FC VS Maderas FC" });
+    expect(screen.getByText("Dos partidos")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver mi plantilla" })).toBeInTheDocument();
+    expect(screen.queryByText(/Actúas por/)).toBeNull();
+    expect(screen.queryByText("Partidos EA candidatos")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Aprobar|Proponer|Anular/ })).toBeNull();
   });
 
   it("allows inspection without exposing draft actions to a reader", async () => {
@@ -1344,7 +1381,6 @@ describe("Match Center on the Encounter route", () => {
       ...candidates,
       candidates: [],
     });
-    const user = userEvent.setup();
     renderApp(ROUTE);
 
     expect(

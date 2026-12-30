@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { AUTH_ERROR_GENERIC, type AuthError } from "./auth-api.ts";
 
 const LANGUAGE_KEY = "futrob.mobile.language";
 export type MobileLanguage = "es" | "en";
@@ -7,28 +8,24 @@ export type MobileLanguage = "es" | "en";
 const messages = {
   es: {
     retry: "Reintentar",
+    retryInvitation: "Reintentar invitación",
     back: "Atrás",
     continue: "Continuar",
     skip: "Omitir",
     confirm: "Confirmar",
     intention: "¿Cómo quieres empezar?",
     organization: "Organización",
-    competition: "Primera competición",
     invitation: "Invitación",
     account: "Cuenta de juego",
     club: "Club EA",
-    review: "Revisa tus datos",
+    review: "Revisa tu perfil",
     playerPath: "Continuar como jugador",
     organizationPath: "Crear una organización",
     invitationPath: "Aceptar invitación",
     createGameAccount: "Crea tu cuenta",
     orgName: "Nombre de la organización",
-    competitionName: "Nombre de la competición",
     platform: "Plataforma",
-    region: "Región",
-    timezone: "Zona horaria",
-    format: "Formato",
-    identifier: "Identificador de juego",
+    identifier: "ID de EA",
     optionalAccount: "La cuenta de juego es opcional.",
     verifyInvitation:
       "Si recibiste la invitación por correo, verifica esa dirección y vuelve a la app para revisar el código.",
@@ -37,7 +34,7 @@ const messages = {
     invitationToken: "Código de invitación",
     inspect: "Comprobar invitación",
     expires: "Caduca",
-    clubSearch: "Buscar club EA",
+    clubSearch: "Nombre o ID del club",
     search: "Buscar",
     noClubs: "No encontramos clubes para esa búsqueda.",
     organizationTaken: "Ese nombre no está disponible.",
@@ -45,19 +42,20 @@ const messages = {
     incompleteAccount: "Completa los tres datos de cuenta o déjalos vacíos.",
     selectClub: "Seleccionar",
     removeClub: "Quitar club",
-    selected: "Seleccionado",
     noSession: "Tu sesión terminó. Inicia sesión de nuevo.",
     genericError: "No se pudo completar. Intenta de nuevo.",
     networkError: "Comprueba tu conexión e inténtalo de nuevo.",
     rateLimit: "Demasiados intentos. Espera antes de continuar.",
+    otherInvitationError:
+      "No pudimos abrir el nuevo enlace. Puedes confirmar la invitación guardada.",
     invalidInvitation: "La invitación no es válida o ya no está disponible.",
     edit: "Editar",
     language: "English",
     saved: "Tus datos se guardan en este dispositivo.",
-    loginTitle: "Bienvenido de nuevo",
-    loginSubtitle: "Ingresa a tu cuenta para gestionar tus competiciones.",
-    signupTitle: "Crear una cuenta",
-    signupSubtitle: "Únete para organizar competiciones o jugar con tu equipo.",
+    loginTitle: "Inicia sesión",
+    loginSubtitle: "Vuelve a tus partidos de FC Clubs.",
+    signupTitle: "Crea tu cuenta",
+    signupSubtitle: "Guarda tus partidos y estadísticas en un solo lugar.",
     email: "Correo electrónico",
     password: "Contraseña",
     name: "Nombre",
@@ -67,12 +65,12 @@ const messages = {
     namePlaceholder: "Tu nombre",
     login: "Iniciar sesión",
     signup: "Crear cuenta",
-    signupConsentLead: "Al crear una cuenta aceptas los",
+    signupConsentLead: "Al crear tu cuenta aceptas los",
     signupConsentJoiner: " y la ",
     signupConsentEnd: ".",
-    terms: "Términos de servicio",
+    terms: "Términos de uso",
     privacy: "Política de privacidad",
-    noAccount: "¿Aún no tienes cuenta?",
+    noAccount: "¿Eres nuevo?",
     hasAccount: "¿Ya tienes cuenta?",
     gateErrorTitle: "No pudimos comprobar tu acceso",
     gateErrorDescription: "Comprueba la conexión e inténtalo de nuevo.",
@@ -85,12 +83,12 @@ const messages = {
       "Entra con la cuenta invitada y abre el enlace otra vez, o pídele una invitación al capitán.",
     wait: "Espera",
     forgotPassword: "¿Olvidaste tu contraseña?",
-    forgotTitle: "Recupera tu contraseña",
-    forgotSubtitle: "Te enviaremos un enlace para elegir una contraseña nueva.",
+    forgotTitle: "Recupera tu cuenta",
+    forgotSubtitle: "Te enviaremos un enlace para cambiar tu contraseña.",
     sendLink: "Enviar enlace",
     linkSentTitle: "Revisa tu correo",
     linkSent:
-      "Si hay una cuenta con ese correo, te enviamos un enlace para elegir una contraseña nueva. Vence en 1 hora y solo funciona una vez.",
+      "Si hay una cuenta con ese correo, te enviamos un enlace para cambiar tu contraseña. Vence en 1 hora y solo funciona una vez.",
     backToLogin: "Volver a iniciar sesión",
     resetTitle: "Elige una contraseña nueva",
     newPassword: "Contraseña nueva",
@@ -103,13 +101,13 @@ const messages = {
   },
   en: {
     retry: "Retry",
+    retryInvitation: "Retry invitation",
     back: "Back",
     continue: "Continue",
     skip: "Skip",
     confirm: "Confirm",
     intention: "How would you like to start?",
     organization: "Organization",
-    competition: "First competition",
     invitation: "Invitation",
     account: "Game account",
     club: "EA club",
@@ -119,11 +117,7 @@ const messages = {
     invitationPath: "Accept invitation",
     createGameAccount: "Create your account",
     orgName: "Organization name",
-    competitionName: "Competition name",
     platform: "Platform",
-    region: "Region",
-    timezone: "Time zone",
-    format: "Format",
     identifier: "Game identifier",
     optionalAccount: "A game account is optional.",
     verifyInvitation:
@@ -141,19 +135,19 @@ const messages = {
     incompleteAccount: "Complete all three account fields or leave them empty.",
     selectClub: "Select",
     removeClub: "Remove club",
-    selected: "Selected",
     noSession: "Your session ended. Sign in again.",
     genericError: "We couldn't finish. Please try again.",
     networkError: "Check your connection and try again.",
     rateLimit: "Too many attempts. Wait before continuing.",
+    otherInvitationError: "We couldn’t open the new link. You can confirm the saved invitation.",
     invalidInvitation: "The invitation is invalid or no longer available.",
     edit: "Edit",
     language: "Español",
     saved: "Your details are saved on this device.",
     loginTitle: "Welcome back",
-    loginSubtitle: "Sign in to manage your competitions.",
+    loginSubtitle: "Get back to your FC Clubs matches.",
     signupTitle: "Create an account",
-    signupSubtitle: "Join to organize competitions or play with your team.",
+    signupSubtitle: "Keep your matches and stats in one place.",
     email: "Email",
     password: "Password",
     name: "Name",
@@ -204,7 +198,7 @@ export type MobileCopyKey = keyof typeof messages.es;
 const AUTH_ENGLISH_ERRORS = {
   "Este campo es obligatorio.": "This field is required.",
   "Ingresa un correo electrónico válido.": "Enter a valid email address.",
-  "Mínimo 8 caracteres, incluyendo letras y números.":
+  "Mínimo 8 caracteres, con letras y números.":
     "At least 8 characters, including letters and numbers.",
   "Usa al menos 8 caracteres.": "Use at least 8 characters.",
   "Incluye al menos una letra.": "Include at least one letter.",
@@ -226,6 +220,11 @@ export function localizeAuthMessage(
   return language === "en"
     ? (Object.entries(AUTH_ENGLISH_ERRORS).find(([source]) => source === message)?.[1] ?? message)
     : message;
+}
+
+/** What to show for a failed auth request; `null` is any failure that is not an `AuthError`. */
+export function authErrorMessage(error: AuthError | null, language: MobileLanguage): string | null {
+  return localizeAuthMessage(error?.message ?? AUTH_ERROR_GENERIC, language);
 }
 
 /**
@@ -264,7 +263,7 @@ function setMobileLanguage(next: MobileLanguage) {
   void SecureStore.setItemAsync(LANGUAGE_KEY, next);
 }
 
-const readLanguage = () => currentLanguage;
+export const readLanguage = () => currentLanguage;
 
 export function useMobileCopy() {
   const language = useSyncExternalStore(subscribeLanguage, readLanguage, readLanguage);

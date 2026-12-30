@@ -62,6 +62,7 @@ export function createModules(input: CreateModulesInput): AppModules {
     clock,
     ids,
     payments: input.payments,
+    mobileStore: input.mobileStore,
     cachePlanCatalog: input.cachePlanCatalog ?? false,
   });
   const competitionMemberships = pool

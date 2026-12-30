@@ -2,7 +2,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "@/theme/theme";
 
-export type ScreenEdge = "top" | "bottom" | "left" | "right";
+type ScreenEdge = "top" | "bottom" | "left" | "right";
 
 const ALL_EDGES: readonly ScreenEdge[] = ["top", "bottom", "left", "right"];
 
@@ -10,6 +10,8 @@ const ALL_EDGES: readonly ScreenEdge[] = ["top", "bottom", "left", "right"];
  * Screen container: token background + safe-area padding on `edges` (all by default). Inside a
  * context shell the header and tab bar already pad the top and bottom, so tab screens pass
  * `edges={["left", "right"]}`.
+ * A `bottomBar` spans the full width and handles its own safe area. A `footer` shares
+ * the content gutters for inline actions.
  * `scroll` renders children inside a ScrollView with keyboard avoidance
  * (padding on iOS, height on Android) and keyboardShouldPersistTaps so form
  * buttons stay tappable while the keyboard is open. `centered` (default) centers short
@@ -18,13 +20,21 @@ const ALL_EDGES: readonly ScreenEdge[] = ["top", "bottom", "left", "right"];
 export function Screen({
   children,
   footer,
-  scroll = false,
-  edges = ALL_EDGES,
+  bottomBar,
   centered = true,
+  background,
+  gutter = centered ? theme.spacing[6] : theme.spacing[4],
+  scroll = false,
+  contentPadding,
+  edges = ALL_EDGES,
 }: {
   children: React.ReactNode;
+  background?: React.ReactNode;
+  gutter?: number;
   footer?: React.ReactNode;
+  bottomBar?: React.ReactNode;
   scroll?: boolean;
+  contentPadding?: number;
   edges?: readonly ScreenEdge[];
   centered?: boolean;
 }) {
@@ -34,33 +44,38 @@ export function Screen({
     flex: 1,
     backgroundColor: theme.colors.background,
     paddingTop: inset("top"),
-    paddingBottom: inset("bottom"),
-    paddingLeft: Math.max(inset("left"), theme.spacing[6]),
-    paddingRight: Math.max(inset("right"), theme.spacing[6]),
+    paddingBottom: bottomBar ? 0 : inset("bottom"),
+  };
+  const horizontalPadding = {
+    paddingLeft: Math.max(inset("left"), gutter),
+    paddingRight: Math.max(inset("right"), gutter),
   };
 
-  if (scroll) {
-    return (
-      <View style={style}>
+  return (
+    <View style={style}>
+      {background}
+      {scroll ? (
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ flex: 1 }}
         >
           <ScrollView
             contentContainerStyle={{
+              ...horizontalPadding,
               flexGrow: 1,
               justifyContent: centered ? "center" : "flex-start",
-              paddingVertical: centered ? theme.spacing[8] : theme.spacing[5],
+              paddingVertical: contentPadding ?? (centered ? theme.spacing[8] : theme.spacing[1]),
             }}
             keyboardShouldPersistTaps="handled"
           >
             {children}
           </ScrollView>
-          {footer}
+          {footer ? <View style={horizontalPadding}>{footer}</View> : null}
         </KeyboardAvoidingView>
-      </View>
-    );
-  }
-
-  return <View style={style}>{children}</View>;
+      ) : (
+        <View style={[{ flex: 1 }, horizontalPadding]}>{children}</View>
+      )}
+      {bottomBar}
+    </View>
+  );
 }

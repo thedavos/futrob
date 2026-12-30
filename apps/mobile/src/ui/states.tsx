@@ -26,7 +26,7 @@ export function LoadingState({ label, rows = 3 }: { label: string; rows?: number
   );
 }
 
-export interface ErrorStateProps {
+interface ErrorStateProps {
   title: string;
   description?: string;
   retryLabel?: string;

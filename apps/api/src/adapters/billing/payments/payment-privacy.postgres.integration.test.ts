@@ -11,6 +11,7 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { deferred } from "@/testing/deferred.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 import { paddle } from "./paddle.ts";
 import { dispatchBillingMail } from "./communications.ts";
@@ -35,17 +36,58 @@ describe.skipIf(!db)("billing privacy", () => {
     onTestFinished(() => personal.drop());
     const { pool } = personal;
     await migrateIsolatedSchema(pool);
-    await seedActors(pool, "plus-buyer", "other-player");
+    await seedActors(pool, "plus-buyer", "other-player", "deleting-player");
     await pool.query(
       "INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES('plus-buyer','Test','plus@example.org',true,now())",
     );
     let now = new Date("2026-12-01");
     let closed = false;
     let price = "plus";
+    let storeStatus = { active: false, renewalPending: false };
+    let checkoutSessions = 0;
+    let pauseNextLookup: (() => Promise<void>) | undefined;
+    // Fill all but one slot of this isolated pool. Even a slow store must leave
+    // the last connection available to an unrelated read.
+    async function duringLookup(
+      start: () => Response | Promise<Response>,
+      run: () => Promise<void>,
+    ) {
+      const checking = deferred();
+      const finish = deferred();
+      pauseNextLookup = () => {
+        checking.resolve();
+        return finish.promise;
+      };
+      const pending = start();
+      await checking.promise;
+      const busy = await Promise.all(
+        Array.from({ length: pool.options.max - 1 }, () => pool.connect()),
+      );
+      try {
+        expect(pool.totalCount - pool.idleCount).toBeLessThan(pool.options.max);
+        const read = await pool.query("SELECT id FROM actors WHERE id='other-player'");
+        expect(read.rows).toHaveLength(1);
+        await run();
+      } finally {
+        for (const client of busy) client.release();
+        finish.resolve();
+        await pending;
+      }
+      return pending;
+    }
     let period = new Date("2027-01-01");
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       pool,
       clock: { now: () => now },
+      mobileStore: {
+        status: async () => {
+          const snapshot = storeStatus;
+          const pause = pauseNextLookup;
+          pauseNextLookup = undefined;
+          await pause?.();
+          return { sandbox: true, ...snapshot };
+        },
+      },
       payments: {
         routes: { PE: "culqi" },
         providers: {
@@ -53,6 +95,7 @@ describe.skipIf(!db)("billing privacy", () => {
             key: "culqi",
             prices: { pro: "pro", league: "league", player_premium: "plus" },
             async createCheckoutSession(o) {
+              checkoutSessions++;
               expect(o.subject).toEqual({ type: "actor", actorId: "plus-buyer" });
               expect(o.price).toBe("plus");
               return {
@@ -125,8 +168,109 @@ describe.skipIf(!db)("billing privacy", () => {
     expect((await post({ ...checkout, version: "old" })).status).toBe(409);
     expect((await post({ action: "startTrial" })).status).toBe(400);
     expect(await active()).toBe(false);
+    const openStore = async () =>
+      (
+        await app.request(path + "/store", {
+          method: "POST",
+          headers: serviceHeaders("plus-buyer"),
+        })
+      ).json();
+    expect(await openStore()).toMatchObject({ canPurchase: true });
+    storeStatus = { active: true, renewalPending: false };
+    expect(await blockers()).toEqual([]);
+    expect((await post(checkout)).status).toBe(409);
+    expect(await active()).toBe(true);
+    // A paused subscription will resume billing, but grants no access during the pause.
+    storeStatus = { active: false, renewalPending: true };
+    expect(await active()).toBe(false);
+    expect(await openStore()).toMatchObject({ active: false, canPurchase: false });
+    expect((await post(checkout)).status).toBe(409);
+    expect((await read()).order).toBeNull();
+    expect(checkoutSessions).toBe(0);
+
+    storeStatus = { active: false, renewalPending: false };
+    expect(await openStore()).toMatchObject({ canPurchase: true });
+    const native = (body: unknown, actor = "plus-buyer") =>
+      app.request(path + "/store", {
+        method: "PUT",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify(body),
+      });
+    const reserve = () => native({ action: "reserve" });
+    const firstAttempt = { action: "reserve", attemptId: crypto.randomUUID() };
+    const deleting = await duringLookup(
+      () => native({ action: "reserve" }, "deleting-player"),
+      async () => {
+        await pool.query(
+          "UPDATE actors SET deletion_requested_at=now(), deletion_scheduled_for=now() WHERE id='deleting-player'",
+        );
+      },
+    );
+    expect(deleting.status).toBe(409);
+    const changedCustomer = await duringLookup(reserve, async () => {
+      await pool.query(
+        "UPDATE billing_player_plus_preferences SET store_customer_id=$1 WHERE actor_id='plus-buyer'",
+        [crypto.randomUUID()],
+      );
+    });
+    expect(changedCustomer.status).toBe(409);
+    // Freeze a Free response while a paywall restores access and releases its lease.
+    // Also cover a complete reserve/release cycle inside the lookup (both reads see no lease).
+    for (const alreadyOpen of [true, false]) {
+      const existing = alreadyOpen ? await reserve() : null;
+      const stale = await duringLookup(
+        () => post(checkout),
+        async () => {
+          const paywall = existing ?? (await reserve());
+          expect(paywall.status).toBe(200);
+          const { reservationId } = await paywall.json();
+          storeStatus = { active: true, renewalPending: true };
+          expect(await active()).toBe(true);
+          expect((await native({ action: "release", reservationId })).status).toBe(200);
+        },
+      );
+      expect(stale.status).toBe(409);
+      expect(checkoutSessions).toBe(0);
+      expect((await read()).order).toBeNull();
+      storeStatus = { active: false, renewalPending: false };
+      expect(await openStore()).toMatchObject({ canPurchase: true });
+    }
+    const web = await duringLookup(
+      () => post(checkout),
+      async () => {
+        // Commit the mobile reservation but discard the response, as with a lost connection.
+        expect((await native(firstAttempt)).status).toBe(200);
+      },
+    );
+    expect(web.status).toBe(409);
+    expect((await native({ action: "reserve", attemptId: crypto.randomUUID() })).status).toBe(409);
+    const recovered = await native(firstAttempt);
+    expect(recovered.status).toBe(200);
+    const { reservationId } = await recovered.json();
+    expect(reservationId).toBeTruthy();
+    expect((await post(checkout)).status).toBe(409);
+    expect((await reserve()).status).toBe(409);
+    expect((await native({ action: "release", reservationId }, "other-player")).status).toBe(409);
+    expect(await openStore()).toMatchObject({ canPurchase: false });
+    expect(checkoutSessions).toBe(0);
+    now = new Date("2026-12-01T00:20:00Z");
+    expect((await native({ action: "renew", reservationId })).status).toBe(200);
+    now = new Date("2026-12-01T00:31:00Z");
+    expect((await post(checkout)).status).toBe(409);
+    expect((await native({ action: "release", reservationId })).status).toBe(200);
+    const second = await (await reserve()).json();
+    expect(second.reservationId).not.toBe(reservationId);
+    expect((await native({ action: "release", reservationId })).status).toBe(409);
+    expect((await post(checkout)).status).toBe(409);
+    now = new Date("2026-12-01T01:02:00Z");
+    expect((await native({ action: "renew", reservationId: second.reservationId })).status).toBe(
+      409,
+    );
     const attempts = await Promise.all([post(checkout), post(checkout)]);
+    expect(await openStore()).toMatchObject({ active: false, canPurchase: false });
     expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(checkoutSessions).toBe(1);
+    expect((await reserve()).status).toBe(409);
     const orderId = (await read()).order.id;
     expect(
       (

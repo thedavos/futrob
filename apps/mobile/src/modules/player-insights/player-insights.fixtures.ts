@@ -40,7 +40,7 @@ const count = (total: number, sampleCount = 8) => ({
   sampleCount,
 });
 
-export const comparison: FormComparison = {
+export const comparison = {
   status: "ready",
   current: { rating: 7.4, goals: 0.8, assists: 0.4, accuracy: 0.8 },
   previous: { rating: 7, goals: 1, assists: 0.4, accuracy: 0.7 },
@@ -49,7 +49,7 @@ export const comparison: FormComparison = {
     { role: "attack", count: 8, rating: 7.3 },
     { role: "unknown", count: 2, rating: null },
   ],
-};
+} satisfies FormComparison;
 
 export const insights: ReadyInsights = {
   status: "ready",

@@ -26,10 +26,10 @@ function gateway() {
   const saveOnboardingProgress = vi.fn(async () => status("player", "review"));
   const completePlayerOnboarding = vi.fn(async () => ({ destination: "personal" }));
   const completeOrganizationOnboarding = vi.fn(async () => ({
-    destination: { organizationId: "org-1", competitionId: "comp-1" },
+    destination: { kind: "organization", organizationId: "org-1" },
   }));
   const completeInvitationOnboarding = vi.fn(async () => ({
-    destination: { organizationId: "org-2", competitionId: "comp-2" },
+    destination: { kind: "competition", organizationId: "org-2", competitionId: "comp-2" },
   }));
   const inspectCompetitionInvitation = vi.fn(async () => ({
     organizationId: "org-2",
@@ -65,6 +65,23 @@ afterEach(async () => {
 });
 
 describe("native onboarding flow", () => {
+  it.each([
+    ["playstation", "ps5"],
+    ["xbox", "common-gen5"],
+    ["pc", "common-gen5"],
+    ["nintendo-switch-1", "nx"],
+    ["nintendo-switch-2", "nx"],
+    [undefined, "common-gen5"],
+  ] as const)("searches EA clubs on the correct platform for %s", async (platform, expected) => {
+    const { client } = gateway();
+    const flow = await NativeOnboardingFlow.load("ana", status("player", "club"), client);
+    if (platform) await flow.update({ gameAccount: { identifier: "Ana", platform } });
+    await flow.searchClubs("Peru");
+    expect(client.gameData.clubs.search).toHaveBeenCalledWith(
+      expect.objectContaining({ query: "Peru", platform: expected }),
+    );
+  });
+
   it("isolates a local draft by user and restores the server step", async () => {
     const api = gateway();
     const first = await NativeOnboardingFlow.load(

@@ -1,10 +1,13 @@
+import { BrandBar } from "@/modules/identity/player-welcome";
+import { useState } from "react";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveScreen } from "@/modules/query/use-active-screen";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { theme } from "@/theme/theme";
-import { Button, Text } from "@/ui";
+import { Button, Text, Dialog } from "@/ui";
 import {
   AccountAuthError,
   getAccountEmailStatus,
@@ -16,8 +19,15 @@ import { Problem, Status, useAccountCopy } from "./account-frame.tsx";
  * Persistent notice while the signed-in account has not confirmed its email (AUTH-02). It never
  * blocks the app; the link opens the web landing page and the notice goes once it is used.
  */
-export function EmailVerificationNotice({ hint }: { readonly hint?: string }) {
-  const { copy } = useAccountCopy();
+export function EmailVerificationNotice({
+  hint,
+  player = false,
+}: {
+  readonly hint?: string;
+  player?: boolean;
+}) {
+  const { copy, language } = useAccountCopy();
+  const [dismissed, setDismissed] = useState(false);
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
   const queryKey = mobileQueryKeys.emailVerification(generation);
@@ -43,6 +53,69 @@ export function EmailVerificationNotice({ hint }: { readonly hint?: string }) {
   if (account == null || account.verified) return null;
 
   const rateLimited = resend.error instanceof AccountAuthError && resend.error.status === 429;
+  const actions = (
+    <>
+      <Button
+        variant="primary"
+        label={
+          resend.isPending
+            ? copy.verifySending
+            : player && language === "es"
+              ? "Reenviar enlace"
+              : copy.verifyResend
+        }
+        disabled={resend.isPending}
+        onPress={() => resend.mutate(account.email)}
+      />
+      {resend.isSuccess ? <Status>{copy.verifySent}</Status> : null}
+      {resend.isError ? (
+        <Problem>{rateLimited ? copy.verifyRateLimited : copy.verifyError}</Problem>
+      ) : null}
+    </>
+  );
+  if (player && !dismissed) {
+    const es = language === "es";
+    const close = () => setDismissed(true);
+    return (
+      <Dialog
+        fullScreen
+        header={
+          <View style={{ bottom: 4 }}>
+            <BrandBar back={close} />
+          </View>
+        }
+        background={<StadiumBackdrop />}
+        open
+        title="Futrob"
+        closeLabel={es ? "Cerrar" : "Close"}
+        onClose={close}
+        actions={
+          <>
+            {actions}
+            <Button
+              variant="ghost"
+              label={es ? "Volver a Inicio" : "Back to Home"}
+              onPress={close}
+            />
+          </>
+        }
+      >
+        <View style={{ marginTop: theme.spacing[2] }}>
+          <Illustration name="invitation" size={134} />
+        </View>
+        <Text role="page" style={{ textAlign: "center", marginTop: 4 }}>
+          {es ? "Revisa tu correo" : "Check your email"}
+        </Text>
+        <Text
+          color="muted-foreground"
+          role="description"
+          style={{ textAlign: "center", marginTop: -12 }}
+        >
+          {copy.verifyBody(account.email)}
+        </Text>
+      </Dialog>
+    );
+  }
   return (
     <View
       accessibilityRole="summary"
@@ -55,19 +128,11 @@ export function EmailVerificationNotice({ hint }: { readonly hint?: string }) {
         padding: theme.spacing[4],
       }}
     >
-      <Text role="label">{copy.verifyTitle}</Text>
+      <Illustration name="invitation" />
+      <Text role="title">{copy.verifyTitle}</Text>
       <Text color="muted-foreground">{copy.verifyBody(account.email)}</Text>
       {hint ? <Text color="muted-foreground">{hint}</Text> : null}
-      <Button
-        variant="outline"
-        label={resend.isPending ? copy.verifySending : copy.verifyResend}
-        disabled={resend.isPending}
-        onPress={() => resend.mutate(account.email)}
-      />
-      {resend.isSuccess ? <Status>{copy.verifySent}</Status> : null}
-      {resend.isError ? (
-        <Problem>{rateLimited ? copy.verifyRateLimited : copy.verifyError}</Problem>
-      ) : null}
+      {actions}
     </View>
   );
 }

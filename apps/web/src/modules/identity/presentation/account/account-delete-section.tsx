@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import {
   CalendarBlankIcon,
+  CreditCardIcon,
   SignOutIcon,
   LockKeyIcon,
   TrashIcon,
@@ -296,6 +297,7 @@ function ConfirmDeletion({
               title={t("settings.deleteConfirmTitle")}
               tone="danger"
               facts={[
+                [CreditCardIcon, t("settings.deleteStoreNotice")],
                 [SignOutIcon, t("settings.deleteSessions")],
                 [CalendarBlankIcon, t("settings.deleteConfirmDescription", { date: projected })],
               ]}

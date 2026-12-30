@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { MembershipSummaryDto } from "@futrob/api-contracts";
 import * as SecureStore from "expo-secure-store";
@@ -156,6 +156,19 @@ describe("context shell", () => {
     client.clear();
   });
 
+  it("hides previously allowed destinations if refreshing permissions fails", async () => {
+    const api = shellApi({ allowed: [MOBILE_PERMISSION.organizationsRead] });
+    const client = createMobileQueryClient();
+    renderApp("/orgs/org-1/more", { queryClient: client });
+    await screen.findByRole("tab", { name: "Inicio" });
+    api.routes["/authorization/effective-access"] = () => apiError(503);
+    await act(async () => {
+      await client.invalidateQueries();
+    });
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "Inicio" })).toBeNull());
+    expect(screen.getByRole("tab", { name: "Más" })).toBeInTheDocument();
+  });
+
   it("hides a tab the actor may not open and still offers «Más»", async () => {
     shellApi({ allowed: [] });
     renderApp("/orgs/org-1/more");
@@ -168,15 +181,12 @@ describe("context shell", () => {
     expect(screen.queryByRole("tab", { name: "Inicio" })).toBeNull();
   });
 
-  it("lists «Disputas» in a competition's «Más» only for actors who approve results", async () => {
+  it("keeps approval tools out of player navigation even for reviewers", async () => {
     shellApi({ allowed: [MOBILE_PERMISSION.encountersResultsApprove] });
-    const user = userEvent.setup();
     renderApp("/orgs/org-1/competitions/competition-liga/more");
-
-    await user.click(await screen.findByRole("button", { name: "Disputas" }));
-    expect(currentLocation()?.pathname).toBe("/orgs/org-1/competitions/competition-liga/disputes");
+    await screen.findByRole("button", { name: "Cambiar de contexto. Actual: Liga Futrob" });
+    expect(screen.queryByRole("button", { name: "Disputas" })).toBeNull();
   });
-
   it("hides «Disputas» from a competition's «Más» without approval", async () => {
     shellApi({ allowed: [MOBILE_PERMISSION.competitionsRead] });
     renderApp("/orgs/org-1/competitions/competition-liga/more");
@@ -220,9 +230,9 @@ describe("context shell", () => {
       await screen.findByRole("button", { name: "Cambiar de contexto. Actual: Espacio personal" }),
     ).toBeInTheDocument();
     const dialog = await openSelector(user);
-    expect(await dialog.findByText("Sin competiciones todavía")).toBeInTheDocument();
+    expect(dialog.queryByText("Competiciones")).toBeNull();
     expect(dialog.getByText("Sin clubes todavía")).toBeInTheDocument();
-    expect(dialog.getByText("Sin organizaciones todavía")).toBeInTheDocument();
+    expect(dialog.queryByText("Organizaciones")).toBeNull();
     expect(dialog.getByRole("button", { name: "Espacio personal" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -241,7 +251,7 @@ describe("context shell", () => {
     await user.click(await dialog.findByRole("button", { name: "MADERAS FC" }));
     expect(currentLocation()).toEqual({ pathname: "/player", params: { club: "club-maderas" } });
 
-    await user.click(await screen.findByRole("tab", { name: "Más" }));
+    await user.click(await screen.findByRole("tab", { name: "Perfil" }));
     expect(
       await screen.findByRole("button", { name: "Cambiar de contexto. Actual: MADERAS FC" }),
     ).toBeInTheDocument();
@@ -264,7 +274,7 @@ describe("context shell", () => {
       await screen.findByRole("button", { name: "Cambiar de contexto. Actual: MADERAS FC" }),
     ).toBeInTheDocument();
 
-    await user.click(await screen.findByRole("tab", { name: "Más" }));
+    await user.click(await screen.findByRole("tab", { name: "Perfil" }));
     expect(currentLocation()?.pathname).toBe("/player/more");
     expect(
       await screen.findByRole("button", { name: "Cambiar de contexto. Actual: MADERAS FC" }),

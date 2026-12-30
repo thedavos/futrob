@@ -1,6 +1,6 @@
 import { FutrobApiError } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
-import { createRunOnceByKey } from "@/modules/query/run-once-by-key";
+import { invitationDestinationRoute } from "./invitation-routes";
 import { clearPendingInvitation, savePendingInvitation } from "./onboarding-draft";
 import { resolveSessionGate } from "./session-gate";
 import { getSessionGeneration } from "./session-store";
@@ -30,8 +30,10 @@ export function isTerminalInvitationCode(code: string): boolean {
 }
 
 const IDLE: InvitationLinkAcceptState = { status: "idle" };
-const once = createRunOnceByKey<InvitationLinkAcceptOutcome>();
-/** Keyed by session generation and token: one account's outcome never answers another's link. */
+/**
+ * Keyed by session generation and token: one account's outcome never answers another's link.
+ * A kept snapshot also stops a remount, refocus or StrictMode from sending the request again.
+ */
 const snapshots = new Map<string, InvitationLinkAcceptState>();
 const listeners = new Map<string, Set<() => void>>();
 
@@ -62,15 +64,9 @@ export async function acceptInvitationLink(token: string): Promise<InvitationLin
     try {
       const accepted = await getFutrobClient().organizations.redeemInvitation({ token });
       await clearPendingInvitation();
-      return {
-        redeemed: true,
-        route:
-          accepted.destination.kind === "organization"
-            ? `/orgs/${encodeURIComponent(accepted.destination.organizationId)}`
-            : `/orgs/${encodeURIComponent(accepted.destination.organizationId)}/competitions/${encodeURIComponent(accepted.destination.competitionId)}`,
-      };
+      return { redeemed: true, route: invitationDestinationRoute(accepted.destination) };
     } catch (error) {
-      if (error instanceof FutrobApiError && TERMINAL_INVITATION_CODES.has(error.code)) {
+      if (error instanceof FutrobApiError && isTerminalInvitationCode(error.code)) {
         await clearPendingInvitation();
       }
       throw error;
@@ -93,48 +89,37 @@ export function startInvitationLinkAccept(
     emit(token);
     return;
   }
-  const current = snapshots.get(key);
-  if (current && current.status !== "idle") return;
+  if (snapshots.has(key)) return;
   snapshots.set(key, { status: "pending" });
   emit(token);
-  void once
-    .run(key, () => acceptInvitationLink(token))
-    .then(
-      (result) => {
-        if (!result.redeemed) {
-          // Never retain an intermediate login/onboarding redirect across future returns.
-          once.forget(key);
-        }
-        onReady?.(result);
-        snapshots.set(key, { status: "ready", route: result.route, redeemed: result.redeemed });
-        emit(token);
-      },
-      (error: Error) => {
-        snapshots.set(
-          key,
-          error instanceof FutrobApiError && error.code === "organizations.invitation_invalid"
-            ? { status: "error", reason: "invalid" }
-            : { status: "error" },
-        );
-        emit(token);
-      },
-    );
+  void acceptInvitationLink(token).then(
+    (result) => {
+      onReady?.(result);
+      snapshots.set(key, { status: "ready", route: result.route, redeemed: result.redeemed });
+      emit(token);
+    },
+    (error: Error) => {
+      snapshots.set(
+        key,
+        error instanceof FutrobApiError && error.code === "organizations.invitation_invalid"
+          ? { status: "error", reason: "invalid" }
+          : { status: "error" },
+      );
+      emit(token);
+    },
+  );
 }
 
 export function retryInvitationLinkAccept(
   token: string,
   onReady?: (outcome: InvitationLinkAcceptOutcome) => void,
 ): void {
-  const key = sessionKey(token);
-  once.forget(key);
-  snapshots.delete(key);
+  snapshots.delete(sessionKey(token));
   startInvitationLinkAccept(token, onReady);
 }
 
 export async function dismissInvitationLinkAccept(token: string): Promise<void> {
-  const key = sessionKey(token);
-  once.forget(key);
-  snapshots.delete(key);
+  snapshots.delete(sessionKey(token));
   await clearPendingInvitation();
   emit(token);
 }
@@ -154,16 +139,13 @@ export function subscribeInvitationLinkAccept(
       listeners.delete(token);
       const key = sessionKey(token);
       const snapshot = snapshots.get(key);
-      if (snapshot?.status === "ready" && !snapshot.redeemed) {
-        once.forget(key);
-        snapshots.delete(key);
-      }
+      // Never retain an intermediate login/onboarding redirect across future returns.
+      if (snapshot?.status === "ready" && !snapshot.redeemed) snapshots.delete(key);
     }
   };
 }
 
 export function resetInvitationLinkAcceptForTests(): void {
-  once.clear();
   snapshots.clear();
   listeners.clear();
 }

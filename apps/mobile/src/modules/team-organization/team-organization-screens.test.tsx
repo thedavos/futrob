@@ -211,7 +211,16 @@ afterEach(async () => {
 });
 
 describe("«Más» destinations", () => {
-  it("offers My teams and Activity in the personal space", async () => {
+  it("opens Activity from a single accessible button in the player profile", async () => {
+    api();
+    const user = userEvent.setup();
+    renderApp("/player/more");
+    await screen.findByRole("button", { name: "Mis equipos" });
+    await user.click(screen.getByRole("button", { name: "Actividad" }));
+    expect(currentLocation()?.pathname).toBe("/player/activity");
+  });
+
+  it("offers My teams in the personal space", async () => {
     api();
     const user = userEvent.setup();
     renderApp("/player/more");
@@ -348,6 +357,17 @@ describe("Team roster", () => {
     MOBILE_PERMISSION.teamsRosterRolesManage,
     MOBILE_PERMISSION.teamsInvitationsManage,
   ];
+
+  it("keeps the player roster read-only even when the user also captains the team", async () => {
+    api({ team: captain }, { [detailPath]: json(teamDetail) });
+    renderApp("/orgs/org-1/competitions/competition-liga/team?view=player");
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Ver toda la plantilla" }));
+    expect(await screen.findByText("Plantilla · 2 de 8")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invitar jugador" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Lucía/ })).toBeNull();
+  });
 
   it("shows the roster and lets the captain change a role", async () => {
     let lucia = "player";
@@ -795,6 +815,38 @@ describe("Activity", () => {
     renderApp("/orgs/org-1/activity");
 
     expect(await screen.findByText("No puedes ver esta actividad")).toBeInTheDocument();
+  });
+
+  it("keeps approved results in All and lets the player enter a team code under Pending", async () => {
+    api(
+      {},
+      {
+        "/players/me/activities": json({
+          activities: [
+            activity("result", {
+              kind: "official_result",
+              status: "closed",
+              requiresAction: false,
+            }),
+            activity("selection"),
+          ],
+          nextCursor: null,
+        }),
+      },
+    );
+    const user = userEvent.setup();
+    renderApp("/player/activity");
+
+    expect(await screen.findByText("Resultado aprobado")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Tengo un código de equipo" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Pendiente" }));
+    expect(screen.queryByText("Resultado aprobado")).not.toBeInTheDocument();
+    expect(screen.getByText("Confirmar selección")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tengo un código de equipo" })).toBeEnabled();
+    await user.click(screen.getByRole("tab", { name: "Todo" }));
+    expect(screen.getByText("Resultado aprobado")).toBeInTheDocument();
   });
 
   it("explains an empty personal feed", async () => {

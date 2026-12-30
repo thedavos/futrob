@@ -14631,6 +14631,94 @@
         ]
       }
     },
+    "/players/me/plan/store": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Store customer and purchase eligibility",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerStore"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "openPlayerStore",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Open or refresh the signed-in player's store identity and verified subscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Current native checkout reservation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCheckoutResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "playerStoreCheckout",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Reserve, renew or release the signed-in player's native checkout",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreCheckoutCommand"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/players/me/recent-matches": {
       "get": {
         "parameters": [
@@ -52174,6 +52262,14 @@
           "personal": {
             "type": "boolean"
           },
+          "pausedStore": {
+            "type": "string",
+            "enum": [
+              "play_store",
+              "app_store",
+              "customer_center"
+            ]
+          },
           "eligible": {
             "type": "boolean"
           },
@@ -53694,6 +53790,39 @@
           "mvpAwards",
           "rating"
         ]
+      },
+      "PlayerStore": {
+        "type": "object",
+        "properties": {
+          "appUserId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sandbox": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "canPurchase": {
+            "type": "boolean"
+          },
+          "pausedStore": {
+            "type": "string",
+            "enum": [
+              "play_store",
+              "app_store",
+              "customer_center"
+            ]
+          }
+        },
+        "required": [
+          "appUserId",
+          "sandbox",
+          "active",
+          "canPurchase"
+        ],
+        "additionalProperties": false
       },
       "PreviewCompetitionFixtureResponse": {
         "type": "object",
@@ -60362,6 +60491,68 @@
           "resultSource",
           "unavailableMetrics"
         ]
+      },
+      "StoreCheckoutCommand": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "reserve"
+                ]
+              },
+              "attemptId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "renew",
+                  "release"
+                ]
+              },
+              "reservationId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            "required": [
+              "action",
+              "reservationId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "StoreCheckoutResult": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "reservationId"
+        ],
+        "additionalProperties": false
       },
       "Team": {
         "type": "object",

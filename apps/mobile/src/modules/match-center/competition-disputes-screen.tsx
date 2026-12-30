@@ -5,6 +5,8 @@ import { isSelectionRefusal } from "@futrob/sdk";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
+import { competitionHref } from "@/modules/competition/competition-read-frame";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
 import { Button, EmptyState, ErrorState, List, ListItem, LoadingState, Screen, Text } from "@/ui";
 import { formatInCompetitionZone, matchCenterCopy } from "./match-center-copy";
@@ -31,20 +33,15 @@ function DisputesContent({ organizationId, competitionId }: Params) {
   const { language } = useMobileCopy();
   const copy = matchCenterCopy(language);
   const query = useCompetitionDisputes(organizationId, competitionId);
-  const competitionRoute = `/orgs/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}`;
+  const competitionRoute = competitionHref({ organizationId, competitionId });
+  const goBack = useGoBack(competitionRoute);
   const data = query.data;
 
   return (
     <Screen scroll centered={false}>
       <View style={{ gap: theme.spacing[5], maxWidth: 560, width: "100%", alignSelf: "center" }}>
         <View style={{ alignItems: "flex-start" }}>
-          <Button
-            variant="ghost"
-            label={copy.back}
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace(nativeRoute(competitionRoute))
-            }
-          />
+          <Button variant="ghost" label={copy.back} onPress={goBack} />
         </View>
         <View style={{ gap: theme.spacing[1] }}>
           {data ? (

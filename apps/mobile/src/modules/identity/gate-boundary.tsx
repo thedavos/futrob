@@ -1,23 +1,19 @@
+import { PlayerWelcome } from "./player-welcome";
 import { useCallback, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
-import { AppState, ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { Redirect, useFocusEffect } from "expo-router";
-import { Button, EmptyState, Screen, Text } from "@/ui";
+import { Button, EmptyState, Screen, Text, Logo } from "@/ui";
 import { theme } from "@/theme/theme";
 import { DEFAULT_QUERY_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useOnForeground } from "@/modules/query/use-on-foreground";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { useSessionGateQuery, useResetSessionGate } from "./use-session-gate-query.ts";
+import { isInvitationLinkRoute } from "./invitation-routes.ts";
 import { useMobileCopy } from "./mobile-copy.ts";
 import { nativeRoute } from "./native-route.ts";
 import type { GateResult } from "./session-gate.ts";
-
-function isInvitationResumeRoute(route: string): boolean {
-  return (
-    route.startsWith("/invitations/accept/") || route.startsWith("/roster-invitations/accept/")
-  );
-}
 
 export function GateBoundary({
   children,
@@ -46,28 +42,30 @@ export function GateBoundary({
     const reusable =
       mode === "ready" &&
       cached?.state.data?.kind === "ready" &&
-      !isInvitationResumeRoute(cached.state.data.route) &&
+      !isInvitationLinkRoute(cached.state.data.route) &&
       !cached.isStaleByTime(DEFAULT_QUERY_STALE_TIME_MS);
     if (!reusable) recheck();
   }, [queryClient, generation, mode, recheck]);
   useFocusEffect(recheckOnFocus);
-  useExternalSync(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") recheck();
-    });
-    return () => subscription.remove();
-  }, [recheck]);
+  useOnForeground(recheck);
 
   const result = query.data;
   if (!result || query.isPending) {
     return (
-      <Screen>
+      <Screen edges={[]}>
         <View style={{ flex: 1, justifyContent: "center" }}>
-          <ActivityIndicator color={theme.colors.primary} />
+          {mode === "entry" ? (
+            <View style={{ alignItems: "center", gap: 16 }}>
+              <Logo accessibilityLabel="Futrob" height={100} />
+            </View>
+          ) : (
+            <ActivityIndicator color={theme.colors.primary} />
+          )}
         </View>
       </Screen>
     );
   }
+  if (mode === "entry" && result.kind === "login") return <PlayerWelcome />;
   if (result.kind === "error") {
     return (
       <Screen>
@@ -78,12 +76,12 @@ export function GateBoundary({
               {t("wait")} {result.retryAfterSeconds} s.
             </Text>
           ) : null}
-          <Button label={t("retry")} onPress={reset} />
+          <Button label={t("retry")} onPress={() => void reset()} />
         </View>
       </Screen>
     );
   }
-  const resumesInvitation = result.kind === "ready" && isInvitationResumeRoute(result.route);
+  const resumesInvitation = result.kind === "ready" && isInvitationLinkRoute(result.route);
   if (
     mode === "entry" ||
     resumesInvitation ||

@@ -11,7 +11,7 @@ import { theme } from "@/theme/theme";
 import { Icon, Input, Text } from "@/ui";
 import { formatCompetitionInstant, type RescheduleCopy } from "./reschedule-copy";
 
-export interface Choice<Value extends string> {
+interface Choice<Value extends string> {
   readonly value: Value;
   readonly label: string;
   /** Second line: the current kickoff, or why the option is blocked. */

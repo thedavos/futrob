@@ -2,6 +2,9 @@ import {
   playerPlusQuerySchema,
   playerPlusDetailsSchema,
   playerPlanSchema,
+  playerStoreSchema,
+  storeCheckoutCommandSchema,
+  storeCheckoutResultSchema,
   playerPaymentCommandSchema,
   playerPaymentResultSchema,
   playerOptInSchema,
@@ -122,6 +125,33 @@ export const listPlanRequestsRoute = defineRoute({
 });
 
 const playerPlan = namedSchema("PlayerPlan", playerPlanSchema);
+export const openPlayerStoreRoute = defineRoute({
+  method: "post",
+  path: "/players/me/plan/store",
+  operationId: "openPlayerStore",
+  tags: ["billing"],
+  summary: "Open or refresh the signed-in player's store identity and verified subscription",
+  success: {
+    status: 200,
+    description: "Store customer and purchase eligibility",
+    schema: namedSchema("PlayerStore", playerStoreSchema),
+  },
+  errors: [401, 503],
+});
+export const storeCheckoutRoute = defineRoute({
+  method: "put",
+  path: "/players/me/plan/store",
+  operationId: "playerStoreCheckout",
+  tags: ["billing"],
+  summary: "Reserve, renew or release the signed-in player's native checkout",
+  body: namedSchema("StoreCheckoutCommand", storeCheckoutCommandSchema),
+  success: {
+    status: 200,
+    description: "Current native checkout reservation",
+    schema: namedSchema("StoreCheckoutResult", storeCheckoutResultSchema),
+  },
+  errors: [400, 401, 409, 503],
+});
 export const getPlayerPlanRoute = defineRoute({
   method: "get",
   path: "/players/me/plan",

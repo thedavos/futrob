@@ -6,7 +6,7 @@ import { Text } from "./text";
  * Mobile Card — the `flat` surface of `@futrob/ui` Card: surface background, structural
  * border and `corner-xl`. `title` renders a section heading inside the card.
  */
-export interface CardProps extends ViewProps {
+interface CardProps extends ViewProps {
   title?: string;
   /** Drop the inner padding when the content brings its own (lists, media). */
   flush?: boolean;
@@ -17,11 +17,11 @@ export function Card({ title, flush = false, style, children, ...props }: CardPr
     <View
       style={[
         {
-          borderRadius: theme.corner.xl,
+          borderRadius: theme.corner.lg,
           borderWidth: 1,
           borderColor: theme.colors.border,
           backgroundColor: theme.colors.surface,
-          padding: flush ? 0 : theme.spacing[5],
+          padding: flush ? 0 : theme.spacing[4],
           gap: theme.spacing[3],
           overflow: "hidden",
         },

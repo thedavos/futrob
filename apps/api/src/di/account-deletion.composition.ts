@@ -26,7 +26,7 @@ import {
   hasPlayerRenewal,
   listOrganizationsWithRenewal,
   removeDeletedActorBilling,
-} from "@/adapters/billing/subscriptions.ts";
+} from "@/adapters/billing/account-deletion.cleanup.ts";
 import { removeDeletedActorFromCompetitions } from "@/adapters/competitions/account-deletion.cleanup.ts";
 import {
   InMemoryAccountDeletionRepository,
@@ -123,20 +123,22 @@ export function createAccountDeletion(input: {
   const identityEraser: ActorIdentityEraserPort = authAdapters?.identityEraser ?? {
     eraseIdentity: async () => undefined,
   };
-  // Without Postgres there are no organizations or rosters that outlive the process.
-  const blockers: AccountDeletionBlockersPort = pool
-    ? {
-        listBlockers: async (actorId) => [
-          ...((await hasPlayerRenewal(pool, actorId))
-            ? [{ kind: "player-subscription" as const }]
-            : []),
-          ...(await listSoleOrganizerBlockers(pool, actorId, (organizationIds) =>
-            listOrganizationsWithRenewal(pool, organizationIds),
-          )),
-          ...(await listActiveCaptainBlockers(pool, actorId)),
-        ],
-      }
-    : { listBlockers: async () => [] };
+  const blockers: AccountDeletionBlockersPort = {
+    async listBlockers(actorId) {
+      if (!pool) return [];
+      // Store billing is managed outside Futrob and survives account deletion (ADR-0030).
+      const personal = (await hasPlayerRenewal(pool, actorId))
+        ? [{ kind: "player-subscription" as const }]
+        : [];
+      return [
+        ...personal,
+        ...(await listSoleOrganizerBlockers(pool, actorId, (organizationIds) =>
+          listOrganizationsWithRenewal(pool, organizationIds),
+        )),
+        ...(await listActiveCaptainBlockers(pool, actorId)),
+      ];
+    },
+  };
   const events = new InProcessActorDeletedPublisher(
     pool ? postgresActorDeletedReactions(pool) : [],
   );

@@ -123,7 +123,7 @@ describe("session gate", () => {
         }),
       ),
     );
-    expect(await resolveSessionGate()).toMatchObject({ kind: "ready", route: "/orgs/org-1" });
+    expect(await resolveSessionGate()).toMatchObject({ kind: "ready", route: "/player" });
     expect(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)).toEqual([
       "/api/v1/me/bootstrap",
     ]);

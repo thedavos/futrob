@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   isActorAddOnKey,
   isOrganizationPlanKey,
@@ -73,13 +74,50 @@ const UPSERT_COLUMNS = `id, subject_type, organization_id, actor_id, plan_key, s
 export class PostgresSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly pool: Pool) {}
 
-  async actorExists(id: ActorId) {
+  async actorExists(id: ActorId, requireActive = false) {
     const result = await getPgExecutor(this.pool).query(
-      "SELECT 1 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE",
-      [id],
+      `SELECT 1 FROM actors WHERE id=$1 AND deleted_at IS NULL
+       AND (NOT $2 OR deletion_requested_at IS NULL) FOR SHARE`,
+      [id, requireActive],
     );
     return result.rows.length > 0;
   }
+  async ensureStoreCustomer(id: ActorId) {
+    const db = getPgExecutor(this.pool);
+    const result = await db.query<{ store_customer_id: string }>(
+      `INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at, store_customer_id)
+       SELECT id, false, now(), $2 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE
+       ON CONFLICT (actor_id) DO UPDATE SET store_customer_id =
+         COALESCE(billing_player_plus_preferences.store_customer_id, EXCLUDED.store_customer_id)
+       RETURNING store_customer_id`,
+      [id, randomUUID()],
+    );
+    return result.rows[0]?.store_customer_id ?? null;
+  }
+
+  async storeSnapshot(id: ActorId, now: Date) {
+    const result = await getPgExecutor(this.pool).query<{
+      customer: string | null;
+      held: string | null;
+      releaseVersion: number;
+    }>(
+      `SELECT store_customer_id AS customer, store_release_version AS "releaseVersion",
+          CASE WHEN store_checkout_until > $2 THEN store_checkout_id END AS held
+       FROM billing_player_plus_preferences WHERE actor_id = $1`,
+      [id, now],
+    );
+    return result.rows[0] ?? { customer: null, held: null, releaseVersion: 0 };
+  }
+  async saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null) {
+    const result = await getPgExecutor(this.pool).query(
+      `UPDATE billing_player_plus_preferences SET store_checkout_id=$2, store_checkout_until=$3,
+          store_release_version = store_release_version + CASE WHEN $2::text IS NULL THEN 1 ELSE 0 END
+       WHERE actor_id=$1 AND store_customer_id IS NOT NULL`,
+      [id, checkout?.id ?? null, checkout?.expiresAt ?? null],
+    );
+    if (result.rowCount !== 1) throw new Panic("Missing store customer during checkout");
+  }
+
   async optedIn(id: ActorId) {
     const result = await getPgExecutor(this.pool).query<{ enabled: boolean }>(
       "SELECT enabled FROM billing_player_plus_preferences WHERE actor_id=$1",
@@ -274,6 +312,27 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
   private readonly organizations = new Map<OrganizationId, OrganizationSubscription>();
   private readonly actors = new Map<ActorId, ActorSubscription>();
   private readonly assignmentTails = new Map<string, Promise<void>>();
+  private readonly storeCustomers = new Map<ActorId, string>();
+  async ensureStoreCustomer(id: ActorId) {
+    const customer = this.storeCustomers.get(id) ?? randomUUID();
+    this.storeCustomers.set(id, customer);
+    return customer;
+  }
+  private readonly storeCheckouts = new Map<ActorId, { id: string; expiresAt: Date }>();
+  private readonly releaseVersions = new Map<ActorId, number>();
+  async storeSnapshot(id: ActorId, now: Date) {
+    const checkout = this.storeCheckouts.get(id);
+    return {
+      customer: this.storeCustomers.get(id) ?? null,
+      held: checkout && checkout.expiresAt > now ? checkout.id : null,
+      releaseVersion: this.releaseVersions.get(id) ?? 0,
+    };
+  }
+  async saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null) {
+    if (checkout) this.storeCheckouts.set(id, checkout);
+    else if (this.storeCheckouts.delete(id))
+      this.releaseVersions.set(id, (this.releaseVersions.get(id) ?? 0) + 1);
+  }
   private readonly optedActors = new Set<ActorId>();
   async actorExists() {
     return true;
@@ -364,37 +423,4 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
       .sort((a, b) => compareTime(b.occurredAt, a.occurredAt) || b.id.localeCompare(a.id))
       .slice(0, limit);
   }
-}
-
-/** An order that is still being paid or will renew (ADR-0030). */
-const OPEN_RENEWAL_SQL = `phase <> 'closed' AND NOT (phase = 'active' AND ending)`;
-
-/** Keep management available until checkout is closed or renewal has been stopped. */
-export async function hasPlayerRenewal(pool: Pool, actorId: ActorId) {
-  const orders = await getPgExecutor(pool).query(
-    `SELECT 1 FROM billing_orders WHERE actor_id = $1 AND ${OPEN_RENEWAL_SQL}`,
-    [actorId],
-  );
-  return !!orders.rowCount;
-}
-
-/** Of the given organizations, those whose plan is still being paid or will renew. */
-export async function listOrganizationsWithRenewal(
-  pool: Pool,
-  organizationIds: readonly OrganizationId[],
-): Promise<ReadonlySet<OrganizationId>> {
-  if (organizationIds.length === 0) return new Set();
-  const orders = await getPgExecutor(pool).query<{ organization_id: string }>(
-    `SELECT DISTINCT organization_id FROM billing_orders
-     WHERE organization_id = ANY($1) AND ${OPEN_RENEWAL_SQL}`,
-    [organizationIds],
-  );
-  return new Set(orders.rows.map((row) => asOrganizationId(row.organization_id)));
-}
-
-/** ADR-0030 keeps actor tombstones and historical audit entries, but no personal settings. */
-export async function removeDeletedActorBilling(pool: Pool, actorId: ActorId) {
-  const db = getPgExecutor(pool);
-  await db.query("DELETE FROM billing_player_plus_preferences WHERE actor_id=$1", [actorId]);
-  await db.query("DELETE FROM billing_subscriptions WHERE actor_id=$1", [actorId]);
 }

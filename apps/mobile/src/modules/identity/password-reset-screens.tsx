@@ -1,38 +1,26 @@
+import { LOGIN_ROUTE } from "./session-gate";
+import { EmailField, FormError } from "./auth-fields";
 import { useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Button, EmptyState, Input, Logo, Screen, Text } from "@/ui";
+import { BrandBar } from "./player-welcome";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
+import { Button, EmptyState, Input, Screen, Text } from "@/ui";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
 import {
-  AUTH_ERROR_GENERIC,
   AuthError,
   INVALID_RESET_TOKEN,
   requestPasswordReset,
   resetPassword,
 } from "@/modules/identity/auth-api";
 import { AUTH_PASSWORD_HINT, validateEmail, validatePassword } from "./auth-validation";
-import { localizeAuthMessage, useMobileCopy, type MobileCopyKey } from "./mobile-copy";
-
-function FormError({ message }: { message: string | null }) {
-  if (!message) return null;
-  return (
-    <View
-      accessibilityRole="alert"
-      style={{
-        borderRadius: theme.corner.md,
-        borderWidth: 1,
-        borderColor: theme.colors.danger,
-        backgroundColor: `${theme.colors.danger}1a`,
-        paddingHorizontal: theme.spacing[3],
-        paddingVertical: theme.spacing[2],
-      }}
-    >
-      <Text role="caption" color="danger">
-        {message}
-      </Text>
-    </View>
-  );
-}
+import {
+  authErrorMessage,
+  localizeAuthMessage,
+  useMobileCopy,
+  type MobileCopyKey,
+} from "./mobile-copy";
 
 function Frame({
   title,
@@ -43,14 +31,18 @@ function Frame({
   subtitle?: string;
   children: React.ReactNode;
 }) {
+  const goBack = useGoBack(LOGIN_ROUTE);
   return (
-    <Screen scroll>
-      <View style={{ gap: theme.spacing[8], maxWidth: 400, width: "100%", alignSelf: "center" }}>
-        <View style={{ alignItems: "center", gap: theme.spacing[4] }}>
-          <Logo height={72} accessibilityLabel="Futrob" />
-          <Text role="heading">{title}</Text>
+    <Screen scroll centered={false} gutter={24} background={<StadiumBackdrop />}>
+      <View style={{ gap: theme.spacing[5], maxWidth: 400, width: "100%", alignSelf: "center" }}>
+        <View style={{ gap: theme.spacing[2] }}>
+          <BrandBar back={goBack} />
+          <View style={{ marginTop: theme.spacing[5], marginBottom: theme.spacing[3] }}>
+            <Illustration name="permissions" size={116} />
+          </View>
+          <Text role="page">{title}</Text>
           {subtitle ? (
-            <Text role="subtitle" color="muted-foreground" style={{ textAlign: "center" }}>
+            <Text role="description" style={{ marginTop: -4 }} color="muted-foreground">
               {subtitle}
             </Text>
           ) : null}
@@ -74,7 +66,7 @@ export function ForgotPasswordScreen() {
     <Button
       variant="ghost"
       label={t("backToLogin")}
-      onPress={() => router.replace("/(auth)/login")}
+      onPress={() => router.dismissTo(LOGIN_ROUTE)}
     />
   );
 
@@ -88,12 +80,7 @@ export function ForgotPasswordScreen() {
       await requestPasswordReset(email.trim());
       setSent(true);
     } catch (error) {
-      setFormError(
-        localizeAuthMessage(
-          error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-          language,
-        ),
-      );
+      setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
     } finally {
       setSubmitting(false);
     }
@@ -110,19 +97,8 @@ export function ForgotPasswordScreen() {
   return (
     <Frame title={t("forgotTitle")} subtitle={t("forgotSubtitle")}>
       <FormError message={formError} />
-      <Input
-        label={t("email")}
-        placeholder={t("emailPlaceholder")}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        editable={!submitting}
-        error={emailError}
-        value={email}
-        onChangeText={setEmail}
-      />
-      <View style={{ gap: theme.spacing[4] }}>
+      <EmailField editable={!submitting} error={emailError} value={email} onChangeText={setEmail} />
+      <View style={{ gap: theme.spacing[5] }}>
         <Button label={t("sendLink")} loading={submitting} onPress={handleSubmit} />
         {backToLogin}
       </View>
@@ -169,7 +145,7 @@ export function ResetPasswordScreen() {
     return notice(
       "passwordUpdatedTitle",
       "passwordUpdated",
-      <Button label={t("login")} onPress={() => router.replace("/(auth)/login")} />,
+      <Button label={t("login")} onPress={() => router.replace(LOGIN_ROUTE)} />,
     );
   }
 
@@ -189,12 +165,7 @@ export function ResetPasswordScreen() {
         setOutcome("invalid");
         return;
       }
-      setFormError(
-        localizeAuthMessage(
-          error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-          language,
-        ),
-      );
+      setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
     } finally {
       setSubmitting(false);
     }

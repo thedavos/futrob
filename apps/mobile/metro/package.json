@@ -1,0 +1,6 @@
+{
+  "name": "@futrob/mobile-decode-uri-component",
+  "version": "0.0.0",
+  "private": true,
+  "main": "decode-uri-component.cjs"
+}

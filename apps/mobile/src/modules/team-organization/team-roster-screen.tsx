@@ -1,9 +1,14 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
+import { useSessionUser } from "@/modules/identity/use-session-user";
+import { TournamentHeader } from "@/modules/competition/tournament-header";
+import { TeamTitle, RosterStatus } from "./roster-summary";
+import { Avatar, Badge } from "@/ui/player-art";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import type {
   CompetitionTeamManagementDetailResponse,
   CompetitionTeamManagementMemberDto,
-  CreateRosterInvitationResponse,
   RosterMembershipRoleDto,
 } from "@futrob/api-contracts";
 import {
@@ -23,11 +28,9 @@ import { StackFrame } from "@/modules/navigation/stack-frame";
 import { theme } from "@/theme/theme";
 import {
   Button,
-  Card,
   Dialog,
   EmptyState,
   ErrorState,
-  Input,
   List,
   ListItem,
   ListSection,
@@ -36,7 +39,6 @@ import {
 } from "@/ui";
 import { teamOrganizationCopy, type TeamOrganizationCopy } from "./team-organization-copy";
 import {
-  isUnauthorized,
   useChangeRosterRole,
   useCreateRosterInvitation,
   useMyTeams,
@@ -44,7 +46,9 @@ import {
   useTeamAccess,
   useTeamDetail,
 } from "./team-organization-data";
-import { INVITATION_ORIGIN, LoginRedirect, shareInvitation } from "./team-organization-states";
+import { InvitationDialog } from "./invitation-dialog";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
+import { WEB_ORIGIN } from "@/config/env";
 
 type Capabilities = {
   readonly manageRoster: boolean;
@@ -72,6 +76,7 @@ export function TeamRosterScreen({
     : undefined;
   const scope = membership ? teamScopeOf(membership) : undefined;
   const access = useTeamAccess(scope);
+  const readOnly = useLocalSearchParams<{ view?: string }>().view === "player";
   const canRead = access.data?.has(MOBILE_PERMISSION.teamsRosterRead) === true;
   const detail = useTeamDetail(scope, canRead);
   const fallbackHref = `${workspaceContextPath({ kind: "competition", organizationId, competitionId })}/more`;
@@ -104,53 +109,62 @@ export function TeamRosterScreen({
     if (!detail.data) return <LoadingState label={copy.team.loading} />;
     return (
       <TeamRoster
+        readOnly={readOnly}
+        selfId={membership?.membership.id}
         scope={scope}
         detail={detail.data}
         copy={copy}
         capabilities={{
-          manageRoster: access.data.has(MOBILE_PERMISSION.teamsRosterManage),
-          manageRoles: access.data.has(MOBILE_PERMISSION.teamsRosterRolesManage),
-          manageInvitations: access.data.has(MOBILE_PERMISSION.teamsInvitationsManage),
+          manageRoster: !readOnly && access.data.has(MOBILE_PERMISSION.teamsRosterManage),
+          manageRoles: !readOnly && access.data.has(MOBILE_PERMISSION.teamsRosterRolesManage),
+          manageInvitations: !readOnly && access.data.has(MOBILE_PERMISSION.teamsInvitationsManage),
         }}
       />
     );
   }
 
   return (
-    <StackFrame title={membership?.team.name ?? copy.team.title} fallbackHref={fallbackHref}>
+    <StackFrame
+      header={
+        readOnly ? (
+          <TournamentHeader scope={{ organizationId, competitionId }} section="team" />
+        ) : undefined
+      }
+      title={membership?.team.name ?? copy.team.title}
+      fallbackHref={fallbackHref}
+    >
       {body()}
     </StackFrame>
   );
 }
-
 function TeamRoster({
+  readOnly,
+  selfId,
   scope,
   detail,
   copy,
   capabilities,
 }: {
+  readOnly: boolean;
+  selfId: string | undefined;
   scope: TeamScope;
   detail: CompetitionTeamManagementDetailResponse;
   copy: TeamOrganizationCopy;
   capabilities: Capabilities;
 }) {
+  const { language } = useMobileCopy();
+  const user = useSessionUser();
+  const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState<CompetitionTeamManagementMemberDto | null>(null);
   const [inviting, setInviting] = useState(false);
   const setOpen = useSetRosterOpen(scope);
   const writable = isRosterWritable(detail.entry.status);
   const closed = detail.roster.state === "closed";
   const block = rosterInvitationBlock(detail);
-
+  const status = <RosterStatus detail={detail} copy={copy} readOnly={readOnly} />;
   return (
     <>
-      <Card>
-        <View style={{ gap: theme.spacing[1] }}>
-          <Text role="label">{closed ? copy.team.rosterClosed : copy.team.rosterOpen}</Text>
-          <Text role="caption" color="muted-foreground">
-            {copy.team.entry[detail.entry.status]}
-          </Text>
-        </View>
-      </Card>
+      {readOnly ? <TeamTitle detail={detail} /> : status}
       {capabilities.manageInvitations ? (
         <View style={{ gap: theme.spacing[2] }}>
           <Button
@@ -165,18 +179,40 @@ function TeamRoster({
           ) : null}
         </View>
       ) : null}
-      <ListSection title={copy.team.members(detail.roster.memberCount, detail.roster.maxSize)}>
+      <ListSection
+        title={
+          readOnly
+            ? language === "es"
+              ? "Plantilla"
+              : "Roster"
+            : copy.team.members(detail.roster.memberCount, detail.roster.maxSize)
+        }
+        prominent={readOnly}
+      >
         {detail.members.length === 0 ? (
           <EmptyState title={copy.team.emptyTitle} description={copy.team.emptyDescription} />
         ) : (
           <List label={copy.team.members(detail.roster.memberCount, detail.roster.maxSize)}>
-            {detail.members.map((member) => {
+            {(readOnly && !expanded ? detail.members.slice(0, 4) : detail.members).map((member) => {
               const name = member.presentation.displayName;
               const role = copy.rosterRoles[member.membership.role];
               const account = member.presentation.gameAccount;
               return (
                 <ListItem
                   key={member.membership.id}
+                  leading={
+                    <Avatar
+                      name={member.membership.id === selfId ? user?.name || name : name}
+                      size={40}
+                    />
+                  }
+                  trailing={
+                    member.membership.id === selfId ? (
+                      <Badge accent>{language === "es" ? "Tú" : "You"}</Badge>
+                    ) : readOnly && member.membership.role === "captain" ? (
+                      <Badge>{role}</Badge>
+                    ) : undefined
+                  }
                   title={name}
                   description={account ? role : role + " · " + copy.team.noGameAccount}
                   accessibilityHint={
@@ -191,6 +227,25 @@ function TeamRoster({
           </List>
         )}
       </ListSection>
+      {readOnly ? (
+        <Button
+          variant="ghost"
+          accent
+          endIcon="chevron-right"
+          style={{ alignSelf: "flex-start", marginTop: -12 }}
+          label={
+            language === "es"
+              ? expanded
+                ? "Ver menos"
+                : "Ver toda la plantilla"
+              : expanded
+                ? "Show less"
+                : "Full roster"
+          }
+          onPress={() => setExpanded(!expanded)}
+        />
+      ) : null}
+      {readOnly && expanded ? status : null}
       {capabilities.manageRoster && writable ? (
         <View style={{ gap: theme.spacing[2] }}>
           <Button
@@ -290,63 +345,28 @@ function RosterInvitationDialog({
   copy: TeamOrganizationCopy;
   onClose: () => void;
 }) {
-  const { language } = useMobileCopy();
   const create = useCreateRosterInvitation(scope);
-  const [role, setRole] = useState<RosterMembershipRoleDto>("player");
-  const created: CreateRosterInvitationResponse | undefined = create.data;
-  const url = created ? buildRosterInvitationShareUrl(INVITATION_ORIGIN, created.token) : null;
-
+  const created = create.data;
   return (
-    <Dialog
-      open
-      onClose={onClose}
+    <InvitationDialog
       title={copy.team.inviteTitle}
       description={copy.team.inviteDescription}
-      closeLabel={copy.close}
-      actions={
-        url ? (
-          <Button
-            label={copy.team.share}
-            onPress={() => shareInvitation(copy.team.shareMessage(teamName, url), url)}
-          />
-        ) : (
-          <Button
-            label={copy.team.createLink}
-            loading={create.isPending}
-            onPress={() => create.mutate({ role })}
-          />
-        )
+      roles={roles}
+      initialRole="player"
+      labels={copy.rosterRoles}
+      message={(url) => copy.team.shareMessage(teamName, url)}
+      onClose={onClose}
+      pending={create.isPending}
+      error={create.error}
+      invitation={
+        created
+          ? {
+              url: buildRosterInvitationShareUrl(WEB_ORIGIN, created.token),
+              expiresAt: created.expiresAt,
+            }
+          : undefined
       }
-    >
-      {url && created ? (
-        <View style={{ gap: theme.spacing[2] }}>
-          <Text role="caption" color="muted-foreground">
-            {`${copy.team.inviteCreated} ${new Intl.DateTimeFormat(language, {
-              dateStyle: "medium",
-            }).format(new Date(created.expiresAt))}`}
-          </Text>
-          <Input label={copy.team.inviteLink} value={url} editable={false} selectTextOnFocus />
-        </View>
-      ) : roles.length > 1 ? (
-        <ListSection title={copy.team.inviteRole}>
-          <List label={copy.team.inviteRole}>
-            {roles.map((option) => (
-              <ListItem
-                key={option}
-                title={copy.rosterRoles[option]}
-                selected={role === option}
-                disabled={create.isPending}
-                onPress={() => setRole(option)}
-              />
-            ))}
-          </List>
-        </ListSection>
-      ) : null}
-      {create.isError && !isUnauthorized(create.error) ? (
-        <Text role="caption" color="danger" accessibilityRole="alert">
-          {copy.team.inviteFailed}
-        </Text>
-      ) : null}
-    </Dialog>
+      onCreate={(role) => create.mutate({ role })}
+    />
   );
 }

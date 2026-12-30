@@ -41,7 +41,7 @@ export default defineConfig({
     server: {
       deps: {
         // Transform RN libraries so their `react-native` imports resolve to react-native-web.
-        inline: ["react-native-safe-area-context", "react-native-svg"],
+        inline: ["react-native-safe-area-context", "react-native-svg", "phosphor-react-native"],
       },
     },
   },

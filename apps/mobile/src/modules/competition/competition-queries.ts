@@ -15,8 +15,7 @@ import type {
   GetCurrentCompetitionFixtureResponse,
 } from "@futrob/api-contracts";
 import { FutrobApiError, rankingNamesFromTeams, type RankingNames } from "@futrob/sdk";
-import { getFutrobClient } from "@/modules/api/futrob-client";
-import { onProductUnauthorized } from "@/modules/identity/session-lifecycle";
+import { getFutrobClient, isUnauthorized } from "@/modules/api/futrob-client";
 import { SEMI_STATIC_STALE_TIME_MS } from "@/modules/query/create-query-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
@@ -35,16 +34,11 @@ export function isRefused<T extends object>(value: T | Refused | undefined): val
   return value !== undefined && "refused" in value;
 }
 
-export function isUnauthorized(error: Error): boolean {
-  return error instanceof FutrobApiError && error.status === 401;
-}
-
 async function readKeepingRefusal<T>(read: () => Promise<T>): Promise<T | Refused> {
   try {
     return await read();
   } catch (error) {
     if (error instanceof FutrobApiError) {
-      if (error.status === 401) await onProductUnauthorized(() => undefined);
       if (error.status === 403) return { refused: "forbidden" };
       if (error.status === 404) return { refused: "not_found" };
     }
@@ -109,7 +103,7 @@ export function useCompetitionFixture(scope: CompetitionScope) {
 
 const STANDINGS_REFRESH_MS = 15_000;
 
-export function useCompetitionStandings(scope: CompetitionScope, enabled: boolean) {
+export function useCompetitionStandings(scope: CompetitionScope, enabled: boolean, live = true) {
   const active = useActiveScreen();
   return useCompetitionRead<GetCompetitionStandingsResponse>(
     scope,
@@ -118,9 +112,9 @@ export function useCompetitionStandings(scope: CompetitionScope, enabled: boolea
     enabled && active,
     {
       // Other devices cannot invalidate this cache. Recheck on return and poll even an empty table.
-      staleTime: 0,
+      staleTime: live ? 0 : SEMI_STATIC_STALE_TIME_MS,
       refetchInterval: ({ state }) =>
-        state.data && !isRefused(state.data) ? STANDINGS_REFRESH_MS : false,
+        live && state.data && !isRefused(state.data) ? STANDINGS_REFRESH_MS : false,
     },
   );
 }

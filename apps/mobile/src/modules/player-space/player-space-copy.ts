@@ -1,3 +1,4 @@
+import { EA_SEARCH_PLATFORM_OPTIONS, gamePlatformSchema } from "@futrob/api-contracts";
 import type {
   CompetitionDto,
   GamePlatformDto,
@@ -19,7 +20,6 @@ const es = {
   retry: "Reintentar",
   matches: {
     title: "Mis partidos",
-    description: (club: string) => `Partidos de ${club} según EA.`,
     loading: "Cargando tus partidos…",
     error: "No pudimos cargar tus partidos",
     errorDescription: "Comprueba la conexión e inténtalo de nuevo.",
@@ -55,8 +55,8 @@ const es = {
       string
     >,
     notPlayed: "No jugaste",
-    dnf: "Ganado por desconexión",
-    vs: (opponent: string) => `vs ${opponent}`,
+    dnf: "Partido interrumpido",
+    versus: (club: string, opponent: string) => `${club} contra ${opponent}`,
     goals: (count: number) => (count === 1 ? "1 gol" : `${count} goles`),
     needsClubTitle: "Asocia un club para ver tus partidos",
     needsClubDescription:
@@ -87,34 +87,39 @@ const es = {
     summary: "Resumen",
     players: "Jugadores",
     yourMatch: "Tu partido",
+    data: "Datos",
+    comparison: "Comparación de equipos",
+    filterStats: "Filtrar estadísticas",
+    allStats: "Todo",
+    passAccuracy: "Precisión de pase",
+    statsSource: "Datos de los jugadores registrados por EA.",
     stats: {
+      redCards: "Tarjetas rojas",
+      yellowCards: "Tarjetas amarillas",
       minutes: "Minutos",
       goals: "Goles",
       assists: "Asistencias",
       shots: "Tiros",
       passes: "Pases completados",
-      tackles: "Entradas ganadas",
+      tackles: "Entradas completadas",
       saves: "Paradas",
       rating: "Rating",
     },
     mvp: "MVP",
     unknown: "—",
-    playerLine: (position: string | null, rating: string | null) =>
-      [position, rating === null ? null : `Rating ${rating}`].filter(Boolean).join(" · ") ||
-      "Sin datos",
   },
   statistics: {
     title: "Mis estadísticas",
-    description: (club: string) => `Tu rendimiento con ${club} en los últimos partidos de EA.`,
     loading: "Cargando tus estadísticas…",
     error: "No pudimos cargar tus estadísticas",
     emptyTitle: "Aún no hay apariciones tuyas",
     emptyDescription: "Solo vemos los últimos 50 partidos que EA tiene ahora.",
-    needsClubTitle: "Asocia un club para reconocer tus partidos",
+    needsClubTitle: "Club sin asociar",
     needsClubDescription:
-      "Tu perfil se arma con tus apariciones. Un club asociado nos deja encontrarlas.",
-    needsGameAccountTitle: "Registra tu identificador de juego",
-    needsGameAccountDescription: "Sin cuenta de juego no podemos reconocerte en los partidos.",
+      "Para ver estas estadísticas, elige un club de tu perfil o añade el club de EA.",
+    needsGameAccountTitle: "Falta tu ID de EA",
+    needsGameAccountDescription:
+      "Añade tu identificador para reconocer los partidos que jugaste con tu club.",
     official: {
       title: "Estadísticas oficiales",
       description: "Suma de los resultados aprobados en tus competiciones.",
@@ -130,7 +135,6 @@ const es = {
     },
     summary: "Resumen",
     matches: "Partidos",
-    record: "V–E–D",
     goals: "Goles",
     assists: "Asistencias",
     rating: "Rating promedio",
@@ -145,8 +149,7 @@ const es = {
     },
   },
   competitions: {
-    title: "Mis competiciones",
-    description: "Competiciones en las que participas con un equipo.",
+    title: "Mis torneos",
     loading: "Cargando competiciones…",
     error: "No pudimos cargar las competiciones",
     emptyTitle: "Tu club aún no participa en competiciones",
@@ -184,7 +187,6 @@ const es = {
       teams: "Equipos inscritos",
     },
     open: "Ir a la competición",
-    manage: "Gestionar",
     participating: "Tu equipo participa",
   },
   gameAccounts: {
@@ -211,8 +213,6 @@ const es = {
     close: "Cerrar",
   },
   clubs: {
-    title: "Clubes EA",
-    description: "Elige el club desde el que consultar tus partidos.",
     loading: "Cargando clubes…",
     error: "No se pudieron cargar los clubes",
     emptyTitle: "Sin clubes asociados",
@@ -228,7 +228,6 @@ const es = {
     noResults: "No encontramos clubes para esa búsqueda.",
     associateFailed: "No se pudo añadir el club. Inténtalo de nuevo.",
     associated: "Ya asociado",
-    selectedHint: "Club de tus partidos",
     close: "Cerrar",
   },
   format: {
@@ -277,4 +276,11 @@ export type PlayerSpaceCopy = typeof es;
 
 export function playerSpaceCopy(language: MobileLanguage): PlayerSpaceCopy {
   return language === "es" ? es : playerSpaceCopyEn;
+}
+
+/** Club records may use either a game account platform or an EA search platform. */
+export function clubPlatformLabel(platform: string, labels: PlayerSpaceCopy["platforms"]): string {
+  const game = gamePlatformSchema.safeParse(platform);
+  if (game.success) return labels[game.data];
+  return EA_SEARCH_PLATFORM_OPTIONS.find((option) => option.value === platform)?.label ?? platform;
 }

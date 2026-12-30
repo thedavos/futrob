@@ -10,9 +10,14 @@ vi.mock("@sentry/react-native", () => ({
   setUser,
   getClient,
   captureException,
+  wrap: () =>
+    function InstrumentedLayout() {
+      return null;
+    },
 }));
 
-const { bindSentryActor, captureUnexpectedError, initMobileSentry } = await import("./sentry.ts");
+const { bindSentryActor, captureUnexpectedError, initMobileSentry, wrapRootLayout } =
+  await import("./sentry.ts");
 
 describe("mobile Sentry", () => {
   beforeEach(() => {
@@ -21,6 +26,12 @@ describe("mobile Sentry", () => {
     getClient.mockReset();
     captureException.mockReset();
     vi.unstubAllEnvs();
+  });
+
+  it("leaves the root layout usable without an initialized monitoring client", () => {
+    const layout = () => null;
+    getClient.mockReturnValue(undefined);
+    expect(wrapRootLayout(layout)).toBe(layout);
   });
 
   it("does not initialize without a DSN", () => {
@@ -53,11 +64,14 @@ describe("mobile Sentry", () => {
       initialScope: { tags: { service: "mobile", environment: "production" } },
     });
     const sent = options.beforeSend(
-      { user: { id: "actor-1", email: "ana@club.mx" }, extra: { token: "session-token" } },
+      {
+        user: { id: "actor-1", email: "ana@club.mx" },
+        extra: { token: "session-token", invitationToken: "private-invite" },
+      },
       {},
     );
     expect(sent).toMatchObject({ user: { id: "actor-1" } });
-    expect(JSON.stringify(sent)).not.toMatch(/ana@club\.mx|session-token/);
+    expect(JSON.stringify(sent)).not.toMatch(/ana@club\.mx|session-token|private-invite/);
   });
 
   it("binds only the actor id as the Sentry user", () => {

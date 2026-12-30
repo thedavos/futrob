@@ -10,19 +10,19 @@ const storedUserSchema = z.object({
   email: z.string().min(1),
 });
 
-export interface SessionUser {
+interface SessionUser {
   readonly id: string;
   readonly name: string;
   readonly email: string;
 }
 
-export interface Session {
+interface Session {
   readonly token: string;
   readonly user: SessionUser;
 }
 
 /** SecureStore-compatible credential backend. Tests swap this for an in-memory map. */
-export interface SessionCredentialStore {
+interface SessionCredentialStore {
   setItemAsync(key: string, value: string): Promise<void>;
   getItemAsync(key: string): Promise<string | null>;
   deleteItemAsync(key: string): Promise<void>;
@@ -144,6 +144,19 @@ function parseStoredUser(userJson: string | null): SessionUser | null {
     return null;
   }
   return storedUserSchema.safeParse(rawUser).data ?? null;
+}
+
+/** A profile edit must never overwrite the next account after a sign-out or session rotation. */
+export function renameSessionUserIfCurrent(expectedToken: string, name: string): Promise<boolean> {
+  return serializeWrite(async () => {
+    const store = credentials;
+    const { token, session } = await currentCredentials(store);
+    if (!session || token !== expectedToken) return false;
+    const user = { ...session.user, name };
+    await store.setItemAsync(USER_KEY, JSON.stringify(user));
+    remember(store, { token, session: { token, user } });
+    return true;
+  });
 }
 
 export function saveSession(session: Session): Promise<void> {

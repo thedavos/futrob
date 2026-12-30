@@ -1,6 +1,6 @@
 import type { ThemeColorName } from "@/theme/theme";
 
-export const PLAYER_CARD_THEME_IDS = ["graphite", "lime", "blue"] as const;
+export const PLAYER_CARD_THEME_IDS = ["graphite", "lime", "olive"] as const;
 export type PlayerCardThemeId = (typeof PLAYER_CARD_THEME_IDS)[number];
 
 interface PlayerCardTheme {
@@ -14,7 +14,7 @@ interface PlayerCardTheme {
 /** Every preset pairs existing semantic tokens, so contrast matches the rest of the app. */
 export const PLAYER_CARD_THEMES = {
   graphite: {
-    background: "surface",
+    background: "sidebar",
     text: "foreground",
     secondaryText: "muted-foreground",
     accent: "primary",
@@ -27,11 +27,11 @@ export const PLAYER_CARD_THEMES = {
     accent: "primary-foreground",
     track: "primary-hover",
   },
-  blue: {
-    background: "background",
+  olive: {
+    background: "accent",
     text: "foreground",
     secondaryText: "muted-foreground",
-    accent: "info",
+    accent: "primary",
     track: "border",
   },
 } satisfies Record<PlayerCardThemeId, PlayerCardTheme>;

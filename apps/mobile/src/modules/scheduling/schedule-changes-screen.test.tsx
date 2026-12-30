@@ -1,3 +1,4 @@
+import { useRouter } from "../../../test/expo-router";
 import { matchCenterFixtures as fx } from "@futrob/sdk/testing";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
 import { mockAppState } from "../../../test/app-state";
@@ -180,119 +181,131 @@ afterEach(async () => {
 });
 
 describe("rescheduling on the Encounter route", () => {
-  it("lets the rival captain accept the current proposal and shows the applied schedule", async () => {
-    const harness = encounterApi({ requests: [openRequest()], creation: NO_CREATION }, {});
-    harness.api.routes[`${PROPOSAL}/accept`] = harness.command(`${PROPOSAL}/accept`, () => ({
-      creation: NO_CREATION,
-      requests: [
-        openRequest({
-          status: "accepted",
-          version: 2,
-          allowedActions: [],
-          respondAs: null,
-          blockedActions: [{ action: "accept", reason: "request_closed" }],
-          application: {
-            id: "application-1",
-            proposalId: "proposal-1",
-            requestVersion: 2,
-            previousEncounterStartAt: view.scheduledStartAt,
-            appliedEncounterStartAt: "2026-12-06T01:00:00.000Z",
-            slots: [
-              {
-                officialSlot: 1,
-                previousStartAt: view.scheduledStartAt,
-                appliedStartAt: "2026-12-06T01:00:00.000Z",
-              },
-            ],
-            appliedAt: "2026-11-30T16:00:00.000Z",
-            appliedByActorId: "actor-tigres",
-          },
-        }),
-      ],
-    }));
-    const user = userEvent.setup();
-    const list = vi.fn(() =>
-      Response.json({
-        competition: view.competition,
-        encounters: [
-          {
-            encounterId: view.encounterId,
-            round: {
-              id: "round-4",
-              number: 4,
-              total: 10,
-              stage: { id: "stage-1", kind: "league", order: 1 },
+  it.each(["player", "captain"])(
+    "shows the schedule in %s mode and only accepts a proposal in the captain view",
+    async (mode) => {
+      const harness = encounterApi({ requests: [openRequest()], creation: NO_CREATION }, {});
+      harness.api.routes[`${PROPOSAL}/accept`] = harness.command(`${PROPOSAL}/accept`, () => ({
+        creation: NO_CREATION,
+        requests: [
+          openRequest({
+            status: "accepted",
+            version: 2,
+            allowedActions: [],
+            respondAs: null,
+            blockedActions: [{ action: "accept", reason: "request_closed" }],
+            application: {
+              id: "application-1",
+              proposalId: "proposal-1",
+              requestVersion: 2,
+              previousEncounterStartAt: view.scheduledStartAt,
+              appliedEncounterStartAt: "2026-12-06T01:00:00.000Z",
+              slots: [
+                {
+                  officialSlot: 1,
+                  previousStartAt: view.scheduledStartAt,
+                  appliedStartAt: "2026-12-06T01:00:00.000Z",
+                },
+              ],
+              appliedAt: "2026-11-30T16:00:00.000Z",
+              appliedByActorId: "actor-tigres",
             },
-            scheduledStartAt:
-              harness.state.list.requests[0]?.application?.appliedEncounterStartAt ??
-              view.scheduledStartAt,
-            officialMatchCount: 1,
-            resolutionMode: view.resolutionMode,
-            home: view.home,
-            away: view.away,
-            status: "awaiting_result",
-            score: null,
-            administrativeKind: null,
-          },
+          }),
         ],
-      }),
-    );
-    harness.api.routes["/organizations/org-1/competitions/competition-liga/encounters"] = list;
-    const access = harness.api.routes["/authorization/effective-access"]!;
-    harness.api.routes["/authorization/effective-access"] = (url, init) =>
-      url.searchParams.has("encounterId")
-        ? access(url, init)
-        : Response.json({
-            actorId: "actor-tigres",
-            scope: { organizationId: "org-1", competitionId: "competition-liga" },
-            roles: [],
-            permissions: [
-              { permission: "competitions.read", allowed: true, decidedAt: "competition" },
-            ],
-          });
-    renderApp("/orgs/org-1/competitions/competition-liga/fixture", {
-      queryClient: createMobileQueryClient(),
-    });
-    const row = await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
-    expect(screen.getByText(/4 dic 2026, 20:00/)).toBeTruthy();
-    await user.click(row);
+      }));
+      const user = userEvent.setup();
+      const list = vi.fn(() =>
+        Response.json({
+          competition: view.competition,
+          encounters: [
+            {
+              encounterId: view.encounterId,
+              round: {
+                id: "round-4",
+                number: 4,
+                total: 10,
+                stage: { id: "stage-1", kind: "league", order: 1 },
+              },
+              scheduledStartAt:
+                harness.state.list.requests[0]?.application?.appliedEncounterStartAt ??
+                view.scheduledStartAt,
+              officialMatchCount: 1,
+              resolutionMode: view.resolutionMode,
+              home: view.home,
+              away: view.away,
+              status: "awaiting_result",
+              score: null,
+              administrativeKind: null,
+            },
+          ],
+        }),
+      );
+      harness.api.routes["/organizations/org-1/competitions/competition-liga/encounters"] = list;
+      const access = harness.api.routes["/authorization/effective-access"]!;
+      harness.api.routes["/authorization/effective-access"] = (url, init) =>
+        url.searchParams.has("encounterId")
+          ? access(url, init)
+          : Response.json({
+              actorId: "actor-tigres",
+              scope: { organizationId: "org-1", competitionId: "competition-liga" },
+              roles: [],
+              permissions: [
+                { permission: "competitions.read", allowed: true, decidedAt: "competition" },
+              ],
+            });
+      renderApp("/orgs/org-1/competitions/competition-liga/fixture", {
+        queryClient: createMobileQueryClient(),
+      });
+      const row = await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
+      expect(screen.getByText(/4 dic 2026, 20:00/)).toBeTruthy();
+      if (mode === "player") await user.click(row);
+      else act(() => useRouter().push(ROUTE));
 
-    expect(
-      await screen.findByRole("heading", { name: "Cuervos FC1 VS Tigres FC" }),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("Respondes como Tigres FC")).toBeInTheDocument();
-    // The active request blocks a second one, as on web.
-    expect(screen.queryByRole("button", { name: "Solicitar reprogramación" })).toBeNull();
-    expect(
-      screen.getByText("Ya hay una solicitud activa que incluye este horario."),
-    ).toBeInTheDocument();
+      expect(
+        await screen.findByRole("heading", { name: "Cuervos FC1 VS Tigres FC" }),
+      ).toBeInTheDocument();
+      if (mode === "player") {
+        expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
+        expect(screen.queryByText("Respondes como Tigres FC")).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Volver" }));
+        expect(await screen.findByText(/4 dic 2026, 20:00/)).toBeInTheDocument();
+        expect(harness.sent).toEqual([]);
+        return;
+      }
+      expect(await screen.findByText("Respondes como Tigres FC")).toBeInTheDocument();
+      // The active request blocks a second one, as on web.
+      expect(screen.queryByRole("button", { name: "Solicitar reprogramación" })).toBeNull();
+      expect(
+        screen.getByText("Ya hay una solicitud activa que incluye este horario."),
+      ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Aceptar" }));
-    const dialog = screen.getByRole("dialog", { name: "Aceptar la propuesta" });
-    await user.click(within(dialog).getByRole("button", { name: "Confirmar aceptación" }));
+      await user.click(screen.getByRole("button", { name: "Aceptar" }));
+      const dialog = screen.getByRole("dialog", { name: "Aceptar la propuesta" });
+      await user.click(within(dialog).getByRole("button", { name: "Confirmar aceptación" }));
 
-    expect(
-      await screen.findByText(
-        "Aceptación registrada. El estado de la solicitud indica si el horario ya cambió.",
-      ),
-    ).toBeInTheDocument();
-    expect(await screen.findByText("Horario aplicado por consentimiento")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
-    expect(harness.sent).toEqual([
-      {
-        path: `${PROPOSAL}/accept`,
-        body: {
-          expectedVersion: 1,
-          responder: { authority: "rival_team", teamId: "team-tigres" },
-          commandKey: expect.any(String),
+      expect(
+        await screen.findByText(
+          "Aceptación registrada. El estado de la solicitud indica si el horario ya cambió.",
+        ),
+      ).toBeInTheDocument();
+      expect(await screen.findByText("Horario aplicado por consentimiento")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Aceptar" })).toBeNull();
+      expect(harness.sent).toEqual([
+        {
+          path: `${PROPOSAL}/accept`,
+          body: {
+            expectedVersion: 1,
+            responder: { authority: "rival_team", teamId: "team-tigres" },
+            commandKey: expect.any(String),
+          },
         },
-      },
-    ]);
-    await user.click(screen.getByRole("button", { name: "Volver" }));
-    await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
-    expect(await screen.findByText(/5 dic 2026, 20:00/)).toBeTruthy();
-    expect(list).toHaveBeenCalledTimes(2);
-  });
+      ]);
+      await user.click(screen.getByRole("button", { name: "Volver" }));
+      await screen.findByRole("button", { name: /Cuervos FC1 vs Tigres FC/ });
+      expect(await screen.findByText(/5 dic 2026, 20:00/)).toBeTruthy();
+      expect(list).toHaveBeenCalledTimes(2);
+    },
+  );
 
   it("sends a new request on the competition's wall clock after reauthorization", async () => {
     const appState = mockAppState();

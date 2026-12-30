@@ -1,5 +1,6 @@
+import { subscriptionStores } from "./subscription-stores";
 import { useState } from "react";
-import { View } from "react-native";
+import { Alert, Linking, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -12,6 +13,7 @@ import { getFutrobClient } from "@/modules/api/futrob-client";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { logout } from "@/modules/identity/session-lifecycle";
+import { useResetSessionGate } from "@/modules/identity/use-session-gate-query";
 import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
@@ -41,9 +43,10 @@ function deletionRefused(error: Error): boolean {
 
 export function DeleteAccountScreen() {
   const router = useRouter();
-  const { copy, language } = useAccountCopy();
+  const { copy, language, t } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
+  const resetGate = useResetSessionGate();
   const key = mobileQueryKeys.accountDeletion(generation);
   const status = useQuery({
     queryKey: key,
@@ -58,7 +61,7 @@ export function DeleteAccountScreen() {
       // Any failure but a refusal may have saved the date (ADR-0030): drop the cached "ready"
       // gate, so no account screen opens before it answers again.
       if (!deletionRefused(error)) {
-        void queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+        void resetGate();
       }
       await queryClient.invalidateQueries({ queryKey: key });
     },
@@ -69,6 +72,19 @@ export function DeleteAccountScreen() {
     <GateBoundary mode="ready">
       <AccountFrame title={copy.deleteAccount}>
         <Text>{copy.deleteIntro}</Text>
+        <View style={{ gap: theme.spacing[2] }}>
+          <Text>{copy.deleteStoreNotice}</Text>
+          {Object.values(subscriptionStores).map(({ name, url }) => (
+            <Button
+              key={name}
+              variant="outline"
+              label={copy.manageStore(name)}
+              onPress={() =>
+                void Linking.openURL(url).catch(() => Alert.alert(name, t("genericError")))
+              }
+            />
+          ))}
+        </View>
         <View style={{ gap: theme.spacing[2] }}>
           <Text role="label">{copy.deleteRemovedTitle}</Text>
           <Text color="muted-foreground">{copy.deleteRemoved}</Text>
@@ -150,6 +166,7 @@ function DeletionScheduledBody() {
   const { copy, language } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
+  const resetGate = useResetSessionGate();
   const status = useQuery({
     queryKey: mobileQueryKeys.accountDeletion(generation),
     queryFn: () => getFutrobClient().identity.getAccountDeletion(),
@@ -158,7 +175,7 @@ function DeletionScheduledBody() {
     mutationFn: () => getFutrobClient().identity.cancelAccountDeletion(),
     onSuccess: async (status) => {
       queryClient.setQueryData(mobileQueryKeys.accountDeletion(generation), status);
-      await queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+      await resetGate();
       router.replace(nativeRoute("/"));
     },
   });
