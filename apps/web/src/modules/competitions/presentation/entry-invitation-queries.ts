@@ -60,28 +60,19 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
       inviteTeamCaptain(organizationId, competitionId, input),
     onSuccess: async (created) => {
       await queryClient.cancelQueries({ queryKey: sentKey, exact: true });
-      const hadCachedList =
-        queryClient.getQueryData<ListSentEntryInvitationsResponse>(sentKey) !== undefined;
       queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) => {
         if (!current) return { invitations: [created] };
-        // Only one per player can be pending: inviting again withdraws an expired one.
-        const others = current.invitations.map((item) =>
-          item.id !== created.id &&
-          item.inviteeActorId === created.inviteeActorId &&
-          item.status === "pending"
-            ? { ...item, status: "revoked" as const, respondedAt: created.createdAt }
-            : item,
-        );
-        const exists = others.some((item) => item.id === created.id);
+        const exists = current.invitations.some((item) => item.id === created.id);
         return {
           invitations: exists
-            ? others.map((item) => (item.id === created.id ? created : item))
-            : [created, ...others],
+            ? current.invitations.map((item) => (item.id === created.id ? created : item))
+            : [created, ...current.invitations],
         };
       });
+      // Only the server knows how the player's earlier invitation ended: withdrawn or declined.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: [...sentKey, "invitee-search"] }),
-        ...(hadCachedList ? [] : [refreshSent()]),
+        refreshSent(),
       ]);
     },
   });

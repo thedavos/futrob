@@ -246,6 +246,7 @@ export function createTeamsModule(input: {
       tokens: rosterInvitationTokens,
       authorization: input.authorization,
       entryGate: input.entryGate,
+      mutations: rosterMutations,
       ...shared,
     }),
     listMyRosterInvitations: new ListMyRosterInvitationsUseCase({
