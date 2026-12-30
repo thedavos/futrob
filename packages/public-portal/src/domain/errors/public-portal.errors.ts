@@ -29,5 +29,3 @@ export class PublicMediaNotFound extends TaggedError("PublicMediaNotFound")<{
   code: "public_portal.media_not_found";
   message: string;
 }> {}
-
-export type PublicPortalReadError = PublicCompetitionNotFound;

@@ -1,4 +1,3 @@
-import { writeFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createApp } from "@/app.ts";
 import { publicTeamRef } from "@/adapters/public-portal/directories.ts";
@@ -12,8 +11,6 @@ import { seedLeague } from "@/testing/league-query-budget.fixture.ts";
 import { measureLockedCommands, recordQueries } from "@/testing/pg-query-recorder.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
-/** Optional path for the measured numbers and the projected state, to compare two builds. */
-const reportPath = process.env.QUERY_BUDGET_REPORT;
 /**
  * Before #403 each approval sent about 1,370 statements while holding the competition lock
  * (Encounter stages, rules, identities and aggregates read one by one). The issue asks for
@@ -34,54 +31,6 @@ describe.skipIf(!databaseUrl)("official result query budget in a 20-Team league"
     await isolated?.drop();
   });
 
-  /** What the projection and the notifications left, without generated ids or clocks. */
-  async function projectedState() {
-    const read = async (sql: string) => (await isolated.pool.query(sql)).rows;
-    return {
-      standings: await read(
-        `SELECT formula_version, rows, tables FROM competition_standing_snapshots`,
-      ),
-      rankings: await read(
-        `SELECT kind, formula_version, eligibility, rows, source_revision_max
-         FROM ranking_snapshots ORDER BY kind`,
-      ),
-      teamPerformance: await read(
-        // Live results get random ids: compare the snapshot with them masked.
-        `SELECT formula_version,
-                regexp_replace(
-                  (snapshot - 'updatedAt' - 'revisionFingerprint')::text,
-                  '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'live', 'g'
-                ) AS snapshot
-         FROM team_performance_ranking_snapshots`,
-      ),
-      teamStats: await read(
-        `SELECT team_id, matches_played, totals, partial
-         FROM team_competition_stats ORDER BY team_id`,
-      ),
-      playerStats: await read(
-        `SELECT player_profile_id, matches_played, totals, partial
-         FROM player_competition_stats ORDER BY player_profile_id`,
-      ),
-      personalStats: await read(
-        `SELECT player_profile_id, matches_played, totals, partial
-         FROM player_personal_stats ORDER BY player_profile_id`,
-      ),
-      contributions: await read(
-        `SELECT encounter_id, external_player_id, correlation_status, player_profile_id,
-                game_account_id, team_id
-         FROM player_match_contributions ORDER BY encounter_id, external_player_id`,
-      ),
-      emailRecipients: await read(
-        `SELECT template, recipient_actor_id, status FROM email_outbox
-         ORDER BY template, recipient_actor_id`,
-      ),
-      activity: await read(
-        `SELECT kind, audience, audience_id, status FROM activity_entries
-         ORDER BY kind, audience, audience_id`,
-      ),
-    };
-  }
-
   it("approves by confirmation and by dispute resolution within the budget", async () => {
     const league = await seedLeague(isolated.pool, 4);
     const [confirmed, resolved, racingConfirm, racingResolve] = league.open;
@@ -100,20 +49,7 @@ describe.skipIf(!databaseUrl)("official result query budget in a 20-Team league"
     const raceRun = await recordQueries(() => Promise.all([first(), second()]));
     expect(raceRun.value.every((outcome) => outcome.isOk())).toBe(true);
 
-    const [confirmMeasure] = measureLockedCommands(confirmRun.queries);
-    const [resolveMeasure] = measureLockedCommands(resolveRun.queries);
     const race = measureLockedCommands(raceRun.queries);
-    const report = {
-      confirmProposal: { statements: confirmRun.queries.length, ...confirmMeasure },
-      resolveDispute: { statements: resolveRun.queries.length, ...resolveMeasure },
-      concurrent: race,
-    };
-    if (reportPath) {
-      await writeFile(
-        reportPath,
-        `${JSON.stringify({ report, state: await projectedState() }, null, 2)}\n`,
-      );
-    }
     expect(confirmRun.queries.length).toBeLessThan(STATEMENT_BUDGET);
     expect(resolveRun.queries.length).toBeLessThan(STATEMENT_BUDGET);
     expect(race.map((measure) => measure.queries < STATEMENT_BUDGET)).toEqual([true, true]);

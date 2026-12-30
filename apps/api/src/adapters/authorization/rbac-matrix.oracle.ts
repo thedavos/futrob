@@ -1,24 +1,15 @@
 import { COMPETITION_PERMISSION, COMPETITION_PERMISSIONS } from "@futrob/competitions";
-import { ORGANIZATION_PERMISSION, ORGANIZATION_PERMISSIONS } from "@futrob/organizations";
-import { RESULT_PERMISSION, RESULT_PERMISSIONS } from "@futrob/results";
-import { ENCOUNTER_PERMISSION, ENCOUNTER_PERMISSIONS } from "@futrob/scheduling";
-import { STATISTICS_PERMISSION, STATISTICS_PERMISSIONS } from "@futrob/statistics";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
+import { RESULT_PERMISSION } from "@futrob/results";
+import { ENCOUNTER_PERMISSION } from "@futrob/scheduling";
+import { STATISTICS_PERMISSION } from "@futrob/statistics";
 import type { AuthorizationScopeType, Permission } from "@futrob/shared-kernel";
-import { ROSTER_ROLE_PERMISSIONS, TEAM_PERMISSION, TEAM_PERMISSIONS } from "@futrob/teams";
+import { ROSTER_ROLE_PERMISSIONS, TEAM_PERMISSION } from "@futrob/teams";
 import {
   contextualCompetitionRolePermissions,
   contextualOrganizationRolePermissions,
 } from "./contextual-authorization.adapter.ts";
 import type { RbacActorKey, RbacScopeKey } from "./rbac-matrix.fixture.ts";
-
-export const RBAC_ALL_PERMISSIONS = [
-  ...ORGANIZATION_PERMISSIONS,
-  ...COMPETITION_PERMISSIONS,
-  ...TEAM_PERMISSIONS,
-  ...ENCOUNTER_PERMISSIONS,
-  ...RESULT_PERMISSIONS,
-  ...STATISTICS_PERMISSIONS,
-] as const satisfies readonly Permission[];
 
 /** Representative probes: every catalog + high-risk mutate/read pairs. */
 export const RBAC_PROBE_PERMISSIONS = [
@@ -64,7 +55,7 @@ export type RbacGrantSeed = {
   readonly permission: Permission;
   readonly effect: "allow" | "deny";
   readonly scopeType: AuthorizationScopeType;
-  readonly scopeIdFrom: RbacScopeKey | "platform" | "actor-org";
+  readonly scopeIdFrom: RbacScopeKey | "platform";
 };
 
 export type RbacMatrixCase = {
@@ -111,7 +102,6 @@ function actorRosterSide(actor: RbacActorKey): TeamSide {
 function rosterResolves(actor: RbacActorKey, scope: RbacScopeKey): boolean {
   const side = actorRosterSide(actor);
   if (!side) return false;
-  if (scope === "orgA.compSibling" || scope === "orgA.compSibling.encounter") return false;
   const scopedTeam = teamSideOf(scope);
   if (scopedTeam && scopedTeam !== side) return false;
   if (scope.includes("encounter") || scope.includes("compA")) return true;
@@ -131,10 +121,6 @@ export function expectedBundleDecision(
   permission: Permission,
   scope: RbacScopeKey,
 ): RbacDecisionExpectation | null {
-  if (scope === "orgA.compA.teamB" || scope === "orgA.compA.teamB.encounter") {
-    return { allowed: false, reason: "scope-mismatch" };
-  }
-
   if (permission === STATISTICS_PERMISSION.readOwn) {
     return { allowed: true, reason: "allowed" };
   }
@@ -148,18 +134,6 @@ export function expectedBundleDecision(
   }
 
   if (actor === "organizerB") {
-    if (scope === "orgB" || scope === "orgB.compB") {
-      const allowed = orgBaseline("organizer").has(permission);
-      return { allowed, reason: allowed ? "allowed" : "no-assignment" };
-    }
-    return { allowed: false, reason: "no-assignment" };
-  }
-
-  if (scope === "orgB" || scope === "orgB.compB") {
-    return { allowed: false, reason: "no-assignment" };
-  }
-
-  if (scope === "platform") {
     return { allowed: false, reason: "no-assignment" };
   }
 
@@ -241,7 +215,6 @@ export function expectedBundleDecision(
 
   const encounterLayer = (() => {
     if (!scope.includes("encounter")) return new Set<Permission>();
-    if (scope === "orgA.compSibling.encounter") return new Set<Permission>();
     if (!rosterResolves(actor, scope)) return new Set<Permission>();
     switch (actor) {
       case "rosterCaptain":

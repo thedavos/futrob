@@ -226,9 +226,6 @@ function contract(
       });
       expect(replay).toEqual({ processed: false, suppressedCount: 0 });
       expect(await suppressions.isSuppressed("ANA@futrob.com")).toBe(true);
-      expect(
-        await suppressions.findSuppressedEmails(["ana@futrob.com", "beto@futrob.com"]),
-      ).toEqual(new Set(["ana@futrob.com"]));
 
       await fact("event-suppressed");
       const [claimed] = await outbox.claimDue({ now: at(3), leaseUntil: at(13), limit: 1 });

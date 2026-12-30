@@ -53,7 +53,6 @@ export const publicCompetitionProgressSchema = z.strictObject({
   percent: z.number().int().min(0).max(100),
   completed: z.boolean(),
 });
-export type PublicCompetitionProgressDto = z.infer<typeof publicCompetitionProgressSchema>;
 
 export const publicCompetitionSchema = z.strictObject({
   name: z.string(),
@@ -89,7 +88,6 @@ export type PublicCompetitionDto = z.infer<typeof publicCompetitionSchema>;
 export const getPublicCompetitionQuerySchema = z.object({
   include: includeListSchema(["cover", "progress", "champion"]),
 });
-export type GetPublicCompetitionQuery = z.infer<typeof getPublicCompetitionQuerySchema>;
 
 export const getPublicCompetitionResponseSchema = z.strictObject({
   competition: publicCompetitionSchema,
@@ -156,7 +154,6 @@ export type PublicStandingTableDto = z.infer<typeof publicStandingTableSchema>;
 export const getPublicStandingsQuerySchema = z.object({
   include: includeListSchema(["tables", "deductions", "team_refs", "graphics", "crests"]),
 });
-export type GetPublicStandingsQuery = z.infer<typeof getPublicStandingsQuerySchema>;
 
 export const publicStandingsSchema = z.strictObject({
   /**
@@ -222,7 +219,6 @@ export const getPublicCalendarQuerySchema = z.object({
   roundRef: publicRoundRefSchema.optional(),
   include: includeListSchema(["origin", "share", "graphics", "fixtures"]),
 });
-export type GetPublicCalendarQuery = z.infer<typeof getPublicCalendarQuerySchema>;
 
 export const publicCalendarEntrySchema = z.strictObject({
   /** Fixture round identity scoped to the competition. Numbers repeat across stages. */
@@ -313,7 +309,6 @@ export type GetPublicCalendarResponse = z.infer<typeof getPublicCalendarResponse
 export const getPublicTeamsQuerySchema = z.object({
   include: includeListSchema(["refs"]),
 });
-export type GetPublicTeamsQuery = z.infer<typeof getPublicTeamsQuerySchema>;
 
 export const getPublicTeamsResponseSchema = z.strictObject({
   teams: z.array(
@@ -507,7 +502,6 @@ export const publicCompetitionListingSchema = z.strictObject({
   competitionKey: publicCompetitionKeySchema,
   updatedAt: z.string().datetime(),
 });
-export type PublicCompetitionListingDto = z.infer<typeof publicCompetitionListingSchema>;
 
 export const listPublicCompetitionsResponseSchema = z.strictObject({
   competitions: z.array(publicCompetitionListingSchema),

@@ -19,27 +19,6 @@ import * as sanctions from "@/http/openapi/routes/sanctions.ts";
 import * as statistics from "@/http/openapi/routes/statistics.ts";
 import * as teams from "@/http/openapi/routes/teams.ts";
 
-export * from "@/http/openapi/routes/authorization.ts";
-export * from "@/http/openapi/routes/audit.ts";
-export * from "@/http/openapi/routes/billing.ts";
-export * from "@/http/openapi/routes/competitions.ts";
-export * from "@/http/openapi/routes/encounters.ts";
-export * from "@/http/openapi/routes/entry-invitations.ts";
-export * from "@/http/openapi/routes/fixtures.ts";
-export * from "@/http/openapi/routes/game-data.ts";
-export * from "@/http/openapi/routes/identity.ts";
-export * from "@/http/openapi/routes/meta.ts";
-export * from "@/http/openapi/routes/notifications.ts";
-export * from "@/http/openapi/routes/organizations.ts";
-export * from "@/http/openapi/routes/player-insights.ts";
-export * from "@/http/openapi/routes/players.ts";
-export * from "@/http/openapi/routes/public-portal.ts";
-export * from "@/http/openapi/routes/rate-limits.ts";
-export * from "@/http/openapi/routes/results.ts";
-export * from "@/http/openapi/routes/sanctions.ts";
-export * from "@/http/openapi/routes/statistics.ts";
-export * from "@/http/openapi/routes/teams.ts";
-
 export const openApiRoutes = [
   ...Object.values(audit),
   ...Object.values(results),

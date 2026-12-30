@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { TEAM_PERFORMANCE_FORMULA_VERSION, scoreTeamPerformance } from "./team-performance-v1.ts";
+import { scoreTeamPerformance } from "./team-performance-v1.ts";
 
 const complete = {
   results: 80,
@@ -14,7 +14,6 @@ describe("team-performance-v1", () => {
     const first = scoreTeamPerformance(complete);
     expect(first).toEqual({
       status: "scored",
-      formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
       score: 72,
     });
   });
@@ -28,7 +27,6 @@ describe("team-performance-v1", () => {
       }),
     ).toEqual({
       status: "incomplete",
-      formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
       missing: ["offensiveEfficiency", "defensiveEfficiency"],
     });
   });
@@ -44,7 +42,6 @@ describe("team-performance-v1", () => {
       }),
     ).toEqual({
       status: "scored",
-      formulaVersion: TEAM_PERFORMANCE_FORMULA_VERSION,
       score: 66,
     });
   });

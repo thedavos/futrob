@@ -2,7 +2,6 @@ import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { Effect } from "effect";
 import {
   externalReferenceKey,
-  isGameDataProviderKey,
   providerSyncDedupeKey,
   SearchExternalClubsUseCase,
   type ExternalClub,
@@ -53,10 +52,6 @@ const fakeRegistry: GameDataProviderRegistryPort = {
 };
 
 async function smoke(): Promise<number> {
-  if (!isGameDataProviderKey("ea-clubs") || isGameDataProviderKey("nope")) {
-    return 1;
-  }
-
   const ref = { providerKey: "ea-clubs" as const, externalId: "1001" };
   if (externalReferenceKey(ref) !== "ea-clubs:1001") {
     return 1;

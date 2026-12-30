@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { externalReferenceKey, type ExternalReference } from "@futrob/game-data";
 import {
   isUnderDispute,
@@ -27,17 +26,10 @@ import {
 } from "./official-selection-transition.ts";
 
 export interface InMemoryReferenceClaim {
-  readonly id: string;
   readonly providerKey: string;
   readonly externalMatchId: string;
   readonly selectionId: string;
-  readonly organizationId: string;
-  readonly competitionId: string;
-  readonly encounterId: string;
-  readonly claimedByProposalId: string | null;
-  readonly claimedAt: Date;
   releasedAt: Date | null;
-  releaseReason: string | null;
 }
 
 export class InMemoryOfficialMatchSelectionRepository
@@ -153,18 +145,10 @@ export class InMemoryOfficialMatchSelectionRepository
     for (const ref of acquire) {
       if (this.liveClaim(ref)) continue;
       this.claims.push({
-        id: randomUUID(),
         providerKey: ref.providerKey,
         externalMatchId: ref.externalId,
         selectionId: selection.id,
-        organizationId: selection.organizationId,
-        competitionId: selection.competitionId,
-        encounterId: selection.encounterId,
-        claimedByProposalId:
-          selection.currentProposalId ?? transition.newProposals.at(-1)?.id ?? null,
-        claimedAt: now,
         releasedAt: null,
-        releaseReason: null,
       });
     }
     this.releaseClaims(transition, now);
@@ -200,12 +184,10 @@ export class InMemoryOfficialMatchSelectionRepository
     if (release === "none") return;
     const keep =
       release === "all" ? new Set<string>() : new Set(release.keep.map(externalReferenceKey));
-    const reason = transition.actions.at(-1)?.type ?? null;
     for (const claim of this.claims) {
       if (claim.selectionId !== transition.selection.id || claim.releasedAt !== null) continue;
       if (keep.has(`${claim.providerKey}:${claim.externalMatchId}`)) continue;
       claim.releasedAt = releasedAt;
-      claim.releaseReason = reason;
     }
   }
 

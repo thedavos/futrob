@@ -112,8 +112,6 @@ export const playerMatchContributionSchema = z.object({
   rating: z.number().nullable(),
 });
 
-export type PlayerMatchContributionDto = z.infer<typeof playerMatchContributionSchema>;
-
 export const getMyMatchesQuerySchema = z.object({
   ...personalStatisticsFilters,
   cursor: z.string().min(1).optional(),
@@ -140,8 +138,6 @@ export const swissProgressSchema = z.object({
   currentRound: z.number().int().positive().nullable(),
   isFinal: z.boolean(),
 });
-
-export type SwissProgressDto = z.infer<typeof swissProgressSchema>;
 
 export const competitionStandingRowSchema = z.object({
   position: z.number().int().positive(),
@@ -173,8 +169,6 @@ export const competitionStandingRowSchema = z.object({
 export type CompetitionStandingRowDto = z.infer<typeof competitionStandingRowSchema>;
 
 export const competitionStandingStageKindSchema = z.enum(["league", "groups", "swiss"]);
-
-export type CompetitionStandingStageKindDto = z.infer<typeof competitionStandingStageKindSchema>;
 
 /**
  * One table: a league or Swiss stage, or one group of a groups stage (#359). Positions restart
@@ -258,8 +252,6 @@ export const rankingEligibilitySchema = z.object({
   minimumMatches: z.number().int().nonnegative(),
   minimumTeamMinutesRatio: z.number().min(0).max(1),
 });
-
-export type RankingEligibilityDto = z.infer<typeof rankingEligibilitySchema>;
 
 export const rankingNamesRestrictionSchema = z.enum(["none", "some", "all"]);
 export type RankingNamesRestrictionDto = z.infer<typeof rankingNamesRestrictionSchema>;

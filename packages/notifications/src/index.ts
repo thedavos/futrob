@@ -6,7 +6,6 @@ export {
   ACTIVITY_RESOURCE,
   ACTIVITY_SOURCE,
   ACTIVITY_STATUS,
-  isPending,
   type ActivityAudience,
   type ActivityAudienceRef,
   type ActivityAudienceScope,
@@ -76,7 +75,6 @@ export {
 export {
   EMAIL_SUPPRESSION_REASON,
   normalizeEmailAddress,
-  type EmailSuppression,
   type EmailSuppressionReason,
 } from "./domain/entities/email-suppression.ts";
 export {

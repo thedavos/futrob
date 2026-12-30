@@ -66,10 +66,6 @@ const requestSchema = z
 const userSchema = z
   .object({
     id: z.union([z.string(), z.number()]).optional(),
-    email: z.string().nullable().optional(),
-    ip_address: z.string().nullable().optional(),
-    username: z.string().nullable().optional(),
-    name: z.string().nullable().optional(),
   })
   .passthrough()
   .nullable();

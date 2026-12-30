@@ -11,8 +11,6 @@ export const inviteRoleSchema = z.union([
   competitionInviteRoleSchema,
 ]);
 
-export type InviteRoleDto = z.infer<typeof inviteRoleSchema>;
-
 export const organizationLogoSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("monogram") }),
   z.object({ kind: z.literal("upload"), key: z.string().min(1).max(300) }),
@@ -122,8 +120,6 @@ export const setOrganizationLogoRequestSchema = z.object({ logo: organizationLog
 export type SetOrganizationLogoRequest = z.infer<typeof setOrganizationLogoRequestSchema>;
 
 export const redeemPolicySchema = z.enum(["single", "multi"]);
-
-export type RedeemPolicyDto = z.infer<typeof redeemPolicySchema>;
 
 function invitationRequestSchema<Role extends z.ZodType>(role: Role) {
   return z

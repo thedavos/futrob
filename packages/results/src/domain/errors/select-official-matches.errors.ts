@@ -37,11 +37,3 @@ export class OfficialSelectionForbidden extends TaggedError("OfficialSelectionFo
   code: "results.official_selection_forbidden";
   message: string;
 }> {}
-
-export type SelectOfficialMatchesError =
-  | EncounterNotFound
-  | OfficialSelectionForbidden
-  | InvalidSelection
-  | DuplicateProviderMatch
-  | CapturedSlotMismatch
-  | CandidateNotAssociated;

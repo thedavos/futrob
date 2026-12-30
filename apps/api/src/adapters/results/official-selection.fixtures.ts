@@ -70,7 +70,6 @@ export function newActorId(): ActorId {
 export function buildSelection(
   tenant: ContractTenant,
   encounterId: EncounterId,
-  overrides: Partial<OfficialMatchSelection> = {},
 ): OfficialMatchSelection {
   return {
     id: `selection-${randomUUID()}`,
@@ -83,7 +82,6 @@ export function buildSelection(
     currentProposalId: null,
     createdAt: at(0),
     updatedAt: at(0),
-    ...overrides,
   };
 }
 
@@ -238,7 +236,6 @@ export function createTransition(
   encounterId: EncounterId,
   actorId: ActorId,
   refs: readonly ExternalReference[],
-  overrides: Partial<SelectionTransition> = {},
 ): SelectionTransition & {
   readonly proposal: OfficialSelectionProposal;
   readonly action: ConfirmationAction;
@@ -258,7 +255,6 @@ export function createTransition(
     references: { acquire: refs, release: "none" },
     proposal,
     action,
-    ...overrides,
   };
 }
 

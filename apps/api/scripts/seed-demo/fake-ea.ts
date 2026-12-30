@@ -34,8 +34,6 @@ export interface DemoMatch {
   readonly matchType: DemoMatchType;
   readonly home: DemoSide;
   readonly away: DemoSide;
-  /** EA flags a forfeit win when a side disconnects. */
-  readonly disconnected?: boolean;
 }
 
 export interface DemoClub {
@@ -125,7 +123,6 @@ export class DemoEaWorld {
     readonly scorers?: Readonly<Record<string, number>>;
     readonly absent?: readonly string[];
     readonly cards?: Readonly<Record<string, { yellow?: number; red?: number }>>;
-    readonly disconnected?: boolean;
   }): DemoMatch {
     this.matchSequence += 1;
     const matchId = `${DEMO_EA_ID_PREFIX}00${String(this.matchSequence).padStart(9, "0")}`;
@@ -140,7 +137,6 @@ export class DemoEaWorld {
       matchType: input.matchType ?? "leagueMatch",
       home,
       away,
-      disconnected: input.disconnected,
     };
     this.matches.push(match);
     return match;
@@ -285,7 +281,7 @@ export class DemoEaWorld {
         wins: won ? "1" : "0",
         losses: !won && !tied ? "1" : "0",
         ties: tied ? "1" : "0",
-        winnerByDnf: match.disconnected && won ? "1" : "0",
+        winnerByDnf: "0",
         matchType: match.matchType === "playoffMatch" ? "1" : "5",
         season_id: "0",
         details: {

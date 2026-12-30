@@ -168,10 +168,6 @@ export class MemorySuppressions implements EmailSuppressionRepository {
     return this.suppressed.has(normalizeEmailAddress(email));
   }
 
-  async findSuppressedEmails(emails: readonly string[]): Promise<ReadonlySet<string>> {
-    return new Set(emails.map(normalizeEmailAddress).filter((email) => this.suppressed.has(email)));
-  }
-
   async recordWebhookEvent(
     command: RecordEmailWebhookEventCommand,
   ): Promise<RecordEmailWebhookEventOutcome> {

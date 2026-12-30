@@ -7,7 +7,6 @@ import {
   ListOrganizationCompetitionsUseCase,
   GetCompetitionDraftUseCase,
   GetDiscoverableCompetitionUseCase,
-  GetTeamEntryUseCase,
   JoinCompetitionUseCase,
   ListDiscoverableCompetitionsUseCase,
   RegisterTeamEntryUseCase,
@@ -20,7 +19,6 @@ import {
   UpdateCompetitionExploreListingUseCase,
   CloseCompetitionRegistrationUseCase,
   ListCompetitionParticipantsUseCase,
-  ListAccessibleCompetitionsUseCase,
   RemoveCompetitionParticipantUseCase,
   InviteTeamCaptainUseCase,
   EnsureEntryInvitationLinkUseCase,
@@ -171,7 +169,6 @@ export function createCompetitionsModule(input: {
     }),
     getDraft: new GetCompetitionDraftUseCase(competitions),
     listByOrganization: new ListOrganizationCompetitionsUseCase(competitions),
-    listAccessible: new ListAccessibleCompetitionsUseCase({ competitions, memberships }),
     join: new JoinCompetitionUseCase({
       competitions,
       memberships,
@@ -221,7 +218,6 @@ export function createCompetitionsModule(input: {
       authorization: input.authorization,
       clock: shared.clock,
     }),
-    getTeamEntry: new GetTeamEntryUseCase(entries),
     approveTeamEntry: new ApproveCompetitionEntryUseCase({
       entries,
       competitions,

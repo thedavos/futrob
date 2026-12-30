@@ -41,7 +41,6 @@ export interface AccessGrantRepository {
 export interface PlatformRoleRepository {
   findSuperuser(actorId: ActorId): Promise<PlatformRoleAssignment | null>;
   listSuperusersAmong(actorIds: readonly ActorId[]): Promise<readonly PlatformRoleAssignment[]>;
-  countSuperusers(): Promise<number>;
   assignInitialSuperuserIfEmpty(
     assignment: PlatformRoleAssignment,
   ): Promise<PlatformRoleAssignment | null>;

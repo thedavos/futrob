@@ -27,7 +27,6 @@ export const accountDeletionStateSchema = z.discriminatedUnion("status", [
     scheduledFor: z.iso.datetime(),
   }),
 ]);
-export type AccountDeletionStateDto = z.infer<typeof accountDeletionStateSchema>;
 
 export const accountDeletionStatusSchema = z.object({
   deletion: accountDeletionStateSchema,

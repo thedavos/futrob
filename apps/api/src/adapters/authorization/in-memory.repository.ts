@@ -153,10 +153,6 @@ export class InMemoryPlatformRoleRepository implements PlatformRoleRepository {
     });
   }
 
-  async countSuperusers(): Promise<number> {
-    return this.rows.size;
-  }
-
   async assignInitialSuperuserIfEmpty(
     assignment: PlatformRoleAssignment,
   ): Promise<PlatformRoleAssignment | null> {

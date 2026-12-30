@@ -25,16 +25,6 @@ export class PostgresEmailSuppressionRepository implements EmailSuppressionRepos
     return result.rows.length > 0;
   }
 
-  async findSuppressedEmails(emails: readonly string[]): Promise<ReadonlySet<string>> {
-    const normalized = [...new Set(emails.map(normalizeEmailAddress).filter(Boolean))];
-    if (normalized.length === 0) return new Set();
-    const result = await getPgExecutor(this.pool).query<{ email: string }>(
-      `SELECT email FROM email_suppressions WHERE email = ANY($1::text[])`,
-      [normalized],
-    );
-    return new Set(result.rows.map((row) => row.email));
-  }
-
   async recordWebhookEvent(
     command: RecordEmailWebhookEventCommand,
   ): Promise<RecordEmailWebhookEventOutcome> {
@@ -112,15 +102,6 @@ export class InMemoryEmailSuppressionRepository implements EmailSuppressionRepos
   async isSuppressed(email: string): Promise<boolean> {
     const normalized = normalizeEmailAddress(email);
     return Boolean(normalized && this.suppressed.has(normalized));
-  }
-
-  async findSuppressedEmails(emails: readonly string[]): Promise<ReadonlySet<string>> {
-    const matches = new Set<string>();
-    for (const email of emails) {
-      const normalized = normalizeEmailAddress(email);
-      if (normalized && this.suppressed.has(normalized)) matches.add(normalized);
-    }
-    return matches;
   }
 
   async recordWebhookEvent(

@@ -102,7 +102,6 @@ export const getClubQuerySchema = z.object({
   gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
 });
 
-export type GetClubQuery = z.infer<typeof getClubQuerySchema>;
 export type GetClubQueryInput = z.input<typeof getClubQuerySchema>;
 
 export const getClubResponseSchema = externalClubSchema;
@@ -117,7 +116,6 @@ export const getClubMatchesQuerySchema = z.object({
   maxResultCount: z.coerce.number().int().positive().max(100).default(50),
 });
 
-export type GetClubMatchesQuery = z.infer<typeof getClubMatchesQuerySchema>;
 export type GetClubMatchesQueryInput = z.input<typeof getClubMatchesQuerySchema>;
 
 export const getClubMatchesResponseSchema = z.object({
@@ -148,7 +146,6 @@ export const getMyRecentMatchesQuerySchema = z.object({
   externalClubId: z.string().trim().min(1).optional(),
 });
 
-export type GetMyRecentMatchesQuery = z.infer<typeof getMyRecentMatchesQuerySchema>;
 export type GetMyRecentMatchesQueryInput = z.input<typeof getMyRecentMatchesQuerySchema>;
 
 export const getMyRecentMatchesResponseSchema = z.discriminatedUnion("status", [

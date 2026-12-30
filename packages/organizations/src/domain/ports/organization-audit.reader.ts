@@ -52,7 +52,6 @@ export interface OrganizationAuditReaderPort {
 }
 
 export interface OrganizationAuditSourcePort {
-  supportsAction?(action: string): boolean;
   supportsQuery?(query: OrganizationAuditReadQuery): boolean;
   read(query: OrganizationAuditReadQuery): Promise<readonly OrganizationAuditEntry[]>;
 }

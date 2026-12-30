@@ -31,13 +31,8 @@ interface ClubSpec {
 export interface LigaAndina {
   readonly org: OrgHandle;
   readonly teams: readonly TeamHandle[];
-  readonly players: ReadonlyMap<string, PlayerRecord>;
   readonly clausura: CompetitionHandle;
   readonly apertura: { readonly id: string; readonly name: string };
-  readonly competitionIds: {
-    readonly verano: string;
-    readonly archivo: string;
-  };
 }
 
 function clubSpecs(people: People): ClubSpec[] {
@@ -168,7 +163,6 @@ export async function seedLigaAndina(
     });
     await playAllRounds(context, verano, seededRandom(21), () => "official");
     await closeCompetition(context, verano.id, "finished");
-    return verano;
   };
 
   const seedArchivo = async () => {
@@ -187,7 +181,6 @@ export async function seedLigaAndina(
     });
     await playAllRounds(context, archivo, seededRandom(24), () => "official");
     await closeCompetition(context, archivo.id, "archived");
-    return archivo;
   };
 
   // Clausura 26: the season in progress, every encounter state.
@@ -258,7 +251,7 @@ export async function seedLigaAndina(
     );
   };
 
-  const [verano, archivo, clausura] = await Promise.all([
+  const [, , clausura] = await Promise.all([
     seedVerano(),
     seedArchivo(),
     seedClausura(),
@@ -306,9 +299,7 @@ export async function seedLigaAndina(
   return {
     org,
     teams,
-    players,
     clausura,
     apertura: { id: aperturaId, name: "Apertura Inscripciones" },
-    competitionIds: { verano: verano.id, archivo: archivo.id },
   };
 }

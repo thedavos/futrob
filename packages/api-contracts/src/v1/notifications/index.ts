@@ -6,9 +6,7 @@ export {
   listActivitiesQuerySchema,
   listActivitiesResponseSchema,
   type ActivityEntryDto,
-  type ActivityKindDto,
   type ActivityStatusDto,
-  type ListActivitiesQuery,
   type ListActivitiesResponse,
 } from "./schemas.ts";
 export {
@@ -21,13 +19,11 @@ export {
   saveEmailPreferencesResponseSchema,
   unsubscribeEmailRequestSchema,
   unsubscribeEmailResponseSchema,
-  type EmailLocaleDto,
   type EmailPreferencesDto,
   type GetEmailPreferencesResponse,
   type RunEmailDispatchResponse,
   type RunUpcomingMatchRemindersResponse,
   type SaveEmailPreferencesRequest,
   type SaveEmailPreferencesResponse,
-  type UnsubscribeEmailRequest,
   type UnsubscribeEmailResponse,
 } from "./email.ts";

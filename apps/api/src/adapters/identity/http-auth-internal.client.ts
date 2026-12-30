@@ -7,7 +7,6 @@ import type {
 import { asActorId, type ActorId } from "@futrob/shared-kernel";
 import { z } from "zod";
 import { AuthInternalServiceError } from "@/context/auth-internal-error.ts";
-import type { BearerSessionVerifier } from "@/http/middleware/service-auth.ts";
 
 export { AuthInternalServiceError };
 
@@ -190,14 +189,6 @@ export function createHttpBearerSessionResolver(input: {
       expiresAt: expiresAt ? new Date(expiresAt) : undefined,
     };
   };
-}
-
-/** The uncached verifier: every call asks `apps/auth`. */
-export function createHttpBearerSessionVerifier(
-  input: Parameters<typeof createHttpBearerSessionResolver>[0],
-): BearerSessionVerifier {
-  const resolve = createHttpBearerSessionResolver(input);
-  return async (token) => (await resolve(token)).actorId;
 }
 
 /** `GET /internal/sessions/revocations` on `apps/auth`, read by the Bearer session cache (#407). */

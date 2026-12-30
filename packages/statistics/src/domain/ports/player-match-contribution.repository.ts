@@ -17,19 +17,13 @@ export interface MatchedPlayerContributionPageQuery extends MatchedPlayerContrib
 
 export interface PlayerMatchContributionRepository {
   saveMany(contributions: readonly PlayerMatchContribution[]): Promise<void>;
-  deleteByOfficialResultRevision(input: {
-    readonly officialResultId: string;
-    readonly revision: number | "all";
-  }): Promise<void>;
   deleteByEncounterRevision(input: {
     readonly encounterId: EncounterId;
     readonly revision: number | "all";
   }): Promise<void>;
   deleteByCompetition(competitionId: CompetitionId, organizationId: OrganizationId): Promise<void>;
-  listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]>;
   /** `listByPlayerProfile` of several players in one read (#403); each keeps that order. */
   listByPlayerProfiles(playerProfileIds: readonly string[]): Promise<PlayerMatchContribution[]>;
-  listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]>;
   listByEncounter(encounterId: EncounterId): Promise<PlayerMatchContribution[]>;
   listByCompetition(
     competitionId: CompetitionId,

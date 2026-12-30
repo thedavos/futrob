@@ -242,10 +242,6 @@ export class PostgresAuditSource implements OrganizationAuditSourcePort {
     readonly branches: readonly AuditSqlBranch[],
   ) {}
 
-  supportsAction(action: string): boolean {
-    return this.branches.some((branch) => branchMatchesAction(branch, action));
-  }
-
   supportsQuery(query: OrganizationAuditReadQuery): boolean {
     return this.branches.some((branch) => branchMatchesQuery(branch, query));
   }
