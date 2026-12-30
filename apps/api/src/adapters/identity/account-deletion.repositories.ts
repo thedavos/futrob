@@ -142,13 +142,14 @@ export class PostgresAccountDeletionRepository implements AccountDeletionReposit
   async listDue(input: {
     readonly now: Date;
     readonly limit: number;
+    readonly exclude: readonly ActorId[];
   }): Promise<readonly ActorId[]> {
     const result = await getPgExecutor(this.pool).query<{ id: string }>(
       `SELECT id FROM actors
-       WHERE deletion_scheduled_for <= $1 AND deleted_at IS NULL
+       WHERE deletion_scheduled_for <= $1 AND deleted_at IS NULL AND NOT (id = ANY($3::text[]))
        ORDER BY deletion_scheduled_for, id
        LIMIT $2`,
-      [input.now, input.limit],
+      [input.now, input.limit, input.exclude],
     );
     return result.rows.map((row) => asActorId(row.id));
   }
@@ -241,10 +242,15 @@ export class InMemoryAccountDeletionRepository implements AccountDeletionReposit
   async listDue(input: {
     readonly now: Date;
     readonly limit: number;
+    readonly exclude: readonly ActorId[];
   }): Promise<readonly ActorId[]> {
     return [...this.states]
       .flatMap(([actorId, state]) =>
-        state.kind === "scheduled" && state.scheduledFor <= input.now ? [actorId] : [],
+        state.kind === "scheduled" &&
+        state.scheduledFor <= input.now &&
+        !input.exclude.includes(actorId)
+          ? [actorId]
+          : [],
       )
       .slice(0, input.limit);
   }

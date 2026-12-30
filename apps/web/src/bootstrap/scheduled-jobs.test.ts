@@ -55,7 +55,13 @@ function pathsCalledBy(cron: string, scheduledTime: number): Promise<string[]> {
         internalJobSecret: "job-secret",
         fetcher: async (url) => {
           paths.push(new URL(String(url)).pathname.replace("/v1", ""));
-          return Response.json({ jobs: [], deleted: 0, postponed: 0, revocationsFailed: 0 });
+          return Response.json({
+            jobs: [],
+            deleted: 0,
+            postponed: 0,
+            revocationsFailed: 0,
+            erasuresFailed: 0,
+          });
         },
       },
       logger,
