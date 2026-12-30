@@ -138,6 +138,7 @@ export {
   type EntryInvitationChannel,
   type EntryInvitationStatus,
 } from "./domain/entities/entry-invitation.ts";
+export { isEntryInvitationExpired } from "./domain/policies/entry-invitation-eligibility.ts";
 export {
   EntryInvitationAlreadyDecided,
   type PublicEntryInvitationLinkError,

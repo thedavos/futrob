@@ -178,6 +178,35 @@ describe("player invitations", () => {
     expect(screen.queryByText("Copa del Pacífico")).toBeNull();
   });
 
+  it("files an expired competition invite under history instead of offering it", async () => {
+    const api = playerApi();
+    const user = userEvent.setup();
+    api.routes["/players/me/entry-invitations"] = json({
+      invitations: [
+        {
+          id: "invite-expired",
+          status: "pending",
+          message: null,
+          createdAt: "2026-10-01T00:00:00Z",
+          expiresAt: "2026-10-15T00:00:00Z",
+          competition: {
+            id: "cup-1",
+            organizationId: "org-1",
+            name: "Copa vencida",
+            platform: "playstation",
+            gameEdition: "FC 26",
+          },
+        },
+      ],
+    });
+    renderApp("/player/invitations");
+    expect(await screen.findAllByRole("button", { name: /Revisar invitación de/ })).toHaveLength(2);
+    expect(screen.queryByText("Copa vencida")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Historial" }));
+    expect(await screen.findByText("Copa vencida")).toBeInTheDocument();
+    expect(screen.getByText("Vencida")).toBeInTheDocument();
+  });
+
   it("keeps roster invitations available when the competition inbox fails", async () => {
     const api = playerApi();
     api.routes["/players/me/entry-invitations"] = () => apiError(403);

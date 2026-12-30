@@ -176,6 +176,25 @@ describe("directed entry invitations", () => {
     expect(again.isOk()).toBe(true);
   });
 
+  it("make way for a new one once they expire unanswered", async () => {
+    const app = harness();
+    const first = await inviteCondor(app);
+
+    app.advanceDays(14);
+    const second = await inviteCondor(app);
+    const sent = await app.listSent.execute(scope);
+    const resolved = await app.resolve.execute({
+      actorId: condor,
+      reference: { invitationId: second.id },
+    });
+
+    expect(sent.isOk() && sent.value.map(({ id, status }) => [id, status])).toEqual([
+      [second.id, "pending"],
+      [first.id, "revoked"],
+    ]);
+    expect(resolved.isOk()).toBe(true);
+  });
+
   it("reject a message longer than 280 characters and accept one of 280", async () => {
     const app = harness();
 

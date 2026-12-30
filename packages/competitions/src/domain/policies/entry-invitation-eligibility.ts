@@ -12,6 +12,11 @@ import {
   type EntryInvitationEligibilityError,
 } from "../errors/entry-invitation.errors.ts";
 
+/** Past its deadline: nobody can answer it any more, though its stored status is `pending`. */
+export function isEntryInvitationExpired(invitation: EntryInvitation, now: Date): boolean {
+  return invitation.expiresAt !== null && invitation.expiresAt.getTime() <= now.getTime();
+}
+
 /**
  * Whether `actorId` may answer the invitation now. A directed invitation the same actor
  * already accepted stays eligible so a retried acceptance returns the same entry.
@@ -50,7 +55,7 @@ export function assessEntryInvitation(input: {
       }),
     );
   }
-  if (invitation.expiresAt && invitation.expiresAt.getTime() <= now.getTime()) {
+  if (isEntryInvitationExpired(invitation, now)) {
     return err(
       new EntryInvitationExpired({
         code: "competitions.entry_invitation_expired",

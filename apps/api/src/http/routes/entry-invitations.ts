@@ -161,7 +161,12 @@ export function registerEntryInvitationRoutes(app: Hono, deps: AppDeps): void {
     const actorIds = found.value.map((player) => player.actorId);
     const [entered, pending] = await Promise.all([
       actorsInCompetition(organizationId, competitionId, actorIds),
-      useCases.repository.listActorsWithPendingDirected(organizationId, competitionId, actorIds),
+      useCases.repository.listActorsWithPendingDirected(
+        organizationId,
+        competitionId,
+        actorIds,
+        new Date(),
+      ),
     ]);
     const invited = new Set(pending);
     const players = found.value.map((player) => ({

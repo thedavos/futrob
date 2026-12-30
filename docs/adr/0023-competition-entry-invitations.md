@@ -26,7 +26,8 @@ una `CompetitionEntry`. Tiene dos canales:
 
 - `directed`: va a un `inviteeActorId` concreto, con un mensaje opcional (máximo 280
   caracteres) y una caducidad de 14 días. Solo el destinatario puede aceptarla o
-  rechazarla. Como máximo hay una pendiente por par (competición, invitado).
+  rechazarla. Como máximo hay una pendiente por par (competición, invitado). Si venció sin
+  respuesta, invitar de nuevo al mismo jugador la revoca y crea otra.
 - `link`: un código aleatorio de 12 caracteres (72 bits), guardado en claro y legible solo
   con `competitions.invitations.manage`. Hay como máximo uno activo por competición.
   Regenerarlo revoca el anterior en la misma transacción. No caduca por tiempo; deja de

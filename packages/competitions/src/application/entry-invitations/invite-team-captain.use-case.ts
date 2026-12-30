@@ -20,6 +20,7 @@ import {
   InvalidEntryInvitationMessage,
   type InviteTeamCaptainError,
 } from "../../domain/errors/entry-invitation.errors.ts";
+import { isEntryInvitationExpired } from "../../domain/policies/entry-invitation-eligibility.ts";
 import type { CompetitionRepository } from "../../domain/ports/competition.repository.ts";
 import type { EntryInvitationRepository } from "../../domain/ports/entry-invitation.repository.ts";
 import {
@@ -33,7 +34,11 @@ export interface InviteTeamCaptainInput extends EntryInvitationScope {
   readonly message?: string | null;
 }
 
-/** Invites one player to bring a team; they become its captain when they accept. */
+/**
+ * Invites one player to bring a team; they become its captain when they accept. An earlier
+ * invitation that expired unanswered is withdrawn, since only one per player may be pending.
+ * Run it inside a transaction: withdrawing and inviting go together.
+ */
 export class InviteTeamCaptainUseCase {
   constructor(
     private readonly deps: {
@@ -64,7 +69,8 @@ export class InviteTeamCaptainUseCase {
       input.competitionId,
       input.inviteeActorId,
     );
-    if (pending) {
+    const now = this.deps.clock.now();
+    if (pending && !isEntryInvitationExpired(pending, now)) {
       return err(
         new EntryInvitationPendingConflict({
           code: "competitions.entry_invitation_pending_conflict",
@@ -72,7 +78,13 @@ export class InviteTeamCaptainUseCase {
         }),
       );
     }
-    const now = this.deps.clock.now();
+    if (pending) {
+      await this.deps.invitations.updatePending({
+        ...pending,
+        status: ENTRY_INVITATION_STATUS.revoked,
+        respondedAt: now,
+      });
+    }
     return ok(
       await this.deps.invitations.create({
         id: this.deps.ids.generate(),
