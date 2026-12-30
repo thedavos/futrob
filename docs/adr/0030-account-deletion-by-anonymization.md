@@ -39,8 +39,8 @@ credenciales para resolverlos. Esa cancelación tardía responde 409
 (`identity.account_deletion_in_progress`, `AccountDeletionInProgress`). Si `apps/auth` no
 confirma la revocación de sesiones al solicitar, `deletion_sessions_revoked_at` queda nulo:
 el job la reintenta en cada ejecución (cada 15 minutos) y no inicia el borrado de esa cuenta hasta
-confirmarla. Un fallo de revocación solo detiene esa cuenta; el job sigue con las demás y lo
-cuenta en `revocationsFailed`; el Cron del Worker reporta ese fallo parcial a su límite de
+confirmarla. Un fallo de revocación o de borrado solo detiene esa cuenta; el job sigue con las demás y lo
+cuenta en `revocationsFailed` o `erasuresFailed`; el Cron del Worker reporta ese fallo parcial a su límite de
 errores (Sentry) aunque el resto del lote haya terminado.
 
 El vencimiento se calcula con `ClockPort`. El job lo dispara el Cron del Worker web, cada 15 minutos
@@ -103,7 +103,7 @@ Antes de programar, y de nuevo al ejecutar, se comprueban tres bloqueos y se dev
   Billing conserva el historial financiero según la [política de conservación](../payments.md#consentimiento-correo-y-conservación).
 
 Si un bloqueo aparece durante el plazo, el job **pospone** esa cuenta: sigue programada y se
-reintenta en cada ejecución. No se resuelve de forma automática, porque transferir o archivar
+reintenta en cada ejecución. No ocupa sitio en el lote de 25, que solo cuenta borrados intentados. No se resuelve de forma automática, porque transferir o archivar
 afecta a otras personas.
 
 ### Periodo de gracia

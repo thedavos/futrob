@@ -18,7 +18,12 @@ export interface AccountDeletionRepository {
    * will finish) or `not-scheduled` (active or deleted; nothing changed).
    */
   cancel(actorId: ActorId): Promise<"cancelled" | "erasing" | "not-scheduled">;
-  listDue(input: { readonly now: Date; readonly limit: number }): Promise<readonly ActorId[]>;
+  /** Oldest due accounts first, leaving out the ones this run already looked at. */
+  listDue(input: {
+    readonly now: Date;
+    readonly limit: number;
+    readonly exclude: readonly ActorId[];
+  }): Promise<readonly ActorId[]>;
   /**
    * Locks the account row for the rest of the transaction and reports how far its deletion got:
    * `not-due` (active, cancelled, not yet due, or sessions not yet revoked), `pending` (due and

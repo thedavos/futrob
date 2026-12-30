@@ -4226,7 +4226,7 @@
       "post": {
         "responses": {
           "200": {
-            "description": "Deleted and postponed accounts in this batch, and session revocations still unconfirmed",
+            "description": "Deleted and postponed accounts in this batch, session revocations still unconfirmed, and erasures to retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -4249,7 +4249,7 @@
           "identity"
         ],
         "summary": "Anonymize up to 25 accounts whose deletion grace period has ended",
-        "description": "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock. Each account is anonymized with every context's cleanup in one transaction; accounts with a blocker stay scheduled. Re-running finds no work twice.",
+        "description": "Service-only Cron target authenticated with the internal bearer secret. Uses the API clock. Each account is anonymized with every context's cleanup in one transaction; accounts with a blocker stay scheduled, and a failed one does not stop the others. Re-running finds no work twice.",
         "parameters": [
           {
             "$ref": "#/components/parameters/RequestId"
@@ -58812,12 +58812,17 @@
           "revocationsFailed": {
             "type": "integer",
             "minimum": 0
+          },
+          "erasuresFailed": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
           "deleted",
           "postponed",
-          "revocationsFailed"
+          "revocationsFailed",
+          "erasuresFailed"
         ]
       },
       "RunCandidateRecalculationResponse": {

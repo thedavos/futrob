@@ -128,9 +128,20 @@ describe.skipIf(!databaseUrl)("account deletion progress on Postgres", () => {
       deleted: 0,
       postponed: 0,
       revocationsFailed: 0,
+      erasuresFailed: 0,
     });
     expect(erased).not.toContain(actorId);
     expect((await accounts.findState(actorId)).kind).toBe("active");
+  });
+
+  it("lists the oldest due accounts that the run has not visited yet", async () => {
+    const [first, second] = [await scheduled("actor-due-a"), await scheduled("actor-due-b")];
+    const listDue = (exclude: readonly ActorId[]) =>
+      accounts.listDue({ now: DUE, limit: 1, exclude });
+
+    expect(await listDue([])).toEqual([first]);
+    expect(await listDue([first])).toEqual([second]);
+    expect(await listDue([first, second])).toEqual([]);
   });
 
   it("holds an unconfirmed revocation out of deletion until the job revokes it", async () => {

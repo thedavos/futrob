@@ -272,6 +272,7 @@ suite("account deletion on Postgres", () => {
       deleted: 0,
       postponed: 0,
       revocationsFailed: 0,
+      erasuresFailed: 0,
     });
 
     expect(await store.optedIn(alex)).toBe(true);
@@ -280,6 +281,7 @@ suite("account deletion on Postgres", () => {
       deleted: 1,
       postponed: 0,
       revocationsFailed: 0,
+      erasuresFailed: 0,
     });
 
     // Identity: no way to sign in, no name or email.
@@ -352,6 +354,7 @@ suite("account deletion on Postgres", () => {
       deleted: 0,
       postponed: 0,
       revocationsFailed: 0,
+      erasuresFailed: 0,
     });
   });
 });

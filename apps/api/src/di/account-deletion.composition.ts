@@ -201,6 +201,12 @@ export function createAccountDeletion(input: {
       identityEraser,
       transaction: input.transaction,
       clock: input.clock,
+      onErasureError: (cause) => {
+        logCorrelatedError("identity.account_deletion.erasure_failed", {
+          errorName: cause instanceof Error ? cause.name : "UnknownError",
+        });
+        captureUnexpectedError(cause);
+      },
     }),
   };
 }

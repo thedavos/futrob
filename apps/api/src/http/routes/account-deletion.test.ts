@@ -128,7 +128,12 @@ describe("apps/api http account deletion", () => {
       headers: { Authorization: `Bearer ${INTERNAL_JOB_SECRET}` },
     });
     expect(run.status).toBe(200);
-    expect(await run.json()).toEqual({ deleted: 0, postponed: 0, revocationsFailed: 0 });
+    expect(await run.json()).toEqual({
+      deleted: 0,
+      postponed: 0,
+      revocationsFailed: 0,
+      erasuresFailed: 0,
+    });
   });
 
   it("isolates BFF_SERVICE_SECRET from INTERNAL_JOB_SECRET across actor and cron routes", async () => {
