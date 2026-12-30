@@ -284,6 +284,27 @@ describe("Player Plus native store", () => {
     ).toBe("unavailable");
     expect(sdk.purchasePackage).not.toHaveBeenCalled();
   });
+  it.each(["empty", "unavailable"])(
+    "releases the checkout after an %s direct restore",
+    async (outcome) => {
+      const events: string[] = [];
+      installFakeApi({
+        "/players/me/plan/store": (_url, init) => {
+          if (init?.method !== "PUT") return Response.json(customer);
+          const { action } = JSON.parse(String(init.body));
+          events.push(action);
+          return Response.json({ reservationId: action === "release" ? null : "restore-1" });
+        },
+      });
+      sdk.restorePurchases.mockImplementationOnce(async () => {
+        events.push("restore");
+        if (outcome === "unavailable") throw new Error("Store offline");
+        return inactive;
+      });
+      expect(await runPlayerStore("restore", getSessionGeneration(), refresh)).toBe(outcome);
+      expect(events).toEqual(["reserve", "restore", "release"]);
+    },
+  );
   it("does not unlock insights on a device-only entitlement after restore", async () => {
     sdk.restorePurchases.mockResolvedValue(active);
     sdk.getCustomerInfo.mockResolvedValue(active);

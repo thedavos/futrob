@@ -150,11 +150,12 @@ interface CheckoutAttempt {
   pending: string | null;
 }
 
-async function reservedCheckout(
+async function reservedCheckout<T extends CheckoutOutcome>(
   attempt: CheckoutAttempt,
   current: () => boolean,
-  purchase: (renew: () => Promise<boolean>) => Promise<CheckoutOutcome>,
-): Promise<CheckoutOutcome> {
+  operation: "purchase" | "restore",
+  run: (renew: () => Promise<boolean>) => Promise<T>,
+): Promise<T | "external" | "unavailable" | "cancelled"> {
   const billing = getFutrobClient().billing;
   // Persist before sending. A timeout may mean the server committed without a reply.
   const attemptId = attempt.pending ?? randomUUID();
@@ -185,11 +186,13 @@ async function reservedCheckout(
   const timer = setInterval(() => void renew(), 5 * 60_000);
   let release = false;
   try {
-    const result = await purchase(renew);
+    const result = await run(renew);
     release = result === "cancelled" || result === "restored";
     return result;
   } catch (error) {
-    release = purchaseFailure.safeParse(error).data?.userCancelled === true;
+    // A standalone restore cannot initiate a charge.
+    release =
+      operation === "restore" || purchaseFailure.safeParse(error).data?.userCancelled === true;
     throw error;
   } finally {
     clearInterval(timer);
@@ -221,7 +224,7 @@ async function checkout(
         choice.price === action.price,
     );
     if (!selected) return "unavailable";
-    return reservedCheckout(attempt, current, async () => {
+    return reservedCheckout(attempt, current, "purchase", async () => {
       await Purchases.purchasePackage(selected.item);
       return "paid";
     });
@@ -236,7 +239,7 @@ async function checkout(
   } else {
     const { default: RevenueCatUI, PAYWALL_RESULT } = await import("react-native-purchases-ui");
     if (!current()) return "cancelled";
-    return reservedCheckout(attempt, current, async (renew) => {
+    return reservedCheckout(attempt, current, "purchase", async (renew) => {
       let pending = false;
       const result = await RevenueCatUI.presentPaywall({
         offering,
@@ -283,7 +286,8 @@ export async function runPlayerStore(
     const buying = action !== "manage" && action !== "restore";
     if (buying && store.active) return "active";
     if (buying && store.pausedStore) return "external";
-    const pending = buying ? await SecureStore.getItemAsync(checkoutKey) : null;
+    const pending = action === "manage" ? null : await SecureStore.getItemAsync(checkoutKey);
+    const attempt = { key: checkoutKey, pending };
     if (!current()) return "cancelled";
     if (buying && !store.canPurchase && !pending) return "external";
     if (action === "manage" && !store.active) {
@@ -301,16 +305,25 @@ export async function runPlayerStore(
       if (!current()) return "cancelled";
       await RevenueCatUI.presentCustomerCenter();
     } else if (action === "restore") {
-      // Restore can return cached access from before expiry. Reconcile below.
-      restored = await Purchases.restorePurchases();
-      transaction = "restored";
+      // A direct restore can activate Plus just like a restore inside the paywall.
+      // Keep restoration available when an existing plan already prevents purchases.
+      const restore = async () => {
+        restored = await Purchases.restorePurchases();
+        return "restored" as const;
+      };
+      const result =
+        store.canPurchase || (pending && !store.active && !store.pausedStore)
+          ? await reservedCheckout(attempt, current, "restore", restore)
+          : await restore();
+      if (result !== "restored") return result;
+      transaction = result;
     } else {
       await Purchases.invalidateCustomerInfoCache();
       if (!current()) return "cancelled";
       const info = await Purchases.getCustomerInfo();
       if (!current()) return "cancelled";
       if (hasUnexpiredPurchase(info, store.sandbox)) return "waiting";
-      const result = await checkout(Purchases, action, { key: checkoutKey, pending }, current);
+      const result = await checkout(Purchases, action, attempt, current);
       if (result !== "paid" && result !== "restored") return result;
       transaction = result;
     }

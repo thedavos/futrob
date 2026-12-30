@@ -82,18 +82,8 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     );
     return result.rows.length > 0;
   }
-  async storeCustomer(id: ActorId) {
-    const result = await getPgExecutor(this.pool).query<{ store_customer_id: string | null }>(
-      "SELECT store_customer_id FROM billing_player_plus_preferences WHERE actor_id=$1",
-      [id],
-    );
-    return result.rows[0]?.store_customer_id ?? null;
-  }
-
   async ensureStoreCustomer(id: ActorId) {
     const db = getPgExecutor(this.pool);
-    const existing = await this.storeCustomer(id);
-    if (existing) return existing;
     const result = await db.query<{ store_customer_id: string }>(
       `INSERT INTO billing_player_plus_preferences (actor_id, enabled, updated_at, store_customer_id)
        SELECT id, false, now(), $2 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE
@@ -105,17 +95,23 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     return result.rows[0]?.store_customer_id ?? null;
   }
 
-  async storeCheckout(id: ActorId, now: Date) {
-    const result = await getPgExecutor(this.pool).query<{ store_checkout_id: string }>(
-      `SELECT store_checkout_id FROM billing_player_plus_preferences
-       WHERE actor_id = $1 AND store_checkout_until > $2`,
+  async storeSnapshot(id: ActorId, now: Date) {
+    const result = await getPgExecutor(this.pool).query<{
+      customer: string | null;
+      held: string | null;
+      releaseVersion: number;
+    }>(
+      `SELECT store_customer_id AS customer, store_release_version AS "releaseVersion",
+          CASE WHEN store_checkout_until > $2 THEN store_checkout_id END AS held
+       FROM billing_player_plus_preferences WHERE actor_id = $1`,
       [id, now],
     );
-    return result.rows[0]?.store_checkout_id ?? null;
+    return result.rows[0] ?? { customer: null, held: null, releaseVersion: 0 };
   }
   async saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null) {
     const result = await getPgExecutor(this.pool).query(
-      `UPDATE billing_player_plus_preferences SET store_checkout_id=$2,store_checkout_until=$3
+      `UPDATE billing_player_plus_preferences SET store_checkout_id=$2, store_checkout_until=$3,
+          store_release_version = store_release_version + CASE WHEN $2::text IS NULL THEN 1 ELSE 0 END
        WHERE actor_id=$1 AND store_customer_id IS NOT NULL`,
       [id, checkout?.id ?? null, checkout?.expiresAt ?? null],
     );
@@ -317,22 +313,25 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
   private readonly actors = new Map<ActorId, ActorSubscription>();
   private readonly assignmentTails = new Map<string, Promise<void>>();
   private readonly storeCustomers = new Map<ActorId, string>();
-  async storeCustomer(id: ActorId) {
-    return this.storeCustomers.get(id) ?? null;
-  }
   async ensureStoreCustomer(id: ActorId) {
     const customer = this.storeCustomers.get(id) ?? randomUUID();
     this.storeCustomers.set(id, customer);
     return customer;
   }
   private readonly storeCheckouts = new Map<ActorId, { id: string; expiresAt: Date }>();
-  async storeCheckout(id: ActorId, now: Date) {
+  private readonly releaseVersions = new Map<ActorId, number>();
+  async storeSnapshot(id: ActorId, now: Date) {
     const checkout = this.storeCheckouts.get(id);
-    return checkout && checkout.expiresAt > now ? checkout.id : null;
+    return {
+      customer: this.storeCustomers.get(id) ?? null,
+      held: checkout && checkout.expiresAt > now ? checkout.id : null,
+      releaseVersion: this.releaseVersions.get(id) ?? 0,
+    };
   }
   async saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null) {
     if (checkout) this.storeCheckouts.set(id, checkout);
-    else this.storeCheckouts.delete(id);
+    else if (this.storeCheckouts.delete(id))
+      this.releaseVersions.set(id, (this.releaseVersions.get(id) ?? 0) + 1);
   }
   private readonly optedActors = new Set<ActorId>();
   async actorExists() {

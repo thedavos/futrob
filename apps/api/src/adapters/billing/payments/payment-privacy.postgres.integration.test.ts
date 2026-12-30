@@ -82,10 +82,11 @@ describe.skipIf(!db)("billing privacy", () => {
       mobileStore: {
         sandbox: true,
         status: async () => {
+          const snapshot = storeStatus;
           const pause = pauseNextLookup;
           pauseNextLookup = undefined;
           await pause?.();
-          return storeStatus;
+          return snapshot;
         },
       },
       payments: {
@@ -214,6 +215,27 @@ describe.skipIf(!db)("billing privacy", () => {
       );
     });
     expect(changedCustomer.status).toBe(409);
+    // Freeze a Free response while a paywall restores access and releases its lease.
+    // Also cover a complete reserve/release cycle inside the lookup (both reads see no lease).
+    for (const alreadyOpen of [true, false]) {
+      const existing = alreadyOpen ? await reserve() : null;
+      const stale = await duringLookup(
+        () => post(checkout),
+        async () => {
+          const paywall = existing ?? (await reserve());
+          expect(paywall.status).toBe(200);
+          const { reservationId } = await paywall.json();
+          storeStatus = { active: true, renewalPending: true };
+          expect(await active()).toBe(true);
+          expect((await native({ action: "release", reservationId })).status).toBe(200);
+        },
+      );
+      expect(stale.status).toBe(409);
+      expect(checkoutSessions).toBe(0);
+      expect((await read()).order).toBeNull();
+      storeStatus = { active: false, renewalPending: false };
+      expect(await openStore()).toMatchObject({ canPurchase: true });
+    }
     const web = await duringLookup(
       () => post(checkout),
       async () => {

@@ -106,6 +106,41 @@ describe("billing HTTP contract", () => {
     });
   });
 
+  it("rejects an obsolete Free response if another device restored access during the lookup", async () => {
+    const lookup = deferred();
+    const finish = deferred();
+    let restoring = false;
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        sandbox: true,
+        async status() {
+          if (restoring) {
+            lookup.resolve();
+            await finish.promise;
+          }
+          return { active: false, renewalPending: false };
+        },
+      },
+    });
+    const request = (body: unknown) =>
+      app.request("/v1/players/me/plan/store", {
+        method: "PUT",
+        headers: serviceHeaders(OUTSIDER),
+        body: JSON.stringify(body),
+      });
+    const { reservationId } = await (await request({ action: "reserve" })).json();
+    restoring = true;
+    const pending = request({ action: "reserve" });
+    await lookup.promise;
+    try {
+      expect((await request({ action: "release", reservationId })).status).toBe(200);
+    } finally {
+      finish.resolve();
+    }
+    expect((await pending).status).toBe(409);
+    expect((await request({ action: "reserve" })).status).toBe(200);
+  });
+
   it("returns bootstrap while RevenueCat is unavailable after opening the store", async () => {
     const pending = deferred();
     const lookup = deferred();

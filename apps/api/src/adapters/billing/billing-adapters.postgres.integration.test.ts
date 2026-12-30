@@ -42,8 +42,9 @@ describe.skipIf(!databaseUrl)("Postgres billing adapters", () => {
     const a = asActorId("mobile-a"),
       b = asActorId("mobile-b");
     await seedActors(isolated.pool, a, b);
-    await store.setOptIn(a, true, new Date());
-    expect(await store.storeCustomer(a)).toBeNull();
+    const now = new Date();
+    await store.setOptIn(a, true, now);
+    expect((await store.storeSnapshot(a, now)).customer).toBeNull();
     const [first, next] = await Promise.all([
       store.ensureStoreCustomer(a),
       store.ensureStoreCustomer(a),
@@ -54,7 +55,7 @@ describe.skipIf(!databaseUrl)("Postgres billing adapters", () => {
     expect(await store.optedIn(a)).toBe(true);
     expect(await store.optedIn(b)).toBe(false);
     await store.setOptIn(a, false, new Date());
-    expect(await store.storeCustomer(a)).toBe(first);
+    expect((await store.storeSnapshot(a, now)).customer).toBe(first);
   });
 
   it("stores opt-in per account without creating a paid subscription", async () => {

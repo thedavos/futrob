@@ -300,14 +300,14 @@ suite("account deletion on Postgres", () => {
 
     expect(await store.optedIn(alex)).toBe(true);
     now = DEADLINE;
-    expect(await store.storeCustomer(alex)).not.toBeNull();
+    expect((await store.storeSnapshot(alex, now)).customer).not.toBeNull();
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 1,
       postponed: 0,
       revocationsFailed: 0,
     });
 
-    expect(await store.storeCustomer(alex)).toBeNull();
+    expect((await store.storeSnapshot(alex, now)).customer).toBeNull();
     // Identity: no way to sign in, no name or email.
     expect(await count(`auth_users WHERE id = 'user-alex'`, [])).toBe(0);
     expect(await count(`auth_accounts WHERE user_id = 'user-alex'`, [])).toBe(0);

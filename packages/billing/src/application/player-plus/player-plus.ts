@@ -38,9 +38,15 @@ const CHECKOUT_LEASE_MS = 30 * 60 * 1000;
 
 export interface PlayerPlusStore extends SubscriptionRepository {
   withActorLock<T>(id: ActorId, fn: () => Promise<T>): Promise<T>;
-  storeCustomer(id: ActorId): Promise<string | null>;
   ensureStoreCustomer(id: ActorId): Promise<string | null>;
-  storeCheckout(id: ActorId, now: Date): Promise<string | null>;
+  storeSnapshot(
+    id: ActorId,
+    now: Date,
+  ): Promise<{
+    customer: string | null;
+    held: string | null;
+    releaseVersion: number;
+  }>;
   saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null): Promise<void>;
   optedIn(id: ActorId): Promise<boolean>;
   setOptIn(id: ActorId, enabled: boolean, now: Date): Promise<void>;
@@ -73,13 +79,15 @@ export async function inspectPlayerStore(
   actorId: ActorId,
   customerMode: "existing" | "ensure",
 ) {
-  const customer =
-    customerMode === "ensure" && mobileStore
-      ? await subscriptions.ensureStoreCustomer(actorId)
-      : await subscriptions.storeCustomer(actorId);
   const checkedAt = clock.now();
+  const snapshot = await subscriptions.storeSnapshot(actorId, checkedAt);
+  const customer =
+    snapshot.customer ??
+    (customerMode === "ensure" && mobileStore
+      ? await subscriptions.ensureStoreCustomer(actorId)
+      : null);
   const status = customer && mobileStore ? await mobileStore.status(customer, checkedAt) : null;
-  return { customer, checkedAt, status };
+  return { customer, checkedAt, status, releaseVersion: snapshot.releaseVersion };
 }
 
 type StoreCheck = Awaited<ReturnType<typeof inspectPlayerStore>>;
@@ -93,9 +101,11 @@ export async function storeAllowsCheckout(
   attemptId?: string,
 ) {
   if (check.status?.active || check.status?.renewalPending) return false;
-  if ((await subscriptions.storeCustomer(actorId)) !== check.customer) return false;
-  const held = await subscriptions.storeCheckout(actorId, check.checkedAt);
-  return held === null || held === attemptId;
+  const current = await subscriptions.storeSnapshot(actorId, check.checkedAt);
+  // A restore may have opened and released a lease entirely during the lookup.
+  if (current.customer !== check.customer || current.releaseVersion !== check.releaseVersion)
+    return false;
+  return current.held === null || current.held === attemptId;
 }
 
 interface Dependencies {
@@ -190,7 +200,7 @@ export class PlayerPlus {
         // A lost response can be replayed only by the same attempt on the same account.
         reservationId = command.attemptId ?? ids.generate();
       } else {
-        const current = await subscriptions.storeCheckout(actorId, clock.now());
+        const { held: current } = await subscriptions.storeSnapshot(actorId, clock.now());
         if (current !== command.reservationId) return null;
         if (command.action === "release") {
           await subscriptions.saveStoreCheckout(actorId, null);
