@@ -147,7 +147,7 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     });
   });
 
-  it("PAG-03 releases a declined order but preserves an ambiguous checkout across restarts", async ({
+  it("PAG-03 releases a refused order but preserves an ambiguous checkout across restarts", async ({
     onTestFinished,
   }) => {
     const batch = await createIsolatedSchema(db!, "ambiguous_checkout");
@@ -166,7 +166,10 @@ describe.skipIf(!db)("subscription reconciliation", () => {
         expect(new URL(String(input)).pathname).toBe("/v1/checkout/sessions");
         attempts.push(new Headers(init?.headers).get("Idempotency-Key") ?? "");
         if (attempts.length === 1) return Response.json({}, { status: 402 });
-        // The provider received a second checkout, but its reply never reached the API.
+        if (attempts.length <= 4) {
+          return Response.json({}, { status: [401, 403, 429][attempts.length - 2] });
+        }
+        // The provider received the last checkout, but its reply never reached the API.
         throw new TypeError("Connection closed");
       },
     );
@@ -197,13 +200,18 @@ describe.skipIf(!db)("subscription reconciliation", () => {
     expect(declined.status).toBe(400);
     expect(await declined.json()).toMatchObject({ code: "billing.checkout_declined" });
     expect((await status()).order).toBeNull();
+    // Bad credentials and rate limits never reach the checkout, so each one can be retried.
+    for (const refusal of [401, 403, 429]) {
+      expect((await checkout()).status, `provider ${refusal}`).toBe(503);
+      expect((await status()).order, `provider ${refusal}`).toBeNull();
+    }
     expect((await checkout()).status).toBe(503);
     app = boot();
     expect((await checkout()).status).toBe(409);
-    expect(attempts).toHaveLength(2);
-    expect(attempts[1]).not.toEqual(attempts[0]);
-    expect((await status()).order).toMatchObject({ id: attempts[1], phase: "creating", url: null });
-    expect((await post({ action: "refresh", orderId: attempts[1] })).status).toBe(200);
+    expect(new Set(attempts).size).toBe(5);
+    const ambiguous = attempts[4];
+    expect((await status()).order).toMatchObject({ id: ambiguous, phase: "creating", url: null });
+    expect((await post({ action: "refresh", orderId: ambiguous })).status).toBe(200);
     expect((await status()).receipts).toEqual([]);
     const plan = await parseResponse(
       getOrganizationPlanResponseSchema,
