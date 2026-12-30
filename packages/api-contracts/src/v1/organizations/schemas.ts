@@ -225,6 +225,53 @@ export const acceptInvitationResponseSchema = z.object({
 
 export type AcceptInvitationResponse = z.infer<typeof acceptInvitationResponseSchema>;
 
+export const invitationDestinationSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("organization"),
+    organizationId: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal("competition"),
+    organizationId: z.string().min(1),
+    competitionId: z.string().min(1),
+  }),
+]);
+
+export type InvitationDestinationDto = z.infer<typeof invitationDestinationSchema>;
+
+export const redeemInvitationResponseSchema = z.object({
+  organizationId: z.string().min(1),
+  organizationName: z.string().min(1),
+  role: orgMembershipRoleSchema,
+  competitionId: z.string().min(1).nullable(),
+  competitionName: z.string().min(1).nullable(),
+  competitionRole: competitionInviteRoleSchema.nullable(),
+  destination: invitationDestinationSchema,
+});
+
+export type RedeemInvitationResponse = z.infer<typeof redeemInvitationResponseSchema>;
+
+export const previewInvitationResponseSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("organization"),
+    organizationId: z.string().min(1),
+    organizationName: z.string().min(1),
+    role: organizationInviteRoleSchema,
+    expiresAt: z.string().datetime(),
+  }),
+  z.object({
+    kind: z.literal("competition"),
+    organizationId: z.string().min(1),
+    organizationName: z.string().min(1),
+    competitionId: z.string().min(1),
+    competitionName: z.string().min(1),
+    competitionRole: competitionInviteRoleSchema,
+    expiresAt: z.string().datetime(),
+  }),
+]);
+
+export type PreviewInvitationResponse = z.infer<typeof previewInvitationResponseSchema>;
+
 export const postAuthDestinationSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("onboarding") }),
   z.object({ kind: z.literal("personal") }),

@@ -28,6 +28,8 @@ export const DIRECT_BEARER_ROUTE_RATE_LIMITS: ReadonlyMap<string, RateLimitPolic
   ["get /game-data/clubs/search", RATE_LIMIT_POLICY.eaClubSearch],
   ["post /identity/onboarding/invitation/preview", RATE_LIMIT_POLICY.invitationPreview],
   ["post /identity/onboarding/invitation", RATE_LIMIT_POLICY.invitationAccept],
+  ["post /invitations/accept", RATE_LIMIT_POLICY.invitationAccept],
+  ["post /invitations/preview", RATE_LIMIT_POLICY.invitationPreview],
   [
     "get /organizations/{organizationId}/competitions/{competitionId}/entry-invitations/candidates",
     RATE_LIMIT_POLICY.playerSearch,

@@ -123,15 +123,27 @@ export class AcceptInvitationUseCase {
     const seats = await this.staffSeatErrorFor(invitation, input.actorId);
     if (seats) return err(seats);
 
+    // Re-check after any wait on the staff-seat admission lock so an expired link cannot be claimed.
+    const claimNow = this.deps.clock.now();
+    if (invitation.expiresAt.getTime() <= claimNow.getTime()) {
+      await this.deps.invitations.expirePending(invitation.organizationId, invitation.id, claimNow);
+      return err(
+        new InvitationExpired({
+          code: "organizations.invitation_expired",
+          message: "Invitation has expired",
+        }),
+      );
+    }
+
     const claimed =
       invitation.redeemPolicy === REDEEM_POLICY.multi
-        ? await this.claimMulti(tokenHash, input.actorId, now)
-        : await this.claimSingle(tokenHash, input.actorId, now);
+        ? await this.claimMulti(tokenHash, input.actorId, claimNow)
+        : await this.claimSingle(tokenHash, input.actorId, claimNow);
     if (!claimed.isOk()) {
       return claimed;
     }
 
-    return this.finalizeAcceptance(organization, claimed.value, input.actorId, now);
+    return this.finalizeAcceptance(organization, claimed.value, input.actorId, claimNow);
   }
 
   /** Checked before the claim so a full plan leaves the invitation redeemable later. */
@@ -265,16 +277,20 @@ export class AcceptInvitationUseCase {
     });
   }
 
-  private acceptedResult(
+  private async acceptedResult(
     organization: Organization,
     invitation: OrganizationInvitation,
     actorId: ActorId,
-  ): Result<AcceptedInvitation, AcceptInvitationError> {
+  ): Promise<Result<AcceptedInvitation, AcceptInvitationError>> {
     if (invitation.acceptedByActorId === actorId) {
+      const existing = await this.deps.memberships.findByOrgAndActor(
+        invitation.organizationId,
+        actorId,
+      );
       return ok({
         organizationId: organization.id,
         organizationName: organization.name,
-        role: membershipRoleForInvitation(invitation),
+        role: existing?.role ?? membershipRoleForInvitation(invitation),
         competitionId: invitation.competitionId ?? null,
         competitionRole: competitionRoleForInvitation(invitation),
       });

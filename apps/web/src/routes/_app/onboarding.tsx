@@ -43,6 +43,13 @@ export const Route = createFileRoute("/_app/onboarding")({
           throw redirect({ to: "/player/statistics", search: { plus: "manage" }, replace: true });
         if (handoff?.kind === "club")
           throw redirect({ to: "/player/game-accounts", replace: true });
+        if (handoff?.kind === "organization-invitation" || handoff?.kind === "invitation") {
+          throw redirect({
+            to: "/invitations/accept/$plainToken",
+            params: { plainToken: handoff.code },
+            replace: true,
+          });
+        }
         const resolved = await resolve();
         if (resolved?.kind === "competition") {
           throw redirect({ ...competitionHandoffDestination(resolved), replace: true });

@@ -3364,6 +3364,10 @@ export const es = {
   "org.home.kpi.drafts": "Borradores",
   "org.home.empty.title": "Tu organización empieza aquí",
   "org.home.empty.description": "Crea tu primera competición para organizar equipos y encuentros.",
+  "org.home.member.title": "Ya eres miembro de esta organización",
+  "org.home.member.description":
+    "Tu rol actual no incluye el panel de gestión de competiciones. Puedes abrir tus competiciones desde tu espacio de jugador.",
+  "org.home.member.action": "Ir a Mis competiciones",
   "org.home.competitions": "Competiciones",
   "org.home.competitions.loading": "Cargando competiciones",
   "org.home.competitions.viewAll": "Ver todas",
@@ -6049,10 +6053,10 @@ export const es = {
   "auth.resetPassword.successDescription":
     "Cerramos todas tus sesiones. Inicia sesión con tu contraseña nueva.",
   "auth.verifyEmail.documentTitle": "Confirmar correo",
-  "invitations.accept.title": "Únete a una competición",
+  "invitations.accept.title": "Aceptar invitación",
   "invitations.accept.pageTitle": "Aceptar invitación",
   "invitations.accept.description":
-    "Usa el código o enlace que recibiste para unirte a la competición.",
+    "Usa el código o enlace que recibiste para unirte a la organización o competición.",
   "invitations.accept.inputLabel": "Código o enlace de invitación",
   "invitations.accept.placeholder": "Código o enlace",
   "invitations.accept.tokenRequired": "Escribe un código o pega el enlace de invitación.",
@@ -6064,7 +6068,7 @@ export const es = {
   "invitations.accept.recognized": "Enlace reconocido. Confirma para unirte.",
   "invitations.accept.help": "¿Dónde encuentro mi invitación?",
   "invitations.accept.helpText":
-    "Busca el mensaje de quien organiza la competición. Si tu invitación caducó, pídele otra.",
+    "Busca el mensaje de quien te invitó a la organización o competición. Si tu invitación caducó, pídele otra.",
   "invitations.accept.submitting": "Procesando…",
   "invitations.accept.retryIn": ({ seconds }) => `Reintentar en ${seconds} s`,
   "invitations.accept.verifyAndRetry":
@@ -6078,6 +6082,7 @@ export const es = {
   "invitations.accept.error.revoked": "La invitación fue revocada.",
   "invitations.accept.error.exhausted": "Esta invitación ya alcanzó el número máximo de usos.",
   "invitations.accept.error.invalid": "La invitación ya no es válida.",
+  "invitations.accept.error.staffLimit": "La organización alcanzó el límite de staff de su plan.",
   "invitations.accept.error.generic": "No se pudo aceptar la invitación. Inténtalo de nuevo.",
   "invitations.create.title": "Invitar jugadores",
   "invitations.create.description":
@@ -6094,7 +6099,7 @@ export const es = {
   "rosterInvitations.accept.invalidInput":
     "Revisa el código o pega un enlace de plantilla de este sitio.",
   "rosterInvitations.accept.recognized": "Enlace de plantilla reconocido. Confirma para unirte.",
-  "rosterInvitations.accept.wrongKind": "Este enlace es para una competición.",
+  "rosterInvitations.accept.wrongKind": "Este enlace es para una organización o competición.",
   "rosterInvitations.accept.goToCompetition": "Ir a Aceptar invitación",
   "rosterInvitations.accept.help": "¿Dónde está mi invitación?",
   "rosterInvitations.accept.helpText":

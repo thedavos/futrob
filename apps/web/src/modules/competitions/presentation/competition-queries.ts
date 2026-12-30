@@ -50,17 +50,21 @@ export function useMyAccessibleCompetitionsQuery(enabled = true) {
 
 export function useOrganizationCompetitionsQuery(
   organizationId: string,
-  options?: { readonly include?: "participants" },
+  options?: { readonly include?: "participants"; readonly enabled?: boolean },
 ) {
   const queryClient = useQueryClient();
   const include = options?.include;
+  const enabled = (options?.enabled ?? true) && organizationId.length > 0;
   const baseKey = queryKeys.competitions.byOrganization(organizationId);
   return useQuery({
     queryKey: include ? ([...baseKey, include] as const) : baseKey,
     queryFn: async ({ signal }) => {
       const selectorKey = queryKeys.competitions.byOrganizationSelector(organizationId);
       const selectorUpdatedAt = queryClient.getQueryState(selectorKey)?.dataUpdatedAt;
-      const data = await listOrganizationCompetitions(organizationId, { ...options, signal });
+      const data = await listOrganizationCompetitions(organizationId, {
+        include,
+        signal,
+      });
       // The enriched list is a superset of the shell selector's portfolio: refresh it too so
       // the selector does not repeat the same request (see `invalidateOrganizationCompetitions`),
       // unless this read was cancelled or the selector got newer data while it was in flight.
@@ -73,7 +77,7 @@ export function useOrganizationCompetitionsQuery(
       }
       return data;
     },
-    enabled: organizationId.length > 0,
+    enabled,
   });
 }
 

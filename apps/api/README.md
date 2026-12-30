@@ -84,8 +84,10 @@ Organizations (same service auth):
 - `GET /organizations/post-auth-destination`
 - `POST /organizations/name-availability`
 - `POST /organizations`
-- `POST /organizations/:organizationId/invitations` — organization-level staff invitations only.
-- `POST /organizations/invitations/accept`
+- `POST /organizations/:organizationId/invitations` — creates an organization-level invitation (`member` or `staff`).
+- `POST /organizations/invitations/accept` — legacy endpoint backed by `AcceptInvitationUseCase` (grants organization membership without joining a competition); prefer `POST /invitations/accept` for scope-aware redemption.
+- `POST /invitations/preview` — read-only scope and metadata inspection for organization or competition invitations.
+- `POST /invitations/accept` — unified scope-resolving redemption for organization (`member`/`staff`) and competition (`player`/`captain`/`staff`) invitations, returning the resolved destination (`organization` or `competition`).
 
 Competitions (service auth, organization-scoped):
 

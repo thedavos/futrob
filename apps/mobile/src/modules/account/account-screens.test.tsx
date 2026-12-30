@@ -320,7 +320,7 @@ describe("email verification on mobile", () => {
     accountApi(
       { deletion: ACTIVE },
       {
-        "/competitions/invitations/accept": accept,
+        "/invitations/accept": accept,
         "/api/auth/get-session": () =>
           Response.json({ user: { email: ANA.user.email, emailVerified } }),
         "/api/auth/send-verification-email": (_url, init) => {

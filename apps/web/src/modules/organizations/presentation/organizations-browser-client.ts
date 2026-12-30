@@ -101,8 +101,8 @@ export const organizationsBrowserClient = {
     }
     return uploadedLogoSchema.parse(raw);
   },
-  acceptInvitation: (input: AcceptInvitationRequest) =>
-    browserSdkClient().competitions.acceptInvitation(input),
+  previewInvitation: (input: AcceptInvitationRequest) => organizations().previewInvitation(input),
+  acceptInvitation: (input: AcceptInvitationRequest) => organizations().redeemInvitation(input),
   createCompetitionInvitation: (
     organizationId: string,
     competitionId: string,

@@ -126,6 +126,12 @@ export {
   InspectCompetitionInvitationUseCase,
   type InspectCompetitionInvitationError,
 } from "./application/inspect-competition-invitation/inspect-competition-invitation.use-case.ts";
+export {
+  InspectInvitationUseCase,
+  type InspectInvitationError,
+  type InspectInvitationInput,
+  type InspectedInvitation,
+} from "./application/inspect-invitation/inspect-invitation.use-case.ts";
 export { resolvePostAuthDestination } from "./application/resolve-post-auth-destination/resolve-post-auth-destination.ts";
 export {
   GetEffectiveAccessUseCase,

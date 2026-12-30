@@ -3,10 +3,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type {
-  AcceptCompetitionInvitationResponse,
-  AcceptInvitationRequest,
-} from "@futrob/api-contracts";
+import type { AcceptInvitationRequest, RedeemInvitationResponse } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -20,7 +17,7 @@ type TestNavigateInput = {
 
 const mocks = vi.hoisted(() => ({
   useSession: vi.fn().mockReturnValue({ data: null }),
-  accept: vi.fn<(input: AcceptInvitationRequest) => Promise<AcceptCompetitionInvitationResponse>>(),
+  accept: vi.fn<(input: AcceptInvitationRequest) => Promise<RedeemInvitationResponse>>(),
   navigate: vi.fn<(input: TestNavigateInput) => Promise<void>>(),
 }));
 
@@ -73,6 +70,7 @@ describe("AcceptInvitationForm", () => {
       role: "member",
       competitionId: "c1",
       competitionName: "Copa",
+      competitionRole: "player",
       destination: { kind: "competition", organizationId: "o1", competitionId: "c1" },
     });
     const input = setup();
@@ -182,5 +180,56 @@ describe("AcceptInvitationForm", () => {
 
     expect(await screen.findByText("You've reached the temporary invitation limit.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Retry in 3s" })).toBeDisabled();
+  });
+
+  it.each(["staff", "member"] as const)(
+    "redeems a pasted organization %s link or raw code and navigates to the organization (#565)",
+    async (role) => {
+      mocks.accept.mockResolvedValueOnce({
+        organizationId: "org-staff-1",
+        organizationName: "Liga Staff",
+        role,
+        competitionId: null,
+        competitionName: null,
+        competitionRole: null,
+        destination: { kind: "organization", organizationId: "org-staff-1" },
+      });
+      const input = setup();
+      fireEvent.change(input, {
+        target: {
+          value:
+            role === "staff"
+              ? `${window.location.origin}/invitations/accept/OrgStaffToken_1`
+              : "OrgMemberCode_1",
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Aceptar invitación" }));
+
+      await waitFor(() =>
+        expect(mocks.navigate).toHaveBeenCalledWith(
+          expect.objectContaining({
+            to: "/orgs/$orgId",
+            params: { orgId: "org-staff-1" },
+            replace: true,
+          }),
+        ),
+      );
+      expect(mocks.accept).toHaveBeenCalledExactlyOnceWith({
+        token: role === "staff" ? "OrgStaffToken_1" : "OrgMemberCode_1",
+      });
+    },
+  );
+
+  it("clears Procesando… and explains staff limit errors when redemption fails with 402 (#565)", async () => {
+    mocks.accept.mockRejectedValueOnce(futrobApiError(402, "organizations.staff_limit_reached"));
+    const input = setup();
+    fireEvent.change(input, { target: { value: "OrgStaffToken_2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aceptar invitación" }));
+
+    expect(
+      await screen.findByText("La organización alcanzó el límite de staff de su plan."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Aceptar invitación" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Procesando…" })).toBeNull();
   });
 });

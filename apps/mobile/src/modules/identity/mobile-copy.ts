@@ -79,6 +79,7 @@ const messages = {
     invitationLoading: "Abriendo invitación…",
     invitationErrorTitle: "No pudimos abrir la invitación",
     invitationErrorDescription: "Comprueba el enlace e inténtalo de nuevo.",
+    goHome: "Ir al inicio",
     invitationForbiddenTitle: "Esta invitación es para otro jugador",
     invitationForbiddenDescription:
       "Entra con la cuenta invitada y abre el enlace otra vez, o pídele una invitación al capitán.",
@@ -174,6 +175,7 @@ const messages = {
     invitationLoading: "Opening invitation…",
     invitationErrorTitle: "We couldn't open the invitation",
     invitationErrorDescription: "Check the link and try again.",
+    goHome: "Go home",
     invitationForbiddenTitle: "This invitation is for another player",
     invitationForbiddenDescription:
       "Sign in with the invited account and open the link again, or ask your captain for an invitation.",

@@ -431,6 +431,60 @@ suite("competition invitation acceptance on Postgres", () => {
       competition: 1,
     });
   });
+
+  it("redeems both organization staff and competition invitations through POST /v1/invitations/accept", async () => {
+    const { app, organizationId, competitionId, invitation } = await setup();
+    const organizer = await organizerOf(organizationId);
+    const staffActor = asActorId(`unified-staff-${randomUUID()}`);
+    const playerActor = asActorId(`unified-player-${randomUUID()}`);
+    await seedActors(pool, staffActor, playerActor);
+
+    const staffInvitation = await parseResponse(
+      createInvitationResponseSchema,
+      await app.request(`/v1/organizations/${organizationId}/invitations`, {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "staff" }),
+      }),
+    );
+
+    const staffRes = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(staffActor),
+      body: JSON.stringify({ token: staffInvitation.token }),
+    });
+    expect(staffRes.status).toBe(200);
+    expect(await staffRes.json()).toMatchObject({
+      organizationId,
+      role: "staff",
+      competitionId: null,
+      competitionName: null,
+      competitionRole: null,
+      destination: { kind: "organization", organizationId },
+    });
+    expect(await membershipsOf(staffActor, organizationId)).toMatchObject({
+      organization: 1,
+      competition: 0,
+    });
+
+    const compRes = await app.request("/v1/invitations/accept", {
+      method: "POST",
+      headers: serviceHeaders(playerActor),
+      body: JSON.stringify({ token: invitation.token }),
+    });
+    expect(compRes.status).toBe(200);
+    expect(await compRes.json()).toMatchObject({
+      organizationId,
+      role: "member",
+      competitionId,
+      competitionRole: "player",
+      destination: { kind: "competition", organizationId, competitionId },
+    });
+    expect(await membershipsOf(playerActor, organizationId)).toMatchObject({
+      organization: 1,
+      competition: 1,
+    });
+  });
 });
 
 /**

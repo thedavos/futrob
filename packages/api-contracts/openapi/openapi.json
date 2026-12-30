@@ -4820,6 +4820,175 @@
         ]
       }
     },
+    "/invitations/accept": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Invitation redeemed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeemInvitationResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "description": "Invitation already redeemed by another actor or invalid for this account (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`); no membership is granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "operationId": "redeemInvitation",
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Redeem an organization or competition invitation and return its destination",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
+    "/invitations/preview": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Invitation scope and metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewInvitationResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "description": "Invitation already redeemed by another actor or invalid for this account (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "operationId": "previewInvitation",
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Inspect an organization or competition invitation without redeeming it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/me/bootstrap": {
       "get": {
         "parameters": [
@@ -54175,6 +54344,95 @@
           "teams"
         ]
       },
+      "PreviewInvitationResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "organization"
+                ]
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "organizationName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "member"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "kind",
+              "organizationId",
+              "organizationName",
+              "role",
+              "expiresAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "competition"
+                ]
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "organizationName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competitionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competitionName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competitionRole": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "captain",
+                  "player"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "kind",
+              "organizationId",
+              "organizationName",
+              "competitionId",
+              "competitionName",
+              "competitionRole",
+              "expiresAt"
+            ]
+          }
+        ]
+      },
       "ProposeAlternativeOfficialSelectionRequest": {
         "type": "object",
         "properties": {
@@ -57462,6 +57720,109 @@
           "slots",
           "reason",
           "confirmed"
+        ]
+      },
+      "RedeemInvitationResponse": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "organizationName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "organizer",
+              "staff",
+              "member"
+            ]
+          },
+          "competitionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "competitionName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "competitionRole": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "staff",
+              "captain",
+              "player",
+              null
+            ]
+          },
+          "destination": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "organization"
+                    ]
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "organizationId"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "competition"
+                    ]
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "competitionId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "organizationId",
+                  "competitionId"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "organizationId",
+          "organizationName",
+          "role",
+          "competitionId",
+          "competitionName",
+          "competitionRole",
+          "destination"
         ]
       },
       "RegisterTeamEntryRequest": {

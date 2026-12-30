@@ -32,6 +32,10 @@ export type OnboardingFinishDestination =
       readonly to: "/player/competitions/$competitionId";
       readonly params: { readonly competitionId: string };
       readonly search: CompetitionApplySearch;
+    }
+  | {
+      readonly to: "/invitations/accept/$plainToken";
+      readonly params: { readonly plainToken: string };
     };
 
 export type OnboardingFinishResult =
@@ -88,6 +92,15 @@ export const finishOnboardingPath = {
       gameAccount: playerAccountFromDraft(draft),
       externalClub: externalClubLocatorFromDraft(draft),
     });
+    if (draft.pendingOrganizationInvitationToken) {
+      return {
+        path: "player",
+        destination: {
+          to: "/invitations/accept/$plainToken",
+          params: { plainToken: draft.pendingOrganizationInvitationToken },
+        },
+      };
+    }
     if (draft.playerPlus) {
       return {
         path: "player",

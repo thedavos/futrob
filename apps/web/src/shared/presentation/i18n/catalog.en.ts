@@ -3323,6 +3323,10 @@ export const en: Catalog = {
   "org.home.kpi.drafts": "Drafts",
   "org.home.empty.title": "Your organization starts here",
   "org.home.empty.description": "Create your first competition to organize teams and encounters.",
+  "org.home.member.title": "You're a member of this organization",
+  "org.home.member.description":
+    "Your current role doesn't include the organization's competition management panel. You can open your competitions from your player space.",
+  "org.home.member.action": "Go to My competitions",
   "org.home.competitions": "Competitions",
   "org.home.competitions.loading": "Loading competitions",
   "org.home.competitions.viewAll": "View all",
@@ -5951,9 +5955,10 @@ export const en: Catalog = {
   "auth.resetPassword.successDescription":
     "We signed you out of all sessions. Sign in with your new password.",
   "auth.verifyEmail.documentTitle": "Confirm email",
-  "invitations.accept.title": "Join a competition",
+  "invitations.accept.title": "Accept invitation",
   "invitations.accept.pageTitle": "Accept invitation",
-  "invitations.accept.description": "Use the code or link you received to join the competition.",
+  "invitations.accept.description":
+    "Use the code or link you received to join the organization or competition.",
   "invitations.accept.inputLabel": "Invitation code or link",
   "invitations.accept.placeholder": "Code or link",
   "invitations.accept.tokenRequired": "Enter a code or paste the invitation link.",
@@ -5964,7 +5969,7 @@ export const en: Catalog = {
   "invitations.accept.recognized": "Link recognized. Confirm to join.",
   "invitations.accept.help": "Where can I find my invitation?",
   "invitations.accept.helpText":
-    "Look for the message from the competition organizer. If your invitation expired, ask for a new one.",
+    "Look for the message from whoever invited you to the organization or competition. If your invitation expired, ask for a new one.",
   "invitations.accept.submitting": "Processing…",
   "invitations.accept.retryIn": ({ seconds }) => `Retry in ${seconds}s`,
   "invitations.accept.verifyAndRetry":
@@ -5978,6 +5983,7 @@ export const en: Catalog = {
   "invitations.accept.error.revoked": "The invitation was revoked.",
   "invitations.accept.error.exhausted": "This invitation has reached its maximum number of uses.",
   "invitations.accept.error.invalid": "The invitation is no longer valid.",
+  "invitations.accept.error.staffLimit": "The organization has reached its plan's staff limit.",
   "invitations.accept.error.generic": "We couldn't accept the invitation. Try again.",
   "invitations.create.title": "Invite players",
   "invitations.create.description":
@@ -5994,7 +6000,7 @@ export const en: Catalog = {
   "rosterInvitations.accept.invalidInput":
     "Check the code or paste a roster invitation link from this site.",
   "rosterInvitations.accept.recognized": "Roster link recognized. Confirm to join.",
-  "rosterInvitations.accept.wrongKind": "This is a competition invitation.",
+  "rosterInvitations.accept.wrongKind": "This link is for an organization or competition.",
   "rosterInvitations.accept.goToCompetition": "Go to Accept invitation",
   "rosterInvitations.accept.help": "Where is my invitation?",
   "rosterInvitations.accept.helpText":
