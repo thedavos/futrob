@@ -195,7 +195,8 @@ it("opens the review with a way back when the restored invitation expired", asyn
   expect(screen.getByRole("button", { name: "Atrás" })).toBeEnabled();
 });
 
-it("opens a pending competition invitation with its code ready for the player", async () => {
+it("opens a pending competition invitation and shows its expiry below the role", async () => {
+  const user = userEvent.setup();
   const api = installOnboardingApi();
   api.routes["/invitations/preview"] = () =>
     Response.json({ kind: "competition", ...competitionInvitation });
@@ -208,6 +209,10 @@ it("opens a pending competition invitation with its code ready for the player", 
   );
   expect(currentLocation()?.pathname).toBe("/(onboarding)/invitation");
   expect(await peekPendingInvitation()).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Comprobar invitación" }));
+  const preview = await screen.findByText(/Liga Norte · Copa Norte/);
+  expect(preview.textContent).toContain("player\nCaduca");
 });
 
 it("routes a pending organization invitation through personal onboarding instead of competition onboarding (#565)", async () => {

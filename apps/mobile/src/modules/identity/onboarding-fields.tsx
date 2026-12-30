@@ -112,8 +112,9 @@ export function OnboardingFields({
           {flow.preview ? (
             <Text role="body">
               {flow.preview.organizationName} · {flow.preview.competitionName} ·{" "}
-              {flow.preview.competitionRole}\n{t("expires")}:{" "}
-              {new Date(flow.preview.expiresAt).toLocaleDateString(language)}
+              {flow.preview.competitionRole}
+              {"\n"}
+              {t("expires")}: {new Date(flow.preview.expiresAt).toLocaleDateString(language)}
             </Text>
           ) : null}
         </View>
