@@ -205,7 +205,8 @@ export function createAccountDeletion(input: {
         logCorrelatedError("identity.account_deletion.erasure_failed", {
           errorName: cause instanceof Error ? cause.name : "UnknownError",
         });
-        captureUnexpectedError(cause);
+        // Wrapped because the Sentry policy drops tagged errors, and auth outages arrive as one.
+        captureUnexpectedError(new Error("Account erasure failed", { cause }));
       },
     }),
   };

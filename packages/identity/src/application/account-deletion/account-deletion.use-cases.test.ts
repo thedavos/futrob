@@ -574,6 +574,7 @@ describe("account deletion", () => {
     const run = () => new ExecuteAccountDeletionUseCase({ ...w.deps, batchSize: 1 }).execute();
 
     await expect(run()).resolves.toMatchObject({ deleted: 1, postponed: 2 });
+    expect(w.states.get(others[2]!)?.kind).toBe("scheduled");
     await expect(run()).resolves.toMatchObject({ deleted: 1, postponed: 2 });
     expect(others.map((actorId) => w.states.get(actorId)?.kind)).toEqual([
       "scheduled",

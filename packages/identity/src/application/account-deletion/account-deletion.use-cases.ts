@@ -231,13 +231,10 @@ export class ExecuteAccountDeletionUseCase {
     // Postponed accounts keep their old date, so they always come first: only attempted
     // erasures use up the batch, and the run reads past the rest.
     while (deleted + erasuresFailed < limit) {
-      const due = await this.deps.accounts.listDue({
-        now,
-        limit: limit - deleted - erasuresFailed,
-        exclude: visited,
-      });
+      const due = await this.deps.accounts.listDue({ now, limit, exclude: visited });
       if (due.length === 0) break;
       for (const actorId of due) {
+        if (deleted + erasuresFailed >= limit) break;
         visited.push(actorId);
         try {
           const outcome = await this.deleteOne(actorId, now);
