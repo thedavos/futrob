@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react";
 import { applyStyles } from "@futrob/ui";

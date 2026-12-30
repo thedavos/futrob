@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { Alert, AlertDescription, applyStyles } from "@futrob/ui";
 import type {

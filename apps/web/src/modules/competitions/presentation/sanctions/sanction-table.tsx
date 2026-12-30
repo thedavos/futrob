@@ -1,5 +1,3 @@
-"use client";
-
 import type { CompetitionSanctionDto } from "@futrob/api-contracts";
 import {
   applyStyles,

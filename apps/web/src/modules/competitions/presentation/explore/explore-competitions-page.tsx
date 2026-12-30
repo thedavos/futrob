@@ -1,5 +1,3 @@
-"use client";
-
 import { PageHeading } from "@/shared/presentation/page-heading.tsx";
 import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
 import { Link } from "@tanstack/react-router";

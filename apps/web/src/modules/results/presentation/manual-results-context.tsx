@@ -1,5 +1,3 @@
-"use client";
-
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { ListManualCandidatesResponse, ManualCandidateDto } from "@futrob/api-contracts";
 import { manualCandidateKey, type CaptureDraft } from "./manual-results-model.ts";

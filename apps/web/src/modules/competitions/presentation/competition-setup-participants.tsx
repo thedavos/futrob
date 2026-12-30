@@ -1,5 +1,3 @@
-"use client";
-
 import { useMemo, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, Field, FieldLabel, Input, Separator, typography } from "@futrob/ui";

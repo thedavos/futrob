@@ -1,5 +1,3 @@
-"use client";
-
 import { ShieldCheckIcon } from "@phosphor-icons/react";
 import type { ListCompetitionSanctionsResponse } from "@futrob/api-contracts";
 import { applyStyles, Caption, Heading, typography, SectionTitle, vis } from "@futrob/ui";

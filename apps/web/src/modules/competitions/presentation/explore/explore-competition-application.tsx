@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowRightIcon, ShieldIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";

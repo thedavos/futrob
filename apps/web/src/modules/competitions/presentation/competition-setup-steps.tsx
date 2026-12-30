@@ -1,5 +1,3 @@
-"use client";
-
 export { ParticipantsStep } from "./competition-setup-participants.tsx";
 
 export { InformationStep } from "./competition-information-step.tsx";
