@@ -1,5 +1,3 @@
-"use client";
-
 import { FilterSearch } from "@/shared/presentation/filters/filter-search.tsx";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";

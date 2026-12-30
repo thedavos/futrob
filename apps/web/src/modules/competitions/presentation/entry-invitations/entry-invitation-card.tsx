@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import type { EntryInvitationPreviewDto, GamePlatformDto } from "@futrob/api-contracts";
 import { applyStyles, PageHeaderTitle, Skeleton, typography } from "@futrob/ui";

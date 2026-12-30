@@ -1,5 +1,3 @@
-"use client";
-
 import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";
 import { useId, useState, type ReactNode } from "react";
 import { z } from "zod";

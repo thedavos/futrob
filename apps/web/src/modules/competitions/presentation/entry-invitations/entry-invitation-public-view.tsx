@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@tanstack/react-router";
 import type { GamePlatformDto, PublicEntryInvitationLinkDto } from "@futrob/api-contracts";
 import { applyStyles, Button, typography } from "@futrob/ui";

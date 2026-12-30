@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";

@@ -61,12 +61,6 @@ function matchingStoryClubs(query: string): readonly ExternalClubDto[] {
   return STORY_CLUBS.filter((club) => club.name.toLowerCase().includes(needle));
 }
 
-export async function searchStoryExternalClubs(input: {
-  readonly query: string;
-}): Promise<readonly ExternalClubDto[]> {
-  return matchingStoryClubs(input.query);
-}
-
 export const gameDataBrowserClient = {
   async searchClubs(
     input: SearchClubsQueryInput,

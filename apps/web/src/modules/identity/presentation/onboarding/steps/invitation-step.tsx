@@ -3,10 +3,7 @@ import { useRef, useState } from "react";
 import { Field, FieldDescription, FieldError, FieldLabel, InputWithIcon } from "@futrob/ui";
 
 import { FutrobApiError } from "@futrob/sdk";
-import {
-  SupportErrorAlert,
-  type SupportErrorAlertCopy,
-} from "@/shared/presentation/support-error-alert.tsx";
+import { SupportErrorAlert } from "@/shared/presentation/support-error-alert.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
@@ -15,7 +12,6 @@ import { OnboardingActions } from "../onboarding-actions.tsx";
 import { useOnboardingFlow } from "../onboarding-flow.tsx";
 import { OnboardingShell } from "../onboarding-shell.tsx";
 import { stepsForPath } from "../onboarding-step-meta.ts";
-import { buildOnboardingFlowErrorDisplay } from "@/shared/presentation/support-fields.ts";
 import {
   finalizationError,
   type OnboardingSupportError,
@@ -54,16 +50,6 @@ export function InvitationStep() {
       window.requestAnimationFrame(() => inputRef.current?.focus());
     }
   }
-
-  const supportCopy: SupportErrorAlertCopy = {
-    retryAfter: (seconds) => t("support.retryAfter", { seconds }),
-    codeLabel: t("support.codeLabel"),
-    copyAria: t("support.copy.aria"),
-    copyAction: t("support.copy.action"),
-    copyDone: t("support.copy.done"),
-    copySuccess: t("support.copy.success"),
-    copyFailure: t("support.copy.failure"),
-  };
 
   return (
     <OnboardingShell
@@ -114,14 +100,13 @@ export function InvitationStep() {
         {previewError ? (
           <div id="invitation-preview-error">
             <SupportErrorAlert
-              copy={supportCopy}
-              error={buildOnboardingFlowErrorDisplay({
+              error={{
                 message: t(previewError.messageKey),
                 requestId: previewError.requestId,
                 retryAfterSeconds: previewError.retryAfterSeconds
                   ? retry.remainingSeconds || undefined
                   : undefined,
-              })}
+              }}
             />
           </div>
         ) : null}

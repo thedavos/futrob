@@ -108,13 +108,7 @@ const COMPETITION_ROUTES: readonly PlayerStoryRoute[] = [
   },
 ];
 
-function CompetitionsStoryShell({
-  initialPath = "/player/competitions",
-  scenario,
-}: {
-  readonly initialPath?: string;
-  readonly scenario: ScenarioId;
-}) {
+function CompetitionsStoryShell({ scenario }: { readonly scenario: ScenarioId }) {
   const state = useMemo(() => {
     const next = scenarioState(scenario);
     const presets = ["cup", "league", "supercup", "groups"] as const;
@@ -139,7 +133,7 @@ function CompetitionsStoryShell({
   }, [scenario]);
   return (
     <PlayerStoryShell
-      initialPath={initialPath}
+      initialPath="/player/competitions"
       liveRegion
       routes={COMPETITION_ROUTES}
       state={state}
@@ -361,26 +355,4 @@ export const EmptyMobile: Story = {
   args: { scenario: "empty" },
   globals: { viewport: { value: "mobile1", isRotated: false } },
   render: (args) => <CompetitionsStoryShell key={args.scenario} {...args} />,
-};
-
-export const Explore: Story = {
-  name: "Explore header",
-  args: { scenario: "ready" },
-  render: (args) => (
-    <CompetitionsStoryShell
-      initialPath="/player/competitions/explore"
-      key={args.scenario}
-      {...args}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Explorar competiciones" }),
-    ).toBeVisible();
-    await expect(canvas.getByText("0 competiciones")).toBeVisible();
-    await expect(canvas.getByRole("searchbox", { name: "Buscar por nombre" })).toBeVisible();
-    await expect(canvas.getByText("Competiciones")).toBeVisible();
-    await expect(canvas.getByText("Explorar")).toBeVisible();
-  },
 };

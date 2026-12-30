@@ -11,7 +11,6 @@ import {
   CUP_CLUBS,
   CUP_RUNNER_UP,
   FULL_BRACKET,
-  routePath,
   routeSegments,
   routeTouches,
   type BracketLayout,
@@ -89,8 +88,8 @@ describe.each<[string, BracketLayout, number]>([
 
   it("runs the finalists' routes to the trophy and stops the others where they lost", () => {
     for (const club of bracketCrests(layout).map((crest) => crest.club)) {
-      const route = routePath(layout, club);
-      expect(route).not.toBeNull();
+      const route = routeSegments(layout, club).at(-1)?.path;
+      expect(route).toBeDefined();
       if (club.wins >= 3) {
         expect(endRadius(route ?? "")).toBeCloseTo(layout.trophyRadius, 1);
       } else {
@@ -142,9 +141,6 @@ describe.each<[string, BracketLayout, number]>([
 
 describe("compact bracket", () => {
   it("drops the clubs that fell in the round of 16", () => {
-    const eliminated = CUP_CLUBS.find((club) => club.wins === 0);
-    expect(eliminated).toBeDefined();
-    expect(eliminated && routePath(COMPACT_BRACKET, eliminated)).toBeNull();
     expect(bracketCrests(COMPACT_BRACKET).every((crest) => crest.club.wins >= 1)).toBe(true);
   });
 });

@@ -11,7 +11,6 @@ import {
   Input,
   readFormString,
 } from "@futrob/ui";
-import { useNavigate } from "@tanstack/react-router";
 import { FutrobApiError } from "@futrob/sdk";
 import {
   useCheckOrganizationNameMutation,
@@ -46,16 +45,10 @@ type CreateOrganizationField = keyof CreateOrganizationValues;
 
 export function CreateOrganizationForm({
   onCreated,
-  dense = false,
 }: {
-  readonly dense?: boolean;
-  readonly onCreated?: (created: {
-    readonly organizationId: string;
-    readonly name: string;
-  }) => void;
-} = {}) {
+  readonly onCreated: (created: { readonly organizationId: string; readonly name: string }) => void;
+}) {
   const { t } = useI18n();
-  const navigate = useNavigate();
   const [error, setError] = useState<SupportError | null>(null);
   const validation = useFormValidation<CreateOrganizationField>();
   const checkName = useCheckOrganizationNameMutation();
@@ -96,14 +89,7 @@ export function CreateOrganizationForm({
         name: trimmed,
         timeZone: getBrowserTimeZone(),
       });
-      if (onCreated) {
-        onCreated({ organizationId: created.organizationId, name: created.name });
-        return;
-      }
-      await navigate({
-        to: "/orgs/$orgId/competitions",
-        params: { orgId: created.organizationId },
-      });
+      onCreated({ organizationId: created.organizationId, name: created.name });
     } catch (caught) {
       const clientError = caught instanceof FutrobApiError ? caught : null;
       const fieldError = nameFieldError(clientError);
@@ -139,7 +125,7 @@ export function CreateOrganizationForm({
         <FieldLabel>{t("organizations.create.name.label")}</FieldLabel>
         <Input
           aria-required="true"
-          dense={dense}
+          dense
           autoComplete="organization"
           disabled={submitting}
           id="organization-name"
@@ -152,7 +138,7 @@ export function CreateOrganizationForm({
         <FieldError />
       </Field>
 
-      <Button dense={dense} disabled={submitting} type="submit">
+      <Button dense disabled={submitting} type="submit">
         {submitting ? t("organizations.create.submitting") : t("organizations.create.submit")}
       </Button>
     </Form>

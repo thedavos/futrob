@@ -7,7 +7,6 @@ import { PublicPortalLayout } from "./public-portal-layout.tsx";
 import { PortalSectionBones } from "./public-portal-skeleton-bones.tsx";
 import { teamStyles } from "./public-portal-team.styles.ts";
 import {
-  portalRankingKindFromSearch,
   portalRankingSearchSchema,
   portalSectionFromPathname,
   type PortalRef,
@@ -118,15 +117,11 @@ const TEAM_PAGE_PATH = /^\/[^/]+\/[^/]+\/teams\/[^/]+\/?$/;
 /** Full portal chrome while the competition identity is still loading. */
 export function PortalFrameLoading() {
   const { t } = useI18n();
-  const { pathname, search, searchStr } = useLocation();
+  const { pathname, search } = useLocation();
   const section = TEAM_PAGE_PATH.test(pathname) ? null : portalSectionFromPathname(pathname);
   const parsedSearch = portalRankingSearchSchema.safeParse(search);
   const rankingKind =
-    section === "rankings"
-      ? parsedSearch.success && parsedSearch.data.kind !== undefined
-        ? parsedSearch.data.kind
-        : portalRankingKindFromSearch(searchStr)
-      : undefined;
+    section === "rankings" && parsedSearch.success ? parsedSearch.data.kind : undefined;
   return (
     <PublicPortalLayout busyLabel={t("portal.loading.page")} section={section}>
       {section === null ? (

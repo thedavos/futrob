@@ -1,5 +1,3 @@
-"use client";
-
 import { applyStyles, Separator, Skeleton } from "@futrob/ui";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";

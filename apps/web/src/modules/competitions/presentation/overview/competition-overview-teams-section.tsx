@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import { Link } from "@tanstack/react-router";
 import type { CompetitionTeamManagementSummaryDto } from "@futrob/api-contracts";

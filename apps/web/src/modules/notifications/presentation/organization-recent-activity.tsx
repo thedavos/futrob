@@ -56,7 +56,7 @@ export type OrganizationRecentActivityState =
   | { readonly status: "error"; readonly retry: () => void }
   | { readonly status: "success"; readonly activities: readonly ActivityEntryDto[] };
 
-function RecentActivityView({
+export function RecentActivityView({
   source,
   state,
   now,
@@ -149,17 +149,6 @@ function RecentActivity({ source }: { readonly source: ActivityFeedSource }) {
   return <RecentActivityView source={source} state={state} />;
 }
 
-export function OrganizationRecentActivityView({
-  organizationId,
-  ...props
-}: {
-  readonly organizationId: string;
-  readonly state: OrganizationRecentActivityState;
-  readonly now?: Date;
-}) {
-  return <RecentActivityView source={{ kind: "organization", organizationId }} {...props} />;
-}
-
 export function OrganizationRecentActivity({
   organizationId,
 }: {
@@ -170,14 +159,4 @@ export function OrganizationRecentActivity({
 
 export function PlayerRecentActivity() {
   return <RecentActivity source={{ kind: "mine" }} />;
-}
-
-export function PlayerRecentActivityView({
-  state,
-  now,
-}: {
-  readonly state: OrganizationRecentActivityState;
-  readonly now?: Date;
-}) {
-  return <RecentActivityView source={{ kind: "mine" }} state={state} now={now} />;
 }

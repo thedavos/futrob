@@ -41,7 +41,6 @@ import {
 } from "./public-portal-model.ts";
 import { CoverFeaturedMatchCard, CoverGuideLinks } from "./public-portal-cover-hero.tsx";
 import { PortalEncounterList } from "./public-portal-shared.tsx";
-import { PortalError } from "./public-portal-states.tsx";
 import { coverStyles } from "./public-portal-cover.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
 
@@ -143,7 +142,6 @@ export function PortalCoverView({
   championGraphic,
   competition,
   leaders = [],
-  onCalendarRetry,
   portalRef,
   standings = null,
 }: {
@@ -151,7 +149,6 @@ export function PortalCoverView({
   readonly championGraphic?: GetPublicCoverResponse["championGraphic"];
   readonly competition: PublicCompetitionDto;
   readonly leaders?: readonly CoverLeaderItem[];
-  readonly onCalendarRetry?: () => void;
   readonly portalRef: PortalRef;
   readonly standings?: GetPublicStandingsResponse["standings"] | null;
 }) {
@@ -184,7 +181,7 @@ export function PortalCoverView({
     leader.teamName === competition.championName &&
     !table.rows.some((row, index) => index > 0 && row.position === 1);
   const showSummary = !!table || leaders.length > 0;
-  const showMatches = !!featured || !!onCalendarRetry || !showSummary || !finished;
+  const showMatches = !!featured || !showSummary || !finished;
   const championAction = championGraphic ? (
     <ChampionShareButton
       key={championGraphic.version}
@@ -202,7 +199,7 @@ export function PortalCoverView({
     />
   ) : null;
   const moreFixtures =
-    calendar && !onCalendarRetry && upcoming.length > 1 ? (
+    calendar && upcoming.length > 1 ? (
       <CoverCalendarSection
         repeatedRounds={repeatedRounds}
         portalRef={portalRef}
@@ -212,13 +209,7 @@ export function PortalCoverView({
       />
     ) : null;
   const singleMatch =
-    !!featured &&
-    !!table &&
-    !podium &&
-    !onCalendarRetry &&
-    results.length <= 1 &&
-    !moreFixtures &&
-    !next;
+    !!featured && !!table && !podium && results.length <= 1 && !moreFixtures && !next;
   const leadersCard = (
     <CoverLeadersCard fullWidth={singleMatch} leaders={leaders} portalRef={portalRef} />
   );
@@ -241,9 +232,7 @@ export function PortalCoverView({
           )}
         >
           {championAction}
-          {onCalendarRetry ? (
-            <PortalError onRetry={onCalendarRetry} />
-          ) : featured && calendar ? (
+          {featured && calendar ? (
             <>
               <CoverFeaturedMatchCard
                 competition={competition}

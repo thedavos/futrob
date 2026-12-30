@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import * as stylex from "@stylexjs/stylex";
 import type { CompetitionEntryDto, CompetitionEntryStatusDto } from "@futrob/api-contracts";
