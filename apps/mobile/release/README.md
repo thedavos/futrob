@@ -25,8 +25,9 @@ npm audit --omit=dev -w @futrob/mobile
 Export the mobile bundle for each platform with the candidate environment. Exclude the
 Test Store key from distribution builds. Keep source maps private. Follow the
 [Player Plus guide](revenuecat.md) for the migration order, catalog, environment checks
-and purchase scenarios. Before submitting iOS with purchases enabled, authorize and test
-the [App Review account](revenuecat.md#cuenta-de-app-review).
+and purchase scenarios. Use a dedicated QA account for TestFlight purchases and restores.
+Before submission, switch authorization to a [separate App Review account](revenuecat.md#entregar-a-apple-una-cuenta-free)
+and confirm that it stays on Free and opens the subscription picker. Close it without buying or restoring.
 
 ## Link the project and prepare credentials
 

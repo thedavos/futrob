@@ -94,7 +94,7 @@ La aplicación ya monta estas acciones en Perfil y en la vista previa de Player 
 
 ## 5. Verificar antes de publicar
 
-Usa dos jugadores aislados. Abre Perfil → Player Plus → Qué incluye Player Plus → Ver suscripciones. Cancela, simula un fallo y compra un mes. Comprueba el análisis, la renovación, el cierre de sesión y la restauración con el mismo jugador. Compra un año con el segundo. Revisa Perfil → Gestionar suscripción, la baja al final del periodo, la caducidad y el reembolso. Comprueba la denegación con el otro jugador y con una sesión revocada. Repite el recorrido con el paywall publicado y el sandbox de cada tienda. No autorices la venta con evidencias de Test Store únicamente.
+Usa dos jugadores de QA aislados. Reserva la cuenta que entregarás a Apple exclusivamente para la [comprobación final](#entregar-a-apple-una-cuenta-free). Abre Perfil → Player Plus → Qué incluye Player Plus → Ver suscripciones. Cancela, simula un fallo y compra un mes. Comprueba el análisis, la renovación, el cierre de sesión y la restauración con el mismo jugador. Compra un año con el segundo. Revisa Perfil → Gestionar suscripción, la baja al final del periodo, la caducidad y el reembolso. Comprueba la denegación con el otro jugador y con una sesión revocada. Repite el recorrido con el paywall publicado y el sandbox de cada tienda. No autorices la venta con evidencias de Test Store únicamente.
 
 ### Pruebas cruzadas con web y cuenta
 
@@ -120,17 +120,28 @@ El [perfil de distribución](../eas.json) usa la API de producción, pero Apple 
 - Si la cuenta tiene una suscripción real vigente o con renovación pendiente, la API responde `sandbox: false` y bloquea otra compra en web y móvil. El bloqueo también se aplica a las suscripciones canceladas hasta que termine el periodo pagado.
 - El acceso requiere que RevenueCat confirme el derecho `futrob_player_plus`. Si lo vincula a una compra sandbox reembolsada y también existe una suscripción real, el bloqueo de compra se mantiene. Revisa el derecho en RevenueCat antes de continuar.
 
-#### Preparar la revisión
+#### Separar QA de App Review
 
-1. Crea la cuenta de revisión en producción con el registro normal y verifica su correo. No le asignes Player Plus ni un beneficio de organización, porque ocultarían la compra.
-2. Obtén su `actors.id` con una consulta de solo lectura. Esta variable no admite el correo ni el App User ID de RevenueCat.
-3. Inicia sesión con ella en la app y pulsa «Ver suscripciones» una vez, sin comprar. Así se crea su App User ID, un UUID distinto del `ActorId`. Consúltalo en `billing_player_plus_preferences.store_customer_id` con una lectura.
-4. En RevenueCat, abre la configuración general del proyecto y ajusta [Sandbox Testing Access](https://www.revenuecat.com/docs/projects/sandbox-access) a **Allowed App User IDs only**. Agrega ese App User ID y conserva los de las cuentas de prueba que ya uses. Si falta, RevenueCat no concede el permiso y Player Plus sigue inactivo aunque la API lo autorice.
-5. Define `REVENUECAT_APP_REVIEW_ACTOR_ID` en el servicio de la API de producción y despliega. Conserva `REVENUECAT_ENVIRONMENT=production`.
-6. Con el binario que vas a enviar, instalado desde TestFlight, compra y restaura con esa cuenta. Comprueba que Player Plus se activa.
-7. Repite la compra de sandbox con otra cuenta y comprueba que sigue en Free.
-8. Introduce las credenciales de la cuenta de revisión en los campos de inicio de sesión de App Review. No las guardes en el repositorio.
+Usa dos cuentas de Futrob distintas en producción. **QA** realiza las compras y restauraciones. **App Review** debe llegar a Apple en Free. Las [suscripciones de TestFlight](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testing-subscriptions-and-in-app-purchases-in-testflight) pueden renovarse después de la prueba. Con Plus activo, Perfil muestra «Gestionar suscripción» y oculta el selector.
 
-Al terminar la revisión, borra la variable, despliega y retira el App User ID de Sandbox Testing Access. El acceso de sandbox desaparece en la siguiente consulta del plan. Vuelve a definirla antes de cada envío que Apple deba revisar con compras.
+1. Crea ambas cuentas con correos verificados y completa el registro. No les asignes Plus ni beneficios de organización. Para App Review usa una cuenta nueva, sin historial de compras. Para la comprobación final utiliza otro dispositivo con una cuenta de tienda que no haya participado en las compras de QA.
+2. Para cada cuenta, obtén su `actors.id` con una consulta de solo lectura. Abre Perfil → Player Plus → Qué incluye Player Plus → Ver suscripciones y cierra el selector sin comprar ni restaurar. Así se crea su App User ID de RevenueCat. Consulta `billing_player_plus_preferences.store_customer_id` para ese actor. Comprueba que las cuentas tienen identificadores distintos.
+3. Mantén `REVENUECAT_ENVIRONMENT=production`. La API recibe un solo `ActorId` en `REVENUECAT_APP_REVIEW_ACTOR_ID`. En RevenueCat, usa [Sandbox Testing Access](https://www.revenuecat.com/docs/projects/sandbox-access) con **Allowed App User IDs only** y el App User ID correspondiente. Conserva las autorizaciones ajenas a esta prueba.
 
-Las pruebas automatizadas simulan la respuesta de RevenueCat. El [P1 de App Review](https://github.com/thedavos/futrob/pull/572#discussion_r5088520357) necesita además los pasos 6 y 7 con el binario real antes del envío.
+#### Validar compras con QA
+
+1. Autoriza el App User ID de QA en RevenueCat. Configura la API con el `ActorId` de QA y despliega.
+2. Instala el candidato desde TestFlight. Con QA, comprueba la compra, la activación de Player Plus y el acceso al análisis. Valida también la restauración con esa misma cuenta de QA y su cuenta de tienda. Si ya muestra «Gestionar suscripción», volver a iniciar sesión solo demuestra que el plan persiste. Registra la prueba de «Restaurar compras» por separado y déjala pendiente si no pudiste ejecutarla.
+3. Conserva el resultado de QA y cierra sesión. Nunca entregues a Apple las credenciales de QA.
+
+#### Entregar a Apple una cuenta Free
+
+1. Autoriza el App User ID de **App Review** en RevenueCat. **Sustituye** el `ActorId` de QA por el de App Review en `REVENUECAT_APP_REVIEW_ACTOR_ID` y despliega antes del envío.
+2. Mientras el derecho de prueba de QA siga vigente en RevenueCat, comprueba que la API de Futrob devuelve Free para QA tras el cambio. Retira de RevenueCat el permiso temporal de QA. Si la compra ya caducó, repite el control con una cuenta de prueba sin autorización en la API y una compra sandbox vigente.
+3. Con el mismo binario candidato y la cuenta final de App Review, confirma en Perfil que el plan es Free. Abre **Player Plus → Qué incluye Player Plus → Ver suscripciones**. Comprueba que aparecen los planes mensual y anual con sus precios. **Cierra el selector sin comprar ni restaurar.**
+4. Vuelve a comprobar que la cuenta sigue en Free y que el selector puede abrirse de nuevo. Al cerrarlo, comprueba que la tienda de Futrob devuelve `sandbox: true`, `active: false` y `canPurchase: true` para esa cuenta. Si aparece «Gestionar suscripción», existe una reserva pendiente o falla alguna comprobación, detén el envío. Si hubo una compra accidental, prepara otra cuenta limpia y repite la autorización y las comprobaciones finales.
+5. Introduce solo las credenciales de la cuenta final en los campos de inicio de sesión de App Review. Incluye la ruta al selector en las notas de revisión. No guardes credenciales en el repositorio. Mantén ambas autorizaciones de esa cuenta hasta que Apple termine la revisión.
+
+Al finalizar, elimina la variable de la API, despliega y retira el permiso temporal de RevenueCat. El acceso de prueba desaparece en la siguiente consulta del plan. Repite la comprobación con una cuenta Free antes de cada envío.
+
+Las pruebas automatizadas simulan RevenueCat. Conserva evidencias separadas de la activación y restauración de QA, la denegación a la cuenta sin autorización y el selector disponible en Free para Apple, sin credenciales ni identificadores personales.
