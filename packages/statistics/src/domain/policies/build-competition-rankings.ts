@@ -1,5 +1,6 @@
 import { assertNever, type TeamId } from "@futrob/shared-kernel";
 import {
+  DEFAULT_RANKING_ELIGIBILITY,
   RANKING_FORMULA_VERSION,
   RANKING_KINDS,
   type RankingEligibilityConfig,
@@ -12,17 +13,17 @@ import {
   isProviderContribution,
   type TeamMatchContribution,
 } from "../entities/team-match-contribution.ts";
-import { isEligibleForRanking, resolveRankingEligibility } from "./ranking-eligibility.ts";
+import { isEligibleForRanking } from "./ranking-eligibility.ts";
 
 export function buildCompetitionRankings(input: {
   readonly competitionId: RankingSnapshot["competitionId"];
   readonly organizationId: RankingSnapshot["organizationId"];
   readonly playerContributions: readonly PlayerMatchContribution[];
   readonly teamContributions: readonly TeamMatchContribution[];
-  readonly eligibility?: Partial<RankingEligibilityConfig>;
+  readonly eligibility?: RankingEligibilityConfig;
   readonly updatedAt: Date;
 }): RankingSnapshot[] {
-  const eligibility = resolveRankingEligibility(input.eligibility);
+  const eligibility = input.eligibility ?? DEFAULT_RANKING_ELIGIBILITY;
   const matchedPlayers = input.playerContributions.filter(
     (contribution) =>
       contribution.correlationStatus === "matched" && contribution.playerProfileId !== null,

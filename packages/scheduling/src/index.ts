@@ -150,11 +150,7 @@ export {
   ScheduleChangeRequestNotFound,
   ScheduleChangeVersionConflict,
 } from "./domain/errors/schedule-change-request.errors.ts";
-export {
-  fixtureGenerationFingerprint,
-  fixtureGenerationKey,
-  generateFixturePlan,
-} from "./domain/policies/generate-fixture-plan.ts";
+export { generateFixturePlan } from "./domain/policies/generate-fixture-plan.ts";
 export { selectRescheduleStageRules } from "./domain/policies/select-reschedule-stage-rules.ts";
 export { requiredScheduleChangeAuthorities } from "./domain/policies/schedule-change-approval.ts";
 export type { CompetitionWallTime } from "./domain/policies/interpret-competition-wall-time.ts";

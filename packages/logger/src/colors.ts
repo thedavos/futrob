@@ -32,14 +32,12 @@ export function colorStatus(status: number): string {
   return GREEN;
 }
 
-export function levelLabelColor(level: "debug" | "info" | "warn" | "error"): string {
+export function levelLabelColor(level: "info" | "warn" | "error"): string {
   switch (level) {
     case "error":
       return `${BOLD}${RED}`;
     case "warn":
       return YELLOW;
-    case "debug":
-      return DIM;
     case "info":
       return CYAN;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { isEligibleForRanking, resolveRankingEligibility } from "./ranking-eligibility.ts";
+import { isEligibleForRanking } from "./ranking-eligibility.ts";
 
 describe("ranking eligibility (DEC-043)", () => {
   it("excludes a player with fewer than 3 matches and under 60% team minutes", () => {
@@ -50,17 +50,5 @@ describe("ranking eligibility (DEC-043)", () => {
         teamMinutes: 0,
       }),
     ).toBe(false);
-  });
-
-  it("honours an eligibility override on rebuild input", () => {
-    expect(
-      isEligibleForRanking({
-        matchesPlayed: 3,
-        playerMinutes: 90,
-        teamMinutes: 270,
-        eligibility: { minimumMatches: 5 },
-      }),
-    ).toBe(false);
-    expect(resolveRankingEligibility().minimumTeamMinutesRatio).toBe(0.6);
   });
 });

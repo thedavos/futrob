@@ -10,7 +10,8 @@ import type { Pool } from "pg";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import { SchedulingEncounterStageReader } from "@/adapters/statistics/encounter-stage-reader.ts";
 import { CachedGameDataProviderAdapter } from "@/adapters/game-data/resilience/cached-game-data-provider.adapter.ts";
-import { EaClubsGameDataAdapter, ManualGameDataAdapter } from "@/adapters/game-data/internal.ts";
+import { EaClubsGameDataAdapter } from "@/adapters/game-data/ea-clubs/ea-clubs-game-data.adapter.ts";
+import { ManualGameDataAdapter } from "@/adapters/game-data/manual/manual-game-data.adapter.ts";
 import { AdministrativeOriginBridge } from "@/adapters/results/administrative-origin.bridge.ts";
 import { FixtureSeriesResolutionReader } from "@/adapters/results/series-resolution.bridge.ts";
 import {

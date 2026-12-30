@@ -2,7 +2,6 @@ import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { Effect } from "effect";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
-import type { ClientConfig } from "../lib/futrob-client.ts";
 import { UsageError } from "../lib/errors.ts";
 import type { CliError } from "../lib/errors.ts";
 import { flagString, parseCommon } from "../lib/parse-flags.ts";
@@ -17,17 +16,11 @@ const USAGE = `Uso:
   npm run cli -- team-crests-run
   npm run cli -- provider-health [providerKey=ea-clubs]`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 export function clubGet(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [externalClubId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const club = yield* apiCall(configOf(common), (client) =>
-      client.gameData.clubs.retrieve(externalClubId),
-    );
+    const club = yield* apiCall(common, (client) => client.gameData.clubs.retrieve(externalClubId));
     if (common.json) {
       printJson(club);
       return 0;
@@ -41,7 +34,7 @@ export function clubMatches(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [externalClubId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.gameData.clubs.matches(externalClubId),
     );
     if (common.json) {
@@ -72,9 +65,7 @@ export function syncJobEnqueue(raw: string[]): Effect.Effect<number, CliError> {
       matchType: flagString(common.flags, "match-type") ?? "club_match",
       maxResultCount: Number(flagString(common.flags, "max") ?? 10),
     };
-    const job = yield* apiCall(configOf(common), (client) =>
-      client.gameData.syncJobs.enqueue(input),
-    );
+    const job = yield* apiCall(common, (client) => client.gameData.syncJobs.enqueue(input));
     if (common.json) {
       printJson(job);
     } else {
@@ -88,7 +79,7 @@ export function syncJobRun(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [jobId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const job = yield* apiCall(configOf(common), (client) => client.gameData.syncJobs.run(jobId));
+    const job = yield* apiCall(common, (client) => client.gameData.syncJobs.run(jobId));
     if (common.json) {
       printJson(job);
     } else {
@@ -101,7 +92,7 @@ export function syncJobRun(raw: string[]): Effect.Effect<number, CliError> {
 export function syncJobRunNext(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
-    const job = yield* apiCall(configOf(common), (client) => client.gameData.syncJobs.runNext());
+    const job = yield* apiCall(common, (client) => client.gameData.syncJobs.runNext());
     if (job === null) {
       print("No hay jobs en cola (204).");
       return 0;
@@ -122,9 +113,7 @@ export function syncJobRunNext(raw: string[]): Effect.Effect<number, CliError> {
 export function teamCrestsRun(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
-    const summary = yield* apiCall(configOf(common), (client) =>
-      client.teams.runExternalClubCrestChecks(),
-    );
+    const summary = yield* apiCall(common, (client) => client.teams.runExternalClubCrestChecks());
     if (common.json) {
       printJson(summary);
     } else {
@@ -149,7 +138,7 @@ export function providerHealth(raw: string[]): Effect.Effect<number, CliError> {
         usage: USAGE,
       });
     }
-    const health = yield* apiCall(configOf(common), (client) =>
+    const health = yield* apiCall(common, (client) =>
       client.gameData.providers.health(providerKey),
     );
     if (common.json) {

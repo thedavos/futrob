@@ -4,7 +4,6 @@ import {
   createConfiguredDraft,
   createTeam,
   enrollTeams,
-  HOURS,
   limaEvening,
   matchRules,
   type CompetitionHandle,
@@ -18,8 +17,6 @@ import { openOrganization } from "./orgs.ts";
 import type { People } from "./people.ts";
 import { seedClausuraStories } from "./clausura.ts";
 import { buildCompetition, closeCompetition, playAllRounds } from "./rounds.ts";
-
-const DAY_MS = 24 * HOURS;
 
 interface ClubSpec {
   readonly name: string;
@@ -273,8 +270,8 @@ export async function seedLigaAndina(
     maxTeams: 10,
     regularStage: matchRules({ officialMatchesPerEncounter: 2, resolutionMode: "aggregate_score" }),
     knockoutStage: null,
-    startsOn: new Date(context.now.getTime() + 21 * DAY_MS),
-    endsOn: new Date(context.now.getTime() + 90 * DAY_MS),
+    startsOn: context.daysFromNow(21),
+    endsOn: context.daysFromNow(90),
   });
   await context.as(organizer).competitions.openRegistration(org.id, aperturaId);
   await enrollTeams(context, org, aperturaId, [

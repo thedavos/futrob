@@ -60,10 +60,6 @@ export function initSentry(env: { nodeEnv?: string }): void {
   Sentry.init(nodeOptions);
 }
 
-export function isSentryEnabled(): boolean {
-  return Sentry.getClient() !== undefined;
-}
-
 /** Captures unexpected defects at execution boundaries; ignores expected failures. */
 export function captureUnexpectedError(cause: unknown): void {
   if (!Sentry.getClient()) return;

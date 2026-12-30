@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ProviderMatch, ProviderPlayerMatchStats } from "../entities/provider-match.ts";
-import { findPlayerAppearance, findPlayerAppearances } from "./player-appears-in-provider-match.ts";
+import { findPlayerAppearances } from "./player-appears-in-provider-match.ts";
 
 describe("findPlayerAppearances", () => {
   it("returns every roster row that matches the account", () => {
@@ -35,24 +35,6 @@ describe("findPlayerAppearances", () => {
         },
       ]),
     ).toEqual([]);
-  });
-});
-
-describe("findPlayerAppearance", () => {
-  it("returns the first matching roster row", () => {
-    const match = providerMatch([
-      playerStats({ displayName: "davos282", externalClubId: "2" }),
-      playerStats({ displayName: "davos282", externalClubId: "10754" }),
-    ]);
-    expect(
-      findPlayerAppearance(match, [
-        {
-          identifier: "davos282",
-          normalizedIdentifier: "davos282",
-          providerExternalPlayerId: null,
-        },
-      ])?.externalClubId,
-    ).toBe("2");
   });
 });
 

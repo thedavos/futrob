@@ -12,7 +12,7 @@ vi.mock("@sentry/node", () => ({
 
 // Test files share modules here, so load a copy of sentry.ts that sees the mock.
 vi.resetModules();
-const { captureUnexpectedError, initSentry, isSentryEnabled } = await import("./sentry.ts");
+const { captureUnexpectedError, initSentry } = await import("./sentry.ts");
 
 // The next file in this worker must load sentry.ts with the real SDK.
 afterAll(() => {
@@ -48,10 +48,8 @@ describe("API Sentry", () => {
 
   it("does not initialize in development", () => {
     process.env.SENTRY_DSN = "https://public@o0.ingest.sentry.io/1";
-    getClient.mockReturnValue(undefined);
     initSentry({ nodeEnv: "development" });
     expect(init).not.toHaveBeenCalled();
-    expect(isSentryEnabled()).toBe(false);
   });
 
   it("initializes in production with service tags and no PII", () => {

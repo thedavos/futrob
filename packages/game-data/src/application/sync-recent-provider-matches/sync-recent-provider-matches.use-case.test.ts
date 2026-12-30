@@ -77,7 +77,6 @@ function harness(ingest: ProviderMatchIngestionPort["ingestRecentMatches"]) {
   const useCase = new SyncRecentProviderMatchesUseCase({
     ingestions: { get: () => ({ key: "ea-clubs", ingestRecentMatches: ingest }) },
     rawObservations: {
-      append: () => Promise.reject(new Error("observations must be appended together")),
       async appendMany(observations) {
         committed.appendCalls += 1;
         pending.push(() => committed.observations.push(...observations));
