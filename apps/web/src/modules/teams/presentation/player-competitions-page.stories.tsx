@@ -7,6 +7,8 @@ import type { PlayerCompetitionsSearch } from "./player-competitions-model.ts";
 import { useMemo, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { PlayerCompetitionsExplorePage } from "@/modules/competitions/presentation/explore/explore-competitions-page.tsx";
+import type { ExploreCompetitionsSearch } from "@/modules/competitions/presentation/explore/explore-search.ts";
 import type { PlayerStoryState } from "./player-story-client.ts";
 import {
   playerTeamMembershipFixture,
@@ -16,6 +18,11 @@ import {
 } from "./player-story-fixtures.ts";
 import { PlayerCompetitionsPage } from "./player-competitions-page.tsx";
 import { PlayerStoryShell, PlayerStoryStub, type PlayerStoryRoute } from "./player-story-shell.tsx";
+
+function ExploreStoryRoute() {
+  const [search, setSearch] = useState<ExploreCompetitionsSearch>({});
+  return <PlayerCompetitionsExplorePage onSearchChange={setSearch} search={search} />;
+}
 
 const SCENARIO_IDS = ["ready", "empty", "emptyMultipleClubs", "loading", "error"] as const;
 
@@ -94,6 +101,7 @@ function MineStoryRoute() {
 }
 const COMPETITION_ROUTES: readonly PlayerStoryRoute[] = [
   { path: "/player/competitions", component: MineStoryRoute },
+  { path: "/player/competitions/explore", component: ExploreStoryRoute },
   {
     path: "/player/game-accounts",
     component: () => <PlayerStoryStub label="Datos de juego (stub de Storybook)" />,
