@@ -46,7 +46,7 @@ describe("HttpClient request correlation", () => {
     ).rejects.toMatchObject({ requestId, status: 401 });
   });
 
-  it("propagates retryAfterSeconds from a typed rate-limit response", async () => {
+  it("reads retryAfterSeconds from the rate-limit body when no header is sent", async () => {
     const client = new HttpClient({
       baseUrl: "https://api.futrob.test",
       fetchImpl: async () =>
@@ -56,7 +56,7 @@ describe("HttpClient request correlation", () => {
             messageKey: "errors.api.rate_limited",
             retryAfterSeconds: 37,
           },
-          { status: 429, headers: { "Retry-After": "37" } },
+          { status: 429 },
         ),
     });
 

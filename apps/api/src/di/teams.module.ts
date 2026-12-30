@@ -249,6 +249,7 @@ export function createTeamsModule(input: {
       ...shared,
     }),
     listMyRosterInvitations: new ListMyRosterInvitationsUseCase({
+      clock: shared.clock,
       invitations: rosterInvitations,
     }),
     respondToRosterInvitation: new RespondToRosterInvitationUseCase({

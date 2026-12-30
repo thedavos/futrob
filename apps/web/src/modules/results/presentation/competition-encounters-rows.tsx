@@ -1,11 +1,10 @@
-"use client";
 import { MatchScore, MatchMarker } from "@/shared/presentation/match-score.tsx";
 import { rounds } from "./competition-encounters-rounds.styles.ts";
 
 import { useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarBlankIcon, EyeIcon } from "@phosphor-icons/react";
-import type { CompetitionEncounterDto, CompetitionEncounterStatusDto } from "@futrob/api-contracts";
+import type { CompetitionEncounterDto } from "@futrob/api-contracts";
 import {
   applyStyles,
   Button,
@@ -119,7 +118,7 @@ export function EncounterRow({
       {team(home.name, true)}
       {score ? (
         <div {...applyStyles(rounds.result)}>
-          <ScoreCenter encounterStatus={status} score={score} t={t} />
+          <ScoreCenter score={score} t={t} />
         </div>
       ) : (
         <span aria-hidden {...applyStyles(typography.caption, rounds.desktop, rounds.muted)}>
@@ -266,13 +265,11 @@ export function scoreAccessibleLabel(score: EncounterScoreView, t: Translator): 
 
 /** Visual score only: the row's description carries the spoken one. */
 export function ScoreCenter({
-  encounterStatus,
   onPitch = false,
   score,
   t,
 }: {
   readonly onPitch?: boolean;
-  readonly encounterStatus: CompetitionEncounterStatusDto;
   readonly score: EncounterScoreView | null;
   readonly t: Translator;
 }) {
@@ -302,23 +299,10 @@ export function ScoreCenter({
     );
   }
 
-  if (encounterStatus === "awaiting_result" || onPitch) {
-    return (
-      <div {...applyStyles(styles.scoreCenter)}>
-        <span
-          aria-hidden="true"
-          {...applyStyles(styles.scorePending, onPitch && styles.pitchPlaceholder)}
-        >
-          – : –
-        </span>
-      </div>
-    );
-  }
-
   return (
     <div {...applyStyles(styles.scoreCenter)}>
-      <span aria-hidden="true" {...applyStyles(styles.vs)}>
-        {t("encounter.vs")}
+      <span aria-hidden="true" {...applyStyles(styles.scorePending, styles.pitchPlaceholder)}>
+        – : –
       </span>
     </div>
   );

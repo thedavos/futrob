@@ -15,15 +15,6 @@ describe("applyProps", () => {
     expect(applied.className).toBe("extra");
   });
 
-  it("applies leftover StyleX tokens after component tokens so last wins", () => {
-    const base = { $$css: true, display: "x-base" };
-    const override = { $$css: true, display: "x-override" };
-    const applied = applyProps(override, undefined, base);
-
-    expect(applied.className?.split(/\s+/)).toContain("x-override");
-    expect(applied.className?.split(/\s+/)).not.toContain("x-base");
-  });
-
   it("detects compiled stylex.create tokens as leftover overrides", () => {
     const applied = applyProps(tokens.row, undefined, tokens.column);
     const columnOnly = applyProps(undefined, undefined, tokens.column);

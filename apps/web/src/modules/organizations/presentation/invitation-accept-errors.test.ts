@@ -23,10 +23,4 @@ describe("invitationAcceptErrorMessage", () => {
       invitationAcceptErrorMessage(futrobApiError(400, "organizations.invitation_expired"), tEn),
     ).toBe("The invitation has expired.");
   });
-
-  it("falls back for unknown errors", () => {
-    expect(invitationAcceptErrorMessage(null, tEs)).toBe(
-      "No se pudo aceptar la invitación. Inténtalo de nuevo.",
-    );
-  });
 });

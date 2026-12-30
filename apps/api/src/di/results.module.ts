@@ -37,16 +37,9 @@ import type {
 } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import {
-  InMemoryOfficialMatchSelectionRepository,
-  InMemoryOfficialResultRepository,
-  PostgresOfficialMatchSelectionRepository,
-  PostgresOfficialResultRepository,
-} from "@/adapters/results/official-result.repository.ts";
-import {
   InMemoryEncounterCandidateAssociationRepository,
   PostgresEncounterCandidateAssociationRepository,
 } from "@/adapters/results/encounter-candidate-association.repository.ts";
-import { CryptoIdGenerator, SystemClock } from "@/adapters/organizations/crypto-ports.ts";
 import { NodeSelectionCommandDigest } from "@/adapters/results/selection-command-digest.ts";
 import { EncounterOfficialStateReader } from "@/adapters/results/encounter-official-state.reader.ts";
 
@@ -62,33 +55,17 @@ export function createResultsModule(input: {
   readonly administrativeOrigins: AdministrativeOriginReaderPort;
   /** Series rule the bracket advances an Encounter with, to judge an administrative winner. */
   readonly seriesResolution: SeriesResolutionReaderPort;
-  readonly results?: OfficialResultRepository;
-  readonly selections?: OfficialMatchSelectionRepository & SelectionDisputeReaderPort;
-  readonly associations?: EncounterCandidateAssociationRepository;
-  readonly clock?: ClockPort;
-  readonly ids?: IdGeneratorPort;
-  /** Signs a selection cancelled without an organizer behind the change. */
+  readonly results: OfficialResultRepository;
+  readonly selections: OfficialMatchSelectionRepository & SelectionDisputeReaderPort;
+  readonly clock: ClockPort;
+  readonly ids: IdGeneratorPort;
 }) {
-  const clock = input.clock ?? new SystemClock();
-  const ids = input.ids ?? new CryptoIdGenerator();
-  const selections: OfficialMatchSelectionRepository & SelectionDisputeReaderPort =
-    input.selections ??
-    (input.pool
-      ? new PostgresOfficialMatchSelectionRepository(input.pool)
-      : new InMemoryOfficialMatchSelectionRepository());
-  const results: OfficialResultRepository =
-    input.results ??
-    (input.pool
-      ? new PostgresOfficialResultRepository(input.pool)
-      : new InMemoryOfficialResultRepository());
-  const associations: EncounterCandidateAssociationRepository =
-    input.associations ??
-    (input.pool
-      ? new PostgresEncounterCandidateAssociationRepository(input.pool)
-      : new InMemoryEncounterCandidateAssociationRepository());
+  const { clock, ids, selections, results } = input;
+  const associations: EncounterCandidateAssociationRepository = input.pool
+    ? new PostgresEncounterCandidateAssociationRepository(input.pool)
+    : new InMemoryEncounterCandidateAssociationRepository();
 
   const officialResultReader: OfficialResultReaderPort = {
-    getApprovedByEncounter: (encounterId) => results.findApprovedByEncounter(encounterId),
     getLatestByEncounter: (encounterId) => results.findLatestByEncounter(encounterId),
     getById: (officialResultId) => results.findById(officialResultId),
     listByCompetition: (competitionId, organizationId) =>

@@ -17,7 +17,6 @@ playwright-report/
 test-results/
 **/screenshots/**
 *.tsbuildinfo
-apps/web/src/paraglide/
 .tanstack/
 .vite-hooks/
 

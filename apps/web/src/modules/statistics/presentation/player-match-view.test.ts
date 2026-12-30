@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { recentProviderMatchFixture } from "./player-matches-page.fixtures.ts";
 import {
-  appearanceContribution,
   calendarDayKind,
   filterMatchesByMode,
   formTimeline,
@@ -96,17 +95,6 @@ describe("matchOutcome", () => {
   });
 });
 
-describe("appearanceContribution", () => {
-  it("classifies contributed, blank and unknown appearances", () => {
-    expect(appearanceContribution({ goals: 1, assists: 0 })).toBe("contributed");
-    expect(appearanceContribution({ goals: null, assists: 2 })).toBe("contributed");
-    expect(appearanceContribution({ goals: 0, assists: 0 })).toBe("blank");
-    expect(appearanceContribution({ goals: null, assists: null })).toBe("unknown");
-    expect(appearanceContribution({ goals: 0, assists: null })).toBe("unknown");
-    expect(appearanceContribution({ goals: null, assists: 0 })).toBe("unknown");
-  });
-});
-
 describe("summarizeMatchRecord", () => {
   it("aggregates wins, draws, losses, goals, assists and average rating", () => {
     const summary = summarizeMatchRecord([
@@ -138,8 +126,6 @@ describe("summarizeMatchRecord", () => {
       ratingSampleCount: 2,
       contributions: {
         playedAppearances: 3,
-        contributed: { kind: "ready", contributed: 3, known: 3 },
-        pace: { kind: "ready", rate: 1 },
         teamGoalShare: { kind: "ready", ratio: 1 },
       },
     });
@@ -155,8 +141,6 @@ describe("summarizeMatchRecord", () => {
     expect(summary.averageRating).toBeNull();
     expect(summary.contributions).toEqual({
       playedAppearances: 1,
-      contributed: { kind: "unknown" },
-      pace: { kind: "unknown" },
       teamGoalShare: { kind: "unknown" },
     });
   });
@@ -168,12 +152,6 @@ describe("summarizeMatchRecord", () => {
     expect(summary.goals).toBe(2);
     expect(summary.assists).toBeNull();
     expect(summary.goalsPlusAssists).toBe(2);
-    expect(summary.contributions.contributed).toEqual({
-      kind: "ready",
-      contributed: 1,
-      known: 1,
-    });
-    expect(summary.contributions.pace).toEqual({ kind: "ready", rate: 2 });
     expect(summary.contributions.teamGoalShare).toEqual({ kind: "ready", ratio: 1 });
   });
 
@@ -235,42 +213,9 @@ describe("summarizeMatchRecord", () => {
       ratingSampleCount: 1,
       contributions: {
         playedAppearances: 1,
-        contributed: { kind: "ready", contributed: 1, known: 1 },
-        pace: { kind: "ready", rate: 2 },
         teamGoalShare: { kind: "ready", ratio: 0.5 },
       },
     });
-  });
-
-  it("treats 0 G+A as a blank appearance and ignores unknown G+A in the ratio", () => {
-    const summary = summarizeMatchRecord([
-      recentProviderMatchFixture({ appearance: { goals: 1, assists: 0 } }),
-      recentProviderMatchFixture({
-        id: "blank",
-        appearance: { goals: 0, assists: 0 },
-      }),
-      recentProviderMatchFixture({
-        id: "unknown",
-        appearance: { goals: null, assists: null },
-      }),
-    ]);
-    expect(summary.contributions.playedAppearances).toBe(3);
-    expect(summary.contributions.contributed).toEqual({
-      kind: "ready",
-      contributed: 1,
-      known: 2,
-    });
-    expect(summary.goalsPlusAssists).toBe(1);
-    expect(summary.contributions.pace).toEqual({ kind: "ready", rate: 1 / 3 });
-  });
-
-  it("does not treat a one-sided null as a blank appearance", () => {
-    const summary = summarizeMatchRecord([
-      recentProviderMatchFixture({ appearance: { goals: null, assists: 0 } }),
-    ]);
-    expect(summary.contributions.playedAppearances).toBe(1);
-    expect(summary.contributions.contributed).toEqual({ kind: "unknown" });
-    expect(summary.contributions.pace).toEqual({ kind: "unknown" });
   });
 
   it("shares player goals against listed club goals from played matches", () => {
@@ -288,7 +233,6 @@ describe("summarizeMatchRecord", () => {
       }),
     ]);
     expect(summary.contributions.teamGoalShare).toEqual({ kind: "ready", ratio: 0.75 });
-    expect(summary.contributions.pace).toEqual({ kind: "ready", rate: 4 });
   });
 
   it("marks goal share as noClubGoals when the club scored none", () => {

@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import type { OrganizationPlan } from "@futrob/api-contracts";
 import { Alert, AlertDescription, applyStyles } from "@futrob/ui";

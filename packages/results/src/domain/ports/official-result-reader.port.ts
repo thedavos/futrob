@@ -6,7 +6,6 @@ import type { OfficialResult, OfficialResultScoreSummary } from "../entities/off
  * Statistics projection looks up by id or latest revision of any status.
  */
 export interface OfficialResultReaderPort {
-  getApprovedByEncounter(encounterId: EncounterId): Promise<OfficialResult | null>;
   getLatestByEncounter(encounterId: EncounterId): Promise<OfficialResult | null>;
   getById(officialResultId: string): Promise<OfficialResult | null>;
   listByCompetition(

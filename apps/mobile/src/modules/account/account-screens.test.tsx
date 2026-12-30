@@ -1,3 +1,4 @@
+import { Linking, Platform } from "react-native";
 import { mockAppState } from "../../../test/app-state";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,7 +24,9 @@ const SCHEDULED = {
   blockers: [],
 };
 
+const platform = Platform.OS;
 afterEach(async () => {
+  Platform.OS = platform;
   cleanupApp();
   resetInvitationLinkAcceptForTests();
   await clearPendingInvitation();
@@ -74,6 +77,32 @@ function accountApi(state: { deletion: unknown }, extra: Record<string, FakeRout
 }
 
 describe("account navigation on mobile", () => {
+  it("saves the player name only after the account service accepts the change", async () => {
+    const changes: unknown[] = [];
+    accountApi(
+      { deletion: ACTIVE },
+      {
+        "/api/auth/update-user": (_url, init) => {
+          changes.push(JSON.parse(String(init?.body)));
+          return changes.length === 1
+            ? Response.json({ code: "UNAVAILABLE" }, { status: 503 })
+            : Response.json({ status: true });
+        },
+      },
+    );
+    await saveSession(ANA);
+    const user = userEvent.setup();
+    renderApp("/account");
+    const name = await screen.findByDisplayValue("Ana");
+    await user.type(name, " Rojas ");
+    const save = screen.getByRole("button", { name: "Guardar cambios" });
+    await user.click(save);
+    await screen.findByRole("alert");
+    expect((await getSession())?.user.name).toBe("Ana");
+    await user.click(save);
+    await waitFor(async () => expect((await getSession())?.user.name).toBe("Ana Rojas"));
+    expect(changes).toEqual([{ name: "Ana Rojas" }, { name: "Ana Rojas" }]);
+  });
   it("leaves a directly opened account menu through the destination gate", async () => {
     accountApi({ deletion: ACTIVE });
     await saveSession(ANA);
@@ -199,6 +228,30 @@ describe("account deletion on mobile", () => {
     queryClient.clear();
   });
 
+  it.each([
+    ["ios", "Google Play", "https://play.google.com/store/account/subscriptions"],
+    ["android", "App Store", "https://apps.apple.com/account/subscriptions/"],
+  ] as const)(
+    "warns about continued billing on %s and lets the owner delete even with a subscription from %s",
+    async (os, store, url) => {
+      Platform.OS = os;
+      const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+      const state = { deletion: ACTIVE as unknown };
+      accountApi(state);
+      await saveSession(ANA);
+      const user = userEvent.setup();
+      renderApp("/account/delete");
+      const password = await screen.findByLabelText("Contraseña");
+      expect(screen.getByText(/seguirá cobrando/)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Gestionar en " + store }));
+      expect(open).toHaveBeenCalledWith(url);
+      await user.type(password, "secret-pass");
+      await user.click(screen.getByRole("button", { name: "Eliminar mi cuenta" }));
+      await waitFor(() => expect(currentLocation()?.pathname).toBe("/(auth)/login"));
+      expect(state.deletion).toEqual(SCHEDULED);
+    },
+  );
+
   it("explains each responsibility to hand over instead of offering the request", async () => {
     accountApi({
       deletion: {
@@ -231,7 +284,7 @@ describe("account deletion on mobile", () => {
 
     await screen.findByText("Tu cuenta se eliminará el 10 de diciembre de 2026");
     await user.click(screen.getByRole("button", { name: "Cancelar eliminación" }));
-    await user.click(await screen.findByRole("tab", { name: "Más" }));
+    await user.click(await screen.findByRole("tab", { name: "Perfil" }));
     await user.click(await screen.findByRole("button", { name: "Cuenta" }));
     await user.click(await screen.findByRole("button", { name: "Eliminar cuenta" }));
 
@@ -320,7 +373,7 @@ describe("email verification on mobile", () => {
     accountApi(
       { deletion: ACTIVE },
       {
-        "/competitions/invitations/accept": accept,
+        "/invitations/accept": accept,
         "/api/auth/get-session": () =>
           Response.json({ user: { email: ANA.user.email, emailVerified } }),
         "/api/auth/send-verification-email": (_url, init) => {
@@ -364,8 +417,8 @@ describe("email verification on mobile", () => {
     const user = userEvent.setup();
     renderApp("/player");
 
-    expect(await screen.findByText(/Te enviamos un enlace a ana@club.mx/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Enviar otro enlace" }));
+    expect(await screen.findByText(/enviamos un enlace a ana@club\.mx/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reenviar enlace" }));
 
     expect(
       await screen.findByText("Te enviamos otro enlace. Vence en 1 hora."),
@@ -390,7 +443,7 @@ describe("email verification on mobile", () => {
 
     await checked.promise;
     // The personal shell rendered, yet no reminder.
-    expect(await screen.findAllByText("Espacio personal")).not.toHaveLength(0);
+    expect(await screen.findByRole("button", { name: /Cambiar de contexto/ })).toBeInTheDocument();
     expect(screen.queryByText("Confirma tu correo")).toBeNull();
   });
 

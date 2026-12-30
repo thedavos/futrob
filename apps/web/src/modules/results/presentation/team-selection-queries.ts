@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { EncounterViewDto, GetMatchCenterResponse } from "@futrob/api-contracts";
-import { isTeamResponse, sendTeamIntent, teamCommandsFor, type TeamIntent } from "@futrob/sdk";
+import {
+  isTeamResponse,
+  matchCenterTeamSides,
+  sendTeamIntent,
+  teamCommandsFor,
+  type TeamIntent,
+} from "@futrob/sdk";
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -60,9 +66,7 @@ export function useTeamSelection({
         const answer = access[index];
         return answer?.isSuccess && allowedPermissionSet(answer.data).has(SPEAKS_FOR_TEAM[0]!);
       })
-    : SIDES.filter((s) =>
-        s === "home" ? preloaded.access.homeCanPropose : preloaded.access.awayCanPropose,
-      );
+    : matchCenterTeamSides(preloaded);
   const side = chosen && sides.includes(chosen) ? chosen : (sides[0] ?? null);
   const actingTeamId = encounter && side ? encounter[side].teamId : "";
 

@@ -1,5 +1,4 @@
-"use client";
-
+import { useQueryClient } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
@@ -10,15 +9,21 @@ import {
   Skeleton,
 } from "@futrob/ui";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import {
   useOrganizationCompetitionsQuery,
   useOrganizationTeamsQuery,
 } from "@/modules/competitions/presentation/competition-queries.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
-import { useCan } from "@/shared/presentation/permissions/index.ts";
+import { useCapabilities } from "@/shared/presentation/permissions/index.ts";
+import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { CreateCompetitionButton } from "./create-competition-button.tsx";
-import { OrganizationHomeEmpty, OrganizationHomeLoadError } from "./organization-home-empty.tsx";
+import {
+  OrganizationHomeEmpty,
+  OrganizationHomeLoadError,
+  OrganizationHomeMemberOverview,
+} from "./organization-home-empty.tsx";
 import { OrganizationHomeKpis, type OrganizationHomeMetric } from "./organization-home-kpis.tsx";
 import { countActiveCompetitions, countDraftCompetitions } from "./organization-home-model.ts";
 import { OrganizationHomeSections } from "./organization-home-sections.tsx";
@@ -56,30 +61,54 @@ const styles = stylex.create({
 
 export function OrganizationHomePage({ organizationId }: { readonly organizationId: string }) {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const permissions = useCapabilities(
+    { organizationId },
+    {
+      orgRead: ORGANIZATION_PERMISSION.read,
+      read: COMPETITION_PERMISSION.read,
+      create: COMPETITION_PERMISSION.update,
+    },
+  );
+  const canReadCompetitions = permissions.read;
   const profileQuery = useOrganizationProfileQuery(organizationId);
-  const competitionsQuery = useOrganizationCompetitionsQuery(organizationId);
+  const competitionsQuery = useOrganizationCompetitionsQuery(organizationId, {
+    enabled: canReadCompetitions,
+  });
   const serverTeamsCount = competitionsQuery.data?.organizationTeamsCount;
   // Fallback for older API payloads without aggregate `organizationTeamsCount`.
-  const needTeamsFallback = competitionsQuery.isSuccess && serverTeamsCount === undefined;
+  const needTeamsFallback =
+    canReadCompetitions && competitionsQuery.isSuccess && serverTeamsCount === undefined;
   const teamsQuery = useOrganizationTeamsQuery(organizationId, needTeamsFallback);
-  const create = useCan({ organizationId }, COMPETITION_PERMISSION.update);
 
   const competitions = competitionsQuery.data?.competitions ?? [];
   const teams = teamsQuery.data?.teams ?? [];
-  const hasCompetitions = competitionsQuery.isSuccess && competitions.length > 0;
-  const showHeaderCta = hasCompetitions && create.allowed;
+  const hasCompetitions =
+    canReadCompetitions && competitionsQuery.isSuccess && competitions.length > 0;
+  const showHeaderCta = hasCompetitions && permissions.create;
+  const competitionsLoading =
+    permissions.loading || (canReadCompetitions && competitionsQuery.isPending);
+  const competitionsError =
+    permissions.unavailable || (canReadCompetitions && competitionsQuery.isError);
+  const confirmedMemberOnly =
+    !permissions.loading &&
+    !permissions.unavailable &&
+    permissions.orgRead &&
+    !canReadCompetitions &&
+    profileQuery.isSuccess;
+  const orgAccessDenied = !permissions.loading && !permissions.unavailable && !permissions.orgRead;
 
   const competitionMetric = (count: number): OrganizationHomeMetric => {
-    if (competitionsQuery.isPending) return "loading";
-    if (competitionsQuery.isError) return "unavailable";
+    if (competitionsLoading) return "loading";
+    if (competitionsError) return "unavailable";
     return count;
   };
   const teamsMetric: OrganizationHomeMetric =
     serverTeamsCount !== undefined
       ? serverTeamsCount
-      : competitionsQuery.isPending || (needTeamsFallback && teamsQuery.isPending)
+      : competitionsLoading || (needTeamsFallback && teamsQuery.isPending)
         ? "loading"
-        : competitionsQuery.isError || (needTeamsFallback && teamsQuery.isError)
+        : competitionsError || (needTeamsFallback && teamsQuery.isError)
           ? "unavailable"
           : teams.length;
 
@@ -102,9 +131,7 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
           </PageHeaderActions>
         ) : null}
       </PageHeader>
-      <LoadingStatus
-        message={competitionsQuery.isPending ? t("org.home.competitions.loading") : ""}
-      />
+      <LoadingStatus message={competitionsLoading ? t("org.home.competitions.loading") : ""} />
 
       {profileQuery.isError ? (
         <OrganizationHomeLoadError
@@ -115,27 +142,44 @@ export function OrganizationHomePage({ organizationId }: { readonly organization
         />
       ) : null}
 
-      <OrganizationHomeKpis
-        organizationId={organizationId}
-        interactive={hasCompetitions}
-        active={competitionMetric(countActiveCompetitions(competitions))}
-        drafts={competitionMetric(countDraftCompetitions(competitions))}
-        teams={teamsMetric}
-      />
-
-      {competitionsQuery.isError ? (
-        <OrganizationHomeLoadError
-          message={t("org.home.error.competitions")}
-          onRetry={() => {
-            void competitionsQuery.refetch();
-          }}
-        />
-      ) : competitionsQuery.isPending ? (
+      {confirmedMemberOnly ? (
+        <OrganizationHomeMemberOverview />
+      ) : orgAccessDenied ||
+        (!canReadCompetitions && profileQuery.isError) ? null : !canReadCompetitions &&
+        !permissions.loading &&
+        !permissions.unavailable &&
+        profileQuery.isPending ? (
         <OrganizationHomeSectionsSkeleton />
-      ) : competitions.length === 0 ? (
-        <OrganizationHomeEmpty canCreate={create.allowed} organizationId={organizationId} />
       ) : (
-        <OrganizationHomeSections competitions={competitions} organizationId={organizationId} />
+        <>
+          <OrganizationHomeKpis
+            organizationId={organizationId}
+            interactive={hasCompetitions}
+            active={competitionMetric(countActiveCompetitions(competitions))}
+            drafts={competitionMetric(countDraftCompetitions(competitions))}
+            teams={teamsMetric}
+          />
+
+          {competitionsError ? (
+            <OrganizationHomeLoadError
+              message={t("org.home.error.competitions")}
+              onRetry={() => {
+                if (permissions.unavailable) {
+                  void queryClient.invalidateQueries({ queryKey: queryKeys.authorization.all });
+                }
+                if (canReadCompetitions) {
+                  void competitionsQuery.refetch();
+                }
+              }}
+            />
+          ) : competitionsLoading ? (
+            <OrganizationHomeSectionsSkeleton />
+          ) : competitions.length === 0 ? (
+            <OrganizationHomeEmpty canCreate={permissions.create} organizationId={organizationId} />
+          ) : (
+            <OrganizationHomeSections competitions={competitions} organizationId={organizationId} />
+          )}
+        </>
       )}
     </main>
   );

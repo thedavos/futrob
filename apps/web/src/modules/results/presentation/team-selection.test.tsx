@@ -19,6 +19,7 @@ import {
   m3,
   readyCandidates,
 } from "./encounter-page.fixtures.ts";
+import { encounterListReturn, type EncounterListReturn } from "./encounter-list-return.ts";
 import { EncounterRoute } from "./encounter-route.tsx";
 import {
   alternativeReason,
@@ -30,6 +31,7 @@ import {
   noSelection,
   pendingSelection,
   rejectionReason,
+  reviewCase,
 } from "./official-selection.fixtures.ts";
 import { noCreation } from "@/modules/scheduling/presentation/schedule-changes.fixtures.ts";
 
@@ -75,6 +77,11 @@ function serve(config: {
   readonly candidates?: (typeof m1)[];
   readonly resolve?: (url: URL) => Response;
   readonly commands?: Record<string, Handler>;
+  readonly operatorSelection?:
+    | OfficialSelectionViewDto
+    | Response
+    | (() => OfficialSelectionViewDto | Response);
+  readonly canApproveResults?: boolean;
 }) {
   vi.stubGlobal(
     "fetch",
@@ -91,6 +98,11 @@ function serve(config: {
         for (const team of config.speaksFor) {
           reads.push(team);
         }
+        const canApprove = config.canApproveResults ?? config.operatorSelection !== undefined;
+        const operator =
+          typeof config.operatorSelection === "function"
+            ? config.operatorSelection()
+            : config.operatorSelection;
         return Response.json({
           encounter: encounterView(),
           candidates: { status: "ready", data: readyCandidates(config.candidates ?? [m1, m2, m3]) },
@@ -99,13 +111,17 @@ function serve(config: {
           access: {
             homeCanPropose: config.speaksFor.includes("team-home"),
             awayCanPropose: config.speaksFor.includes("team-away"),
-            canApproveResults: false,
+            canApproveResults: canApprove,
           },
           teamSelections: {
             home: selectionSection(config.speaksFor, config.views, "team-home"),
             away: selectionSection(config.speaksFor, config.views, "team-away"),
           },
-          operatorSelection: { status: "not_applicable" },
+          operatorSelection: !canApprove
+            ? { status: "not_applicable" }
+            : !operator || (operator instanceof Response && !operator.ok)
+              ? { status: "forbidden" }
+              : { status: "ready", data: operator },
         });
       }
       if (url.pathname.startsWith(SELECTION) && method === "POST") {
@@ -125,7 +141,7 @@ function serve(config: {
 const failure = (status: number, code: string) =>
   Response.json({ code, messageKey: `errors.${code}` }, { status });
 
-function renderEncounter() {
+function renderEncounter(options: { readonly listReturn?: EncounterListReturn | null } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = render(
     <QueryClientProvider client={queryClient}>
@@ -133,6 +149,7 @@ function renderEncounter() {
         <EncounterRoute
           competitionId="competition-1"
           encounterId="encounter-1"
+          listReturn={options.listReturn ?? null}
           organizationId="org-1"
         />
       </I18nProvider>
@@ -739,5 +756,135 @@ describe("Team negotiation in the Match Center", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(posts).toEqual([]);
+  });
+
+  it("exposes rival confirmation alongside the operator dossier when an organizer is also the away captain (#564)", async () => {
+    const user = userEvent.setup();
+    const views: Partial<Record<Team, OfficialSelectionViewDto | Response>> = {
+      "team-home": failure(403, "results.official_selection_forbidden"),
+      "team-away": pendingSelection([...ANSWERS]),
+    };
+    const operator: { current: OfficialSelectionViewDto } = {
+      current: {
+        ...reviewCase(),
+        selection: pendingSelection([]).selection,
+        activeDispute: null,
+        allowedActions: [],
+      },
+    };
+    serve({
+      speaksFor: ["team-home", "team-away"],
+      views,
+      canApproveResults: true,
+      operatorSelection: () => operator.current,
+      commands: {
+        "/proposals/proposal-1/confirm": () => {
+          views["team-away"] = approvedSelection();
+          operator.current = approvedSelection();
+          return Response.json(commandResponse(approvedSelection()));
+        },
+      },
+    });
+
+    // Entry from personal matches (?from=player-matches) and after a full reload.
+    const playerMatchesReturn = encounterListReturn({ from: "player-matches" });
+    const firstVisit = renderEncounter({ listReturn: playerMatchesReturn });
+    expect(await screen.findByRole("button", { name: "Confirmar propuesta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rechazar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Proponer alternativa" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /^Expediente/ })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Actúas por" })).toBeNull();
+
+    // Overview description matches the actual rendered selection tab label ("Partidos EA").
+    await user.click(screen.getByRole("tab", { name: /^Resumen/ }));
+    expect(
+      screen.getByText(/continúa en Partidos EA para proponer o confirmar el resultado oficial/i),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Ver selección y candidatos" }));
+    expect(await screen.findByRole("button", { name: "Confirmar propuesta" })).toBeTruthy();
+    firstVisit.unmount();
+
+    // Fresh reload keeps the same rival confirmation actions and confirms as team-away.
+    renderEncounter({ listReturn: playerMatchesReturn });
+    await user.click(await screen.findByRole("button", { name: "Confirmar propuesta" }));
+    const confirm = dialog("Confirmar la propuesta del rival");
+    await user.click(confirm.getByRole("button", { name: "Confirmar" }));
+
+    expect(await panel().findByText("Resultado oficial aprobado")).toBeTruthy();
+    expect(screen.getByText(/Resultado oficial · Ya cuenta/)).toBeTruthy();
+    expect(posts).toEqual([
+      {
+        path: "/proposals/proposal-1/confirm",
+        body: { actingTeamId: "team-away", expectedVersion: 1, commandKey: expect.any(String) },
+      },
+    ]);
+  });
+
+  it("exposes home captain actions alongside the operator dossier when away is forbidden, and keeps non-representatives and denied resolvers blocked (#564)", async () => {
+    // Dual-role organizer + home captain (proposing side): no rival confirmation, keeps open_dispute.
+    serve({
+      speaksFor: ["team-home", "team-away"],
+      views: {
+        "team-home": pendingSelection(["open_dispute"]),
+        "team-away": failure(403, "results.official_selection_forbidden"),
+      },
+      canApproveResults: true,
+      operatorSelection: {
+        ...reviewCase(),
+        selection: pendingSelection([]).selection,
+        activeDispute: null,
+        allowedActions: [],
+      },
+    });
+    const homeOrganizer = renderEncounter();
+    expect(await screen.findByRole("button", { name: "Abrir disputa" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /^Expediente/ })).toBeTruthy();
+    homeOrganizer.unmount();
+
+    // Dual-role organizer + away captain whose resolve permission is explicitly denied.
+    serve({
+      speaksFor: ["team-home", "team-away"],
+      views: {
+        "team-home": failure(403, "results.official_selection_forbidden"),
+        "team-away": pendingSelection([...ANSWERS]),
+      },
+      canApproveResults: true,
+      operatorSelection: {
+        ...reviewCase(),
+        selection: pendingSelection([]).selection,
+        activeDispute: null,
+        allowedActions: [],
+      },
+      resolve: (url) => responseAccess(url, false),
+    });
+    const deniedResolver = renderEncounter();
+    expect(
+      await screen.findByText("No tienes permiso para responder por este equipo."),
+    ).toBeTruthy();
+    expect(panel().getByRole("button", { name: "Abrir disputa" })).toBeTruthy();
+    expect(panel().queryByRole("button", { name: "Confirmar propuesta" })).toBeNull();
+    expect(panel().queryByRole("button", { name: "Rechazar" })).toBeNull();
+    expect(panel().queryByRole("button", { name: "Proponer alternativa" })).toBeNull();
+    deniedResolver.unmount();
+
+    // Pure organizer with no Team representation still gets no Team panel.
+    serve({
+      speaksFor: ["team-home", "team-away"],
+      views: {
+        "team-home": failure(403, "results.official_selection_forbidden"),
+        "team-away": failure(403, "results.official_selection_forbidden"),
+      },
+      canApproveResults: true,
+      operatorSelection: {
+        ...reviewCase(),
+        selection: pendingSelection([]).selection,
+        activeDispute: null,
+        allowedActions: [],
+      },
+    });
+    renderEncounter();
+    expect(await screen.findByRole("region", { name: "Revisión de la organización" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Selección oficial" })).toBeNull();
   });
 });

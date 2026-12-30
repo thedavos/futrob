@@ -1,8 +1,14 @@
-import { BillingForbidden, CheckoutDeclined, InvalidSubscription } from "@futrob/billing";
+import {
+  PaymentProviderUnavailable,
+  BillingForbidden,
+  CheckoutDeclined,
+  InvalidSubscription,
+} from "@futrob/billing";
 import { bodyLimit } from "hono/body-limit";
 import type { Hono } from "hono";
 import {
   playerPlusDetailsSchema,
+  playerStoreSchema,
   assignOrganizationPlanResponseSchema,
   paymentResultSchema,
   playerPaymentResultSchema,
@@ -28,6 +34,8 @@ import { createOpenApiRouter, createServiceOpenApiRouter } from "@/http/openapi/
 import {
   getPlayerPlusRoute,
   getPlayerPlanRoute,
+  openPlayerStoreRoute,
+  storeCheckoutRoute,
   setPlayerOptInRoute,
   assignPlayerPlusRoute,
   assignOrganizationPlanRoute,
@@ -142,6 +150,34 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
     } catch (error) {
       if (error instanceof InvalidSubscription) return failureToHttp(error, 409);
       if (error instanceof CheckoutDeclined) return failureToHttp(error, 400);
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
+  });
+  secured.openapi(openPlayerStoreRoute, async (c) => {
+    try {
+      const actorId = c.get("actorId");
+      const account = await deps.modules.accountDeletion.accounts.findState(actorId);
+      const store = await billing.playerPlus.openStore(actorId, account.kind === "active");
+      if (store) return jsonResponse(playerStoreSchema.parse(store));
+    } catch (cause) {
+      if (!(cause instanceof PaymentProviderUnavailable)) throw cause;
+    }
+    return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+  });
+  secured.openapi(storeCheckoutRoute, async (c) => {
+    try {
+      const actorId = c.get("actorId");
+      const account = await deps.modules.accountDeletion.accounts.findState(actorId);
+      const result = await billing.playerPlus.storeCheckout(
+        actorId,
+        account.kind === "active",
+        c.req.valid("json"),
+      );
+      return result
+        ? jsonResponse(result)
+        : failureToHttp({ code: "billing.invalid_subscription" }, 409);
+    } catch (cause) {
+      if (!(cause instanceof PaymentProviderUnavailable)) throw cause;
       return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
     }
   });

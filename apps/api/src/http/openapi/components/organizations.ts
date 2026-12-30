@@ -5,6 +5,8 @@ import {
   createInvitationResponseSchema,
   createOrganizationInvitationRequestSchema,
   listOrganizationInvitationsResponseSchema,
+  previewInvitationResponseSchema,
+  redeemInvitationResponseSchema,
   resolvePostAuthDestinationResponseSchema,
 } from "@futrob/api-contracts";
 import { namedSchema } from "@/http/openapi/named-schema.ts";
@@ -30,4 +32,12 @@ export const ResolvePostAuthDestinationResponse = namedSchema(
 export const ListOrganizationInvitationsResponse = namedSchema(
   "ListOrganizationInvitationsResponse",
   listOrganizationInvitationsResponseSchema,
+);
+export const PreviewInvitationResponse = namedSchema(
+  "PreviewInvitationResponse",
+  previewInvitationResponseSchema,
+);
+export const RedeemInvitationResponse = namedSchema(
+  "RedeemInvitationResponse",
+  redeemInvitationResponseSchema,
 );

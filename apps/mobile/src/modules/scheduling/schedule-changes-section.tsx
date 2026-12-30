@@ -66,7 +66,7 @@ export function EncounterScheduleChanges({
   );
 }
 
-export function ScheduleChangesSection({
+function ScheduleChangesSection({
   covered,
   state,
   view,

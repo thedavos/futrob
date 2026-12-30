@@ -145,37 +145,9 @@ export const portalRankingSearchSchema = portalCalendarSearchSchema.extend({
   kind: publicRankingKindSchema.optional().catch(undefined),
 });
 
-/** Validated ranking kind from a URL search string, defaulting to `scorer` when missing or invalid. */
-export function portalRankingKindFromSearch(searchStr: string): PublicRankingKindDto {
-  const parsed = portalRankingSearchSchema.safeParse({
-    kind: new URLSearchParams(searchStr).get("kind") ?? undefined,
-  });
-  return parsed.success ? (parsed.data.kind ?? "scorer") : "scorer";
-}
-
 /** «2–1», or «2–1 · 0–0» when the Encounter is played over two official matches. */
 export function scoreLabel(score: readonly PublicMatchScoreDto[]): string {
   return score.map((match) => `${match.homeGoals}–${match.awayGoals}`).join(" · ");
-}
-
-export interface ScoreSummary {
-  readonly homeGoals: number;
-  readonly awayGoals: number;
-  readonly leader: "home" | "away" | "draw";
-  readonly legs: readonly PublicMatchScoreDto[];
-}
-
-/** Aggregate totals and leader side for rendering a public Encounter score with a lime leader digit. */
-export function scoreSummary(score: readonly PublicMatchScoreDto[] | null): ScoreSummary | null {
-  if (!score || score.length === 0) return null;
-  let homeGoals = 0;
-  let awayGoals = 0;
-  for (const leg of score) {
-    homeGoals += leg.homeGoals;
-    awayGoals += leg.awayGoals;
-  }
-  const leader = homeGoals > awayGoals ? "home" : awayGoals > homeGoals ? "away" : "draw";
-  return { homeGoals, awayGoals, leader, legs: score };
 }
 
 /** Kick-off in the competition's time zone, so every visitor reads the same local time. */
@@ -416,9 +388,7 @@ export {
   publicStandingsTables,
   rankingComparisonLabel,
   rankingUsesPerMatchRate,
-  type PublicRankingSummary,
   type PublicStandingsGoalsLeader,
-  type PublicStandingsSummary,
 } from "./public-portal-summary-model.ts";
 
 /** Who fills a bracket side, in words. A bye has no opponent and never a score. */

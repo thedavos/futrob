@@ -395,7 +395,7 @@ describe("Match Center of a manual competition", () => {
   });
 
   it("lets the rival answer with another score, and says when it is the same one", async () => {
-    const harness = manualApi({
+    manualApi({
       as: "away",
       selection: fx.pendingSelection(["confirm", "reject", "propose_alternative"]),
       candidates: [typed("m-1", 1, 2, 1)],

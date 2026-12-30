@@ -194,12 +194,6 @@ export const styles = stylex.create({
   warning: {
     color: colors.warning,
   },
-  approved: {
-    color: colors.approved,
-  },
-  muted: {
-    color: colors.mutedForeground,
-  },
   assignmentActions: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",

@@ -45,7 +45,7 @@ export function createRequestCorrelationMiddleware(logger: CorrelationLogger) {
           const spent = currentRequestPerformance();
           logCorrelatedInfo("http.request.completed", {
             method: c.req.method,
-            path: c.req.path,
+            path: spent?.concealPublicDiagnostics ? spent.route : c.req.path,
             status: c.res.status,
             durationMs: Math.round(durationMs),
             ...(spent && {

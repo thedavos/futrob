@@ -1,11 +1,13 @@
+import { PlayerBar } from "@/modules/navigation/context-tabs-layout";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { workspaceContextPath } from "@futrob/sdk";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
-import { nativeRoute } from "@/modules/identity/native-route";
 import { useContextAccessQuery } from "@/modules/navigation/use-context-access";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
 import { Button, EmptyState, ErrorState, LoadingState, Screen, Text } from "@/ui";
 import { competitionCopy, type CompetitionCopy } from "./competition-copy";
@@ -27,20 +29,34 @@ export function useCompetitionScope(): CompetitionScope {
 }
 
 export function competitionHref(scope: CompetitionScope, path = ""): string {
-  return `/orgs/${encodeURIComponent(scope.organizationId)}/competitions/${encodeURIComponent(
-    scope.competitionId,
-  )}${path}`;
+  return workspaceContextPath({ kind: "competition", ...scope }) + path;
 }
 
 /** A read view inside the competition's tab shell, which already pads top and bottom. */
-export function CompetitionTabScreen({ title, children }: { title: string; children: ReactNode }) {
-  useCompetitionRefresh(useCompetitionScope());
+export function CompetitionTabScreen({
+  title,
+  children,
+  section,
+}: {
+  title: string;
+  children: ReactNode;
+  section?: "standings" | "fixture";
+}) {
+  const scope = useCompetitionScope();
+  useCompetitionRefresh(scope);
   return (
-    <Screen scroll edges={["left", "right"]} centered={false}>
-      <View style={{ gap: theme.spacing[5] }}>
-        <Text role="heading" accessibilityRole="header">
-          {title}
-        </Text>
+    <Screen
+      scroll
+      edges={["left", "right"]}
+      centered={false}
+      contentPadding={section ? 16 : undefined}
+    >
+      <View style={{ gap: theme.spacing[4] }}>
+        {section !== "fixture" ? (
+          <Text role={section ? "title" : "heading"} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : null}
         {children}
       </View>
     </Screen>
@@ -58,24 +74,16 @@ export function CompetitionStackScreen({
   title: string;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const scope = useCompetitionScope();
   useCompetitionRefresh(scope);
   const copy = useCompetitionCopy();
+  const goBack = useGoBack(competitionHref(scope));
   return (
     <GateBoundary mode="ready">
-      <Screen scroll centered={false}>
+      <Screen scroll centered={false} bottomBar={<PlayerBar active="competitions" />}>
         <View style={{ gap: theme.spacing[5] }}>
           <View style={{ alignItems: "flex-start" }}>
-            <Button
-              variant="ghost"
-              label={copy.back}
-              onPress={() =>
-                router.canGoBack()
-                  ? router.back()
-                  : router.replace(nativeRoute(competitionHref(scope)))
-              }
-            />
+            <Button variant="ghost" label={copy.back} onPress={goBack} />
           </View>
           <Text role="heading" accessibilityRole="header">
             {title}

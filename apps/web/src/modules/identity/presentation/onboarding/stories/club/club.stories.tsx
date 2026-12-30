@@ -49,26 +49,6 @@ export const OneClubFound: Story = {
   },
 };
 
-export const TwoClubsFound: Story = {
-  render: () => (
-    <OnboardingStoryRouter
-      gateway={createFakeOnboardingGateway({
-        path: "player",
-        currentStep: "club",
-        clubs: storyExternalClubs(2),
-      })}
-      initialPath="/onboarding/club"
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await searchClubs(canvas);
-    const clubs = await canvas.findAllByRole("button", { name: /Fera/ });
-    await expect(clubs).toHaveLength(2);
-    await expect(await canvas.findByText("2 clubs encontrados.")).toBeVisible();
-  },
-};
-
 export const ThreeClubsFound: Story = {
   render: () => (
     <OnboardingStoryRouter

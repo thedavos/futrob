@@ -1,5 +1,3 @@
-"use client";
-
 import { GavelIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type {

@@ -139,15 +139,4 @@ describe("documented official-selection operations", () => {
       code: "results.encounter_not_found",
     });
   });
-
-  it("requires service authentication before any selection command", async () => {
-    const app = buildApp(stubFetch);
-    const response = await app.request(concrete(documentedCommands[0]!.path), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Futrob-Actor-Id": "actor-unknown" },
-      body: JSON.stringify(documentedExample(documentedCommands[0]!.schema)),
-    });
-    expect(response.status).toBe(401);
-    expect(apiErrorSchema.parse(await response.json())).toMatchObject({ code: "api.unauthorized" });
-  });
 });

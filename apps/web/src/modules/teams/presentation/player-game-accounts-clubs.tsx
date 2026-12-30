@@ -1,5 +1,3 @@
-"use client";
-
 import { ArrowRightIcon, CaretRightIcon, PlusIcon } from "@phosphor-icons/react";
 import { applyStyles, Button, Heading, typography } from "@futrob/ui";
 import {

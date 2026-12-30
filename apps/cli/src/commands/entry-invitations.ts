@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { Effect } from "effect";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
-import type { ClientConfig } from "../lib/futrob-client.ts";
 import type { CliError } from "../lib/errors.ts";
 import { UsageError } from "../lib/errors.ts";
 import { flagBoolean, flagString, parseCommon } from "../lib/parse-flags.ts";
@@ -13,10 +12,6 @@ const USAGE = `Uso:
   npm run cli -- comp-invite-link <orgId> <compId> [--regenerate]
   npm run cli -- entry-invite-accept <teamName> (--id invitationId | --code code) [--key creationKey]`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 export function compInviteTeam(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
@@ -26,7 +21,7 @@ export function compInviteTeam(raw: string[]): Effect.Effect<number, CliError> {
       USAGE,
     );
     const message = flagString(common.flags, "message") ?? null;
-    const invitation = yield* apiCall(configOf(common), (client) =>
+    const invitation = yield* apiCall(common, (client) =>
       client.entryInvitations.invite(organizationId, competitionId, {
         inviteeActorId,
         inviteeLabel,
@@ -47,7 +42,7 @@ export function compInviteLink(raw: string[]): Effect.Effect<number, CliError> {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
     const regenerate = flagBoolean(common.flags, "regenerate");
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       regenerate
         ? client.entryInvitations.regenerateLink(organizationId, competitionId)
         : client.entryInvitations.getLink(organizationId, competitionId),
@@ -75,7 +70,7 @@ export function entryInviteAccept(raw: string[]): Effect.Effect<number, CliError
     }
     const creationKey = flagString(common.flags, "key") ?? `cli-entry-invite-${randomUUID()}`;
     const target = invitationId !== undefined ? { invitationId } : { code: code ?? "" };
-    const accepted = yield* apiCall(configOf(common), (client) =>
+    const accepted = yield* apiCall(common, (client) =>
       client.entryInvitations.accept(target, { teamName, creationKey }),
     );
     if (common.json) {

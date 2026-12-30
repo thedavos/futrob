@@ -76,17 +76,6 @@ export class SharedConcurrencyLimiter {
   }
 }
 
-function sourceMatchesQuery(
-  source: OrganizationAuditSourcePort,
-  query: OrganizationAuditReadQuery,
-): boolean {
-  if (source.supportsQuery) return source.supportsQuery(query);
-  if (query.action !== undefined && source.supportsAction) {
-    return source.supportsAction(query.action);
-  }
-  return true;
-}
-
 export class UnifiedOrganizationAuditReader implements OrganizationAuditReaderPort {
   private readonly limiter: SharedConcurrencyLimiter;
 
@@ -101,7 +90,7 @@ export class UnifiedOrganizationAuditReader implements OrganizationAuditReaderPo
   }
 
   async read(query: OrganizationAuditReadQuery) {
-    const selectedSources = this.sources.filter((source) => sourceMatchesQuery(source, query));
+    const selectedSources = this.sources.filter((source) => source.supportsQuery?.(query) ?? true);
     const entries = (
       await Promise.all(selectedSources.map((source) => this.limiter.run(() => source.read(query))))
     )

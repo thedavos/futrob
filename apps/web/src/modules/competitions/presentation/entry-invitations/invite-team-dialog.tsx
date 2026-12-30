@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { EntryInviteeCandidateDto, GamePlatformDto } from "@futrob/api-contracts";

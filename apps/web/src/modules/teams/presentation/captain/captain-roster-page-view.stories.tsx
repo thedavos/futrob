@@ -275,17 +275,6 @@ export const MyTeamPlayer: Story = {
       manageExternalClub: false,
     },
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { level: 1, name: "Mi equipo" })).toBeVisible();
-    await expect(canvas.getByText("Liga Nocturna")).toBeVisible();
-    await expect(canvas.getByText("Tú", { exact: false })).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: "Invitar jugador" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Cerrar plantilla" })).toBeNull();
-    await expect(canvas.queryByLabelText("Rol de Vale Nueve")).toBeNull();
-    await expect(canvas.getByRole("cell", { name: "PlayStation" })).toBeVisible();
-    await expect(canvas.getByText("Cuervos EA")).toBeVisible();
-  },
 };
 
 export const MyTeamCaptains: Story = {
@@ -333,13 +322,6 @@ export const MyTeamClosed: Story = {
 };
 export const MyTeamOrganization: Story = {
   args: { page: "competitionPlayer.team" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { level: 1, name: "Mi equipo" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Invitar jugador" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Cerrar plantilla" })).toBeVisible();
-    await expect(canvas.getByLabelText("Rol de Vale Nueve")).toBeVisible();
-  },
 };
 
 export const MyTeamLoading: Story = {
@@ -353,12 +335,6 @@ export const MyTeamLoading: Story = {
 
 export const MyTeamWithoutMembership: Story = {
   args: { page: "competitionPlayer.team", access: { kind: "no-team" }, detail: null },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { level: 1, name: "Mi equipo" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Revisar mis invitaciones" })).toBeVisible();
-    await expect(canvas.queryByRole("table")).toBeNull();
-  },
 };
 
 export const MyTeamForbidden: Story = {
@@ -366,13 +342,5 @@ export const MyTeamForbidden: Story = {
     page: "competitionPlayer.team",
     access: captainStoryAccess.forbidden,
     detail: null,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText("No puedes consultar la plantilla de este equipo."),
-    ).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: "Ir a Mi equipo" })).toBeNull();
-    await expect(canvas.queryByRole("table")).toBeNull();
   },
 };

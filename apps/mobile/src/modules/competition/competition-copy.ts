@@ -29,7 +29,6 @@ export type CompetitionCopy = {
   readonly stage: Record<FixtureStageKind | RulesStageLabel, string>;
   readonly round: (name: FixtureRoundName) => string;
   readonly side: (side: FixtureSide) => string;
-  readonly ordinal: (rank: number) => string;
   readonly sanctions: ReadStateCopy & {
     readonly title: string;
     readonly emptyTitle: string;

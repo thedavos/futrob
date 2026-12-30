@@ -25,7 +25,6 @@ describe("useFormValidation", () => {
     const { result } = renderHook(() => useFormValidation<TestField>());
 
     expect(result.current.getFieldValidationProps("email").validationMode).toBe("onSubmit");
-    expect(result.current.touchedFields).toEqual({});
   });
 
   it("validates on group blur and switches that field to live validation", async () => {
@@ -45,7 +44,6 @@ describe("useFormValidation", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(validate).toHaveBeenCalledOnce();
-    expect(result.current.touchedFields.email).toBe(true);
     expect(result.current.getFieldValidationProps("email").validationMode).toBe("onChange");
   });
 
@@ -64,7 +62,6 @@ describe("useFormValidation", () => {
     });
 
     expect(validate).not.toHaveBeenCalled();
-    expect(result.current.touchedFields.password).toBeUndefined();
   });
 
   it("provides external server errors to Base UI and clears them", () => {

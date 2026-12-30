@@ -1,5 +1,3 @@
-"use client";
-
 import "@futrob/ui/styles/media.stylex";
 import "@futrob/ui/styles/tokens.stylex";
 import { useState, type ReactNode } from "react";

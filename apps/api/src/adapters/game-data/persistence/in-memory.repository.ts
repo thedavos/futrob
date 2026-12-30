@@ -15,22 +15,18 @@ const compareProviderMatchesByOccurredAt = compareByTime<ProviderMatch>(
 export class InMemoryRawObservationRepository implements RawObservationRepository {
   readonly rows: RawProviderObservation[] = [];
 
-  append(observation: RawProviderObservation): Promise<void> {
-    const duplicate = this.rows.some(
-      (row) =>
-        row.providerKey === observation.providerKey &&
-        row.resourceType === observation.resourceType &&
-        row.externalResourceId === observation.externalResourceId &&
-        row.payloadHash === observation.payloadHash,
-    );
-    if (!duplicate) {
-      this.rows.push(observation);
+  appendMany(observations: readonly RawProviderObservation[]): Promise<void> {
+    for (const observation of observations) {
+      const duplicate = this.rows.some(
+        (row) =>
+          row.providerKey === observation.providerKey &&
+          row.resourceType === observation.resourceType &&
+          row.externalResourceId === observation.externalResourceId &&
+          row.payloadHash === observation.payloadHash,
+      );
+      if (!duplicate) this.rows.push(observation);
     }
     return Promise.resolve();
-  }
-
-  async appendMany(observations: readonly RawProviderObservation[]): Promise<void> {
-    for (const observation of observations) await this.append(observation);
   }
 }
 

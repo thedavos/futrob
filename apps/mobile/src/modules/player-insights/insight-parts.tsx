@@ -1,19 +1,21 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { View, Pressable } from "react-native";
 import type { PlayerInsightsScopeDto } from "@futrob/api-contracts";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { playerSpaceCopy } from "@/modules/player-space/player-space-copy";
-import { isUnauthorized } from "@/modules/player-space/player-space-data";
-import { LoginRedirect, PrerequisiteState } from "@/modules/player-space/player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
+import { PrerequisiteState } from "@/modules/player-space/player-space-states";
 import { theme } from "@/theme/theme";
-import { ErrorState, LoadingState, Text } from "@/ui";
+import { Icon, type IconName, ErrorState, LoadingState, Text } from "@/ui";
 import { insightsFormat } from "./insights-format";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 import { isDenied, isNotInPlan } from "./player-plus-data";
 
 export interface Stat {
+  readonly icon?: IconName;
   readonly label: string;
   readonly value: string;
   /** Sample or per-match detail under the figure. */
@@ -21,22 +23,53 @@ export interface Stat {
 }
 
 /** Two columns of label over figure; each cell is read as one phrase. */
-export function StatGrid({ stats }: { stats: readonly Stat[] }) {
+export function StatGrid({
+  stats,
+  compact = false,
+}: {
+  stats: readonly Stat[];
+  compact?: boolean;
+}) {
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: theme.spacing[4] }}>
-      {stats.map(({ label, value, hint }) => (
+    <View
+      style={{
+        flexDirection: "row",
+        flexWrap: "wrap",
+        rowGap: compact ? theme.spacing[3] : theme.spacing[4],
+      }}
+    >
+      {stats.map(({ label, value, hint, icon }, index) => (
         <View
           key={label}
           accessible
           accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ""}`}
-          style={{ width: "50%", gap: theme.spacing[1], paddingRight: theme.spacing[2] }}
+          style={{
+            width: "50%",
+            gap: compact ? 1 : icon ? 2 : theme.spacing[1],
+            paddingRight: theme.spacing[2],
+            ...(icon &&
+              index % 2 === 1 && {
+                paddingLeft: 14,
+                borderLeftWidth: 1,
+                borderColor: theme.colors.border,
+              }),
+          }}
         >
-          <Text role="caption" color="muted-foreground">
-            {label}
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+            {icon ? <Icon name={icon} size={16} /> : null}
+            <Text
+              role={icon ? "tiny" : "caption"}
+              color="muted-foreground"
+              style={{ flexShrink: 1 }}
+            >
+              {label}
+            </Text>
+          </View>
+          <Text role="score" style={icon ? { fontSize: 24, lineHeight: 28, top: 0 } : undefined}>
+            {value}
           </Text>
-          <Text role="score">{value}</Text>
           {hint ? (
-            <Text role="caption" color="muted-foreground">
+            <Text role={icon ? "tiny" : "caption"} color="muted-foreground" tabular={compact}>
               {hint}
             </Text>
           ) : null}
@@ -160,5 +193,44 @@ function InsightPrerequisite({ status }: { status: Prerequisite["status"] }) {
       actionLabel={destinations["game-accounts"][0]}
       href="/player/game-accounts"
     />
+  );
+}
+
+export function DetailsToggle({
+  variant = "hint",
+  title,
+  label,
+  expanded,
+  onToggle,
+}: {
+  variant?: "hint" | "subtitle";
+  title: string;
+  label: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const subtitle = variant === "subtitle";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={label}
+      accessibilityState={{ expanded }}
+      onPress={onToggle}
+      hitSlop={{ top: 12, bottom: 12 }}
+      style={{ flexDirection: "row", gap: 8, alignItems: "flex-start", minHeight: 20 }}
+    >
+      {!subtitle ? (
+        <Icon name="info" size={18} color={expanded ? "primary" : "muted-foreground"} />
+      ) : null}
+      <Text
+        color={expanded && subtitle ? "primary" : "muted-foreground"}
+        role={subtitle ? "description" : "hint"}
+        tabular={subtitle}
+        style={subtitle ? { flex: 1, lineHeight: 20, top: -2 } : { flex: 1 }}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }

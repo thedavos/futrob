@@ -3,11 +3,6 @@ import type { TeamCompetitionStats } from "../entities/team-competition-stats.ts
 
 export interface TeamCompetitionStatsRepository {
   upsert(stats: TeamCompetitionStats): Promise<void>;
-  findByTeamAndCompetition(
-    teamId: TeamId,
-    competitionId: CompetitionId,
-    organizationId: OrganizationId,
-  ): Promise<TeamCompetitionStats | null>;
   listByCompetition(
     competitionId: CompetitionId,
     organizationId: OrganizationId,

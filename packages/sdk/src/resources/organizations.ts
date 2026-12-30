@@ -7,6 +7,8 @@ import {
   type ListOrganizationMembersResponse,
   acceptInvitationRequestSchema,
   acceptInvitationResponseSchema,
+  previewInvitationResponseSchema,
+  redeemInvitationResponseSchema,
   createCompetitionInvitationRequestSchema,
   createOrganizationInvitationRequestSchema,
   createInvitationResponseSchema,
@@ -23,6 +25,8 @@ import {
   updateOrganizationProfileRequestSchema,
   type AcceptInvitationRequest,
   type AcceptInvitationResponse,
+  type PreviewInvitationResponse,
+  type RedeemInvitationResponse,
   type CreateCompetitionInvitationRequest,
   type CreateOrganizationInvitationRequest,
   type CreateInvitationResponse,
@@ -236,6 +240,36 @@ export function createOrganizationsResource(http: HttpClient) {
         body,
         options,
         parse: (data) => acceptInvitationResponseSchema.parse(data),
+      });
+    },
+
+    /** Read-only preview resolving whether a token targets an organization or competition. */
+    async previewInvitation(
+      input: AcceptInvitationRequest,
+      options: RequestOptions = {},
+    ): Promise<PreviewInvitationResponse> {
+      const body = acceptInvitationRequestSchema.parse(input);
+      return http.request({
+        path: "/invitations/preview",
+        method: "POST",
+        body,
+        options,
+        parse: (data) => previewInvitationResponseSchema.parse(data),
+      });
+    },
+
+    /** Redeems either an organization or a competition invitation and returns its destination. */
+    async redeemInvitation(
+      input: AcceptInvitationRequest,
+      options: RequestOptions = {},
+    ): Promise<RedeemInvitationResponse> {
+      const body = acceptInvitationRequestSchema.parse(input);
+      return http.request({
+        path: "/invitations/accept",
+        method: "POST",
+        body,
+        options,
+        parse: (data) => redeemInvitationResponseSchema.parse(data),
       });
     },
   };

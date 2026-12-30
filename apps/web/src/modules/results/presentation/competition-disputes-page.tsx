@@ -1,5 +1,3 @@
-"use client";
-
 import type { ListCompetitionDisputesResponse } from "@futrob/api-contracts";
 import {
   applyStyles,
@@ -28,7 +26,6 @@ import { styles } from "./competition-disputes-page.styles.ts";
 import {
   disputeTeams,
   filterDisputes,
-  hasDisputeFilters,
   NO_DISPUTE_FILTERS,
   validDisputeFilters,
   type CompetitionDisputesFilters,
@@ -221,18 +218,16 @@ function DisputeQueue({
               {t("disputes.list.filteredEmpty.description")}
             </EmptyStateDescription>
           </EmptyStateCopy>
-          {hasDisputeFilters(applied) ? (
-            <EmptyStateActions>
-              <Button
-                dense
-                onClick={() => changeFilters(NO_DISPUTE_FILTERS)}
-                type="button"
-                variant="outline"
-              >
-                {t("filters.clear")}
-              </Button>
-            </EmptyStateActions>
-          ) : null}
+          <EmptyStateActions>
+            <Button
+              dense
+              onClick={() => changeFilters(NO_DISPUTE_FILTERS)}
+              type="button"
+              variant="outline"
+            >
+              {t("filters.clear")}
+            </Button>
+          </EmptyStateActions>
         </EmptyState>
       )}
     </div>

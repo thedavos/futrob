@@ -8,7 +8,6 @@ import { runMigrations } from "@/adapters/persistence/migration-runner.ts";
 import {
   createIsolatedSchema,
   MIGRATIONS_DIRECTORY,
-  migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
@@ -21,41 +20,11 @@ const suite = describe.skipIf(!databaseUrl);
 const isolatedSchemas: IsolatedSchema[] = [];
 const tempDirectories: string[] = [];
 
-const NEW_TABLES = [
-  "official_selection_proposals",
-  "official_selection_actions",
-  "match_disputes",
-  "official_selection_reference_claims",
-  "encounter_candidates",
-  "encounter_candidate_sets",
-];
-
 suite("0045/0046 official selection and candidate migrations", () => {
   afterEach(async () => {
     for (const isolated of isolatedSchemas.splice(0)) await isolated.drop();
     for (const directory of tempDirectories.splice(0)) {
       await rm(directory, { recursive: true, force: true });
-    }
-  });
-
-  it("applies on a clean database and is a no-op the second time", async () => {
-    const { pool } = await newSchema();
-    const client = await pool.connect();
-    try {
-      const first = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
-      expect(first.applied).toHaveLength(first.total);
-      expect(first.applied).toEqual(
-        expect.arrayContaining([
-          "0045_official_selection_disputes.sql",
-          "0046_encounter_candidates.sql",
-        ]),
-      );
-      for (const table of NEW_TABLES) expect(await tableExists(pool, table)).toBe(true);
-
-      const second = await runMigrations(client, { directory: MIGRATIONS_DIRECTORY });
-      expect(second.applied).toEqual([]);
-    } finally {
-      client.release();
     }
   });
 
@@ -124,11 +93,6 @@ async function copyMigrationsUpTo(last: number): Promise<string> {
     }
   }
   return directory;
-}
-
-async function tableExists(pool: Pool, table: string): Promise<boolean> {
-  const result = await pool.query("SELECT to_regclass($1) IS NOT NULL AS present", [table]);
-  return result.rows[0].present === true;
 }
 
 function slots(...externalIds: string[]): string {

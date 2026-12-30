@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import type { EntryInviteeCandidateDto, GamePlatformDto } from "@futrob/api-contracts";

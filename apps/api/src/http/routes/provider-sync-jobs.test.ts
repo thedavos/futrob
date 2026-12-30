@@ -11,7 +11,7 @@ import {
   asTeamId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import clubMatchesFixture from "@/adapters/game-data/ea-clubs/fixtures/club-matches.json";
+import clubMatchesFixture from "@futrob/ea-clubs/fixtures/club-matches.json";
 import { createApp } from "@/app.ts";
 import { createFetch } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";

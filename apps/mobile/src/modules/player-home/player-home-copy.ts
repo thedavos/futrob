@@ -1,3 +1,4 @@
+import { calendarDayKind } from "@futrob/sdk";
 import type { CompetitionDto } from "@futrob/api-contracts";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 
@@ -22,7 +23,6 @@ const es = {
   nextTitle: "Tu próximo enfrentamiento",
   round: (competition: string, round: number) => `${competition} · Jornada ${round}`,
   vs: "VS",
-  pending: "Pendiente de jugar",
   viewCompetition: "Ver competición",
   viewEncounter: "Ver enfrentamiento",
   noUpcomingTitle: "Sin enfrentamientos programados",
@@ -41,11 +41,9 @@ const es = {
   matches: "Partidos",
   wins: "Victorias",
   rating: "Rating",
-  goalsAssists: "Goles + asistencias",
   statsEmpty: "Tus estadísticas aparecerán cuando tengas partidos registrados.",
   statsUnavailable: "Rendimiento personal no disponible",
   lastMatchTitle: "Último partido",
-  finished: "Finalizado",
   didNotPlay: "No jugaste",
   lastMatchEmptyTitle: "Todavía no hay partidos registrados",
   lastMatchEmptyDescription: "No hay apariciones tuyas en el club seleccionado.",
@@ -90,7 +88,6 @@ const en = {
   nextTitle: "Your next fixture",
   round: (competition: string, round: number) => `${competition} · Matchday ${round}`,
   vs: "VS",
-  pending: "Not played yet",
   viewCompetition: "View competition",
   viewEncounter: "View fixture",
   noUpcomingTitle: "No fixtures scheduled",
@@ -108,11 +105,9 @@ const en = {
   matches: "Matches",
   wins: "Wins",
   rating: "Rating",
-  goalsAssists: "Goals + assists",
   statsEmpty: "Your statistics will appear when you have recorded matches.",
   statsUnavailable: "Personal performance unavailable",
   lastMatchTitle: "Last match",
-  finished: "Finished",
   didNotPlay: "You did not play",
   lastMatchEmptyTitle: "No matches recorded yet",
   lastMatchEmptyDescription: "You have no appearances in the selected club.",
@@ -147,7 +142,20 @@ export function playerHomeCopy(language: MobileLanguage) {
 }
 
 /** Kick-off in the competition's own time zone, as the web home shows it. */
-export function formatEncounterWhen(iso: string, timeZone: string, locale: string): string {
+export function formatEncounterWhen(
+  iso: string,
+  timeZone: string,
+  locale: string,
+  relative: string | null,
+): string {
+  if (relative)
+    return (
+      relative +
+      ", " +
+      new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit" }).format(
+        new Date(iso),
+      )
+    );
   return new Intl.DateTimeFormat(locale, {
     timeZone,
     weekday: "short",
@@ -159,5 +167,15 @@ export function formatEncounterWhen(iso: string, timeZone: string, locale: strin
 }
 
 export function formatMatchDate(iso: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(new Date(iso));
+  const date = new Date(iso);
+  const day = calendarDayKind(date, new Date());
+  if (day === "other")
+    return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
+  const es = locale.startsWith("es");
+  const label = day === "today" ? (es ? "Hoy" : "Today") : es ? "Ayer" : "Yesterday";
+  return (
+    label +
+    ", " +
+    new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(date)
+  );
 }

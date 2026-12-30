@@ -1,24 +1,25 @@
-import * as SecureStore from "expo-secure-store";
 import { getFutrobClient } from "@/modules/api/futrob-client";
-import { resolveSessionGate } from "./session-gate";
+import { FutrobApiError } from "@futrob/sdk";
+import { getSession } from "./session-store";
+import { LOGIN_ROUTE, resolveSessionGate } from "./session-gate";
 
-const KEY = "futrob.pending-roster-invitation";
-
-export async function pendingRosterInvitation(): Promise<string | null> {
-  return SecureStore.getItemAsync(KEY);
-}
-
-export async function clearPendingRosterInvitation(): Promise<void> {
-  await SecureStore.deleteItemAsync(KEY);
-}
+import { savePendingRosterInvitation, clearPendingRosterInvitation } from "./onboarding-draft";
 
 export async function acceptRosterInvitationLink(token: string): Promise<string> {
   if (!token.trim()) throw new Error("Missing invitation token");
-  await SecureStore.setItemAsync(KEY, token);
+  // Bootstrap may clear a revoked session and its drafts. Persist this new link afterwards.
   const gate = await resolveSessionGate();
+  await savePendingRosterInvitation(token);
   if (gate.kind === "error") throw new Error("Session unavailable");
   if (gate.kind !== "ready") return gate.route;
-  await getFutrobClient().teams.rosterInvitations.accept({ token });
+  try {
+    await getFutrobClient().teams.rosterInvitations.accept({ token });
+  } catch (error) {
+    if (!(error instanceof FutrobApiError) || error.status !== 401 || (await getSession()))
+      throw error;
+    await savePendingRosterInvitation(token);
+    return LOGIN_ROUTE;
+  }
   await clearPendingRosterInvitation();
   return "/player";
 }

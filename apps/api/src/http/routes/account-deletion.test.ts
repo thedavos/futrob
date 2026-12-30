@@ -187,7 +187,11 @@ describe("apps/api http account deletion", () => {
       eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
       pool: undefined,
       email: { sender, webBaseUrl: "https://futrob.com" },
+      mobileStore: { status: async () => ({ sandbox: true, active: true, renewalPending: true }) },
     });
+    expect(
+      await modules.billing.playerPlus.openStore(asActorId("actor-public"), true),
+    ).toMatchObject({ active: true });
     const contacts = modules.identity.contacts;
     if (!(contacts instanceof InMemoryActorContactReader)) throw new Error("expected memory");
     contacts.rows.set(asActorId("actor-public"), {

@@ -57,14 +57,11 @@ export const ACTIVITY_SOURCE = {
 export type ActivitySourceName = (typeof ACTIVITY_SOURCE)[keyof typeof ACTIVITY_SOURCE];
 
 /** Where a click on the row leads. */
-export const ACTIVITY_RESOURCE = {
-  encounter: "encounter",
-  rosterInvitation: "roster_invitation",
-  competition: "competition",
-  entryInvitation: "entry_invitation",
-} as const;
-
-export type ActivityResourceType = (typeof ACTIVITY_RESOURCE)[keyof typeof ACTIVITY_RESOURCE];
+export type ActivityResourceType =
+  | "encounter"
+  | "roster_invitation"
+  | "competition"
+  | "entry_invitation";
 
 export interface ActivitySource {
   readonly name: ActivitySourceName;
@@ -135,12 +132,4 @@ export interface ActivityEntry {
   readonly lastEventAt: Date;
   readonly sourceName: ActivitySourceName;
   readonly sourceId: string;
-}
-
-export function isPending(entry: ActivityEntry, now: Date): boolean {
-  return (
-    entry.status === ACTIVITY_STATUS.open &&
-    entry.requiresAction &&
-    (entry.expiresAt === null || entry.expiresAt.getTime() > now.getTime())
-  );
 }

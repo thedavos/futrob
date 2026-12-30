@@ -1,6 +1,6 @@
 # Suscripciones web de Futrob
 
-La organización tiene una suscripción mensual. El organizador la gestiona en **Plan y uso**. Cada jugador gestiona su propio Player Plus en **Mis estadísticas**. La app móvil solo consulta los permisos. El país que declara el comprador sirve para elegir la pasarela. No acredita su residencia fiscal ni la elegibilidad del vendedor.
+La organización tiene una suscripción mensual. El organizador la gestiona en **Plan y uso**. Cada jugador gestiona su propio Player Plus en **Mis estadísticas**. La app móvil admite [suscripciones personales mensuales y anuales con RevenueCat](../apps/mobile/release/revenuecat.md). Las pasarelas y precios descritos a continuación corresponden a la web. El país que declara el comprador sirve para elegir la pasarela. No acredita su residencia fiscal ni la elegibilidad del vendedor.
 
 ## Puesta en marcha
 
@@ -32,7 +32,9 @@ Conserva las credenciales, los precios y los webhooks de esas pasarelas aunque e
 
 ## Operación
 
-Para Player Plus, el BFF usa `POST /api/v1/players/me/plan` con las mismas acciones de pago que para organizaciones. Player Plus cuesta USD 3 al mes sin periodo de prueba. Solo un checkout explícito puede iniciar una suscripción de pago. El titular debe resolver pedidos pendientes y cancelar renovaciones antes de borrar su cuenta. Los expedientes personales se vinculan al pedido sin atribuirle actividad de una organización.
+Para Player Plus, el BFF usa `POST /api/v1/players/me/plan` con las mismas acciones de pago que para organizaciones. Player Plus cuesta USD 3 al mes sin periodo de prueba. Solo un checkout explícito puede iniciar una suscripción de pago. El titular debe resolver pedidos web pendientes y cancelar las renovaciones web antes de borrar su cuenta. El borrado no cancela una suscripción de tienda. Los expedientes personales se vinculan al pedido sin atribuirle actividad de una organización.
+
+El pedido web y la [reserva de tienda](../apps/mobile/release/revenuecat.md) comparten un bloqueo por jugador. El móvil envía `reserve`, `renew` o `release` a `PUT /api/v1/players/me/plan/store`. La API consulta RevenueCat antes de tomar el bloqueo. Dentro de la transacción comprueba otra vez el cliente de tienda, la reserva y los derechos locales. Cada liberación incrementa la versión de la reserva del jugador en la misma transacción. Si esa versión cambia durante la consulta a RevenueCat, el servidor devuelve 409 sin crear un pedido ni llamar a la pasarela. Así se descarta una respuesta Free anterior a una restauración, incluso cuando la reserva se abrió y cerró durante la consulta. Si el móvil pierde la respuesta, puede recuperar la reserva con el mismo `attemptId` de esa cuenta. Un intento distinto recibe 409 mientras exista una reserva vigente o un pedido abierto. La reserva caduca a los 30 minutos de la última renovación. Su caducidad no prueba que el pago haya fallado. Antes de repetir un pago pendiente, confirma el resultado en la tienda y comprueba el estado en Futrob.
 
 Para organizaciones, la ruta web y el BFF usan `POST /api/v1/organizations/{organizationId}/billing/payments`. El cuerpo discriminado admite `status`, `checkout`, `refresh`, `portal` y `cancel`. El navegador no decide el precio. Los retornos del checkout no otorgan permisos. Se valida la firma del cuerpo original de Stripe y Paddle con cinco minutos de tolerancia. Conserva el reloj del servidor sincronizado y publica los webhooks sin modificar el cuerpo.
 

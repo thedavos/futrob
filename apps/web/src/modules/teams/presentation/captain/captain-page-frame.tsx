@@ -1,5 +1,3 @@
-"use client";
-
 import { PageHeading } from "@/shared/presentation/page-heading.tsx";
 import { TeamShield } from "@/shared/presentation/competition-team-shield.tsx";
 import type { CompetitionTeamManagementDetailResponse } from "@futrob/api-contracts";

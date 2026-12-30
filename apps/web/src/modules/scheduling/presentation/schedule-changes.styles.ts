@@ -36,7 +36,6 @@ export const styles = stylex.create({
     borderTopColor: colors.border,
     minWidth: 0,
   },
-  inline: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.5rem 1rem" },
   meta: { display: "flex", flexDirection: "column", gap: "0.375rem", minWidth: 0 },
   history: {
     display: "flex",

@@ -12,6 +12,8 @@ import {
   type AcceptInvitationUseCase,
   type InspectCompetitionInvitationError,
   type InspectCompetitionInvitationUseCase,
+  type InspectInvitationError,
+  type InspectInvitationUseCase,
 } from "@futrob/organizations";
 import {
   err,
@@ -29,8 +31,21 @@ export interface AcceptedCompetitionInvitation {
   readonly competitionName: string;
 }
 
+export type RedeemedInvitation =
+  | {
+      readonly kind: "organization";
+      readonly invitation: AcceptedInvitation;
+    }
+  | {
+      readonly kind: "competition";
+      readonly invitation: AcceptedInvitation;
+      readonly competitionId: CompetitionId;
+      readonly competitionName: string;
+    };
+
 export type AcceptCompetitionInvitationError =
   | InspectCompetitionInvitationError
+  | InspectInvitationError
   | AcceptInvitationError
   | JoinCompetitionError
   | CompetitionStaffSeatRefusal;
@@ -54,6 +69,7 @@ export class CompetitionInvitationAcceptanceFlow {
       readonly transaction: TransactionPort;
       readonly organizations: {
         readonly inspectCompetitionInvitation: InspectCompetitionInvitationUseCase;
+        readonly inspectInvitation: InspectInvitationUseCase;
         readonly acceptInvitation: AcceptInvitationUseCase;
       };
       readonly competitions: {
@@ -73,15 +89,72 @@ export class CompetitionInvitationAcceptanceFlow {
     );
   }
 
+  /**
+   * Resolves the stored invitation's scope (organization or competition) and redeems it inside
+   * one atomic transaction, preserving each scope's rules, locks, idempotency, and destination.
+   */
+  acceptAny(input: {
+    readonly actorId: ActorId;
+    readonly token: string;
+  }): Promise<Result<RedeemedInvitation, AcceptCompetitionInvitationError>> {
+    return runAtomically<RedeemedInvitation, AcceptCompetitionInvitationError>(
+      this.modules.transaction,
+      () => this.acceptAnyUnchecked(input),
+    );
+  }
+
+  private async acceptAnyUnchecked(input: {
+    readonly actorId: ActorId;
+    readonly token: string;
+  }): Promise<Result<RedeemedInvitation, AcceptCompetitionInvitationError>> {
+    const inspected = await this.modules.organizations.inspectInvitation.execute(input);
+    if (!inspected.isOk()) return err(inspected.error);
+
+    if (inspected.value.kind === "competition") {
+      const accepted = await this.acceptCompetitionUnchecked(
+        input,
+        inspected.value.organizationId,
+        inspected.value.competitionId,
+      );
+      if (!accepted.isOk()) return err(accepted.error);
+      return ok({ kind: "competition", ...accepted.value });
+    }
+
+    const accepted = await this.modules.organizations.acceptInvitation.execute({
+      ...input,
+      requireCompetition: false,
+    });
+    if (!accepted.isOk()) return err(accepted.error);
+    if (accepted.value.competitionId !== null) {
+      return err(
+        new InvitationInvalid({
+          code: "organizations.invitation_invalid",
+          message: "Invitation scope changed unexpectedly",
+        }),
+      );
+    }
+    return ok({ kind: "organization", invitation: accepted.value });
+  }
+
   private async acceptUnchecked(input: {
     readonly actorId: ActorId;
     readonly token: string;
   }): Promise<Result<AcceptedCompetitionInvitation, AcceptCompetitionInvitationError>> {
-    const { organizations, competitions } = this.modules;
-    const inspected = await organizations.inspectCompetitionInvitation.execute(input);
+    const inspected = await this.modules.organizations.inspectCompetitionInvitation.execute(input);
     if (!inspected.isOk()) return err(inspected.error);
-    const { organizationId, competitionId } = inspected.value;
+    return this.acceptCompetitionUnchecked(
+      input,
+      inspected.value.organizationId,
+      inspected.value.competitionId,
+    );
+  }
 
+  private async acceptCompetitionUnchecked(
+    input: { readonly actorId: ActorId; readonly token: string },
+    organizationId: AcceptedInvitation["organizationId"],
+    competitionId: CompetitionId,
+  ): Promise<Result<AcceptedCompetitionInvitation, AcceptCompetitionInvitationError>> {
+    const { organizations, competitions } = this.modules;
     const draft = await competitions.getDraft.execute({ organizationId, competitionId });
     if (!draft) {
       return err(
@@ -116,7 +189,10 @@ export class CompetitionInvitationAcceptanceFlow {
     if (!joined.isOk()) return err(joined.error);
 
     return ok({
-      invitation: accepted.value,
+      invitation: {
+        ...accepted.value,
+        competitionRole: joined.value.role,
+      },
       competitionId,
       competitionName: draft.competition.name,
     });

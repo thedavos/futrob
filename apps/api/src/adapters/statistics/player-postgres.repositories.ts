@@ -110,24 +110,6 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
     );
   }
 
-  async deleteByOfficialResultRevision(input: {
-    readonly officialResultId: string;
-    readonly revision: number | "all";
-  }): Promise<void> {
-    if (input.revision === "all") {
-      await getPgExecutor(this.pool).query(
-        `DELETE FROM player_match_contributions WHERE official_result_id = $1`,
-        [input.officialResultId],
-      );
-      return;
-    }
-    await getPgExecutor(this.pool).query(
-      `DELETE FROM player_match_contributions
-       WHERE official_result_id = $1 AND revision = $2`,
-      [input.officialResultId, input.revision],
-    );
-  }
-
   async deleteByEncounterRevision(input: {
     readonly encounterId: PlayerMatchContribution["encounterId"];
     readonly revision: number | "all";
@@ -156,10 +138,6 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
     );
   }
 
-  async listByPlayerProfile(playerProfileId: string): Promise<PlayerMatchContribution[]> {
-    return this.listByPlayerProfiles([playerProfileId]);
-  }
-
   async listByPlayerProfiles(
     playerProfileIds: readonly string[],
   ): Promise<PlayerMatchContribution[]> {
@@ -170,17 +148,6 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
        WHERE player_profile_id = ANY($1::text[])
        ORDER BY player_profile_id, competition_id, encounter_id, official_slot`,
       [[...new Set(playerProfileIds)]],
-    );
-    return result.rows.map(rehydrateContribution);
-  }
-
-  async listByOfficialResult(officialResultId: string): Promise<PlayerMatchContribution[]> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT *
-       FROM player_match_contributions
-       WHERE official_result_id = $1
-       ORDER BY official_slot, external_player_id`,
-      [officialResultId],
     );
     return result.rows.map(rehydrateContribution);
   }
@@ -254,10 +221,6 @@ export class PostgresPlayerMatchContributionRepository implements PlayerMatchCon
 export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetitionStatsRepository {
   constructor(private readonly pool: Pool) {}
 
-  async upsert(stats: PlayerCompetitionStats): Promise<void> {
-    await this.upsertMany([stats]);
-  }
-
   async upsertMany(stats: readonly PlayerCompetitionStats[]): Promise<void> {
     if (stats.length === 0) return;
     await getPgExecutor(this.pool).query(
@@ -329,25 +292,6 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
     return row ? rehydrateCompetitionStats(row) : null;
   }
 
-  async listByPlayer(playerProfileId: string): Promise<PlayerCompetitionStats[]> {
-    const result = await getPgExecutor(this.pool).query(
-      `SELECT *
-       FROM player_competition_stats
-       WHERE player_profile_id = $1
-       ORDER BY competition_id`,
-      [playerProfileId],
-    );
-    return result.rows.map(rehydrateCompetitionStats);
-  }
-
-  async deleteByPlayerAndCompetition(
-    playerProfileId: string,
-    competitionId: CompetitionId,
-    organizationId: OrganizationId,
-  ): Promise<void> {
-    await this.deleteByPlayersAndCompetition([playerProfileId], competitionId, organizationId);
-  }
-
   async deleteByCompetition(
     competitionId: CompetitionId,
     organizationId: OrganizationId,
@@ -361,10 +305,6 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
 
 export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStatsRepository {
   constructor(private readonly pool: Pool) {}
-
-  async upsert(stats: PlayerPersonalStats): Promise<void> {
-    await this.upsertMany([stats]);
-  }
 
   async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
     if (stats.length === 0) return;
@@ -422,9 +362,5 @@ export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStat
     );
     const row = result.rows[0];
     return row ? rehydratePersonalStats(row) : null;
-  }
-
-  async deleteByPlayerProfile(playerProfileId: string): Promise<void> {
-    await this.deleteByPlayerProfiles([playerProfileId]);
   }
 }

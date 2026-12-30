@@ -50,16 +50,12 @@ export const queryKeys = {
   },
   encounters: {
     all: ["encounters"] as const,
-    view: (organizationId: string, encounterId: string) =>
-      [...queryKeys.encounters.all, "view", organizationId, encounterId] as const,
     matchCenter: (scope: MatchCenterScope) =>
       [...queryKeys.encounters.all, "match-center", scope] as const,
     competition: (organizationId: string, competitionId: string) =>
       [...queryKeys.encounters.all, "competition", organizationId, competitionId] as const,
     competitionForActor: (organizationId: string, competitionId: string, actorId: string | null) =>
       [...queryKeys.encounters.competition(organizationId, competitionId), actorId] as const,
-    candidates: (encounterId: string) =>
-      [...queryKeys.encounters.all, "candidates", encounterId] as const,
     /** Results typed in by hand; under `encounters` so a selection command refreshes them. */
     manualCandidates: (organizationId: string, encounterId: string) =>
       [...queryKeys.encounters.all, "manual-candidates", organizationId, encounterId] as const,
@@ -137,8 +133,6 @@ export const queryKeys = {
     plan: (organizationId: string) => [...queryKeys.billing.all, "plan", organizationId] as const,
     payments: (organizationId: string) =>
       [...queryKeys.billing.all, "payments", organizationId] as const,
-    paymentStatus: (organizationId: string, country: string) =>
-      [...queryKeys.billing.payments(organizationId), country] as const,
     disputes: () => [...queryKeys.billing.all, "disputes"] as const,
     disputeList: (offset: number) => [...queryKeys.billing.disputes(), "list", offset] as const,
     disputeReport: ({ provider, externalId }: Pick<DisputeRow, "provider" | "externalId">) =>

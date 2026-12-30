@@ -28,13 +28,11 @@ export function isValidCompetitionRules(
 
 function isValidMatchRules(rules: CompetitionMatchRules): boolean {
   if (![rules.winPoints, rules.drawPoints, rules.lossPoints].every(Number.isInteger)) return false;
-  if (
-    !(
-      rules.winPoints > rules.drawPoints &&
-      rules.drawPoints >= rules.lossPoints &&
-      rules.lossPoints >= 0
-    )
-  ) {
+  if (!(
+    rules.winPoints > rules.drawPoints &&
+    rules.drawPoints >= rules.lossPoints &&
+    rules.lossPoints >= 0
+  )) {
     return false;
   }
   if (rules.officialMatchesPerEncounter === 1 && rules.resolutionMode !== "independent_matches") {

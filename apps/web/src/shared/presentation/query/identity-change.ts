@@ -68,6 +68,15 @@ export function ensureIdentityEpoch(clock: ClockPort = systemClock): IdentityEpo
 }
 
 const identityPurgeHooks = new WeakMap<QueryClient, Set<() => void>>();
+const globalIdentityPurgeHooks = new Set<() => void>();
+
+/** Runs `hook` whenever `purgeCachedIdentity` clears any client (e.g. module-level single-flight caches). */
+export function onAnyIdentityPurge(hook: () => void): () => void {
+  globalIdentityPurgeHooks.add(hook);
+  return () => {
+    globalIdentityPurgeHooks.delete(hook);
+  };
+}
 
 /**
  * Runs `hook` each time `purgeCachedIdentity` drops this client's answers, before it drops
@@ -90,6 +99,7 @@ export function onIdentityPurge(queryClient: QueryClient, hook: () => void): () 
  */
 export function purgeCachedIdentity(queryClient: QueryClient): void {
   for (const hook of identityPurgeHooks.get(queryClient) ?? []) hook();
+  for (const hook of globalIdentityPurgeHooks) hook();
   resetOptimisticQueryPatches(queryClient);
   void queryClient.cancelQueries();
   // Reset privileged reads in place without refetching them under the new cookie.

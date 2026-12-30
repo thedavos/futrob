@@ -1,5 +1,3 @@
-"use client";
-
 import { TrophyIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 import { Field, FieldError, FieldLabel, InputWithIcon } from "@futrob/ui";

@@ -21,11 +21,8 @@ export const LEGAL_HREFS = {
   terms: "/terms",
   privacy: "/privacy",
   refunds: "/refunds",
-  accountDeletion: `/privacy#${LEGAL_ANCHOR.accountDeletion}`,
   publicAccountDeletion: "/account/delete",
 } as const;
-
-export const LEGAL_PUBLIC_ORIGIN = "https://futrob.com";
 
 export const LEGAL_UPDATED_ON = CHECKOUT_VERSION;
 
@@ -49,8 +46,4 @@ export function formatLegalUpdatedOn(locale: Locale, isoDate: string = LEGAL_UPD
     dateStyle: "long",
     timeZone: "UTC",
   }).format(new Date(`${isoDate}T12:00:00.000Z`));
-}
-
-export function publicLegalUrl(path: (typeof LEGAL_HREFS)[LegalDocumentId]): string {
-  return `${LEGAL_PUBLIC_ORIGIN}${path}`;
 }

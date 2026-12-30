@@ -80,7 +80,6 @@ export type CompetitionExploreListingDto = z.infer<typeof competitionExploreList
 
 /** Where results come from. A `manual` competition never syncs with EA nor spends its quota. */
 export const competitionResultSourceSchema = z.enum(["ea-clubs", "manual"]);
-export type CompetitionResultSourceDto = z.infer<typeof competitionResultSourceSchema>;
 
 export const competitionDraftInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -128,7 +127,6 @@ export const competitionRulesSchema = z.object({
   rankingEligibility: rankingEligibilitySchema.nullable(),
   createdAt: z.string().datetime(),
 });
-export type CompetitionRulesDto = z.infer<typeof competitionRulesSchema>;
 
 export const updateCompetitionDraftRequestSchema = competitionDraftInputSchema.extend({
   rules: z.object({
@@ -225,9 +223,6 @@ export const organizationCompetitionParticipantsEntrySchema = z.discriminatedUni
     status: z.literal("forbidden"),
   }),
 ]);
-export type OrganizationCompetitionParticipantsEntryDto = z.infer<
-  typeof organizationCompetitionParticipantsEntrySchema
->;
 
 export const listOrganizationCompetitionsQuerySchema = z.object({
   include: z.enum(["participants"]).optional(),
@@ -370,9 +365,6 @@ export const competitionParticipantInputSchema = z.discriminatedUnion("kind", [
 export type CompetitionParticipantInput = z.infer<typeof competitionParticipantInputSchema>;
 
 export const listCompetitionParticipantsQuerySchema = optInCursorPaginationQuerySchema;
-export type ListCompetitionParticipantsQuery = z.infer<
-  typeof listCompetitionParticipantsQuerySchema
->;
 
 export const listCompetitionParticipantsResponseSchema = z.object({
   participants: z.array(competitionEntrySchema),

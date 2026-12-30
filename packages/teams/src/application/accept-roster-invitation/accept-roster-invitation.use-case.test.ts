@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { unwrapErr } from "@futrob/test-support";
 import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
-import type { CompetitionRosterMembership } from "../../domain/entities/competition-roster-membership.ts";
-import type { CompetitionRosterState } from "../../domain/entities/competition-roster-state.ts";
 import type { PlayerGameAccount } from "../../domain/entities/player-game-account.ts";
-import type { PlayerProfile } from "../../domain/entities/player-profile.ts";
-import type { Team } from "../../domain/entities/team.ts";
 import { ROSTER_INVITATION_STATUS } from "../../domain/entities/roster-invitation.ts";
 import {
   RosterInvitationExpired,
+  RosterInvitationForbidden,
   RosterInvitationInvalid,
   RosterInvitationRevoked,
 } from "../../domain/errors/roster-invitation.errors.ts";
@@ -17,193 +14,21 @@ import {
   RosterFull,
   RosterLocked,
 } from "../../domain/errors/team.errors.ts";
-import type { CompetitionRosterMembershipRepository } from "../../domain/ports/competition-roster-membership.repository.ts";
-import type { CompetitionRosterStateRepository } from "../../domain/ports/competition-roster-state.repository.ts";
 import type { PlayerGameAccountRepository } from "../../domain/ports/player-game-account.repository.ts";
-import type { PlayerProfileRepository } from "../../domain/ports/player-profile.repository.ts";
-import type { RosterCapacityPort } from "../../domain/ports/roster-capacity.port.ts";
-import type {
-  RosterMutationPort,
-  RosterMutationScope,
-} from "../../domain/ports/roster-mutation.port.ts";
-import type { TeamRepository } from "../../domain/ports/team.repository.ts";
 import { EnsurePlayerProfileUseCase } from "../ensure-player-profile/ensure-player-profile.use-case.ts";
 import { createRosterInvitationTestHarness } from "../roster-invitation-test-harness.ts";
 import { AcceptRosterInvitationUseCase } from "./accept-roster-invitation.use-case.ts";
 import { CreateRosterInvitationUseCase } from "../create-roster-invitation/create-roster-invitation.use-case.ts";
 import { TEAM_PERMISSION } from "../../domain/policies/team-permissions.ts";
 import { CloseRosterUseCase } from "../close-roster/close-roster.use-case.ts";
-
-class Teams implements TeamRepository {
-  rows: Team[] = [];
-  async findById(organizationId: Team["organizationId"], teamId: Team["id"]) {
-    return (
-      this.rows.find((row) => row.id === teamId && row.organizationId === organizationId) ?? null
-    );
-  }
-  async findByIds(organizationId: Team["organizationId"], teamIds: readonly Team["id"][]) {
-    const wanted = new Set(teamIds);
-    return this.rows.filter((row) => row.organizationId === organizationId && wanted.has(row.id));
-  }
-  async findByCreationKey() {
-    return null;
-  }
-  async save(team: Team) {
-    this.rows.push(team);
-    return team;
-  }
-}
-
-class Rosters implements CompetitionRosterMembershipRepository {
-  rows: CompetitionRosterMembership[] = [];
-  async findById(id: string) {
-    return this.rows.find((row) => row.id === id) ?? null;
-  }
-  async findByIdInScope(
-    organizationId: CompetitionRosterMembership["organizationId"],
-    competitionId: CompetitionRosterMembership["competitionId"],
-    teamId: CompetitionRosterMembership["teamId"],
-    id: string,
-  ) {
-    return (
-      this.rows.find(
-        (row) =>
-          row.id === id &&
-          row.organizationId === organizationId &&
-          row.competitionId === competitionId &&
-          row.teamId === teamId,
-      ) ?? null
-    );
-  }
-  async findByPlayerAndCompetition(
-    playerProfileId: string,
-    competitionId: CompetitionRosterMembership["competitionId"],
-  ) {
-    return (
-      this.rows.find(
-        (row) => row.playerProfileId === playerProfileId && row.competitionId === competitionId,
-      ) ?? null
-    );
-  }
-  async findByTeamPlayerCompetition(
-    teamId: CompetitionRosterMembership["teamId"],
-    playerProfileId: string,
-    competitionId: CompetitionRosterMembership["competitionId"],
-  ) {
-    return (
-      this.rows.find(
-        (row) =>
-          row.teamId === teamId &&
-          row.playerProfileId === playerProfileId &&
-          row.competitionId === competitionId,
-      ) ?? null
-    );
-  }
-  async listByPlayerProfile() {
-    return [];
-  }
-  async listByCompetitionAndPlayers(
-    organizationId: CompetitionRosterMembership["organizationId"],
-    competitionId: CompetitionRosterMembership["competitionId"],
-    playerProfileIds: readonly string[],
-  ) {
-    const wanted = new Set(playerProfileIds);
-    return this.rows.filter(
-      (row) =>
-        row.organizationId === organizationId &&
-        row.competitionId === competitionId &&
-        wanted.has(row.playerProfileId),
-    );
-  }
-  async listByTeam(
-    organizationId: CompetitionRosterMembership["organizationId"],
-    competitionId: CompetitionRosterMembership["competitionId"],
-    teamId: CompetitionRosterMembership["teamId"],
-  ) {
-    return this.rows.filter(
-      (row) =>
-        row.organizationId === organizationId &&
-        row.competitionId === competitionId &&
-        row.teamId === teamId,
-    );
-  }
-  async add(membership: CompetitionRosterMembership) {
-    const existing = await this.findByPlayerAndCompetition(
-      membership.playerProfileId,
-      membership.competitionId,
-    );
-    if (existing && existing.teamId !== membership.teamId) return null;
-    if (existing) return existing;
-    this.rows.push(membership);
-    return membership;
-  }
-  async update(membership: CompetitionRosterMembership) {
-    const index = this.rows.findIndex((row) => row.id === membership.id);
-    if (index >= 0) this.rows[index] = membership;
-    return membership;
-  }
-}
-
-class RosterStates implements CompetitionRosterStateRepository {
-  rows = new Map<string, CompetitionRosterState>();
-  key(state: CompetitionRosterState) {
-    return `${state.organizationId}:${state.competitionId}:${state.teamId}`;
-  }
-  async get(
-    organizationId: CompetitionRosterState["organizationId"],
-    competitionId: CompetitionRosterState["competitionId"],
-    teamId: CompetitionRosterState["teamId"],
-  ) {
-    return (
-      this.rows.get(this.key({ organizationId, competitionId, teamId, lockedAt: null })) ?? null
-    );
-  }
-  async save(state: CompetitionRosterState) {
-    this.rows.set(this.key(state), state);
-    return state;
-  }
-}
-
-class Capacity implements RosterCapacityPort {
-  constructor(private readonly maxSize = 11) {}
-  async getMaxRosterSize() {
-    return this.maxSize;
-  }
-}
-
-class Profiles implements PlayerProfileRepository {
-  rows: PlayerProfile[] = [];
-  async findById(playerProfileId: string) {
-    return this.rows.find((row) => row.id === playerProfileId) ?? null;
-  }
-  async findByActor(actorId: PlayerProfile["actorId"]) {
-    return this.rows.find((row) => row.actorId === actorId) ?? null;
-  }
-  async saveIfAbsent(profile: PlayerProfile) {
-    const existing = await this.findByActor(profile.actorId);
-    if (existing) return existing;
-    this.rows.push(profile);
-    return profile;
-  }
-}
-
-class SerialRosterMutations implements RosterMutationPort {
-  private tail = Promise.resolve();
-
-  async runExclusive<T>(_scope: RosterMutationScope, operation: () => Promise<T>): Promise<T> {
-    const previous = this.tail;
-    let release: () => void = () => undefined;
-    this.tail = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await previous;
-    try {
-      return await operation();
-    } finally {
-      release();
-    }
-  }
-}
+import {
+  Teams,
+  Rosters,
+  RosterStates,
+  Capacity,
+  Profiles,
+  SerialRosterMutations,
+} from "../team-repositories.test-helper.ts";
 
 function buildHarness(options?: { maxSize?: number }) {
   const harness = createRosterInvitationTestHarness();
@@ -383,6 +208,38 @@ describe("AcceptRosterInvitationUseCase", () => {
     expect(result.isOk()).toBe(false);
     if (result.isOk()) return;
     expect(RosterInvitationRevoked.is(result.error)).toBe(true);
+  });
+
+  it("lets only the invited player accept the link of a directed invitation", async () => {
+    const ctx = buildHarness();
+    const { orgId, teamId, competitionId } = await seedTeam(ctx);
+    const invitee = ctx.actor("invitee");
+    const invite = await ctx.createInvitation.execute({
+      organizationId: orgId,
+      competitionId,
+      teamId,
+      invitedByActorId: ctx.actor("staff-1"),
+      role: "captain",
+    });
+    expect(invite.isOk()).toBe(true);
+    if (!invite.isOk()) return;
+    const stored = await ctx.invitations.findByTokenHash(ctx.tokens.hashToken(invite.value.token));
+    if (!stored) throw new Error("The invitation was not stored");
+    await ctx.invitations.create({ ...stored, inviteeActorId: invitee });
+
+    const stranger = await ctx.acceptInvitation.execute({
+      token: invite.value.token,
+      actorId: ctx.actor("stranger"),
+    });
+
+    expect(RosterInvitationForbidden.is(unwrapErr(stranger))).toBe(true);
+    expect(ctx.rosters.rows).toHaveLength(0);
+
+    const accepted = await ctx.acceptInvitation.execute({
+      token: invite.value.token,
+      actorId: invitee,
+    });
+    expect(accepted.isOk() && accepted.value.role).toBe("captain");
   });
 
   it("rejects a second distinct actor after the invitation was accepted", async () => {

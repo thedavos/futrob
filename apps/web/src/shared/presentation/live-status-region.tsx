@@ -57,8 +57,3 @@ export function useLiveStatus(text: string) {
     };
   }, [text]);
 }
-
-export function resetLiveStatus() {
-  announcements.clear();
-  publishLatest();
-}

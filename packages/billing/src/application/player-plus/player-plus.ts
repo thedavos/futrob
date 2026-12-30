@@ -13,7 +13,11 @@ import type {
   ActorSubscription,
   PlanChangeAuditEntry,
 } from "../../domain/entities/subscription.ts";
-import { BillingForbidden, InvalidSubscription } from "../../domain/errors/billing.errors.ts";
+import {
+  BillingForbidden,
+  InvalidSubscription,
+  PaymentProviderUnavailable,
+} from "../../domain/errors/billing.errors.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
 import type {
   SubscriptionRepository,
@@ -25,14 +29,89 @@ import type {
   ResolveOrganizationEntitlementsUseCase,
 } from "../resolve-entitlements/resolve-entitlements.use-case.ts";
 
+type StoreCheckoutCommand =
+  | { action: "reserve"; attemptId?: string }
+  | { action: "renew" | "release"; reservationId: string };
+
+// Keep a crashed device from blocking checkout indefinitely. Live paywalls renew every five minutes.
+const CHECKOUT_LEASE_MS = 30 * 60 * 1000;
+
 export interface PlayerPlusStore extends SubscriptionRepository {
   withActorLock<T>(id: ActorId, fn: () => Promise<T>): Promise<T>;
+  ensureStoreCustomer(id: ActorId): Promise<string | null>;
+  storeSnapshot(
+    id: ActorId,
+    now: Date,
+  ): Promise<{
+    customer: string | null;
+    held: string | null;
+    releaseVersion: number;
+  }>;
+  saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null): Promise<void>;
   optedIn(id: ActorId): Promise<boolean>;
   setOptIn(id: ActorId, enabled: boolean, now: Date): Promise<void>;
-  actorExists(id: ActorId): Promise<boolean>;
+  actorExists(id: ActorId, requireActive?: boolean): Promise<boolean>;
+}
+
+interface PlayerStoreStatus {
+  /** Environment the store must use for this account. The server decides it, never the client. */
+  readonly sandbox: boolean;
+  readonly active: boolean;
+  readonly renewalPending: boolean;
+  readonly renewalStore?: "play_store" | "app_store";
+}
+
+export interface PlayerStorePort {
+  status(customer: string, now: Date, actorId: ActorId): Promise<PlayerStoreStatus>;
+}
+
+function pausedStore(status: PlayerStoreStatus | null) {
+  if (!status || status.active || !status.renewalPending) return {};
+  return { pausedStore: status.renewalStore ?? ("customer_center" as const) };
+}
+
+// Lookup can take seconds. Never carry a transaction or an actor lock across the network.
+export async function inspectPlayerStore(
+  {
+    mobileStore,
+    subscriptions,
+    clock,
+  }: Pick<Dependencies, "mobileStore" | "subscriptions" | "clock">,
+  actorId: ActorId,
+  customerMode: "existing" | "ensure",
+) {
+  const checkedAt = clock.now();
+  const snapshot = await subscriptions.storeSnapshot(actorId, checkedAt);
+  const customer =
+    snapshot.customer ??
+    (customerMode === "ensure" && mobileStore
+      ? await subscriptions.ensureStoreCustomer(actorId)
+      : null);
+  const status =
+    customer && mobileStore ? await mobileStore.status(customer, checkedAt, actorId) : null;
+  return { customer, checkedAt, status, releaseVersion: snapshot.releaseVersion };
+}
+
+type StoreCheck = Awaited<ReturnType<typeof inspectPlayerStore>>;
+
+// Both checkouts re-read local ownership and competing leases under the same actor lock.
+// Include leases that were still live when the provider lookup started.
+export async function storeAllowsCheckout(
+  subscriptions: PlayerPlusStore,
+  actorId: ActorId,
+  check: StoreCheck,
+  attemptId?: string,
+) {
+  if (check.status?.active || check.status?.renewalPending) return false;
+  const current = await subscriptions.storeSnapshot(actorId, check.checkedAt);
+  // A restore may have opened and released a lease entirely during the lookup.
+  if (current.customer !== check.customer || current.releaseVersion !== check.releaseVersion)
+    return false;
+  return current.held === null || current.held === attemptId;
 }
 
 interface Dependencies {
+  mobileStore?: PlayerStorePort;
   payments?: Pick<PaymentStore, "current">;
   subscriptions: PlayerPlusStore;
   clock: ClockPort;
@@ -63,8 +142,80 @@ export class PlayerPlus {
       this.deps.subscriptions.optedIn(actorId),
       this.eligible(actorId),
     ]);
-    const personal = rights.playerPremiumInsights;
-    return { personal, eligible, optedIn, active: personal || (eligible && optedIn) };
+    const status = rights.playerPremiumInsights ? null : await this.readStoreStatus(actorId);
+    const personal = rights.playerPremiumInsights || Boolean(status?.active);
+    return {
+      personal,
+      eligible,
+      optedIn,
+      active: personal || (eligible && optedIn),
+      ...pausedStore(status),
+    };
+  }
+
+  private async readStoreStatus(actorId: ActorId) {
+    if (!this.deps.mobileStore) return null;
+    try {
+      return (await inspectPlayerStore(this.deps, actorId, "existing")).status;
+    } catch (cause) {
+      // Keep independently granted access available during a store outage.
+      if (cause instanceof PaymentProviderUnavailable) return null;
+      throw cause;
+    }
+  }
+
+  private async canReserve(actorId: ActorId, check: StoreCheck, attemptId?: string) {
+    const { subscriptions, payments, personal } = this.deps;
+    return (
+      Boolean(check.customer && check.status) &&
+      (await storeAllowsCheckout(subscriptions, actorId, check, attemptId)) &&
+      !(await payments?.current({ type: "actor", actorId })) &&
+      !(await personal.execute(actorId)).playerPremiumInsights &&
+      !(await this.eligible(actorId))
+    );
+  }
+
+  async openStore(actorId: ActorId, accountActive: boolean) {
+    if (!this.deps.mobileStore) return null;
+    const check = await inspectPlayerStore(this.deps, actorId, "ensure");
+    if (!check.customer || !check.status) return null;
+    return {
+      appUserId: check.customer,
+      sandbox: check.status.sandbox,
+      active: check.status.active,
+      ...pausedStore(check.status),
+      canPurchase: accountActive && (await this.canReserve(actorId, check)),
+    };
+  }
+
+  async storeCheckout(actorId: ActorId, accountActive: boolean, command: StoreCheckoutCommand) {
+    const { subscriptions, clock, ids } = this.deps;
+    if (!accountActive && command.action !== "release") return null;
+    const check =
+      command.action === "reserve" ? await inspectPlayerStore(this.deps, actorId, "ensure") : null;
+    return subscriptions.withActorLock(actorId, async () => {
+      if (command.action !== "release" && !(await subscriptions.actorExists(actorId, true)))
+        return null;
+      let reservationId: string;
+      if (command.action === "reserve") {
+        if (!check || !(await this.canReserve(actorId, check, command.attemptId))) return null;
+        // A lost response can be replayed only by the same attempt on the same account.
+        reservationId = command.attemptId ?? ids.generate();
+      } else {
+        const { held: current } = await subscriptions.storeSnapshot(actorId, clock.now());
+        if (current !== command.reservationId) return null;
+        if (command.action === "release") {
+          await subscriptions.saveStoreCheckout(actorId, null);
+          return { reservationId: null };
+        }
+        reservationId = current;
+      }
+      await subscriptions.saveStoreCheckout(actorId, {
+        id: reservationId,
+        expiresAt: new Date(clock.now().getTime() + CHECKOUT_LEASE_MS),
+      });
+      return { reservationId };
+    });
   }
 
   async setOptIn(actorId: ActorId, enabled: boolean) {

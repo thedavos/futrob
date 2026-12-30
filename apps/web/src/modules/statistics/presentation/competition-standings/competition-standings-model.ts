@@ -52,8 +52,6 @@ export type StandingsSummary = {
    */
   readonly computedResults: number;
   readonly teamCount: number;
-  /** Tables shown: more than one means groups, each with its own leader in its table. */
-  readonly tableCount: number;
 };
 
 export function standingsTeamName(teamId: string, names: TeamNames): StandingsTeamName {
@@ -114,7 +112,6 @@ export function standingsSummary(snapshot: CompetitionStandingSnapshotDto): Stan
     bestDefense,
     computedResults: Math.floor(totalTeamResults / 2),
     teamCount: rows.length,
-    tableCount: tables.length,
   };
 }
 

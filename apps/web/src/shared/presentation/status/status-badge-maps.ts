@@ -212,8 +212,6 @@ export type StatusBadgeTarget =
   | { readonly domain: "sanction"; readonly status: SanctionStatus }
   | { readonly domain: "plan"; readonly status: PlanStatusKind };
 
-export type StatusBadgeDomain = StatusBadgeTarget["domain"];
-
 export function statusBadgeSpec(target: StatusBadgeTarget): StatusBadgeSpec {
   switch (target.domain) {
     case "providerHealth":

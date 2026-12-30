@@ -1,5 +1,3 @@
-"use client";
-
 import { CalendarBlankIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ENCOUNTER_PERMISSION } from "@futrob/scheduling";

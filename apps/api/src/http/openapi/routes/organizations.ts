@@ -5,6 +5,8 @@ import {
   CreateOrganizationInvitationRequest,
   ListOrganizationInvitationsResponse,
   OrganizationProfile,
+  PreviewInvitationResponse,
+  RedeemInvitationResponse,
   ResolvePostAuthDestinationResponse,
 } from "@/http/openapi/components.ts";
 import {
@@ -38,6 +40,43 @@ export const acceptOrganizationInvitationRoute = defineRoute({
   },
   errors: [400, 401, 402, 404, 409, 429],
   errorDescriptions: { 402: PLAN_GATED_DESCRIPTION },
+});
+
+export const previewInvitationRoute = defineRoute({
+  method: "post",
+  path: "/invitations/preview",
+  operationId: "previewInvitation",
+  tags: ["organizations"],
+  summary: "Inspect an organization or competition invitation without redeeming it",
+  body: acceptInvitationRequestSchema,
+  success: {
+    status: 200,
+    description: "Invitation scope and metadata",
+    schema: PreviewInvitationResponse,
+  },
+  errors: [400, 401, 404, 409, 429],
+  errorDescriptions: {
+    409: "Invitation already redeemed by another actor or invalid for this account (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`)",
+  },
+});
+
+export const redeemInvitationRoute = defineRoute({
+  method: "post",
+  path: "/invitations/accept",
+  operationId: "redeemInvitation",
+  tags: ["organizations"],
+  summary: "Redeem an organization or competition invitation and return its destination",
+  body: acceptInvitationRequestSchema,
+  success: {
+    status: 200,
+    description: "Invitation redeemed",
+    schema: RedeemInvitationResponse,
+  },
+  errors: [400, 401, 402, 404, 409, 429],
+  errorDescriptions: {
+    402: PLAN_GATED_DESCRIPTION,
+    409: "Invitation already redeemed by another actor or invalid for this account (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`); no membership is granted",
+  },
 });
 
 export const checkOrganizationNameAvailabilityRoute = defineRoute({

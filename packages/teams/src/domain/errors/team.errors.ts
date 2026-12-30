@@ -51,11 +51,6 @@ export class TeamAuthorizationForbidden extends TaggedError("TeamAuthorizationFo
   permission: Permission;
 }> {}
 
-export class CaptainAlreadyAssigned extends TaggedError("CaptainAlreadyAssigned")<{
-  code: "teams.captain_already_assigned";
-  message: string;
-}> {}
-
 export class GameAccountNotFound extends TaggedError("GameAccountNotFound")<{
   code: "teams.game_account_not_found";
   message: string;

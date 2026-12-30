@@ -1,5 +1,3 @@
-"use client";
-
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { Field, FieldError, FieldLabel } from "@futrob/ui";
 

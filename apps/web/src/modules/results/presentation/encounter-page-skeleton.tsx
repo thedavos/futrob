@@ -1,5 +1,3 @@
-"use client";
-
 import { PageTrail } from "@/shared/presentation/page-trail.tsx";
 import type { EncounterHeader } from "./match-center-query.ts";
 import type { ReactElement } from "react";

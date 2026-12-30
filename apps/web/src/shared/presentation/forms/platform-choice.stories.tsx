@@ -78,13 +78,6 @@ const meta = {
     label: "PlayStation",
     value: GAME_PLATFORM.PLAYSTATION,
   },
-  argTypes: {
-    label: { control: "text" },
-    value: {
-      control: "select",
-      options: [...PLATFORMS.map((platform) => platform.value)],
-    },
-  },
   decorators: [
     (Story) => (
       <div {...applyProps(undefined, undefined, styles.frame)}>

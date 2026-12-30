@@ -57,6 +57,7 @@ export type CreateRosterInvitationError =
 
 export type AcceptRosterInvitationError =
   | RosterInvitationNotFound
+  | RosterInvitationForbidden
   | RosterInvitationInvalid
   | RosterInvitationExpired
   | RosterInvitationRevoked

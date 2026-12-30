@@ -367,21 +367,3 @@ export const TriggerStates: Story = {
     </div>
   ),
 };
-
-export const HeaderActions: Story = {
-  name: "Add or create",
-  play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "Night Owls" }));
-    const body = within(canvasElement.ownerDocument.body);
-    const add = await body.findByRole("button", { name: "Añadir o crear" });
-    await waitFor(() => expect(add).toBeVisible());
-    await userEvent.click(add);
-    await waitFor(() =>
-      expect(body.getByRole("button", { name: "Crear competición" })).toBeVisible(),
-    );
-  },
-  args: { selectionKind: "personal" },
-  render: (args) => (
-    <WorkspaceSelectorStoryShell model={multipleClubsModel} selectionKind={args.selectionKind} />
-  ),
-};

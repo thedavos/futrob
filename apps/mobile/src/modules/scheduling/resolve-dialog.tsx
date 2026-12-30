@@ -6,8 +6,7 @@ import {
   FutrobApiError,
   scheduleChangeResolutionFailure,
 } from "@futrob/sdk";
-import { Button, Dialog } from "@/ui";
-import { Note, Problem, type Shared } from "./reschedule-dialogs";
+import { CommandDialog, Note, Problem, type Shared } from "./reschedule-dialogs";
 import {
   ChoiceGroup,
   ReasonField,
@@ -82,22 +81,14 @@ export function ResolveDialog({
   }
 
   return (
-    <Dialog
-      open
-      onClose={pending ? () => undefined : onCancel}
+    <CommandDialog
+      copy={copy}
       title={copy.resolve}
-      closeLabel={copy.close}
-      actions={
-        <>
-          <Button
-            label={copy.save}
-            loading={pending}
-            disabled={paused}
-            onPress={() => void submit()}
-          />
-          <Button variant="ghost" label={copy.cancel} disabled={pending} onPress={onCancel} />
-        </>
-      }
+      submitLabel={copy.save}
+      pending={pending}
+      blocked={paused}
+      onSubmit={submit}
+      onCancel={onCancel}
     >
       <ChoiceGroup
         label={copy.outcome}
@@ -143,6 +134,6 @@ export function ResolveDialog({
       />
       {paused ? <Note>{copy.paused}</Note> : null}
       {error ? <Problem>{error}</Problem> : null}
-    </Dialog>
+    </CommandDialog>
   );
 }

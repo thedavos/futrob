@@ -1,5 +1,6 @@
 import {
   DEFAULT_GAME_EDITION,
+  eaSearchPlatformFromGamePlatform,
   onboardingStepsForPath,
   isOnboardingStepAllowed,
   playerGameAccountInputSchema,
@@ -11,10 +12,12 @@ import {
   type PlayerGameAccountInputDto,
 } from "@futrob/api-contracts";
 import type { FutrobClient } from "@futrob/sdk";
+import { invitationDestinationRoute, invitationLinkRoute } from "./invitation-routes.ts";
 import {
   clearOnboardingDraft,
   emptyOnboardingDraft,
   loadOnboardingDraft,
+  peekPendingInvitation,
   saveOnboardingDraft,
   type OnboardingDraft,
 } from "./onboarding-draft.ts";
@@ -28,9 +31,9 @@ export function stepsForPath(
   return onboardingStepsForPath(path, includeAccount);
 }
 
-export type FinishResult = { readonly route: string };
+type FinishResult = { readonly route: string };
 
-export function accountFromDraft(draft: OnboardingDraft): PlayerGameAccountInputDto | null {
+function accountFromDraft(draft: OnboardingDraft): PlayerGameAccountInputDto | null {
   const values = draft.gameAccount;
   const parsed = playerGameAccountInputSchema.safeParse({
     ...values,
@@ -129,7 +132,8 @@ export class NativeOnboardingFlow {
     return this.writeQueue;
   }
 
-  async goTo(step: OnboardingStepDto): Promise<void> {
+  /** Saves the step and returns the progress the server now has. */
+  async goTo(step: OnboardingStepDto): Promise<OnboardingStatusDto> {
     if (this.active) throw new Error("Espera a que termine la operación actual.");
     const path = this.draft.path;
     if (path === null && step !== "intention") throw new Error("Elige cómo continuar.");
@@ -139,8 +143,12 @@ export class NativeOnboardingFlow {
     this.active = true;
     try {
       await this.writeQueue;
-      await this.gateway.identity.saveOnboardingProgress({ path, currentStep: step });
+      const status = await this.gateway.identity.saveOnboardingProgress({
+        path,
+        currentStep: step,
+      });
       this.step = step;
+      return status;
     } finally {
       this.active = false;
     }
@@ -168,7 +176,7 @@ export class NativeOnboardingFlow {
     if (!query.trim()) return [];
     const result = await this.gateway.gameData.clubs.search({
       query: query.trim(),
-      platform: this.draft.gameAccount.platform ?? "cross-gen",
+      platform: eaSearchPlatformFromGamePlatform(this.draft.gameAccount.platform ?? null),
       gameEdition: DEFAULT_GAME_EDITION,
     });
     return result.clubs;
@@ -192,9 +200,7 @@ export class NativeOnboardingFlow {
           gameAccount: account,
         });
         await clearOnboardingDraft();
-        return {
-          route: `/orgs/${encodeURIComponent(result.destination.organizationId)}`,
-        };
+        return { route: invitationDestinationRoute(result.destination) };
       }
       if (this.draft.path === "invitation") {
         const result = await this.gateway.identity.completeInvitationOnboarding({
@@ -202,9 +208,7 @@ export class NativeOnboardingFlow {
           gameAccount: account,
         });
         await clearOnboardingDraft();
-        return {
-          route: `/orgs/${encodeURIComponent(result.destination.organizationId)}/competitions/${encodeURIComponent(result.destination.competitionId)}`,
-        };
+        return { route: invitationDestinationRoute(result.destination) };
       }
       await this.gateway.identity.completePlayerOnboarding({
         gameAccount: account,
@@ -217,8 +221,11 @@ export class NativeOnboardingFlow {
             }
           : null,
       });
+      const pendingInvitation = await peekPendingInvitation("resume");
       await clearOnboardingDraft();
-      return { route: "/player" };
+      return {
+        route: pendingInvitation ? invitationLinkRoute(pendingInvitation) : "/player",
+      };
     } finally {
       this.active = false;
     }

@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState } from "react";
 import { CircleNotchIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";

@@ -5,7 +5,6 @@ import {
 } from "@futrob/api-contracts";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
-import type { ClientConfig } from "../lib/futrob-client.ts";
 import { UsageError, type CliError } from "../lib/errors.ts";
 import { flagString, parseCommon } from "../lib/parse-flags.ts";
 import { print, printJson } from "../lib/print.ts";
@@ -20,15 +19,11 @@ const ORG_USAGE = `Uso:
   npm run cli -- org-invitations <organizationId> [--status pending|accepted|expired|revoked] [--cursor <nextCursor>]
   npm run cli -- org-invitation-revoke <organizationId> <invitationId>`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 export function orgNameCheck(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [name] = yield* requirePositionals(common.positionals, 1, ORG_USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.organizations.checkNameAvailability({ name }),
     );
     if (common.json) {
@@ -46,7 +41,7 @@ export function orgCreate(raw: string[]): Effect.Effect<number, CliError> {
     const [name] = yield* requirePositionals(common.positionals, 1, ORG_USAGE);
     const slug = flagString(common.flags, "slug");
     const timeZone = flagString(common.flags, "time-zone") ?? "UTC";
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.organizations.create({ name, timeZone, slug }),
     );
     if (common.json) {
@@ -65,7 +60,7 @@ export function orgSlugCheck(raw: string[]): Effect.Effect<number, CliError> {
     const common = parseCommon(raw);
     const [slug] = yield* requirePositionals(common.positionals, 1, ORG_USAGE);
     const organizationId = flagString(common.flags, "org");
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.organizations.checkSlugAvailability({ slug, organizationId }),
     );
     if (common.json) {
@@ -84,9 +79,7 @@ export function orgProfile(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId] = yield* requirePositionals(common.positionals, 1, ORG_USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
-      client.organizations.get(organizationId),
-    );
+    const result = yield* apiCall(common, (client) => client.organizations.get(organizationId));
     if (common.json) {
       printJson(result);
     } else {
@@ -99,7 +92,7 @@ export function orgProfile(raw: string[]): Effect.Effect<number, CliError> {
 export function orgMine(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
-    const result = yield* apiCall(configOf(common), (client) => client.organizations.listMine());
+    const result = yield* apiCall(common, (client) => client.organizations.listMine());
     if (common.json) {
       printJson(result);
       return 0;
@@ -116,7 +109,7 @@ export function orgInvite(raw: string[]): Effect.Effect<number, CliError> {
     const common = parseCommon(raw);
     const [organizationId, email] = yield* requirePositionals(common.positionals, 2, ORG_USAGE);
     const role = organizationInviteRoleSchema.parse(flagString(common.flags, "role") ?? "staff");
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.organizations.createInvitation(organizationId, { email, role }),
     );
     if (common.json) {
@@ -141,7 +134,7 @@ export function orgInvitations(raw: string[]): Effect.Effect<number, CliError> {
         usage: ORG_USAGE,
       });
     }
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.organizations.listInvitations(organizationId, {
         status: status.data,
         cursor: flagString(common.flags, "cursor"),
@@ -174,7 +167,7 @@ export function orgInvitationRevoke(raw: string[]): Effect.Effect<number, CliErr
       2,
       ORG_USAGE,
     );
-    yield* apiCall(configOf(common), (client) =>
+    yield* apiCall(common, (client) =>
       client.organizations.revokeInvitation(organizationId, invitationId),
     );
     if (common.json) printJson({ invitationId, status: "revoked" });

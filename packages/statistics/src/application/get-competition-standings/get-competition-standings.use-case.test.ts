@@ -311,10 +311,6 @@ class TeamStatsRepo implements TeamCompetitionStatsRepository {
     throw new Error("not used");
   }
 
-  async findByTeamAndCompetition(): Promise<TeamCompetitionStats | null> {
-    throw new Error("not used");
-  }
-
   async deleteByTeamAndCompetition(): Promise<void> {
     throw new Error("not used");
   }

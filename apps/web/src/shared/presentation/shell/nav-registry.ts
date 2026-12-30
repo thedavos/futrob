@@ -51,7 +51,6 @@ export type ShellNavItem = {
   readonly label: string;
   readonly href: string;
   readonly icon?: ShellNavIconId;
-  readonly stub?: boolean;
   readonly requiredPermission?: Permission;
 };
 

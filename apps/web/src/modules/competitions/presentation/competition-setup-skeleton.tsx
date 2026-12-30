@@ -1,5 +1,3 @@
-"use client";
-
 import { applyStyles, Separator, Skeleton } from "@futrob/ui";
 import { LoadingStatus } from "@/shared/presentation/loading-status.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -116,14 +114,13 @@ function InformationStepSkeleton() {
   );
 }
 
-function HeadingBone({ badge = false, copy = false }: { badge?: boolean; copy?: boolean }) {
+function HeadingBone({ badge = false }: { badge?: boolean }) {
   return (
     <div {...applyStyles(bones.heading)}>
       <div {...applyStyles(pageStyles.titleRow)}>
         <Skeleton {...applyStyles(bones.headingTitle)} />
         {badge ? <Skeleton {...applyStyles(bones.headingBadge)} /> : null}
       </div>
-      {copy ? <Skeleton {...applyStyles(bones.headingCopy)} /> : null}
     </div>
   );
 }

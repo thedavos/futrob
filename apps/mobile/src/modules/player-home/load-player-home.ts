@@ -1,13 +1,17 @@
-import { getMyRecentMatchesQuerySchema } from "@futrob/api-contracts";
+import {
+  getMyRecentMatchesQuerySchema,
+  type GetMyPlayerProfileResponse,
+} from "@futrob/api-contracts";
 import { FutrobApiError, FutrobRequestTimeoutError, type FutrobClient } from "@futrob/sdk";
 import { z } from "zod";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { PlayerHomeFailure, PlayerHomeSnapshot, PlayerHomeSource } from "./player-home-model";
 
-export interface LoadPlayerHomeInput {
+interface LoadPlayerHomeInput {
   externalClubId?: string;
   signal?: AbortSignal;
   client?: FutrobClient;
+  loadProfile?: () => Promise<GetMyPlayerProfileResponse>;
 }
 
 /** Six independent reads. Unauthorized access and cancellation reject the whole load. */
@@ -15,6 +19,7 @@ export async function loadPlayerHome({
   externalClubId,
   signal,
   client = getFutrobClient(),
+  loadProfile,
 }: LoadPlayerHomeInput = {}): Promise<PlayerHomeSnapshot> {
   if (signal?.aborted) throw cancellationReason(signal);
   const query = getMyRecentMatchesQuerySchema.parse(
@@ -59,7 +64,7 @@ export async function loadPlayerHome({
   });
   try {
     const requests = Promise.all([
-      read(client.players.getProfile(options)),
+      read(loadProfile ? loadProfile() : client.players.getProfile(options)),
       read(client.statistics.getMyRecentMatches(query, options)),
       read(client.statistics.getMyGameProfile(query, options)),
       read(client.competitions.listMine(options)),

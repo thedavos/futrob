@@ -1,5 +1,3 @@
-"use client";
-
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { CalendarXIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";

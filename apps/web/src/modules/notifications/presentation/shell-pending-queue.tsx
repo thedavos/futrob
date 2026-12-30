@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import type { ActivityEntryDto } from "@futrob/api-contracts";
 import { createLink } from "@tanstack/react-router";

@@ -6,15 +6,15 @@ import { AUTH_BASE_URL, AUTH_ORIGIN } from "@/config/env";
  * Wire payloads are parsed at this boundary; screens only see typed values.
  */
 
-export const AUTH_ERROR_NETWORK = "No se pudo conectar. Revisa tu conexión e intenta de nuevo.";
+const AUTH_ERROR_NETWORK = "No se pudo conectar. Revisa tu conexión e intenta de nuevo.";
 export const AUTH_ERROR_GENERIC = "No se pudo completar. Intenta de nuevo.";
-export const AUTH_ERROR_RATE_LIMIT = "Demasiados intentos. Espera un minuto e intenta de nuevo.";
+const AUTH_ERROR_RATE_LIMIT = "Demasiados intentos. Espera un minuto e intenta de nuevo.";
 
 /**
  * Where a reset link opens this app once apps/auth has checked its token:
  * `futrob://reset-password?token=…`, or `?error=INVALID_TOKEN` for a used or expired link.
  */
-export const PASSWORD_RESET_APP_CALLBACK = "futrob://reset-password";
+const PASSWORD_RESET_APP_CALLBACK = "futrob://reset-password";
 /** Better Auth's code for a reset token that was used, expired or never existed. */
 export const INVALID_RESET_TOKEN = "INVALID_TOKEN";
 
@@ -29,7 +29,6 @@ const authSuccessSchema = z.object({
 
 const authErrorSchema = z.object({
   code: z.string().optional(),
-  message: z.string().optional(),
 });
 
 interface AuthErrorOptions {
@@ -79,7 +78,7 @@ function mapErrorMessage(code: string | undefined, status?: number): string {
   return AUTH_ERROR_GENERIC;
 }
 
-export interface AuthSuccess {
+interface AuthSuccess {
   token: string;
   user: { id: string; name: string; email: string };
 }
@@ -128,7 +127,7 @@ async function requestAuth(
   return postAuth(path, body, authSuccessSchema);
 }
 
-export interface SignInInput {
+interface SignInInput {
   email: string;
   password: string;
 }
@@ -137,7 +136,7 @@ export async function signInEmail(input: SignInInput): Promise<AuthSuccess> {
   return requestAuth("/sign-in/email", input);
 }
 
-export interface SignUpInput extends SignInInput {
+interface SignUpInput extends SignInInput {
   name: string;
 }
 

@@ -1,5 +1,3 @@
-"use client";
-
 import { SectionHeading, SectionLink } from "@/shared/presentation/section-heading.tsx";
 import { useId } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";

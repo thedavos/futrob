@@ -108,7 +108,6 @@ describe("historicalResolutionModeByEncounter", () => {
       contributionRow({
         id: "result-1:1:1:home:independent_matches",
         encounter_id: "encounter-frozen",
-        resolution_mode: null,
       }),
     ];
     const encounterReader: EncounterReaderPort = {

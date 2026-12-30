@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { CaretRightIcon, CheckCircleIcon, TreeStructureIcon } from "@phosphor-icons/react";
@@ -13,13 +11,11 @@ import {
   AdaptiveDialogTitle,
   AdaptiveDialogDescription,
   Button,
-  Badge,
   applyStyles,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { ShellPitch } from "@/shared/presentation/shell/shell-pitch.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import type { CompetitionFormatAvailability } from "./competition-draft-fields.tsx";
 import type { CompetitionSelectOption } from "./competition-draft-meta.ts";
 
 const styles = stylex.create({
@@ -186,13 +182,11 @@ export function CompetitionFormatPicker({
   options,
   value,
   disabled,
-  availability,
   onSelect,
 }: {
   readonly options: readonly CompetitionSelectOption<CompetitionFormatDto>[];
   readonly value: CompetitionFormatDto | null;
   readonly disabled: boolean;
-  readonly availability?: CompetitionFormatAvailability;
   readonly onSelect: (format: CompetitionFormatDto) => void;
 }) {
   const { t } = useI18n();
@@ -222,37 +216,32 @@ export function CompetitionFormatPicker({
           <AdaptiveDialogDescription>{t("competitions.create.rules")}</AdaptiveDialogDescription>
         </AdaptiveDialogHeader>
         <AdaptiveDialogBody className={styles.body}>
-          {options.map(({ value: format, label }) => {
-            const unavailable = availability?.unavailable.has(format);
-            return (
-              <button
-                type="button"
-                key={format}
-                aria-pressed={value === format}
-                disabled={disabled || unavailable}
-                onClick={() => {
-                  onSelect(format);
-                  setOpen(false);
-                }}
-                {...applyStyles(styles.option)}
-              >
-                <FormatDiagram format={format} />
-                <span {...applyStyles(styles.text)}>
-                  {label}
-                  <span {...applyStyles(styles.description)}>
-                    {t(`competitions.create.${format}`)}
-                  </span>
+          {options.map(({ value: format, label }) => (
+            <button
+              type="button"
+              key={format}
+              aria-pressed={value === format}
+              disabled={disabled}
+              onClick={() => {
+                onSelect(format);
+                setOpen(false);
+              }}
+              {...applyStyles(styles.option)}
+            >
+              <FormatDiagram format={format} />
+              <span {...applyStyles(styles.text)}>
+                {label}
+                <span {...applyStyles(styles.description)}>
+                  {t(`competitions.create.${format}`)}
                 </span>
-                {unavailable ? (
-                  <Badge variant="emphasis">{availability?.badgeLabel}</Badge>
-                ) : value === format ? (
-                  <CheckCircleIcon size={18} weight="fill" aria-hidden="true" />
-                ) : (
-                  <CaretRightIcon aria-hidden="true" size={16} />
-                )}
-              </button>
-            );
-          })}
+              </span>
+              {value === format ? (
+                <CheckCircleIcon size={18} weight="fill" aria-hidden="true" />
+              ) : (
+                <CaretRightIcon aria-hidden="true" size={16} />
+              )}
+            </button>
+          ))}
         </AdaptiveDialogBody>
       </AdaptiveDialogContent>
     </AdaptiveDialog>

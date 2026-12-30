@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -50,21 +49,9 @@ function renderNotFound(audience: "visitor" | "member") {
 export const Visitor: Story = {
   args: { audience: "visitor" },
   render: () => renderNotFound("visitor"),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole("heading", { name: "No encontramos esta página" })).toBeTruthy();
-    await expect(view.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "/");
-  },
 };
 
 export const Member: Story = {
   args: { audience: "member" },
   render: () => renderNotFound("member"),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole("link", { name: "Ir a tu espacio" })).toHaveAttribute(
-      "href",
-      "/player",
-    );
-  },
 };

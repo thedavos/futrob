@@ -1,5 +1,3 @@
-"use client";
-
 import { Activity, useCallback, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";

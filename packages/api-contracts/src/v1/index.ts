@@ -7,7 +7,6 @@ export {
 } from "./errors.ts";
 export {
   REQUEST_ID_HEADER,
-  requestCorrelationSchema,
   requestIdSchema,
   type RequestCorrelation,
   type RequestId,
@@ -26,7 +25,6 @@ export {
 } from "./conditional-request.ts";
 export {
   DEFAULT_CURSOR_PAGE_LIMIT,
-  MAX_CURSOR_PAGE_LIMIT,
   cursorPaginationLimitSchema,
   cursorTokenSchema,
   optInCursorPaginationQuerySchema,
@@ -52,17 +50,12 @@ export * from "./results/index.ts";
 export * from "./notifications/index.ts";
 export * from "./billing/index.ts";
 
-export const apiV1 = {
-  version: "v1" as const,
-};
-
 export { runConfirmationExpiryResponseSchema } from "./results-confirmation-expiry.ts";
 export { runCandidateRecalculationResponseSchema } from "./results-candidate-recalculation.ts";
 export {
   RATE_LIMIT_POLICY,
   checkRateLimitRequestSchema,
   checkRateLimitResponseSchema,
-  rateLimitPolicySchema,
   type CheckRateLimitRequest,
   type CheckRateLimitResponse,
   type RateLimitPolicy,

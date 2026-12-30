@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, type Dispatch, type RefObject } from "react";
 import {
   buildOperatorIntent,

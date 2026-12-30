@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { requirePositionals } from "../lib/args.ts";
-import { apiCall, type ClientConfig } from "../lib/futrob-client.ts";
+import { apiCall } from "../lib/futrob-client.ts";
 import type { CliError } from "../lib/errors.ts";
 import { flagString, parseCommon } from "../lib/parse-flags.ts";
 import { print, printJson } from "../lib/print.ts";
@@ -10,10 +10,6 @@ const GRANTS_USAGE = `Uso:
   npm run cli -- org-member-grant <organizationId> <actorId> <permission> [--competition <competitionId>]
   npm run cli -- org-member-grant-revoke <organizationId> <grantId> [--competition <competitionId>]`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 export function orgMemberGrants(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
@@ -22,7 +18,7 @@ export function orgMemberGrants(raw: string[]): Effect.Effect<number, CliError> 
       2,
       GRANTS_USAGE,
     );
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.authorization.listMemberGrants(organizationId, actorId),
     );
     if (common.json) {
@@ -49,7 +45,7 @@ export function orgMemberGrant(raw: string[]): Effect.Effect<number, CliError> {
       GRANTS_USAGE,
     );
     const competitionId = flagString(common.flags, "competition");
-    const grant = yield* apiCall(configOf(common), (client) =>
+    const grant = yield* apiCall(common, (client) =>
       client.authorization.upsertGrant({
         organizationId,
         targetActorId: actorId,
@@ -75,7 +71,7 @@ export function orgMemberGrantRevoke(raw: string[]): Effect.Effect<number, CliEr
       GRANTS_USAGE,
     );
     const competitionId = flagString(common.flags, "competition");
-    yield* apiCall(configOf(common), (client) =>
+    yield* apiCall(common, (client) =>
       client.authorization.deleteGrant(grantId, { organizationId, competitionId }),
     );
     if (common.json) printJson({ grantId, status: "revoked" });

@@ -7,7 +7,14 @@ import {
   getMyRecentMatchResponseSchema,
   getMyRecentMatchesResponseSchema,
   playerRecentProviderMatchSchema,
+  searchClubsQuerySchema,
 } from "./schemas.ts";
+
+it("normalizes explicit Xbox club searches only for EA", () => {
+  const query = { query: "Peru", platform: "xbox" };
+  expect(searchClubsQuerySchema.parse(query).platform).toBe("common-gen5");
+  expect(searchClubsQuerySchema.parse({ ...query, providerKey: "manual" }).platform).toBe("xbox");
+});
 
 describe("getMyRecentMatchesResponseSchema", () => {
   it("strips the roster from listed matches and requires the MVP summary", () => {

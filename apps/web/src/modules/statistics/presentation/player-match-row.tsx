@@ -1,5 +1,3 @@
-"use client";
-
 import { usePlayerMatchContext } from "./player-matches-context.ts";
 import { Link } from "@tanstack/react-router";
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
@@ -104,7 +102,6 @@ export function ProviderMatchRow({
       <Badge
         className={[typography.caption, compact.type]}
         data-match-type={mode}
-        key="type"
         variant={matchTypeBadgeVariant(mode)}
       >
         {typeLabel}
@@ -115,11 +112,7 @@ export function ProviderMatchRow({
       <MatchOutcomeCaption key="outcome" label={outcomeLabel} outcome={outcome} />
     ) : null;
   const missed = notPlayedLabel ? (
-    <span
-      data-played="false"
-      key="played"
-      {...applyStyles(rowTypography.caption, styles.muted, compact.missed)}
-    >
+    <span data-played="false" {...applyStyles(rowTypography.caption, styles.muted, compact.missed)}>
       <span {...applyStyles(styles.medium)}>{notPlayedLabel}</span>
     </span>
   ) : null;
@@ -127,7 +120,6 @@ export function ProviderMatchRow({
     <span
       aria-label={t("player.matches.dnf")}
       data-match-dnf=""
-      key="dnf"
       title={t("player.matches.dnf")}
       {...applyStyles(styles.dnf)}
     >
@@ -135,11 +127,7 @@ export function ProviderMatchRow({
     </span>
   ) : null;
   const time = (
-    <time
-      dateTime={occurredAt.toISOString()}
-      key="when"
-      {...applyStyles(rowTypography.caption, styles.when)}
-    >
+    <time dateTime={occurredAt.toISOString()} {...applyStyles(rowTypography.caption, styles.when)}>
       <span {...applyStyles(styles.medium)}>{timeLabel}</span>
     </time>
   );

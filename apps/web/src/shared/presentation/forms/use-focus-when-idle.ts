@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useRef, type RefObject } from "react";
 import { useExternalSync } from "@futrob/ui";
 

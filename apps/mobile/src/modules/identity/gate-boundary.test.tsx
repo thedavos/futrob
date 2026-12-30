@@ -11,8 +11,24 @@ import { currentLocation, setTestScreenFocused } from "../../../test/expo-router
 import { apiError, installFakeApi, type FakeRoute } from "../../../test/fake-api";
 import { cleanupApp } from "../../../test/render-app";
 import { GateBoundary } from "./gate-boundary";
+import { clearPendingInvitation, savePendingInvitation } from "./onboarding-draft";
 import { clearSession, saveSession } from "./session-store";
 import { useSessionGateQuery } from "./use-session-gate-query";
+
+import * as SplashScreen from "expo-splash-screen";
+import RootLayout from "../../../app/_layout";
+
+vi.mock("expo-font", () => ({ useFonts: () => [false, new Error("Font unavailable")] }));
+vi.mock("expo-splash-screen", () => ({
+  preventAutoHideAsync: async () => {},
+  hideAsync: vi.fn(async () => {}),
+}));
+vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+
+it("releases the native splash when the bundled font fails", () => {
+  render(<RootLayout />);
+  expect(SplashScreen.hideAsync).toHaveBeenCalled();
+});
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -26,6 +42,7 @@ beforeEach(() =>
 afterEach(async () => {
   vi.useRealTimers();
   cleanupApp();
+  await clearPendingInvitation();
   await clearSession();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -242,5 +259,42 @@ it("the scheduled deletion screen reads again although a fresh ready answer is c
 
   expect(await screen.findByText("deletion-scheduled")).toBeTruthy();
   expect(api.requests).toHaveLength(2);
+  client.clear();
+});
+
+it("resumes a pending organization or competition invitation link after login (#565)", async () => {
+  await savePendingInvitation("org-staff-after-login");
+  installFakeApi({
+    "/identity/onboarding": () =>
+      Response.json({
+        completed: true,
+        completedAt: "2026-09-01T00:00:00.000Z",
+        version: 1,
+        path: "player",
+        currentStep: null,
+      }),
+  });
+  const client = createMobileQueryClient();
+  render(
+    <SessionQueryClientProvider client={client}>
+      <SafeAreaProvider initialMetrics={metrics}>
+        <GateBoundary mode="ready">
+          <Text>player-home</Text>
+        </GateBoundary>
+      </SafeAreaProvider>
+    </SessionQueryClientProvider>,
+  );
+
+  await waitFor(() =>
+    expect(currentLocation()?.pathname).toBe("/invitations/accept/org-staff-after-login"),
+  );
+  expect(screen.queryByText("player-home")).toBeNull();
+
+  // Once redemption clears SecureStore, returning to a ready GateBoundary re-reads fresh and does not loop back.
+  await clearPendingInvitation();
+  act(() => setTestScreenFocused(false));
+  act(() => setTestScreenFocused(true));
+
+  expect(await screen.findByText("player-home")).toBeTruthy();
   client.clear();
 });

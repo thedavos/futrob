@@ -19,7 +19,11 @@ import {
   shouldUseJsonLogs,
   styledConsoleCorrelationLogger,
 } from "@/context/styled-console-logger.ts";
-import { paymentSettings, runBillingMaintenance } from "@/di/payment-settings.ts";
+import {
+  paymentSettings,
+  revenueCatFromEnv,
+  runBillingMaintenance,
+} from "@/di/payment-settings.ts";
 import { createModules } from "@/di/create-modules.ts";
 import {
   rawArchiveConfigFromEnv,
@@ -98,9 +102,12 @@ const rateLimit = rateLimitSettingsFromEnv(env.rateLimitFingerprintSecret, proce
   apiConsoleLogger.error(error.code, { variable: error.variable, reason: error.message }),
 );
 
+const mobileStore = revenueCatFromEnv(process.env, fetch);
+if (mobileStore && !pool) throw new Error("Mobile subscriptions require Postgres");
 const payments = paymentSettings(process.env, env.webBaseUrl, fetch);
 if (payments && !pool) throw new Error("Payments require Postgres");
 const modules = createModules({
+  mobileStore,
   payments,
   fetcher: fetch,
   eaClubsBaseUrl: env.eaClubsBaseUrl,

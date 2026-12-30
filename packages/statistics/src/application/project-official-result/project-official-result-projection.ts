@@ -209,6 +209,7 @@ async function buildPlayerContributions(
   const resolutions = await identities.resolveMany(
     providerLines.map(({ slot, player, teamId }) => ({
       externalPlayerId: player.externalPlayerId,
+      displayName: player.displayName,
       platform: slot.platform,
       gameEdition: slot.gameEdition,
       organizationId: officialResult.organizationId,

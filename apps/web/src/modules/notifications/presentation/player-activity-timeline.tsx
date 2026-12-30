@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CaretDownIcon, ClockIcon, EnvelopeOpenIcon, TrophyIcon } from "@phosphor-icons/react";

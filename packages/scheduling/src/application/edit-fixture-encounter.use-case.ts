@@ -225,7 +225,7 @@ export class EditFixtureEncounterUseCase {
         if (hasTeamCollision(plan, after)) {
           return err(invalid("A Team cannot have two encounters at the same scheduled time"));
         }
-        if (hasDuplicateMatchup(plan, after)) {
+        if (!sameTeams(before, after) && hasDuplicateMatchup(plan, after)) {
           return err(invalid("This pairing already exists in the fixture"));
         }
 

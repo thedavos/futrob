@@ -11,7 +11,6 @@ import {
   GetProviderHealthUseCase,
   GetProviderSyncStatusUseCase,
   ListManualCapturesUseCase,
-  ListMatchesBetweenClubsUseCase,
   ListPlayerRecentProviderMatchesUseCase,
   RequestProviderSyncUseCase,
   SearchExternalClubsUseCase,
@@ -52,7 +51,7 @@ import {
   SchedulingManualCaptureEncounterReader,
   TeamsManualCaptureRosterReader,
 } from "@/adapters/game-data/manual/manual-capture-context.ts";
-import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/internal.ts";
+import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/registry/in-memory-provider-registry.adapter.ts";
 import { GameDataExternalClubCrestSource } from "@/adapters/teams/external-club-crest.source.ts";
 import {
   createRequestCorrelation,
@@ -176,7 +175,6 @@ export function createGameDataModule(deps: GameDataModuleDependencies) {
     getPlayerRecentProviderMatch: new GetPlayerRecentProviderMatchUseCase(registry),
     getPlayerGameProfile: new GetPlayerGameProfileUseCase(registry),
     getProviderHealth: new GetProviderHealthUseCase(deps.health),
-    listMatchesBetweenClubs: new ListMatchesBetweenClubsUseCase(deps.providerMatches),
     syncRecentProviderMatches,
     /** Associates a completed sync's matches with Encounters, as each sync job does. */
     syncCompletion,

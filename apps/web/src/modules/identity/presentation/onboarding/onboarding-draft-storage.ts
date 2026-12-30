@@ -44,7 +44,12 @@ const storedDraftSchema = z.object({
 type StoredDraft = z.infer<typeof storedDraftSchema>;
 
 function toStored({ path, step, draft }: StoredOnboarding): StoredDraft {
-  const { invitationToken: _token, invitationPreview: _preview, ...kept } = draft;
+  const {
+    invitationToken: _token,
+    invitationPreview: _preview,
+    pendingOrganizationInvitationToken: _orgToken,
+    ...kept
+  } = draft;
   return { version: 3, path, step, draft: kept };
 }
 

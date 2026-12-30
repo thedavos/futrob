@@ -51,7 +51,6 @@ export interface CompetitionHandle {
 export interface PlayableEncounter {
   readonly id: string;
   readonly stageKind: FixturePlanDto["stages"][number]["kind"];
-  readonly roundNumber: number;
   readonly kickoff: Date;
   readonly homeTeamId: string;
   readonly awayTeamId: string;
@@ -294,9 +293,7 @@ export async function currentRounds(
   const rounds = current.fixture.stages.flatMap((stage) =>
     stage.rounds.map((round) => ({
       kickoff: new Date(round.scheduledStartAt),
-      encounters: round.encounters.flatMap((encounter) =>
-        playable(stage.kind, round.number, encounter),
-      ),
+      encounters: round.encounters.flatMap((encounter) => playable(stage.kind, encounter)),
     })),
   );
   return rounds.sort((left, right) => left.kickoff.getTime() - right.kickoff.getTime());
@@ -304,7 +301,6 @@ export async function currentRounds(
 
 function playable(
   stageKind: PlayableEncounter["stageKind"],
-  roundNumber: number,
   encounter: FixtureEncounterDto,
 ): PlayableEncounter[] {
   if (encounter.home.kind !== "team" || encounter.away.kind !== "team") return [];
@@ -312,7 +308,6 @@ function playable(
     {
       id: encounter.id,
       stageKind,
-      roundNumber,
       kickoff: new Date(encounter.scheduledStartAt),
       homeTeamId: encounter.home.teamId,
       awayTeamId: encounter.away.teamId,

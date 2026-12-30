@@ -22,11 +22,11 @@ export const sentryV10DataCollection = {
   userInfo: false,
   cookies: false,
   httpHeaders: {
-    request: { deny: [...SENTRY_IP_DENYLIST] },
+    request: { deny: [...SENTRY_IP_DENYLIST, "referer"] },
     response: { deny: [...SENTRY_IP_DENYLIST] },
   },
   httpBodies: [],
-  urlQueryParams: { deny: [...SENTRY_IP_DENYLIST] },
+  urlQueryParams: { deny: [...SENTRY_IP_DENYLIST, "invitation"] },
   genAI: { inputs: false, outputs: false },
   databaseQueryData: false,
   graphQL: { document: false, variables: false },
@@ -48,7 +48,8 @@ const SENSITIVE_HEADER_NAMES = new Set([
 ]);
 
 const EMAIL_PATTERN = /[^\s@"'<>(),;:]+@[^\s@"'<>(),;:]+\.[a-z]{2,}/gi;
-const SENSITIVE_KEY = /token|authorization|bearer|secret|password|cookie|email|credential/i;
+const SENSITIVE_KEY =
+  /token|invitation|authorization|bearer|secret|password|cookie|email|credential/i;
 
 const expectedFailureSchema = z.object({ code: z.string().min(1) });
 const extraValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
@@ -66,10 +67,6 @@ const requestSchema = z
 const userSchema = z
   .object({
     id: z.union([z.string(), z.number()]).optional(),
-    email: z.string().nullable().optional(),
-    ip_address: z.string().nullable().optional(),
-    username: z.string().nullable().optional(),
-    name: z.string().nullable().optional(),
   })
   .passthrough()
   .nullable();
@@ -90,16 +87,12 @@ const contextsSchema = z
     trace: z.object({ data: attributesSchema.optional() }).passthrough().optional(),
   })
   .passthrough();
-const transactionBagSchema = z
-  .object({
-    spans: z.array(spanSchema).optional().catch(undefined),
-    contexts: contextsSchema.optional().catch(undefined),
-  })
-  .passthrough();
 const exceptionValueSchema = z.object({ value: z.string().optional() }).passthrough();
 const exceptionSchema = z.object({ values: z.array(exceptionValueSchema) }).passthrough();
 const eventBagSchema = z
   .object({
+    contexts: contextsSchema.optional().catch(undefined),
+    spans: z.array(spanSchema).optional().catch(undefined),
     extra: extraSchema.optional().catch(undefined),
     breadcrumbs: z.array(breadcrumbSchema).optional().catch(undefined),
     exception: exceptionSchema.optional().catch(undefined),
@@ -148,6 +141,8 @@ export interface SentryUserLike {
 }
 
 export interface SentryEventLike {
+  message?: string;
+  transaction?: string;
   request?: SentryRequestLike;
   user?: SentryUserLike | null;
   extra?: object;
@@ -158,7 +153,6 @@ export interface SentryEventLike {
 
 /** Transaction envelopes carry the request URL in the name, spans and trace context. */
 export interface SentryTransactionLike extends SentryEventLike {
-  transaction?: string;
   spans?: readonly object[];
   contexts?: object;
 }
@@ -242,16 +236,7 @@ export function applySentryEventPolicy<T extends SentryEventLike>(
  * so invite tokens in route names and span URL attributes are filtered too.
  */
 export function applySentryTransactionPolicy<T extends SentryTransactionLike>(event: T): T {
-  const scrubbed = scrubSentryEvent(event);
-  const bag = transactionBagSchema.safeParse(event);
-  const spans = bag.success ? bag.data.spans?.map(scrubSpan) : undefined;
-  const contexts = bag.success ? scrubContexts(bag.data.contexts) : undefined;
-  return {
-    ...scrubbed,
-    transaction: scrubUrl(event.transaction),
-    spans,
-    contexts,
-  };
+  return scrubSentryEvent(event);
 }
 
 export function requestIdFromSentryEvent(event: SentryEventLike): string | undefined {
@@ -288,6 +273,10 @@ export function scrubSentryEvent<T extends SentryEventLike>(event: T): T {
       : undefined;
   return {
     ...event,
+    message: event.message === undefined ? undefined : scrubErrorMessage(event.message),
+    transaction: scrubUrl(event.transaction),
+    spans: bag.success ? bag.data.spans?.map(scrubSpan) : undefined,
+    contexts: bag.success ? scrubContexts(bag.data.contexts) : undefined,
     request: scrubRequest(event.request),
     user: scrubUser(event.user),
     extra,
@@ -336,9 +325,9 @@ function scrubUrl(url: string | undefined): string | undefined;
 function scrubUrl(url: string | undefined): string | undefined {
   if (!url) return url;
   return url
-    .replace(/\/(accept|link)\/[^/?#]+/gi, "/$1/[Filtered]")
+    .replace(/\/(accept|link|reset-password)\/[^/?#]+/gi, "/$1/[Filtered]")
     .replace(
-      /([?&])([^&=]*(?:token|authorization|bearer|secret|password|cookie|email|credential)[^&=]*)=[^&]*/gi,
+      /(^|[?&])([A-Za-z0-9._-]*(?:token|invitation|authorization|bearer|secret|password|cookie|email|credential)[A-Za-z0-9._-]*)=[^&#\s]*/gi,
       "$1$2=[Filtered]",
     );
 }
@@ -430,13 +419,23 @@ function scrubContexts(contexts: z.infer<typeof contextsSchema> | undefined) {
   return { ...contexts, trace: { ...contexts.trace, data: scrubAttributes(contexts.trace.data) } };
 }
 
-/** Span and trace attributes (`url.full`, `http.target`, …) carry raw request URLs. */
+/** Span and trace attributes (`url.full`, `http.target`, array-valued headers, …) carry raw request URLs. */
 function scrubAttributes(attributes: z.infer<typeof attributesSchema>) {
   return Object.fromEntries(
     Object.entries(attributes).map(([key, value]) => {
+      if (SENSITIVE_KEY.test(key)) return [key, "[Filtered]"];
       const text = textSchema.safeParse(value);
-      if (!text.success) return [key, value];
-      return [key, SENSITIVE_KEY.test(key) ? "[Filtered]" : scrubUrl(text.data)];
+      if (text.success) return [key, scrubUrl(text.data)];
+      if (Array.isArray(value)) {
+        return [
+          key,
+          value.map((item) => {
+            const parsed = textSchema.safeParse(item);
+            return parsed.success ? scrubUrl(parsed.data) : item;
+          }),
+        ];
+      }
+      return [key, value];
     }),
   );
 }

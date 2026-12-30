@@ -135,12 +135,16 @@ Billing declara `PaymentProviderPort` (checkout y portal de cliente) y define qu
 webhooks del proveedor llegarán como cambios de `Subscription` con la misma auditoría.
 No hay adapter: la asignación manual por superusuario es el único escritor en la Fase 0.
 
-### Venta solo en web
+### Venta por canal
 
-La compra y el upgrade se ofrecen solo en web. Mobile no lee los entitlements de la
-organización mientras ninguna pantalla dependa de ellos; cuando una lo haga, los leerá para
-ocultar lo que no aplica (fail-closed). No muestra CTA de compra ni enlaces a precios, para no
-infringir las reglas de compras dentro de la app de App Store y Google Play.
+Los planes de organización se contratan en web. Mobile admite únicamente suscripciones
+personales de [Player Plus](../../apps/mobile/release/revenuecat.md). El servidor vincula
+un UUID aleatorio al actor y consulta RevenueCat para decidir el acceso. Los pagos de tienda
+se gestionan allí y se mantienen separados de los pedidos de las pasarelas web. En
+producción solo cuentan las compras reales. La excepción es una única
+[cuenta de App Review](../../apps/mobile/release/revenuecat.md#cuenta-de-app-review), que el
+servidor autoriza por `ActorId` y que también acepta el sandbox de App Store. Una suscripción
+real vigente tiene prioridad e impide otra compra.
 
 ### Espacio personal del jugador
 
@@ -150,8 +154,7 @@ Pro o Liga se resuelve por separado. Un pedido corresponde a un actor o a una or
 según el plan. La [migración 0083](/apps/api/migrations/0083_player_plus_orders.sql)
 impide mezclar los dos sujetos y permite un solo pedido personal abierto por cuenta.
 El BFF deriva el titular de la sesión en `POST /api/v1/players/me/plan`.
-La conciliación del pago aplica el permiso al mismo titular. El checkout y la baja
-se gestionan en web. Ver [bloqueos al eliminar la cuenta](0030-account-deletion-by-anonymization.md#bloqueos).
+La conciliación del pago aplica el permiso al mismo titular. El checkout y la baja de estos pedidos se gestionan en web. Ver [bloqueos al eliminar la cuenta](0030-account-deletion-by-anonymization.md#bloqueos).
 
 «Mis partidos» lee `ListPlayerRecentProviderMatchesUseCase`, que consulta el proveedor por
 el registry con alcance de actor, sin `organizationId` ni jobs de sync. No consume cupo de
@@ -212,6 +215,6 @@ La Fase 0 se mantiene como opción predeterminada. La [integración de pagos de 
   `npm run cli -- billing-smoke --actor <organizer> --superuser <superuser>`.
 - Web: página «Plan y uso» (`/orgs/:orgId/settings/plan`, con «Solicitar plan»), panel de
   superusuario `/admin/billing` (cola de solicitudes y asignación), estados de upsell y `/pricing`.
-  Mobile no ofrece compra ni lee todavía los entitlements de la organización; el lector
-  fail-closed queda listo en [plan-features.ts](/apps/mobile/src/modules/billing/plan-features.ts).
+  Mobile no vende planes de organización. [Player Plus](/apps/mobile/src/modules/player-insights/player-plus-data.ts)
+  consulta el plan personal del jugador.
 - Pendiente de prueba en navegador con `verify-futrob` sobre un stack propio.

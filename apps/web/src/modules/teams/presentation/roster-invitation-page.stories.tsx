@@ -93,6 +93,3 @@ function result(scenario: Scenario, copy: RegExp): Story {
 }
 export const Processing = result("pending", /Procesando/);
 export const Expired = result("expired", /invitación caducó/);
-export const Full = result("full", /plantilla está completa/);
-export const Closed = result("locked", /plantilla está cerrada/);
-export const Conflict = result("conflict", /otro equipo/);

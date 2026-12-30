@@ -1,5 +1,3 @@
-"use client";
-
 import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { CheckCircleIcon, CircleIcon, InfoIcon, PencilSimpleIcon } from "@phosphor-icons/react";

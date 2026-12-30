@@ -11,7 +11,7 @@ Este PRD define el alcance objetivo. La existencia de un requisito no indica que
 
 ## 1. Resumen ejecutivo
 
-Futrob resuelve la operación completa de una competición de EA SPORTS FC desde la web y la aplicación móvil nativa: creación, inscripción, gestión de equipos y plantillas, calendarización, reprogramaciones, selección de partidos oficiales, confirmación de resultados, estadísticas, rankings, sanciones y publicación de información para espectadores.
+Futrob Web permite operar competiciones de EA SPORTS FC Clubs desde la inscripción hasta la publicación de resultados. Futrob Mobile acompaña al jugador con sus cuentas de juego, clubes, equipos, invitaciones, partidos, estadísticas, torneos y actividad.
 
 La plataforma debe distinguir claramente entre:
 
@@ -135,9 +135,9 @@ Incluye, entre otros: organizaciones, membresías, usuarios, actores, estado de 
 
 ### Incluido
 
-Aplicación web responsive y aplicación móvil nativa React Native + Expo; auth y onboarding equivalentes; perfiles personales de jugador y organizaciones/permisos; competiciones FC Clubs; edición automática; formatos MVP; equipos y plantillas; fixtures y Match Center; 1–2 partidos oficiales; resultados individuales/agregados; reprogramación; vinculación y sync EA; selección/confirmación; disputas básicas con motivo en texto; espacio personal con partidos y estadísticas individuales; tabla (`PTS → DG → GF`; en suizo `PTS → Buchholz → DG → GF → seed`), bracket, stats, rankings esenciales y ranking de rendimiento de equipos 0–100; portal público web (organización, competición y equipos); auditoría.
+Aplicación web responsive y aplicación móvil nativa React Native + Expo; autenticación compartida y onboarding según el cliente; perfiles personales de jugador y organizaciones/permisos; competiciones FC Clubs; edición automática; formatos MVP; equipos y plantillas; fixtures y Match Center; 1–2 partidos oficiales; resultados individuales/agregados; reprogramación; vinculación y sync EA; selección/confirmación; disputas básicas con motivo en texto; espacio personal con partidos y estadísticas individuales; tabla (`PTS → DG → GF`; en suizo `PTS → Buchholz → DG → GF → seed`), bracket, stats, rankings esenciales y ranking de rendimiento de equipos 0–100; portal público web (organización, competición y equipos); auditoría.
 
-La app nativa cubre los flujos autenticados Must aplicables al rol del actor —jugador, capitán/subcapitán y organizador/staff— mediante `@futrob/sdk` y los mismos contratos `/api/v1`. No duplica lógica de negocio ni adapters de persistencia. La landing de marketing y el portal público siguen siendo superficies web responsive; pueden abrirse desde enlaces de la app sin requerir una segunda implementación nativa.
+La app nativa ofrece el espacio personal de jugador a todas las cuentas, incluidas las de capitanes, organizadores y staff. Las herramientas de gestión y arbitraje se usan en web. Mobile comparte contratos `/api/v1` mediante `@futrob/sdk`. La API decide los permisos efectivos y la vigencia de Player Plus. La landing y el portal público se mantienen en web responsive.
 
 ### Fuera del MVP
 

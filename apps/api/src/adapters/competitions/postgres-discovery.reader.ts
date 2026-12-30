@@ -19,7 +19,6 @@ const discoveryRowSchema = z.object({
   organization_id: z.string().min(1),
   name: z.string().min(1),
   status: z.string().min(1),
-  modality: z.string().optional(),
   game_edition: z.string().min(1),
   platform: z.string().min(1),
   region: z.string().min(1),

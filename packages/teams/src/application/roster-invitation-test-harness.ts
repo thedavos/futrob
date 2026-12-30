@@ -1,8 +1,5 @@
 import {
   asActorId,
-  asCompetitionId,
-  asOrganizationId,
-  asTeamId,
   type ActorId,
   type ClockPort,
   type IdGeneratorPort,
@@ -180,8 +177,5 @@ export function createRosterInvitationTestHarness() {
     tokens,
     invitations,
     actor: (value: string) => asActorId(value),
-    org: (value: string) => asOrganizationId(value),
-    competition: (value: string) => asCompetitionId(value),
-    team: (value: string) => asTeamId(value),
   };
 }

@@ -50,27 +50,3 @@ export const Complete: Story = {
     await expect(canvas.getByText(/Fera Enjaulada/)).toBeVisible();
   },
 };
-
-export const EditNavigation: Story = {
-  render: () => (
-    <OnboardingStoryRouter
-      gateway={createFakeOnboardingGateway()}
-      initialPath="/onboarding/intention"
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: /Empezar como jugador/ }));
-    await userEvent.type(
-      await canvas.findByRole("textbox", { name: "Identificador de EA" }),
-      "gamer23",
-    );
-    await userEvent.click(canvas.getByRole("radio", { name: "Nintendo Switch 2" }));
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar y continuar" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Omitir por ahora" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Editar cuenta de juego" }));
-    await expect(
-      await canvas.findByRole("heading", { name: "¿Con qué cuenta juegas?" }),
-    ).toBeVisible();
-  },
-};

@@ -84,8 +84,10 @@ Organizations (same service auth):
 - `GET /organizations/post-auth-destination`
 - `POST /organizations/name-availability`
 - `POST /organizations`
-- `POST /organizations/:organizationId/invitations` — organization-level staff invitations only.
-- `POST /organizations/invitations/accept`
+- `POST /organizations/:organizationId/invitations` — creates an organization-level invitation (`member` or `staff`).
+- `POST /organizations/invitations/accept` — legacy endpoint backed by `AcceptInvitationUseCase` (grants organization membership without joining a competition); prefer `POST /invitations/accept` for scope-aware redemption.
+- `POST /invitations/preview` — read-only scope and metadata inspection for organization or competition invitations.
+- `POST /invitations/accept` — unified scope-resolving redemption for organization (`member`/`staff`) and competition (`player`/`captain`/`staff`) invitations, returning the resolved destination (`organization` or `competition`).
 
 Competitions (service auth, organization-scoped):
 
@@ -170,6 +172,7 @@ Default port is `8787`. The app boots without a database. Without
 | `RESULTS_SYSTEM_ACTOR_ID`             | for Results expiry | unset                                         | Existing actor provisioned through apps/auth; automatic audit uses capacity=system                                |
 | `SCHEDULING_SYSTEM_ACTOR_ID`          | for reminders      | unset                                         | Existing actor provisioned through apps/auth for upcoming match reminders                                         |
 | `INITIAL_SUPERUSER_ACTOR_ID`          | no                 | unset                                         | Seeds and audits the first superuser; must be an existing actor                                                   |
+| `REVENUECAT_APP_REVIEW_ACTOR_ID`      | no                 | unset                                         | One dedicated actor for App Review, production only; see `apps/mobile/release/revenuecat.md`                      |
 | `EA_CLUBS_BASE_URL`                   | no                 | `https://proclubs.ea.com/api/fc`              | EA Clubs egress base                                                                                              |
 | `DB_POOL_MAX`                         | no                 | `15`                                          | Product Postgres pool size (1..100)                                                                               |
 | `DB_STATEMENT_TIMEOUT_MS`             | no                 | `10000`                                       | Longest one product statement may run, lock waits included (1000..60000)                                          |

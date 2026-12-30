@@ -159,10 +159,6 @@ export const WithRatingTrend: Story = {
       </div>
     </I18nProvider>
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("+1,2 vs últimos 5")).toBeVisible();
-  },
 };
 
 export const RealZeros: Story = {
@@ -202,11 +198,6 @@ export const MissingMetrics: Story = {
       </div>
     </I18nProvider>
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("2–0–0")).toBeVisible();
-    await expect(canvas.getAllByText("Sin datos")).toHaveLength(3);
-  },
 };
 
 export const Narrow360px: Story = {

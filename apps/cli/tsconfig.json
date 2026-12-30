@@ -12,9 +12,6 @@
     "verbatimModuleSyntax": true,
     "ignoreDeprecations": "6.0",
     "allowImportingTsExtensions": true,
-    "paths": {
-      "@cli/*": ["./src/*"]
-    },
     "types": ["node"]
   },
   "include": ["src/**/*.ts"]

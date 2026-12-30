@@ -45,10 +45,6 @@ export function disputeSearchFromFilters(
   };
 }
 
-export function hasDisputeFilters(filters: CompetitionDisputesFilters): boolean {
-  return filters.status !== null || filters.teamId !== null;
-}
-
 export interface DisputeTeamOption {
   readonly teamId: string;
   /** Null when the Team can no longer be read; the page supplies a fallback label. */

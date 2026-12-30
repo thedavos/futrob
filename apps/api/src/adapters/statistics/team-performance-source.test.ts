@@ -41,7 +41,6 @@ async function setup() {
   const reader = {
     getById: results.findById.bind(results),
     getLatestByEncounter: results.findLatestByEncounter.bind(results),
-    getApprovedByEncounter: results.findApprovedByEncounter.bind(results),
     listByCompetition: results.listByCompetition.bind(results),
     listScoresByCompetition: results.listScoresByCompetition.bind(results),
   };

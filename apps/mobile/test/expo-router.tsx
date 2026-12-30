@@ -115,6 +115,12 @@ const router = {
     stack = [...stack.slice(0, -1), parseHref(href)];
     emit();
   },
+  dismissTo(href: string) {
+    const target = parseHref(href);
+    const index = stack.findLastIndex((entry) => entry.pathname === target.pathname);
+    stack = [...stack.slice(0, index), target];
+    emit();
+  },
   back() {
     stack = stack.slice(0, -1);
     emit();

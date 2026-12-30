@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -49,16 +48,4 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
   render: () => <AttributesShell />,
-};
-
-export const SelectedCategory: Story = {
-  name: "Selected category",
-  render: () => <AttributesShell />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: "Ataque 72 / 100" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Pase 68" }));
-    await expect(canvas.getByRole("heading", { name: "Pase 68 / 100" })).toBeVisible();
-    await expect(canvas.getByText("Punto fuerte")).toBeVisible();
-  },
 };

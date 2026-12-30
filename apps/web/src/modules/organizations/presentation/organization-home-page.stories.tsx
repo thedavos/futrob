@@ -18,6 +18,7 @@ import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { COMPETITION_PERMISSION } from "@futrob/competitions";
+import { ORGANIZATION_PERMISSION } from "@futrob/organizations";
 import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effective-permissions.ts";
@@ -163,12 +164,26 @@ function OrganizationHomeStoryShell({ scenario }: { readonly scenario: ScenarioI
     );
     const canCreate = scenario !== "forbidden" && scenario !== "forbiddenEmpty";
     queryClient.setQueryData(
-      effectiveAccessQueryKey({ organizationId: ORG_ID }, [COMPETITION_PERMISSION.update]),
+      effectiveAccessQueryKey({ organizationId: ORG_ID }, [
+        ORGANIZATION_PERMISSION.read,
+        COMPETITION_PERMISSION.read,
+        COMPETITION_PERMISSION.update,
+      ]),
       {
         actorId: "actor-story",
         scope: { organizationId: ORG_ID },
         roles: [],
         permissions: [
+          {
+            permission: ORGANIZATION_PERMISSION.read,
+            allowed: true,
+            decidedAt: "organization",
+          },
+          {
+            permission: COMPETITION_PERMISSION.read,
+            allowed: true,
+            decidedAt: "organization",
+          },
           {
             permission: COMPETITION_PERMISSION.update,
             allowed: canCreate,

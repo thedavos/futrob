@@ -16,7 +16,6 @@ import {
 } from "./official-result-rows.ts";
 
 export { InMemoryOfficialMatchSelectionRepository } from "./official-selection.in-memory.ts";
-export type { InMemoryReferenceClaim } from "./official-selection.in-memory.ts";
 export { PostgresOfficialMatchSelectionRepository } from "./official-selection.postgres.ts";
 
 export class InMemoryOfficialResultRepository implements OfficialResultRepository {

@@ -18,7 +18,6 @@ export const sanctionTypeSchema = z.enum([
 export type SanctionTypeDto = z.infer<typeof sanctionTypeSchema>;
 
 export const sanctionTargetTypeSchema = z.enum(["team", "player"]);
-export type SanctionTargetTypeDto = z.infer<typeof sanctionTargetTypeSchema>;
 
 const reasonSchema = z
   .string()
@@ -33,7 +32,6 @@ export const sanctionRevocationSchema = z.object({
   reason: z.string(),
   requestId: z.string(),
 });
-export type SanctionRevocationDto = z.infer<typeof sanctionRevocationSchema>;
 
 /** A sanction with its audit trail. It is never deleted: `revocation` marks it withdrawn. */
 export const competitionSanctionSchema = z.object({
@@ -57,7 +55,6 @@ export const competitionSanctionSchema = z.object({
 export type CompetitionSanctionDto = z.infer<typeof competitionSanctionSchema>;
 
 export const listCompetitionSanctionsQuerySchema = optInCursorPaginationQuerySchema;
-export type ListCompetitionSanctionsQuery = z.infer<typeof listCompetitionSanctionsQuerySchema>;
 
 export const listCompetitionSanctionsResponseSchema = z.object({
   sanctions: z.array(competitionSanctionSchema),

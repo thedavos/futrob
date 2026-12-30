@@ -47,8 +47,8 @@ solo en `packages/ui` (StyleX + Base UI sobre DOM), que no ejecuta en React Nati
 - Cambiar un token exige tocar solo `packages/ui-tokens` y regenerar; CI valida el artefacto.
 - Las primitivas necesarias en ambas plataformas tienen implementaciones propias,
   con variantes y roles coherentes. Una necesidad exclusiva de web no exige crear un espejo nativo.
-- El catálogo de iconos móvil queda pendiente (Phosphor tiene build RN); el MVP móvil no usa
-  iconografía decorativa.
+- El catálogo móvil usa [Phosphor para React Native](/apps/mobile/src/ui/icon.tsx) a través
+  de la primitiva de iconos nativa.
 - `/api/v1` acepta `Authorization: Bearer <token>` de sesión (plugin `bearer()` de Better
   Auth en `apps/auth`): el flujo post-auth móvil consume el SDK con el token guardado en
   SecureStore; auth usa Better Auth directo.

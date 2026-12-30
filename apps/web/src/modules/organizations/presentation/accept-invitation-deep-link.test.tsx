@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { QueryClient } from "@tanstack/react-query";
 import { StrictMode, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
@@ -11,37 +12,57 @@ import {
   createRouter,
   isRedirect,
   redirect,
+  useRouterState,
 } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import type {
-  AcceptCompetitionInvitationResponse,
-  AcceptInvitationRequest,
-} from "@futrob/api-contracts";
+import type { AcceptInvitationRequest, RedeemInvitationResponse } from "@futrob/api-contracts";
 import { futrobApiError } from "@futrob/sdk/testing";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
+import { purgeCachedIdentity } from "@/shared/presentation/query/identity-change.ts";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { AcceptInvitationDeepLink } from "./accept-invitation-deep-link.tsx";
 import {
   forgetInvitationAccept,
   invitationAcceptFailure,
-  loadCompetitionInvitationAccept,
+  loadInvitationAccept,
   resetInvitationAcceptOnceForTests,
   type InvitationAcceptLoaderResult,
 } from "./accept-invitation-once.ts";
 
-const accepted: AcceptCompetitionInvitationResponse = {
+const accepted: RedeemInvitationResponse = {
   organizationId: "org-1",
   organizationName: "Org Test",
   role: "member",
   competitionId: "comp-1",
   competitionName: "Liga Test",
+  competitionRole: "player",
   destination: { kind: "competition", organizationId: "org-1", competitionId: "comp-1" },
+};
+
+const acceptedOrganizationStaff: RedeemInvitationResponse = {
+  organizationId: "org-1",
+  organizationName: "Org Test",
+  role: "staff",
+  competitionId: null,
+  competitionName: null,
+  competitionRole: null,
+  destination: { kind: "organization", organizationId: "org-1" },
+};
+
+const acceptedOrganizationMember: RedeemInvitationResponse = {
+  organizationId: "org-1",
+  organizationName: "Org Test",
+  role: "member",
+  competitionId: null,
+  competitionName: null,
+  competitionRole: null,
+  destination: { kind: "organization", organizationId: "org-1" },
 };
 
 const mocks = vi.hoisted(() => ({
   useSession: vi.fn().mockReturnValue({ data: null }),
   resend: vi.fn(),
-  accept: vi.fn<(input: AcceptInvitationRequest) => Promise<AcceptCompetitionInvitationResponse>>(),
+  accept: vi.fn<(input: AcceptInvitationRequest) => Promise<RedeemInvitationResponse>>(),
 }));
 
 vi.mock("@/modules/identity/auth-client.ts", () => ({
@@ -68,14 +89,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("loadCompetitionInvitationAccept", () => {
+describe("loadInvitationAccept", () => {
   it("POSTs once across concurrent loader calls, remount, and a focus-style replay", async () => {
     mocks.accept.mockResolvedValue(accepted);
     const [first, second] = await Promise.allSettled([
-      loadCompetitionInvitationAccept("competition-token", false),
-      loadCompetitionInvitationAccept("competition-token", false),
+      loadInvitationAccept("competition-token", false),
+      loadInvitationAccept("competition-token", false),
     ]);
-    const remount = loadCompetitionInvitationAccept("competition-token", false);
+    const remount = loadInvitationAccept("competition-token", false);
 
     for (const result of [first, second]) {
       expect(result.status).toBe("rejected");
@@ -86,6 +107,40 @@ describe("loadCompetitionInvitationAccept", () => {
     await expect(remount).rejects.toSatisfy((error: unknown) => isRedirect(error));
     expect(mocks.accept).toHaveBeenCalledTimes(1);
     expect(mocks.accept).toHaveBeenCalledWith({ token: "competition-token" });
+  });
+
+  it("redirects organization staff and member invitations to the organization space and notifies onAccepted (#565)", async () => {
+    const onAccepted = vi.fn(async () => undefined);
+    mocks.accept.mockResolvedValueOnce(acceptedOrganizationStaff);
+
+    const staffOutcome = await loadInvitationAccept(
+      "org-staff-token",
+      false,
+      undefined,
+      onAccepted,
+    ).catch((caught: unknown) => caught);
+    expect(isRedirect(staffOutcome)).toBe(true);
+    if (isRedirect(staffOutcome)) {
+      expect(staffOutcome.options).toMatchObject({
+        to: "/orgs/$orgId",
+        params: { orgId: "org-1" },
+        replace: true,
+      });
+    }
+    expect(onAccepted).toHaveBeenCalledExactlyOnceWith(acceptedOrganizationStaff);
+
+    mocks.accept.mockResolvedValueOnce(acceptedOrganizationMember);
+    const memberOutcome = await loadInvitationAccept("org-member-token", false).catch(
+      (caught: unknown) => caught,
+    );
+    expect(isRedirect(memberOutcome)).toBe(true);
+    if (isRedirect(memberOutcome)) {
+      expect(memberOutcome.options).toMatchObject({
+        to: "/orgs/$orgId",
+        params: { orgId: "org-1" },
+        replace: true,
+      });
+    }
   });
 
   it("does not redeem the link when the check before accepting fails, and retries it", async () => {
@@ -100,12 +155,10 @@ describe("loadCompetitionInvitationAccept", () => {
         });
       });
 
-    await expect(
-      loadCompetitionInvitationAccept("competition-token", false, check),
-    ).resolves.toMatchObject({ kind: "error" });
-    await expect(
-      loadCompetitionInvitationAccept("competition-token", false, check),
-    ).rejects.toSatisfy(
+    await expect(loadInvitationAccept("competition-token", false, check)).resolves.toMatchObject({
+      kind: "error",
+    });
+    await expect(loadInvitationAccept("competition-token", false, check)).rejects.toSatisfy(
       (error: unknown) => isRedirect(error) && error.options.to === "/onboarding/invitation",
     );
     expect(mocks.accept).not.toHaveBeenCalled();
@@ -113,7 +166,7 @@ describe("loadCompetitionInvitationAccept", () => {
 
   it("does not POST on preload", async () => {
     mocks.accept.mockResolvedValue(accepted);
-    await expect(loadCompetitionInvitationAccept("competition-token", true)).resolves.toEqual({
+    await expect(loadInvitationAccept("competition-token", true)).resolves.toEqual({
       kind: "preload",
     });
     expect(mocks.accept).not.toHaveBeenCalled();
@@ -121,7 +174,7 @@ describe("loadCompetitionInvitationAccept", () => {
 
   it("treats an already-accepted invitation as success and redirects", async () => {
     mocks.accept.mockResolvedValue(accepted);
-    await expect(loadCompetitionInvitationAccept("already-accepted", false)).rejects.toSatisfy(
+    await expect(loadInvitationAccept("already-accepted", false)).rejects.toSatisfy(
       (error: unknown) =>
         isRedirect(error) && error.options.to === "/orgs/$orgId/competitions/$competitionId",
     );
@@ -138,7 +191,7 @@ describe("loadCompetitionInvitationAccept", () => {
       )
       .mockResolvedValueOnce(accepted);
 
-    const limited = await loadCompetitionInvitationAccept("competition-token", false);
+    const limited = await loadInvitationAccept("competition-token", false);
     expect(limited).toEqual({
       kind: "error",
       error: {
@@ -148,13 +201,28 @@ describe("loadCompetitionInvitationAccept", () => {
         retryAfterSeconds: 2,
       },
     });
-    await expect(loadCompetitionInvitationAccept("competition-token", false)).resolves.toEqual(
-      limited,
-    );
+    await expect(loadInvitationAccept("competition-token", false)).resolves.toEqual(limited);
     expect(mocks.accept).toHaveBeenCalledTimes(1);
 
     forgetInvitationAccept("competition-token");
-    await expect(loadCompetitionInvitationAccept("competition-token", false)).rejects.toSatisfy(
+    await expect(loadInvitationAccept("competition-token", false)).rejects.toSatisfy(
+      (error: unknown) => isRedirect(error),
+    );
+    expect(mocks.accept).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears cached redemption outcomes when identity changes so a second actor POSTs fresh (#565)", async () => {
+    mocks.accept.mockResolvedValue(acceptedOrganizationStaff);
+    const queryClient = new QueryClient();
+
+    await expect(loadInvitationAccept("multi-org-token", false)).rejects.toSatisfy(
+      (error: unknown) => isRedirect(error),
+    );
+    expect(mocks.accept).toHaveBeenCalledTimes(1);
+
+    purgeCachedIdentity(queryClient);
+
+    await expect(loadInvitationAccept("multi-org-token", false)).rejects.toSatisfy(
       (error: unknown) => isRedirect(error),
     );
     expect(mocks.accept).toHaveBeenCalledTimes(2);
@@ -251,13 +319,31 @@ describe("AcceptInvitationDeepLink", () => {
     expect(mocks.accept).toHaveBeenCalledTimes(1);
   });
 
+  it("clears the progress indicator after a deep-link error and exposes an enabled retry button (#565)", async () => {
+    mocks.accept.mockRejectedValueOnce(futrobApiError(400, "organizations.invitation_revoked"));
+    render(<InvitationAcceptHarness token="revoked-token" />);
+
+    expect(await screen.findByText("La invitación fue revocada.")).toBeTruthy();
+    const retryButton = await screen.findByRole("button", { name: "Reintentar invitación" });
+    expect(retryButton).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Procesando…" })).toBeNull();
+  });
+
+  it("redirects an organization staff deep link to the organization workspace (#565)", async () => {
+    mocks.accept.mockResolvedValueOnce(acceptedOrganizationStaff);
+    render(<InvitationAcceptHarness token="org-staff-link" />);
+
+    expect(await screen.findByText("Organización (destino)")).toBeTruthy();
+    expect(mocks.accept).toHaveBeenCalledExactlyOnceWith({ token: "org-staff-link" });
+  });
+
   it("localizes error and retry copy in English when locale is en", async () => {
     mocks.accept.mockRejectedValueOnce(futrobApiError(400, "organizations.invitation_expired"));
     render(<InvitationAcceptHarness locale="en" token="expired-token" />);
 
-    expect(await screen.findByRole("heading", { name: "Join a competition" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Accept invitation" })).toBeTruthy();
     expect(screen.getByText("The invitation has expired.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Retry invitation" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retry invitation" })).toBeEnabled();
   });
 
   it("preserves the remaining retry countdown when re-rendered with the same loader error", () => {
@@ -301,10 +387,11 @@ function InvitationAcceptHarness({
       gcTime: Infinity,
       preload: false,
       pendingComponent: () => <AcceptInvitationDeepLink error={null} />,
-      loader: ({ params, preload }) => loadCompetitionInvitationAccept(params.plainToken, preload),
+      loader: ({ params, preload }) => loadInvitationAccept(params.plainToken, preload),
       component: function AcceptPage() {
         const { plainToken } = acceptRoute.useParams();
         const result = acceptRoute.useLoaderData() as InvitationAcceptLoaderResult;
+        const retrying = useRouterState({ select: (state) => state.isLoading });
         if (result.kind !== "error") return <AcceptInvitationDeepLink error={null} />;
         return (
           <AcceptInvitationDeepLink
@@ -313,6 +400,7 @@ function InvitationAcceptHarness({
               forgetInvitationAccept(plainToken);
               void router.invalidate();
             }}
+            retrying={retrying}
           />
         );
       },
@@ -322,8 +410,13 @@ function InvitationAcceptHarness({
       path: "/orgs/$orgId/competitions/$competitionId",
       component: () => <p>Copa (destino)</p>,
     });
+    const organizationRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: "/orgs/$orgId",
+      component: () => <p>Organización (destino)</p>,
+    });
     return createRouter({
-      routeTree: rootRoute.addChildren([acceptRoute, destinationRoute]),
+      routeTree: rootRoute.addChildren([acceptRoute, destinationRoute, organizationRoute]),
       history: createMemoryHistory({ initialEntries: [`/invitations/accept/${token}`] }),
       defaultPreload: false,
     });

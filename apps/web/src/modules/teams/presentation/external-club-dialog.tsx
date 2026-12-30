@@ -1,4 +1,3 @@
-"use client";
 import { useRef, useState } from "react";
 import type { ExternalClubDto } from "@futrob/api-contracts";
 import {

@@ -26,7 +26,7 @@ export type ManualStat = "goals" | "assists" | "yellowCards" | "redCards";
 export const MANUAL_STATS: readonly ManualStat[] = ["goals", "assists", "yellowCards", "redCards"];
 
 /** Raw text of each field; an empty statistic counts as none. */
-export type ManualLineDraft = Readonly<Record<ManualStat, string>>;
+type ManualLineDraft = Readonly<Record<ManualStat, string>>;
 export type ManualSlotDraft = {
   readonly home: string;
   readonly away: string;
@@ -115,7 +115,7 @@ export type ManualIssue = {
   readonly kind: "score" | "stats" | "totals";
 };
 type CaptureSlots = CaptureManualCandidatesRequest["slots"];
-export type ManualCheck =
+type ManualCheck =
   | { readonly ok: true; readonly slots: CaptureSlots }
   | { readonly ok: false; readonly issue: ManualIssue };
 

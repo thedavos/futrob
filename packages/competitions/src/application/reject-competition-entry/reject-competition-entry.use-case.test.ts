@@ -8,44 +8,8 @@ import {
 } from "@futrob/shared-kernel";
 import type { CompetitionEntry } from "../../domain/entities/competition-entry.ts";
 import { EntryAlreadyDecided } from "../../domain/errors/competition.errors.ts";
-import type { CompetitionEntryRepository } from "../../domain/ports/competition-entry.repository.ts";
 import { RejectCompetitionEntryUseCase } from "./reject-competition-entry.use-case.ts";
-
-class FakeEntryRepository implements CompetitionEntryRepository {
-  rows: CompetitionEntry[] = [];
-  async countApprovedByCompetition(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-  ) {
-    return this.rows.filter(
-      (entry) =>
-        entry.organizationId === organizationId &&
-        entry.competitionId === competitionId &&
-        entry.status === "approved",
-    ).length;
-  }
-
-  async findById(organizationId: ReturnType<typeof asOrganizationId>, entryId: string) {
-    return (
-      this.rows.find((row) => row.id === entryId && row.organizationId === organizationId) ?? null
-    );
-  }
-  async findByCompetitionAndTeam() {
-    return null;
-  }
-  async findByCreationKey() {
-    return null;
-  }
-  async save(entry: CompetitionEntry) {
-    const index = this.rows.findIndex((row) => row.id === entry.id);
-    if (index >= 0) {
-      this.rows[index] = entry;
-    } else {
-      this.rows.push(entry);
-    }
-    return entry;
-  }
-}
+import { FakeEntryRepository } from "../fake-entry-repository.test-helper.ts";
 
 describe("RejectCompetitionEntryUseCase", () => {
   const authorization = {

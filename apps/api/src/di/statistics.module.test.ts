@@ -48,8 +48,6 @@ describe("statistics module projection", () => {
       fixtureSource: { load: async () => null },
       performanceRankingAccess: { includesPerformanceRanking: async () => true },
       resultReader: {
-        getApprovedByEncounter: (encounterId) =>
-          officialResults.findApprovedByEncounter(encounterId),
         getLatestByEncounter: (encounterId) => officialResults.findLatestByEncounter(encounterId),
         getById: (officialResultId) => officialResults.findById(officialResultId),
         listByCompetition: (competitionId) => officialResults.listByCompetition(competitionId),
@@ -243,8 +241,6 @@ describe("statistics module projection", () => {
       fixtureSource: { load: async () => null },
       performanceRankingAccess: { includesPerformanceRanking: async () => true },
       resultReader: {
-        getApprovedByEncounter: (encounterId) =>
-          officialResults.findApprovedByEncounter(encounterId),
         getLatestByEncounter: (encounterId) => officialResults.findLatestByEncounter(encounterId),
         getById: (officialResultId) => officialResults.findById(officialResultId),
         listByCompetition: (id) => officialResults.listByCompetition(id),

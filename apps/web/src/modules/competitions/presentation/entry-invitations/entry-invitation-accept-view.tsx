@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { EntryInvitationPreviewDto, GamePlatformDto } from "@futrob/api-contracts";

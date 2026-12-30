@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { EA_SEARCH_PLATFORM } from "./ea-search-platform.ts";
+import { EA_SEARCH_PLATFORM, eaSearchPlatformFromGamePlatform } from "./ea-search-platform.ts";
 import { playerFormComparisonSchema } from "./form-comparison.ts";
 import { gameProfilePeriodFields, refineGameProfilePeriod } from "./profile-period.ts";
 
@@ -80,12 +80,19 @@ export type GameDataProviderKeyQuery = z.infer<typeof gameDataProviderKeyQuerySc
 /** Longer than any EA club name; a longer query only costs an EA round trip that fails. */
 export const CLUB_SEARCH_QUERY_MAX_LENGTH = 60;
 
-export const searchClubsQuerySchema = z.object({
-  query: z.string().min(1).max(CLUB_SEARCH_QUERY_MAX_LENGTH),
-  providerKey: gameDataProviderKeyQuerySchema.default("ea-clubs"),
-  platform: z.string().min(1).default(EA_SEARCH_PLATFORM.CROSS_GEN),
-  gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
-});
+export const searchClubsQuerySchema = z
+  .object({
+    query: z.string().min(1).max(CLUB_SEARCH_QUERY_MAX_LENGTH),
+    providerKey: gameDataProviderKeyQuerySchema.default("ea-clubs"),
+    platform: z.string().min(1).default(EA_SEARCH_PLATFORM.CROSS_GEN),
+    gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
+  })
+  .overwrite((search) =>
+    // Manual platform selection and older clients can still send the Xbox account identifier.
+    search.providerKey === "ea-clubs" && search.platform === EA_SEARCH_PLATFORM.XBOX
+      ? { ...search, platform: eaSearchPlatformFromGamePlatform(search.platform) }
+      : search,
+  );
 
 export type SearchClubsQuery = z.infer<typeof searchClubsQuerySchema>;
 export type SearchClubsQueryInput = z.input<typeof searchClubsQuerySchema>;
@@ -102,7 +109,6 @@ export const getClubQuerySchema = z.object({
   gameEdition: z.string().min(1).default(DEFAULT_GAME_EDITION),
 });
 
-export type GetClubQuery = z.infer<typeof getClubQuerySchema>;
 export type GetClubQueryInput = z.input<typeof getClubQuerySchema>;
 
 export const getClubResponseSchema = externalClubSchema;
@@ -117,7 +123,6 @@ export const getClubMatchesQuerySchema = z.object({
   maxResultCount: z.coerce.number().int().positive().max(100).default(50),
 });
 
-export type GetClubMatchesQuery = z.infer<typeof getClubMatchesQuerySchema>;
 export type GetClubMatchesQueryInput = z.input<typeof getClubMatchesQuerySchema>;
 
 export const getClubMatchesResponseSchema = z.object({
@@ -148,7 +153,6 @@ export const getMyRecentMatchesQuerySchema = z.object({
   externalClubId: z.string().trim().min(1).optional(),
 });
 
-export type GetMyRecentMatchesQuery = z.infer<typeof getMyRecentMatchesQuerySchema>;
 export type GetMyRecentMatchesQueryInput = z.input<typeof getMyRecentMatchesQuerySchema>;
 
 export const getMyRecentMatchesResponseSchema = z.discriminatedUnion("status", [

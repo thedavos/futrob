@@ -1,5 +1,3 @@
-"use client";
-
 import type { PlayerRecentProviderMatchDto } from "@futrob/api-contracts";
 import { StatHint } from "@futrob/ui";
 import { ChartPieIcon, HandshakeIcon, SoccerBallIcon, StarIcon } from "@phosphor-icons/react";

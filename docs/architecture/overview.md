@@ -26,7 +26,7 @@ No se agrupa programación, datos de proveedor, selección oficial y stats en un
 ## Drivers
 
 - TanStack Start + React en `apps/web`, desplegado en **Cloudflare Workers**.
-- React Native + Expo en `apps/mobile`, deployable Must del MVP para flujos autenticados.
+- React Native + Expo en `apps/mobile` para el espacio personal de jugador. La gestión de competiciones y organizaciones se realiza en web.
 - Hexagonal por bounded context: domain/application en `packages/<bc>`; adapters en la app.
 - Composition: adapters y use cases se instancian en `apps/api/src/di/`; la web consume vía product API ([ADR-0013](/docs/adr/0013-ea-egress-api-only.md)).
 - Mobile consume el BFF `/api/v1` con `@futrob/sdk` y sesión Bearer; no importa BC, adapters ni secretos internos.

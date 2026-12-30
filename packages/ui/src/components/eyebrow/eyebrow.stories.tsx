@@ -9,7 +9,6 @@ const meta = {
   parameters: { layout: "padded" },
   args: {
     children: "Espacio personal",
-    truncate: false,
   },
   argTypes: {
     as: { control: "select", options: ["p", "span"] },

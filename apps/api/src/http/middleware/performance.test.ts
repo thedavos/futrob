@@ -4,7 +4,8 @@ import { createApp } from "@/app.ts";
 import type { CorrelationLogEntry } from "@/context/request-correlation.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
-import { INTERNAL_JOB_SECRET, stubFetch } from "@/http/http-app.harness.ts";
+import { INTERNAL_JOB_SECRET, onboardingCompetition, stubFetch } from "@/http/http-app.harness.ts";
+import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 
 const BFF_SECRET = "test-bff-secret";
@@ -83,6 +84,73 @@ describe("performance diagnostics", () => {
     expect(on.headers.get("server-timing")).toMatch(
       /^total;dur=[\d.]+, db;dur=[\d.]+;desc="0 queries", pool;dur=[\d.]+$/,
     );
+  });
+
+  it("suppresses Server-Timing on concealed competition reads while keeping internal measurements (#561)", async () => {
+    const { app, entries, diagnostics } = buildMeasuredApp({ serverTimingEnabled: true });
+    const bffHeaders = (actorId: string) => ({
+      Authorization: `Bearer ${BFF_SECRET}`,
+      "X-Futrob-Actor-Id": actorId,
+      "Content-Type": "application/json",
+    });
+    const owner = "actor-timing-owner";
+    const outsider = "actor-timing-outsider";
+    const created = await createOrganizationCompetitionFixture(app, {
+      method: "POST",
+      headers: bffHeaders(owner),
+      body: JSON.stringify({
+        name: "Timing Org",
+        competition: onboardingCompetition,
+        gameAccount: null,
+      }),
+    });
+    const draftId = created.competition.competition.id;
+    const missingId = "00000000-0000-4000-8000-000000000999";
+
+    const hiddenResponses = await Promise.all([
+      app.request(`/v1/organizations/${created.organizationId}/competitions/${draftId}`, {
+        headers: bffHeaders(outsider),
+      }),
+      app.request(`/v1/organizations/${created.organizationId}/competitions/${missingId}`, {
+        headers: bffHeaders(outsider),
+      }),
+      app.request(
+        `/v1/organizations/${created.organizationId}/competitions/${draftId}/participants`,
+        { headers: bffHeaders(outsider) },
+      ),
+      app.request(
+        `/v1/organizations/${created.organizationId}/competitions/${missingId}/participants`,
+        { headers: bffHeaders(outsider) },
+      ),
+    ]);
+    for (const res of hiddenResponses) {
+      expect(res.status).toBe(404);
+      expect(res.headers.has("server-timing")).toBe(false);
+    }
+
+    const allowed = await app.request(
+      `/v1/organizations/${created.organizationId}/competitions/${draftId}`,
+      { headers: bffHeaders(owner) },
+    );
+    expect(allowed.status).toBe(200);
+    expect(allowed.headers.has("server-timing")).toBe(true);
+
+    const body = await parseResponse(
+      performanceDiagnosticsResponseSchema,
+      await diagnostics(INTERNAL_JOB_SECRET),
+    );
+    expect(
+      body.routes.find(
+        (route) => route.route === "/v1/organizations/:organizationId/competitions/:competitionId",
+      )?.requests,
+    ).toBe(3);
+    expect(
+      entries.filter(
+        (entry) =>
+          entry.event === "http.request.completed" &&
+          entry.route === "/v1/organizations/:organizationId/competitions/:competitionId",
+      ),
+    ).toHaveLength(3);
   });
 });
 

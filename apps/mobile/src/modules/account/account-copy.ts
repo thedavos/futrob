@@ -6,11 +6,6 @@ const es = {
   title: "Cuenta",
   back: "Volver",
   retry: "Reintentar",
-  preferences: "Preferencias",
-  language: "Idioma",
-  languageValue: "Español",
-  languageSwitch: "Cambiar a English",
-  languageHint: "Se aplica al elegirlo y se recuerda en este dispositivo.",
   security: "Seguridad",
   sessions: "Sesiones",
   deleteAccount: "Eliminar cuenta",
@@ -37,7 +32,7 @@ const es = {
   passwordError:
     "No pudimos cambiar la contraseña. Revisa la contraseña actual e inténtalo de nuevo.",
   sessionsHint:
-    "Dispositivos con tu cuenta abierta. Al cerrar una sesión deja de valer al momento.",
+    "Dispositivos con tu cuenta abierta. El cierre de sesión puede tardar unos segundos.",
   sessionsLoading: "Cargando sesiones…",
   sessionsError: "No pudimos cargar tus sesiones.",
   sessionsOnlyThis: "Solo tienes abierta esta sesión.",
@@ -62,11 +57,14 @@ const es = {
   deleteLoading: "Comprobando si puedes eliminar la cuenta…",
   deleteStatusError: "No pudimos comprobar el estado de tu cuenta.",
   deleteBlockedTitle: "Antes de eliminar la cuenta",
+  deleteStoreNotice:
+    "Si pagas Player Plus en App Store o Google Play, la tienda seguirá cobrando aunque elimines tu cuenta. Cancela la renovación en la tienda donde te suscribiste antes de continuar.",
+  manageStore: (store: string) => `Gestionar en ${store}`,
   deleteBlocker: (blocker: AccountDeletionBlockerDto) =>
     blocker.kind === "player-subscription"
-      ? "Cancela el pago pendiente o la renovación de Player Plus antes de eliminar tu cuenta."
+      ? "Resuelve el pago pendiente o cancela la renovación de Player Plus en Mis estadísticas de Futrob web."
       : blocker.kind === "sole-organizer"
-        ? `Eres el único organizador de ${blocker.organizationName}. Da el rol de organizador a otra persona o archiva sus competiciones activas.`
+        ? `Eres el único organizador de ${blocker.organizationName}. Da el rol de organizador a otra persona, o archiva sus competiciones activas y cancela el pago o la renovación de su plan.`
         : `Eres capitán de ${blocker.teamName} en ${blocker.competitionName}. Cede la capitanía a otro jugador.`,
   deleteConfirmDescription: (date: string) =>
     `Cerraremos todas tus sesiones, también esta, y eliminaremos la cuenta el ${date}. Escribe tu contraseña para confirmar.`,
@@ -83,7 +81,7 @@ const es = {
   signOut: "Cerrar sesión",
   verifyTitle: "Confirma tu correo",
   verifyBody: (email: string) =>
-    `Te enviamos un enlace a ${email}. Ábrelo para confirmar que este correo es tuyo.`,
+    `Enviamos un enlace a ${email}. Ábrelo para confirmar tu dirección.`,
   verifyResend: "Enviar otro enlace",
   verifySending: "Enviando…",
   verifySent: "Te enviamos otro enlace. Vence en 1 hora.",
@@ -97,11 +95,6 @@ const en: AccountCopy = {
   title: "Account",
   back: "Back",
   retry: "Try again",
-  preferences: "Preferences",
-  language: "Language",
-  languageValue: "English",
-  languageSwitch: "Cambiar a Español",
-  languageHint: "Applied when you choose it and remembered on this device.",
   security: "Security",
   sessions: "Sessions",
   deleteAccount: "Delete account",
@@ -126,7 +119,7 @@ const en: AccountCopy = {
   passwordInvalid:
     "Enter your current password and a new password of 8 to 128 characters. Both new passwords must match.",
   passwordError: "We could not change your password. Check your current password and try again.",
-  sessionsHint: "Devices where your account is open. Signing a session out ends it immediately.",
+  sessionsHint: "Devices where your account is open. Signing out can take a few seconds.",
   sessionsLoading: "Loading sessions…",
   sessionsError: "We could not load your sessions.",
   sessionsOnlyThis: "Only this session is open.",
@@ -150,11 +143,14 @@ const en: AccountCopy = {
   deleteLoading: "Checking whether you can delete the account…",
   deleteStatusError: "We could not check your account status.",
   deleteBlockedTitle: "Before you delete the account",
+  deleteStoreNotice:
+    "If you pay for Player Plus through the App Store or Google Play, the store will keep billing you after account deletion. Cancel renewal in the store where you subscribed before continuing.",
+  manageStore: (store: string) => `Manage on ${store}`,
   deleteBlocker: (blocker) =>
     blocker.kind === "player-subscription"
-      ? "Cancel your pending checkout or Player Plus renewal before deleting your account."
+      ? "Resolve the pending payment or cancel your Player Plus renewal in My statistics on the Futrob website."
       : blocker.kind === "sole-organizer"
-        ? `You are the only organizer of ${blocker.organizationName}. Give the organizer role to someone else or archive its active competitions.`
+        ? `You are the only organizer of ${blocker.organizationName}. Give the organizer role to someone else, or archive its active competitions and cancel its plan payment or renewal.`
         : `You captain ${blocker.teamName} in ${blocker.competitionName}. Hand the captaincy to another player.`,
   deleteConfirmDescription: (date) =>
     `We will sign out every session, this one included, and delete the account on ${date}. Enter your password to confirm.`,

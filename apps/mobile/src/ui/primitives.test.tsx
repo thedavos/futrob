@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   Dialog,
-  EmptyState,
   ErrorState,
   Input,
   List,
@@ -170,10 +169,16 @@ describe("Button", () => {
     expect(circle?.style.stroke).toBe("rgb(173, 181, 189)");
   });
 
-  it("uses corner-lg and avoids opacity dimming on disabled ghost buttons", () => {
-    renderUi(<Button label="Cancelar" disabled variant="ghost" />);
+  it("prevents activation of disabled ghost buttons without dimming the label", async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    renderUi(<Button label="Cancelar" disabled variant="ghost" onPress={onPress} />);
     const button = screen.getByRole("button", { name: "Cancelar" });
-    expect(button.style.borderRadius).toBe("12px");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await user.tab();
+    expect(button).not.toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onPress).not.toHaveBeenCalled();
     expect(button.style.opacity).not.toBe("0.5");
   });
 });
@@ -186,7 +191,8 @@ describe("Input", () => {
     const describedBy = input.getAttribute("aria-describedby");
     expect(describedBy).toBeTruthy();
     expect(document.getElementById(describedBy!)?.textContent).toBe("Solo lectura");
-    expect(input.style.borderRadius).toBe("12px");
+    expect(input).toHaveAttribute("readonly");
+    expect(input.style.opacity).not.toBe("0.5");
   });
 });
 

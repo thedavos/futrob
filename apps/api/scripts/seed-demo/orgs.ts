@@ -6,7 +6,6 @@ import {
   createConfiguredDraft,
   createTeam,
   enrollTeams,
-  HOURS,
   limaEvening,
   matchRules,
   publishWithFixture,
@@ -17,8 +16,6 @@ import {
 import { seededRandom } from "./fake-ea.ts";
 import type { People } from "./people.ts";
 import { buildCompetition, closeCompetition, playAllRounds } from "./rounds.ts";
-
-const DAY_MS = 24 * HOURS;
 
 type OnboardPlayer = (
   account: DemoAccount,
@@ -70,7 +67,7 @@ export async function seedBarrioFc(
   context: SeedContext,
   people: People,
   onboardPlayer: OnboardPlayer,
-): Promise<OrgHandle> {
+): Promise<void> {
   context.log("• Barrio FC (plan Free al límite)");
   const random = seededRandom(11);
   const org = await openOrganization(context, people, {
@@ -129,7 +126,6 @@ export async function seedBarrioFc(
       [org.id, `demo-quota-fill-${index}`, periodKey(context.now), context.now],
     );
   }
-  return org;
 }
 
 function periodKey(at: Date): string {
@@ -201,8 +197,8 @@ export async function seedMegaLiga(context: SeedContext, people: People): Promis
       officialMatchesPerEncounter: 2,
       resolutionMode: "aggregate_score",
     }),
-    startsOn: new Date(context.now.getTime() + 14 * DAY_MS),
-    endsOn: new Date(context.now.getTime() + 120 * DAY_MS),
+    startsOn: context.daysFromNow(14),
+    endsOn: context.daysFromNow(120),
   });
   await context.as(organizer).competitions.openRegistration(org.id, superligaId);
   await enrollTeams(
@@ -225,7 +221,7 @@ export async function seedMegaLiga(context: SeedContext, people: People): Promis
     maxTeams: 4,
     regularStage: matchRules(),
     knockoutStage: null,
-    startsOn: new Date(context.now.getTime() + 3 * DAY_MS),
+    startsOn: context.daysFromNow(3),
     endsOn: null,
   });
   await enrollTeams(
@@ -243,7 +239,7 @@ export async function seedMegaLiga(context: SeedContext, people: People): Promis
 }
 
 /** Club Multi: multi-rol's own organization, on a Pro trial. */
-export async function seedClubMulti(context: SeedContext, people: People): Promise<OrgHandle> {
+export async function seedClubMulti(context: SeedContext, people: People): Promise<void> {
   context.log("• Club Multi (Pro en prueba)");
   const organizer = people.named.multiRol;
   const client = context.as(organizer);
@@ -257,7 +253,7 @@ export async function seedClubMulti(context: SeedContext, people: People): Promi
     planKey: "pro",
     state: {
       status: "trialing",
-      trialEndsAt: new Date(context.now.getTime() + 10 * DAY_MS).toISOString(),
+      trialEndsAt: context.daysFromNow(10).toISOString(),
     },
     reason: "Demo: prueba de Pro",
   });
@@ -269,8 +265,7 @@ export async function seedClubMulti(context: SeedContext, people: People): Promi
     maxTeams: 8,
     regularStage: null,
     knockoutStage: matchRules(),
-    startsOn: new Date(context.now.getTime() + 20 * DAY_MS),
+    startsOn: context.daysFromNow(20),
     endsOn: null,
   });
-  return org;
 }

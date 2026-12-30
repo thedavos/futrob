@@ -1,5 +1,3 @@
-"use client";
-
 import { useReducer, useState } from "react";
 import type { EncounterViewDto } from "@futrob/api-contracts";
 import { applyStyles, Card, Tabs, TabsContent, Text } from "@futrob/ui";

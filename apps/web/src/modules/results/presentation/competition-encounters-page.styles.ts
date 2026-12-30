@@ -94,18 +94,6 @@ export const styles = stylex.create({
     color: colors.textTertiary,
     fontVariantNumeric: "tabular-nums",
   },
-  vs: {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: "3rem",
-    color: colors.textTertiary,
-    fontSize: "0.75rem",
-    lineHeight: "1rem",
-    fontWeight: "var(--font-weight-bold)",
-    letterSpacing: "var(--tracking-caps)",
-    textTransform: "uppercase",
-  },
 
   main: { minWidth: 0, width: "100%" },
   header: {

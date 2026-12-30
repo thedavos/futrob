@@ -254,3 +254,38 @@ export function matchRosters(detail: DetailMatch): readonly MatchRoster[] {
     };
   });
 }
+
+/** A missing line or stat is not a zero. Accuracy is the ratio across the entire team. */
+export function matchTeamStats({ goals, players }: Pick<MatchRoster, "goals" | "players">) {
+  function sum(
+    key:
+      | "shots"
+      | "passesMade"
+      | "passAttempts"
+      | "tacklesMade"
+      | "redCards"
+      | "yellowCards"
+      | "assists",
+  ) {
+    if (!players.length) return null;
+    let total = 0;
+    for (const player of players) {
+      const value = player[key];
+      if (value === null) return null;
+      total += value;
+    }
+    return total;
+  }
+  const passesMade = sum("passesMade");
+  const attempts = sum("passAttempts");
+  return {
+    goals,
+    shots: sum("shots"),
+    passesMade,
+    passAccuracy: attempts && passesMade !== null ? passesMade / attempts : null,
+    tacklesMade: sum("tacklesMade"),
+    redCards: sum("redCards"),
+    yellowCards: sum("yellowCards"),
+    assists: sum("assists"),
+  };
+}

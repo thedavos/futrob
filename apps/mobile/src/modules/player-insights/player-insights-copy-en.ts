@@ -56,11 +56,11 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
   },
   form: {
     title: "Player Plus · Last 10 matches",
-    previous: "Previous 5 → Latest 5 · EA averages",
+    previous: "Total goals and assists in each block of 5 matches.",
     error: "We couldn't load the Player Plus comparison.",
     rating: "Average rating",
-    goals: "Goals per match",
-    assists: "Assists per match",
+    goals: "Goals",
+    assists: "Assists",
     accuracy: "Pass accuracy",
     points: (value) => `${value} pp`,
     row: (label, previous, current, change) =>
@@ -86,7 +86,6 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
     assists: "Assists",
     mvps: "MVP",
     perMatch: (value) => `${value} per match`,
-    bestMatch: "Best performance",
     versus: (opponent) => `vs ${opponent}`,
     noScore: "No score from EA",
     ratingValue: (value) => `Rating ${value}`,
@@ -196,7 +195,6 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
     you: "You",
     attributes: "Attributes",
     metrics: "Shared matches",
-    metric: "Metric",
     stats: {
       rating: "Rating",
       goals: "Goals per match",
@@ -241,8 +239,10 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
   card: {
     title: "Player card",
     description: "Nothing is published until you share it.",
+    showRadar: "Show radar",
+    showBars: "Show bars",
     themeLabel: "Card design",
-    themes: { graphite: "Graphite", lime: "Lime", blue: "Blue" },
+    themes: { graphite: "Graphite", lime: "Lime", olive: "Olive" },
     rating: "Futrob Rating",
     ratingUnavailable: "No rating: an attribute is missing.",
     formula: (weights) =>

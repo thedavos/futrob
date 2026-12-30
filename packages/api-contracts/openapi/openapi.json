@@ -4820,6 +4820,175 @@
         ]
       }
     },
+    "/invitations/accept": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Invitation redeemed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeemInvitationResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "402": {
+            "description": "The organization's plan does not include this action, or its monthly quota is used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "description": "Invitation already redeemed by another actor or invalid for this account (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`); no membership is granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "operationId": "redeemInvitation",
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Redeem an organization or competition invitation and return its destination",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
+    "/invitations/preview": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Invitation scope and metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewInvitationResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "description": "Invitation already redeemed by another actor or invalid for this account (`organizations.invitation_invalid`), or its redemptions are used up (`organizations.invitation_exhausted`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "operationId": "previewInvitation",
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Inspect an organization or competition invitation without redeeming it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/me/bootstrap": {
       "get": {
         "parameters": [
@@ -6803,9 +6972,6 @@
           "401": {
             "$ref": "#/components/responses/ApiError"
           },
-          "403": {
-            "$ref": "#/components/responses/ApiError"
-          },
           "404": {
             "$ref": "#/components/responses/ApiError"
           }
@@ -6814,7 +6980,8 @@
         "tags": [
           "competitions"
         ],
-        "summary": "Get an organization-scoped competition draft"
+        "summary": "Get an organization-scoped competition draft",
+        "description": "A missing competition, a scope mismatch, and an actor without `competitions.read` on it all answer 404 `competitions.not_found` so cross-organization reads never reveal whether a competition exists."
       },
       "patch": {
         "parameters": [
@@ -7714,6 +7881,9 @@
           "403": {
             "$ref": "#/components/responses/ApiError"
           },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
           "429": {
             "$ref": "#/components/responses/RateLimited"
           }
@@ -7723,7 +7893,7 @@
           "competitions"
         ],
         "summary": "Search players to invite by the start of their gamertag",
-        "description": "At least 3 characters; at most 10 players."
+        "description": "At least 3 characters; at most 10 players. A missing competition, a scope mismatch, and an actor with neither `competitions.invitations.manage` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.invitations.manage` answer 403 `authorization.forbidden`."
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}/entry-invitations/link": {
@@ -8991,13 +9161,17 @@
           },
           "403": {
             "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
           }
         },
         "operationId": "listCompetitionParticipants",
         "tags": [
           "competitions"
         ],
-        "summary": "List draft participants"
+        "summary": "List draft participants",
+        "description": "A missing competition, a scope mismatch, and an actor with neither `competitions.participants.read` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.participants.read` answer 403 `authorization.forbidden`."
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}/participants/{entryId}": {
@@ -9962,7 +10136,13 @@
           "400": {
             "$ref": "#/components/responses/ApiError"
           },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
           "403": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
             "$ref": "#/components/responses/ApiError"
           }
         },
@@ -9970,7 +10150,8 @@
         "tags": [
           "teams"
         ],
-        "summary": "List competition Teams with roster management state"
+        "summary": "List competition Teams with roster management state",
+        "description": "A missing competition, a scope mismatch, and an actor with neither `competitions.participants.read` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.participants.read` answer 403 `authorization.forbidden`."
       }
     },
     "/organizations/{organizationId}/competitions/{competitionId}/team-management/{teamId}": {
@@ -14450,6 +14631,94 @@
         ]
       }
     },
+    "/players/me/plan/store": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Store customer and purchase eligibility",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerStore"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "openPlayerStore",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Open or refresh the signed-in player's store identity and verified subscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      },
+      "put": {
+        "responses": {
+          "200": {
+            "description": "Current native checkout reservation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCheckoutResult"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "409": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "operationId": "playerStoreCheckout",
+        "tags": [
+          "billing"
+        ],
+        "summary": "Reserve, renew or release the signed-in player's native checkout",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreCheckoutCommand"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RequestId"
+          }
+        ]
+      }
+    },
     "/players/me/recent-matches": {
       "get": {
         "parameters": [
@@ -16737,6 +17006,9 @@
             "$ref": "#/components/responses/ApiError"
           },
           "401": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "403": {
             "$ref": "#/components/responses/ApiError"
           },
           "404": {
@@ -51990,6 +52262,14 @@
           "personal": {
             "type": "boolean"
           },
+          "pausedStore": {
+            "type": "string",
+            "enum": [
+              "play_store",
+              "app_store",
+              "customer_center"
+            ]
+          },
           "eligible": {
             "type": "boolean"
           },
@@ -53511,6 +53791,39 @@
           "rating"
         ]
       },
+      "PlayerStore": {
+        "type": "object",
+        "properties": {
+          "appUserId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sandbox": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "canPurchase": {
+            "type": "boolean"
+          },
+          "pausedStore": {
+            "type": "string",
+            "enum": [
+              "play_store",
+              "app_store",
+              "customer_center"
+            ]
+          }
+        },
+        "required": [
+          "appUserId",
+          "sandbox",
+          "active",
+          "canPurchase"
+        ],
+        "additionalProperties": false
+      },
       "PreviewCompetitionFixtureResponse": {
         "type": "object",
         "properties": {
@@ -54158,6 +54471,95 @@
         "required": [
           "fixture",
           "teams"
+        ]
+      },
+      "PreviewInvitationResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "organization"
+                ]
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "organizationName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "member"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "kind",
+              "organizationId",
+              "organizationName",
+              "role",
+              "expiresAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "competition"
+                ]
+              },
+              "organizationId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "organizationName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competitionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competitionName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "competitionRole": {
+                "type": "string",
+                "enum": [
+                  "staff",
+                  "captain",
+                  "player"
+                ]
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "kind",
+              "organizationId",
+              "organizationName",
+              "competitionId",
+              "competitionName",
+              "competitionRole",
+              "expiresAt"
+            ]
+          }
         ]
       },
       "ProposeAlternativeOfficialSelectionRequest": {
@@ -57449,6 +57851,109 @@
           "confirmed"
         ]
       },
+      "RedeemInvitationResponse": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "organizationName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "organizer",
+              "staff",
+              "member"
+            ]
+          },
+          "competitionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "competitionName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "competitionRole": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "staff",
+              "captain",
+              "player",
+              null
+            ]
+          },
+          "destination": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "organization"
+                    ]
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "organizationId"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "competition"
+                    ]
+                  },
+                  "organizationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "competitionId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "organizationId",
+                  "competitionId"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "organizationId",
+          "organizationName",
+          "role",
+          "competitionId",
+          "competitionName",
+          "competitionRole",
+          "destination"
+        ]
+      },
       "RegisterTeamEntryRequest": {
         "type": "object",
         "properties": {
@@ -59986,6 +60491,68 @@
           "resultSource",
           "unavailableMetrics"
         ]
+      },
+      "StoreCheckoutCommand": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "reserve"
+                ]
+              },
+              "attemptId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "renew",
+                  "release"
+                ]
+              },
+              "reservationId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            "required": [
+              "action",
+              "reservationId"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "StoreCheckoutResult": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": [
+          "reservationId"
+        ],
+        "additionalProperties": false
       },
       "Team": {
         "type": "object",

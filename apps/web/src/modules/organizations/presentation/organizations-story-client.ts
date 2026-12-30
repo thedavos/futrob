@@ -6,11 +6,9 @@ import type {
   ChangeOrganizationRoleRequest,
   ListMemberAccessGrantsResponse,
   OrganizationRoleAssignmentDto,
-  AcceptCompetitionInvitationResponse,
   AcceptInvitationRequest,
   CreateInvitationRequest,
   CreateOrganizationInvitationRequest,
-  CreateInvitationResponse,
   CreateOrganizationRequest,
   CreateOrganizationResponse,
   ListMyMembershipsResponse,
@@ -29,15 +27,10 @@ import type {
   UpsertAccessGrantRequest,
 } from "@futrob/api-contracts";
 import * as grantStory from "./organization-grants-story.ts";
+import * as invitationStory from "./organization-invitations-story.ts";
+export type { OrganizationsInvitationStoryState } from "./organization-invitations-story.ts";
 
 /** Storybook-only client. Production code keeps `organizations-browser-client.ts`. */
-export type OrganizationsInvitationStoryState =
-  | "success"
-  | "pending"
-  | "expired"
-  | "notFound"
-  | "rateLimited"
-  | "error";
 
 export type OrganizationsCreateStoryState =
   | "success"
@@ -73,7 +66,7 @@ export type OrganizationsStoryState = {
   readonly profileLoad: "success" | "pending" | "error";
   readonly profileSave: OrganizationsProfileStoryState;
   readonly logo: OrganizationsLogoStoryState;
-  readonly acceptInvitation: OrganizationsInvitationStoryState;
+  readonly acceptInvitation: invitationStory.OrganizationsInvitationStoryState;
   readonly createOrganization: OrganizationsCreateStoryState;
   readonly membershipsLoad: "success" | "pending" | "error" | "forbidden";
   readonly memberships: ListMyMembershipsResponse;
@@ -86,19 +79,6 @@ export type OrganizationsStoryState = {
 };
 
 const hang = <T>(): Promise<T> => new Promise(() => undefined);
-
-const ACCEPTED_INVITATION: AcceptCompetitionInvitationResponse = {
-  organizationId: "org-story",
-  organizationName: "Liga Story",
-  role: "member",
-  competitionId: "competition-story",
-  competitionName: "Copa Story",
-  destination: {
-    kind: "competition",
-    organizationId: "org-story",
-    competitionId: "competition-story",
-  },
-};
 
 const DEFAULT_STATE: OrganizationsStoryState = {
   createInvitation: "success",
@@ -363,62 +343,20 @@ export const organizationsBrowserClient = {
     }
   },
 
-  acceptInvitation(_input: AcceptInvitationRequest): Promise<AcceptCompetitionInvitationResponse> {
-    switch (state.acceptInvitation) {
-      case "pending":
-        return hang();
-      case "expired":
-        return Promise.reject(invitationError("organizations.invitation_expired"));
-      case "notFound":
-        return Promise.reject(invitationError("organizations.invitation_not_found"));
-      case "rateLimited":
-        return Promise.reject(invitationError("api.rate_limited", 429, 12));
-      case "error":
-        return Promise.reject(invitationError("organizations.client_error", 503));
-      case "success":
-        return Promise.resolve(ACCEPTED_INVITATION);
-      default: {
-        const _exhaustive: never = state.acceptInvitation;
-        return _exhaustive;
-      }
-    }
-  },
+  previewInvitation: (input: AcceptInvitationRequest) =>
+    invitationStory.previewStoryInvitation(input),
 
-  createOrganizationInvitation(
+  acceptInvitation: (_input: AcceptInvitationRequest) =>
+    invitationStory.acceptStoryInvitation(state.acceptInvitation),
+
+  createOrganizationInvitation: (
     _organizationId: string,
-    _input: CreateOrganizationInvitationRequest,
-  ): Promise<CreateInvitationResponse> {
-    switch (state.createInvitation) {
-      case "pending":
-        return hang();
-      case "error":
-        return Promise.reject(invitationError("organizations.client_error", 503));
-      case "success":
-        return Promise.resolve({
-          invitationId: "3f6b2a1c-9d4e-4c7a-8b21-5e0d7a2c9f41",
-          competitionId: null,
-          token: "organization-story-token",
-          expiresAt: "2026-10-30T00:00:00.000Z",
-          redeemPolicy: "single",
-          maxRedemptions: 1,
-        });
-    }
-  },
+    input: CreateOrganizationInvitationRequest,
+  ) => invitationStory.createStoryOrganizationInvitation(state.createInvitation, input),
 
-  createCompetitionInvitation(
+  createCompetitionInvitation: (
     _organizationId: string,
     _competitionId: string,
-    _input: CreateInvitationRequest,
-  ): Promise<CreateInvitationResponse> {
-    return Promise.resolve({
-      invitationId: "invitation-story",
-      competitionId: "competition-story",
-      token: "story-token",
-      expiresAt: "2026-09-15T00:00:00.000Z",
-      redeemPolicy: "single",
-      maxRedemptions: 1,
-    });
-  },
+    input: CreateInvitationRequest,
+  ) => invitationStory.createStoryCompetitionInvitation(input),
 };
-
-export { pathForPostAuthDestination } from "./post-auth-destination-path.ts";

@@ -1,3 +1,5 @@
+import { revenueCatFromEnv } from "@/adapters/billing/revenuecat.ts";
+import { createFetch } from "@/http/http-app.harness.ts";
 import type { EmailMessage } from "@futrob/notifications";
 import { asActorId, ok } from "@futrob/shared-kernel";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
@@ -30,6 +32,24 @@ const PINNED = JSON.stringify({
 suite("account deletion on Postgres", () => {
   let isolated: IsolatedSchema;
   let now = REQUESTED;
+  const mobileStore = revenueCatFromEnv(
+    { REVENUECAT_ENVIRONMENT: "production", REVENUECAT_API_KEY: "sk_fixture" },
+    createFetch(() => {
+      const expires_date = "2027-01-01T00:00:00Z";
+      return Response.json({
+        subscriber: {
+          entitlements: { futrob_player_plus: { product_identifier: "yearly", expires_date } },
+          subscriptions: {
+            yearly: {
+              is_sandbox: false,
+              expires_date,
+              unsubscribe_detected_at: null,
+            },
+          },
+        },
+      });
+    }),
+  );
   let modules: ReturnType<typeof createModules>;
   const sent: EmailMessage[] = [];
 
@@ -45,6 +65,7 @@ suite("account deletion on Postgres", () => {
     isolated = await createIsolatedSchema(databaseUrl ?? "", "account_deletion");
     await migrateIsolatedSchema(isolated.pool);
     modules = createModules({
+      mobileStore,
       pool: isolated.pool,
       fetcher: async () => {
         throw new Error("EA must not be called");
@@ -206,13 +227,39 @@ suite("account deletion on Postgres", () => {
     expect(await count(`auth_sessions WHERE user_id = 'user-alex'`, [])).toBe(2);
   });
 
-  it("schedules after the blockers are resolved and signs out every session", async () => {
+  it("waits while an organization without another organizer keeps paying its plan", async () => {
+    const { pool } = isolated;
+    const blockers = async () => {
+      const status = await modules.accountDeletion.get.execute({ actorId: alex });
+      return status.isOk() ? status.value.blockers.map((blocker) => blocker.kind) : null;
+    };
+    await pool.query("UPDATE competitions SET status = 'finished' WHERE id = 'comp-live'");
+    expect(await blockers()).toEqual([]);
+
+    await pool.query(
+      `INSERT INTO billing_orders (id, organization_id, provider, country, plan_key, price_id, phase)
+         VALUES ('order-org', 'org-1', 'paddle', 'PE', 'pro', 'price-pro', 'active')`,
+    );
+    expect(await blockers()).toEqual(["sole-organizer"]);
+
+    // Once its cancellation is scheduled it only runs out.
+    await pool.query("UPDATE billing_orders SET ending = true WHERE id = 'order-org'");
+    expect(await blockers()).toEqual([]);
+
+    await pool.query("DELETE FROM billing_orders WHERE id = 'order-org'");
+    await pool.query("UPDATE competitions SET status = 'published' WHERE id = 'comp-live'");
+  });
+
+  it("schedules with an active store renewal after resolving other blockers and signs out every session", async () => {
     await isolated.pool.query(
       `INSERT INTO organization_memberships (organization_id, actor_id, role, created_at)
          VALUES ('org-1', 'actor-bea', 'organizer', now());
        UPDATE competition_roster_memberships SET role = 'player' WHERE id = 'roster-live';`,
     );
 
+    const plus = modules.billing.playerPlus;
+    expect(await plus.openStore(alex, true)).toMatchObject({ active: true, canPurchase: false });
+    expect(await plus.read(alex)).toMatchObject({ personal: true });
     const scheduled = await modules.accountDeletion.request.execute({
       actorId: alex,
       password: PASSWORD,
@@ -253,12 +300,14 @@ suite("account deletion on Postgres", () => {
 
     expect(await store.optedIn(alex)).toBe(true);
     now = DEADLINE;
+    expect((await store.storeSnapshot(alex, now)).customer).not.toBeNull();
     await expect(modules.accountDeletion.run.execute()).resolves.toEqual({
       deleted: 1,
       postponed: 0,
       revocationsFailed: 0,
     });
 
+    expect((await store.storeSnapshot(alex, now)).customer).toBeNull();
     // Identity: no way to sign in, no name or email.
     expect(await count(`auth_users WHERE id = 'user-alex'`, [])).toBe(0);
     expect(await count(`auth_accounts WHERE user_id = 'user-alex'`, [])).toBe(0);

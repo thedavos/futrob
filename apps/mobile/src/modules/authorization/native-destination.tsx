@@ -1,9 +1,13 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
 import { View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { workspaceContextPath } from "@futrob/sdk";
+import { useRouter } from "expo-router";
+import { DeferredInvitationAction } from "@/modules/identity/deferred-invitation-action";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { logout } from "@/modules/identity/session-lifecycle";
 import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
 import { resultSourceCopy } from "@/modules/competition/result-source";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 import { useMobileCopy, type MobileLanguage } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import type { CompetitionDto } from "@futrob/api-contracts";
@@ -24,11 +28,7 @@ import {
 } from "@/ui";
 import { theme } from "@/theme/theme";
 import { MOBILE_PERMISSION } from "./permissions.ts";
-import {
-  isUnauthorizedDestination,
-  useNativeDestination,
-  type Destination,
-} from "./use-native-destination.ts";
+import { useNativeDestination, type Destination } from "./use-native-destination.ts";
 
 export function NativeDestination({ destination }: { destination: Destination }) {
   return (
@@ -61,13 +61,21 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
   );
   const standalone = isStandalone(destination);
 
-  if (isUnauthorizedDestination(query.error ?? null)) {
-    return <Redirect href={LOGIN_ROUTE} />;
+  if (isUnauthorized(query.error ?? null)) {
+    return <LoginRedirect />;
   }
 
   return (
     <Screen scroll edges={standalone ? undefined : ["left", "right"]} centered={standalone}>
-      <View style={{ gap: theme.spacing[5], maxWidth: 520, width: "100%", alignSelf: "center" }}>
+      <View
+        style={{
+          flexGrow: destination.kind === "player" ? 1 : 0,
+          gap: theme.spacing[5],
+          maxWidth: 520,
+          width: "100%",
+          alignSelf: "center",
+        }}
+      >
         {standalone ? (
           <>
             <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing[3] }}>
@@ -81,7 +89,8 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
             />
           </>
         ) : null}
-        <EmailVerificationNotice />
+        <EmailVerificationNotice player={destination.kind === "player"} />
+        {destination.kind === "player" ? <DeferredInvitationAction /> : null}
         {query.isError ? (
           <ErrorState
             title={label("No pudimos cargar este espacio", "We couldn't load this space")}
@@ -112,7 +121,14 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                       <ListItem
                         key={item.organizationId}
                         title={item.organizationName}
-                        onPress={() => go(`/orgs/${encodeURIComponent(item.organizationId)}`)}
+                        onPress={() =>
+                          go(
+                            workspaceContextPath({
+                              kind: "organization",
+                              organizationId: item.organizationId,
+                            }),
+                          )
+                        }
                       />
                     ))}
                   </List>
@@ -132,7 +148,11 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                     language={language}
                     onOpen={(id) =>
                       go(
-                        `/orgs/${encodeURIComponent(orgId!)}/competitions/${encodeURIComponent(id)}`,
+                        workspaceContextPath({
+                          kind: "competition",
+                          organizationId: destination.organizationId,
+                          competitionId: id,
+                        }),
                       )
                     }
                   />

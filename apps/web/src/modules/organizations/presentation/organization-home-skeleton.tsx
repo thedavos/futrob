@@ -1,5 +1,3 @@
-"use client";
-
 import { SectionHeading } from "@/shared/presentation/section-heading.tsx";
 import { PulseIcon } from "@phosphor-icons/react";
 import { useId } from "react";

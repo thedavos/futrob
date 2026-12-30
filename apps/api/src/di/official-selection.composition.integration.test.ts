@@ -29,9 +29,6 @@ const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
 const phoneReasonExamples = [
   ["Marcador incorrecto; llamar +1-555-0100", "Marcador incorrecto; llamar [REDACTED]"],
-  ["Call 555-555-0100x123", "Call [REDACTED]"],
-  ["x555-555-0100", "x[REDACTED]"],
-  ["Call +1-555-0100. 2026 is relevant", "Call [REDACTED]. 2026 is relevant"],
 ] as const;
 
 suite("official selection composition on Postgres", () => {

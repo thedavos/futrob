@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useState, type FormEvent } from "react";
 import {
   ArrowClockwiseIcon,
@@ -277,7 +275,9 @@ function ConfirmDeletionView({
         </div>
       }
       title={t("publicAccountDeletion.confirmTitle")}
-      description={t("publicAccountDeletion.confirmDescription")}
+      description={
+        t("publicAccountDeletion.confirmDescription") + " " + t("settings.deleteStoreNotice")
+      }
     >
       <div {...applyStyles(styles.content)}>
         {blockers && blockers.length > 0 ? (

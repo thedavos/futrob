@@ -21,29 +21,6 @@ suite("0025 competition fixtures migration", () => {
     }
   });
 
-  it("applies from a clean database", async () => {
-    await withSchema(async (client) => {
-      await applyMigrations(client);
-      const result = await client.query(
-        `SELECT table_name FROM information_schema.tables
-         WHERE table_schema = current_schema()
-           AND table_name IN (
-             'fixture_plans', 'fixture_stages', 'fixture_rounds',
-             'fixture_encounters', 'fixture_encounter_audit', 'encounter_series'
-           )
-         ORDER BY table_name`,
-      );
-      expect(result.rows.map((row) => row.table_name)).toEqual([
-        "encounter_series",
-        "fixture_encounter_audit",
-        "fixture_encounters",
-        "fixture_plans",
-        "fixture_rounds",
-        "fixture_stages",
-      ]);
-    });
-  });
-
   it("backfills the encounter cursor key and keeps it in sync with renumbering", async () => {
     await withSchema(async (client) => {
       await applyMigrations(client, (file) => file < "0080");

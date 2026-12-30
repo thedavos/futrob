@@ -2,11 +2,11 @@ import { authSessionListSchema, type AuthSession } from "@futrob/sdk";
 import { AUTH_BASE_URL, AUTH_ORIGIN } from "@/config/env";
 import { z } from "zod";
 import {
-  clearSessionIfCurrent,
   getSession,
   replaceSessionTokenIfCurrent,
+  renameSessionUserIfCurrent,
 } from "@/modules/identity/session-store";
-import { clearOnboardingDraft } from "@/modules/identity/onboarding-draft";
+import { onProductUnauthorizedFor } from "@/modules/identity/session-lifecycle";
 
 /**
  * Better Auth account endpoints (`/api/auth/*`) called with this device's bearer. Revoking a
@@ -44,8 +44,8 @@ async function callAuth(path: string, init: { method: "GET" | "POST"; body?: unk
   } catch {
     throw new AccountAuthError("auth.network");
   }
-  if (response.status === 401 && (await clearSessionIfCurrent(session.token))) {
-    await clearOnboardingDraft();
+  if (response.status === 401) {
+    await onProductUnauthorizedFor(session.token);
   }
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -56,7 +56,14 @@ async function callAuth(path: string, init: { method: "GET" | "POST"; body?: unk
   return { payload, token: session.token };
 }
 
-export interface DeviceSessions {
+export async function changeAccountName(name: string): Promise<void> {
+  const { token, payload } = await callAuth("/update-user", { method: "POST", body: { name } });
+  z.object({ status: z.literal(true) }).parse(payload);
+  if (!(await renameSessionUserIfCurrent(token, name)))
+    throw new AccountAuthError("auth.session_changed");
+}
+
+interface DeviceSessions {
   readonly sessions: readonly AuthSession[];
   /** The bearer this device holds; it is the token of its own session. */
   readonly currentToken: string;
@@ -108,7 +115,7 @@ const emailStatusSchema = z
   .object({ user: z.object({ email: z.string(), emailVerified: z.boolean() }) })
   .nullable();
 
-export interface AccountEmailStatus {
+interface AccountEmailStatus {
   readonly email: string;
   readonly verified: boolean;
 }

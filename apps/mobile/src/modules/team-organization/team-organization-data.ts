@@ -16,15 +16,6 @@ import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 
-/**
- * 401s need no handling here: the client clears the stored session only when the rejected
- * bearer is still the current one, so an older session's late answer never ends a newer one.
- * Screens send a 401 back to login through `isUnauthorized`.
- */
-export function isUnauthorized(error: Error | null): boolean {
-  return error instanceof FutrobApiError && error.status === 401;
-}
-
 export function isForbidden(error: Error | null): boolean {
   return error instanceof FutrobApiError && error.status === 403;
 }

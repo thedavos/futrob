@@ -14,7 +14,6 @@ export const ENTRY_INVITATION_LIMITS = {
 } as const;
 
 export const entryInvitationStatusSchema = z.enum(["pending", "accepted", "declined", "revoked"]);
-export type EntryInvitationStatusDto = z.infer<typeof entryInvitationStatusSchema>;
 
 /** A directed invitation as the organizer sees it. */
 export const sentEntryInvitationSchema = z.object({
@@ -50,7 +49,6 @@ export const entryInvitationLinkSchema = z.object({
   code: z.string().min(1),
   createdAt: z.string().datetime(),
 });
-export type EntryInvitationLinkDto = z.infer<typeof entryInvitationLinkSchema>;
 
 export const entryInvitationLinkResponseSchema = z.object({ link: entryInvitationLinkSchema });
 export type EntryInvitationLinkResponse = z.infer<typeof entryInvitationLinkResponseSchema>;
@@ -62,7 +60,6 @@ export const searchEntryInviteesQuerySchema = z.object({
     .min(ENTRY_INVITATION_LIMITS.searchMinLength)
     .max(ENTRY_INVITATION_LIMITS.searchMaxLength),
 });
-export type SearchEntryInviteesQuery = z.infer<typeof searchEntryInviteesQuerySchema>;
 
 /** A player the organizer may invite, with the club they declared. */
 export const entryInviteeCandidateSchema = z.object({

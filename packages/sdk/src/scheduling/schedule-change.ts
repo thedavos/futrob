@@ -198,7 +198,6 @@ const hasDateField = (command: ScheduleChangeCommandName) =>
 
 const RULES = new Map<string, Rule>([
   ["scheduling.schedule_change_version_conflict", close("review")],
-  ["scheduling.schedule_change_concurrency_conflict", close("review")],
   ["scheduling.schedule_change_proposal_stale", close("review")],
   ["scheduling.schedule_change_request_closed", close("review")],
   ["scheduling.schedule_change_consent_already_recorded", close("review")],

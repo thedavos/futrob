@@ -242,7 +242,6 @@ export interface EncounterRoundGroup {
   readonly encounters: readonly CompetitionEncounterDto[];
   readonly officialCount: number;
   readonly awaitingCount: number;
-  readonly scheduledCount: number;
   readonly firstKickoffIso: string;
   readonly lastKickoffIso: string;
   readonly spansMultipleDays: boolean;
@@ -276,18 +275,15 @@ export function groupEncountersByRound(
       const days = new Set(items.map((item) => localDay.format(new Date(item.scheduledStartAt))));
       let officialCount = 0;
       let awaitingCount = 0;
-      let scheduledCount = 0;
       for (const item of items) {
         if (item.status === "official") officialCount += 1;
         else if (item.status === "awaiting_result") awaitingCount += 1;
-        else scheduledCount += 1;
       }
       return {
         round,
         encounters: items,
         officialCount,
         awaitingCount,
-        scheduledCount,
         firstKickoffIso: first.scheduledStartAt,
         lastKickoffIso: last.scheduledStartAt,
         spansMultipleDays: days.size > 1,

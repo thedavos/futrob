@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";

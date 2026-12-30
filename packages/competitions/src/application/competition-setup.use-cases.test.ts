@@ -1,14 +1,8 @@
 import { inlineTransaction, serialQuotaLock } from "./quota-lock.test-helper.ts";
 import { fixedPlanLimits } from "./plan-limits.test-helper.ts";
 import { describe, expect, it } from "vite-plus/test";
-import type { asCompetitionId } from "@futrob/shared-kernel";
 import { asActorId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
-import type { CompetitionEntry } from "../domain/entities/competition-entry.ts";
-import type { CompetitionEntryRepository } from "../domain/ports/competition-entry.repository.ts";
-import type {
-  CompetitionDraft,
-  CompetitionRepository,
-} from "../domain/ports/competition.repository.ts";
+import type { CompetitionDraft } from "../domain/ports/competition.repository.ts";
 import {
   CompetitionNotEditable,
   CompetitionPublishBlocked,
@@ -25,151 +19,12 @@ import { ApproveCompetitionEntryUseCase } from "./approve-competition-entry/appr
 import { ApplyToCompetitionUseCase } from "./apply-to-competition/apply-to-competition.use-case.ts";
 import { CloseCompetitionRegistrationUseCase } from "./close-competition-registration/close-competition-registration.use-case.ts";
 import { allowAllAuthorization } from "./allow-all-authorization.test-helper.ts";
-
-class Competitions implements CompetitionRepository {
-  draft: CompetitionDraft | null = null;
-  async saveDraft(draft: CompetitionDraft) {
-    this.draft = draft;
-    return draft;
-  }
-  async saveCover(draft: CompetitionDraft) {
-    if (!this.draft) throw new Error("Missing competition fixture");
-    this.draft = {
-      ...this.draft,
-      competition: {
-        ...this.draft.competition,
-        cover: draft.competition.cover,
-        updatedAt: draft.competition.updatedAt,
-      },
-    };
-    return this.draft;
-  }
-  async saveExploreListing(draft: CompetitionDraft) {
-    this.draft = draft;
-    return draft;
-  }
-  async changeStatus(draft: CompetitionDraft, expected: CompetitionDraft["competition"]["status"]) {
-    if (this.draft?.competition.status !== expected) return null;
-    this.draft = {
-      ...this.draft,
-      competition: {
-        ...this.draft.competition,
-        status: draft.competition.status,
-        updatedAt: draft.competition.updatedAt,
-      },
-    };
-    return this.draft;
-  }
-  async publish(draft: CompetitionDraft) {
-    this.draft = draft;
-    return draft;
-  }
-  async findById(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-  ) {
-    return this.draft?.competition.organizationId === organizationId &&
-      this.draft.competition.id === competitionId
-      ? this.draft
-      : null;
-  }
-  async updateDraft(draft: CompetitionDraft) {
-    if (this.draft?.competition.status !== "draft") return null;
-    this.draft = draft;
-    return draft;
-  }
-  async deleteDraft() {
-    return false;
-  }
-  async findByIds() {
-    return new Map(this.draft ? [[this.draft.competition.id, this.draft] as const] : []);
-  }
-  async findByCreationKey() {
-    return null;
-  }
-  async findRulesByCompetitionId() {
-    return this.draft?.rules ?? null;
-  }
-  async listByOrganization() {
-    return this.draft ? [this.draft.competition] : [];
-  }
-  async listNamesByOrganization() {
-    return this.draft ? [{ id: this.draft.competition.id, name: this.draft.competition.name }] : [];
-  }
-  async findNamesByIds(
-    refs: readonly {
-      readonly organizationId: ReturnType<typeof asOrganizationId>;
-      readonly competitionId: ReturnType<typeof asCompetitionId>;
-    }[],
-  ) {
-    const names = new Map<ReturnType<typeof asCompetitionId>, string>();
-    if (!this.draft) return names;
-    for (const ref of refs) {
-      if (
-        ref.organizationId === this.draft.competition.organizationId &&
-        ref.competitionId === this.draft.competition.id
-      ) {
-        names.set(this.draft.competition.id, this.draft.competition.name);
-      }
-    }
-    return names;
-  }
-}
-
-class Entries implements CompetitionEntryRepository {
-  rows: CompetitionEntry[] = [];
-  async countApprovedByCompetition(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-  ) {
-    return this.rows.filter(
-      (entry) =>
-        entry.organizationId === organizationId &&
-        entry.competitionId === competitionId &&
-        entry.status === "approved",
-    ).length;
-  }
-
-  async findById(organizationId: ReturnType<typeof asOrganizationId>, entryId: string) {
-    return (
-      this.rows.find((entry) => entry.organizationId === organizationId && entry.id === entryId) ??
-      null
-    );
-  }
-  async findByCompetitionAndTeam(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-    teamId: ReturnType<typeof asTeamId>,
-  ) {
-    return (
-      this.rows.find(
-        (entry) =>
-          entry.organizationId === organizationId &&
-          entry.competitionId === competitionId &&
-          entry.teamId === teamId,
-      ) ?? null
-    );
-  }
-  async findByCreationKey(creationKey: string) {
-    return this.rows.find((entry) => entry.creationKey === creationKey) ?? null;
-  }
-  async listByCompetition(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-  ) {
-    return this.rows.filter(
-      (entry) => entry.organizationId === organizationId && entry.competitionId === competitionId,
-    );
-  }
-  async save(entry: CompetitionEntry) {
-    this.rows.push(entry);
-    return entry;
-  }
-}
+import { FakeCompetitionRepository } from "./fake-competition-repository.test-helper.ts";
+import { FakeEntryRepository } from "./fake-entry-repository.test-helper.ts";
 
 async function harness() {
-  const competitions = new Competitions();
-  const entries = new Entries();
+  const competitions = new FakeCompetitionRepository();
+  const entries = new FakeEntryRepository();
   let id = 0;
   const clock = { now: () => new Date("2026-08-07T12:00:00.000Z") };
   const ids = { generate: () => `id-${++id}` };
@@ -554,8 +409,8 @@ describe("competition setup", () => {
     expect(entries.rows).toHaveLength(1);
   });
 
-  it("creates a draft with teams, schedule and cover, or with defaults when omitted", async () => {
-    const competitions = new Competitions();
+  it("creates a draft with teams, schedule and cover", async () => {
+    const competitions = new FakeCompetitionRepository();
     const create = new CreateCompetitionDraftUseCase({
       transaction: inlineTransaction,
       quotaLock: serialQuotaLock(),
@@ -586,13 +441,6 @@ describe("competition setup", () => {
       teams: { min: 4, max: 8 },
       schedule: { startsOn: "2026-10-12", endsOn: "2026-12-20" },
       cover: { kind: "upload", key: "competition-covers/org-1/ck-1.png" },
-    });
-
-    const defaults = await create.execute(identity);
-    expect(defaults.isOk() && defaults.value.competition).toMatchObject({
-      teams: { min: 2, max: null },
-      schedule: { startsOn: null, endsOn: null },
-      cover: { kind: "preset", preset: "cup" },
     });
   });
 

@@ -10,6 +10,7 @@ import {
   scrubSentryEnvelope,
   sentrySdkOptions,
   sentryServiceTags,
+  sentryV10DataCollection,
   withRequestIdTag,
   type SentryEnvelopeLike,
   type SentryEventLike,
@@ -205,6 +206,23 @@ describe("event scrubbing", () => {
     expect(JSON.stringify(scrubbed)).not.toMatch(/SYNTHETIC_INVITE_TOKEN/);
   });
 
+  it("keeps route and error context without sending recovery or invitation credentials", () => {
+    const event = applySentryEventPolicy({
+      message:
+        "Reset failed for player@example.test at futrob://reset-password?token=private-reset",
+      transaction: "/invitations/accept/private-invite",
+      request: {
+        url: "https://auth.example.test/api/auth/reset-password/private-link?callbackURL=/reset-password",
+      },
+      contexts: { trace: { data: { "url.full": "futrob://reset-password?token=private-reset" } } },
+      breadcrumbs: [{ message: "GET /roster-invitations/accept/private-roster" }],
+    });
+    expect(event?.message).toContain("Reset failed");
+    expect(event?.transaction).toBe("/invitations/accept/[Filtered]");
+    expect(JSON.stringify(event)).not.toContain("private-link");
+    expect(JSON.stringify(event)).not.toMatch(/private-|player@example/);
+  });
+
   it("redacts invitation tokens in transaction names, spans, and trace context", () => {
     const url = "https://app.futrob.com/roster-invitations/accept/SYNTHETIC_INVITE_TOKEN";
     const scrubbed = applySentryTransactionPolicy({
@@ -229,6 +247,77 @@ describe("event scrubbing", () => {
     expect(scrubbed.transaction).toBe("GET /roster-invitations/accept/[Filtered]");
     expect(JSON.stringify(scrubbed)).not.toMatch(/SYNTHETIC_INVITE_TOKEN|session-cookie/);
     expect(JSON.stringify(scrubbed)).toContain("trace-1");
+  });
+
+  it("redacts onboarding orgInvitation and invitation query tokens across events, transactions, spans, and envelopes (#565)", () => {
+    const orgUrl = "https://app.futrob.com/onboarding/review?orgInvitation=SYNTHETIC_ORG_TOKEN";
+    const compUrl =
+      "https://app.futrob.com/onboarding/invitation?invitation=SYNTHETIC_COMP_TOKEN#step";
+
+    const scrubbedEvent = scrubSentryEvent({
+      request: { url: orgUrl, headers: { Referer: compUrl } },
+      breadcrumbs: [
+        { category: "navigation", data: { from: orgUrl, to: compUrl } },
+        { category: "fetch", message: `GET ${orgUrl}` },
+      ],
+    });
+    expect(scrubbedEvent.request?.url).toBe(
+      "https://app.futrob.com/onboarding/review?orgInvitation=[Filtered]",
+    );
+    expect(scrubbedEvent.request?.headers).toEqual({
+      Referer: "https://app.futrob.com/onboarding/invitation?invitation=[Filtered]#step",
+    });
+    expect(JSON.stringify(scrubbedEvent)).not.toMatch(/SYNTHETIC_ORG_TOKEN|SYNTHETIC_COMP_TOKEN/);
+
+    const scrubbedTx = applySentryTransactionPolicy({
+      transaction: `GET /onboarding/review?orgInvitation=SYNTHETIC_ORG_TOKEN`,
+      request: { url: orgUrl, headers: { Referer: compUrl } },
+      contexts: {
+        trace: {
+          trace_id: "trace-2",
+          data: {
+            "url.full": orgUrl,
+            "http.referer": compUrl,
+            "url.query": "orgInvitation=SYNTHETIC_ORG_TOKEN&other=1",
+            "http.request.header.referer": [orgUrl, compUrl],
+          },
+        },
+      },
+      spans: [
+        {
+          description: `GET ${compUrl}`,
+          data: {
+            "http.url": orgUrl,
+            "url.query": "invitation=SYNTHETIC_COMP_TOKEN",
+            "http.request.header.referer": [compUrl],
+          },
+        },
+      ],
+    });
+    expect(scrubbedTx.transaction).toBe("GET /onboarding/review?orgInvitation=[Filtered]");
+    expect(scrubbedTx.contexts?.trace?.data).toMatchObject({
+      "url.query": "orgInvitation=[Filtered]&other=1",
+      "http.request.header.referer": [
+        "https://app.futrob.com/onboarding/review?orgInvitation=[Filtered]",
+        "https://app.futrob.com/onboarding/invitation?invitation=[Filtered]#step",
+      ],
+    });
+    expect(scrubbedTx.spans?.[0]?.data).toMatchObject({
+      "url.query": "invitation=[Filtered]",
+      "http.request.header.referer": [
+        "https://app.futrob.com/onboarding/invitation?invitation=[Filtered]#step",
+      ],
+    });
+    expect(sentryV10DataCollection.urlQueryParams.deny).toContain("invitation");
+    expect(sentryV10DataCollection.httpHeaders.request.deny).toContain("referer");
+    expect(JSON.stringify(scrubbedTx)).not.toMatch(/SYNTHETIC_ORG_TOKEN|SYNTHETIC_COMP_TOKEN/);
+
+    const envelope: Parameters<typeof scrubSentryEnvelope>[0] = [
+      { trace: { transaction: `GET /onboarding/review?orgInvitation=SYNTHETIC_ORG_TOKEN` } },
+    ];
+    scrubSentryEnvelope(envelope);
+    expect(JSON.stringify(envelope)).toContain("GET /onboarding/review?orgInvitation=[Filtered]");
+    expect(JSON.stringify(envelope)).not.toContain("SYNTHETIC_ORG_TOKEN");
   });
 
   it("drops SQL params and emails from exception messages but keeps the stack", () => {

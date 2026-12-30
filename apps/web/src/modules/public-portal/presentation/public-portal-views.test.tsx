@@ -53,8 +53,12 @@ import * as standingsPoster from "./standings-poster.ts";
 import type { ReadStandings } from "./standings-poster-panel.tsx";
 import * as roundPoster from "./round-poster.ts";
 import { shareableRound, type RoundSharing } from "./round-share-button.tsx";
-import { PortalCalendarView, type PortalCalendar } from "./public-portal-calendar.tsx";
-import { coverLeadersFromRankings, PortalCoverView } from "./public-portal-cover.tsx";
+import { PortalCalendarView } from "./public-portal-calendar.tsx";
+import {
+  coverLeadersFromRankings,
+  PortalCoverView,
+  type PortalCalendar,
+} from "./public-portal-cover.tsx";
 import { PublicPortalLayout } from "./public-portal-layout.tsx";
 import { portalCalendarProgress, portalRankingSearchSchema } from "./public-portal-model.ts";
 import { PortalFrameLoading, PortalSectionLoading } from "./public-portal-skeleton.tsx";
@@ -3986,24 +3990,6 @@ describe("calendar and cover", () => {
       `/liga-norte/cmp_apertura/teams/${publicTeamFixture.ref}`,
     );
     expect(podium.queryByText("Fuera")).toBeNull();
-  });
-
-  it("offers a retry when the calendar read failed instead of calling it unpublished", async () => {
-    const onRetry = vi.fn();
-    const empty = { ...publicStandingsFixture, rows: [] };
-    await renderEs(
-      <PortalCoverView
-        competition={publicCompetitionFixture}
-        calendar={null}
-        onCalendarRetry={onRetry}
-        portalRef={portalRefFixture}
-        standings={empty}
-      />,
-    );
-    expect(screen.queryByText("Calendario pendiente")).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Equipos/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it.each([

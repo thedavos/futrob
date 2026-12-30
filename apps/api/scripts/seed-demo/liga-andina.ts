@@ -4,7 +4,6 @@ import {
   createConfiguredDraft,
   createTeam,
   enrollTeams,
-  HOURS,
   limaEvening,
   matchRules,
   type CompetitionHandle,
@@ -19,8 +18,6 @@ import type { People } from "./people.ts";
 import { seedClausuraStories } from "./clausura.ts";
 import { buildCompetition, closeCompetition, playAllRounds } from "./rounds.ts";
 
-const DAY_MS = 24 * HOURS;
-
 interface ClubSpec {
   readonly name: string;
   /** People of the club: the first one captains, `vice` is vice-captain. */
@@ -31,13 +28,8 @@ interface ClubSpec {
 export interface LigaAndina {
   readonly org: OrgHandle;
   readonly teams: readonly TeamHandle[];
-  readonly players: ReadonlyMap<string, PlayerRecord>;
   readonly clausura: CompetitionHandle;
   readonly apertura: { readonly id: string; readonly name: string };
-  readonly competitionIds: {
-    readonly verano: string;
-    readonly archivo: string;
-  };
 }
 
 function clubSpecs(people: People): ClubSpec[] {
@@ -168,7 +160,6 @@ export async function seedLigaAndina(
     });
     await playAllRounds(context, verano, seededRandom(21), () => "official");
     await closeCompetition(context, verano.id, "finished");
-    return verano;
   };
 
   const seedArchivo = async () => {
@@ -187,7 +178,6 @@ export async function seedLigaAndina(
     });
     await playAllRounds(context, archivo, seededRandom(24), () => "official");
     await closeCompetition(context, archivo.id, "archived");
-    return archivo;
   };
 
   // Clausura 26: the season in progress, every encounter state.
@@ -258,7 +248,7 @@ export async function seedLigaAndina(
     );
   };
 
-  const [verano, archivo, clausura] = await Promise.all([
+  const [, , clausura] = await Promise.all([
     seedVerano(),
     seedArchivo(),
     seedClausura(),
@@ -280,8 +270,8 @@ export async function seedLigaAndina(
     maxTeams: 10,
     regularStage: matchRules({ officialMatchesPerEncounter: 2, resolutionMode: "aggregate_score" }),
     knockoutStage: null,
-    startsOn: new Date(context.now.getTime() + 21 * DAY_MS),
-    endsOn: new Date(context.now.getTime() + 90 * DAY_MS),
+    startsOn: context.daysFromNow(21),
+    endsOn: context.daysFromNow(90),
   });
   await context.as(organizer).competitions.openRegistration(org.id, aperturaId);
   await enrollTeams(context, org, aperturaId, [
@@ -306,9 +296,7 @@ export async function seedLigaAndina(
   return {
     org,
     teams,
-    players,
     clausura,
     apertura: { id: aperturaId, name: "Apertura Inscripciones" },
-    competitionIds: { verano: verano.id, archivo: archivo.id },
   };
 }

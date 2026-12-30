@@ -38,7 +38,7 @@ desde el catálogo, igual que los demás formatos.
 Los números de la tabla son **datos del catálogo** (`billing_plans` en Postgres), no constantes de código.
 Los cupos de sync son hipótesis de coste: cambiarlos es una actualización de datos auditable.
 
-## Player Plus · USD 3 al mes
+## Player Plus · USD 3 al mes o USD 30 al año en móvil
 
 El complemento `player_premium` otorga el permiso personal `playerPremiumInsights`.
 Cualquier jugador puede registrarse desde los precios públicos. En `/player/statistics`,
@@ -46,6 +46,12 @@ el jugador puede contratar Player Plus por USD 3 al mes sin periodo de prueba. E
 de pago requiere aceptar la renovación mensual y confirmar el pago en el checkout.
 El registro y la navegación no generan cargos. La compra requiere correo verificado
 y una pasarela configurada para su país. El jugador gestiona la baja en la misma pantalla.
+
+La app móvil con [RevenueCat configurado](../apps/mobile/release/revenuecat.md) ofrece
+renovación mensual o anual con el precio localizado de la tienda. Ambos periodos dan el mismo
+acceso. El precio base aprobado es USD 3 por mes o USD 30 por año. El año cuesta lo mismo que diez
+mensualidades. El cobro anual es único por cada año de servicio y se renueva cada año.
+Los precios locales los determina la tienda. No hay venta vitalicia.
 
 El superusuario conserva el alta y la baja manuales en `/admin/billing`, salvo si hay
 un pedido abierto. Puede consultar el estado y los últimos diez cambios con fecha,
@@ -65,8 +71,8 @@ La comparación no oficializa partidos ni genera trabajos de sincronización adi
 
 ### Análisis personal · fase 1 (#473)
 
-Los análisis usan la misma ventana reciente de EA y están disponibles en la web, en Mis
-estadísticas. La app móvil no los anuncia hasta incluir sus pantallas. Fórmulas, umbrales y
+Los análisis usan la misma ventana reciente de EA y están disponibles en Mis
+estadísticas en web y móvil. En Free, la app muestra una demostración de química con datos de ejemplo. Fórmulas, umbrales y
 estados: [análisis personal de Player Plus](/docs/architecture/player-plus-analytics.md).
 
 - Comparación con un compañero, solo en los partidos compartidos.
@@ -87,7 +93,7 @@ estados: [análisis personal de Player Plus](/docs/architecture/player-plus-anal
    para tablas y cuadro, sin estadísticas de jugadores, y no consume cupo.
 4. **Un job deduplicado no consume cupo:** reintentos y dobles clics no cobran dos veces.
 5. **El espacio personal del jugador** («Mis partidos») no consume cupo de ninguna organización.
-6. **Venta solo en web.** Mobile no muestra CTA de compra.
+6. **Planes de organización solo en web.** La tienda móvil se limita a Player Plus.
 
 ## Definiciones operativas (defaults de la Fase 0)
 

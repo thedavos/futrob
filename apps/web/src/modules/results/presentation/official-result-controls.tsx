@@ -1,6 +1,4 @@
-"use client";
-
-import { useId, useReducer, useRef, useState, type RefObject } from "react";
+import { useReducer, useRef, useState, type RefObject } from "react";
 import type { EncounterCandidateDto, EncounterViewDto } from "@futrob/api-contracts";
 import {
   ADMINISTRATIVE_COMMAND,
@@ -306,7 +304,6 @@ function VoidResultDialog({
   readonly t: Translator;
   readonly voidResult: VoidOfficialResult;
 }) {
-  const id = useId();
   const reasonInput = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState("");
   const [missingReason, setMissingReason] = useState(false);
@@ -357,17 +354,15 @@ function VoidResultDialog({
       title={t("encounter.void.title")}
       unknown={submission.status === "unknown"}
     >
-      <div id={`${id}-void`}>
-        <ReasonField
-          disabled={submission.status === "pending"}
-          help={t("encounter.void.reasonHelp")}
-          inputRef={reasonInput}
-          invalid={missingReason && !reason.trim()}
-          onChange={setReason}
-          t={t}
-          value={reason}
-        />
-      </div>
+      <ReasonField
+        disabled={submission.status === "pending"}
+        help={t("encounter.void.reasonHelp")}
+        inputRef={reasonInput}
+        invalid={missingReason && !reason.trim()}
+        onChange={setReason}
+        t={t}
+        value={reason}
+      />
     </CommandDialog>
   );
 }

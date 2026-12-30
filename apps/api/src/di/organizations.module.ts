@@ -9,6 +9,7 @@ import {
   ListMembershipsForActorUseCase,
   ListOrganizationInvitationsUseCase,
   InspectCompetitionInvitationUseCase,
+  InspectInvitationUseCase,
   RevokeOrganizationInvitationUseCase,
   SetOrganizationLogoUseCase,
   UpdateOrganizationProfileUseCase,
@@ -24,7 +25,6 @@ import type { Pool } from "pg";
 import {
   CryptoIdGenerator,
   Sha256InvitationTokenPort,
-  SystemClock,
 } from "@/adapters/organizations/crypto-ports.ts";
 import { createInMemoryOrganizationStore } from "@/adapters/organizations/in-memory.repository.ts";
 import { PostgresOrganizationRepository } from "@/adapters/organizations/postgres-organization.repository.ts";
@@ -48,11 +48,10 @@ export interface OrganizationsModuleDependencies {
   readonly staffSeatHolders: (memberships: MembershipRepository) => StaffSeatHoldersPort;
   readonly transaction: TransactionPort;
   /** The composition clock, so invitation expiry follows the same "now" as other contexts. */
-  readonly clock?: ClockPort;
+  readonly clock: ClockPort;
 }
 
 export function createOrganizationsModule(deps: OrganizationsModuleDependencies) {
-  const clock = deps.clock ?? new SystemClock();
   const ids = new CryptoIdGenerator();
   const tokens = new Sha256InvitationTokenPort();
 
@@ -91,7 +90,7 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
     staffSeats: deps.staffSeats,
     staffSeatHolders,
     transaction: deps.transaction,
-    clock,
+    clock: deps.clock,
     ids,
     tokens,
   };
@@ -109,6 +108,7 @@ export function createOrganizationsModule(deps: OrganizationsModuleDependencies)
     listOrganizationInvitations: new ListOrganizationInvitationsUseCase(ports),
     revokeOrganizationInvitation: new RevokeOrganizationInvitationUseCase(ports),
     inspectCompetitionInvitation: new InspectCompetitionInvitationUseCase(ports),
+    inspectInvitation: new InspectInvitationUseCase(ports),
     checkStaffSeat: new CheckStaffSeatUseCase(ports),
     repositories: {
       staffSeatHolders,

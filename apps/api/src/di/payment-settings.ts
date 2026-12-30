@@ -90,3 +90,5 @@ export function paymentSettings(
   }
   return { routes, providers };
 }
+
+export { revenueCatFromEnv } from "@/adapters/billing/revenuecat.ts";

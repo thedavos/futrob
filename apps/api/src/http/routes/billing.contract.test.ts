@@ -1,19 +1,23 @@
 import { CHECKOUT_VERSION } from "@futrob/billing";
 import {
+  playerStoreSchema,
   createOrganizationResponseSchema,
   listPublicPlansResponseSchema,
 } from "@futrob/api-contracts";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
+import { revenueCatFromEnv } from "@/adapters/billing/revenuecat.ts";
 import {
   buildAppWithModules,
+  createFetch,
   INTERNAL_JOB_SECRET,
   onboardingCompetition,
   serviceHeaders,
   stubFetch,
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
+import { deferred } from "@/testing/deferred.ts";
 
 const ORGANIZER = "actor-billing-organizer";
 const SUPERUSER = "actor-billing-superuser";
@@ -38,6 +42,238 @@ async function setup(clock?: { now(): Date }) {
 }
 
 describe("billing HTTP contract", () => {
+  it("requires authentication and keeps native billing off until a provider is configured", async () => {
+    const { app } = await setup();
+    const path = "/v1/players/me/plan/store";
+    expect((await app.request(path, { method: "POST" })).status).toBe(401);
+    const result = await app.request(path, { method: "POST", headers: serviceHeaders(OUTSIDER) });
+    expect(result.status).toBe(503);
+    await expectMatchesOpenApi(result, "post", "/players/me/plan/store");
+  });
+
+  it("binds a store reservation to the authenticated account and never sells a paused plan", async () => {
+    let paused = false;
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        status: async () => ({
+          sandbox: true,
+          active: false,
+          renewalPending: paused,
+          renewalStore: "play_store" as const,
+        }),
+      },
+    });
+    const path = "/players/me/plan/store";
+    const request = (body: unknown) =>
+      app.request("/v1" + path, {
+        method: "PUT",
+        headers: serviceHeaders(OUTSIDER),
+        body: JSON.stringify(body),
+      });
+    expect(
+      (
+        await app.request("/v1" + path, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reserve" }),
+        })
+      ).status,
+    ).toBe(401);
+    expect((await request({ action: "reserve", actorId: ORGANIZER })).status).toBe(400);
+    const attempt = { action: "reserve", attemptId: crypto.randomUUID() };
+    expect((await request({ ...attempt, attemptId: "broken" })).status).toBe(400);
+    const response = await request(attempt);
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "put", path);
+    const { reservationId } = await response.json();
+    expect(await (await request(attempt)).json()).toEqual({ reservationId });
+    expect((await request({ ...attempt, attemptId: crypto.randomUUID() })).status).toBe(409);
+    expect((await request({ action: "release", reservationId })).status).toBe(200);
+    paused = true;
+    const conflict = await request({ action: "reserve" });
+    expect(conflict.status).toBe(409);
+    await expectMatchesOpenApi(conflict, "put", path);
+    const headers = serviceHeaders(OUTSIDER);
+    const plan = await app.request("/v1/players/me/plan", { headers });
+    expect(await plan.json()).toMatchObject({
+      active: false,
+      personal: false,
+      pausedStore: "play_store",
+    });
+    const store = await app.request("/v1" + path, { method: "POST", headers });
+    expect(await store.json()).toMatchObject({
+      active: false,
+      canPurchase: false,
+      pausedStore: "play_store",
+    });
+  });
+
+  it("rejects an obsolete Free response if another device restored access during the lookup", async () => {
+    const lookup = deferred();
+    const finish = deferred();
+    let restoring = false;
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        async status() {
+          if (restoring) {
+            lookup.resolve();
+            await finish.promise;
+          }
+          return { sandbox: true, active: false, renewalPending: false };
+        },
+      },
+    });
+    const request = (body: unknown) =>
+      app.request("/v1/players/me/plan/store", {
+        method: "PUT",
+        headers: serviceHeaders(OUTSIDER),
+        body: JSON.stringify(body),
+      });
+    const { reservationId } = await (await request({ action: "reserve" })).json();
+    restoring = true;
+    const pending = request({ action: "reserve" });
+    await lookup.promise;
+    try {
+      expect((await request({ action: "release", reservationId })).status).toBe(200);
+    } finally {
+      finish.resolve();
+    }
+    expect((await pending).status).toBe(409);
+    expect((await request({ action: "reserve" })).status).toBe(200);
+  });
+
+  it("returns bootstrap while RevenueCat is unavailable after opening the store", async () => {
+    const pending = deferred();
+    const lookup = deferred();
+    let offline = false;
+    const free = { sandbox: true, active: false, renewalPending: false };
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        async status() {
+          if (offline) {
+            lookup.resolve();
+            await pending.promise;
+          }
+          return free;
+        },
+      },
+    });
+    const headers = serviceHeaders(OUTSIDER);
+    const opened = await app.request("/v1/players/me/plan/store", { method: "POST", headers });
+    expect(opened.status).toBe(200);
+    offline = true;
+    const bootstrap = app.request("/v1/me/bootstrap", { headers });
+    try {
+      const first = await Promise.race([bootstrap, lookup.promise]);
+      expect(first?.status).toBe(200);
+      expect(await first?.json()).toMatchObject({ deletion: { deletion: { status: "active" } } });
+    } finally {
+      pending.resolve();
+      await bootstrap;
+    }
+  });
+
+  it("only grants a store subscription verified for this account and rechecks it on read", async () => {
+    const active = new Set<string>();
+    const { app, modules } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        status: async (id) => ({
+          sandbox: true,
+          active: active.has(id),
+          renewalPending: active.has(id),
+        }),
+      },
+    });
+    const path = "/v1/players/me/plan";
+    const open = async (actor: string) =>
+      app.request(path + "/store", { method: "POST", headers: serviceHeaders(actor) });
+    const read = async (actor: string) =>
+      (await app.request(path, { headers: serviceHeaders(actor) })).json();
+    const response = await open(OUTSIDER);
+    await expectMatchesOpenApi(response.clone(), "post", "/players/me/plan/store");
+    const store = await parseResponse(playerStoreSchema, response);
+    expect(store).toMatchObject({ active: false, canPurchase: true });
+    active.add(store.appUserId);
+    expect(await read(OUTSIDER)).toMatchObject({ active: true, personal: true });
+    expect(await read(ORGANIZER)).toMatchObject({ active: false });
+    expect(await (await open(OUTSIDER)).json()).toMatchObject({ active: true, canPurchase: false });
+    active.clear();
+    expect(await read(OUTSIDER)).toMatchObject({ active: false });
+    await modules.accountDeletion.accounts.schedule({
+      actorId: asActorId(OUTSIDER),
+      requestedAt: new Date("2026-11-01T00:00:00Z"),
+      scheduledFor: new Date("2026-12-01T00:00:00Z"),
+    });
+    expect(await (await open(OUTSIDER)).json()).toMatchObject({ canPurchase: false });
+    await modules.accountDeletion.cancel.execute({ actorId: asActorId(OUTSIDER) });
+    expect(await (await open(OUTSIDER)).json()).toMatchObject({ canPurchase: true });
+  });
+
+  it("activates an App Review sandbox purchase only for the account authorized on the server", async () => {
+    const REVIEWER = "actor-app-review";
+    const customers = new Set<string>();
+    let purchase: object = { is_sandbox: true };
+    const mobileStore = revenueCatFromEnv(
+      {
+        REVENUECAT_ENVIRONMENT: "production",
+        REVENUECAT_API_KEY: "sk_fixture",
+        REVENUECAT_APP_REVIEW_ACTOR_ID: REVIEWER,
+      },
+      createFetch((url) => {
+        const bought = customers.has(url.split("/").at(-1) ?? "");
+        const expires_date = "2027-01-01T00:00:00Z";
+        return Response.json({
+          subscriber: {
+            entitlements: bought
+              ? { futrob_player_plus: { product_identifier: "monthly", expires_date } }
+              : {},
+            subscriptions: bought
+              ? { monthly: { store: "app_store", expires_date, ...purchase } }
+              : {},
+          },
+        });
+      }),
+    );
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore,
+      clock: { now: () => new Date("2026-12-01T00:00:00Z") },
+    });
+    const path = "/v1/players/me/plan";
+    const open = async (actor: string) =>
+      parseResponse(
+        playerStoreSchema,
+        await app.request(path + "/store", { method: "POST", headers: serviceHeaders(actor) }),
+      );
+    const read = async (actor: string) =>
+      (await app.request(path, { headers: serviceHeaders(actor) })).json();
+
+    const review = await open(REVIEWER);
+    const player = await open(OUTSIDER);
+    expect(review).toMatchObject({ sandbox: true, active: false, canPurchase: true });
+    expect(player).toMatchObject({ sandbox: false, active: false, canPurchase: true });
+    customers.add(review.appUserId).add(player.appUserId);
+
+    expect(await read(REVIEWER)).toMatchObject({ active: true, personal: true });
+    expect(await open(REVIEWER)).toMatchObject({ active: true, canPurchase: false });
+    expect(await read(OUTSIDER)).toMatchObject({ active: false, personal: false });
+    expect(await open(OUTSIDER)).toMatchObject({ sandbox: false, active: false });
+
+    // Authorizing a paying customer by mistake must not hide their plan or sell it again.
+    purchase = { is_sandbox: false, unsubscribe_detected_at: "2026-11-20T00:00:00Z" };
+    expect(await read(REVIEWER)).toMatchObject({ active: true, personal: true });
+    expect(await open(REVIEWER)).toMatchObject({
+      sandbox: false,
+      active: true,
+      canPurchase: false,
+    });
+    const reserve = await app.request(path + "/store", {
+      method: "PUT",
+      headers: serviceHeaders(REVIEWER),
+      body: JSON.stringify({ action: "reserve" }),
+    });
+    expect(reserve.status).toBe(409);
+  });
+
   it("publishes the catalog anonymously", async () => {
     const { app } = await setup();
 

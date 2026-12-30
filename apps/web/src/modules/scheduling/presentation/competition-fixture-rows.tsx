@@ -1,5 +1,3 @@
-"use client";
-
 import { MatchMarker } from "@/shared/presentation/match-score.tsx";
 import { Link } from "@tanstack/react-router";
 import { fixtureReturnSearch } from "./fixture-calendar-search.ts";

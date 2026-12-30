@@ -1,5 +1,3 @@
-"use client";
-
 import type { Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {

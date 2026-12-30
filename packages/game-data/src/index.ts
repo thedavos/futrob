@@ -5,18 +5,13 @@ export type {
   ProviderPlayerMatchStats,
 } from "./domain/entities/provider-match.ts";
 export type {
-  RawObservationIngestionContext,
   RawProviderObservation,
   ProviderResourceType,
 } from "./domain/entities/raw-provider-observation.ts";
 export type {
   ProviderSyncJob,
-  ActiveProviderSyncJob,
   QueuedProviderSyncJob,
-  RetryScheduledProviderSyncJob,
   RunningProviderSyncJob,
-  SucceededProviderSyncJob,
-  DeadProviderSyncJob,
 } from "./domain/entities/provider-sync-job.ts";
 export type {
   ProviderHealthEvent,
@@ -25,21 +20,13 @@ export type {
 } from "./domain/entities/provider-health.ts";
 export { providerSyncDedupeKey } from "./domain/entities/provider-sync-job.ts";
 export {
-  PROVIDER_SYNC_DUE_ENQUEUE_LIMIT,
-  PROVIDER_SYNC_DUE_SCAN_LIMIT,
-  PROVIDER_SYNC_ENQUEUE_COOLDOWN_MS,
   PROVIDER_SYNC_MATCH_TYPES,
   PROVIDER_SYNC_MAX_RESULT_COUNT,
   providerSyncStillCovered,
 } from "./domain/policies/provider-sync-enqueue-coverage.ts";
-export {
-  PROVIDER_SYNC_MANUAL_COOLDOWN_MS,
-  summarizeProviderSync,
-  type ProviderSyncSummary,
-} from "./domain/policies/provider-sync-summary.ts";
+export { type ProviderSyncSummary } from "./domain/policies/provider-sync-summary.ts";
 
 export type { GameDataProviderKey } from "./domain/value-objects/provider-key.ts";
-export { isGameDataProviderKey } from "./domain/value-objects/provider-key.ts";
 export type { ExternalReference } from "./domain/value-objects/external-reference.ts";
 export { externalReferenceKey } from "./domain/value-objects/external-reference.ts";
 
@@ -91,42 +78,25 @@ export type {
   DueProviderSyncTargetFeed,
 } from "./domain/ports/due-provider-sync-target.feed.ts";
 export type { AutomaticProviderSyncAccessPort } from "./domain/ports/automatic-provider-sync-access.port.ts";
-export type {
-  ProviderSyncCompletionFailure,
-  ProviderSyncCompletionPort,
-  ProviderSyncMatchTarget,
-} from "./domain/ports/provider-sync-completion.port.ts";
-export {
-  ProviderSyncIngestionLeaseLost,
-  ProviderSyncQuotaExhausted,
-} from "./domain/errors/provider-sync-job.errors.ts";
+export type { ProviderSyncCompletionPort } from "./domain/ports/provider-sync-completion.port.ts";
+export { ProviderSyncQuotaExhausted } from "./domain/errors/provider-sync-job.errors.ts";
 export type { ProviderSyncQuotaPort } from "./domain/ports/provider-sync-quota.port.ts";
 export type { ProviderHealthPort } from "./domain/ports/provider-health.port.ts";
 export type {
   ProviderMatchIngestionPort,
-  ProviderMatchObservationDraft,
   IngestedProviderMatches,
 } from "./domain/ports/provider-match-ingestion.port.ts";
-export type { ProviderMatchIngestionRegistryPort } from "./domain/ports/provider-match-ingestion-registry.port.ts";
 
-export {
-  ListMatchesBetweenClubsUseCase,
-  type ListMatchesBetweenClubsInput,
-} from "./application/list-matches-between-clubs/list-matches-between-clubs.use-case.ts";
 export { SearchExternalClubsUseCase } from "./application/search-external-clubs/search-external-clubs.use-case.ts";
 export { GetExternalClubUseCase } from "./application/get-external-club/get-external-club.use-case.ts";
 export { GetRecentProviderMatchesUseCase } from "./application/get-recent-provider-matches/get-recent-provider-matches.use-case.ts";
 export {
   ListPlayerRecentProviderMatchesUseCase,
-  type ListPlayerRecentProviderMatchesInput,
-  type PlayerRecentMatchClub,
-  type PlayerRecentMatchIdentity,
   type PlayerRecentMatchesResult,
   type PlayerRecentProviderMatch,
 } from "./application/list-player-recent-provider-matches/list-player-recent-provider-matches.use-case.ts";
 export {
   GetPlayerGameProfileUseCase,
-  type GetPlayerGameProfileInput,
   type PlayerGameProfilePeriod,
   type PlayerGameProfileResult,
   type PlayerProfileMatch,
@@ -135,41 +105,25 @@ export type {
   AttributeCategory,
   AttributeCategoryScore,
   AttributeComponent,
-  AttributeComponentKey,
   PlayerGameAppearanceSample,
-  PlayerGameOutcome,
 } from "./domain/policies/player-attribute-overview.ts";
 export { computePlayerAttributeOverview } from "./domain/policies/player-attribute-overview.ts";
 export { playerPitchRole, type PlayerPitchRole } from "./domain/policies/player-pitch-role.ts";
 export type {
-  PlayerEvolutionPoint,
   PlayerGameProfile,
   PlayerGameStatBlock,
-  PlayerIdentity,
   PlayerPositionStatBlock,
   PlayerTeamStatBlock,
 } from "./domain/policies/player-game-profile.ts";
 export { buildPlayerGameProfile } from "./domain/policies/player-game-profile.ts";
 export {
   GetPlayerRecentProviderMatchUseCase,
-  type GetPlayerRecentProviderMatchInput,
   type PlayerRecentProviderMatchResult,
 } from "./application/get-player-recent-provider-match/get-player-recent-provider-match.use-case.ts";
 export { SyncRecentProviderMatchesUseCase } from "./application/sync-recent-provider-matches/sync-recent-provider-matches.use-case.ts";
-export {
-  ArchiveRawProviderObservationsUseCase,
-  RAW_OBSERVATION_RETENTION_DAYS,
-  type ArchiveRawProviderObservationsResult,
-} from "./application/archive-raw-provider-observations/archive-raw-provider-observations.use-case.ts";
-export {
-  EnqueueProviderSyncJobUseCase,
-  type EnqueueProviderSyncJobInput,
-} from "./application/enqueue-provider-sync-job/enqueue-provider-sync-job.use-case.ts";
-export {
-  EnqueueDueProviderSyncsUseCase,
-  type EnqueueDueProviderSyncsResult,
-  type EnqueuedProviderSyncJobRef,
-} from "./application/enqueue-due-provider-syncs/enqueue-due-provider-syncs.use-case.ts";
+export { ArchiveRawProviderObservationsUseCase } from "./application/archive-raw-provider-observations/archive-raw-provider-observations.use-case.ts";
+export { EnqueueProviderSyncJobUseCase } from "./application/enqueue-provider-sync-job/enqueue-provider-sync-job.use-case.ts";
+export { EnqueueDueProviderSyncsUseCase } from "./application/enqueue-due-provider-syncs/enqueue-due-provider-syncs.use-case.ts";
 export {
   RequestProviderSyncUseCase,
   type ProviderSyncTarget,

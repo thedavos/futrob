@@ -3,7 +3,6 @@ import {
   asActorId,
   asCompetitionId,
   asEncounterId,
-  asOfficialMatchSlotId,
   asOrganizationId,
   asTeamId,
   type TeamId,

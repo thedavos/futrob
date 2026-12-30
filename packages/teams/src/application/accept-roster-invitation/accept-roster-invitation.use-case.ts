@@ -11,6 +11,7 @@ import type { CompetitionRosterMembership } from "../../domain/entities/competit
 import { ROSTER_INVITATION_STATUS } from "../../domain/entities/roster-invitation.ts";
 import {
   RosterInvitationExpired,
+  RosterInvitationForbidden,
   RosterInvitationInvalid,
   RosterInvitationNotFound,
   RosterInvitationRevoked,
@@ -105,6 +106,16 @@ export class AcceptRosterInvitationUseCase {
         new RosterInvitationNotFound({
           code: "teams.roster_invitation_not_found",
           message: "Roster invitation not found",
+        }),
+      );
+    }
+
+    // The link of a directed invitation is for its invitee only, like answering it from the inbox.
+    if (invitation.inviteeActorId !== null && invitation.inviteeActorId !== input.actorId) {
+      return err(
+        new RosterInvitationForbidden({
+          code: "teams.roster_invitation_forbidden",
+          message: "Only the invited player can accept this invitation",
         }),
       );
     }

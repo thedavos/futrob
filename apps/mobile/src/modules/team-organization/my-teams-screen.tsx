@@ -1,3 +1,5 @@
+import { isUnauthorized } from "@/modules/api/futrob-client";
+import { playerRoute } from "@/modules/navigation/player-route";
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
@@ -9,11 +11,11 @@ import { StackFrame } from "@/modules/navigation/stack-frame";
 import { theme } from "@/theme/theme";
 import { Button, Dialog, EmptyState, ErrorState, List, ListItem, LoadingState, Text } from "@/ui";
 import { teamOrganizationCopy } from "./team-organization-copy";
-import { isUnauthorized, useMyTeams, useSetActiveTeam } from "./team-organization-data";
-import { LoginRedirect } from "./team-organization-states";
+import { useMyTeams, useSetActiveTeam } from "./team-organization-data";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 /** Path of a Team's roster page, in its competition context. */
-export function teamPath(team: PlayerTeamMembershipDto): string {
+function teamPath(team: PlayerTeamMembershipDto): string {
   const { organizationId, competitionId } = team.membership;
   return `${workspaceContextPath({ kind: "competition", organizationId, competitionId })}/team`;
 }
@@ -94,7 +96,7 @@ function TeamActions({ team, onClose }: { team: PlayerTeamMembershipDto; onClose
             label={copy.myTeams.openTeam}
             onPress={() => {
               onClose();
-              router.push(nativeRoute(teamPath(team)));
+              router.push(nativeRoute(playerRoute(teamPath(team))));
             }}
           />
           {team.active ? null : (

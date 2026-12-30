@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from "react";
-import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import {
@@ -12,8 +11,9 @@ import type { GetMyPlayerProfileResponse, PlayerPlan } from "@futrob/api-contrac
 import { FutrobApiError } from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { SessionGeneration } from "@/modules/identity/session-store";
-import { guarded } from "@/modules/player-space/player-space-data";
+import type { PlayerHomeSnapshot } from "@/modules/player-home/player-home-model";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useOnForeground } from "@/modules/query/use-on-foreground";
 import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import type { InsightsPeriod } from "./insights-period";
@@ -42,7 +42,7 @@ export function playerPlusScope(
   };
 }
 
-const playerPlanKey = (generation: SessionGeneration) =>
+export const playerPlanKey = (generation: SessionGeneration) =>
   mobileQueryKeys.playerSpace(generation, "player-plan");
 
 /**
@@ -50,13 +50,13 @@ const playerPlanKey = (generation: SessionGeneration) =>
  * without repeatedly fetching EA match data. Losing access, or moving to another account or
  * club, drops the protected answers that no longer apply.
  */
-export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined) {
+export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined, accountOnly = false) {
   const generation = useSessionGeneration();
   const client = useQueryClient();
-  const enabled = scope !== undefined;
+  const enabled = scope !== undefined || accountOnly;
   const plan = useQuery({
     queryKey: playerPlanKey(generation),
-    queryFn: ({ signal }) => guarded(() => getFutrobClient().billing.getPlayerPlan({ signal })),
+    queryFn: ({ signal }) => getFutrobClient().billing.getPlayerPlan({ signal }),
     enabled,
     retry: false,
     refetchInterval: 30_000,
@@ -66,18 +66,13 @@ export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined) {
     if (enabled) void refetch({ cancelRefetch: false });
   }, [enabled, refetch]);
   useFocusEffect(refresh);
-  useExternalSync(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
+  useOnForeground(refresh);
 
   // The mounted analyses follow the matches played while the player was away.
   useRefreshStaleOnReturn(useMemo(() => mobileQueryKeys.playerPlus(generation), [generation]));
 
   const active = enabled && plan.isSuccess && plan.data.active;
-  const allowedScopeId = active ? scope.id : undefined;
+  const allowedScopeId = active ? scope?.id : undefined;
   useExternalSync(() => {
     const prefix = mobileQueryKeys.playerPlus(generation);
     const filters: QueryFilters = {
@@ -88,11 +83,32 @@ export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined) {
     void client.cancelQueries(filters);
     client.removeQueries(filters);
   }, [client, generation, allowedScopeId]);
-  return active;
+  return {
+    active,
+    personal: active && plan.data?.personal,
+    pausedStore: enabled && plan.isSuccess && plan.data.pausedStore,
+    free: enabled && plan.isSuccess && !plan.data.active,
+  };
+}
+
+export function isClubUnavailable(error: Error | null) {
+  if (!(error instanceof FutrobApiError)) return false;
+  if (error.status === 403) return true;
+  // A removed association also fails validation on the free game profile.
+  const issues = error.details?.issues;
+  return (
+    error.status === 400 &&
+    error.code === "api.validation_error" &&
+    Array.isArray(issues) &&
+    issues.some(
+      (issue) =>
+        issue?.code === "custom" && Array.isArray(issue.path) && issue.path[0] === "externalClubId",
+    )
+  );
 }
 
 export function isDenied(error: Error | null) {
-  return error instanceof FutrobApiError && (error.status === 401 || error.status === 403);
+  return (error instanceof FutrobApiError && error.status === 401) || isClubUnavailable(error);
 }
 
 export function isNotInPlan(error: Error | null) {
@@ -116,7 +132,7 @@ async function premium<T>(
   run: () => Promise<T>,
 ): Promise<T> {
   try {
-    return await guarded(run);
+    return await run();
   } catch (error) {
     if (error instanceof Error && isNotInPlan(error)) markAccessLost(client, generation);
     throw error;
@@ -142,9 +158,7 @@ export function useGameProfile(
       ...(period ? [period.from, period.to] : []),
     ),
     queryFn: ({ signal }) =>
-      guarded(() =>
-        getFutrobClient().statistics.getMyGameProfile({ externalClubId, ...period }, { signal }),
-      ),
+      getFutrobClient().statistics.getMyGameProfile({ externalClubId, ...period }, { signal }),
     enabled: scope !== undefined,
     retry: false,
   });
@@ -178,7 +192,25 @@ export function useGameProfile(
     profile.isRefetchError && !isDenied(profile.error) && profile.data.status === "ready"
       ? profile
       : null;
-  return { profile, comparisonFailure, refreshFailure };
+
+  // While the recent profile loads, only borrow the dates from this account's Home
+  // snapshot. Its statistics and access are never substituted for the new response.
+  const home =
+    scope && !period && profile.isLoading
+      ? client.getQueryData<PlayerHomeSnapshot>(
+          mobileQueryKeys.playerHome(generation, externalClubId),
+        )
+      : undefined;
+  const homeEvolution =
+    home?.gameProfile.kind === "ready" &&
+    home.gameProfile.data.status === "ready" &&
+    home.profile.kind === "ready" &&
+    playerPlusScope(home.profile.data, externalClubId)?.id === scope?.id
+      ? home.gameProfile.data.profile.evolution
+      : undefined;
+  const recentEvolution =
+    profile.data?.status === "ready" ? profile.data.profile.evolution : homeEvolution;
+  return { profile, comparisonFailure, refreshFailure, recentEvolution };
 }
 
 /** Report, findings, chemistry, streaks and consistency. Mount it only with access. */

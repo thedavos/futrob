@@ -738,21 +738,6 @@ export const Regions: Story = {
   ),
 };
 
-export const HeaderAccountRow: Story = {
-  name: "Header account and collapse",
-  render: () => (
-    <div {...applyProps(undefined, undefined, styles.sample)}>
-      <SidebarProvider
-        data-density="dense"
-        {...applyProps(undefined, undefined, styles.providerAuto)}
-      >
-        <DemoAccountRow dense shortName="David" />
-      </SidebarProvider>
-    </div>
-  ),
-  parameters: { layout: "centered" },
-};
-
 export const HeaderWithSelector: Story = {
   name: "Header with context selector",
   render: () => (
@@ -898,10 +883,6 @@ export const CollapsedRail: Story = {
   render: () => <DemoShell collapsed dense />,
 };
 
-export const Expanded: Story = {
-  render: () => <DemoShell collapsed={false} dense />,
-};
-
 export const IndependentScroll: Story = {
   name: "Independent scroll regions",
   render: () => <DemoShell dense longContent />,
@@ -910,39 +891,4 @@ export const IndependentScroll: Story = {
 export const WithMobileRail: Story = {
   name: "With SidebarRail",
   render: () => <DemoShell dense showRail />,
-};
-
-export const EmptyQueue: Story = {
-  name: "Empty queue content",
-  render: () => (
-    <SidebarProvider data-density="dense" {...applyProps(undefined, undefined, styles.provider)}>
-      <Sidebar aria-label="Pendientes" {...applyProps(undefined, undefined, styles.sidebar)}>
-        <SidebarHeader {...applyProps(undefined, undefined, styles.headerExpanded)}>
-          <DemoAccountRow dense shortName="David" />
-          <DemoWorkspaceSelector dense />
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup {...applyProps(undefined, undefined, styles.queueGroup)}>
-            <SidebarGroupLabel>Pendientes</SidebarGroupLabel>
-            <QueueEmpty />
-          </SidebarGroup>
-        </SidebarContent>
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton active dense>
-                <HouseIcon aria-hidden="true" />
-                Inicio
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-      </Sidebar>
-      <SidebarInset>
-        <div {...applyProps(undefined, undefined, styles.insetPad)}>
-          Estado vacío de la cola en content.
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
-  ),
 };

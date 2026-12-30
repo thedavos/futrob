@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import type { FixturePlanDto } from "@futrob/api-contracts";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
-import type { ClientConfig } from "../lib/futrob-client.ts";
 import { UsageError } from "../lib/errors.ts";
 import type { CliError } from "../lib/errors.ts";
 import { flagBoolean, flagString, parseCommon } from "../lib/parse-flags.ts";
@@ -17,10 +16,6 @@ const USAGE = `Uso:
   npm run cli -- fixture-show <orgId> <compId> <fixturePlanId>
   npm run cli -- snapshot-set <encounterId> <orgId> <compId> <homeTeamId> <awayTeamId> <startISO> [--slots 1|2] [--stage-id STAGE]`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 export function fixtureGenerate(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
@@ -33,7 +28,7 @@ export function fixtureGenerate(raw: string[]): Effect.Effect<number, CliError> 
       homeAndAway: flagBoolean(common.flags, "home-and-away"),
       swiss: rounds === undefined ? undefined : { rounds: Number(rounds) },
     };
-    const plan = yield* apiCall(configOf(common), (client) =>
+    const plan = yield* apiCall(common, (client) =>
       client.encounters.generateFixture(organizationId, competitionId, input),
     );
     if (common.json) {
@@ -75,7 +70,7 @@ export function swissWithdraw(raw: string[]): Effect.Effect<number, CliError> {
     const reason = flagString(common.flags, "reason");
     if (!reason) return yield* new UsageError({ message: "Falta --reason", usage: USAGE });
     const requestId = flagString(common.flags, "request-id");
-    const plan = yield* apiCall(configOf(common), (client) =>
+    const plan = yield* apiCall(common, (client) =>
       client.encounters.withdrawSwissTeam(organizationId, competitionId, fixturePlanId, {
         teamId,
         reason,
@@ -103,7 +98,7 @@ export function swissCloseRound(raw: string[]): Effect.Effect<number, CliError> 
       return yield* new UsageError({ message: `Ronda inválida: ${round}`, usage: USAGE });
     }
     const requestId = flagString(common.flags, "request-id");
-    const plan = yield* apiCall(configOf(common), (client) =>
+    const plan = yield* apiCall(common, (client) =>
       client.encounters.closeSwissRound(organizationId, competitionId, fixturePlanId, roundNumber, {
         reason,
         requestId,
@@ -131,7 +126,7 @@ export function fixtureResolveTie(raw: string[]): Effect.Effect<number, CliError
     const reason = flagString(common.flags, "reason");
     if (!reason) return yield* new UsageError({ message: "Falta --reason", usage: USAGE });
     const requestId = flagString(common.flags, "request-id");
-    const plan = yield* apiCall(configOf(common), (client) =>
+    const plan = yield* apiCall(common, (client) =>
       client.encounters.resolveFixtureTie(
         organizationId,
         competitionId,
@@ -178,7 +173,7 @@ export function fixtureCurrent(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const current = yield* apiCall(configOf(common), (client) =>
+    const current = yield* apiCall(common, (client) =>
       client.encounters.getCurrentFixture(organizationId, competitionId),
     );
     printJson(current);
@@ -194,7 +189,7 @@ export function fixtureShow(raw: string[]): Effect.Effect<number, CliError> {
       3,
       USAGE,
     );
-    const plan = yield* apiCall(configOf(common), (client) =>
+    const plan = yield* apiCall(common, (client) =>
       client.encounters.getFixture(organizationId, competitionId, fixturePlanId),
     );
     printJson(plan);
@@ -222,7 +217,7 @@ export function snapshotSet(raw: string[]): Effect.Effect<number, CliError> {
       });
     }
 
-    const config = configOf(common);
+    const config = common;
     const existing = yield* apiCall(config, (client) =>
       client.encounters.getScheduleSnapshot(encounterId),
     ).pipe(Effect.orElseSucceed(() => null));

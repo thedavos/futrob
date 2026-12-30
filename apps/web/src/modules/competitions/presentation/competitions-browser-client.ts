@@ -22,9 +22,7 @@ import {
   type ListAccessibleCompetitionsResponse,
   updateCompetitionDraftRequestSchema,
   updateCompetitionDraftResponseSchema,
-  competitionParticipantInputSchema,
   listCompetitionParticipantsResponseSchema,
-  addCompetitionParticipantResponseSchema,
   publishCompetitionResponseSchema,
   competitionRegistrationResponseSchema,
   competitionLifecycleResponseSchema,
@@ -47,9 +45,7 @@ import {
   listOrganizationTeamsResponseSchema,
   type UpdateCompetitionDraftRequest,
   type UpdateCompetitionDraftResponse,
-  type CompetitionParticipantInput,
   type ListCompetitionParticipantsResponse,
-  type AddCompetitionParticipantResponse,
   type PublishCompetitionResponse,
   type ListOrganizationTeamsResponse,
 } from "@futrob/api-contracts";
@@ -349,19 +345,6 @@ export function listOrganizationTeams(
     `/api/v1/organizations/${encodeURIComponent(organizationId)}/teams`,
     { method: "GET", signal: options?.signal },
     listOrganizationTeamsResponseSchema,
-  );
-}
-
-export function addCompetitionParticipant(
-  organizationId: string,
-  competitionId: string,
-  input: CompetitionParticipantInput,
-): Promise<AddCompetitionParticipantResponse> {
-  const body = competitionParticipantInputSchema.parse(input);
-  return competitionRequest(
-    `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/${encodeURIComponent(competitionId)}/participants`,
-    { method: "POST", body },
-    addCompetitionParticipantResponseSchema,
   );
 }
 

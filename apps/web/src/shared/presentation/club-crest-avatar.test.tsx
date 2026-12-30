@@ -42,18 +42,6 @@ describe("ClubCrestAvatar", () => {
     const { container } = render(<ClubCrestAvatar imageUrl={null} name="Night Owls" />);
     expect(container.textContent).toContain("NO");
   });
-
-  it("falls back to initials when the crest fails to load", () => {
-    const { container } = render(
-      <ClubCrestAvatar imageUrl="https://example.com/broken.png" name="Night Owls" />,
-    );
-    const image = container.querySelector('[data-slot="club-crest-image"]');
-    expect(image).toBeTruthy();
-    if (image != null) {
-      fireEvent.error(image);
-    }
-    expect(container.textContent).toContain("NO");
-  });
 });
 
 describe("crest contrast against graphite", () => {

@@ -73,7 +73,6 @@ export const es = {
   "audit.filter.from": "Desde (UTC)",
   "audit.filter.to": "Hasta (UTC)",
   "audit.filter.rangeError": "La fecha final debe ser igual o posterior a la inicial.",
-  "audit.filter.apply": "Aplicar filtros",
   "audit.filter.allCompetitions": "Todas las competiciones",
   "audit.filter.allActors": "Todos los actores",
   "audit.filter.allActions": "Todas las acciones",
@@ -108,15 +107,8 @@ export const es = {
   "audit.objectType.syncJob": "Sincronización",
   "audit.objectType.other": "Recurso",
   "audit.table.label": "Historial de auditoría",
-  "audit.column.date": "Fecha",
-  "audit.column.actor": "Actor",
-  "audit.column.action": "Acción",
-  "audit.column.reason": "Motivo",
-  "audit.column.object": "Objeto afectado",
-  "audit.column.details": "Detalle",
   "audit.detail.filter": "Filtrar",
   "audit.detail.pageEvents": "Eventos de esta página",
-  "audit.detail.open": "Ver detalle",
   "audit.detail.openFor": ({ action }) => `Ver detalle de ${action}`,
   "audit.detail.close": "Cerrar detalle",
   "audit.detail.reason": "Motivo",
@@ -135,7 +127,6 @@ export const es = {
   "audit.detail.copied": "Copiado",
   "audit.detail.notRecorded": "No registrado",
   "audit.systemActor": "Actor no registrado",
-  "audit.noReason": "Sin motivo registrado",
   "audit.loading": "Cargando auditoría",
   "audit.loadError": "No pudimos cargar la auditoría.",
   "audit.refreshError": "No pudimos actualizar la auditoría. Ves la última lectura correcta.",
@@ -169,8 +160,6 @@ export const es = {
     return n === 1 ? "1 evento" : `${n} eventos`;
   },
   "audit.order": "Más recientes primero",
-  "audit.competitionNavigation": "Vistas de la competición",
-  "audit.correlation": ({ id }) => `Correlación ${id}`,
   "audit.narrative.resultApproved": ({ actor }) => `${actor} aprobó el resultado`,
   "audit.narrative.disputeResolved": ({ actor }) => `${actor} resolvió la disputa`,
   "audit.narrative.administrativeResultApproved": ({ actor }) =>
@@ -513,7 +502,7 @@ export const es = {
   "settings.deleteStatusError": "No pudimos comprobar el estado de tu cuenta.",
   "settings.deleteBlockedTitle": "Antes de solicitar la eliminación",
   "settings.deleteBlockerOrganizer":
-    "Eres el único organizador de {organization}. Da el rol de organizador a otra persona o archiva sus competiciones activas.",
+    "Eres el único organizador de {organization}. Da el rol de organizador a otra persona, o archiva sus competiciones activas y cancela el pago o la renovación de su plan.",
   "settings.deleteBlockerCaptain":
     "Eres capitán de {team} en {competition}. Cede la capitanía a otro jugador.",
   "settings.deleteScheduled": "Tu cuenta se eliminará el {date}.",
@@ -521,6 +510,8 @@ export const es = {
   "settings.deleteConfirmTitle": "¿Programar la eliminación de tu cuenta?",
   "settings.deleteSessions": "Se cerrarán todas tus sesiones, incluida esta.",
   "settings.deleteConfirmDescription": "Tu cuenta se eliminará el {date}.",
+  "settings.deleteStoreNotice":
+    "Si pagas Player Plus en App Store o Google Play, la tienda seguirá cobrando aunque elimines tu cuenta. Cancela la renovación en la tienda donde te suscribiste antes de continuar.",
   "settings.deleteCanCancel": "Hasta entonces, puedes iniciar sesión y cancelar la eliminación.",
   "settings.deletePassword": "Contraseña actual",
   "settings.deleteConfirm": "Programar eliminación",
@@ -554,7 +545,6 @@ export const es = {
     "Ya se usó o venció. Pide otro y usa el más reciente que te llegue.",
   "emailVerification.landing.signIn": "Inicia sesión para pedir otro enlace",
   "emailVerification.landing.continue": "Ir a Futrob",
-  "profile.manageAccount": "Cambiar correo o contraseña",
 
   "pages.organization.plan.title": "Plan y uso",
   "pages.organization.plan.subtitle":
@@ -626,7 +616,6 @@ export const es = {
   "billing.disputes.title": "Disputas y reembolsos",
   "billing.disputes.new": "Registrar un caso o una devolución",
   "billing.disputes.provider": "Proveedor",
-  "billing.disputes.externalId": "Identificador de disputa o devolución",
   "billing.disputes.reference": "Referencia del recibo",
   "billing.disputes.reason": "Motivo",
   "billing.disputes.amount": "Importe",
@@ -662,10 +651,8 @@ export const es = {
     "No se completó la operación. Actualiza el expediente y verifica la referencia y el plazo.",
   "billing.disputes.success": "Registro actualizado.",
   "billing.disputes.missing": "Sin recibo vinculado",
-  "billing.disputes.urgent": "El plazo vence en menos de 72 horas o ya venció.",
   "billing.disputes.next": "Siguiente",
   "billing.disputes.prev": "Anterior",
-  "billing.disputes.charge": "Importe en disputa",
   "billing.disputes.due": "Fecha límite",
   "billing.disputes.verified": "Confirma tu correo antes de contratar.",
   "billing.plan.name.free": "Gratis",
@@ -699,8 +686,6 @@ export const es = {
   "billing.plan.topPlan": "Tienes el plan más completo.",
   "billing.plan.compare": "Ver planes",
   "billing.usage.title": "Uso",
-  "billing.usage.description":
-    "Los límites solo frenan acciones nuevas. Lo que ya está en marcha termina igual.",
   "billing.usage.activeCompetitions": "Competiciones activas",
   "billing.usage.staffMembers": "Staff",
   "billing.usage.providerSyncJobs": "Sincronizaciones con EA este mes",
@@ -720,7 +705,6 @@ export const es = {
   "billing.features.formatCount": ({ count }) =>
     count === 1 ? "1 formato de competición" : `${count} formatos de competición`,
   "billing.usage.syncShort": "Sincronizaciones EA",
-  "billing.features.formats": "Formatos: {formats}",
   "billing.features.teamsPerCompetition": "Hasta {count} equipos por competición",
   "billing.features.teamsUnlimited": "Equipos por competición sin límite",
   "billing.features.automaticProviderSync": "Sincronización automática con EA",
@@ -775,7 +759,7 @@ export const es = {
   "pricing.title": "Planes para cada competición",
   "pricing.plus.audience": "Para jugadores",
   "settings.deleteBlockerPlayer":
-    "Cancela el pago pendiente o la renovación de Player Plus en Mis estadísticas antes de eliminar tu cuenta.",
+    "Resuelve el pago pendiente o cancela la renovación de Player Plus en Mis estadísticas de Futrob web.",
   "pricing.plus.price": "USD {price}/mes",
   "pricing.plus.get": "Obtener Player Plus",
   "plus.unavailable": "El pago en línea de Player Plus no está disponible aquí.",
@@ -832,13 +816,11 @@ export const es = {
   "plus.lookupError": "No se pudo consultar la cuenta. Revisa el ID o inténtalo de nuevo.",
   "plus.none": "Sin suscripción personal",
   "plus.expired": "Prueba vencida",
-  "plus.currentState": "Suscripción personal actual",
   "plus.admin": "Suscripción personal de Player Plus",
   "plus.id": "ID de cuenta de Futrob",
   "plus.reason": "Motivo del cambio de Player Plus",
   "plus.grant": "Activar",
   "plus.cancel": "Cancelar acceso personal",
-  "plus.save": "Guardar Player Plus",
   "plus.saved": "Cambio de Player Plus guardado.",
   "plus.partial": "EA devolvió datos incompletos. Vuelve a intentar la comparación más tarde.",
   "plus.few": ({ missing, required }) =>
@@ -1162,7 +1144,6 @@ export const es = {
   "competitionRules.value.points": (params) =>
     count(params) === 1 ? "1 punto" : `${count(params)} puntos`,
   "competitionRules.format.title": "Formato",
-  "competitionRules.format.label": "Tipo de competición",
   "competitionRules.format.league": "Liga",
   "competitionRules.format.knockout": "Eliminación directa",
   "competitionRules.format.groups-knockout": "Grupos + eliminación",
@@ -1176,7 +1157,6 @@ export const es = {
   "competitionRules.stage.knockout": "Eliminación",
   "competitionRules.stage.playoffs": "Playoffs",
   "competitionRules.stage.swiss": "Fase suiza",
-  "competitionRules.stage.description": "Reglas de partido de esta etapa.",
   "competitionRules.scoring.title": "Puntuación",
   "competitionRules.scoring.win": "Victoria",
   "competitionRules.scoring.draw": "Empate",
@@ -1193,8 +1173,6 @@ export const es = {
   "competitionRules.value.players": (params) =>
     count(params) === 1 ? "1 jugador" : `${count(params)} jugadores`,
   "competitionRules.reschedule.title": "Reprogramación",
-  "competitionRules.reschedule.allowed": "Reprogramaciones",
-  "competitionRules.reschedule.allowedYes": "Permitidas",
   "competitionRules.reschedule.allowedNo": "No se permiten reprogramaciones",
   "competitionRules.reschedule.max": "Máximo por equipo",
   "competitionRules.reschedule.unlimited": "Sin límite",
@@ -1209,9 +1187,7 @@ export const es = {
   "competitionRules.roster.default": "Máx. {players} por equipo (por defecto)",
   "competitionRules.roster.limit": "Máx. {players} por equipo",
   "competitionRules.platform.title": "Reglas de la plataforma",
-  "competitionRules.platform.description": "Se aplican igual en todas las competiciones.",
   "competitionRules.tiebreaks.title": "Criterios de desempate",
-  "competitionRules.tiebreaks.description": "Se aplican en este orden.",
   "competitionRules.tiebreaks.points": "Puntos",
   "competitionRules.tiebreaks.buchholz": "Buchholz",
   "competitionRules.tiebreaks.goalDifference": "Diferencia de goles",
@@ -1220,7 +1196,6 @@ export const es = {
   "competitionRules.awayGoalsOff": "No se aplica",
   "competitionRules.results.title": "Validación de resultados",
   "competitionRules.results.confirmation": "Confirmación del rival",
-  "competitionRules.results.window": "Plazo para responder",
   "competitionRules.results.windowValue": "24 horas",
   "competitionRules.results.fallback":
     "Si el rival no responde a tiempo, el resultado pasa a revisión del organizador.",
@@ -1247,7 +1222,6 @@ export const es = {
   "reschedule.status.resolved_by_organizer": "Resuelta por el organizador",
   "reschedule.scope.encounter": "Todo el enfrentamiento",
   "reschedule.scope.slot": "Partido {slot}",
-  "reschedule.requestedBy": "Solicitada por {team}",
   "reschedule.proposedBy": "Propuesta de {team}",
   "reschedule.proposedStart": "Inicio propuesto",
   "reschedule.deadline": "Plazo de respuesta: {date}",
@@ -1376,12 +1350,8 @@ export const es = {
     "La propuesta cambió mientras respondías. Cancela y revisa la propuesta actual.",
   "errors.scheduling.schedule_change_response_window_closed":
     "El plazo de respuesta venció. El organizador debe resolver la solicitud.",
-  "errors.scheduling.schedule_change_not_escalated":
-    "La solicitud todavía no está escalada para su resolución.",
   "errors.scheduling.invalid_schedule_change_resolution":
     "Comprueba el desenlace, el motivo y el equipo de la resolución.",
-  "errors.scheduling.schedule_change_concurrency_conflict":
-    "La solicitud cambió. Actualiza el historial antes de resolver.",
   "app.description":
     "Organiza ligas y copas de EA SPORTS FC Clubs con datos de partidos, resultados oficiales, tablas y brackets en un solo lugar.",
   "app.title": "Futrob | Competiciones FC Clubs",
@@ -1553,7 +1523,6 @@ export const es = {
     "Contacta al operador de Futrob (Davion Software) desde la cuenta o el canal de soporte publicado. Conserva el identificador del cargo y, si corresponde, el de la organización.",
   "common.edit": "Editar",
   "common.pending": "Pendiente",
-  "common.seconds": ({ seconds }) => `${seconds} s`,
   "auth.session.checking": "Verificando tu sesión…",
   "auth.session.preparingSpace": "Cargando tu espacio…",
   "auth.session.checkFailed": "No se pudo verificar tu acceso",
@@ -1631,7 +1600,6 @@ export const es = {
     count === 1 ? "1 resultado" : `${count} resultados`,
   "shell.commandPalette.hint.navigate": "Mover",
   "shell.commandPalette.hint.select": "Abrir",
-  "shell.commandPalette.hint.close": "Cerrar",
   "shell.queue.label": "Pendientes",
   "shell.nav.loading": "Cargando navegación",
   "shell.queue.expand": "Expandir para ver los pendientes",
@@ -1777,7 +1745,6 @@ export const es = {
   "errors.competitions.sanction_already_revoked": "Esa sanción ya estaba revocada.",
   "errors.competitions.sanctions_closed":
     "En el estado actual de la competición no se pueden registrar ni revocar sanciones.",
-  "errors.competitions.sanction_failed": "No pudimos guardar la sanción. Inténtalo de nuevo.",
   "errors.competitions.transition_not_allowed":
     "La competición ya cambió de estado. Recarga para ver las acciones disponibles.",
   "errors.competitions.finish_confirmation_required":
@@ -1828,7 +1795,6 @@ export const es = {
   "activity.competition.open": "Ver pendientes",
   "activity.competition.pendingError": "No pudimos cargar todos los pendientes.",
   "activity.page.title": "Actividad",
-  "activity.page.description": "Todo lo que pasó en la organización, lo más reciente primero.",
   "activity.personal.invitation": "Invitación de equipo",
   "activity.personal.schedule": "Propuesta de cambio de horario",
   "activity.personal.selectionDetail":
@@ -1870,7 +1836,6 @@ export const es = {
   "onboarding.step.start": "Inicio",
   "onboarding.step.review": "Confirmar",
   "onboarding.step.organization": "Organización",
-  "onboarding.step.competition": "Competición",
   "onboarding.step.account": "Cuenta",
   "onboarding.step.invitation": "Invitación",
   "onboarding.step.club": "Club",
@@ -1932,8 +1897,6 @@ export const es = {
   "organizations.profile.slug.useSuggestion": ({ slug }) => `Usar «${slug}»`,
   "organizations.profile.timeZone.label": "Zona horaria",
   "organizations.profile.timeZone.placeholder": "Selecciona una zona horaria",
-  "organizations.profile.timeZone.description":
-    "Es la zona inicial de las competiciones nuevas. No cambia las que ya existen.",
   "organizations.profile.logo.label": "Escudo",
   "organizations.profile.logo.description":
     "PNG, JPEG o WebP de hasta 2 MB. Sin escudo se muestra un monograma.",
@@ -2120,8 +2083,6 @@ export const es = {
   "competitions.setup.step.review": "Revisión",
   "competitions.setup.loadFailed": "No se pudo cargar el borrador de la competición.",
   "competitions.setup.title": "Configurar competición",
-  "competitions.setup.description":
-    "Define los datos de tu competición. Puedes guardar y continuar después.",
   "competitions.setup.stepperLabel": "Configuración de competición",
   "competitions.setup.saveFailed":
     "No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.",
@@ -2178,7 +2139,6 @@ export const es = {
   "competitions.setup.rules.scoringCopy": "Puntos de cada resultado.",
   "competitions.setup.rules.encounterCopy": "Partidos del cruce y cómo se resuelve.",
   "competitions.setup.rules.independent": "Independiente",
-  "competitions.setup.rules.rescheduleCopy": "Cuándo se puede mover un partido.",
   "competitions.setup.rules.allowReschedule": "Permitir reprogramaciones",
   "competitions.setup.rules.maxReschedules": "Máximo de reprogramaciones",
   "competitions.setup.rules.noticeHours": "Aviso mínimo (horas)",
@@ -2255,7 +2215,6 @@ export const es = {
   "competitions.create.submitting": "Creando…",
   "competitions.form.name": "Nombre de la competición",
   "competitions.form.namePlaceholder": "ej. Liga Futrob Apertura",
-  "competitions.form.platform": "Plataforma de la competición",
   "competitions.form.region": "Región deportiva",
   "competitions.form.regionPlaceholder": "Selecciona una región",
   "competitions.form.timeZone": "Zona horaria",
@@ -2263,8 +2222,6 @@ export const es = {
   "competitions.form.format": "Formato",
   "competitions.form.initialFormat": "Formato inicial",
   "competitions.form.formatPlaceholder": "Selecciona un formato",
-  "competitions.form.formatDescription":
-    "Las reglas iniciales se asignarán según el formato y podrás ajustarlas antes de publicar.",
   "competitions.resultSource.label": "Fuente de resultados",
   "competitions.resultSource.eaClubs": "Automático (EA Clubs)",
   "competitions.resultSource.eaClubs.help":
@@ -2286,8 +2243,6 @@ export const es = {
   "competitions.form.endsOn": "Fecha de fin",
   "competitions.form.optional": "Opcional.",
   "competitions.form.cover": "Portada",
-  "competitions.form.cover.help":
-    "Elige una ilustración o sube tu imagen. Si no eliges nada, se usa la copa.",
   "competitions.form.cover.previewAlt": "Vista previa de la portada",
   "competitions.form.cover.uploaded": "Imagen subida",
   "competitions.form.cover.fileHint": "PNG, JPG o WebP de hasta 2 MB.",
@@ -2325,19 +2280,14 @@ export const es = {
   "competitions.form.error.coverRejected":
     "No se pudo usar esa imagen. Elige una ilustración o sube otra.",
   "competitions.setup.info.title": "Información general",
-  "competitions.setup.info.copy": "Identidad y contexto de juego.",
   "competitions.setup.info.platform": "Plataforma",
   "competitions.setup.info.region": "Región",
   "competitions.setup.info.participants": "Participantes",
-  "competitions.setup.info.participantsCopy": "Define la capacidad de la competición.",
   "competitions.setup.info.dates": "Fechas",
   "competitions.setup.info.optional": "Opcional",
   "competitions.setup.identity.title": "Identidad visual",
-  "competitions.setup.identity.copy": "Así se verá tu competición.",
   "competitions.setup.identity.fallbackName": "Competición",
   "competitions.setup.format.title": "Formato de competición",
-  "competitions.setup.format.copy": "Elige cómo competirán los equipos.",
-  "competitions.setup.format.structure": "Estructura de la competición",
   "competitions.setup.format.league.title": "Liga",
   "competitions.setup.format.league.detail": "Todos contra todos",
   "competitions.setup.format.knockout.title": "Eliminatoria",
@@ -2356,12 +2306,8 @@ export const es = {
   "competitions.setup.format.expectedTeams": "Equipos previstos",
   "competitions.setup.format.expectedTeams.help":
     "Cambiar los equipos previstos no modifica los cupos de inscripción.",
-  "competitions.setup.format.matchesPerEncounter": "Partidos por enfrentamiento",
   "competitions.setup.format.matches": ({ count }) =>
     count === 1 ? "1 partido" : `${count} partidos`,
-  "competitions.setup.format.matchesSplit": "{opening} {regular} · {closing} {knockout}",
-  "competitions.setup.format.resolution.one": "Cada enfrentamiento se resuelve en un partido.",
-  "competitions.setup.format.resolution.two": "Cada enfrentamiento se resuelve en 2 partidos.",
   "competitions.setup.format.roundRobin.singleOne":
     "Cada equipo se enfrenta una vez a cada rival, en un partido.",
   "competitions.setup.format.roundRobin.singleTwo":
@@ -2401,32 +2347,6 @@ export const es = {
   "errors.organizations.invalid_logo": "El escudo no es válido.",
   "errors.organizations.creation_key_conflict":
     "No pudimos reutilizar la solicitud anterior. Revisa los datos e inténtalo de nuevo.",
-  "onboarding.competition.title": "Configura tu primera competición",
-  "onboarding.competition.description":
-    "Crea un borrador de FC Clubs. Configurarás los equipos, el calendario y la publicación después.",
-  "onboarding.competition.account": "Configurar cuenta",
-  "onboarding.competition.name.label": "Nombre de la competición",
-  "onboarding.competition.name.placeholder": "ej. Liga Futrob Apertura",
-  "onboarding.competition.platform.label": "Plataforma de la competición",
-  "onboarding.competition.region.label": "Región deportiva",
-  "onboarding.competition.region.placeholder": "Selecciona una región",
-  "onboarding.competition.timeZone.label": "Zona horaria",
-  "onboarding.competition.timeZone.placeholder": "Selecciona una zona horaria",
-  "onboarding.competition.format.label": "Formato",
-  "onboarding.competition.format.initial": "Formato inicial",
-  "onboarding.competition.format.placeholder": "Selecciona un formato",
-  "onboarding.competition.format.description":
-    "Las reglas iniciales se asignarán según el formato y podrás ajustarlas antes de publicar.",
-  "onboarding.competition.validation.name.required": "Escribe el nombre de la competición.",
-  "onboarding.competition.validation.name.max": "El nombre debe tener como máximo 120 caracteres.",
-  "onboarding.competition.validation.platform": "Selecciona la plataforma de la competición.",
-  "onboarding.competition.validation.region": "Selecciona la región de la competición.",
-  "onboarding.competition.validation.timeZone": "Selecciona una zona horaria válida.",
-  "onboarding.competition.validation.format": "Selecciona el formato inicial de la competición.",
-  "onboarding.competition.validation.formatNotInPlan":
-    "Ese formato no entra en el plan Gratis. Elige otro para continuar.",
-  "onboarding.competition.format.planHint":
-    "Tu organización empieza en el plan Gratis. Los formatos marcados como Pro necesitan otro plan.",
   "onboarding.region.america": "América",
   "onboarding.region.southAmerica": "Sudamérica",
   "onboarding.region.northCentralAmerica": "Norte y Centroamérica",
@@ -2435,16 +2355,9 @@ export const es = {
   "onboarding.region.asia": "Asia",
   "onboarding.region.middleEast": "Medio Oriente",
   "onboarding.region.oceania": "Oceanía",
-  "onboarding.format.league": "Liga",
-  "onboarding.format.knockout": "Eliminación directa",
-  "onboarding.format.groupsKnockout": "Grupos + eliminación",
-  "onboarding.format.leaguePlayoffs": "Liga + playoffs",
   "onboarding.account.title": "¿Con qué cuenta juegas?",
   "onboarding.account.description":
     "Usamos tu ID de EA para encontrar tus partidos y estadísticas.",
-  "onboarding.account.reuse.description":
-    "La cuenta es personal, pero puedes usar la misma plataforma de la competición.",
-  "onboarding.account.reuse.action": "Usar datos de la competición",
   "onboarding.account.identifier.label": "Identificador de EA",
   "onboarding.account.identifier.placeholder": "ej. gamer23",
   "onboarding.account.platform.label": "Plataforma",
@@ -2533,10 +2446,6 @@ export const es = {
   "errors.organizations.name_conflict":
     "Ese nombre de organización ya está en uso. Vuelve y elige otro.",
   "errors.organizations.invalid_name": "El nombre de la organización no es válido.",
-  "errors.onboarding.formatNotInPlan":
-    "Tu organización empieza en el plan Gratis, que no incluye ese formato. Vuelve a Competición y elige otro.",
-  "errors.onboarding.invalidCompetition":
-    "Los datos de la competición no son válidos. Revísalos e inténtalo de nuevo.",
   "errors.onboarding.invalidGameAccount":
     "Los datos de la cuenta de juego no son válidos. Revísalos e inténtalo de nuevo.",
   "errors.onboarding.createOrganization": "No pudimos crear la organización. Inténtalo de nuevo.",
@@ -2583,7 +2492,6 @@ export const es = {
     "EA no respondió al guardar tu club. Tu perfil ya está listo y puedes añadir el club más tarde.",
   "player.home.clubAssociationFailed.action": "Ir a Datos de juego",
   "player.home.clubAssociationFailed.dismiss": "Cerrar aviso",
-  "player.home.cta.matches": "Ver mis partidos",
   "player.home.cta.refreshMatches": "Actualizar partidos",
   "player.home.cta.competitions": "Ver mis competiciones",
   "player.home.cta.exploreCompetitions": "Explorar competiciones",
@@ -2603,28 +2511,18 @@ export const es = {
   "player.home.hero.selectClub.title": "¿En qué club juegas?",
   "player.home.hero.selectClub.subtitle":
     "Añade tu club de EA para ver tus partidos y estadísticas.",
-  "player.home.hero.next.title": "Tu próximo enfrentamiento",
   "player.home.hero.next.emptyTitle": "Sin enfrentamientos programados",
   "player.home.hero.next.emptySubtitle":
     "Tu club ya está en competiciones. Todavía no hay fecha para el próximo enfrentamiento.",
   "player.home.hero.next.round": ({ competition, matchday }) =>
     `${competition} · Jornada ${matchday}`,
   "player.home.hero.next.vs": "VS",
-  "player.home.hero.next.pending": "Pendiente de jugar",
   "player.home.hero.jump.title": "Da el salto a la competición",
   "player.home.hero.jump.subtitle": "Tu equipo aún no participa en torneos de Futrob.",
   "player.home.invitations.pendingTitle": "Pendientes",
-  "player.home.invitations.emptyTitle": "Sin invitaciones pendientes",
-  "player.home.invitations.emptySubtitle": "Cuando un club te invite, podrás responder aquí.",
   "player.home.invitations.pendingCount": ({ count }) =>
     count === 1 ? "1 invitación por responder" : `${count} invitaciones por responder`,
-  "player.home.invitations.pendingCaption": "Responde para unirte\ny jugar con otros clubes.",
-  "player.home.ea.linkedTitle": "Identificador de juego",
-  "player.home.ea.linkedCaption": "Registrado en EA Clubs.",
-  "player.home.ea.linkedHint": "Sirve para reconocer tus apariciones.",
   "player.home.ea.unlinkedTitle": "Sin identificador de juego",
-  "player.home.ea.unlinkedSubtitle":
-    "Registra tu identificador de EA para reconocer tus apariciones.",
   "player.home.formSample": ({ count }) =>
     count === 1 ? "Último partido" : `Últimos ${count} partidos`,
   "player.home.form": "Forma reciente · EA",
@@ -2634,26 +2532,11 @@ export const es = {
   "player.home.stats.rating": "Rating",
   "player.home.stats.goalsAssists": "Goles + asistencias",
   "player.home.stats.empty": "Tus estadísticas aparecerán cuando tengas partidos registrados.",
-  "player.home.stats.unavailableTitle": "Rendimiento personal no disponible",
-  "player.home.stats.unavailableSubtitle":
-    "Registra tu identificador de juego para reconocer tu actuación en los partidos.",
   "player.home.lastMatch.title": "Último partido",
-  "player.home.lastMatch.viewAll": "Ver todos",
-  "player.home.lastMatch.finished": "Finalizado",
   "player.home.lastMatch.didNotPlay": "No jugaste",
   "player.home.lastMatch.emptyTitle": "Todavía no hay partidos registrados",
-  "player.home.lastMatch.emptySubtitle": "No hay apariciones tuyas en el club seleccionado.",
-  "player.home.lastMatch.onboardingTitle": "Todavía no tienes partidos",
-  "player.home.lastMatch.onboardingSubtitle":
-    "Cuando juegues tus primeros partidos con tu club,\nlos verás aquí.",
-  "player.home.lastMatch.lockedTitle": "Aún no podemos identificar tu actuación en los partidos.",
   "player.home.competitions.title": "Mis competiciones",
   "player.home.competitions.viewAll": "Ver todas",
-  "player.home.competitions.emptyTitle": "Sin competiciones por ahora",
-  "player.home.competitions.emptySubtitle":
-    "Aquí verás los torneos en los que participe tu equipo.",
-  "player.home.competitions.onboardingTitle": "Tu equipo aún no participa en competiciones",
-  "player.home.competitions.onboardingSubtitle": "Explora torneos y da el salto a la competición.",
   "player.home.competitions.status.registration": "Inscripciones abiertas",
   "player.home.competitions.status.published": "En curso",
   "player.home.competitions.status.draft": "Inscrito",
@@ -2707,7 +2590,6 @@ export const es = {
   "player.competitions.explore.loading": "Cargando competiciones…",
   "player.competitions.explore.error":
     "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
-  "player.competitions.explore.retry": "Reintentar",
   "player.competitions.explore.empty.filtered.title": "No encontramos competiciones",
   "player.competitions.explore.empty.filtered.subtitle":
     "Prueba con otro nombre o amplía los filtros de búsqueda",
@@ -2735,10 +2617,7 @@ export const es = {
     "Esta competición no está publicada o ya no se puede consultar.",
   "player.competitions.detail.notFound.cta": "Volver a explorar",
   "player.competitions.detail.meta.format": "Formato",
-  "player.competitions.detail.meta.region": "Región",
-  "player.competitions.detail.meta.platform": "Plataforma",
   "player.competitions.detail.meta.timeZone": "Zona horaria",
-  "player.competitions.detail.meta.organizer": "Organizador",
   "player.competitions.detail.meta.teams": "Equipos inscritos",
   "player.competitions.detail.meta.startsOn": "Fechas",
   "player.competitions.detail.share": "Copiar enlace para jugadores",
@@ -2813,11 +2692,7 @@ export const es = {
     "Hasta 50 partidos de EA del club seleccionado, incluidos los que no jugaste.",
   "player.matches.loading": "Cargando tus partidos…",
   "player.matches.error": "No pudimos cargar tus partidos.",
-  "player.matches.emptyTitle": "Aún no hay partidos oficiales",
-  "player.matches.historyLabel": "Historial de partidos oficiales",
   "player.matches.loadMore": "Cargar más partidos",
-  "player.matches.loadMore.loading": "Cargando más partidos…",
-  "player.matches.open": "Abrir Mis partidos",
   "player.matches.view.label": "Tipo de partido",
   "player.matches.view.all": "Todos",
   "player.matches.view.league": "Liga",
@@ -2827,9 +2702,6 @@ export const es = {
   "player.matches.sort.newest": "Más recientes",
   "player.matches.sort.oldest": "Más antiguos",
   "player.matches.results.count": ({ count }) => (count === 1 ? "1 partido" : `${count} partidos`),
-  "player.matches.record.wins": "Ganados",
-  "player.matches.record.draws": "Empates",
-  "player.matches.record.losses": "Derrotas",
   "player.matches.record.label": "Resumen de esta vista",
   "player.matches.record.loading": "Cargando el resumen de partidos…",
   "player.matches.record.balanceHint": ({ percent, total }) =>
@@ -2841,53 +2713,17 @@ export const es = {
     `${average}/partido · ${percent}% del club`,
   "player.matches.record.assistsWithGaHint": ({ average, ga }) => `${average}/partido · ${ga} G+A`,
   "player.matches.record.ratingTrendHint": ({ delta, count }) => `${delta} vs últimos ${count}`,
-  "player.matches.stats.performance": "Rendimiento",
-  "player.matches.stats.record": "Record",
-  "player.matches.stats.contributions": "Contribuciones",
-  "player.matches.contributions.composition": ({ goals, assists }) => {
-    const goalsCount = Number(goals);
-    const assistsCount = Number(assists);
-    const goalsLabel = goalsCount === 1 ? "1 gol" : `${goalsCount} goles`;
-    const assistsLabel = assistsCount === 1 ? "1 asistencia" : `${assistsCount} asistencias`;
-    return `${goalsLabel} · ${assistsLabel}`;
-  },
   "player.matches.contributions.goalsOnly": ({ count }) =>
     Number(count) === 1 ? "1 gol" : `${Number(count)} goles`,
-  "player.matches.contributions.assistsOnly": ({ count }) =>
-    Number(count) === 1 ? "1 asistencia" : `${Number(count)} asistencias`,
-  "player.matches.contributions.contributed": "Con G+A",
-  "player.matches.contributions.pace": "Por partido",
-  "player.matches.contributions.share": "De los goles",
-  "player.matches.contributions.contributedValue": ({ contributed, played }) =>
-    `${contributed}/${played}`,
-  "player.matches.contributions.shareValue": ({ percent }) => `${percent}%`,
-  "player.matches.contributions.contributedTooltip": ({ contributed, played, playedCount }) => {
-    const matchWord = Number(playedCount) === 1 ? "partido" : "partidos";
-    return `Marcaste o asististe en ${contributed} de ${played} ${matchWord}. No cuenta partidos sin datos de goles o asistencias.`;
-  },
-  "player.matches.contributions.contributedTooltip.empty":
-    "Partidos en los que marcaste o asististe. No hay partidos con datos de goles o asistencias.",
-  "player.matches.contributions.paceTooltip": ({ rate }) => `Media de ${rate} G+A por partido.`,
-  "player.matches.contributions.paceTooltip.empty":
-    "Media de G+A por partido. No hay datos de goles o asistencias para calcularla.",
-  "player.matches.contributions.shareTooltip": ({ percent }) =>
-    `Marcaste el ${percent}% de los goles del club. No incluye asistencias.`,
-  "player.matches.contributions.shareTooltip.noClubGoals":
-    "Porcentaje de los goles del club que marcaste. En esta vista el club no tiene goles.",
-  "player.matches.contributions.shareTooltip.unknown":
-    "Porcentaje de los goles del club que marcaste. No hay datos de goles para calcularlo.",
   "player.matches.performance.averageRating": "Rating promedio",
-  "player.matches.performance.vsLast": ({ count }) => `vs últimos ${count}`,
   "player.matches.performance.improved": "Ha mejorado",
   "player.matches.performance.declined": "Ha empeorado",
   "player.matches.performance.unchanged": "Sin cambios",
   "player.matches.performance.trendAria": ({ status, delta, count }) =>
     `${status}. ${delta} vs últimos ${count}`,
-  "player.matches.form.label": "Forma reciente",
   "player.matches.form.win": ({ score, opponent }) => `Victoria ${score} contra ${opponent}`,
   "player.matches.form.draw": ({ score, opponent }) => `Empate ${score} contra ${opponent}`,
   "player.matches.form.loss": ({ score, opponent }) => `Derrota ${score} contra ${opponent}`,
-  "player.matches.form.unknownMatch": ({ home, score, away }) => `${home} ${score} ${away}`,
   "player.matches.form.winShort": "V",
   "player.matches.form.drawShort": "E",
   "player.matches.form.lossShort": "D",
@@ -2915,9 +2751,7 @@ export const es = {
   "player.matchDetail.needsGameAccount.title": "Añade una cuenta de juego",
   "player.matchDetail.needsGameAccount.description":
     "Añade tu identificador de juego para reconocer si participaste en el partido.",
-  "player.matchDetail.yourMatch": "Tu partido",
   "player.matchDetail.you": "Tú",
-  "player.matchDetail.roster": "Plantilla",
   "player.matchDetail.rosters": "Plantillas del partido",
   "player.matchDetail.rosters.registered": ({ count }) =>
     count === 1 ? "1 jugador registrado" : `${count} jugadores registrados`,
@@ -2993,19 +2827,12 @@ export const es = {
   "player.matches.appearance.goalsUnit": ({ count }) => (count === 1 ? "gol" : "goles"),
   "player.matches.appearance.assistsUnit": ({ count }) =>
     count === 1 ? "asistencia" : "asistencias",
-  "player.matches.recent.title": "Recientes",
-  "player.matches.recent.loading": "Cargando partidos recientes…",
-  "player.matches.recent.error": "No pudimos cargar tus partidos recientes.",
-  "player.matches.recent.historyLabel": "Partidos recientes",
   "player.matches.recent.needsClub.title": "Asocia tu club de EA",
   "player.matches.recent.needsClub.description":
     "Consulta hasta 50 partidos de tu club, incluidos los que no jugaste.",
   "player.matches.recent.needsGameAccount.title": "Añade una cuenta de juego",
   "player.matches.recent.needsGameAccount.description":
     "Asocia un identificador de juego para reconocer tus apariciones en los partidos de tus clubes.",
-  "player.matches.recent.emptyTitle": "No hay partidos recientes",
-  "player.matches.recent.emptyDescription":
-    "Todavía no hay apariciones recientes en el club seleccionado.",
   "player.matches.all.historyLabel": "Todos los partidos",
   "player.matches.all.emptyTitle": "No hay partidos",
   "player.matches.all.emptyDescription": "Todavía no hay apariciones en el club seleccionado.",
@@ -3039,8 +2866,6 @@ export const es = {
     "Prueba otro tipo de partido o quita las fechas para ver los partidos disponibles en EA.",
   "player.matches.period.emptyTitle": "Sin partidos para estos filtros",
   "player.statistics.title": "Mis estadísticas",
-  "player.statistics.description":
-    "Tú como jugador: rating, atributos y estadísticas de tus partidos recientes.",
   "player.statistics.loading": "Cargando tus estadísticas…",
   "player.statistics.error": "No pudimos cargar tus estadísticas.",
   "player.competitionStats.detail": "Tu juego en detalle",
@@ -3075,7 +2900,6 @@ export const es = {
   "player.statistics.needsGameAccount.title": "Registra tu identificador de juego",
   "player.statistics.needsGameAccount.description":
     "Sin cuenta de juego no podemos reconocerte en los partidos.",
-  "player.statistics.open": "Abrir tu perfil",
   "player.statistics.matchesCount": ({ count }) =>
     count === 1 ? "1 partido jugado" : `${count} partidos jugados`,
   "player.statistics.record": "V–E–D",
@@ -3086,12 +2910,10 @@ export const es = {
   "player.statistics.summary": "Resumen",
   "player.statistics.identity": "Jugador",
   "player.statistics.attributes": "Atributos",
-  "player.statistics.attributes.description": "Elige una categoría para ver el desglose.",
   "player.statistics.attributes.select": "Categorías de atributos",
   "player.statistics.strength": "Punto fuerte",
   "player.statistics.toImprove": "A mejorar",
   "player.statistics.evolution": "Rating por partido",
-  "player.statistics.evolution.description": "Cómo ha cambiado de un partido a otro.",
   "player.statistics.evolution.empty": "Aún no hay partidos para trazar tu rating.",
   "player.statistics.evolution.ratingUnavailable": "Estos partidos no incluyen rating.",
   "player.statistics.evolution.listLabel": "Rating por partido",
@@ -3101,20 +2923,14 @@ export const es = {
   "player.matchDetail.comparison.filter": "Filtrar estadísticas",
   "player.matchDetail.comparison.all": "Todo",
   "player.statistics.evolution.rating": "Rating",
-  "player.statistics.form": "Récord",
-  "player.statistics.form.description": "Victorias, empates y derrotas.",
   "player.statistics.form.empty": "Aún no hay partidos para este periodo.",
   "player.statistics.form.recent": "Partidos recientes",
-  "player.statistics.form.winShare": ({ percent }) => `${percent} de victorias`,
-  "player.statistics.form.winShare.percent": ({ percent }) => String(percent),
-  "player.statistics.form.winShare.label": "Victorias",
   "player.statistics.form.lastFive": "Últimos 5 partidos",
   "player.statistics.form.wins": ({ count }) => (count === 1 ? "1 victoria" : `${count} victorias`),
   "player.statistics.form.draws": ({ count }) => (count === 1 ? "1 empate" : `${count} empates`),
   "player.statistics.form.losses": ({ count }) => (count === 1 ? "1 derrota" : `${count} derrotas`),
   "player.statistics.form.unknowns": ({ count }) =>
     count === 1 ? "1 sin resultado" : `${count} sin resultado`,
-  "player.statistics.form.listLabel": "Reparto de resultados",
   "player.statistics.outcome.short.win": "V",
   "player.statistics.outcome.short.draw": "E",
   "player.statistics.outcome.short.loss": "D",
@@ -3138,9 +2954,6 @@ export const es = {
   "player.statistics.component.goalsAssistsPerMatch": "G+A por partido",
   "player.statistics.component.fewerRedsPerMatch": "Rojas por partido",
   "player.statistics.component.points": ({ points }) => `${points} puntos`,
-  "player.statistics.component.confidence": ({ percent }) => `confianza ${percent}%`,
-  "player.statistics.component.weightedMatches": ({ count }) =>
-    count === 1 ? "1 pj ponderado" : `${count} pj ponderados`,
   "player.gameData.review": "Revisar datos de juego",
   "player.gameData.refresh": "Actualizar datos",
   "player.gameData.refreshing": "Actualizando…",
@@ -3180,7 +2993,6 @@ export const es = {
     "No se pudieron guardar los cambios. Inténtalo de nuevo.",
   "player.gameData.identifier.conflict": "Ya tienes una cuenta con ese identificador y plataforma.",
   "player.gameData.identifier.missing": "Esa cuenta ya no está disponible. Actualiza la página.",
-  "player.gameData.platform": "Plataforma",
   "player.gameData.identifier.register": "Registrar identificador",
   "player.gameData.identifier.registerDescription":
     "Indica tu plataforma y tu identificador de EA. Tus clubes seguirán vinculados.",
@@ -3287,8 +3099,6 @@ export const es = {
   "organizations.members.copy": "Copiar enlace",
   "organizations.members.done": "Listo",
   "organizations.members.list.title": "Miembros",
-  "organizations.members.list.description":
-    "Consulta los miembros de la organización y sus accesos.",
   "organizations.members.list.loading": "Cargando miembros…",
   "organizations.members.list.error": "No se pudo cargar el listado de miembros.",
   "organizations.members.list.denied":
@@ -3314,7 +3124,6 @@ export const es = {
   "organizations.members.search": "Buscar miembros",
   "organizations.members.roleFilter": "Rol",
   "organizations.members.allRoles": "Todos los roles",
-  "organizations.members.member": "Miembro",
   "organizations.members.competitionAccess": "Accesos a competiciones",
   "organizations.members.unknownName": "Miembro sin nombre",
   "organizations.members.accessDenied": "Sin permiso de lectura",
@@ -3324,8 +3133,6 @@ export const es = {
   "organizations.members.allCompetitions": "Todas las competiciones",
   "organizations.members.noCompetitions": "Sin accesos asignados",
   "organizations.members.actions": "Acciones",
-  "organizations.members.actionsFor": "Acciones de {name}",
-  "organizations.members.viewDetails": "Ver detalle",
   "organizations.members.clearFilters": "Limpiar filtros",
   "organizations.members.organizerHint":
     "Control total de la organización: miembros, roles, permisos y competiciones.",
@@ -3495,10 +3302,6 @@ export const es = {
   "permissions.group.sanctions": "Sanciones",
   "permissions.group.competition": "Competición",
   "organizations.members.detail.title": "Detalle del miembro",
-  "organizations.members.detail.description": "Datos del miembro y alcance de sus accesos.",
-  "organizations.members.detail.emptyTitle": "Selecciona un miembro",
-  "organizations.members.detail.empty":
-    "Elige una fila del listado para consultar su rol y sus accesos.",
   "organizations.members.emailUnavailable": "Correo no disponible",
   "organizations.members.joinedAt": "Miembro desde",
   "organizations.members.dateUnavailable": "Fecha no disponible",
@@ -3510,8 +3313,6 @@ export const es = {
     "No pudimos copiar el enlace. Puedes seleccionarlo y copiarlo manualmente.",
   "organizations.members.auditLink": "Ver auditoría",
   "organizations.members.invitations.title": "Invitaciones",
-  "organizations.members.invitations.description":
-    "Revisa las invitaciones que generaste y revoca las que ya no deban usarse.",
   "organizations.members.invitations.statusFilter": "Estado de la invitación",
   "organizations.members.invitations.status.pending": "Pendientes",
   "organizations.members.invitations.status.accepted": "Aceptadas",
@@ -3565,6 +3366,10 @@ export const es = {
   "org.home.kpi.drafts": "Borradores",
   "org.home.empty.title": "Tu organización empieza aquí",
   "org.home.empty.description": "Crea tu primera competición para organizar equipos y encuentros.",
+  "org.home.member.title": "Ya eres miembro de esta organización",
+  "org.home.member.description":
+    "Tu rol actual no incluye el panel de gestión de competiciones. Puedes abrir tus competiciones desde tu espacio de jugador.",
+  "org.home.member.action": "Ir a Mis competiciones",
   "org.home.competitions": "Competiciones",
   "org.home.competitions.loading": "Cargando competiciones",
   "org.home.competitions.viewAll": "Ver todas",
@@ -3578,10 +3383,6 @@ export const es = {
   "org.home.actions.open": "Abrir",
   "org.home.actions.configure": "Configurar",
   "org.home.actions.teams": "Ver equipos",
-  "org.home.activity": "Actividad reciente",
-  "org.home.activity.empty": "Aún no hay actividad reciente.",
-  "org.home.activity.team": ({ time }) => `Equipo registrado · ${time}`,
-  "org.home.activity.competition": ({ status, time }) => `${status} · ${time}`,
   "org.home.status.draft": "Borrador",
   "org.home.status.registration": "Inscripciones abiertas",
   "org.home.status.published": "Publicada",
@@ -3712,10 +3513,6 @@ export const es = {
   "competition.rankings.noMatches.description":
     "Prueba con otro nombre o equipo. Las posiciones no cambian al filtrar.",
   "competition.rankings.clearFilters": "Limpiar filtros",
-  "competition.rankings.detail.label": "Detalle del jugador",
-  "competition.rankings.detail.emptyTitle": "Selecciona un jugador",
-  "competition.rankings.detail.emptyDescription":
-    "Verás su posición en cada ranking de la competición.",
   "competition.rankings.detail.rankings": "Posición en cada ranking",
   "competition.rankings.detail.position": ({ position, total }) => `${position}.º de ${total}`,
   "competition.rankings.detail.unranked": "No clasifica",
@@ -3728,8 +3525,6 @@ export const es = {
   "pages.competition.disputes.title": "Disputas",
   "pages.competition.disputes.subtitle":
     "Selecciones en disputa o en revisión del organizador que esperan tu decisión.",
-  "pages.competition.analytics.title": "Analíticas",
-  "pages.competition.analytics.subtitle": "Participación y actividad de la competición.",
   "pages.competition.teamPerformance.title": "Rendimiento de equipos",
   "pages.competition.teamPerformance.subtitle":
     "Puntuación de 0 a 100 calculada solo con resultados oficiales aprobados. No sustituye a la clasificación.",
@@ -3802,11 +3597,7 @@ export const es = {
       : `${approved} aprobados · ${voided} ${voided === 1 ? "anulado (no cuenta)" : "anulados (no cuentan)"}`,
   "teamPerformance.criteria.versions": ({ formula, normalization, window }) =>
     `Versiones: ${formula} · ${normalization} · ${window}`,
-  "teamPerformance.criteria.toggleShow": "Fórmula y versiones",
   "teamPerformance.criteria.toggleHide": "Ocultar criterio",
-  "teamPerformance.criteria.compactWindow": ({ recent }) =>
-    `Toda la competición · últimos ${recent}`,
-  "teamPerformance.criteria.compactEligibility": ({ minimum }) => `≥ ${minimum} enf. y 5 pilares`,
   "teamPerformance.weights.label": "Pesos de la fórmula",
   "teamPerformance.weight": ({ weight }) => `${weight} %`,
   "teamPerformance.summary.label": "Resumen del rendimiento",
@@ -3830,19 +3621,14 @@ export const es = {
   "teamPerformance.table.title": "Ranking",
   "teamPerformance.table.summary": ({ scored, incomplete }) =>
     `${scored} de ${Number(scored) + Number(incomplete)} ${Number(scored) + Number(incomplete) === 1 ? "equipo" : "equipos"} con puntuación`,
-  "teamPerformance.table.inspectHint": "Haz clic en un equipo para ver su evidencia",
-  "teamPerformance.table.details": "Detalle",
   "teamPerformance.table.expandRow": ({ team }) => `Ver evidencia de ${team}`,
   "teamPerformance.table.collapseRow": ({ team }) => `Ocultar evidencia de ${team}`,
   "teamPerformance.table.position": "Pos.",
   "teamPerformance.table.team": "Equipo",
-  "teamPerformance.table.score": "Puntuación",
   "teamPerformance.table.encounters": "Enfrentamientos",
   "teamPerformance.table.encountersShort": "Enf.",
-  "teamPerformance.table.coverage": "Cobertura",
   "teamPerformance.table.noValue": "Sin dato",
   "teamPerformance.table.unranked": "Sin puntuación",
-  "teamPerformance.table.scrollHint": "Desliza la tabla para ver todos los componentes.",
   "teamPerformance.evidence.contribution": ({ points }) => `+${points} pts`,
   "teamPerformance.evidence.contributionApprox": ({ points }) => `≈ +${points} pts`,
   "teamPerformance.evidence.results": ({ points, maximum }) => `${points} / ${maximum} pts`,
@@ -3923,11 +3709,6 @@ export const es = {
   "captain.stats.spotsFull": "Plantilla llena",
   "captain.stats.spotsLeft": (params) =>
     count(params) === 1 ? "Queda 1 plaza" : `Quedan ${count(params)} plazas`,
-  "captain.stats.state": "Estado",
-  "captain.stats.open": "Abierta",
-  "captain.stats.closed": "Cerrada",
-  "captain.stats.openHint": "Admite jugadores por invitación",
-  "captain.stats.closedHint": "No admite jugadores nuevos",
   "captain.stats.club": "Club EA",
   "captain.stats.noClub": "Sin club EA",
   "captain.stats.noClubHint": "Hace falta para consultar partidos",
@@ -4161,7 +3942,6 @@ export const es = {
   "captain.roster.column.platform": "Plataforma",
   "captain.roster.platform.missing": "Sin identificador",
   "player.backToWorkspace": "Volver al espacio personal",
-  "player.retry": "Reintentar",
   "player.partialData.description":
     "Algunas métricas no estuvieron disponibles en todos los partidos.",
   "player.noData": "Sin datos",
@@ -4169,7 +3949,6 @@ export const es = {
   "player.onboarding.failed": "No pudimos comprobar tu cuenta",
   "player.metric.goals": "Goles",
   "player.metric.assists": "Asistencias",
-  "player.metric.goalsPlusAssists": "G+A",
   "player.metric.shots": "Tiros",
   "player.metric.passAttempts": "Pases intentados",
   "player.metric.passesMade": "Pases completados",
@@ -4393,7 +4172,6 @@ export const es = {
   "encounter.side.away": "Visitante",
   "encounter.round": ({ number }) => `Jornada ${number}`,
   "encounter.roundOf": ({ number, total }) => `Jornada ${number} de ${total}`,
-  "encounter.timeZone": ({ zone }) => `Horarios en ${zone}`,
   "encounter.loading": "Cargando enfrentamiento",
   "encounter.error": "No pudimos cargar el enfrentamiento.",
   "encounter.notFound.title": "Enfrentamiento no disponible",
@@ -4431,8 +4209,8 @@ export const es = {
   "manual.encounter.overview.quickSummary": ({ candidates, requests, actions }) =>
     `${candidates === 1 ? "1 marcador cargado" : `${candidates} marcadores cargados`} · ${requests === 1 ? "1 reprogramación" : `${requests} reprogramaciones`} · ${actions === 1 ? "1 evento en historial" : `${actions} eventos en historial`}`,
   "manual.encounter.overview.openSelection": "Ver marcadores cargados",
-  "manual.encounter.overview.pendingDescription":
-    "Revisa los partidos programados y continúa en Carga y confirmación para cargar, proponer o confirmar el resultado oficial.",
+  "manual.encounter.overview.pendingDescription": ({ tab }) =>
+    `Revisa los partidos programados y continúa en ${tab} para cargar, proponer o confirmar el resultado oficial.`,
   "manual.encounter.selection.lockedNotice":
     "El resultado oficial ya fue aprobado. Los marcadores quedan en solo lectura.",
   "manual.encounter.slots.description": "Este es el marcador que propondrás al rival.",
@@ -4582,8 +4360,8 @@ export const es = {
   "encounter.overview.openReview": "Ver expediente",
   "encounter.overview.openSchedule": "Ver reprogramación",
   "encounter.overview.pendingTitle": "Estado del enfrentamiento",
-  "encounter.overview.pendingDescription":
-    "Revisa los partidos programados y continúa en Selección y candidatos EA para proponer o confirmar el resultado oficial.",
+  "encounter.overview.pendingDescription": ({ tab }) =>
+    `Revisa los partidos programados y continúa en ${tab} para proponer o confirmar el resultado oficial.`,
   "encounter.overview.scheduleAlert": ({ count }) =>
     count === 1
       ? "Hay 1 solicitud de reprogramación activa en este enfrentamiento."
@@ -4642,8 +4420,6 @@ export const es = {
     "Prueba otra combinación o limpia los filtros para ver todos los cruces.",
   "encounters.list.roundProgress.official": ({ official, total }) =>
     `${official}/${total} oficiales`,
-  "encounters.list.roundProgress.attention": ({ awaiting, official, total }) =>
-    `${awaiting === 1 ? "1 pendiente" : `${awaiting} pendientes`} · ${official}/${total} oficiales`,
   "encounters.list.roundProgress.partial": ({ official, total }) =>
     `${official}/${total} oficiales`,
   "encounters.list.roundProgress.scheduled": "Programada",
@@ -4834,7 +4610,6 @@ export const es = {
   "encounter.candidate.usedIn": ({ slot }) => `En partido ${slot}`,
   "encounter.candidate.unused": "Sin asignar aquí",
   "encounter.selection.title": "Selección oficial",
-  "encounter.selection.description": "Solo la aprobación oficial actualiza la tabla.",
   "encounter.selection.actingAs": "Actúas por",
   "encounter.selection.loading": "Cargando la selección oficial…",
   "encounter.selection.error": "No pudimos cargar la selección oficial.",
@@ -5030,7 +4805,6 @@ export const es = {
   "encounter.administrative.confirm":
     "Entiendo que se aplica de inmediato y que solo se deshace anulando el resultado.",
   "encounter.administrative.confirmRequired": "Confirma la decisión para continuar.",
-  "encounter.administrative.badge": ({ kind }) => `Oficializado como ${kind}`,
   "encounter.administrative.metricsExcluded": "Sin estadísticas de jugadores",
   "encounter.void.trigger": "Anular resultado",
   "encounter.void.title": "Anular el resultado oficial",
@@ -5046,16 +4820,12 @@ export const es = {
   "encounter.review.approvedTotal": "Global oficial",
   "encounter.review.private": "Solo para la organización",
   "encounter.review.title": "Revisión de la organización",
-  "encounter.review.description":
-    "Revisa la disputa, toma el caso y decide. Solo lo ve quien aprueba resultados y no se publica.",
   "encounter.review.loading": "Cargando el expediente…",
   "encounter.review.error": "No pudimos cargar el expediente.",
   "encounter.review.forbidden": "No puedes revisar disputas de este enfrentamiento.",
   "encounter.review.refresh": "Actualizar expediente",
   "encounter.review.refreshFailed":
     "No pudimos actualizar el expediente. Los datos mostrados pueden haber cambiado.",
-  "encounter.review.tabs.label": "Expediente",
-  "encounter.review.tabs.case": "Caso actual",
   "encounter.review.tabs.history": "Historial",
   "encounter.review.empty": "Aún no hay propuestas en este enfrentamiento.",
   "encounter.review.historyEmpty": "Todavía no hay acciones registradas.",
@@ -5169,14 +4939,9 @@ export const es = {
   "billing.admin.queue.assignLabel": "Asignar",
   "billing.admin.queue.assign": "Asignar {plan} a {organization}",
   "billing.admin.form.title": "Asignar un plan",
-  "billing.admin.form.description":
-    "Úsalo cuando el cobro ya se confirmó fuera del producto. El cambio queda en el historial de la organización.",
   "billing.admin.form.organizationId": "ID de la organización",
-  "billing.admin.form.plan": "Plan",
   "billing.admin.form.reason": "Motivo",
   "billing.admin.form.reasonHint": "Ej.: pago recibido por transferencia el 10 de noviembre.",
-  "billing.admin.form.submit": "Asignar plan",
-  "billing.admin.form.submitting": "Asignando…",
   "billing.admin.form.success": "Asignamos el plan {plan} a la organización {organizationId}.",
   "billing.admin.form.forbidden": "No tienes permiso para asignar planes.",
   "billing.admin.form.notFound": "No encontramos esa organización.",
@@ -5443,9 +5208,7 @@ export const es = {
   "pages.competition.overviewMember.title": "Ya formas parte de la competición",
   "pages.competition.overviewMember.subtitle":
     "Tu acceso está listo. Usa el menú para ver tus partidos, estadísticas y equipo.",
-  "competition.overview.status": "Estado de la competición",
   "competition.overview.continueSetup": "Continuar configuración",
-  "competition.overview.exploreListing.title": "Visibilidad en Explorar",
   "competition.overview.exploreListing.label": "Mostrar en Explorar",
   "competition.overview.manage": "Gestionar",
   "competition.overview.reviewEntries": "Revisar inscripciones",
@@ -5461,10 +5224,7 @@ export const es = {
     "No pudimos cambiar la visibilidad. Inténtalo de nuevo.",
   "competition.overview.publishing.title": "Publicación y alcance",
   "competition.overview.publishing.portal": "Portal público",
-  "competition.overview.publishing.openPortal": "Abrir portal",
-  "competition.overview.publishing.timeZone": "Zona horaria",
   "competition.overview.publishing.rules": "Reglamento",
-  "competition.overview.publishing.viewRules": "Ver reglamento",
   "competition.overview.lifecycle.title": "Ciclo de vida",
   "competition.overview.lifecycle.state.draft":
     "Borrador: ocupa un cupo de competiciones activas de tu plan. Lo liberas al eliminarlo, o al finalizarla una vez publicada.",
@@ -5521,9 +5281,7 @@ export const es = {
   "competition.overview.kpi.label": "Indicadores de la competición",
   "competition.overview.kpi.teams": "Equipos aprobados",
   "competition.overview.kpi.officialized": "Oficializados",
-  "competition.overview.kpi.applications": "Inscripciones por revisar",
   "competition.overview.kpi.upcoming": "Próximos enfrentamientos",
-  "competition.overview.kpi.awaiting": "Sin resultado oficial",
   "competition.overview.kpi.pending": "Por resolver",
   "competition.overview.pending.title": "Pendientes",
   "competition.overview.pending.count": ({ count }) =>
@@ -5557,10 +5315,6 @@ export const es = {
   "competition.overview.teams.empty.description":
     "Invita a capitanes o aprueba solicitudes para completar la competición.",
   "competition.overview.teams.empty.action": "Gestionar equipos",
-  "competition.overview.teams.column.team": "Equipo",
-  "competition.overview.teams.column.eaClub": "Club EA",
-  "competition.overview.teams.column.roster": "Plantilla",
-  "competition.overview.teams.column.status": "Estado",
   "competition.overview.teams.ea.linked": "Club EA vinculado",
   "competition.overview.teams.ea.unlinked": "Sin vincular",
   "competition.overview.teams.roster": ({ count, max }) => `${count} de ${max} jugadores`,
@@ -5795,26 +5549,16 @@ export const es = {
   "fixture.agenda.nextDate": "Próxima fecha",
   "fixture.agenda.jumpTo": "Ir a fecha",
   "fixture.agenda.jumpLabel": "Saltar a una fecha del calendario",
-  "fixture.agenda.overview": "Resumen del calendario",
-  "fixture.agenda.noNextDate": "Sin fechas pendientes",
-  "fixture.agenda.dates": "Fechas",
-  "fixture.agenda.encounters": "Enfrentamientos",
-  "fixture.agenda.timeZone": "Zona horaria",
   "fixture.month.label": "Mes del calendario",
   "fixture.month.previous": "Mes anterior",
   "fixture.month.next": "Mes siguiente",
-  "fixture.month.goToNext": "Próxima fecha",
   "fixture.month.activeDates": ({ count }) =>
     Number(count) === 1 ? "1 fecha con partidos" : `${count} fechas con partidos`,
   "fixture.month.day": ({ date, count }) =>
     `${date}: ${Number(count) === 1 ? "1 enfrentamiento" : `${count} enfrentamientos`}`,
-  "fixture.month.more": ({ count }) => `+${count} más`,
   "fixture.month.emptyMonth": "No hay enfrentamientos este mes.",
   "fixture.month.goTo": ({ month }) => `Ver ${month}`,
-  "fixture.rounds.current": "Próxima",
-  "fixture.rounds.count": ({ count }) => (Number(count) === 1 ? "1 jornada" : `${count} jornadas`),
   "fixture.rounds.emptyRound": "Sin enfrentamientos con estos filtros.",
-  "fixture.rounds.scroll": ({ stage }) => `Jornadas de ${stage}`,
   "portal.nav.sections": "Secciones",
   "portal.nav.open": "Más secciones",
   "portal.nav.label": "Secciones de la competición",
@@ -6070,7 +5814,6 @@ export const es = {
   "portal.encounter.origin.walkover": "Walkover",
   "portal.encounter.origin.administrative_defeat": "Derrota administrativa",
   "portal.encounter.status.official": "Oficial",
-  "portal.encounter.status.closed": "Cerrado",
   "portal.encounter.versus": "vs",
   "portal.encounter.label": ({ home, away }) => `${home} contra ${away}`,
   "portal.encounter.matchShort": ({ number }) => `P${number}`,
@@ -6216,7 +5959,6 @@ export const es = {
   "portal.rules.stage.knockout": "Eliminatorias",
   "portal.viewTable": "Ver tabla",
   "portal.rules.bracketLink": "Ver cuadro",
-  "portal.rules.points": "Puntos (victoria, empate, derrota)",
   "portal.rules.matches": "Partidos oficiales por enfrentamiento",
   "portal.rules.pointValue": (params) =>
     Math.abs(count(params)) === 1 ? `${params.points} pt` : `${params.points} pts`,
@@ -6313,10 +6055,10 @@ export const es = {
   "auth.resetPassword.successDescription":
     "Cerramos todas tus sesiones. Inicia sesión con tu contraseña nueva.",
   "auth.verifyEmail.documentTitle": "Confirmar correo",
-  "invitations.accept.title": "Únete a una competición",
+  "invitations.accept.title": "Aceptar invitación",
   "invitations.accept.pageTitle": "Aceptar invitación",
   "invitations.accept.description":
-    "Usa el código o enlace que recibiste para unirte a la competición.",
+    "Usa el código o enlace que recibiste para unirte a la organización o competición.",
   "invitations.accept.inputLabel": "Código o enlace de invitación",
   "invitations.accept.placeholder": "Código o enlace",
   "invitations.accept.tokenRequired": "Escribe un código o pega el enlace de invitación.",
@@ -6328,7 +6070,7 @@ export const es = {
   "invitations.accept.recognized": "Enlace reconocido. Confirma para unirte.",
   "invitations.accept.help": "¿Dónde encuentro mi invitación?",
   "invitations.accept.helpText":
-    "Busca el mensaje de quien organiza la competición. Si tu invitación caducó, pídele otra.",
+    "Busca el mensaje de quien te invitó a la organización o competición. Si tu invitación caducó, pídele otra.",
   "invitations.accept.submitting": "Procesando…",
   "invitations.accept.retryIn": ({ seconds }) => `Reintentar en ${seconds} s`,
   "invitations.accept.verifyAndRetry":
@@ -6342,6 +6084,7 @@ export const es = {
   "invitations.accept.error.revoked": "La invitación fue revocada.",
   "invitations.accept.error.exhausted": "Esta invitación ya alcanzó el número máximo de usos.",
   "invitations.accept.error.invalid": "La invitación ya no es válida.",
+  "invitations.accept.error.staffLimit": "La organización alcanzó el límite de staff de su plan.",
   "invitations.accept.error.generic": "No se pudo aceptar la invitación. Inténtalo de nuevo.",
   "invitations.create.title": "Invitar jugadores",
   "invitations.create.description":
@@ -6358,7 +6101,7 @@ export const es = {
   "rosterInvitations.accept.invalidInput":
     "Revisa el código o pega un enlace de plantilla de este sitio.",
   "rosterInvitations.accept.recognized": "Enlace de plantilla reconocido. Confirma para unirte.",
-  "rosterInvitations.accept.wrongKind": "Este enlace es para una competición.",
+  "rosterInvitations.accept.wrongKind": "Este enlace es para una organización o competición.",
   "rosterInvitations.accept.goToCompetition": "Ir a Aceptar invitación",
   "rosterInvitations.accept.help": "¿Dónde está mi invitación?",
   "rosterInvitations.accept.helpText":
@@ -6371,6 +6114,8 @@ export const es = {
   "rosterInvitations.accept.accepted": "Te uniste a la plantilla. Redirigiendo…",
   "rosterInvitations.accept.deepLinkProcessing": "Procesando tu invitación a la plantilla…",
   "rosterInvitations.accept.error.notFound": "No encontramos esa invitación a la plantilla.",
+  "rosterInvitations.accept.error.forbidden":
+    "Esta invitación es para otro jugador. Entra con la cuenta invitada o pídele una al capitán.",
   "rosterInvitations.accept.error.expired": "La invitación caducó. Pídele otra al capitán.",
   "rosterInvitations.accept.error.revoked": "La invitación a la plantilla fue revocada.",
   "rosterInvitations.accept.error.rosterFull":
@@ -6385,7 +6130,6 @@ export const es = {
   "player.invitations.list.searchLabel": "Buscar por club o persona",
   "player.invitations.list.emptySearch": "Sin resultados para tu búsqueda.",
   "player.invitations.detail.ariaLabel": ({ club }) => `Detalle de la invitación de ${club}`,
-  "player.invitations.detail.eyebrow": "Invitación a equipo",
   "player.invitations.detail.invitedBy": "Invitado por",
   "player.invitations.detail.recipient": "Destinatario",
   "player.invitations.detail.recipientFallback": "Tu cuenta",
@@ -6431,7 +6175,6 @@ export const es = {
   "filters.remove": ({ filter }) => `Quitar filtro ${filter}`,
   "disputes.filter.label": "Filtrar disputas",
   "disputes.filter.status": "Estado",
-  "disputes.filter.allStatuses": "Todos los estados",
   "disputes.filter.team": "Equipo",
   "disputes.filter.allTeams": "Todos los equipos",
   "disputes.list.filteredEmpty.title": "Sin disputas con estos filtros",
@@ -6454,8 +6197,6 @@ export const es = {
   "org.competitions.tabs.active": "Activas",
   "org.competitions.tabs.drafts": "Borradores",
   "org.competitions.tabs.finished": "Finalizadas",
-  "org.competitions.table.label": "Lista de competiciones",
-  "org.competitions.table.capacity": "Cupo",
   "org.competitions.capacity.noData": "Sin datos",
   "org.competitions.capacity.ratio": ({ approved, max }) => `${approved} / ${max}`,
   "org.competitions.actions.encounters": "Enfrentamientos",

@@ -1,5 +1,3 @@
-"use client";
-
 import { LoadMore } from "@/shared/presentation/pagination/load-more.tsx";
 import { SoccerBallIcon, SortDescendingIcon, SortAscendingIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";

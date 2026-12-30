@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useGlobalSearchParams } from "expo-router";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import { ContextTabsLayout } from "@/modules/navigation/context-tabs-layout";
@@ -15,5 +16,7 @@ export default function PersonalTabsLayout() {
   useExternalSync(() => {
     if (club) rememberPersonalClub(club);
   }, [club]);
-  return <ContextTabsLayout context={{ kind: "personal", externalClubId: club || remembered }} />;
+  const externalClubId = club || remembered;
+  const context = useMemo(() => ({ kind: "personal" as const, externalClubId }), [externalClubId]);
+  return <ContextTabsLayout context={context} />;
 }

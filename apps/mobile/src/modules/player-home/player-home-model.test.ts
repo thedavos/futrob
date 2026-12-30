@@ -34,7 +34,11 @@ describe("resolvePlayerHome", () => {
         data: {
           competitions: sources.map((resultSource, index) => ({
             ...entry!,
-            competition: { ...entry!.competition, id: `competition-${index}`, resultSource },
+            competition: {
+              ...entry!.competition,
+              id: index ? `competition-${index}` : entry!.competition.id,
+              resultSource,
+            },
           })),
         },
       };
@@ -189,7 +193,7 @@ describe("resolvePlayerHome", () => {
     expect(model.performance).toEqual({ kind: "stats", profile: gameProfile });
   });
 
-  it("preserves the server's competition order and each access role", () => {
+  it("shows only team memberships in server order, even for a staff account", () => {
     const source = snapshot().competitions;
     if (source.kind !== "ready") throw new Error("Fixture");
     const first = source.data.competitions[0];
@@ -199,6 +203,7 @@ describe("resolvePlayerHome", () => {
           kind: "ready",
           data: {
             competitions: [
+              { role: "staff", competition: first.competition },
               { role: "captain", competition: { ...first.competition, id: "competition-z" } },
               { role: "player", competition: { ...first.competition, id: "competition-a" } },
             ],

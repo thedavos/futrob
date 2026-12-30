@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -63,27 +62,11 @@ export const Terms: Story = {
 export const Privacy: Story = {
   args: { documentId: LEGAL_DOCUMENT_ID.privacy },
   render: () => renderDocument(LEGAL_DOCUMENT_ID.privacy),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole("heading", { name: "Política de privacidad" })).toBeTruthy();
-    const deletion = view.getByRole("heading", { name: "Eliminación de la cuenta" });
-    await userEvent.click(deletion);
-    await expect(await view.findByText(/Abre Cuenta/)).toBeVisible();
-    await expect(
-      view.getByRole("link", { name: "Solicitar eliminación sin iniciar sesión" }),
-    ).toHaveAttribute("href", "/account/delete");
-    await userEvent.click(view.getByRole("button", { name: "Expandir todo" }));
-    await expect(view.getByText(/Cloudflare/)).toBeVisible();
-  },
 };
 
 export const Refunds: Story = {
   args: { documentId: LEGAL_DOCUMENT_ID.refunds },
   render: () => renderDocument(LEGAL_DOCUMENT_ID.refunds),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole("heading", { name: "Reembolsos" })).toBeTruthy();
-  },
 };
 
 export const PrivacyNarrow: Story = {

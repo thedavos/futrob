@@ -4,7 +4,6 @@ import {
   asEncounterId,
   asOrganizationId,
   asTeamId,
-  compareTime,
   type AuthorizationPort,
   type DomainEvent,
   type EncounterId,
@@ -17,17 +16,9 @@ import type { EncounterScheduleSnapshot } from "../domain/entities/encounter-sch
 import { asFixtureStageId } from "../domain/entities/fixture-plan.ts";
 import type { ScheduleChangeRequest } from "../domain/entities/schedule-change-request.ts";
 import {
-  ActiveScheduleChangeRequestExists,
-  EncounterNotEditableForScheduleChange,
-  InvalidScheduleChangeDate,
-  InvalidScheduleChangeReason,
-  InvalidScheduleChangeRequest,
-  InvalidScheduleChangeScope,
   RescheduleLimitReached,
-  ReschedulingDisabled,
   ScheduleChangeRequestForbidden,
   ScheduleChangeRequestIdempotencyConflict,
-  ScheduleChangeRequestNotFound,
 } from "../domain/errors/schedule-change-request.errors.ts";
 import { ENCOUNTER_PERMISSION } from "../domain/policies/encounter-permissions.ts";
 import type { CompetitionRescheduleRulesPort } from "../domain/ports/competition-reschedule-rules.port.ts";
@@ -115,7 +106,7 @@ class FakeEncounterSchedules {
 
 class FakeScheduleChangeRequests implements Pick<
   ScheduleChangeRequestRepository,
-  "findByIdempotencyKey" | "listActiveByEncounter" | "listByEncounter" | "save"
+  "findByIdempotencyKey" | "listActiveByEncounter" | "save"
 > {
   readonly rows: ScheduleChangeRequest[] = [];
 
@@ -137,18 +128,6 @@ class FakeScheduleChangeRequests implements Pick<
         request.encounterId === targetEncounterId &&
         request.status === "open",
     );
-  }
-
-  async listByEncounter(orgId: OrganizationId, targetEncounterId: EncounterId) {
-    return this.rows
-      .filter(
-        (request) => request.organizationId === orgId && request.encounterId === targetEncounterId,
-      )
-      .sort((left, right) => {
-        const time = compareTime(left.createdAt, right.createdAt);
-        if (time !== 0) return time;
-        return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-      });
   }
 
   async save(request: ScheduleChangeRequest) {
@@ -448,8 +427,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     for (const harness of [missing, foreign]) {
       const result = await harness.useCase.execute(validInput);
-      const error = expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
-      expect(error).toBeInstanceOf(ScheduleChangeRequestNotFound);
+      expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
       expect(harness.requests.rows).toHaveLength(0);
       expect(harness.events).toHaveLength(0);
     }
@@ -460,8 +438,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const result = await harness.useCase.execute(validInput);
 
-    const error = expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestNotFound);
+    expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
     expect(harness.requests.rows).toHaveLength(0);
     expect(harness.events).toHaveLength(0);
   });
@@ -474,8 +451,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       requestingTeamId: asTeamId("team-outsider"),
     });
 
-    const error = expectErrorCode(result, "scheduling.invalid_schedule_change_request");
-    expect(error).toBeInstanceOf(InvalidScheduleChangeRequest);
+    expectErrorCode(result, "scheduling.invalid_schedule_change_request");
     expect(harness.requests.rows).toHaveLength(0);
   });
 
@@ -487,7 +463,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
     const result = await harness.useCase.execute(validInput);
 
     const error = expectErrorCode(result, "authorization.forbidden");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestForbidden);
     if (!(error instanceof ScheduleChangeRequestForbidden)) throw error;
     expect(error.permission).toBe("encounters.reschedule.request");
     expect(harness.requests.rows).toHaveLength(0);
@@ -504,8 +479,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       requestingTeamId: awayTeamId,
       idempotencyKey: "idem-opponent",
     });
-    const error = expectErrorCode(asOpponent, "authorization.forbidden");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestForbidden);
+    expectErrorCode(asOpponent, "authorization.forbidden");
     expect(harness.requests.rows).toHaveLength(0);
 
     const asOwnTeam = await harness.useCase.execute(validInput);
@@ -519,8 +493,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const result = await harness.useCase.execute(validInput);
 
-    const error = expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestNotFound);
+    expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
     expect(harness.requests.rows).toHaveLength(0);
     expect(harness.events).toHaveLength(0);
   });
@@ -531,35 +504,30 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       patch: { scope: { type: "official_match", officialSlot: 2 } },
       encounter: { ...encounter, officialMatchCount: 1 as const },
       expectedCode: "scheduling.invalid_schedule_change_scope",
-      expectedError: InvalidScheduleChangeScope,
     },
     {
       name: "a past date",
       patch: limaWall(14, 14, 59, 59),
       expectedCode: "scheduling.invalid_schedule_change_date",
-      expectedError: InvalidScheduleChangeDate,
     },
     {
       name: "the current Encounter date",
       patch: limaWall(20, 15, 0),
       expectedCode: "scheduling.invalid_schedule_change_date",
-      expectedError: InvalidScheduleChangeDate,
     },
     {
       name: "an empty reason",
       patch: { reason: "   " },
       expectedCode: "scheduling.invalid_schedule_change_reason",
-      expectedError: InvalidScheduleChangeReason,
     },
     {
       name: "an empty idempotency key",
       patch: { idempotencyKey: "   " },
       expectedCode: "scheduling.invalid_schedule_change_request",
-      expectedError: InvalidScheduleChangeRequest,
     },
   ])(
     "rejects $name without persisting or publishing",
-    async ({ patch, encounter: row, expectedCode, expectedError }) => {
+    async ({ patch, encounter: row, expectedCode }) => {
       const harness = createHarness({ encounter: row });
 
       const result = await harness.useCase.execute({
@@ -567,8 +535,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
         ...patch,
       } as CreateScheduleChangeRequestInput);
 
-      const error = expectErrorCode(result, expectedCode);
-      expect(error).toBeInstanceOf(expectedError);
+      expectErrorCode(result, expectedCode);
       expect(harness.requests.rows).toHaveLength(0);
       expect(harness.events).toHaveLength(0);
     },
@@ -583,8 +550,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       proposedWallTime: { year: 2026, month: 3, day: 8, hour: 2, minute: 30, second: 0 },
     });
 
-    const error = expectErrorCode(result, "scheduling.invalid_schedule_change_date");
-    expect(error).toBeInstanceOf(InvalidScheduleChangeDate);
+    expectErrorCode(result, "scheduling.invalid_schedule_change_date");
     expect(harness.requests.rows).toHaveLength(0);
     expect(harness.events).toHaveLength(0);
   });
@@ -610,8 +576,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       timeZone: "America/New_York",
     });
 
-    const error = expectErrorCode(result, "scheduling.invalid_schedule_change_date");
-    expect(error).toBeInstanceOf(InvalidScheduleChangeDate);
+    expectErrorCode(result, "scheduling.invalid_schedule_change_date");
     expect(harness.requests.rows).toHaveLength(0);
   });
 
@@ -620,8 +585,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const result = await harness.useCase.execute(validInput);
 
-    const error = expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestNotFound);
+    expectErrorCode(result, "scheduling.schedule_change_encounter_not_found");
     expect(harness.requests.rows).toHaveLength(0);
   });
 
@@ -630,8 +594,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const result = await harness.useCase.execute(validInput);
 
-    const error = expectErrorCode(result, "scheduling.rescheduling_disabled");
-    expect(error).toBeInstanceOf(ReschedulingDisabled);
+    expectErrorCode(result, "scheduling.rescheduling_disabled");
     expect(harness.requests.rows).toHaveLength(0);
   });
 
@@ -647,9 +610,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const result = await harness.useCase.execute(validInput);
 
-    expect(expectErrorCode(result, "scheduling.rescheduling_disabled")).toBeInstanceOf(
-      ReschedulingDisabled,
-    );
+    expectErrorCode(result, "scheduling.rescheduling_disabled");
     expect(harness.requests.rows).toHaveLength(0);
   });
 
@@ -679,7 +640,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
     const result = await harness.useCase.execute(validInput);
 
     const error = expectErrorCode(result, "scheduling.reschedule_limit_reached");
-    expect(error).toBeInstanceOf(RescheduleLimitReached);
     if (!(error instanceof RescheduleLimitReached)) throw error;
     expect(error.limit).toBe(2);
     expect(harness.requests.rows).toHaveLength(0);
@@ -719,8 +679,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
 
     const result = await harness.useCase.execute(validInput);
 
-    const error = expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
-    expect(error).toBeInstanceOf(EncounterNotEditableForScheduleChange);
+    expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
     expect(harness.requests.rows).toHaveLength(0);
     expect(harness.events).toHaveLength(0);
   });
@@ -748,58 +707,30 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       scope: { type: "official_match", officialSlot: 2 },
     });
 
-    const error = expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
-    expect(error).toBeInstanceOf(EncounterNotEditableForScheduleChange);
+    expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
     expect(harness.requests.rows).toHaveLength(0);
     expect(harness.events).toHaveLength(0);
   });
 
-  it("blocks an entire-Encounter request when either OfficialMatch slot is protected", async () => {
-    const harness = createHarness({ protectedOfficialSlots: [2] });
-
-    const result = await harness.useCase.execute(validInput);
-
-    const error = expectErrorCode(result, "scheduling.encounter_not_editable_for_schedule_change");
-    expect(error).toBeInstanceOf(EncounterNotEditableForScheduleChange);
-    expect(harness.requests.rows).toHaveLength(0);
-    expect(harness.events).toHaveLength(0);
-  });
-
-  it("rejects a second active request even when it targets another scope", async () => {
+  it.each([
+    { active: { type: "entire_encounter" }, next: { type: "official_match", officialSlot: 1 } },
+    {
+      active: { type: "official_match", officialSlot: 1 },
+      next: { type: "official_match", officialSlot: 1 },
+    },
+    { active: { type: "official_match", officialSlot: 1 }, next: { type: "entire_encounter" } },
+  ] as const)("rejects $next while a request for $active is active", async ({ active, next }) => {
     const harness = createHarness();
-    const first = await harness.useCase.execute(validInput);
+    const first = await harness.useCase.execute({ ...validInput, scope: active });
     expect(first.isOk()).toBe(true);
 
     const second = await harness.useCase.execute({
       ...validInput,
-      scope: { type: "official_match", officialSlot: 1 },
+      scope: next,
       idempotencyKey: "idem-2",
     });
 
-    const error = expectErrorCode(second, "scheduling.active_schedule_change_request_exists");
-    expect(error).toBeInstanceOf(ActiveScheduleChangeRequestExists);
-    expect(harness.requests.rows).toHaveLength(1);
-    expect(harness.events).toHaveLength(1);
-  });
-
-  it("serializes concurrent requests so only one active request is created", async () => {
-    const harness = createHarness();
-
-    const results = await Promise.all([
-      harness.useCase.execute(validInput),
-      harness.useCase.execute({
-        ...validInput,
-        scope: { type: "official_match", officialSlot: 1 },
-        idempotencyKey: "idem-concurrent",
-      }),
-    ]);
-
-    expect(results.filter((result) => result.isOk())).toHaveLength(1);
-    const failure = results.find((result) => result.isErr());
-    expect(failure?.isErr()).toBe(true);
-    if (!failure || failure.isOk()) throw new Error("Expected one active-request conflict");
-    expect(failure.error).toBeInstanceOf(ActiveScheduleChangeRequestExists);
-    expect(failure.error.code).toBe("scheduling.active_schedule_change_request_exists");
+    expectErrorCode(second, "scheduling.active_schedule_change_request_exists");
     expect(harness.requests.rows).toHaveLength(1);
     expect(harness.events).toHaveLength(1);
   });
@@ -823,7 +754,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
     const failure = results.find((result) => result.isErr());
     expect(failure?.isErr()).toBe(true);
     if (!failure || failure.isOk()) throw new Error("Expected one active-request conflict");
-    expect(failure.error).toBeInstanceOf(ActiveScheduleChangeRequestExists);
     expect(failure.error.code).toBe("scheduling.active_schedule_change_request_exists");
     expect(harness.requests.rows).toHaveLength(1);
     expect(harness.events).toHaveLength(1);
@@ -846,46 +776,6 @@ describe("CreateScheduleChangeRequestUseCase", () => {
     if (first.isErr() || second.isErr()) throw new Error("Expected compatible slot requests");
     expect(harness.requests.rows).toEqual([first.value, second.value]);
     expect(harness.events).toHaveLength(2);
-  });
-
-  it("rejects another active request for the same OfficialMatch slot", async () => {
-    const harness = createHarness();
-    const first = await harness.useCase.execute({
-      ...validInput,
-      scope: { type: "official_match", officialSlot: 1 },
-    });
-    expect(first.isOk()).toBe(true);
-
-    const second = await harness.useCase.execute({
-      ...validInput,
-      scope: { type: "official_match", officialSlot: 1 },
-      idempotencyKey: "idem-same-slot",
-    });
-
-    const error = expectErrorCode(second, "scheduling.active_schedule_change_request_exists");
-    expect(error).toBeInstanceOf(ActiveScheduleChangeRequestExists);
-    expect(harness.requests.rows).toHaveLength(1);
-    expect(harness.events).toHaveLength(1);
-  });
-
-  it("rejects an entire-Encounter request when an OfficialMatch slot request is active", async () => {
-    const harness = createHarness();
-    const first = await harness.useCase.execute({
-      ...validInput,
-      scope: { type: "official_match", officialSlot: 1 },
-    });
-    expect(first.isOk()).toBe(true);
-
-    const second = await harness.useCase.execute({
-      ...validInput,
-      scope: { type: "entire_encounter" },
-      idempotencyKey: "idem-entire",
-    });
-
-    const error = expectErrorCode(second, "scheduling.active_schedule_change_request_exists");
-    expect(error).toBeInstanceOf(ActiveScheduleChangeRequestExists);
-    expect(harness.requests.rows).toHaveLength(1);
-    expect(harness.events).toHaveLength(1);
   });
 
   it("returns the original request for an identical idempotent replay without another event", async () => {
@@ -914,14 +804,16 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       ...limaWall(22, 16, 30),
     });
 
-    const error = expectErrorCode(replay, "scheduling.schedule_change_idempotency_conflict");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestIdempotencyConflict);
+    expectErrorCode(replay, "scheduling.schedule_change_idempotency_conflict");
     expect(harness.requests.rows).toHaveLength(1);
     expect(harness.events).toHaveLength(1);
   });
 
-  it("rejects the same organization idempotency key on a different Encounter", async () => {
-    const harness = createHarness();
+  it.each([
+    { name: "found by the lookup", missIdempotencyLookups: false },
+    { name: "found only by the unique save", missIdempotencyLookups: true },
+  ])("rejects an organization key reused on another Encounter: $name", async (options) => {
+    const harness = createHarness({ missIdempotencyLookups: options.missIdempotencyLookups });
     harness.encounters.rows.set(secondEncounterId, {
       ...encounter,
       encounterId: secondEncounterId,
@@ -934,28 +826,7 @@ describe("CreateScheduleChangeRequestUseCase", () => {
       encounterId: secondEncounterId,
     });
 
-    const error = expectErrorCode(second, "scheduling.schedule_change_idempotency_conflict");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestIdempotencyConflict);
-    expect(harness.requests.rows).toHaveLength(1);
-    expect(harness.events).toHaveLength(1);
-  });
-
-  it("maps a unique save hit on a reused org key to an idempotency conflict instead of throwing", async () => {
-    const harness = createHarness({ missIdempotencyLookups: true });
-    harness.encounters.rows.set(secondEncounterId, {
-      ...encounter,
-      encounterId: secondEncounterId,
-    });
-    const first = await harness.useCase.execute(validInput);
-    expect(first.isOk()).toBe(true);
-
-    const second = await harness.useCase.execute({
-      ...validInput,
-      encounterId: secondEncounterId,
-    });
-
-    const error = expectErrorCode(second, "scheduling.schedule_change_idempotency_conflict");
-    expect(error).toBeInstanceOf(ScheduleChangeRequestIdempotencyConflict);
+    expectErrorCode(second, "scheduling.schedule_change_idempotency_conflict");
     expect(harness.requests.rows).toHaveLength(1);
     expect(harness.events).toHaveLength(1);
   });

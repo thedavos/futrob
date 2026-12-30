@@ -12,8 +12,6 @@ import {
 const DRAFT_KEY = "futrob.onboarding.draft.v1";
 const INVITATION_KEY = "futrob.onboarding.pending-invitation";
 const draftSchema = z.object({
-  version: z.literal(2),
-  userId: z.string().min(1),
   path: onboardingPathSchema.nullable(),
   organizationName: z.string(),
   organizationTimeZone: z.string(),
@@ -21,6 +19,10 @@ const draftSchema = z.object({
   invitationToken: z.string(),
   gameAccount: playerGameAccountInputSchema.omit({ gameEdition: true }).partial(),
   club: externalClubSchema.nullable(),
+});
+const storedDraftSchema = draftSchema.extend({
+  version: z.literal(2),
+  userId: z.string().min(1),
 });
 
 export type OnboardingDraft = {
@@ -55,26 +57,9 @@ export async function loadOnboardingDraft(userId: string): Promise<OnboardingDra
   const raw = await SecureStore.getItemAsync(DRAFT_KEY);
   if (!raw) return emptyOnboardingDraft();
   try {
-    const parsed = draftSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success || parsed.data.userId !== userId) return emptyOnboardingDraft();
-    const {
-      path,
-      organizationName,
-      organizationTimeZone,
-      organizationAccountStep,
-      invitationToken,
-      gameAccount,
-      club,
-    } = parsed.data;
-    return {
-      path,
-      organizationName,
-      organizationTimeZone,
-      organizationAccountStep,
-      invitationToken,
-      gameAccount,
-      club,
-    };
+    const stored = storedDraftSchema.safeParse(JSON.parse(raw));
+    if (!stored.success || stored.data.userId !== userId) return emptyOnboardingDraft();
+    return draftSchema.parse(stored.data);
   } catch {
     return emptyOnboardingDraft();
   }
@@ -88,20 +73,60 @@ export async function clearOnboardingDraft(): Promise<void> {
   await SecureStore.deleteItemAsync(DRAFT_KEY);
 }
 
-export async function savePendingInvitation(token: string): Promise<void> {
-  await SecureStore.setItemAsync(INVITATION_KEY, token.trim());
+const pendingInvitationSchema = z.object({
+  token: z.string().min(1),
+  mode: z.enum(["resume", "retry", "verify"]),
+});
+type PendingInvitation = z.infer<typeof pendingInvitationSchema>;
+
+export async function savePendingInvitation(
+  token: string,
+  mode: PendingInvitation["mode"] = "resume",
+): Promise<void> {
+  await SecureStore.setItemAsync(INVITATION_KEY, JSON.stringify({ token: token.trim(), mode }));
 }
 
-export async function takePendingInvitation(): Promise<string | null> {
-  const token = await SecureStore.getItemAsync(INVITATION_KEY);
-  if (token) await SecureStore.deleteItemAsync(INVITATION_KEY);
-  return token;
+export async function readPendingInvitation(): Promise<PendingInvitation | null> {
+  const raw = await SecureStore.getItemAsync(INVITATION_KEY);
+  if (!raw) return null;
+  // Previous app versions stored the bare invitation code.
+  if (!raw.startsWith("{")) return { token: raw, mode: "resume" };
+  try {
+    const parsed = pendingInvitationSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }
 
-export async function peekPendingInvitation(): Promise<string | null> {
-  return SecureStore.getItemAsync(INVITATION_KEY);
+/** A failed preview stays available to the player but cannot auto-redeem after onboarding. */
+export async function peekPendingInvitation(
+  scope: "any" | "resume" = "any",
+): Promise<string | null> {
+  const pending = await readPendingInvitation();
+  if (!pending || (scope === "resume" && pending.mode !== "resume")) return null;
+  return pending.token;
+}
+
+export async function retryPendingInvitation(): Promise<void> {
+  const pending = await readPendingInvitation();
+  if (pending && pending.mode !== "resume") await savePendingInvitation(pending.token);
 }
 
 export async function clearPendingInvitation(): Promise<void> {
   await SecureStore.deleteItemAsync(INVITATION_KEY);
+}
+
+const ROSTER_INVITATION_KEY = "futrob.pending-roster-invitation";
+
+export async function pendingRosterInvitation(): Promise<string | null> {
+  return SecureStore.getItemAsync(ROSTER_INVITATION_KEY);
+}
+
+export async function clearPendingRosterInvitation(): Promise<void> {
+  await SecureStore.deleteItemAsync(ROSTER_INVITATION_KEY);
+}
+
+export async function savePendingRosterInvitation(token: string): Promise<void> {
+  await SecureStore.setItemAsync(ROSTER_INVITATION_KEY, token);
 }

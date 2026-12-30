@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState } from "react";
 import {
   ArrowRightIcon,
@@ -34,7 +32,6 @@ import { parseInvitationInput, type InvitationKind } from "./invitation-input.ts
 
 type Props = {
   kind: InvitationKind;
-  initialToken?: string;
   submitting: boolean;
   accepted: boolean;
   onAccept: (token: string) => Promise<void>;
@@ -43,7 +40,6 @@ type Props = {
 
 export function InvitationCodeForm({
   kind,
-  initialToken = "",
   submitting,
   accepted,
   onAccept,
@@ -54,7 +50,7 @@ export function InvitationCodeForm({
   const { t } = useI18n();
 
   const input = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(initialToken);
+  const [value, setValue] = useState("");
   const [touched, setTouched] = useState(false);
   const [pasteFailed, setPasteFailed] = useState(false);
   const [error, setError] = useState<SupportError | null>(null);
@@ -113,8 +109,8 @@ export function InvitationCodeForm({
   return (
     <Form aria-busy={submitting} className={styles.form} onFormSubmit={handleSubmit}>
       <DirtyFormGuard
-        dirty={value.trim() !== initialToken.trim() && !accepted && !wrongKind}
-        onDiscard={() => edit(initialToken)}
+        dirty={value.trim() !== "" && !accepted && !wrongKind}
+        onDiscard={() => edit("")}
       />
       <Field
         disabled={submitting}

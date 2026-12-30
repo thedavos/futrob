@@ -37,6 +37,27 @@ describe.skipIf(!databaseUrl)("Postgres billing adapters", () => {
     await isolated?.drop();
   });
 
+  it("binds an opaque store customer once per actor and preserves the creator benefit", async () => {
+    const store = new PostgresSubscriptionRepository(isolated.pool);
+    const a = asActorId("mobile-a"),
+      b = asActorId("mobile-b");
+    await seedActors(isolated.pool, a, b);
+    const now = new Date();
+    await store.setOptIn(a, true, now);
+    expect((await store.storeSnapshot(a, now)).customer).toBeNull();
+    const [first, next] = await Promise.all([
+      store.ensureStoreCustomer(a),
+      store.ensureStoreCustomer(a),
+    ]);
+    expect(first).toBe(next);
+    expect(first).not.toContain(a);
+    expect(await store.ensureStoreCustomer(b)).not.toBe(first);
+    expect(await store.optedIn(a)).toBe(true);
+    expect(await store.optedIn(b)).toBe(false);
+    await store.setOptIn(a, false, new Date());
+    expect((await store.storeSnapshot(a, now)).customer).toBe(first);
+  });
+
   it("stores opt-in per account without creating a paid subscription", async () => {
     const store = new PostgresSubscriptionRepository(isolated.pool);
     const a = asActorId("creator-a"),

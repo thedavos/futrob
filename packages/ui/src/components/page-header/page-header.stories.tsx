@@ -7,7 +7,6 @@ import {
   PageHeader,
   PageHeaderActions,
   PageHeaderDescription,
-  PageHeaderEyebrow,
   PageHeaderTitle,
 } from "./page-header.tsx";
 
@@ -31,7 +30,6 @@ type Story = StoryObj<typeof meta>;
 export const Playground: Story = {
   render: () => (
     <PageHeader {...applyProps(undefined, undefined, styles.header)}>
-      <PageHeaderEyebrow>Espacio personal</PageHeaderEyebrow>
       <PageHeaderTitle>Mis partidos</PageHeaderTitle>
       <PageHeaderDescription>Apariciones en el club seleccionado.</PageHeaderDescription>
     </PageHeader>
@@ -61,7 +59,6 @@ export const LargeTitle: Story = {
   name: "Large title",
   render: () => (
     <PageHeader {...applyProps(undefined, undefined, styles.header)}>
-      <PageHeaderEyebrow>Espacio personal</PageHeaderEyebrow>
       <PageHeaderTitle size="lg">Tu espacio de jugador</PageHeaderTitle>
       <PageHeaderDescription>
         Consulta tus partidos y estadísticas individuales sin pertenecer todavía a una organización.
@@ -74,7 +71,6 @@ export const WithEyebrowAndActions: Story = {
   name: "With eyebrow and actions",
   render: () => (
     <PageHeader {...applyProps(undefined, undefined, styles.header)}>
-      <PageHeaderEyebrow>Espacio personal</PageHeaderEyebrow>
       <PageHeaderTitle>davos282</PageHeaderTitle>
       <PageHeaderDescription>
         Delantero · 28 partidos jugados. Tú como jugador.

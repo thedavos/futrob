@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type {
   EncounterViewDto,
   ScheduleChangeCreationOptionsDto,
@@ -62,6 +62,50 @@ export function Note({ children }: { readonly children: string }) {
     <Text role="caption" color="muted-foreground" accessibilityLiveRegion="polite">
       {children}
     </Text>
+  );
+}
+
+/** Every scheduling command: it cannot be closed while sending nor sent while it is blocked. */
+export function CommandDialog({
+  title,
+  description,
+  submitLabel,
+  pending,
+  blocked,
+  copy,
+  onSubmit,
+  onCancel,
+  children,
+}: Pick<Shared, "copy" | "onCancel"> & {
+  readonly title: string;
+  readonly description?: string;
+  readonly submitLabel: string;
+  readonly pending: boolean;
+  readonly blocked: boolean;
+  readonly onSubmit: () => Promise<void>;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Dialog
+      open
+      onClose={pending ? () => undefined : onCancel}
+      title={title}
+      description={description}
+      closeLabel={copy.close}
+      actions={
+        <>
+          <Button
+            label={submitLabel}
+            loading={pending}
+            disabled={blocked}
+            onPress={() => void onSubmit()}
+          />
+          <Button variant="ghost" label={copy.cancel} disabled={pending} onPress={onCancel} />
+        </>
+      }
+    >
+      {children}
+    </Dialog>
   );
 }
 
@@ -144,23 +188,15 @@ export function CreateRequestDialog({
       : copy.scopeSlot(option.scope.officialSlot);
 
   return (
-    <Dialog
-      open
-      onClose={pending ? () => undefined : onCancel}
+    <CommandDialog
+      copy={copy}
       title={copy.create.title}
       description={copy.create.help}
-      closeLabel={copy.close}
-      actions={
-        <>
-          <Button
-            label={copy.create.submit}
-            loading={pending}
-            disabled={paused}
-            onPress={() => void submit()}
-          />
-          <Button variant="ghost" label={copy.cancel} disabled={pending} onPress={onCancel} />
-        </>
-      }
+      submitLabel={copy.create.submit}
+      pending={pending}
+      blocked={paused}
+      onSubmit={submit}
+      onCancel={onCancel}
     >
       {creation.teams.length > 1 ? (
         <ChoiceGroup
@@ -211,7 +247,7 @@ export function CreateRequestDialog({
       />
       {failure && failure.field === null ? <Problem>{recoveryText(copy, failure)}</Problem> : null}
       {paused ? <Note>{copy.paused}</Note> : null}
-    </Dialog>
+    </CommandDialog>
   );
 }
 
@@ -325,22 +361,14 @@ export function ResponseDialog({
         : null;
 
   return (
-    <Dialog
-      open
-      onClose={pending ? () => undefined : onCancel}
+    <CommandDialog
+      copy={copy}
       title={copy.actions[action].title}
-      closeLabel={copy.close}
-      actions={
-        <>
-          <Button
-            label={copy.actions[action].submit}
-            loading={pending}
-            disabled={stale || paused}
-            onPress={() => void submit()}
-          />
-          <Button variant="ghost" label={copy.cancel} disabled={pending} onPress={onCancel} />
-        </>
-      }
+      submitLabel={copy.actions[action].submit}
+      pending={pending}
+      blocked={stale || paused}
+      onSubmit={submit}
+      onCancel={onCancel}
     >
       {action === "accept" ? (
         <Text>{copy.acceptBody(scope, at(currentStart), at(proposal.proposedStartAt))}</Text>
@@ -381,6 +409,6 @@ export function ResponseDialog({
       {stale ? <Note>{copy.stale}</Note> : null}
       {paused && !stale ? <Note>{copy.paused}</Note> : null}
       {failure && failure.field === null ? <Problem>{recoveryText(copy, failure)}</Problem> : null}
-    </Dialog>
+    </CommandDialog>
   );
 }

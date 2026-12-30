@@ -1,13 +1,8 @@
 import { completePlayerOnboardingResponseSchema } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
-import clubInfoFixture from "@/adapters/game-data/ea-clubs/fixtures/club-info.json";
+import clubInfoFixture from "@futrob/ea-clubs/fixtures/club-info.json";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
-import {
-  buildApp,
-  createFetch,
-  onboardingCompetition,
-  serviceHeaders,
-} from "@/http/http-app.harness.ts";
+import { buildApp, createFetch, serviceHeaders } from "@/http/http-app.harness.ts";
 
 const externalClub = {
   providerKey: "ea-clubs",

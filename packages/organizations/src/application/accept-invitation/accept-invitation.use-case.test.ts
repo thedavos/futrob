@@ -723,4 +723,83 @@ describe("staff seats held by competition staff", () => {
 
     expect(invited.isOk()).toBe(true);
   });
+
+  it("rejects a staff invitation that expires while waiting on the staff-seat admission lock (#565)", async () => {
+    const harness = createOrgTestHarness();
+    harness.setStaffSeatLimit(2);
+    const organizer = harness.actor("org-owner");
+    const candidate = harness.actor("late-staff");
+    const org = await new CreateOrganizationUseCase(harness).execute({
+      timeZone: "UTC",
+      name: "Club Lock Expiry",
+      actorId: organizer,
+    });
+    if (!org.isOk()) throw org.error;
+
+    const invite = await new CreateInvitationUseCase(harness).execute({
+      organizationId: org.value.organization.id,
+      role: "staff",
+      invitedByActorId: organizer,
+      expiresInMs: 1_000,
+    });
+    if (!invite.isOk()) throw invite.error;
+
+    const acceptInvite = new AcceptInvitationUseCase({
+      ...harness,
+      staffSeatHolders: {
+        ...harness.staffSeatHolders,
+        async lockForAdmission(organizationId) {
+          await harness.staffSeatHolders.lockForAdmission(organizationId);
+          harness.clock.advanceMs(2_000);
+        },
+      },
+    });
+
+    const result = await acceptInvite.execute({ token: invite.value.token, actorId: candidate });
+
+    expect(InvitationExpired.is(unwrapErr(result))).toBe(true);
+    expect(await harness.memberships.findByActor(candidate)).toEqual([]);
+  });
+
+  it("keeps the persisted role consistent across initial acceptance and single-use replay (#565)", async () => {
+    const harness = createOrgTestHarness();
+    const organizer = harness.actor("org-owner");
+    const existingMember = harness.actor("existing-member");
+    const org = await new CreateOrganizationUseCase(harness).execute({
+      timeZone: "UTC",
+      name: "Club Replay Role",
+      actorId: organizer,
+    });
+    if (!org.isOk()) throw org.error;
+
+    await harness.memberships.add({
+      organizationId: org.value.organization.id,
+      actorId: existingMember,
+      role: "member",
+      createdAt: harness.clock.now(),
+    });
+
+    const staffInvite = await new CreateInvitationUseCase(harness).execute({
+      organizationId: org.value.organization.id,
+      role: "staff",
+      invitedByActorId: organizer,
+    });
+    if (!staffInvite.isOk()) throw staffInvite.error;
+
+    const acceptInvite = new AcceptInvitationUseCase(harness);
+    const first = await acceptInvite.execute({
+      token: staffInvite.value.token,
+      actorId: existingMember,
+    });
+    const replay = await acceptInvite.execute({
+      token: staffInvite.value.token,
+      actorId: existingMember,
+    });
+
+    expect(first.isOk()).toBe(true);
+    expect(replay.isOk()).toBe(true);
+    if (!first.isOk() || !replay.isOk()) return;
+    expect(first.value.role).toBe("member");
+    expect(replay.value.role).toBe("member");
+  });
 });

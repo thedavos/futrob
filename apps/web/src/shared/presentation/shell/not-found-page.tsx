@@ -1,5 +1,3 @@
-"use client";
-
 import { ArrowRightIcon, HouseIcon } from "@phosphor-icons/react";
 import { Button } from "@futrob/ui";
 import { Link } from "@tanstack/react-router";

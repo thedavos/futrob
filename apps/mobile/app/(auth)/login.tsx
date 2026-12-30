@@ -1,12 +1,20 @@
+import { EmailField, PasswordField, AccountLink, FormError } from "@/modules/identity/auth-fields";
 import { useState } from "react";
-import { Text as RNText, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
-import { Button, Input, Logo, Screen, Text } from "@/ui";
+import { BrandBar } from "@/modules/identity/player-welcome";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
+import { Button, Screen, Text } from "@/ui";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
-import { signInEmail, AuthError, AUTH_ERROR_GENERIC } from "@/modules/identity/auth-api";
+import { AuthError, signInEmail } from "@/modules/identity/auth-api";
 import { saveSession } from "@/modules/identity/session-store";
-import { validateEmail, validatePassword } from "@/modules/identity/auth-validation";
-import { localizeAuthMessage, useMobileCopy } from "@/modules/identity/mobile-copy";
+import { validateEmail, validateRequired } from "@/modules/identity/auth-validation";
+import {
+  authErrorMessage,
+  localizeAuthMessage,
+  useMobileCopy,
+} from "@/modules/identity/mobile-copy";
 
 interface FieldErrors {
   email?: string | null;
@@ -15,7 +23,8 @@ interface FieldErrors {
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { language, t, toggleLanguage } = useMobileCopy();
+  const goBack = useGoBack("/");
+  const { language, t } = useMobileCopy();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -25,7 +34,8 @@ export default function LoginScreen() {
   async function handleLogin() {
     const errors: FieldErrors = {
       email: localizeAuthMessage(validateEmail(email.trim()), language),
-      password: localizeAuthMessage(validatePassword(password), language),
+      // Existing credentials may predate the policy for new passwords.
+      password: localizeAuthMessage(validateRequired(password), language),
     };
     setFieldErrors(errors);
     if (errors.email || errors.password) {
@@ -39,94 +49,61 @@ export default function LoginScreen() {
       await saveSession(session);
       router.replace("/");
     } catch (error) {
-      setFormError(
-        localizeAuthMessage(
-          error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-          language,
-        ),
-      );
+      setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <Screen scroll>
-      <View style={{ gap: theme.spacing[8], maxWidth: 400, width: "100%", alignSelf: "center" }}>
-        <View style={{ alignItems: "center", gap: theme.spacing[4] }}>
-          <Logo height={72} accessibilityLabel="Futrob" />
-          <Text role="heading">{t("loginTitle")}</Text>
-          <Text role="subtitle" color="muted-foreground" style={{ textAlign: "center" }}>
+    <Screen scroll centered={false} gutter={24} background={<StadiumBackdrop />}>
+      <View style={{ gap: theme.spacing[5], maxWidth: 400, width: "100%", alignSelf: "center" }}>
+        <BrandBar back={goBack} />
+        <View style={{ gap: theme.spacing[1] }}>
+          <View style={{ marginTop: 8, marginBottom: 16 }}>
+            <Illustration name="shirt" size={104} />
+          </View>
+          <Text role="page" accessibilityRole="header">
+            {t("loginTitle")}
+          </Text>
+          <Text role="description" color="muted-foreground">
             {t("loginSubtitle")}
           </Text>
-          <Button variant="ghost" label={t("language")} onPress={toggleLanguage} />
         </View>
 
-        {formError ? (
-          <View
-            accessibilityRole="alert"
-            style={{
-              borderRadius: theme.corner.md,
-              borderWidth: 1,
-              borderColor: theme.colors.danger,
-              backgroundColor: `${theme.colors.danger}1a`,
-              paddingHorizontal: theme.spacing[3],
-              paddingVertical: theme.spacing[2],
-            }}
-          >
-            <Text role="caption" color="danger">
-              {formError}
-            </Text>
-          </View>
-        ) : null}
+        <FormError message={formError} />
 
-        <View style={{ gap: theme.spacing[4] }}>
-          <Input
-            label={t("email")}
-            placeholder={t("emailPlaceholder")}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
+        <View style={{ gap: theme.spacing[5] }}>
+          <EmailField
             editable={!submitting}
             error={fieldErrors.email}
             value={email}
             onChangeText={setEmail}
           />
-          <Input
-            label={t("password")}
-            placeholder={t("passwordPlaceholder")}
-            secureTextEntry
-            autoComplete="password"
-            textContentType="password"
+          <PasswordField
             editable={!submitting}
             error={fieldErrors.password}
             value={password}
             onChangeText={setPassword}
           />
-          <Button
-            variant="ghost"
-            label={t("forgotPassword")}
+          <Text
+            accessibilityRole="link"
             onPress={() => router.push("/(auth)/forgot-password")}
-          />
+            color="primary"
+            style={{ fontFamily: theme.fontFamily.bold, paddingVertical: 11, marginVertical: -12 }}
+          >
+            {t("forgotPassword")}
+          </Text>
         </View>
 
-        <View style={{ gap: theme.spacing[6] }}>
+        <View style={{ gap: theme.spacing[5] }}>
           <Button label={t("login")} loading={submitting} onPress={handleLogin} />
 
-          <Text role="caption" color="muted-foreground" style={{ textAlign: "center" }}>
-            {t("noAccount")}{" "}
-            <RNText
-              onPress={() => router.push("/(auth)/signup")}
-              style={{
-                fontFamily: theme.fontFamily.medium,
-                color: theme.colors.foreground,
-                textDecorationLine: "underline",
-              }}
-            >
-              {t("signupTitle")}
-            </RNText>
-          </Text>
+          <AccountLink
+            prompt={t("noAccount")}
+            label={language === "es" ? "Crear cuenta gratis" : "Create free account"}
+            onPress={() => router.replace("/(auth)/signup")}
+          />
         </View>
       </View>
     </Screen>

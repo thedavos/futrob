@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState } from "react";
 import {
   applyStyles,
@@ -62,7 +60,6 @@ type ClubSearchState =
       readonly query: string;
       readonly messageKey: "onboarding.club.search.rateLimited" | "onboarding.club.search.failed";
       readonly requestId?: RequestId;
-      readonly retryAfterSeconds?: number;
     };
 
 export type EaClubLinkSelection = {
@@ -163,7 +160,6 @@ export function EaClubLinkForm({
           ? "onboarding.club.search.rateLimited"
           : "onboarding.club.search.failed",
         requestId: GameDataClientError.is(cause) ? cause.requestId : undefined,
-        retryAfterSeconds,
       });
     }
   }
@@ -360,15 +356,6 @@ export function EaClubLinkForm({
       {search.status === "error" ? (
         <SupportErrorAlert
           className={dialog ? applyStyles(styles.errorGap).className : undefined}
-          copy={{
-            retryAfter: (seconds) => t("support.retryAfter", { seconds }),
-            codeLabel: t("support.codeLabel"),
-            copyAria: t("support.copy.aria"),
-            copyAction: t("support.copy.action"),
-            copyDone: t("support.copy.done"),
-            copySuccess: t("support.copy.success"),
-            copyFailure: t("support.copy.failure"),
-          }}
           error={{
             message: t(search.messageKey),
             ...buildSupportFields({

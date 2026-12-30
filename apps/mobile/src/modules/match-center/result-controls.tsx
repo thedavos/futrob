@@ -192,7 +192,7 @@ function VoidControl({ read, covered, resultId, ...shared }: Props & { resultId:
   );
 }
 
-export type LinkedResult = {
+type LinkedResult = {
   prefill: AdministrativePrefill;
   /** Scores already chosen, so the dialog opens on its review step. */
   slots?: AdministrativeInput["slots"];

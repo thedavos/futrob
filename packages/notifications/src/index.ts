@@ -3,10 +3,8 @@ export {
   ACTIVITY_AUDIENCE,
   ACTIVITY_KIND,
   ACTIVITY_OUTCOME,
-  ACTIVITY_RESOURCE,
   ACTIVITY_SOURCE,
   ACTIVITY_STATUS,
-  isPending,
   type ActivityAudience,
   type ActivityAudienceRef,
   type ActivityAudienceScope,
@@ -54,7 +52,6 @@ export {
   CRITICAL_EMAIL_TEMPLATES,
   DEFAULT_EMAIL_LOCALE,
   EMAIL_LOCALES,
-  EMAIL_TEMPLATE,
   isCriticalEmail,
   type EmailIntent,
   type EmailLocale,
@@ -76,7 +73,6 @@ export {
 export {
   EMAIL_SUPPRESSION_REASON,
   normalizeEmailAddress,
-  type EmailSuppression,
   type EmailSuppressionReason,
 } from "./domain/entities/email-suppression.ts";
 export {

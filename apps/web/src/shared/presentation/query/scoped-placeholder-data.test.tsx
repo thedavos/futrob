@@ -79,18 +79,10 @@ describe("scopedPlaceholderData on audit queries", () => {
 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result, rerender } = renderHook(
-      ({
-        actorId,
-        organizationId,
-        query,
-      }: {
-        actorId: string | null;
-        organizationId: string;
-        query: ListOrganizationAuditQuery;
-      }) => useOrganizationAuditQuery(organizationId, query, true),
+      ({ organizationId, query }: { organizationId: string; query: ListOrganizationAuditQuery }) =>
+        useOrganizationAuditQuery(organizationId, query, true),
       {
         initialProps: {
-          actorId: "actor-1",
           organizationId: "org-1",
           query: { competitionId: "comp-1", limit: 25 } as ListOrganizationAuditQuery,
         },
@@ -106,7 +98,6 @@ describe("scopedPlaceholderData on audit queries", () => {
     expect(result.current.isPlaceholderData).toBe(false);
 
     rerender({
-      actorId: "actor-1",
       organizationId: "org-1",
       query: { competitionId: "comp-1", cursor: "page-2", limit: 25 },
     });

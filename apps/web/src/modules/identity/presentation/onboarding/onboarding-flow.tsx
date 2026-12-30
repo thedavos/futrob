@@ -1,5 +1,3 @@
-"use client";
-
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -18,10 +16,7 @@ import {
 } from "@/modules/identity/presentation/identity-queries.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { PendingScreen } from "@/shared/presentation/status-screen.tsx";
-import {
-  buildOnboardingFlowErrorDisplay,
-  buildSupportFields,
-} from "@/shared/presentation/support-fields.ts";
+import { buildSupportFields } from "@/shared/presentation/support-fields.ts";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
 import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
@@ -122,13 +117,13 @@ export function OnboardingFlowProvider({
     () => ({
       saving,
       error: error
-        ? buildOnboardingFlowErrorDisplay({
+        ? {
             message: t(error.messageKey),
             requestId: error.requestId,
             retryAfterSeconds: error.retryAfterSeconds
               ? retry.remainingSeconds || undefined
               : undefined,
-          })
+          }
         : null,
       retryBlocked: retry.blocked,
       retryAfterSeconds: retry.remainingSeconds,

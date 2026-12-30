@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useState, useRef, type RefObject } from "react";
 import type { CompetitionStatusDto } from "@futrob/api-contracts";
 import { availableLifecycleActions, type CompetitionLifecycleAction } from "@futrob/competitions";

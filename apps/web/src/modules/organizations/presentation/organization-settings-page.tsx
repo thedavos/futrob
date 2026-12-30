@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@tanstack/react-router";
 import * as stylex from "@stylexjs/stylex";
 import { BILLING_PERMISSION } from "@futrob/billing";

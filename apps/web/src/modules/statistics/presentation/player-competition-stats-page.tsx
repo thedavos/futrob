@@ -1,5 +1,3 @@
-"use client";
-
 import { ChartBarIcon } from "@phosphor-icons/react";
 import { PlayerStatsReady } from "./player-competition-stats-ready.tsx";
 import type { GetMyStatisticsResponse, PlayerPersonalStatsDto } from "@futrob/api-contracts";

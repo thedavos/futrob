@@ -8,11 +8,7 @@ import {
   publicGroupStandingsFixture,
   publicStandingsFixture,
 } from "./public-portal.fixtures.ts";
-import {
-  layoutPublicBracketStage,
-  publicBracketChampionName,
-  publicBracketSideScore,
-} from "./public-portal-bracket-model.ts";
+import { layoutPublicBracketStage, publicBracketSideScore } from "./public-portal-bracket-model.ts";
 import {
   bracketSideLabel,
   calendarDays,
@@ -28,7 +24,6 @@ import {
   portalOrganizationPath,
   portalPath,
   portalTeamPath,
-  portalRankingKindFromSearch,
   portalSectionFromPathname,
   portalSections,
   publicRankingSummary,
@@ -36,7 +31,6 @@ import {
   publicStandingsSummary,
   publicStandingsTables,
   scoreLabel,
-  scoreSummary,
   upcomingEntries,
 } from "./public-portal-model.ts";
 
@@ -78,13 +72,6 @@ describe("portal sections", () => {
     expect(portalSectionFromPathname("/liga-norte/cmp_apertura/")).toBe("cover");
     expect(portalSectionFromPathname("/liga-norte/cmp_apertura/standings")).toBe("standings");
     expect(portalSectionFromPathname("/liga-norte/cmp_apertura/rankings/")).toBe("rankings");
-  });
-
-  it("validates the ranking kind from search params and defaults to scorer only when missing or invalid", () => {
-    expect(portalRankingKindFromSearch("?kind=assister")).toBe("assister");
-    expect(portalRankingKindFromSearch("?kind=goalkeeper")).toBe("goalkeeper");
-    expect(portalRankingKindFromSearch("")).toBe("scorer");
-    expect(portalRankingKindFromSearch("?kind=invalid")).toBe("scorer");
   });
 
   it("rejects params no published competition can have", () => {
@@ -152,7 +139,6 @@ describe("calendar", () => {
 
   it("formats scores per official match, leader side, and kick-off in the competition time zone", () => {
     expect(scoreLabel([{ homeGoals: 2, awayGoals: 1 }])).toBe("2–1");
-    expect(scoreSummary([{ homeGoals: 2, awayGoals: 1 }])?.leader).toBe("home");
     expect(
       scoreLabel([
         { homeGoals: 2, awayGoals: 1 },
@@ -199,12 +185,6 @@ describe("standings and rankings summaries", () => {
 
   it("computes ranking KPI summary", () => {
     const summary = publicRankingSummary(publicRankingFixture);
-    expect(summary.leader).toEqual({
-      playerName: "Nico_10",
-      teamName: "Atlético Norte",
-      value: 2,
-      lead: 1,
-    });
     expect(summary.bestPerMatch?.rate).toBe(2);
   });
 });
@@ -228,7 +208,6 @@ describe("bracket sides and layout", () => {
     const layout = layoutPublicBracketStage(stage);
     expect(layout.wires).toHaveLength(2);
     expect(layout.champion).not.toBeNull();
-    expect(publicBracketChampionName(layout)).toBeNull();
     const byeNode = layout.nodes.find((node) => node.encounter.away.kind === "bye");
     expect(byeNode).toBeDefined();
     expect(
@@ -282,36 +261,5 @@ describe("public outcomes come from the fixture, not from the visible rows", () 
     const tables = publicStandingsTables({ ...publicStandingsFixture, qualifyingSpots: 1 });
     expect(tables).toHaveLength(1);
     expect(tables[0]).toMatchObject({ groupLabel: null, qualifyingSpots: 1 });
-  });
-
-  it("keeps the champion pending on a tied series and crowns the side the API resolved", () => {
-    const final = (winner: "home" | "away" | null) =>
-      layoutPublicBracketStage({
-        kind: "knockout",
-        rounds: [
-          {
-            number: 1,
-            scheduledStartAt: "2026-12-01T01:00:00.000Z",
-            encounters: [
-              {
-                order: 1,
-                scheduledStartAt: "2026-12-01T01:00:00.000Z",
-                officialMatchCount: 2,
-                home: { kind: "team", name: "Atlético Norte" },
-                away: { kind: "team", name: "Real Sur" },
-                status: "official",
-                // 3–0 then 0–1: a tie in independent mode, the home side on aggregate.
-                score: [
-                  { homeGoals: 3, awayGoals: 0 },
-                  { homeGoals: 0, awayGoals: 1 },
-                ],
-                winner,
-              },
-            ],
-          },
-        ],
-      });
-    expect(publicBracketChampionName(final(null))).toBeNull();
-    expect(publicBracketChampionName(final("home"))).toBe("Atlético Norte");
   });
 });

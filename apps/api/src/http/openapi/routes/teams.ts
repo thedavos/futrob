@@ -220,6 +220,8 @@ export const listCompetitionTeamManagementRoute = defineRoute({
   operationId: "listCompetitionTeamManagement",
   tags: ["teams"],
   summary: "List competition Teams with roster management state",
+  description:
+    "A missing competition, a scope mismatch, and an actor with neither `competitions.participants.read` nor `competitions.read` on it all answer 404 `competitions.not_found`. Actors who can read the competition without `competitions.participants.read` answer 403 `authorization.forbidden`.",
   params: pathParams(["organizationId", "competitionId"]),
   query: competitionTeamManagementListQuerySchema,
   success: {
@@ -227,7 +229,7 @@ export const listCompetitionTeamManagementRoute = defineRoute({
     description: "Visible Team management summaries",
     schema: competitionTeamManagementListResponseSchema,
   },
-  errors: [400, 403],
+  errors: [400, 401, 403, 404],
 });
 
 export const getCompetitionTeamManagementRoute = defineRoute({

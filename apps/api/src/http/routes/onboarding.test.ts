@@ -8,7 +8,7 @@ import {
   listMyMembershipsResponseSchema,
 } from "@futrob/api-contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import clubInfoFixture from "@/adapters/game-data/ea-clubs/fixtures/club-info.json";
+import clubInfoFixture from "@futrob/ea-clubs/fixtures/club-info.json";
 import {
   buildApp,
   createFetch,

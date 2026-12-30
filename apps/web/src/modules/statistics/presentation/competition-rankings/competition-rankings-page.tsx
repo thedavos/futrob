@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { RankingEmptyState, RankingUnavailable } from "./competition-rankings-unavailable.tsx";
 import type {

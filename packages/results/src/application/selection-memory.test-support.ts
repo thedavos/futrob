@@ -20,7 +20,6 @@ export class MemoryReferenceClaims {
     key: string;
     selectionId: string;
     releasedAt: Date | null;
-    releaseReason: string | null;
   }> = [];
 
   liveOwner(key: string): string | null {
@@ -33,7 +32,6 @@ export class MemoryOfficialSelections implements OfficialMatchSelectionRepositor
   readonly proposals: OfficialSelectionProposal[] = [];
   readonly actions: ConfirmationAction[] = [];
   readonly disputes: MatchDispute[] = [];
-  commits = 0;
   /** Makes the next commit throw after validation, like a failing database write. */
   failNextCommit: Error | null = null;
 
@@ -112,7 +110,6 @@ export class MemoryOfficialSelections implements OfficialMatchSelectionRepositor
           key,
           selectionId: t.selection.id,
           releasedAt: null,
-          releaseReason: null,
         });
       }
     }
@@ -125,7 +122,6 @@ export class MemoryOfficialSelections implements OfficialMatchSelectionRepositor
         if (row.selectionId !== t.selection.id || row.releasedAt !== null) continue;
         if (keep === null || !keep.has(row.key)) {
           row.releasedAt = at;
-          row.releaseReason = t.actions[0]?.type ?? "released";
         }
       }
     }
@@ -136,7 +132,6 @@ export class MemoryOfficialSelections implements OfficialMatchSelectionRepositor
       const index = this.disputes.findIndex((row) => row.id === t.dispute?.dispute.id);
       if (index >= 0) this.disputes[index] = t.dispute.dispute;
     }
-    this.commits += 1;
     return { status: "committed" };
   }
 

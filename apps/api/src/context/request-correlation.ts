@@ -44,11 +44,6 @@ export function currentJobCorrelation(): string | undefined {
   return requestCorrelationStorage.getStore()?.jobId;
 }
 
-export function runWithJobCorrelation<T>(jobId: string, operation: () => T): T {
-  const context = requestCorrelationStorage.getStore();
-  return context ? requestCorrelationStorage.run({ ...context, jobId }, operation) : operation();
-}
-
 export function runWithPersistedJobCorrelation<T>(
   correlation: RequestCorrelation,
   jobId: string,

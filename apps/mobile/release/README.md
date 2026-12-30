@@ -1,8 +1,33 @@
 # Prepare the mobile store release
 
-This directory contains repository configuration and editorial store copy for MOB-08.
-It does not create Expo projects, builds, credentials, store records or releases.
-Run account commands yourself after reviewing the prerequisites below.
+Use this checklist for a specific candidate. Record the commit, build number, device,
+environment and result for each check. Keep credentials and raw session links out of reports.
+The [verification history](../../../docs/verification/mobile-player-release-2026-12-29.md)
+identifies the builds and environments covered by previous runs.
+
+## Check the candidate before signing
+
+Run these commands at the repository root with Node 24 and the locked dependencies.
+Use an isolated PostgreSQL instance for integration tests. Review skipped tests separately.
+
+```sh
+npm run check
+npm run typecheck
+npm run test -- --run
+npm run openapi:check
+npm run build
+npm run bundle:budget
+npm run smoke:worker
+npm audit
+npm audit --omit=dev -w @futrob/mobile
+```
+
+Export the mobile bundle for each platform with the candidate environment. Exclude the
+Test Store key from distribution builds. Keep source maps private. Follow the
+[Player Plus guide](revenuecat.md) for the migration order, catalog, environment checks
+and purchase scenarios. Use a dedicated QA account for TestFlight purchases and restores.
+Before submission, switch authorization to a [separate App Review account](revenuecat.md#entregar-a-apple-una-cuenta-free)
+and confirm that it stays on Free and opens the subscription picker. Close it without buying or restoring.
 
 ## Link the project and prepare credentials
 
@@ -75,19 +100,50 @@ logo and tokens, with no new brand artwork.
 Capture real iPhone, iPad and Android release-candidate screenshots for the enabled
 device families and create the Play feature graphic. Complete review contact, support
 contact, app-access instructions with a disposable review account, age/content ratings,
-privacy and data-safety answers using the actual services and data. Supply the store's
-external account-deletion URL; the current app has in-app deletion, but this task does
-not add a public deletion-request page. Do not submit until these owner inputs and the
-remaining required mobile flows have been verified. No purchase CTA is added.
+privacy and data-safety answers using the actual services and data. Use [the public account deletion page](https://futrob.com/account/delete) for the external deletion URL. Verify the complete request flow with a disposable account. Do not submit until these owner inputs and the
+remaining required mobile flows have been verified.
 
-## Build, test and submit yourself
+## Build and test the candidate
 
-These commands are owner steps. None were run for MOB-08.
+Run the builds from the mobile workspace with the owner’s EAS account.
 
 ```sh
 cd apps/mobile
 eas build --profile preview --platform all
 eas build --profile production --platform all
+```
+
+Verify account settings, remote session revocation, deletion and cancellation on both
+platforms, along with the player flows for single-role and multi-role accounts and link matrix. Use VoiceOver and TalkBack,
+ES and EN, native keyboard, safe areas and 44 dp controls. `verify-futrob` currently maps
+web only. Neither mocked tests nor browser screenshots satisfy native `AC-MOB-*`.
+
+## Verify session continuity and diagnostics
+
+Install the candidate over the last distributed build on the same test device using
+the same signing team, bundle identifier and keychain access groups. Keep the app
+installed between builds. Check both a valid session and a previously revoked session.
+Verify that onboarding resumes only for its owner and that switching accounts clears
+the previous player's data, pending links and analysis. Repeat while offline, then
+reconnect. Confirm the next authenticated request returns the right player's data or
+prompts for sign-in. A simulator reinstall cannot validate store signing or keychain
+migration.
+
+For a distributed QA build, set `EXPO_PUBLIC_SENTRY_ENVIRONMENT` to `staging` and
+use the mobile project's public DSN. Keep upload credentials in the build environment.
+Check that the build uploaded the matching JavaScript source map and iOS debug
+symbols. With a synthetic account, verify a controlled error in the staging project,
+including the release, build number and original file and line. Inspect the event,
+breadcrumb URLs and trace for sensitive data. Keep personal data, invitation codes,
+password reset links and session credentials out of the evidence. Record the build
+and the result separately from local export checks.
+
+## Submit approved builds
+
+After the device and subscription checks pass, select the exact artifacts that were tested.
+
+```sh
+cd apps/mobile
 # Select the reviewed production artifacts explicitly.
 eas submit --profile production --platform ios --id <ios-build-id>
 eas submit --profile production --platform android --id <android-build-id>
@@ -99,8 +155,3 @@ The configured Android submission targets the internal track as a draft. iOS upl
 are reviewed in App Store Connect and TestFlight before any store release. Uploads do
 not replace the store listing or the owner's final release decision. No automatic
 submission workflow is configured.
-
-Verify account settings, remote session revocation, deletion and cancellation on both
-platforms, along with the required role flows and link matrix. Use VoiceOver and TalkBack,
-ES and EN, native keyboard, safe areas and 44 dp controls. `verify-futrob` currently maps
-web only. Neither mocked tests nor browser screenshots satisfy native `AC-MOB-*`.

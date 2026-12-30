@@ -1,15 +1,10 @@
-import type {
-  CompetitionEntryStatusDto,
-  OrgMembershipRoleDto,
-  RosterMembershipRoleDto,
-} from "@futrob/api-contracts";
+import type { CompetitionEntryStatusDto, OrgMembershipRoleDto } from "@futrob/api-contracts";
 import type { ActivityTitle, RosterInvitationBlock } from "@futrob/sdk";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 
 const es = {
   retry: "Reintentar",
   close: "Cerrar",
-  cancel: "Cancelar",
   errorDescription: "Comprueba la conexión e inténtalo de nuevo.",
   rosterRoles: { captain: "Capitán", vice_captain: "Subcapitán", player: "Jugador" },
   orgRoles: { organizer: "Organizador", staff: "Staff", member: "Miembro" },
@@ -118,7 +113,11 @@ const es = {
   activity: {
     title: "Actividad",
     organizationDescription: "Todo lo que pasó en la organización, lo más reciente primero.",
-    personalDescription: "Tus invitaciones y la actividad de tus equipos, lo más reciente primero.",
+    personalTitles: {
+      "decision.scheduleSet": "Horario actualizado",
+      "invitation.pending": "Invitación de plantilla",
+      officialResult: "Resultado aprobado",
+    } satisfies Partial<Record<ActivityTitle, string>>,
     loading: "Cargando actividad…",
     error: "No se pudo cargar la actividad",
     emptyTitle: "Sin actividad todavía",
@@ -177,7 +176,6 @@ type TeamOrganizationCopy = typeof es;
 const en: TeamOrganizationCopy = {
   retry: "Try again",
   close: "Close",
-  cancel: "Cancel",
   errorDescription: "Check your connection and try again.",
   rosterRoles: { captain: "Captain", vice_captain: "Vice captain", player: "Player" },
   orgRoles: { organizer: "Organizer", staff: "Staff", member: "Member" },
@@ -285,7 +283,11 @@ const en: TeamOrganizationCopy = {
   activity: {
     title: "Activity",
     organizationDescription: "Everything that happened in the organization, newest first.",
-    personalDescription: "Your invitations and your teams' activity, newest first.",
+    personalTitles: {
+      "decision.scheduleSet": "Schedule updated",
+      "invitation.pending": "Roster invitation",
+      officialResult: "Result approved",
+    } satisfies Partial<Record<ActivityTitle, string>>,
     loading: "Loading activity…",
     error: "Activity could not be loaded",
     emptyTitle: "No activity yet",
@@ -344,5 +346,3 @@ export function teamOrganizationCopy(language: MobileLanguage): TeamOrganization
 }
 
 export type { TeamOrganizationCopy };
-
-export type RoleLabels = Record<RosterMembershipRoleDto, string>;
