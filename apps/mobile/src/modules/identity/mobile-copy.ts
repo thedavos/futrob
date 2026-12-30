@@ -50,6 +50,8 @@ const messages = {
     genericError: "No se pudo completar. Intenta de nuevo.",
     networkError: "Comprueba tu conexión e inténtalo de nuevo.",
     rateLimit: "Demasiados intentos. Espera antes de continuar.",
+    otherInvitationError:
+      "No pudimos abrir el nuevo enlace. Puedes confirmar la invitación guardada.",
     invalidInvitation: "La invitación no es válida o ya no está disponible.",
     edit: "Editar",
     language: "English",
@@ -146,6 +148,7 @@ const messages = {
     genericError: "We couldn't finish. Please try again.",
     networkError: "Check your connection and try again.",
     rateLimit: "Too many attempts. Wait before continuing.",
+    otherInvitationError: "We couldn’t open the new link. You can confirm the saved invitation.",
     invalidInvitation: "The invitation is invalid or no longer available.",
     edit: "Edit",
     language: "Español",

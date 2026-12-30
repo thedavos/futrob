@@ -1,8 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { OnboardingStatusDto } from "@futrob/api-contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createMobileQueryClient } from "@/modules/query/create-query-client";
+import { mockAppState } from "../../../test/app-state";
 import { currentLocation } from "../../../test/expo-router";
 import { installFakeApi } from "../../../test/fake-api";
 import { cleanupApp, renderApp } from "../../../test/render-app";
@@ -17,18 +18,29 @@ import {
 import { resetInvitationLinkAcceptForTests } from "./invitation-link-accept";
 import { clearSession, saveSession } from "./session-store";
 
+const competitionInvitation = {
+  organizationId: "org",
+  organizationName: "Liga Norte",
+  competitionId: "competition",
+  competitionName: "Copa Norte",
+  competitionRole: "player",
+  expiresAt: "2026-12-31T00:00:00.000Z",
+};
+
+function invalidInvitation() {
+  return Response.json(
+    {
+      code: "organizations.invitation_invalid",
+      messageKey: "errors.organizations.invitation_invalid",
+    },
+    { status: 409 },
+  );
+}
+
 /** Keeps the progress the app saves, like the API does. */
 function installOnboardingApi(
   saved: Partial<OnboardingStatusDto> = {},
-  invitationPreview = () =>
-    Response.json({
-      organizationId: "org",
-      organizationName: "Liga Norte",
-      competitionId: "competition",
-      competitionName: "Copa Norte",
-      competitionRole: "player",
-      expiresAt: "2026-12-31T00:00:00.000Z",
-    }),
+  invitationPreview = () => Response.json(competitionInvitation),
 ) {
   let status: OnboardingStatusDto = {
     completed: false,
@@ -60,6 +72,7 @@ afterEach(async () => {
   await clearOnboardingDraft();
   await clearPendingInvitation();
   await clearSession();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -177,15 +190,7 @@ it("opens the review with a way back when the restored invitation expired", asyn
 it("opens a pending competition invitation with its code ready for the player", async () => {
   const api = installOnboardingApi();
   api.routes["/invitations/preview"] = () =>
-    Response.json({
-      kind: "competition",
-      organizationId: "org",
-      organizationName: "Liga Norte",
-      competitionId: "competition",
-      competitionName: "Copa Norte",
-      competitionRole: "player",
-      expiresAt: "2026-12-31T00:00:00.000Z",
-    });
+    Response.json({ kind: "competition", ...competitionInvitation });
   await savePendingInvitation("copa-norte");
 
   renderApp("/(onboarding)/welcome", { queryClient: createMobileQueryClient() });
@@ -312,25 +317,22 @@ it("clears warm onboarding cache when opening an organization invitation link ri
   expect(await peekPendingInvitation()).toBe("org-staff-warm");
 });
 
-it("preserves a recoverable 409 invitation_invalid token during onboarding so email verification can recover (#565)", async () => {
-  installFakeApi({
-    "/identity/onboarding": () =>
-      Response.json({
-        completed: false,
-        completedAt: null,
-        version: null,
-        path: null,
-        currentStep: "intention",
-      }),
-    "/invitations/preview": () =>
-      Response.json(
-        {
-          code: "organizations.invitation_invalid",
-          messageKey: "errors.organizations.invitation_invalid",
-        },
-        { status: 409 },
-      ),
-  });
+it("resends verification from welcome and retries the same directed invitation after verification", async () => {
+  const changeAppState = mockAppState();
+  const user = userEvent.setup();
+  const api = installOnboardingApi();
+  let verified = false;
+  const resends: unknown[] = [];
+  api.routes["/api/auth/get-session"] = () =>
+    Response.json({ user: { email: "a@x.mx", emailVerified: verified } });
+  api.routes["/api/auth/send-verification-email"] = (_url, init) => {
+    resends.push(JSON.parse(String(init?.body)));
+    return Response.json({ status: true });
+  };
+  api.routes["/invitations/preview"] = (_url, init) =>
+    verified && JSON.parse(String(init?.body)).token === "directed-unverified-token"
+      ? Response.json({ kind: "competition", ...competitionInvitation })
+      : invalidInvitation();
   await savePendingInvitation("directed-unverified-token");
 
   renderApp("/(onboarding)/welcome", { queryClient: createMobileQueryClient() });
@@ -339,4 +341,101 @@ it("preserves a recoverable 409 invitation_invalid token during onboarding so em
     "La invitación no es válida o ya no está disponible.",
   );
   expect(await peekPendingInvitation()).toBe("directed-unverified-token");
+  await user.click(await screen.findByRole("button", { name: "Enviar otro enlace" }));
+  expect(await screen.findByText(/Te enviamos otro enlace/)).toBeInTheDocument();
+  expect(resends).toEqual([{ email: "a@x.mx", callbackURL: "/verify-email" }]);
+  act(() => changeAppState("background"));
+  verified = true;
+  act(() => changeAppState("active"));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Enviar otro enlace" })).toBeNull(),
+  );
+  await user.click(screen.getByRole("button", { name: "Reintentar" }));
+  expect(await screen.findByRole("textbox", { name: "Código de invitación" })).toHaveValue(
+    "directed-unverified-token",
+  );
+  expect(await peekPendingInvitation()).toBeNull();
+});
+
+async function installReviewWithSecondLink() {
+  const api = installOnboardingApi({ path: "invitation", currentStep: "review" });
+  await saveOnboardingDraft("ana", {
+    ...emptyOnboardingDraft(),
+    path: "invitation",
+    invitationToken: "saved-code",
+  });
+  await savePendingInvitation("second-link");
+  api.routes["/invitations/preview"] = invalidInvitation;
+  return api;
+}
+
+it("confirms the saved competition while a second invitation awaits explicit retry", async () => {
+  const user = userEvent.setup();
+  const api = await installReviewWithSecondLink();
+  const confirmations: unknown[] = [];
+  api.routes["/identity/onboarding/invitation"] = (_url, init) => {
+    confirmations.push(JSON.parse(String(init?.body)));
+    api.routes["/identity/onboarding"] = () =>
+      Response.json({
+        path: "invitation",
+        completed: true,
+        completedAt: "2026-12-30T00:00:00.000Z",
+        version: 1,
+        currentStep: null,
+      });
+    return Response.json({
+      ...competitionInvitation,
+      role: "member",
+      gameAccount: null,
+      profile: { id: "ana", createdAt: "2026-12-30T00:00:00.000Z" },
+      destination: { kind: "competition", organizationId: "org", competitionId: "competition" },
+    });
+  };
+
+  renderApp("/(onboarding)/review", { queryClient: createMobileQueryClient() });
+  expect(await screen.findByText("Liga Norte · Copa Norte")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Puedes confirmar la invitación guardada");
+  expect(screen.getByRole("button", { name: "Reintentar" })).toBeEnabled();
+  expect(await peekPendingInvitation()).toBe("second-link");
+  await user.click(screen.getByRole("button", { name: "Confirmar" }));
+  await waitFor(() =>
+    expect(currentLocation()?.pathname).toBe("/orgs/org/competitions/competition"),
+  );
+  expect(confirmations).toEqual([{ token: "saved-code", gameAccount: null }]);
+  expect(api.requests.some((request) => request.path === "/invitations/accept")).toBe(false);
+});
+
+it("keeps a verified second link separate from the saved draft until the player retries", async () => {
+  const user = userEvent.setup();
+  const api = await installReviewWithSecondLink();
+  renderApp("/(onboarding)/review");
+  await screen.findByText("Liga Norte · Copa Norte");
+  cleanupApp();
+
+  api.routes["/invitations/preview"] = () =>
+    Response.json({ kind: "competition", ...competitionInvitation });
+  renderApp("/(onboarding)/review");
+  expect(await screen.findByText("Liga Norte · Copa Norte")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reintentar" }));
+  expect(await screen.findByRole("textbox", { name: "Código de invitación" })).toHaveValue(
+    "second-link",
+  );
+});
+
+it("discards an expired second link without losing the saved invitation", async () => {
+  const api = await installReviewWithSecondLink();
+  api.routes["/invitations/preview"] = () =>
+    Response.json(
+      {
+        code: "organizations.invitation_expired",
+        messageKey: "errors.organizations.invitation_expired",
+      },
+      { status: 400 },
+    );
+
+  renderApp("/(onboarding)/review");
+  expect(await screen.findByText("Liga Norte · Copa Norte")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
+  expect(await peekPendingInvitation()).toBeNull();
 });

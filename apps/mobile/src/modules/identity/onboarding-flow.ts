@@ -224,7 +224,7 @@ export class NativeOnboardingFlow {
             }
           : null,
       });
-      const pendingInvitation = await peekPendingInvitation();
+      const pendingInvitation = await peekPendingInvitation("resume");
       await clearOnboardingDraft();
       return {
         route: pendingInvitation

@@ -1,4 +1,5 @@
 import { OnboardingArt, StadiumBackdrop } from "@/ui/player-art";
+import { EmailVerificationNotice } from "@/modules/account/email-verification-notice";
 import { BrandBar } from "./player-welcome";
 import { useSessionGateQuery } from "./use-session-gate-query";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import type { ExternalClubDto, OnboardingStepDto } from "@futrob/api-contracts";
 import { FutrobApiError } from "@futrob/sdk";
 import { theme } from "@/theme/theme";
 import { Button, EmptyState, Screen, Text } from "@/ui";
+import { retryPendingInvitation } from "./onboarding-draft";
 import { GateBoundary } from "./gate-boundary.tsx";
 import type { NativeOnboardingFlow } from "./onboarding-flow.ts";
 import { stepsForPath, accountIsValid, missingRequiredStep } from "./onboarding-flow.ts";
@@ -66,8 +68,16 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
   const [clubs, setClubs] = useState<readonly ExternalClubDto[]>([]);
   const refresh = () => setRevision((value) => value + 1);
   const invitationError = !flow?.preview ? flowQuery.data?.invitationError : undefined;
-  const failure = flowQuery.error ?? (error ? undefined : invitationError);
-  const loadError = failure ? apiMessage(failure, language, t) : error;
+  const linkFailure = flowQuery.data?.linkFailure;
+  const failure = flowQuery.error ?? invitationError;
+  const linkMessage =
+    linkFailure &&
+    (flow?.preview
+      ? t("otherInvitationError")
+      : linkFailure.error
+        ? apiMessage(linkFailure.error, language, t)
+        : t(linkFailure.mode === "verify" ? "invalidInvitation" : "invitationErrorTitle"));
+  const loadError = error ?? (failure ? apiMessage(failure, language, t) : linkMessage);
 
   async function change(patch: Parameters<NativeOnboardingFlow["update"]>[0]) {
     if (!flow) return;
@@ -240,6 +250,24 @@ export function OnboardingScreen({ step }: { step: OnboardingStepDto }) {
             <Text color="danger" accessibilityRole="alert">
               {loadError}
             </Text>
+          ) : null}
+          {linkFailure && linkFailure.mode !== "terminal" ? (
+            <>
+              {step !== "invitation" && linkFailure.mode === "verify" ? (
+                <EmailVerificationNotice hint={t("verifyInvitationLink")} />
+              ) : null}
+              <Button
+                variant="outline"
+                label={t("retry")}
+                disabled={busy || flowQuery.isFetching}
+                onPress={() =>
+                  void run(async () => {
+                    await retryPendingInvitation();
+                    await flowQuery.refetch();
+                  })
+                }
+              />
+            </>
           ) : null}
           {flow ? (
             <OnboardingFields

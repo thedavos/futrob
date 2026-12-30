@@ -26,7 +26,7 @@ export function useSessionGateQuery() {
         );
       });
       if (gate.kind === "ready") {
-        const invitationToken = await peekPendingInvitation();
+        const invitationToken = await peekPendingInvitation("resume");
         if (invitationToken) {
           return { ...gate, route: `/invitations/accept/${encodeURIComponent(invitationToken)}` };
         }

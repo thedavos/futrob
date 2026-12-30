@@ -6,7 +6,12 @@ import { getFutrobClient } from "@/modules/api/futrob-client";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { NativeOnboardingFlow } from "./onboarding-flow.ts";
-import { clearPendingInvitation, peekPendingInvitation } from "./onboarding-draft.ts";
+import {
+  clearPendingInvitation,
+  peekPendingInvitation,
+  readPendingInvitation,
+  savePendingInvitation,
+} from "./onboarding-draft.ts";
 import { getSession, type SessionGeneration } from "./session-store.ts";
 import { isTerminalInvitationCode } from "./invitation-link-accept.ts";
 import { useSessionGateQuery } from "./use-session-gate-query.ts";
@@ -16,6 +21,7 @@ export type NativeOnboardingLoad = {
   readonly flow: NativeOnboardingFlow;
   /** Why the restored invitation could not be checked; the review still opens to change it. */
   readonly invitationError?: Error;
+  readonly linkFailure?: { readonly mode: "verify" | "retry" | "terminal"; readonly error?: Error };
 };
 
 /**
@@ -56,6 +62,30 @@ export function useGoToOnboardingStep() {
   );
 }
 
+async function checkPendingLink(flow: NativeOnboardingFlow) {
+  const pending = await readPendingInvitation();
+  if (!pending) return null;
+  const { token, mode } = pending;
+  if (mode !== "resume") return { kind: "failed", failure: { mode } } as const;
+  try {
+    const preview = await flow.gateway.organizations.previewInvitation({ token });
+    if ((await peekPendingInvitation()) !== token) return null;
+    return { kind: preview.kind, token } as const;
+  } catch (caught) {
+    const error = caught instanceof Error ? caught : new Error("invitation not checked");
+    const code = error instanceof FutrobApiError ? error.code : "";
+    const recovery = isTerminalInvitationCode(code)
+      ? "terminal"
+      : code === "organizations.invitation_invalid"
+        ? "verify"
+        : "retry";
+    if ((await peekPendingInvitation()) !== token) return null;
+    if (recovery === "terminal") await clearPendingInvitation();
+    else await savePendingInvitation(token, recovery);
+    return { kind: "failed", failure: { mode: recovery, error } } as const;
+  }
+}
+
 export function useNativeOnboardingFlow(step: OnboardingStepDto) {
   const queryClient = useQueryClient();
   const generation = useSessionGeneration();
@@ -74,39 +104,34 @@ export function useNativeOnboardingFlow(step: OnboardingStepDto) {
         result.status,
         getFutrobClient(),
       );
-      const pending = await peekPendingInvitation();
-      let preview;
-      try {
-        if (pending) {
-          preview = await next.gateway.organizations.previewInvitation({ token: pending });
-        } else if (step === "review" && next.draft.path === "invitation") {
-          await next.reinspectRestoredInvitation();
-        }
-      } catch (caught) {
-        // An unverified recipient can recover the pending link after verifying their email.
-        if (pending && caught instanceof FutrobApiError && isTerminalInvitationCode(caught.code)) {
-          await clearPendingInvitation();
-        }
-        return {
-          flow: next,
-          invitationError: caught instanceof Error ? caught : new Error("invitation not checked"),
-        };
-      }
-      if (pending && preview?.kind === "competition") {
-        await next.update({ path: "invitation", invitationToken: pending });
+      const link = await checkPendingLink(next);
+      const linkFailure = link?.kind === "failed" ? link.failure : undefined;
+      if (link?.kind === "competition") {
+        await next.update({ path: "invitation", invitationToken: link.token });
         await goToStep(queryClient, generation, next, "invitation");
-        await clearPendingInvitation();
-      } else if (preview?.kind === "organization") {
+        if ((await peekPendingInvitation()) === link.token) await clearPendingInvitation();
+      } else if (link?.kind === "organization") {
         // The session gate resumes organization links after personal onboarding.
         if (next.draft.path !== "player") await next.update({ path: "player" });
         if (step !== "review" && step !== "game-account" && step !== "club") {
           await goToStep(queryClient, generation, next, "review");
         }
-      } else if (step === "intention" && !next.draft.path) {
+      } else if (step === "review" && next.draft.path === "invitation") {
+        // A failed incoming link says nothing about the code already in the draft.
+        try {
+          await next.reinspectRestoredInvitation();
+        } catch (caught) {
+          return {
+            flow: next,
+            linkFailure,
+            invitationError: caught instanceof Error ? caught : new Error("invitation not checked"),
+          };
+        }
+      } else if (!link && step === "intention" && !next.draft.path) {
         await next.update({ path: "player" });
         await goToStep(queryClient, generation, next, "game-account");
       }
-      return { flow: next };
+      return { flow: next, linkFailure };
     },
   });
 }

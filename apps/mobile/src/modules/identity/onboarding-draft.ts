@@ -88,12 +88,44 @@ export async function clearOnboardingDraft(): Promise<void> {
   await SecureStore.deleteItemAsync(DRAFT_KEY);
 }
 
-export async function savePendingInvitation(token: string): Promise<void> {
-  await SecureStore.setItemAsync(INVITATION_KEY, token.trim());
+const pendingInvitationSchema = z.object({
+  token: z.string().min(1),
+  mode: z.enum(["resume", "retry", "verify"]),
+});
+type PendingInvitation = z.infer<typeof pendingInvitationSchema>;
+
+export async function savePendingInvitation(
+  token: string,
+  mode: PendingInvitation["mode"] = "resume",
+): Promise<void> {
+  await SecureStore.setItemAsync(INVITATION_KEY, JSON.stringify({ token: token.trim(), mode }));
 }
 
-export async function peekPendingInvitation(): Promise<string | null> {
-  return SecureStore.getItemAsync(INVITATION_KEY);
+export async function readPendingInvitation(): Promise<PendingInvitation | null> {
+  const raw = await SecureStore.getItemAsync(INVITATION_KEY);
+  if (!raw) return null;
+  // Previous app versions stored the bare invitation code.
+  if (!raw.startsWith("{")) return { token: raw, mode: "resume" };
+  try {
+    const parsed = pendingInvitationSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A failed preview stays available to the player but cannot auto-redeem after onboarding. */
+export async function peekPendingInvitation(
+  scope: "any" | "resume" = "any",
+): Promise<string | null> {
+  const pending = await readPendingInvitation();
+  if (!pending || (scope === "resume" && pending.mode !== "resume")) return null;
+  return pending.token;
+}
+
+export async function retryPendingInvitation(): Promise<void> {
+  const pending = await readPendingInvitation();
+  if (pending && pending.mode !== "resume") await savePendingInvitation(pending.token);
 }
 
 export async function clearPendingInvitation(): Promise<void> {
