@@ -20,6 +20,7 @@ import {
 } from "../../domain/entities/roster-invitation.ts";
 import {
   InvalidRosterInvitationRole,
+  RosterInviteeAmbiguous,
   RosterInviteeNotFound,
   type CreateRosterInvitationError,
 } from "../../domain/errors/roster-invitation.errors.ts";
@@ -139,16 +140,9 @@ export class CreateRosterInvitationUseCase {
     const inviteeIdentifier = normalizeOptionalText(input.inviteeIdentifier);
     let inviteeActorId: ActorId | null = null;
     if (inviteeIdentifier) {
-      inviteeActorId = await this.resolveInviteeActorId(inviteeIdentifier);
-      if (!inviteeActorId) {
-        return err(
-          new RosterInviteeNotFound({
-            code: "teams.invitee_not_found",
-            message: "No player is registered with that game identifier",
-            identifier: inviteeIdentifier,
-          }),
-        );
-      }
+      const invitee = await this.resolveInvitee(inviteeIdentifier);
+      if (!invitee.isOk()) return err(invitee.error);
+      inviteeActorId = invitee.value;
     }
     const invitedByGamertag = await this.resolveInviterGamertag(input.invitedByActorId);
 
@@ -199,14 +193,38 @@ export class CreateRosterInvitationUseCase {
     });
   }
 
-  private async resolveInviteeActorId(identifier: string): Promise<ActorId | null> {
-    const normalized = normalizeGameAccountIdentifier(identifier);
-    const accounts = await this.deps.accounts.findByNormalizedIdentifier(normalized);
-    for (const account of accounts) {
-      const profile = await this.deps.profiles.findById(account.playerProfileId);
-      if (profile) return profile.actorId;
+  /**
+   * The player who declared the identifier. Players can repeat one, on the same platform or
+   * on another, and nothing here says which of them the captain means, so a repeated one is
+   * refused rather than sent to a guess.
+   */
+  private async resolveInvitee(
+    identifier: string,
+  ): Promise<Result<ActorId, RosterInviteeNotFound | RosterInviteeAmbiguous>> {
+    const accounts = await this.deps.accounts.findByNormalizedIdentifier(
+      normalizeGameAccountIdentifier(identifier),
+    );
+    const [profileId, ...others] = new Set(accounts.map((account) => account.playerProfileId));
+    if (others.length > 0) {
+      return err(
+        new RosterInviteeAmbiguous({
+          code: "teams.invitee_identifier_conflict",
+          message: "Several players are registered with that game identifier",
+          identifier,
+        }),
+      );
     }
-    return null;
+    const profile = profileId ? await this.deps.profiles.findById(profileId) : null;
+    if (!profile) {
+      return err(
+        new RosterInviteeNotFound({
+          code: "teams.invitee_not_found",
+          message: "No player is registered with that game identifier",
+          identifier,
+        }),
+      );
+    }
+    return ok(profile.actorId);
   }
 
   private async resolveInviterGamertag(invitedByActorId: ActorId): Promise<string | null> {

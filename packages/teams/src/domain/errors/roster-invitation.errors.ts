@@ -48,12 +48,20 @@ export class RosterInviteeNotFound extends TaggedError("RosterInviteeNotFound")<
   identifier: string;
 }> {}
 
+/** Several players declared the identifier, so it does not say who the invitation is for. */
+export class RosterInviteeAmbiguous extends TaggedError("RosterInviteeAmbiguous")<{
+  code: "teams.invitee_identifier_conflict";
+  message: string;
+  identifier: string;
+}> {}
+
 export type CreateRosterInvitationError =
   | InvalidRosterInvitationRole
   | TeamNotFound
   | TeamAuthorizationForbidden
   | RosterEntryInactive
-  | RosterInviteeNotFound;
+  | RosterInviteeNotFound
+  | RosterInviteeAmbiguous;
 
 export type AcceptRosterInvitationError =
   | RosterInvitationNotFound

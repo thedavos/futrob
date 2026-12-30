@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { unwrapErr } from "@futrob/test-support";
-import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
+import {
+  asActorId,
+  asCompetitionId,
+  asOrganizationId,
+  asTeamId,
+  type GamePlatform,
+} from "@futrob/shared-kernel";
 import type { PlayerProfile } from "../../domain/entities/player-profile.ts";
 import { TEAM_PERMISSION } from "../../domain/policies/team-permissions.ts";
 import { ROSTER_INVITATION_STATUS } from "../../domain/entities/roster-invitation.ts";
@@ -9,6 +15,7 @@ import {
   RosterInvitationForbidden,
   RosterInvitationInvalid,
   RosterInvitationNotFound,
+  RosterInviteeAmbiguous,
   RosterInviteeNotFound,
 } from "../../domain/errors/roster-invitation.errors.ts";
 import { EnsurePlayerProfileUseCase } from "../ensure-player-profile/ensure-player-profile.use-case.ts";
@@ -98,7 +105,12 @@ function seedTeam(ctx: Harness) {
   return { orgId, teamId, competitionId: asCompetitionId("comp-1") };
 }
 
-function seedPlayerAccount(ctx: Harness, actor: string, identifier: string) {
+function seedPlayerAccount(
+  ctx: Harness,
+  actor: string,
+  identifier: string,
+  platform: GamePlatform = "playstation",
+) {
   const actorId = asActorId(actor);
   const profile: PlayerProfile = {
     id: `profile-${actor}`,
@@ -112,7 +124,7 @@ function seedPlayerAccount(ctx: Harness, actor: string, identifier: string) {
     identifier,
     normalizedIdentifier: identifier.toLocaleLowerCase("en-US"),
     providerExternalPlayerId: null,
-    platform: "playstation",
+    platform,
     gameEdition: "FC26",
     createdAt: ctx.clock.now(),
   });
@@ -176,6 +188,29 @@ describe("CreateRosterInvitationUseCase directed invitations", () => {
     });
 
     expect(RosterInviteeNotFound.is(unwrapErr(created))).toBe(true);
+  });
+
+  it.each([
+    ["on one platform", ["playstation", "playstation"]],
+    ["on different platforms", ["xbox", "playstation"]],
+  ] as const)("refuses to guess between several players %s", async (_case, platforms) => {
+    const ctx = buildHarness();
+    const { orgId, teamId, competitionId } = seedTeam(ctx);
+    const captain = seedPlayerAccount(ctx, "captain-1", "CapiAlex");
+    platforms.forEach((platform, index) => {
+      seedPlayerAccount(ctx, `player-${index}`, "Leo10", platform);
+    });
+
+    const created = await ctx.createInvitation.execute({
+      organizationId: orgId,
+      competitionId,
+      teamId,
+      invitedByActorId: captain,
+      inviteeIdentifier: "Leo10",
+    });
+
+    expect(RosterInviteeAmbiguous.is(unwrapErr(created))).toBe(true);
+    expect(ctx.invitations.byHash.size).toBe(0);
   });
 
   it("keeps link invitations undirected when no invitee is given", async () => {

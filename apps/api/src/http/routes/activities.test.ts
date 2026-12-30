@@ -282,6 +282,27 @@ describe("apps/api http activities", () => {
       },
     );
     expect(created.status).toBe(201);
+    for (const twin of ["actor-feed-twin-1", "actor-feed-twin-2"]) {
+      await app.request("/v1/identity/onboarding/player", {
+        method: "POST",
+        headers: serviceHeaders(twin),
+        body: JSON.stringify({
+          gameAccount: { identifier: "feedtwin", platform: "playstation", gameEdition: "FC 26" },
+        }),
+      });
+    }
+    const ambiguous = await app.request(
+      `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[0]}/roster-invitations`,
+      {
+        method: "POST",
+        headers: serviceHeaders(organizer),
+        body: JSON.stringify({ role: "player", inviteeIdentifier: "feedtwin" }),
+      },
+    );
+    expect(ambiguous.status).toBe(409);
+    expect(await ambiguous.json()).toMatchObject({
+      messageKey: "errors.teams.invitee_identifier_conflict",
+    });
     const invitation = await parseResponse(createRosterInvitationResponseSchema, created);
     const link = await app.request(
       `/v1/organizations/${organizationId}/competitions/${competitionId}/teams/${teamIds[1]}/roster-invitations`,

@@ -3867,6 +3867,8 @@ export const en: Catalog = {
     "Permissions could not be confirmed. Actions are disabled.",
   "errors.teams.invitee_not_found":
     "We couldn’t find that game ID in Futrob. Check the ID or share a single-use link.",
+  "errors.teams.invitee_identifier_conflict":
+    "Several players use that game ID. Share a single-use link with the one you want to invite.",
   "errors.teams.roster_full": "The roster has reached its maximum size.",
   "errors.teams.roster_entry_inactive":
     "This team is no longer active in the competition. Rosters can't be changed.",
