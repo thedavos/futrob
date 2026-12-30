@@ -32,14 +32,6 @@ const styles = stylex.create({
     outlineWidth: 0,
     outlineStyle: "none",
   },
-  sideTop: {
-    top: 0,
-    right: 0,
-    left: 0,
-    maxHeight: "85dvh",
-    flexDirection: "column",
-    "--sheet-exit-translate": "0 -100%",
-  },
   sideRight: {
     top: 0,
     right: 0,
@@ -77,21 +69,11 @@ const styles = stylex.create({
     paddingBottom: { default: "env(safe-area-inset-bottom)", [media.md]: 0 },
     "--sheet-exit-translate": { default: "0 100%", [media.md]: "100% 0" },
   },
-  sideLeft: {
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: "min(26rem, 90vw)",
-    flexDirection: "column",
-    "--sheet-exit-translate": "-100% 0",
-  },
 });
 
 const sideStyles = {
-  top: styles.sideTop,
   right: styles.sideRight,
   bottom: styles.sideBottom,
-  left: styles.sideLeft,
   adaptive: styles.sideAdaptive,
 } as const;
 
@@ -207,5 +189,4 @@ export {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-  sideStyles as sheetVariants,
 };

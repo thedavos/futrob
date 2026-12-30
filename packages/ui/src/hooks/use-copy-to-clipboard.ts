@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState } from "react";
 import { hasBrowserWindow } from "#lib/browser-runtime";
 import { useExternalSync } from "#hooks/use-external-sync";

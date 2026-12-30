@@ -55,8 +55,6 @@ export const en: MatchCenterCopy = {
   notFoundDescription: "It isn't in this competition or your account can't access it.",
   retry: "Try again",
   slotsTitle: "Official matches",
-  slotsDescription:
-    "Assign an EA match to each official match to preview the result before proposing it.",
   slot: (slot) => `Match ${slot}`,
   slotUnassigned: "No EA match assigned",
   slotUnmatched: "The clubs in this EA match aren't the two teams' clubs.",
@@ -64,7 +62,6 @@ export const en: MatchCenterCopy = {
   previewNote: "Local draft. Change or remove matches before sending.",
   previewIncomplete: "Assign an EA match to each official match to preview the series.",
   previewAggregate: "Aggregate",
-  previewResult: "Result",
   previewIndependent:
     "Each match counts on its own; this competition doesn't use an aggregate score.",
   previewModeUnknown:
@@ -105,7 +102,6 @@ export const en: MatchCenterCopy = {
   candidatePlayers: (count) => (count === 1 ? "1 player recorded" : `${count} players recorded`),
   candidateUseIn: (slot) => `Use in match ${slot}`,
   candidateUsedIn: (slot) => `In match ${slot}`,
-  candidateUnused: "Unused",
   selectionTitle: "Official selection",
   selectionDescription: "Check each match’s time, score and EA reference.",
   actingAs: "Acting for",

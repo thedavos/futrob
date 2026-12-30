@@ -10,7 +10,6 @@ const meta = {
   args: {
     children: "Competiciones claras para FC Clubs",
     as: "h1",
-    truncate: false,
   },
   argTypes: {
     as: { control: "select", options: ["h1", "h2", "h3"] },

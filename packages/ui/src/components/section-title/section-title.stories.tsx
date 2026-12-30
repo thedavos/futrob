@@ -11,7 +11,6 @@ const meta = {
     children: "Rendimiento",
     as: "h2",
     tone: "default",
-    truncate: false,
   },
   argTypes: {
     as: { control: "select", options: ["h2", "h3", "h4"] },

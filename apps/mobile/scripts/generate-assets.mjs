@@ -5,7 +5,7 @@
  *
  * Run: npm run generate:assets -w @futrob/mobile
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -64,11 +64,5 @@ await renderIcon({ file: "icon.png", canvas: 1024, markSize: 640, background: BA
 await renderIcon({ file: "store-icon.png", canvas: 512, markSize: 320, background: BACKGROUND });
 await renderIcon({ file: "adaptive-icon.png", canvas: 1024, markSize: 480 });
 await renderIcon({ file: "splash-icon.png", canvas: 512, markSize: 420 });
-
-// Keep the resolved palette visible next to the binaries.
-writeFileSync(
-  path.join(assetsDir, "palette.json"),
-  `${JSON.stringify({ brand: BRAND, splashBackground: BACKGROUND }, null, 2)}\n`,
-);
 
 console.warn(`assets generated (brand ${BRAND}, background ${BACKGROUND})`);

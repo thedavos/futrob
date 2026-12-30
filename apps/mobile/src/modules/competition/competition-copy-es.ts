@@ -61,7 +61,6 @@ export const es: CompetitionCopy = {
   accessError: "No pudimos comprobar tu acceso.",
   stage: esStage,
   round: esRound,
-  ordinal: spanishOrdinal,
   side: (side) => {
     switch (side.kind) {
       case "team":

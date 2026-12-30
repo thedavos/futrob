@@ -14,7 +14,6 @@ export function useSessionGateQuery() {
     queryFn: async () => {
       const seed = seedUnchangedQueries(queryClient);
       const gate = await resolveSessionGate(undefined, (bootstrap) => {
-        queryClient.setQueryData(mobileQueryKeys.meBootstrap(generation), bootstrap);
         queryClient.setQueryData(mobileQueryKeys.accountDeletion(generation), bootstrap.deletion);
         seed(mobileQueryKeys.playerProfile(generation), bootstrap.player);
         seed(

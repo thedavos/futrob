@@ -3,11 +3,9 @@ import type { RescheduleCopy } from "./reschedule-copy";
 export const en: RescheduleCopy = {
   title: "Rescheduling",
   description: "Review proposals and resolve escalated requests. Silence never accepts a change.",
-  back: "Back",
   close: "Close",
   cancel: "Cancel",
   retry: "Try again",
-  vs: "vs",
   loading: "Loading reschedule requests…",
   empty: "No reschedule requests",
   emptyHelp: "Requests and their decisions will appear here.",

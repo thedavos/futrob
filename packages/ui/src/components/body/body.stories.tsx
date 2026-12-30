@@ -13,7 +13,6 @@ const meta = {
     size: "md",
     tone: "default",
     measure: false,
-    truncate: false,
   },
   argTypes: {
     size: { control: "select", options: ["md", "lg"] },

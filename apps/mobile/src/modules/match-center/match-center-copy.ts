@@ -79,8 +79,6 @@ export const es = {
   notFoundDescription: "No existe en esta competición o tu cuenta no tiene acceso a él.",
   retry: "Reintentar",
   slotsTitle: "Partidos oficiales",
-  slotsDescription:
-    "Asigna un partido EA a cada partido oficial para ver el resultado antes de proponerlo.",
   slot: (slot: number) => `Partido ${slot}`,
   slotUnassigned: "Sin partido EA asignado",
   slotUnmatched: "Los clubes de este partido EA no son los de ambos equipos.",
@@ -88,7 +86,6 @@ export const es = {
   previewNote: "Borrador local. Puedes cambiar o quitar partidos antes de enviarlo.",
   previewIncomplete: "Asigna un partido EA a cada partido oficial para ver la serie.",
   previewAggregate: "Global",
-  previewResult: "Resultado",
   previewIndependent: "Cada partido cuenta por separado; esta competición no usa marcador global.",
   previewModeUnknown:
     "La competición todavía no define cómo se resuelve la serie; revisa cada marcador.",
@@ -129,7 +126,6 @@ export const es = {
     count === 1 ? "1 jugador registrado" : `${count} jugadores registrados`,
   candidateUseIn: (slot: number) => `Usar en partido ${slot}`,
   candidateUsedIn: (slot: number) => `En partido ${slot}`,
-  candidateUnused: "Sin usar",
   selectionTitle: "Selección oficial",
   selectionDescription: "Comprueba la hora, el marcador y la referencia EA de cada partido.",
   actingAs: "Actúas por",

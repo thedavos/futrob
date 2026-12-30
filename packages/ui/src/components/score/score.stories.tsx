@@ -12,7 +12,6 @@ const meta = {
     align: "start",
     size: "default",
     tone: "default",
-    truncate: false,
   },
   argTypes: {
     align: { control: "select", options: ["start", "center", "end"] },
