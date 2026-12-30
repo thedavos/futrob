@@ -303,7 +303,7 @@ function CardColors({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={copy.themeLabel}
-      style={{ flexDirection: "row" }}
+      style={{ flexDirection: "row", maxWidth: "100%", gap: theme.spacing[3] }}
     >
       {PLAYER_CARD_THEME_IDS.map((id) => {
         const checked = id === value;
@@ -318,10 +318,12 @@ function CardColors({
               if (!checked) onChange(id);
             }}
             style={({ pressed }) => ({
-              width: theme.controlHeight,
-              height: theme.controlHeight,
+              minWidth: theme.controlHeight,
+              minHeight: theme.controlHeight,
+              flexShrink: 1,
               alignItems: "center",
-              justifyContent: "center",
+              paddingTop: theme.spacing[1],
+              gap: theme.spacing[2],
               opacity: pressed ? 0.7 : 1,
             })}
           >
@@ -342,6 +344,13 @@ function CardColors({
             >
               {checked ? <Icon name="check" size={18} color={palette.text} /> : null}
             </View>
+            <Text
+              role="small"
+              color={checked ? "foreground" : "muted-foreground"}
+              style={{ textAlign: "center" }}
+            >
+              {copy.themes[id]}
+            </Text>
           </Pressable>
         );
       })}

@@ -670,7 +670,9 @@ describe("Player card", () => {
 
     await user.click(screen.getByRole("button", { name: "Ver barras" }));
     expect(screen.getByRole("radio", { name: "Grafito", checked: true })).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Lima", checked: false }));
+    await user.click(screen.getByText("Lima"));
+    expect(screen.getByText("Grafito")).toBeVisible();
+    expect(screen.getByText("Oliva")).toBeVisible();
     expect(screen.getByRole("radio", { name: "Lima", checked: true })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Grafito", checked: false })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ver radar" })).toBeEnabled();
