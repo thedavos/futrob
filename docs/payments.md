@@ -79,6 +79,8 @@ WHERE (phase = 'creating' AND created_at < now() - interval '5 minutes')
    OR (phase IN ('pending','active','past_due') AND check_at < now() - interval '5 minutes');
 ```
 
+Si la pasarela responde 401, 403 o 429 al crear el checkout, no procesó la petición: la reserva se cierra sola y se puede volver a intentar. Un 401 o 403 repetido indica credenciales o permisos mal configurados.
+
 Una interrupción entre la creación remota y el guardado local conserva la reserva. Antes de reintentar, busca el identificador del pedido en los metadatos del proveedor. Con la organización, precio y cuenta verificados, recupera el identificador de sesión Stripe o transacción Paddle en `checkout_id`, o los identificadores de cliente y suscripción de Culqi en `customer_id` y `subscription_id`. Cambia únicamente esa reserva de `creating` a `pending` con `check_at=now()`. Si el proveedor confirma que no existe ninguna operación cobrable, se puede cerrar la reserva con `phase='closed'`. Nunca marques el plan pagado manualmente para resolver una respuesta ambigua.
 
 ### Reversión después de activar Player Plus

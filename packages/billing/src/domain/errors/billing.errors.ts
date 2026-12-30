@@ -44,6 +44,8 @@ export class FeatureNotInPlan extends TaggedError("FeatureNotInPlan")<{
 export class PaymentProviderUnavailable extends TaggedError("PaymentProviderUnavailable")<{
   code: "billing.payment_provider_unavailable";
   message: string;
+  /** The provider refused the request without processing it (bad credentials, rate limit). */
+  rejected?: boolean;
 }> {}
 
 export type AssignOrganizationPlanError = BillingForbidden | PlanNotFound | InvalidSubscription;
@@ -52,7 +54,10 @@ export type RequestOrganizationPlanError = BillingForbidden | PlanNotFound | Inv
 export type CancelOrganizationPlanRequestError = BillingForbidden;
 export type ListPendingPlanRequestsError = BillingForbidden;
 
-/** A definite refusal before a subscription exists. Ambiguous failures keep the reservation. */
+/**
+ * A definite refusal before a subscription exists. It releases the reservation, like a `rejected`
+ * {@link PaymentProviderUnavailable}. Ambiguous failures keep it.
+ */
 export class CheckoutDeclined extends TaggedError("CheckoutDeclined")<{
   code: "billing.checkout_declined";
   message: string;

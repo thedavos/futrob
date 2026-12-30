@@ -189,7 +189,10 @@ export class PaymentsUseCase {
         await store.save({ ...order, ...session, phase: "pending" });
         return { url: session.url };
       } catch (error) {
-        if (error instanceof CheckoutDeclined) await store.save({ ...order, phase: "closed" });
+        const nothingCreated =
+          error instanceof CheckoutDeclined ||
+          (error instanceof PaymentProviderUnavailable && error.rejected);
+        if (nothingCreated) await store.save({ ...order, phase: "closed" });
         throw error;
       }
     }
