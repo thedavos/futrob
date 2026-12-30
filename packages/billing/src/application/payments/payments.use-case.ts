@@ -18,8 +18,8 @@ import type {
 import type { PlanChangeAuditRepository } from "../../domain/ports/subscription.repository.ts";
 import type { PlanRequestRepository } from "../../domain/ports/plan-request.repository.ts";
 import {
-  mobileStoreStatus,
-  storeBlocksPurchase,
+  inspectPlayerStore,
+  storeAllowsCheckout,
   type PlayerStorePort,
   type PlayerPlusStore,
 } from "../player-plus/player-plus.ts";
@@ -166,20 +166,13 @@ export class PaymentsUseCase {
         paidUntil: null,
         ending: false,
       };
+      const check =
+        subject.type === "actor" ? await inspectPlayerStore(this.deps, actorId, "existing") : null;
       // Durable reservation protects non-idempotent provider calls, even across a process crash.
       await this.withLock(subject, async () => {
         if (await store.current(subject)) conflict();
         if (subject.type === "actor") {
-          // Use the same actor lock as native reservation and release. A pre-lock store
-          // snapshot can be stale by the time a web order is written.
-          if (await subscriptions.storeCheckout(actorId, this.deps.clock.now())) conflict();
-          const status = await mobileStoreStatus(
-            this.deps.mobileStore,
-            subscriptions,
-            actorId,
-            this.deps.clock,
-          );
-          if (status && storeBlocksPurchase(status)) conflict();
+          if (!check || !(await storeAllowsCheckout(subscriptions, actorId, check))) conflict();
           const previous = await subscriptions.findForActor(subject.actorId);
           if (previous && subscriptionGrantsPlan(previous, this.deps.clock.now())) conflict();
         }

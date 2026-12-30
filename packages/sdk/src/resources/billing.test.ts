@@ -34,6 +34,20 @@ describe("billing SDK resource", () => {
     expect(await client.billing.openPlayerStore()).toEqual(access);
   });
 
+  it("forwards the same mobile attempt when recovering a reservation", async () => {
+    const attemptId = crypto.randomUUID();
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (_input, init) => {
+        expect(JSON.parse(String(init?.body))).toEqual({ action: "reserve", attemptId });
+        return Response.json({ reservationId: attemptId });
+      }),
+    });
+    expect(await client.billing.playerStoreCheckout({ action: "reserve", attemptId })).toEqual({
+      reservationId: attemptId,
+    });
+  });
+
   it("sends the reservation handle only in the authenticated request body", async () => {
     const client = createFutrobClient({
       baseUrl: "https://app.example.com/api/v1",

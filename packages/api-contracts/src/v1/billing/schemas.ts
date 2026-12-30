@@ -342,7 +342,7 @@ export type DisputeResult = z.infer<typeof disputeResultSchema>;
 const pausedStoreSchema = z.enum(["play_store", "app_store", "customer_center"]).optional();
 const reservationId = z.string().min(1).max(160);
 export const storeCheckoutCommandSchema = z.union([
-  z.strictObject({ action: z.literal("reserve") }),
+  z.strictObject({ action: z.literal("reserve"), attemptId: z.uuidv4().optional() }),
   z.strictObject({ action: z.enum(["renew", "release"]), reservationId }),
 ]);
 export type StoreCheckoutCommand = z.infer<typeof storeCheckoutCommandSchema>;

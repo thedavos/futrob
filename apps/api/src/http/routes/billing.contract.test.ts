@@ -78,10 +78,14 @@ describe("billing HTTP contract", () => {
       ).status,
     ).toBe(401);
     expect((await request({ action: "reserve", actorId: ORGANIZER })).status).toBe(400);
-    const response = await request({ action: "reserve" });
+    const attempt = { action: "reserve", attemptId: crypto.randomUUID() };
+    expect((await request({ ...attempt, attemptId: "broken" })).status).toBe(400);
+    const response = await request(attempt);
     expect(response.status).toBe(200);
     await expectMatchesOpenApi(response.clone(), "put", path);
     const { reservationId } = await response.json();
+    expect(await (await request(attempt)).json()).toEqual({ reservationId });
+    expect((await request({ ...attempt, attemptId: crypto.randomUUID() })).status).toBe(409);
     expect((await request({ action: "release", reservationId })).status).toBe(200);
     paused = true;
     const conflict = await request({ action: "reserve" });

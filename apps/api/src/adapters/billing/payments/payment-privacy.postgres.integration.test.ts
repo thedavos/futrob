@@ -36,7 +36,7 @@ describe.skipIf(!db)("billing privacy", () => {
     onTestFinished(() => personal.drop());
     const { pool } = personal;
     await migrateIsolatedSchema(pool);
-    await seedActors(pool, "plus-buyer", "other-player");
+    await seedActors(pool, "plus-buyer", "other-player", "deleting-player");
     await pool.query(
       "INSERT INTO actor_contact_profiles(actor_id,display_name,email,email_verified,updated_at) VALUES('plus-buyer','Test','plus@example.org',true,now())",
     );
@@ -45,9 +45,36 @@ describe.skipIf(!db)("billing privacy", () => {
     let price = "plus";
     let storeStatus = { active: false, renewalPending: false };
     let checkoutSessions = 0;
-    const checkingStore = deferred();
-    const allowReservation = deferred();
-    let pauseReservation = false;
+    let pauseNextLookup: (() => Promise<void>) | undefined;
+    // Fill all but one slot of this isolated pool. Even a slow store must leave
+    // the last connection available to an unrelated read.
+    async function duringLookup(
+      start: () => Response | Promise<Response>,
+      run: () => Promise<void>,
+    ) {
+      const checking = deferred();
+      const finish = deferred();
+      pauseNextLookup = () => {
+        checking.resolve();
+        return finish.promise;
+      };
+      const pending = start();
+      await checking.promise;
+      const busy = await Promise.all(
+        Array.from({ length: pool.options.max - 1 }, () => pool.connect()),
+      );
+      try {
+        expect(pool.totalCount - pool.idleCount).toBeLessThan(pool.options.max);
+        const read = await pool.query("SELECT id FROM actors WHERE id='other-player'");
+        expect(read.rows).toHaveLength(1);
+        await run();
+      } finally {
+        for (const client of busy) client.release();
+        finish.resolve();
+        await pending;
+      }
+      return pending;
+    }
     let period = new Date("2027-01-01");
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       pool,
@@ -55,11 +82,9 @@ describe.skipIf(!db)("billing privacy", () => {
       mobileStore: {
         sandbox: true,
         status: async () => {
-          if (pauseReservation) {
-            pauseReservation = false;
-            checkingStore.resolve();
-            await allowReservation.promise;
-          }
+          const pause = pauseNextLookup;
+          pauseNextLookup = undefined;
+          await pause?.();
           return storeStatus;
         },
       },
@@ -172,15 +197,35 @@ describe.skipIf(!db)("billing privacy", () => {
         body: JSON.stringify(body),
       });
     const reserve = () => native({ action: "reserve" });
-    pauseReservation = true;
-    const pending = reserve();
-    await checkingStore.promise;
-    const racingWebCheckout = post(checkout);
-    allowReservation.resolve();
-    const held = await pending;
-    expect((await racingWebCheckout).status).toBe(409);
-    expect(held.status).toBe(200);
-    const { reservationId } = await held.json();
+    const firstAttempt = { action: "reserve", attemptId: crypto.randomUUID() };
+    const deleting = await duringLookup(
+      () => native({ action: "reserve" }, "deleting-player"),
+      async () => {
+        await pool.query(
+          "UPDATE actors SET deletion_requested_at=now(), deletion_scheduled_for=now() WHERE id='deleting-player'",
+        );
+      },
+    );
+    expect(deleting.status).toBe(409);
+    const changedCustomer = await duringLookup(reserve, async () => {
+      await pool.query(
+        "UPDATE billing_player_plus_preferences SET store_customer_id=$1 WHERE actor_id='plus-buyer'",
+        [crypto.randomUUID()],
+      );
+    });
+    expect(changedCustomer.status).toBe(409);
+    const web = await duringLookup(
+      () => post(checkout),
+      async () => {
+        // Commit the mobile reservation but discard the response, as with a lost connection.
+        expect((await native(firstAttempt)).status).toBe(200);
+      },
+    );
+    expect(web.status).toBe(409);
+    expect((await native({ action: "reserve", attemptId: crypto.randomUUID() })).status).toBe(409);
+    const recovered = await native(firstAttempt);
+    expect(recovered.status).toBe(200);
+    const { reservationId } = await recovered.json();
     expect(reservationId).toBeTruthy();
     expect((await post(checkout)).status).toBe(409);
     expect((await reserve()).status).toBe(409);

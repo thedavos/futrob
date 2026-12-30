@@ -60502,6 +60502,10 @@
                 "enum": [
                   "reserve"
                 ]
+              },
+              "attemptId": {
+                "type": "string",
+                "format": "uuid"
               }
             },
             "required": [

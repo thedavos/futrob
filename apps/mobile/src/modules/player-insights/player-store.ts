@@ -1,3 +1,5 @@
+import { randomUUID } from "expo-crypto";
+import * as SecureStore from "expo-secure-store";
 import { z } from "zod";
 import { FutrobApiError } from "@futrob/sdk";
 import { subscriptionStores } from "@/modules/account/subscription-stores";
@@ -143,19 +145,32 @@ async function connectStore(
 
 type CheckoutOutcome = "paid" | "restored" | "cancelled" | "unavailable" | "external";
 
+interface CheckoutAttempt {
+  key: string;
+  pending: string | null;
+}
+
 async function reservedCheckout(
+  attempt: CheckoutAttempt,
   current: () => boolean,
   purchase: (renew: () => Promise<boolean>) => Promise<CheckoutOutcome>,
 ): Promise<CheckoutOutcome> {
   const billing = getFutrobClient().billing;
+  // Persist before sending. A timeout may mean the server committed without a reply.
+  const attemptId = attempt.pending ?? randomUUID();
+  if (!attempt.pending) await SecureStore.setItemAsync(attempt.key, attemptId);
+  if (!current()) return "cancelled";
   let reservationId: string | null;
   try {
-    ({ reservationId } = await billing.playerStoreCheckout({ action: "reserve" }));
+    ({ reservationId } = await billing.playerStoreCheckout({ action: "reserve", attemptId }));
   } catch (error) {
-    if (error instanceof FutrobApiError && error.status === 409) return "external";
-    throw error;
+    if (!(error instanceof FutrobApiError && error.status === 409)) throw error;
+    await SecureStore.deleteItemAsync(attempt.key);
+    return "external";
   }
   if (!reservationId) return "unavailable";
+  // Once native payment can start, a retry must never reopen this reservation.
+  await SecureStore.deleteItemAsync(attempt.key);
   if (!current()) return "cancelled";
   const id = reservationId;
   const renew = async () => {
@@ -190,6 +205,7 @@ async function reservedCheckout(
 async function checkout(
   Purchases: typeof PurchasesSDK,
   action: StoreChoice | "subscribe",
+  attempt: CheckoutAttempt,
   current: () => boolean,
 ): Promise<StoreResult | "paid" | "restored"> {
   const offering = (await Purchases.getOfferings()).all.player_plus;
@@ -205,7 +221,7 @@ async function checkout(
         choice.price === action.price,
     );
     if (!selected) return "unavailable";
-    return reservedCheckout(current, async () => {
+    return reservedCheckout(attempt, current, async () => {
       await Purchases.purchasePackage(selected.item);
       return "paid";
     });
@@ -220,7 +236,7 @@ async function checkout(
   } else {
     const { default: RevenueCatUI, PAYWALL_RESULT } = await import("react-native-purchases-ui");
     if (!current()) return "cancelled";
-    return reservedCheckout(current, async (renew) => {
+    return reservedCheckout(attempt, current, async (renew) => {
       let pending = false;
       const result = await RevenueCatUI.presentPaywall({
         offering,
@@ -263,8 +279,13 @@ export async function runPlayerStore(
     const store = await billing.openPlayerStore();
     if (!current()) return "cancelled";
     if (key.startsWith("test_") && !store.sandbox) return "unavailable";
-    if (action !== "manage" && action !== "restore" && !store.canPurchase)
-      return store.active ? "active" : "external";
+    const checkoutKey = "futrob.checkout." + store.appUserId;
+    const buying = action !== "manage" && action !== "restore";
+    if (buying && store.active) return "active";
+    if (buying && store.pausedStore) return "external";
+    const pending = buying ? await SecureStore.getItemAsync(checkoutKey) : null;
+    if (!current()) return "cancelled";
+    if (buying && !store.canPurchase && !pending) return "external";
     if (action === "manage" && !store.active) {
       if (!store.pausedStore) return "external";
       if (store.pausedStore !== "customer_center") {
@@ -289,7 +310,7 @@ export async function runPlayerStore(
       const info = await Purchases.getCustomerInfo();
       if (!current()) return "cancelled";
       if (hasUnexpiredPurchase(info, store.sandbox)) return "waiting";
-      const result = await checkout(Purchases, action, current);
+      const result = await checkout(Purchases, action, { key: checkoutKey, pending }, current);
       if (result !== "paid" && result !== "restored") return result;
       transaction = result;
     }

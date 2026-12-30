@@ -30,7 +30,7 @@ import type {
 } from "../resolve-entitlements/resolve-entitlements.use-case.ts";
 
 type StoreCheckoutCommand =
-  | { action: "reserve" }
+  | { action: "reserve"; attemptId?: string }
   | { action: "renew" | "release"; reservationId: string };
 
 // Keep a crashed device from blocking checkout indefinitely. Live paywalls renew every five minutes.
@@ -44,7 +44,7 @@ export interface PlayerPlusStore extends SubscriptionRepository {
   saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null): Promise<void>;
   optedIn(id: ActorId): Promise<boolean>;
   setOptIn(id: ActorId, enabled: boolean, now: Date): Promise<void>;
-  actorExists(id: ActorId): Promise<boolean>;
+  actorExists(id: ActorId, requireActive?: boolean): Promise<boolean>;
 }
 
 interface PlayerStoreStatus {
@@ -58,25 +58,44 @@ export interface PlayerStorePort {
   status(customer: string, now: Date): Promise<PlayerStoreStatus>;
 }
 
-// A paused subscription can resume billing even while access is suspended.
-export function storeBlocksPurchase(status: PlayerStoreStatus): boolean {
-  return status.active || status.renewalPending;
-}
-
 function pausedStore(status: PlayerStoreStatus | null) {
   if (!status || status.active || !status.renewalPending) return {};
   return { pausedStore: status.renewalStore ?? ("customer_center" as const) };
 }
 
-export async function mobileStoreStatus(
-  store: PlayerStorePort | undefined,
-  subscriptions: PlayerPlusStore,
-  actor: ActorId,
-  clock: ClockPort,
+// Lookup can take seconds. Never carry a transaction or an actor lock across the network.
+export async function inspectPlayerStore(
+  {
+    mobileStore,
+    subscriptions,
+    clock,
+  }: Pick<Dependencies, "mobileStore" | "subscriptions" | "clock">,
+  actorId: ActorId,
+  customerMode: "existing" | "ensure",
 ) {
-  if (!store) return null;
-  const customer = await subscriptions.storeCustomer(actor);
-  return customer === null ? null : store.status(customer, clock.now());
+  const customer =
+    customerMode === "ensure" && mobileStore
+      ? await subscriptions.ensureStoreCustomer(actorId)
+      : await subscriptions.storeCustomer(actorId);
+  const checkedAt = clock.now();
+  const status = customer && mobileStore ? await mobileStore.status(customer, checkedAt) : null;
+  return { customer, checkedAt, status };
+}
+
+type StoreCheck = Awaited<ReturnType<typeof inspectPlayerStore>>;
+
+// Both checkouts re-read local ownership and competing leases under the same actor lock.
+// Include leases that were still live when the provider lookup started.
+export async function storeAllowsCheckout(
+  subscriptions: PlayerPlusStore,
+  actorId: ActorId,
+  check: StoreCheck,
+  attemptId?: string,
+) {
+  if (check.status?.active || check.status?.renewalPending) return false;
+  if ((await subscriptions.storeCustomer(actorId)) !== check.customer) return false;
+  const held = await subscriptions.storeCheckout(actorId, check.checkedAt);
+  return held === null || held === attemptId;
 }
 
 interface Dependencies {
@@ -123,9 +142,9 @@ export class PlayerPlus {
   }
 
   private async readStoreStatus(actorId: ActorId) {
-    const { mobileStore, subscriptions, clock } = this.deps;
+    if (!this.deps.mobileStore) return null;
     try {
-      return await mobileStoreStatus(mobileStore, subscriptions, actorId, clock);
+      return (await inspectPlayerStore(this.deps, actorId, "existing")).status;
     } catch (cause) {
       // Keep independently granted access available during a store outage.
       if (cause instanceof PaymentProviderUnavailable) return null;
@@ -133,38 +152,43 @@ export class PlayerPlus {
     }
   }
 
-  async openStore(actorId: ActorId, accountActive: boolean) {
-    const { mobileStore, subscriptions, payments, personal, clock } = this.deps;
-    if (!mobileStore) return null;
-    const appUserId = await subscriptions.ensureStoreCustomer(actorId);
-    if (!appUserId) return null;
-    const status = await mobileStore.status(appUserId, clock.now());
-    // Reservation runs on one transaction connection. Stop at the first purchase blocker.
-    const canPurchase =
-      accountActive &&
-      !storeBlocksPurchase(status) &&
-      !(await subscriptions.storeCheckout(actorId, clock.now())) &&
+  private async canReserve(actorId: ActorId, check: StoreCheck, attemptId?: string) {
+    const { subscriptions, payments, personal } = this.deps;
+    return (
+      Boolean(check.customer && check.status) &&
+      (await storeAllowsCheckout(subscriptions, actorId, check, attemptId)) &&
       !(await payments?.current({ type: "actor", actorId })) &&
       !(await personal.execute(actorId)).playerPremiumInsights &&
-      !(await this.eligible(actorId));
+      !(await this.eligible(actorId))
+    );
+  }
+
+  async openStore(actorId: ActorId, accountActive: boolean) {
+    if (!this.deps.mobileStore) return null;
+    const check = await inspectPlayerStore(this.deps, actorId, "ensure");
+    if (!check.customer || !check.status) return null;
     return {
-      appUserId,
-      sandbox: mobileStore.sandbox,
-      active: status.active,
-      ...pausedStore(status),
-      canPurchase,
+      appUserId: check.customer,
+      sandbox: this.deps.mobileStore.sandbox,
+      active: check.status.active,
+      ...pausedStore(check.status),
+      canPurchase: accountActive && (await this.canReserve(actorId, check)),
     };
   }
 
   async storeCheckout(actorId: ActorId, accountActive: boolean, command: StoreCheckoutCommand) {
     const { subscriptions, clock, ids } = this.deps;
+    if (!accountActive && command.action !== "release") return null;
+    const check =
+      command.action === "reserve" ? await inspectPlayerStore(this.deps, actorId, "ensure") : null;
     return subscriptions.withActorLock(actorId, async () => {
-      if (!accountActive && command.action !== "release") return null;
+      if (command.action !== "release" && !(await subscriptions.actorExists(actorId, true)))
+        return null;
       let reservationId: string;
       if (command.action === "reserve") {
-        const store = await this.openStore(actorId, accountActive);
-        if (!store?.canPurchase) return null;
-        reservationId = ids.generate();
+        if (!check || !(await this.canReserve(actorId, check, command.attemptId))) return null;
+        // A lost response can be replayed only by the same attempt on the same account.
+        reservationId = command.attemptId ?? ids.generate();
       } else {
         const current = await subscriptions.storeCheckout(actorId, clock.now());
         if (current !== command.reservationId) return null;

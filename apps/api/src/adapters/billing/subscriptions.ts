@@ -74,10 +74,11 @@ const UPSERT_COLUMNS = `id, subject_type, organization_id, actor_id, plan_key, s
 export class PostgresSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly pool: Pool) {}
 
-  async actorExists(id: ActorId) {
+  async actorExists(id: ActorId, requireActive = false) {
     const result = await getPgExecutor(this.pool).query(
-      "SELECT 1 FROM actors WHERE id=$1 AND deleted_at IS NULL FOR SHARE",
-      [id],
+      `SELECT 1 FROM actors WHERE id=$1 AND deleted_at IS NULL
+       AND (NOT $2 OR deletion_requested_at IS NULL) FOR SHARE`,
+      [id, requireActive],
     );
     return result.rows.length > 0;
   }

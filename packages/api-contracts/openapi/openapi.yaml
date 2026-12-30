@@ -42020,6 +42020,9 @@ components:
               type: string
               enum:
                 - reserve
+            attemptId:
+              type: string
+              format: uuid
           required:
             - action
           additionalProperties: false

@@ -57,6 +57,7 @@ const refresh = vi.fn();
 describe("Player Plus native store", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
+    paywall.mockReset();
     vi.stubGlobal("__DEV__", true);
     vi.stubEnv("EXPO_PUBLIC_REVENUECAT_TEST_API_KEY", "test_fixture");
     await saveSession({
@@ -111,6 +112,31 @@ describe("Player Plus native store", () => {
     expect(paywall).not.toHaveBeenCalled();
     expect(sdk.purchasePackage).not.toHaveBeenCalled();
   });
+  it("recovers a committed reservation after the response is lost, then retires its attempt before paying", async () => {
+    const attempts: string[] = [];
+    let appUserId = customer.appUserId;
+    installFakeApi({
+      "/players/me/plan/store": (_url, init) => {
+        if (init?.method !== "PUT")
+          return Response.json({ ...customer, appUserId, canPurchase: attempts.length === 0 });
+        const command = JSON.parse(String(init.body));
+        attempts.push(command.attemptId);
+        if (attempts.length === 1) throw new TypeError("Disconnected after commit");
+        return Response.json({ reservationId: command.attemptId });
+      },
+    });
+    const subscribe = () => runPlayerStore("subscribe", getSessionGeneration(), refresh);
+    paywall.mockResolvedValueOnce("PURCHASED");
+    expect(await subscribe()).toBe("unavailable");
+    appUserId = "another-customer";
+    expect(await subscribe()).toBe("external");
+    expect(paywall).not.toHaveBeenCalled();
+    appUserId = customer.appUserId;
+    expect(await subscribe()).toBe("waiting");
+    expect(attempts).toEqual([expect.any(String), attempts[0]]);
+    expect(await subscribe()).toBe("external");
+    expect(paywall).toHaveBeenCalledOnce();
+  });
   it("reserves before displaying the paywall and releases only its own cancellation", async () => {
     const events: unknown[] = [];
     installFakeApi({
@@ -127,7 +153,7 @@ describe("Player Plus native store", () => {
     });
     expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("cancelled");
     expect(events).toEqual([
-      { action: "reserve" },
+      { action: "reserve", attemptId: expect.any(String) },
       "paywall",
       { action: "release", reservationId: "checkout-1" },
     ]);
