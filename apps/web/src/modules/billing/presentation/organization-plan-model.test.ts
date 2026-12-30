@@ -1,7 +1,13 @@
 import type { GetOrganizationPlanResponse } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
-import { planStatus, requestablePlans, usageLevel, usageRows } from "./organization-plan-model.ts";
-import { freePlanFixture } from "./organization-plan.fixtures.ts";
+import {
+  planStatus,
+  purchasablePlans,
+  requestablePlans,
+  usageLevel,
+  usageRows,
+} from "./organization-plan-model.ts";
+import { freePlanFixture, proPlanFixture } from "./organization-plan.fixtures.ts";
 
 describe("organization plan model", () => {
   it("rates usage against limits, with unlimited kept apart", () => {
@@ -25,6 +31,21 @@ describe("organization plan model", () => {
       ["staffMembers", "ok", 50, 1],
       ["providerSyncJobs", "near", (50 / 60) * 100, 10],
     ]);
+  });
+
+  it("sells only plans above an active one, and a trialed plan as is", () => {
+    const trial = {
+      status: "trialing" as const,
+      trialEndsAt: "2026-12-01T00:00:00.000Z",
+    };
+    expect(purchasablePlans(freePlanFixture)).toEqual(["pro", "league"]);
+    expect(purchasablePlans(proPlanFixture)).toEqual(["league"]);
+    expect(
+      purchasablePlans({
+        ...proPlanFixture,
+        subscription: { ...proPlanFixture.subscription!, state: trial },
+      }),
+    ).toEqual(["pro", "league"]);
   });
 
   it("offers only paid plans above the current one and reads a lapsed subscription as free", () => {

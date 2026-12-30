@@ -56,6 +56,11 @@ export function requestablePlans(key: OrganizationPlanKey): readonly Requestable
   return [];
 }
 
+/** Plans on sale: an active plan leaves only the ones above it; a trial can be bought as is. */
+export function purchasablePlans(plan: GetOrganizationPlanResponse): readonly RequestablePlanKey[] {
+  return requestablePlans(planStatus(plan).kind === "active" ? plan.plan.key : "free");
+}
+
 export type PlanStatusView =
   | { readonly kind: "default" }
   | { readonly kind: "active" }
