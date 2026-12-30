@@ -26,6 +26,7 @@ import {
 } from "./organization-plan-sections.tsx";
 import { PaymentControls } from "./payment-controls.tsx";
 import { OrganizationPlanSkeleton } from "./organization-plan-skeleton.tsx";
+import { purchasablePlans } from "./organization-plan-model.ts";
 import { styles } from "./organization-plan.styles.ts";
 
 export type OrganizationPlanState =
@@ -192,6 +193,7 @@ export function OrganizationPlanPageView({
                       organizationId={organizationId}
                       manual={summary(true)}
                       comparison={summary(false)}
+                      purchasable={purchasablePlans(state.plan)}
                     />
                   ) : (
                     summary(true)

@@ -10,6 +10,7 @@ import type {
   PlayerPaymentCommandInput,
   PlayerPaymentStatus,
   PlayerPlan,
+  RequestablePlanKey,
 } from "@futrob/api-contracts";
 import {
   Button,
@@ -59,6 +60,7 @@ export function PaymentControls({
   organizationId,
   manual,
   comparison,
+  purchasable,
   player,
   renderPlayer,
   onHandoff,
@@ -70,6 +72,7 @@ export function PaymentControls({
       organizationId?: never;
       manual?: never;
       comparison?: never;
+      purchasable?: never;
     }
   | {
       player?: never;
@@ -78,6 +81,8 @@ export function PaymentControls({
       organizationId: string;
       manual: ReactNode;
       comparison: ReactNode;
+      /** Plans the organization does not have yet. */
+      purchasable: readonly RequestablePlanKey[];
     }) {
   const { t, locale } = useI18n();
   const id = useId();
@@ -187,11 +192,13 @@ export function PaymentControls({
   if (!player && data && !data.enabled) return manual;
   const busy = action.isPending || status.isFetching;
   const needsCard = data?.provider === "culqi";
-  const canBuy = !player || (!player.eligible && !player.personal && data?.enabled !== false);
-  const plans = player ? (["player_premium"] as const) : (["pro", "league"] as const);
+  const plans = player ? (["player_premium"] as const) : purchasable;
+  const canBuy = player
+    ? !player.eligible && !player.personal && data?.enabled !== false
+    : plans.length > 0;
   const controls = (
     <>
-      {data && !data.provider ? manual : comparison}
+      {data && (!data.provider || (!order && !canBuy)) ? manual : comparison}
       {!order && canBuy ? (
         <BillingCountrySelect
           id={id}

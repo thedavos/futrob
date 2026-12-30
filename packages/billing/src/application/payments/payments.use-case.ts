@@ -21,6 +21,7 @@ import type { PlayerPlusStore } from "../player-plus/player-plus.ts";
 import { subscriptionGrantsPlan } from "../../domain/policies/effective-plan.ts";
 import type { SubscriptionSubject, SubscriptionState } from "../../domain/entities/subscription.ts";
 import { BILLING_PERMISSION } from "../../domain/policies/billing-permissions.ts";
+import { manualGrantIncludes } from "../../domain/policies/manual-grant.ts";
 import {
   BillingForbidden,
   CheckoutDeclined,
@@ -166,6 +167,9 @@ export class PaymentsUseCase {
         if (subject.type === "actor") {
           const previous = await subscriptions.findForActor(subject.actorId);
           if (previous && subscriptionGrantsPlan(previous, this.deps.clock.now())) conflict();
+        } else if (input.plan !== "player_premium") {
+          const granted = await subscriptions.findForOrganization(subject.organizationId);
+          if (granted && manualGrantIncludes(granted, input.plan)) conflict();
         }
         await store.reserve(order, {
           actorId,
