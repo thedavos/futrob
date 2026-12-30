@@ -1,6 +1,4 @@
 import { svgTextStyle } from "@/ui/text";
-import background from "../../../assets/player/background-default.png";
-import { imageSource } from "@/ui/player-art";
 import { useState, type Ref } from "react";
 import Svg, { Circle, G, Image, Path, Rect, Text } from "react-native-svg";
 import type { PlayerCardDto } from "@futrob/api-contracts";
@@ -80,18 +78,16 @@ export function PlayerCardSvg({
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
     >
       <Rect width={WIDTH} height={HEIGHT} fill={color("background")} />
+      {/* Keep the lower accent below the footer in the shared 4:5 viewBox. */}
+      <Path d="M935 1350 1080 1205 M965 310 1080 195" stroke={color("accent")} strokeWidth={5} />
       {themeId === "graphite" ? (
-        <Image
-          href={imageSource(background)}
-          x={0}
-          y={0}
-          width={WIDTH}
-          height={HEIGHT}
-          preserveAspectRatio="xMidYMid slice"
+        <Path
+          d="M995 1350 1080 1265"
+          stroke={color("track")}
+          strokeWidth={30}
+          strokeLinecap="square"
         />
-      ) : (
-        <Path d="M495 1350 1080 765 M965 310 1080 195" stroke={color("accent")} strokeWidth={5} />
-      )}
+      ) : null}
 
       <G transform={`translate(${MARGIN + 8} 92) scale(0.15) translate(-240 -197)`}>
         <Path d={LOGO_PATH} fillRule="evenodd" fill={color("accent")} />
