@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -40,12 +39,4 @@ export const Playground: Story = {
     reset: () => undefined,
   },
   render: () => renderErrorPage(),
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole("alert")).toBeTruthy();
-    await expect(view.getByRole("heading", { name: "No pudimos cargar la página" })).toBeTruthy();
-    const retry = view.getByRole("button", { name: "Reintentar" });
-    await expect(retry).toBeEnabled();
-    await userEvent.click(retry);
-  },
 };

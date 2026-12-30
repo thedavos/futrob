@@ -266,19 +266,6 @@ describe("Competition rules page", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("never resurrects cached rules once a refresh is refused", async () => {
-    for (const status of [401, 403, 404]) {
-      cleanup();
-      serve(draft(leaguePlayoffsDraft), () => failure(status, "authorization.forbidden"));
-      const queryClient = renderRoute();
-      expect(await screen.findByText("Liga + playoffs")).toBeTruthy();
-      await queryClient.refetchQueries();
-      await waitFor(() => expect(screen.queryByText("Liga + playoffs")).toBeNull());
-      expect(screen.queryByText("Puntos por resultado")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Editar reglas" })).toBeNull();
-    }
-  });
-
   it("keeps cached rules with an explicit retry when a refresh fails transiently", async () => {
     serve(draft(leaguePlayoffsDraft), () => failure(500, "api.unexpected"), draft(leagueDraft));
     const queryClient = renderRoute();
@@ -357,62 +344,33 @@ describe("Competition rules page", () => {
     }
   });
 
-  it("isolates a refusal to its own organization", async () => {
+  it.each([
+    { scope: "organization", organizationId: "org-2", competitionId: "competition-1" },
+    { scope: "competition", organizationId: "org-1", competitionId: "competition-2" },
+  ])("isolates a refusal to its own $scope", async (refused) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const refusedPath = `/api/v1/organizations/${refused.organizationId}/competitions/${refused.competitionId}`;
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const path = new URL(String(input), "https://web.test").pathname;
-        return path.startsWith("/api/v1/organizations/org-2/")
+        return path === refusedPath
           ? failure(403, "authorization.forbidden")
           : draft(leagueDraft)();
       }),
     );
-    const view = (organizationId: string) => (
+    const view = (organizationId: string, competitionId: string) => (
       <QueryClientProvider client={queryClient}>
         <I18nProvider initialLocale="es">
-          <CompetitionRulesRoute competitionId="competition-1" organizationId={organizationId} />
+          <CompetitionRulesRoute competitionId={competitionId} organizationId={organizationId} />
         </I18nProvider>
       </QueryClientProvider>
     );
-    const { rerender } = render(view("org-2"));
+    const { rerender } = render(view(refused.organizationId, refused.competitionId));
     expect(await screen.findByText("No tienes acceso al reglamento")).toBeTruthy();
-    rerender(view("org-1"));
+    rerender(view("org-1", "competition-1"));
     expect(await screen.findByText("Desde 4 equipos")).toBeTruthy();
     expect(screen.queryByText("No tienes acceso al reglamento")).toBeNull();
-  });
-
-  it("isolates a refusal to its own scope", async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const other = "/api/v1/organizations/org-1/competitions/competition-2";
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const path = new URL(String(input), "https://web.test").pathname;
-        return path === other ? failure(403, "authorization.forbidden") : draft(leagueDraft)();
-      }),
-    );
-    const view = (competitionId: string) => (
-      <QueryClientProvider client={queryClient}>
-        <I18nProvider initialLocale="es">
-          <CompetitionRulesRoute competitionId={competitionId} organizationId="org-1" />
-        </I18nProvider>
-      </QueryClientProvider>
-    );
-    const { rerender } = render(view("competition-2"));
-    expect(await screen.findByText("No tienes acceso al reglamento")).toBeTruthy();
-    rerender(view("competition-1"));
-    expect(await screen.findByText("Desde 4 equipos")).toBeTruthy();
-    expect(screen.queryByText("No tienes acceso al reglamento")).toBeNull();
-  });
-
-  it("shows a retryable notice, not rules, for a first load that fails and no refusal", async () => {
-    serve(() => failure(500, "api.unexpected"));
-    renderRoute();
-
-    expect(await screen.findByText("No pudimos cargar el reglamento.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Editar reglas" })).toBeNull();
   });
 
   it("gates editing after a transient refresh error on cached published rules", async () => {

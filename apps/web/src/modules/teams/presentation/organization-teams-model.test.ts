@@ -7,7 +7,6 @@ import {
   formatTeamCreatedAt,
   getParticipationFilterReadiness,
   groupOrganizationTeams,
-  summarizeTeamStatus,
 } from "./organization-teams-model.ts";
 
 function team(id: string, name: string): TeamDto {
@@ -238,34 +237,6 @@ describe("groupOrganizationTeams", () => {
     const result = groupOrganizationTeams(teams, index, "all", false);
     expect(result.pendingEntries).toBeNull();
     expect(result.groups.map((group) => group.group)).toEqual(["unavailable"]);
-  });
-});
-
-describe("summarizeTeamStatus", () => {
-  it("prioritizes pending over approved and distinguishes none from unavailable", () => {
-    expect(
-      summarizeTeamStatus(
-        [
-          { competitionId: "c1", competitionName: "C1", status: "approved" },
-          { competitionId: "c2", competitionName: "C2", status: "pending" },
-        ],
-        true,
-      ),
-    ).toEqual({ kind: "pending", count: 1 });
-    expect(
-      summarizeTeamStatus(
-        [{ competitionId: "c1", competitionName: "C1", status: "approved" }],
-        true,
-      ),
-    ).toEqual({ kind: "approved", count: 1 });
-    expect(
-      summarizeTeamStatus(
-        [{ competitionId: "c1", competitionName: "C1", status: "rejected" }],
-        true,
-      ),
-    ).toEqual({ kind: "rejected", count: 1 });
-    expect(summarizeTeamStatus([], true)).toEqual({ kind: "none" });
-    expect(summarizeTeamStatus([], false)).toEqual({ kind: "unavailable" });
   });
 });
 

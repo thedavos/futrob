@@ -49,6 +49,7 @@ describe("portal head", () => {
     expect(metaContent(head, "og:image")).toMatch(/^https:\/\/futrob\.com\/.+|^data:/);
     expect(metaContent(head, "og:image")).toBe(metaContent(head, "twitter:image"));
     expect(metaContent(head, "og:image:alt")).toBe("Copa Barranco");
+    expect(metaContent(head, "og:image:width")).toBe("1254");
   });
 
   it("previews with the uploaded cover and claims no pixel size it does not know", () => {
@@ -66,18 +67,6 @@ describe("portal head", () => {
     expect(metaContent(head, "twitter:image")).toBe(uploaded);
     expect(metaContent(head, "og:image:width")).toBeUndefined();
     expect(metaContent(head, "og:image:height")).toBeUndefined();
-  });
-
-  it("falls back to the absolute preset illustration with its size when no cover was uploaded", () => {
-    const head = portalHead({
-      origin: "https://futrob.com",
-      ref,
-      competition: { ...competition, coverImageUrl: null },
-      section: null,
-      t,
-    });
-
-    expect(metaContent(head, "og:image:width")).toBe("1254");
   });
 });
 

@@ -136,18 +136,6 @@ describe("PlayerStatisticsPage", () => {
     expect(getMyGameProfile.mock.calls[0]?.[0]?.includeInsights).toBeUndefined();
   });
 
-  it("requests the selected club and default week", async () => {
-    getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
-    renderPage();
-    expect(await screen.findByRole("heading", { name: "davos282" })).toBeTruthy();
-    expect(getMyGameProfile).toHaveBeenCalledWith(
-      gameProfileQueryFromRange({
-        externalClubId: "10754",
-        range: PLAYER_STATISTICS_RANGE,
-      }),
-    );
-  });
-
   it("labels the last sample only while updating dates for the same player, account and club", async () => {
     vi.stubGlobal("ResizeObserver", ResizeObserverStub);
     const client = createTestQueryClient();

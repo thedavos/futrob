@@ -218,7 +218,7 @@ export function groupOrganizationTeams(
   };
 }
 
-export function summarizeTeamStatus(
+function summarizeTeamStatus(
   entries: readonly TeamParticipation[],
   complete: boolean,
 ): TeamStatusSummary {

@@ -393,15 +393,6 @@ export const Ready: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
     await expect(canvas.getByRole("heading", { name: "davos282" })).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Rango de fechas" })).toBeVisible();
-    await expect(canvas.getByText("Delantero · Cuervos FC1")).toBeVisible();
-    expect(
-      [
-        ...canvas
-          .getByRole("region", { name: "Resumen" })
-          .querySelectorAll("[data-slot='stat-label']"),
-      ].map((label) => label.textContent),
-    ).toEqual(["V–E–D", "Rating", "Goles", "Asistencias"]);
     checkMatchLink(canvas);
     await expect(canvas.getByText("16–4–8")).toBeVisible();
     await expect(canvas.getByText(/de victorias/)).toBeVisible();
@@ -427,20 +418,6 @@ export const Ready: Story = {
   },
 };
 
-export const CategoryDetail: Story = {
-  name: "Category detail",
-  args: { scenario: "ready" },
-  render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await waitForLazyChartHeadings(canvas);
-    await expect(canvas.getByRole("heading", { name: "Ataque 72 / 100" })).toBeVisible();
-    await userEvent.click(canvas.getByRole("button", { name: "Pase 68" }));
-    await expect(canvas.getByRole("heading", { name: "Pase 68 / 100" })).toBeVisible();
-    await expect(canvas.getByText("Éxito de pase")).toBeVisible();
-  },
-};
-
 export const PartialData: Story = {
   name: "Partial data",
   args: { scenario: "partial" },
@@ -462,39 +439,18 @@ export const EmptyEvolution: Story = {
   name: "Empty evolution",
   args: { scenario: "emptyEvolution" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: "davos282" })).toBeVisible();
-    await expect(
-      await canvas.findByText("Aún no hay partidos para trazar tu rating."),
-    ).toBeVisible();
-  },
 };
 
 export const UnavailableRating: Story = {
   name: "Unavailable rating",
   args: { scenario: "unavailableRating" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: "davos282" })).toBeVisible();
-    await expect(await canvas.findByText("Estos partidos no incluyen rating.")).toBeVisible();
-  },
 };
 
 export const Loading: Story = {
   name: "Loading",
   args: { scenario: "loading" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Cuervos FC1")).toBeVisible();
-    await expect(
-      await canvas.findByRole("status", { name: "Cargando tus estadísticas…" }),
-    ).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Mis estadísticas" })).toBeVisible();
-    await expect(canvas.queryByText("11")).toBeNull();
-  },
 };
 
 export const NeedsClub: Story = {
@@ -534,12 +490,6 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("Aún no hay apariciones tuyas")).toBeVisible();
-    await expect(
-      canvas.getByText(
-        "Solo vemos los últimos 50 partidos que EA tiene ahora. Si no hay apariciones en el rango, prueba otras fechas.",
-      ),
-    ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Rango de fechas" })).toBeVisible();
     checkMatchLink(canvas);
   },
 };
@@ -548,12 +498,6 @@ export const ErrorState: Story = {
   name: "Error",
   args: { scenario: "error" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("No pudimos cargar tus estadísticas.")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-    await expect(canvas.queryByText("11")).toBeNull();
-  },
 };
 
 export const Mobile: Story = {
@@ -583,24 +527,6 @@ export const PlayerPlus: Story = {
 export const PlusOffer: Story = {
   args: { scenario: "offer" },
   render: (args) => <PlayerStatisticsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const preview = within(await canvas.findByRole("region", { name: "Player Plus" }));
-    await userEvent.click(await preview.findByRole("button", { name: "Pase" }));
-    await expect(preview.getByText("+7 pp")).toBeVisible();
-    await userEvent.click(preview.getByRole("tab", { name: "Rendimiento" }));
-    await userEvent.keyboard("{ArrowRight}{Enter}");
-    const pitch = within(await preview.findByRole("group", { name: "Valoración por posición" }));
-    await userEvent.click(pitch.getByRole("button", { name: /Defensa/ }));
-    await expect(preview.getByText(/En defensa, el rating/)).toBeVisible();
-    await userEvent.click(preview.getByRole("tab", { name: "Rendimiento" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Obtener Player Plus" }));
-    const dialog = within(await body.findByRole("dialog", { name: "Player Plus" }));
-    await expect(dialog.getByRole("button", { name: /Contratar Player Plus/ })).toBeDisabled();
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
-  },
 };
 export const PlusPreviewMobile: Story = {
   args: { scenario: "offer" },

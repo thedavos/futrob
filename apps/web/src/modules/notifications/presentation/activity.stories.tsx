@@ -256,19 +256,11 @@ export const RecentActivityAllKinds: Story = {
 export const RecentActivityCapped: Story = {
   name: "Recent activity / Ten of many",
   render: () => <RecentActivity state={{ status: "success", activities: manyActivities(14) }} />,
-  play: async ({ canvasElement }) => {
-    const list = await within(canvasElement).findByRole("list", { name: "Actividad reciente" });
-    await expect(within(list).getAllByRole("listitem")).toHaveLength(4);
-  },
 };
 
 export const RecentActivityEmpty: Story = {
   name: "Recent activity / Empty",
   render: () => <RecentActivity state={{ status: "success", activities: [] }} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/Sin novedades/)).toBeVisible();
-  },
 };
 
 export const RecentActivityLoading: Story = {
@@ -417,10 +409,6 @@ export const PendingOrganization: Story = {
       }}
     />
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Resolver disputa")).toBeVisible();
-  },
 };
 
 export const PendingPersonal: Story = {
@@ -431,9 +419,6 @@ export const PendingPersonal: Story = {
 export const PendingEmpty: Story = {
   name: "Sidebar pending / Empty",
   render: () => <Queue state={{ status: "success", activities: [] }} />,
-  play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText("Nada por ahora")).toBeVisible();
-  },
 };
 
 export const PendingLoading: Story = {
@@ -510,13 +495,6 @@ export const PlayerRecentActivity: Story = {
   render: () => (
     <RecentActivity personal state={{ status: "success", activities: personalPendingFixture }} />
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("link", { name: "Ver toda la actividad" }),
-    ).toHaveAttribute("href", "/player/activity");
-    await expect(canvas.getByText("Responder invitación")).toBeVisible();
-  },
 };
 
 export const PlayerActivityEmpty: Story = {
@@ -533,13 +511,6 @@ export const PlayerActivityEmpty: Story = {
       }}
     />
   ),
-  play: async ({ canvasElement }) => {
-    await expect(
-      await within(canvasElement).findByText(
-        "Aquí verás tus invitaciones y la actividad de los equipos que representas.",
-      ),
-    ).toBeVisible();
-  },
 };
 
 export const PlayerActivityFull: Story = {

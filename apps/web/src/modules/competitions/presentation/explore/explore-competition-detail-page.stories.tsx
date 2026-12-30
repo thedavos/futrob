@@ -548,5 +548,3 @@ export const Retry: Story = {
     await expect(await c.findByRole("heading", { name: "Liga Nocturna" })).toBeVisible();
   },
 };
-
-export const ApplyForm: Story = { args: { scenario: "registrationOpen" }, render: Ready.render };

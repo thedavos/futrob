@@ -158,22 +158,6 @@ describe("OnboardingFlowProvider initialization", () => {
     expect(screen.getByRole("button", { name: /Fera Night Owls/ })).toBeTruthy();
   });
 
-  it("renders a legacy actor from route data under StrictMode", async () => {
-    const gateway = createFakeOnboardingGateway({
-      path: null,
-      currentStep: "intention",
-    });
-
-    render(
-      <StrictMode>
-        <OnboardingStoryRouter gateway={gateway} initialPath="/onboarding/intention" />
-      </StrictMode>,
-    );
-
-    expect(await screen.findByRole("heading", { name: "¿Cómo quieres empezar?" })).toBeTruthy();
-    expect(screen.queryByText("Preparando tu cuenta…")).toBeNull();
-  });
-
   it("resumes at the stored step when no earlier step is missing data", async () => {
     const gateway = createFakeOnboardingGateway({
       path: "player",

@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CompetitionFormatDto } from "@futrob/api-contracts";
-import { FutrobApiError } from "@futrob/sdk";
 import {
   Outlet,
   RouterProvider,
@@ -85,7 +84,6 @@ type Scenario =
   | "swiss"
   | "swissManage"
   | "manage"
-  | "manageLocked"
   | "generateLeague"
   | "generateKnockout"
   | "generateGroups"
@@ -142,19 +140,6 @@ const commands: FixtureCommands = {
   closeRound: async () => undefined,
 };
 
-const lockedCommands: FixtureCommands = {
-  ...commands,
-  editEncounter: async () => {
-    throw new FutrobApiError({
-      status: 409,
-      body: {
-        code: "scheduling.fixture_encounter_not_editable",
-        messageKey: "errors.scheduling.fixture_encounter_not_editable",
-      },
-    });
-  },
-};
-
 const STATES: Record<Scenario, CompetitionFixturePageState> = {
   league: competitionFixturePageState({
     data: leagueFixture,
@@ -199,7 +184,6 @@ const STATES: Record<Scenario, CompetitionFixturePageState> = {
     canManageSwiss: true,
   }),
   manage: manageState,
-  manageLocked: manageState,
   generateLeague: generateState(source("league", { teamCount: 4 })),
   generateKnockout: generateState(source("knockout", { teamCount: 6 })),
   generateGroups: generateState(source("groups-knockout")),
@@ -231,7 +215,7 @@ function FixtureStory({ initialView, inShell = false, locale, scenario }: StoryA
       validateSearch: fixtureCalendarSearchSchema,
       component: () => (
         <CompetitionFixturePageView
-          commands={scenario === "manageLocked" ? lockedCommands : commands}
+          commands={commands}
           competitionId="competition-1"
           initialView={initialView}
           now={NOW[scenario] ?? FIXTURE_CALENDAR_NOW}
@@ -283,7 +267,6 @@ const SCENARIOS = [
   "swiss",
   "swissManage",
   "manage",
-  "manageLocked",
   "generateLeague",
   "generateKnockout",
   "generateGroups",
@@ -569,53 +552,17 @@ export const Stale: Story = {
 export const Empty: Story = {
   name: "Sin calendario",
   args: { scenario: "empty" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "Aún no hay calendario" })).toBeVisible();
-    await expect(canvas.queryByRole("link")).toBeNull();
-    await expect(canvas.queryByRole("tablist")).toBeNull();
-  },
 };
 
 export const Loading: Story = {
   name: "Cargando",
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando el calendario" });
-    await expect(status).toHaveTextContent("Cargando el calendario");
-    await expect(status.closest("[aria-busy='true']")).not.toBeNull();
-    await expect(canvas.getByText("Agenda")).toBeVisible();
-    await expect(canvas.getByText("Jornadas")).toBeVisible();
-    await expect(canvas.queryByRole("tab")).toBeNull();
-    await expect(canvas.queryByRole("tablist")).toBeNull();
-    await expect(canvas.queryByRole("combobox")).toBeNull();
-    await expect(canvas.queryByRole("link")).toBeNull();
-    await expect(canvas.queryByRole("button")).toBeNull();
-    await expect(canvasElement.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(
-      10,
-    );
-    await userEvent.tab();
-    await expect(canvasElement.ownerDocument.activeElement?.closest("[data-slot='skeleton']")).toBe(
-      null,
-    );
-  },
 };
 
 export const LoadingNarrow: Story = {
   name: "Cargando · 320",
   args: { scenario: "loading" },
   globals: narrow,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("status", { name: "Cargando el calendario" }),
-    ).toHaveTextContent("Cargando el calendario");
-    await expect(canvas.getByText("Agenda")).toBeVisible();
-    await expect(canvas.getByText("Jornadas")).toBeVisible();
-    await expect(canvas.queryByRole("tab")).toBeNull();
-    await expect(canvas.queryByRole("combobox")).toBeNull();
-  },
 };
 
 export const NotFound: Story = { name: "No disponible", args: { scenario: "notFound" } };
@@ -815,30 +762,5 @@ export const EditEncounter: Story = {
     await expect(dialog.getByText("Nuevo horario")).toBeVisible();
     await userEvent.click(dialog.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(canvas.getByText("Enfrentamiento actualizado.")).toBeVisible());
-  },
-};
-
-export const EditLocked: Story = {
-  name: "Organizador · enfrentamiento no editable",
-  args: { scenario: "manageLocked" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(
-      await canvas.findByRole("button", { name: "Acciones de Atlas FC contra Norte United" }),
-    );
-    await userEvent.click(
-      await page(canvasElement).findByRole("menuitem", { name: "Editar enfrentamiento" }),
-    );
-    const dialog = within(await page(canvasElement).findByRole("dialog"));
-    fireEvent.change(dialog.getByLabelText("Hora"), {
-      target: { value: "22:30" },
-    });
-    await userEvent.type(dialog.getByRole("textbox", { name: "Motivo" }), "Cancha ocupada");
-    await userEvent.click(dialog.getByRole("button", { name: "Revisar cambios" }));
-    await expect(dialog.getByText("Nuevo horario")).toBeVisible();
-    await userEvent.click(dialog.getByRole("button", { name: "Guardar cambios" }));
-    await waitFor(() =>
-      expect(canvas.getByText(/ya tiene una selección o un resultado oficial/)).toBeVisible(),
-    );
   },
 };

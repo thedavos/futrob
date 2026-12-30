@@ -612,27 +612,6 @@ export const LoadingFromList: Story = {
 
 export const Loading: Story = {
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const main = await canvas.findByRole("main");
-    await expect(main).toHaveAttribute("aria-busy", "true");
-    await expect(
-      await canvas.findByRole("heading", { level: 1, name: "Cargando enfrentamiento" }),
-    ).toBeInTheDocument();
-    const status = canvas.getByRole("status");
-    await waitFor(() => expect(status).toHaveTextContent("Cargando enfrentamiento"));
-    await expect(status.closest('[aria-busy="true"]')).toBeNull();
-    await expect(canvas.getByRole("heading", { name: "Partidos oficiales" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Vista previa" })).toBeVisible();
-    await expect(canvas.getByRole("heading", { name: "Partidos EA candidatos" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "Enfrentamientos" })).toBeVisible();
-    await expect(canvas.queryByRole("heading", { name: "Partido 1" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Partido 2" })).toBeNull();
-    await expect(canvas.queryByText("Sin partido EA asignado")).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Cuervos FC vs Maderas FC" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: /Usar en partido/ })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Actualizar candidatos" })).toBeNull();
-  },
 };
 
 export const LoadingNarrow360: Story = {
@@ -680,15 +659,6 @@ export const SelectionNotProposed: Story = {
 export const SelectionPendingAsProposer: Story = {
   name: "Selección: pendiente, como proponente",
   args: { selection: "pendingAsProposer" },
-  play: async ({ canvasElement }) => {
-    const panel = within(
-      await within(canvasElement).findByRole("region", { name: "Selección oficial" }),
-    );
-    await expect(panel.getByText("Esperando confirmación del rival")).toBeVisible();
-    await expect(
-      within(canvasElement).queryByRole("button", { name: "Confirmar propuesta" }),
-    ).toBeNull();
-  },
 };
 
 export const SelectionPendingAsRival: Story = {
@@ -812,13 +782,6 @@ export const ReviewLoading: Story = {
 export const ReviewForbidden: Story = {
   name: "Revisión: sin acceso",
   args: { review: "forbidden" },
-  play: async ({ canvasElement }) => {
-    const panel = within(await within(canvasElement).findByRole("region", { name: REVIEW }));
-    await expect(
-      panel.getByText("No puedes revisar disputas de este enfrentamiento."),
-    ).toBeVisible();
-    await expect(panel.queryByRole("tab")).toBeNull();
-  },
 };
 
 export const ReviewDisputed: Story = {

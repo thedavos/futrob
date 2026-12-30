@@ -437,31 +437,20 @@ describe("account menu in mobile navigation", () => {
     expect(await screen.findByRole("heading", { name: "Mis partidos" })).toBeVisible();
   });
 
-  it("closes the navigation sheet when a superuser opens /admin/provider-health", async () => {
+  it.each([
+    ["/admin/provider-health", "Salud del proveedor"],
+    ["/admin/billing", "Planes y solicitudes"],
+  ])("closes the navigation sheet when a superuser opens %s", async (path, name) => {
     isSuperuser.mockReturnValue({ allowed: true });
     const router = renderMobileShell();
     const user = await openAccountMenu();
 
-    await user.click(await screen.findByRole("menuitem", { name: "Salud del proveedor" }));
+    await user.click(await screen.findByRole("menuitem", { name }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/provider-health"));
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Navegación" })).not.toBeInTheDocument(),
     );
-    expect(await screen.findByRole("heading", { name: "Salud del proveedor" })).toBeVisible();
-  });
-
-  it("closes the navigation sheet when a superuser opens /admin/billing", async () => {
-    isSuperuser.mockReturnValue({ allowed: true });
-    const router = renderMobileShell();
-    const user = await openAccountMenu();
-
-    await user.click(await screen.findByRole("menuitem", { name: "Planes y solicitudes" }));
-
-    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/billing"));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Navegación" })).not.toBeInTheDocument(),
-    );
-    expect(await screen.findByRole("heading", { name: "Planes y solicitudes" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name })).toBeVisible();
   });
 });

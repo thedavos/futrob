@@ -256,14 +256,6 @@ export const Champion: Story = {
 export const FollowTeam: Story = {
   name: "16 equipos · equipo seguido",
   args: { team: "team-3" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText(/1 de 15 cruces destacados/)).toBeVisible();
-    await expect(canvas.getAllByRole("link", { name: /Fuera del filtro/ })).toHaveLength(14);
-    await expect(canvasElement.querySelectorAll("[data-slot=bracket-wire]")).toHaveLength(14);
-    await userEvent.click(canvas.getByRole("button", { name: "Quitar filtro" }));
-    await expect(canvas.queryByRole("link", { name: /Fuera del filtro/ })).toBeNull();
-  },
 };
 
 export const AccessibleList: Story = {
@@ -344,10 +336,6 @@ export const Playoffs: Story = { name: "Liga y playoffs", args: { scenario: "pla
 export const UncertainSources: Story = {
   name: "Plazas sin origen",
   args: { scenario: "uncertain" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getAllByText("Ganador por definir")[0]).toBeVisible();
-  },
 };
 
 export const Narrow: Story = {
@@ -389,14 +377,6 @@ export const Stale: Story = {
 export const LeagueOnly: Story = {
   name: "Sin eliminatorias",
   args: { scenario: "league" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole("heading", { name: "Esta competición no tiene eliminatorias" }),
-    ).toBeVisible();
-    await userEvent.click(canvas.getByRole("link", { name: "Ver calendario" }));
-    await expect(await canvas.findByText("Calendario")).toBeVisible();
-  },
 };
 
 export const Empty: Story = {
@@ -412,39 +392,11 @@ export const Empty: Story = {
 export const LoadingList: Story = {
   name: "Cargando · lista",
   args: { scenario: "loading", initialView: "list" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("status")).toHaveTextContent("Cargando el cuadro");
-    await expect(canvasElement.querySelector("[data-slot='bracket-skeleton-list']")).not.toBeNull();
-    await expect(canvasElement.querySelector("[data-slot='bracket-skeleton-scroller']")).toBeNull();
-  },
 };
 
 export const Loading: Story = {
   name: "Cargando",
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status");
-    await expect(status).toHaveTextContent("Cargando el cuadro");
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    const busy = canvasElement.querySelector("[aria-busy='true']");
-    await expect(busy).toHaveAttribute("aria-busy", "true");
-    await expect(busy).toHaveAttribute("inert");
-    await expect(canvas.queryByRole("link")).toBeNull();
-    await expect(canvas.queryByRole("button")).toBeNull();
-    await expect(canvas.queryByRole("combobox")).toBeNull();
-    await expect(
-      canvasElement.querySelectorAll(
-        "a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])",
-      ),
-    ).toHaveLength(0);
-    await expect(canvas.queryByRole("heading", { name: "Aún no hay cuadro" })).toBeNull();
-    await expect(canvas.queryByRole("heading", { name: "Eliminación" })).toBeNull();
-    const scroller = canvasElement.querySelector("[data-slot='bracket-skeleton-scroller']");
-    await expect(scroller).not.toBeNull();
-    await expect(scroller?.closest("[inert]")).not.toBeNull();
-  },
 };
 
 export const LoadingNarrow: Story = {

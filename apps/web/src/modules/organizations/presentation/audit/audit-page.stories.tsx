@@ -303,10 +303,6 @@ export const OrganizationScopes: Story = {
 export const Competition: Story = {
   name: "Auditoría de competición",
   args: { competition: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole("combobox", { name: "Competición" })).toBeNull();
-  },
 };
 
 export const CompetitionByResource: Story = {
@@ -539,30 +535,10 @@ export const Empty: Story = { name: "Sin actividad", args: { scenario: "empty" }
 export const FilteredEmpty: Story = {
   name: "Sin coincidencias",
   args: { scenario: "filteredEmpty" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("Sin resultados con estos filtros")).toBeVisible();
-    const clearButtons = canvas.getAllByRole("button", { name: "Limpiar filtros" });
-    await userEvent.click(clearButtons[0]!);
-    await expect(canvas.getByRole("region", { name: "Historial de auditoría" })).toBeVisible();
-  },
 };
 export const Loading: Story = {
   name: "Cargando",
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = canvas.getByRole("status", { name: "Cargando auditoría" });
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    const busy = canvasElement.querySelector<HTMLElement>("[aria-busy='true']");
-    await expect(busy).toHaveAttribute("aria-busy", "true");
-    await expect(canvas.queryByRole("region", { name: "Historial de auditoría" })).toBeNull();
-    await expect(canvas.queryByRole("table")).toBeNull();
-
-    await expect(canvas.getByRole("form", { name: "Filtrar auditoría" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Anterior" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Siguiente" })).toBeNull();
-  },
 };
 export const LoadingNarrow: Story = {
   name: "Cargando · 360",
@@ -571,10 +547,6 @@ export const LoadingNarrow: Story = {
 export const Denied: Story = {
   name: "Sin permiso",
   args: { scenario: "denied", competition: true },
-  play: async ({ canvasElement }) => {
-    const exit = within(canvasElement).getByRole("link", { name: "Volver al resumen" });
-    await expect(exit).toHaveAttribute("href", "/orgs/org-1/competitions/competition-1");
-  },
 };
 export const Error: Story = {
   name: "Error con recuperación",

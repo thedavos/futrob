@@ -142,23 +142,3 @@ export const Sides: Story = {
     </div>
   ),
 };
-
-/** Bottom sheet below `md` (48rem), right panel from `md`; resizing never remounts it. */
-export const Adaptive: Story = {
-  render: () => (
-    <Sheet>
-      <SheetTrigger render={<Button variant="outline" />}>Ver detalle</SheetTrigger>
-      <SheetContent side="adaptive">
-        <SheetHeader>
-          <SheetTitle>Detalle adaptable</SheetTitle>
-          <SheetDescription>Inferior en móvil y lateral desde tablet.</SheetDescription>
-        </SheetHeader>
-        <SheetBody>
-          <p {...applyProps(undefined, undefined, typography.caption, styles.muted)}>
-            El breakpoint es solo CSS: el foco y el scroll sobreviven al girar la pantalla.
-          </p>
-        </SheetBody>
-      </SheetContent>
-    </Sheet>
-  ),
-};
