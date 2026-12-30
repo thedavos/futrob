@@ -439,3 +439,89 @@ it("discards an expired second link without losing the saved invitation", async 
   expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   expect(await peekPendingInvitation()).toBeNull();
 });
+
+it("offers the directed link after personal onboarding and redeems it only when requested", async () => {
+  const user = userEvent.setup();
+  const changeAppState = mockAppState();
+  const api = installOnboardingApi({ path: "player", currentStep: "review" });
+  let verified = false;
+  const accepted: unknown[] = [];
+  api.routes["/api/auth/get-session"] = () =>
+    Response.json({ user: { email: "a@x.mx", emailVerified: verified } });
+  api.routes["/invitations/preview"] = invalidInvitation;
+  api.routes["/identity/onboarding/player"] = () => {
+    api.routes["/identity/onboarding"] = () =>
+      Response.json({
+        completed: true,
+        completedAt: "2026-12-30T00:00:00.000Z",
+        version: 1,
+        path: "player",
+        currentStep: null,
+      });
+    return Response.json({
+      profile: { id: "ana", createdAt: "2026-12-30T00:00:00.000Z" },
+      gameAccount: null,
+      externalClubs: [],
+      externalClubAssociation: "skipped",
+      destination: "personal",
+    });
+  };
+  api.routes["/invitations/accept"] = (_url, init) => {
+    accepted.push(JSON.parse(String(init?.body)));
+    if (!verified) return invalidInvitation();
+    return Response.json({
+      organizationId: "org-1",
+      organizationName: "Liga",
+      role: "staff",
+      competitionId: null,
+      competitionName: null,
+      competitionRole: null,
+      destination: { kind: "organization", organizationId: "org-1" },
+    });
+  };
+  renderApp("/invitations/accept/directed-link", { queryClient: createMobileQueryClient() });
+  await screen.findByRole("button", { name: "Enviar otro enlace" });
+  act(() => changeAppState("background"));
+  verified = true;
+  act(() => changeAppState("active"));
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Enviar otro enlace" })).toBeNull(),
+  );
+  await user.click(screen.getByRole("button", { name: "Entrar a Futrob" }));
+  await waitFor(() => expect(currentLocation()?.pathname).toBe("/player"));
+  const retry = await screen.findByRole("button", { name: "Reintentar invitación" });
+  expect(accepted).toEqual([]);
+  await user.click(retry);
+  await waitFor(() => expect(currentLocation()?.pathname).toBe("/orgs/org-1"));
+  expect(accepted).toEqual([{ token: "directed-link" }]);
+  expect(await peekPendingInvitation()).toBeNull();
+});
+
+it("allows recovery from pending invitations after restarting without mixing the link into history", async () => {
+  const api = installOnboardingApi({
+    completed: true,
+    completedAt: "2026-12-30T00:00:00.000Z",
+    version: 1,
+    path: "player",
+    currentStep: null,
+  });
+  api.routes["/players/me/entry-invitations"] = () => Response.json({ invitations: [] });
+  api.routes["/players/me/roster-invitations"] = () => Response.json({ invitations: [] });
+  api.routes["/invitations/accept"] = invalidInvitation;
+  await savePendingInvitation("saved-link", "retry");
+  const user = userEvent.setup();
+  renderApp("/player/invitations");
+  await screen.findByRole("button", { name: "Reintentar invitación" });
+  expect(screen.queryByText("No hay invitaciones")).toBeNull();
+  await user.click(screen.getByText("Historial"));
+  expect(await screen.findByText("No hay invitaciones")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reintentar invitación" })).toBeNull();
+  expect(api.requests.some((request) => request.path === "/invitations/accept")).toBe(false);
+  await user.click(screen.getByText("Pendientes"));
+  await user.click(await screen.findByRole("button", { name: "Reintentar invitación" }));
+  await user.click(await screen.findByRole("button", { name: "Ir al inicio" }));
+  await waitFor(() => expect(currentLocation()?.pathname).toBe("/player"));
+  expect(await peekPendingInvitation()).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reintentar invitación" })).toBeNull();
+  expect(api.requests.filter((request) => request.path === "/invitations/accept")).toHaveLength(1);
+});

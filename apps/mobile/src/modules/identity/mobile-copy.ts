@@ -7,6 +7,7 @@ export type MobileLanguage = "es" | "en";
 const messages = {
   es: {
     retry: "Reintentar",
+    retryInvitation: "Reintentar invitación",
     back: "Atrás",
     continue: "Continuar",
     skip: "Omitir",
@@ -105,6 +106,7 @@ const messages = {
   },
   en: {
     retry: "Retry",
+    retryInvitation: "Retry invitation",
     back: "Back",
     continue: "Continue",
     skip: "Skip",

@@ -3,7 +3,7 @@ import { buildWorkspaceOptions } from "@futrob/sdk";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { seedUnchangedQueries } from "@/modules/query/seed-query-data";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
-import { peekPendingInvitation, pendingRosterInvitation } from "./onboarding-draft.ts";
+import { pendingRosterInvitation, readPendingInvitation } from "./onboarding-draft.ts";
 import { resolveSessionGate } from "./session-gate.ts";
 
 export function useSessionGateQuery() {
@@ -25,20 +25,21 @@ export function useSessionGateQuery() {
           }),
         );
       });
-      if (gate.kind === "ready") {
-        const invitationToken = await peekPendingInvitation("resume");
-        if (invitationToken) {
-          return { ...gate, route: `/invitations/accept/${encodeURIComponent(invitationToken)}` };
-        }
+      if (gate.kind !== "ready") return gate;
+      const invitation = await readPendingInvitation();
+      let route = gate.route;
+      if (invitation?.mode === "resume") {
+        route = `/invitations/accept/${encodeURIComponent(invitation.token)}`;
+      } else {
         const rosterToken = await pendingRosterInvitation();
-        if (rosterToken) {
-          return {
-            ...gate,
-            route: `/roster-invitations/accept/${encodeURIComponent(rosterToken)}`,
-          };
-        }
+        if (rosterToken) route = `/roster-invitations/accept/${encodeURIComponent(rosterToken)}`;
       }
-      return gate;
+      // Keep deferred links in SecureStore until the player chooses to retry.
+      return {
+        ...gate,
+        route,
+        hasDeferredInvitation: invitation !== null && invitation.mode !== "resume",
+      };
     },
   });
 }

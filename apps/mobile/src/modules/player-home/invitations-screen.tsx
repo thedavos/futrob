@@ -5,6 +5,7 @@ import { ClubMark, Illustration } from "@/ui/player-art";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { DeferredInvitationAction } from "@/modules/identity/deferred-invitation-action";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { StackFrame } from "@/modules/navigation/stack-frame";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
@@ -44,6 +45,10 @@ export function InvitationsScreen() {
   const competitions = entries.data?.invitations.filter(
     (item) => (item.status === "pending") === (tab === "pending"),
   );
+  const empty =
+    items?.length === 0 && competitions?.length === 0 ? (
+      <EmptyState title={es ? "No hay invitaciones" : "No invitations"} />
+    ) : null;
   const statusLabel = (status: "accepted" | "declined" | "revoked" | "expired" | "pending") =>
     es
       ? {
@@ -81,6 +86,7 @@ export function InvitationsScreen() {
           { id: "history", label: es ? "Historial" : "History" },
         ]}
       />
+      {tab === "pending" ? <DeferredInvitationAction fallback={empty} /> : empty}
       {query.isError ? (
         <ErrorState
           title={es ? "No se pudieron cargar las invitaciones" : "Could not load invitations"}
@@ -140,11 +146,7 @@ export function InvitationsScreen() {
           )}
         </ListSection>
       ) : null}
-      {query.isPending || entries.isPending ? (
-        <LoadingState label={title} />
-      ) : items?.length === 0 && competitions?.length === 0 ? (
-        <EmptyState title={es ? "No hay invitaciones" : "No invitations"} />
-      ) : null}
+      {query.isPending || entries.isPending ? <LoadingState label={title} /> : null}
       <InvitationCode kind="competition" label={es ? "Canjear código" : "Redeem code"} />
     </StackFrame>
   );

@@ -1,6 +1,7 @@
 import { isUnauthorized } from "@/modules/api/futrob-client";
 import { View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
+import { DeferredInvitationAction } from "@/modules/identity/deferred-invitation-action";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { logout } from "@/modules/identity/session-lifecycle";
 import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
@@ -87,6 +88,7 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
           </>
         ) : null}
         <EmailVerificationNotice player={destination.kind === "player"} />
+        {destination.kind === "player" ? <DeferredInvitationAction /> : null}
         {query.isError ? (
           <ErrorState
             title={label("No pudimos cargar este espacio", "We couldn't load this space")}
