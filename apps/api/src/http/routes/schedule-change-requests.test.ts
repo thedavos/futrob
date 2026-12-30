@@ -1,31 +1,25 @@
-import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
 import {
-  fixturePlanSchema,
   listScheduleChangeRequestsResponseSchema,
   scheduleChangeRequestSchema,
-  type FixtureEncounterDto,
 } from "@futrob/api-contracts";
 import { asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import { createApp } from "@/app.ts";
-import { createModules } from "@/di/create-modules.ts";
-import {
-  INTERNAL_JOB_SECRET,
-  onboardingCompetition,
-  serviceHeaders,
-  stubFetch,
-} from "@/http/http-app.harness.ts";
+import { serviceHeaders } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
+import {
+  fixtureTeamId,
+  LEAGUE_ORGANIZER,
+  publishLeagueWithFixture,
+} from "@/http/contract/published-league.ts";
 
-const organizer = "actor-schedule-change-organizer";
 const stranger = "actor-schedule-change-stranger";
 const wallTime = { year: 2099, month: 1, day: 15, hour: 18, minute: 0, second: 0 };
 
 describe("schedule-change-request HTTP", () => {
   it("creates, replays, lists closed history, and hides private encounters", async () => {
-    const { app, encounter, modules, organizationId } = await seedFixture();
+    const { app, encounter, modules, organizationId } = await publishLeagueWithFixture();
     const path = `/v1/encounters/${encounter.id}/schedule-change-requests`;
-    const homeTeamId = teamId(encounter.home);
+    const homeTeamId = fixtureTeamId(encounter.home);
     const body = {
       requestingTeamId: homeTeamId,
       scope: { type: "entire_encounter" },
@@ -36,13 +30,13 @@ describe("schedule-change-request HTTP", () => {
 
     const emptyList = await parseResponse(
       listScheduleChangeRequestsResponseSchema,
-      await app.request(path, { headers: serviceHeaders(organizer) }),
+      await app.request(path, { headers: serviceHeaders(LEAGUE_ORGANIZER) }),
     );
     expect(emptyList.requests).toEqual([]);
 
     const created = await app.request(path, {
       method: "POST",
-      headers: serviceHeaders(organizer),
+      headers: serviceHeaders(LEAGUE_ORGANIZER),
       body: JSON.stringify(body),
     });
     expect(created.status).toBe(200);
@@ -55,7 +49,7 @@ describe("schedule-change-request HTTP", () => {
 
     const replay = await app.request(path, {
       method: "POST",
-      headers: serviceHeaders(organizer),
+      headers: serviceHeaders(LEAGUE_ORGANIZER),
       body: JSON.stringify(body),
     });
     expect(replay.status).toBe(200);
@@ -63,7 +57,7 @@ describe("schedule-change-request HTTP", () => {
 
     const reused = await app.request(path, {
       method: "POST",
-      headers: serviceHeaders(organizer),
+      headers: serviceHeaders(LEAGUE_ORGANIZER),
       body: JSON.stringify({ ...body, reason: "Different payload", idempotencyKey: "idem-1" }),
     });
     expect({ status: reused.status, body: await reused.json() }).toMatchObject({
@@ -83,7 +77,7 @@ describe("schedule-change-request HTTP", () => {
       updatedAt: new Date(stored.updatedAt.getTime() + 1),
     });
 
-    const listedResponse = await app.request(path, { headers: serviceHeaders(organizer) });
+    const listedResponse = await app.request(path, { headers: serviceHeaders(LEAGUE_ORGANIZER) });
     expect(listedResponse.status).toBe(200);
     const listedJson: unknown = await listedResponse.json();
     expect(JSON.stringify(listedJson)).not.toContain("idempotencyKey");
@@ -108,14 +102,14 @@ describe("schedule-change-request HTTP", () => {
     expect((await app.request(path)).status).toBe(401);
 
     const missingPath = "/v1/encounters/encounter-missing/schedule-change-requests";
-    expect((await app.request(missingPath, { headers: serviceHeaders(organizer) })).status).toBe(
-      404,
-    );
+    expect(
+      (await app.request(missingPath, { headers: serviceHeaders(LEAGUE_ORGANIZER) })).status,
+    ).toBe(404);
     expect(
       (
         await app.request(missingPath, {
           method: "POST",
-          headers: serviceHeaders(organizer),
+          headers: serviceHeaders(LEAGUE_ORGANIZER),
           body: JSON.stringify({ ...body, idempotencyKey: "idem-missing" }),
         })
       ).status,
@@ -123,13 +117,13 @@ describe("schedule-change-request HTTP", () => {
   });
 
   it("rejects a foreign Team, missing slot, invalid date, and a manipulated timezone", async () => {
-    const { app, encounter } = await seedFixture();
+    const { app, encounter } = await publishLeagueWithFixture();
     const path = `/v1/encounters/${encounter.id}/schedule-change-requests`;
-    const homeTeamId = teamId(encounter.home);
+    const homeTeamId = fixtureTeamId(encounter.home);
     const post = (body: unknown) =>
       app.request(path, {
         method: "POST",
-        headers: serviceHeaders(organizer),
+        headers: serviceHeaders(LEAGUE_ORGANIZER),
         body: JSON.stringify(body),
       });
 
@@ -184,12 +178,12 @@ describe("schedule-change-request HTTP", () => {
   });
 
   it("rejects an incompatible overlapping request", async () => {
-    const { app, encounter } = await seedFixture();
+    const { app, encounter } = await publishLeagueWithFixture();
     const path = `/v1/encounters/${encounter.id}/schedule-change-requests`;
-    const homeTeamId = teamId(encounter.home);
+    const homeTeamId = fixtureTeamId(encounter.home);
     const first = await app.request(path, {
       method: "POST",
-      headers: serviceHeaders(organizer),
+      headers: serviceHeaders(LEAGUE_ORGANIZER),
       body: JSON.stringify({
         requestingTeamId: homeTeamId,
         scope: { type: "entire_encounter" },
@@ -202,7 +196,7 @@ describe("schedule-change-request HTTP", () => {
 
     const overlap = await app.request(path, {
       method: "POST",
-      headers: serviceHeaders(organizer),
+      headers: serviceHeaders(LEAGUE_ORGANIZER),
       body: JSON.stringify({
         requestingTeamId: homeTeamId,
         scope: { type: "official_match", officialSlot: 1 },
@@ -217,74 +211,3 @@ describe("schedule-change-request HTTP", () => {
     });
   });
 });
-
-async function seedFixture() {
-  const modules = createModules({
-    fetcher: stubFetch,
-    eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
-    pool: undefined,
-  });
-  const app = createApp({
-    modules,
-    checkDbHealth: () => Promise.resolve("skipped"),
-    internalJobSecret: INTERNAL_JOB_SECRET,
-    correlationLogger: { info: () => undefined, error: () => undefined },
-  });
-  const created = await createOrganizationCompetitionFixture(app, {
-    method: "POST",
-    headers: serviceHeaders(organizer),
-    body: JSON.stringify({
-      name: "Reschedule Org",
-      competition: onboardingCompetition,
-      gameAccount: null,
-    }),
-  });
-  const createdBody = created;
-  const { organizationId } = createdBody;
-  const competitionId = createdBody.competition.competition.id;
-  for (const [name, creationKey] of [
-    ["Alpha Reschedule", "reschedule-alpha"],
-    ["Beta Reschedule", "reschedule-beta"],
-    ["Gamma Reschedule", "reschedule-gamma"],
-  ] as const) {
-    const added = await app.request(
-      `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`,
-      {
-        method: "POST",
-        headers: serviceHeaders(organizer),
-        body: JSON.stringify({ kind: "new-team", name, creationKey }),
-      },
-    );
-    expect(added.status).toBeLessThan(300);
-  }
-  await app.request(`/v1/organizations/${organizationId}/competitions/${competitionId}/publish`, {
-    method: "POST",
-    headers: serviceHeaders(organizer),
-  });
-  const generated = await app.request(
-    `/v1/organizations/${organizationId}/competitions/${competitionId}/fixture`,
-    {
-      method: "POST",
-      headers: serviceHeaders(organizer),
-      body: JSON.stringify({
-        generationVersion: 1,
-        startsAt: "2026-09-01T01:00:00.000Z",
-        roundIntervalDays: 7,
-        homeAndAway: false,
-      }),
-    },
-  );
-  expect(generated.status).toBe(200);
-  const fixture = await parseResponse(fixturePlanSchema, generated);
-  const encounter = fixture.stages[0]?.rounds[0]?.encounters.find(
-    (row) => row.home.kind === "team" && row.away.kind === "team",
-  );
-  expect(encounter).toBeDefined();
-  if (!encounter) throw new Error("Expected a Team vs Team Encounter");
-  return { app, encounter, modules, organizationId };
-}
-
-function teamId(slot: FixtureEncounterDto["home"]): string {
-  if (slot.kind !== "team") throw new Error("Expected a Team participant");
-  return slot.teamId;
-}

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import type { CompetitionEntry } from "../../domain/entities/competition-entry.ts";
 import { CompetitionNotFound } from "../../domain/errors/competition.errors.ts";
-import type { CompetitionEntryRepository } from "../../domain/ports/competition-entry.repository.ts";
 
 import { CreateCompetitionDraftUseCase } from "../create-competition-draft/create-competition-draft.use-case.ts";
 import {
@@ -13,48 +12,7 @@ import {
   registerTeamEntryUnchecked,
 } from "./register-team-entry.use-case.ts";
 import { allowAllAuthorization } from "../allow-all-authorization.test-helper.ts";
-
-class FakeEntryRepository implements CompetitionEntryRepository {
-  rows: CompetitionEntry[] = [];
-  async countApprovedByCompetition(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-  ) {
-    return this.rows.filter(
-      (entry) =>
-        entry.organizationId === organizationId &&
-        entry.competitionId === competitionId &&
-        entry.status === "approved",
-    ).length;
-  }
-
-  async findById(organizationId: ReturnType<typeof asOrganizationId>, entryId: string) {
-    return (
-      this.rows.find((row) => row.id === entryId && row.organizationId === organizationId) ?? null
-    );
-  }
-  async findByCompetitionAndTeam(
-    organizationId: ReturnType<typeof asOrganizationId>,
-    competitionId: ReturnType<typeof asCompetitionId>,
-    teamId: ReturnType<typeof asTeamId>,
-  ) {
-    return (
-      this.rows.find(
-        (row) =>
-          row.organizationId === organizationId &&
-          row.competitionId === competitionId &&
-          row.teamId === teamId,
-      ) ?? null
-    );
-  }
-  async findByCreationKey(creationKey: string) {
-    return this.rows.find((row) => row.creationKey === creationKey) ?? null;
-  }
-  async save(entry: CompetitionEntry) {
-    this.rows.push(entry);
-    return entry;
-  }
-}
+import { FakeEntryRepository } from "../fake-entry-repository.test-helper.ts";
 
 describe("RegisterTeamEntryUseCase", () => {
   it("registers a team entry idempotently and does not invent a roster", async () => {

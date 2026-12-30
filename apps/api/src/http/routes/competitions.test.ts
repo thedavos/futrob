@@ -21,6 +21,7 @@ import {
   InvitationRevoked,
 } from "@futrob/organizations";
 import {
+  LEAGUE_RULES,
   buildApp,
   buildAppWithModules,
   INTERNAL_JOB_SECRET,
@@ -31,24 +32,6 @@ import {
 import { parseResponse } from "@/http/parse-response.ts";
 import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
 import { asActorId, asOrganizationId, err } from "@futrob/shared-kernel";
-
-const LEAGUE_RULES = {
-  regularStage: {
-    officialMatchesPerEncounter: 1,
-    resolutionMode: "independent_matches",
-    winPoints: 3,
-    drawPoints: 1,
-    lossPoints: 0,
-    allowRescheduling: true,
-    maxReschedulesPerTeam: 2,
-    minimumRescheduleNoticeHours: 12,
-    rescheduleProposalExpiryHours: 12,
-    rescheduleRequiresOpponentApproval: true,
-    rescheduleRequiresOrganizerApproval: false,
-  },
-  knockoutStage: null,
-  maxRosterSize: 16,
-};
 
 describe("apps/api http competitions", () => {
   it("competitions: creates a draft with team range, dates and an uploaded cover", async () => {

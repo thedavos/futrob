@@ -42,6 +42,7 @@ import { createApp } from "@/app.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import {
+  LEAGUE_RULES,
   INTERNAL_JOB_SECRET,
   onboardingCompetition,
   serviceHeaders,
@@ -90,24 +91,6 @@ const PORTADA_KEYS = [
   "timeZone",
 ];
 
-const rules = {
-  regularStage: {
-    officialMatchesPerEncounter: 1,
-    resolutionMode: "independent_matches",
-    winPoints: 3,
-    drawPoints: 1,
-    lossPoints: 0,
-    allowRescheduling: true,
-    maxReschedulesPerTeam: 2,
-    minimumRescheduleNoticeHours: 12,
-    rescheduleProposalExpiryHours: 12,
-    rescheduleRequiresOpponentApproval: true,
-    rescheduleRequiresOrganizerApproval: false,
-  },
-  knockoutStage: null,
-  maxRosterSize: 16,
-};
-
 const WEB_BASE_URL = "https://futrob.test";
 
 async function setup(options: {
@@ -121,8 +104,8 @@ async function setup(options: {
   const format = options.format ?? "league";
   const competitionRules =
     format === "knockout"
-      ? { ...rules, regularStage: null, knockoutStage: rules.regularStage }
-      : rules;
+      ? { ...LEAGUE_RULES, regularStage: null, knockoutStage: LEAGUE_RULES.regularStage }
+      : LEAGUE_RULES;
   const modules = createModules({
     pool: undefined,
     fetcher: options.fetcher ?? stubFetch,

@@ -1,30 +1,17 @@
-import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { Pool, type PoolClient } from "pg";
 import { asOrganizationId } from "@futrob/shared-kernel";
 import { PostgresOrganizationRepository } from "@/adapters/organizations/postgres-organization.repository.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
+import { createIsolatedSchema, MIGRATIONS_DIRECTORY } from "@/testing/isolated-schema.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const schemas: string[] = [];
-const migrationsDirectory = resolve(import.meta.dirname, "../../../migrations");
 const PROFILE_MIGRATION = "0045_organization_profile.sql";
 
 suite("0045 organization profile migration", () => {
-  afterEach(async () => {
-    const pool = new Pool({ connectionString: databaseUrl });
-    try {
-      for (const schema of schemas.splice(0)) {
-        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-      }
-    } finally {
-      await pool.end();
-    }
-  });
-
   it("backfills slug, time zone and logo for organizations that already exist", async () => {
     await withSchema(async (client) => {
       await applyMigrations(client, { before: PROFILE_MIGRATION });
@@ -197,17 +184,13 @@ async function insertProfiledOrganization(
 }
 
 async function withSchema(run: (client: PoolClient) => Promise<void>): Promise<void> {
-  const pool = new Pool({ connectionString: databaseUrl });
-  const client = await pool.connect();
-  const schema = `org_profile_migration_${randomUUID().replaceAll("-", "")}`;
-  schemas.push(schema);
+  const isolated = await createIsolatedSchema(databaseUrl!, "org_profile_migration");
+  const client = await isolated.pool.connect();
   try {
-    await client.query(`CREATE SCHEMA "${schema}"`);
-    await client.query(`SET search_path TO "${schema}"`);
     await run(client);
   } finally {
     client.release();
-    await pool.end();
+    await isolated.drop();
   }
 }
 
@@ -216,10 +199,12 @@ async function applyMigrations(
   client: PoolClient,
   filter: { readonly before?: string; readonly only?: string } = {},
 ): Promise<void> {
-  const files = (await readdir(migrationsDirectory)).filter((file) => file.endsWith(".sql")).sort();
+  const files = (await readdir(MIGRATIONS_DIRECTORY))
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
   for (const file of files) {
     if (filter.before !== undefined && file >= filter.before) continue;
     if (filter.only !== undefined && file !== filter.only) continue;
-    await client.query(await readFile(resolve(migrationsDirectory, file), "utf8"));
+    await client.query(await readFile(resolve(MIGRATIONS_DIRECTORY, file), "utf8"));
   }
 }

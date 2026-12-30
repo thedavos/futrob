@@ -5,8 +5,8 @@ import {
   getMyRecentMatchesResponseSchema,
 } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
-import clubInfoFixture from "@/adapters/game-data/ea-clubs/fixtures/club-info.json";
-import clubMatchesFixture from "@/adapters/game-data/ea-clubs/fixtures/club-matches.json";
+import clubInfoFixture from "@futrob/ea-clubs/fixtures/club-info.json";
+import clubMatchesFixture from "@futrob/ea-clubs/fixtures/club-matches.json";
 import { asActorId } from "@futrob/shared-kernel";
 import {
   buildAppWithModules,

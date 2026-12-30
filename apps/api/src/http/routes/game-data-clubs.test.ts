@@ -1,6 +1,6 @@
 import { apiErrorSchema, searchClubsResponseSchema } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
-import searchClubsFixture from "@/adapters/game-data/ea-clubs/fixtures/search-clubs.json";
+import searchClubsFixture from "@futrob/ea-clubs/fixtures/search-clubs.json";
 import type { CorrelationLogEntry } from "@/context/request-correlation.ts";
 import {
   INTERNAL_JOB_SECRET,
