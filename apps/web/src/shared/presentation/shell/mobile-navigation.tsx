@@ -209,7 +209,7 @@ export function MobileNavigationView({
 
   const hasPending = queue.state.status === "success" && queue.state.activities.length > 0;
   const sectionFor = selection.kind === "competition" ? contextNavFor : generalNavFor;
-  const items = sectionFor(selection, allowedPermissions, t).items.filter((item) => !item.stub);
+  const items = sectionFor(selection, allowedPermissions, t).items;
   const active = resolveActiveNavHref(pathname, items);
   const primaryIds =
     selection.kind === "personal"

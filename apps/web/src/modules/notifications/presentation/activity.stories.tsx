@@ -29,8 +29,7 @@ import {
 import { PlayerActivityPageView } from "./player-activity-page.tsx";
 import type { ActivityFeedState } from "./activity-queries.ts";
 import {
-  OrganizationRecentActivityView,
-  PlayerRecentActivityView,
+  RecentActivityView,
   type OrganizationRecentActivityState,
 } from "./organization-recent-activity.tsx";
 import { PendingQueueView, type PendingQueueState } from "./shell-pending-queue.tsx";
@@ -88,15 +87,11 @@ function RecentActivity({
   return (
     <Harness>
       <div {...applyProps(undefined, undefined, styles.card)}>
-        {personal ? (
-          <PlayerRecentActivityView now={ACTIVITY_STORY_NOW} state={state} />
-        ) : (
-          <OrganizationRecentActivityView
-            now={ACTIVITY_STORY_NOW}
-            organizationId="org-1"
-            state={state}
-          />
-        )}
+        <RecentActivityView
+          now={ACTIVITY_STORY_NOW}
+          source={personal ? { kind: "mine" } : { kind: "organization", organizationId: "org-1" }}
+          state={state}
+        />
       </div>
     </Harness>
   );

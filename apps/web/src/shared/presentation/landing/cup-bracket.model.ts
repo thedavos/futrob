@@ -240,22 +240,6 @@ export function showsClub(layout: BracketLayout, club: CupClub): boolean {
   return club.wins >= layout.crestDepth;
 }
 
-/**
- * Path the club travelled, from its crest to the match it lost. Finalists reach the trophy.
- * `null` when the layout does not show the club.
- */
-export function routePath(layout: BracketLayout, club: CupClub): string | null {
-  if (!showsClub(layout, club)) {
-    return null;
-  }
-  const lastLink = Math.min(club.wins, LAST_DEPTH);
-  let path = moveTo(layout, layout.crestDepth, club.index >> layout.crestDepth);
-  for (let depth = layout.crestDepth; depth <= lastLink; depth += 1) {
-    path += linkSegment(layout, depth, club.index >> depth);
-  }
-  return path;
-}
-
 /** One round of a route: the link a club played at `depth`, from its node toward the centre. */
 export interface RouteSegment {
   readonly depth: number;
@@ -263,7 +247,7 @@ export interface RouteSegment {
 }
 
 /**
- * The same route as `routePath`, one path per round so each can be drawn after the one before it.
+ * The route of a club, one path per round so each can be drawn after the one before it.
  * Empty when the layout does not show the club.
  */
 export function routeSegments(layout: BracketLayout, club: CupClub): readonly RouteSegment[] {

@@ -261,7 +261,7 @@ function CalendarMatch({
                 {time}
               </time>
             ) : (
-              <ScoreCenter encounterStatus={status} score={score} t={t} onPitch />
+              <ScoreCenter score={score} t={t} onPitch />
             )}
             <div {...applyStyles(styles.club, styles.away, featured && styles.bigClub)}>
               <span {...applyStyles(styles.clubName, featured && styles.bigName)}>{away.name}</span>

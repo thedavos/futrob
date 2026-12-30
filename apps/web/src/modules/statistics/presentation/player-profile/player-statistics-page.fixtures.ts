@@ -241,34 +241,8 @@ export function gameProfileReadyFixture(
     attributes: readyAttributes(),
     evolution: readyEvolution(),
     summary,
-    byTeam: [
-      { clubId: "725178", clubName: "Cuervos FC1", ...summary },
-      {
-        clubId: "710267",
-        clubName: "White Lions",
-        ...statBlock({
-          matchesPlayed: 4,
-          wins: 2,
-          draws: 1,
-          losses: 1,
-          minutes: 360,
-        }),
-      },
-    ],
-    byPosition: [
-      { position: "forward", role: "attack", ...summary },
-      {
-        position: "midfielder",
-        role: "midfield",
-        ...statBlock({
-          matchesPlayed: 6,
-          wins: 3,
-          draws: 1,
-          losses: 2,
-          minutes: 480,
-        }),
-      },
-    ],
+    byTeam: [{ clubId: "725178", clubName: "Cuervos FC1", ...summary }],
+    byPosition: [{ position: "forward", role: "attack", ...summary }],
     ...overrides,
   };
 }
@@ -316,8 +290,6 @@ export function gameProfilePartialFixture(): PlayerGameProfileDto {
   });
   return gameProfileReadyFixture({
     summary,
-    byTeam: [{ clubId: "725178", clubName: "Cuervos FC1", ...summary }],
-    byPosition: [{ position: "forward", role: "attack", ...summary }],
   });
 }
 
@@ -346,8 +318,6 @@ export function gameProfileUnknownOnlyFormFixture(): PlayerGameProfileDto {
       { occurredAt: "2026-08-01T00:00:00.000Z", rating: 6.8, outcome: "unknown" },
       { occurredAt: "2026-08-02T00:00:00.000Z", rating: 7.1, outcome: "unknown" },
     ],
-    byTeam: [{ clubId: "725178", clubName: "Cuervos FC1", ...summary }],
-    byPosition: [{ position: "forward", role: "attack", ...summary }],
   });
 }
 
@@ -359,7 +329,5 @@ export function gameProfileUnavailableGoalsFixture(): PlayerGameProfileDto {
   });
   return gameProfileReadyFixture({
     summary,
-    byTeam: [{ clubId: "725178", clubName: "Cuervos FC1", ...summary }],
-    byPosition: [{ position: "forward", role: "attack", ...summary }],
   });
 }

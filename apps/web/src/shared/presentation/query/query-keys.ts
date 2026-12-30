@@ -50,16 +50,12 @@ export const queryKeys = {
   },
   encounters: {
     all: ["encounters"] as const,
-    view: (organizationId: string, encounterId: string) =>
-      [...queryKeys.encounters.all, "view", organizationId, encounterId] as const,
     matchCenter: (scope: MatchCenterScope) =>
       [...queryKeys.encounters.all, "match-center", scope] as const,
     competition: (organizationId: string, competitionId: string) =>
       [...queryKeys.encounters.all, "competition", organizationId, competitionId] as const,
     competitionForActor: (organizationId: string, competitionId: string, actorId: string | null) =>
       [...queryKeys.encounters.competition(organizationId, competitionId), actorId] as const,
-    candidates: (encounterId: string) =>
-      [...queryKeys.encounters.all, "candidates", encounterId] as const,
     /** Results typed in by hand; under `encounters` so a selection command refreshes them. */
     manualCandidates: (organizationId: string, encounterId: string) =>
       [...queryKeys.encounters.all, "manual-candidates", organizationId, encounterId] as const,

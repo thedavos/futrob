@@ -66,7 +66,6 @@ const SCENARIO_IDS = [
   "needsGameAccount",
   "recentEmpty",
   "olderMatch",
-  "allMatches",
   "error",
 ] as const;
 
@@ -88,7 +87,6 @@ function scenarioState(id: ScenarioId): PlayerMatchesStoryState {
         ),
       };
     case "ready":
-    case "allMatches":
       return { recent: recentMatchesReadyFixture() };
     case "loading":
       return { recent: "pending" };
@@ -356,25 +354,6 @@ export const Ready: Story = {
     await expect(canvas.getByLabelText("Orden de partidos")).toBeVisible();
     await expect(canvas.getByText("3 partidos")).toBeVisible();
     await expect(canvas.queryByText("Oficial")).toBeNull();
-  },
-};
-
-export const AllMatches: Story = {
-  name: "All matches",
-  args: { scenario: "allMatches", view: "all" },
-  render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Atlético Norte")).toBeVisible();
-    await expect(
-      canvasElement.querySelector("[data-match-type='friendlyMatch']"),
-    ).toHaveTextContent("Amistoso");
-    await expect(canvas.getByText("Hoy")).toBeVisible();
-    await expect(canvas.getByText("1 de agosto del 2026")).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Todos" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
   },
 };
 

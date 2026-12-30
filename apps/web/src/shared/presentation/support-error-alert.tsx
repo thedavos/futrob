@@ -23,16 +23,6 @@ export interface SupportError {
   readonly retryAfterSeconds?: number;
 }
 
-export interface SupportErrorAlertCopy {
-  readonly retryAfter: (seconds: number) => string;
-  readonly codeLabel: string;
-  readonly copyAria: string;
-  readonly copyAction: string;
-  readonly copyDone: string;
-  readonly copySuccess: string;
-  readonly copyFailure: string;
-}
-
 const styles = stylex.create({
   trigger: {
     alignSelf: "start",
@@ -61,21 +51,18 @@ const styles = stylex.create({
   panel: { padding: "0.25rem" },
 });
 
-function SupportCode({
-  requestId,
-  copy,
-}: {
-  readonly requestId: RequestId;
-  readonly copy: SupportErrorAlertCopy;
-}) {
+function SupportCode({ requestId }: { readonly requestId: RequestId }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const { copyToClipboard, isCopied } = useCopyFeedback({ failure: { message: copy.copyFailure } });
+  const { copyToClipboard, isCopied } = useCopyFeedback({
+    failure: { message: t("support.copy.failure") },
+  });
   const Caret = open ? CaretUpIcon : CaretDownIcon;
   const Copy = isCopied ? CheckIcon : CopyIcon;
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger className={styles.trigger}>
-        {copy.codeLabel}
+        {t("support.codeLabel")}
         <Caret size={14} aria-hidden />
       </CollapsibleTrigger>
       <CollapsibleContent inert={!open}>
@@ -83,11 +70,11 @@ function SupportCode({
           <NoticeRow>
             <code {...applyStyles(styles.code)}>{requestId}</code>
             <NoticeAction
-              aria-label={copy.copyAria}
-              onClick={() => void copyToClipboard(requestId, copy.copySuccess)}
+              aria-label={t("support.copy.aria")}
+              onClick={() => void copyToClipboard(requestId, t("support.copy.success"))}
             >
               <Copy size={16} aria-hidden />
-              {isCopied ? copy.copyDone : copy.copyAction}
+              {t(isCopied ? "support.copy.done" : "support.copy.action")}
             </NoticeAction>
           </NoticeRow>
         </div>
@@ -99,29 +86,17 @@ function SupportCode({
 export function SupportErrorAlert({
   error,
   className,
-  copy: copyOverride,
-}: Readonly<{ error: SupportError; className?: string; copy?: SupportErrorAlertCopy }>) {
+}: Readonly<{ error: SupportError; className?: string }>) {
   const { t } = useI18n();
-  const copy: SupportErrorAlertCopy = copyOverride ?? {
-    retryAfter: (seconds) => t("support.retryAfter", { seconds }),
-    codeLabel: t("support.codeLabel"),
-    copyAria: t("support.copy.aria"),
-    copyAction: t("support.copy.action"),
-    copyDone: t("support.copy.done"),
-    copySuccess: t("support.copy.success"),
-    copyFailure: t("support.copy.failure"),
-  };
   return (
     <Alert className={className} variant="destructive">
       <AlertTitle>{error.message}</AlertTitle>
       {error.retryAfterSeconds ? (
         <AlertDescription aria-live="polite">
-          {copy.retryAfter(error.retryAfterSeconds)}
+          {t("support.retryAfter", { seconds: error.retryAfterSeconds })}
         </AlertDescription>
       ) : null}
-      {error.requestId ? (
-        <SupportCode key={error.requestId} requestId={error.requestId} copy={copy} />
-      ) : null}
+      {error.requestId ? <SupportCode key={error.requestId} requestId={error.requestId} /> : null}
     </Alert>
   );
 }

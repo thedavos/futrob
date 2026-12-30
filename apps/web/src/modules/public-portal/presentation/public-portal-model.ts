@@ -145,14 +145,6 @@ export const portalRankingSearchSchema = portalCalendarSearchSchema.extend({
   kind: publicRankingKindSchema.optional().catch(undefined),
 });
 
-/** Validated ranking kind from a URL search string, defaulting to `scorer` when missing or invalid. */
-export function portalRankingKindFromSearch(searchStr: string): PublicRankingKindDto {
-  const parsed = portalRankingSearchSchema.safeParse({
-    kind: new URLSearchParams(searchStr).get("kind") ?? undefined,
-  });
-  return parsed.success ? (parsed.data.kind ?? "scorer") : "scorer";
-}
-
 /** «2–1», or «2–1 · 0–0» when the Encounter is played over two official matches. */
 export function scoreLabel(score: readonly PublicMatchScoreDto[]): string {
   return score.map((match) => `${match.homeGoals}–${match.awayGoals}`).join(" · ");

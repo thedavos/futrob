@@ -15,18 +15,12 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { QueryTestProvider } from "@/shared/presentation/query/query-test-utils.tsx";
 import { CreateOrganizationForm } from "./create-organization-form.tsx";
 
-type TestNavigateInput = {
-  readonly to: string;
-  readonly params?: Record<string, string>;
-};
-
 const mocks = vi.hoisted(() => ({
   checkNameAvailability:
     vi.fn<
       (input: OrganizationNameAvailabilityRequest) => Promise<OrganizationNameAvailabilityResponse>
     >(),
   create: vi.fn<(input: CreateOrganizationRequest) => Promise<CreateOrganizationResponse>>(),
-  navigate: vi.fn<(input: TestNavigateInput) => Promise<void>>(),
 }));
 
 vi.mock("./organizations-browser-client.ts", async (importOriginal) => {
@@ -42,8 +36,6 @@ vi.mock("./organizations-browser-client.ts", async (importOriginal) => {
   };
 });
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-
 const created: CreateOrganizationResponse = {
   organizationId: "org-1",
   name: "Liga Norte",
@@ -53,16 +45,16 @@ const created: CreateOrganizationResponse = {
   role: "organizer",
 };
 
-function renderForm(
-  onCreated?: NonNullable<Parameters<typeof CreateOrganizationForm>[0]>["onCreated"],
-) {
-  return render(
+function renderForm() {
+  const onCreated = vi.fn();
+  const view = render(
     <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
         <CreateOrganizationForm onCreated={onCreated} />
       </QueryTestProvider>
     </PresentationTestProvider>,
   );
+  return { ...view, onCreated };
 }
 
 function nameInput(): HTMLInputElement {
@@ -90,7 +82,6 @@ afterEach(() => {
   cleanup();
   mocks.checkNameAvailability.mockReset();
   mocks.create.mockReset();
-  mocks.navigate.mockReset();
 });
 
 describe("CreateOrganizationForm", () => {
@@ -133,13 +124,13 @@ describe("CreateOrganizationForm", () => {
   it("shows a name conflict raised by the server after the availability check passed", async () => {
     mocks.checkNameAvailability.mockResolvedValueOnce({ available: true });
     mocks.create.mockRejectedValueOnce(clientError("organizations.name_conflict"));
-    renderForm();
+    const { onCreated } = renderForm();
 
     submit("Liga Norte");
 
     expect(await screen.findByText("Ese nombre ya está en uso. Elige otro.")).toBeVisible();
     expect(screen.queryByText("No pudimos crear la organización. Inténtalo de nuevo.")).toBeNull();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it("maps an invalid name rejection to the field", async () => {
@@ -174,7 +165,7 @@ describe("CreateOrganizationForm", () => {
   it("shows a form-level alert for an unexpected create failure", async () => {
     mocks.checkNameAvailability.mockResolvedValueOnce({ available: true });
     mocks.create.mockRejectedValueOnce(clientError("api.internal_error", 500));
-    renderForm();
+    const { onCreated } = renderForm();
 
     submit("Liga Norte");
 
@@ -183,41 +174,24 @@ describe("CreateOrganizationForm", () => {
     ).toBeVisible();
     expect(nameInput()).toHaveValue("Liga Norte");
     expect(nameInput()).not.toHaveAttribute("aria-invalid", "true");
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
-  it("creates the organization and opens its competitions", async () => {
+  it("creates the organization and hands it to onCreated", async () => {
     const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     mocks.checkNameAvailability.mockResolvedValueOnce({ available: true });
     mocks.create.mockResolvedValueOnce(created);
-    renderForm();
+    const onCreated = renderForm().onCreated;
 
     submit("  Liga Norte ");
 
     await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({
-        to: "/orgs/$orgId/competitions",
-        params: { orgId: "org-1" },
-      }),
+      expect(onCreated).toHaveBeenCalledWith({ organizationId: "org-1", name: "Liga Norte" }),
     );
     expect(mocks.create).toHaveBeenCalledWith({ name: "Liga Norte", timeZone: "America/Lima" });
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: queryKeys.organizations.postAuthDestination(),
     });
-  });
-
-  it("hands the created organization to onCreated instead of navigating", async () => {
-    mocks.checkNameAvailability.mockResolvedValueOnce({ available: true });
-    mocks.create.mockResolvedValueOnce(created);
-    const onCreated = vi.fn();
-    renderForm(onCreated);
-
-    submit("Liga Norte");
-
-    await waitFor(() =>
-      expect(onCreated).toHaveBeenCalledWith({ organizationId: "org-1", name: "Liga Norte" }),
-    );
-    expect(mocks.navigate).not.toHaveBeenCalled();
   });
 
   it("disables the form while submitting", async () => {
