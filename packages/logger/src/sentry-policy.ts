@@ -51,7 +51,18 @@ const EMAIL_PATTERN = /[^\s@"'<>(),;:]+@[^\s@"'<>(),;:]+\.[a-z]{2,}/gi;
 const SENSITIVE_KEY =
   /token|invitation|authorization|bearer|secret|password|cookie|email|credential/i;
 
-const expectedFailureSchema = z.object({ code: z.string().min(1) });
+/**
+ * Codes set by drivers and the platform, never by a refusal: Postgres SQLSTATE (`42P01`), Node
+ * system errors (`ECONNREFUSED`), and Node, undici and TLS failures (`ERR_…`, `CERT_…`).
+ */
+const INFRASTRUCTURE_CODE =
+  /^((?=.*\d)[0-9A-Z]{5}|E[A-Z0-9]+|(EAI|ERR|UND_ERR|HPE)_.+|.*_?CERT(_.+)?)$/;
+const expectedFailureSchema = z.object({
+  code: z
+    .string()
+    .min(1)
+    .refine((code) => !INFRASTRUCTURE_CODE.test(code)),
+});
 const extraValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 const extraSchema = z.record(z.string(), extraValueSchema);
 const headerMapSchema = z.record(z.string(), z.string());
@@ -178,7 +189,10 @@ export function buildSentryInitConfig(input: SentryInitInput): SentryInitConfig 
   return release ? { ...base, release } : base;
 }
 
-/** Expected failures carry a stable wire `code` (TaggedError and auth codes). */
+/**
+ * Expected failures carry a stable wire `code` (TaggedError and auth codes). Driver and network
+ * errors carry a `code` too, but they are defects to report.
+ */
 export function isExpectedFailure(cause: unknown): boolean {
   return expectedFailureSchema.safeParse(cause).success;
 }

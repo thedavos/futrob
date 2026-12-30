@@ -111,6 +111,25 @@ describe("expected-failure filter", () => {
     ).toBeNull();
   });
 
+  it("treats Better Auth refusal codes as expected", () => {
+    expect(isExpectedFailure({ code: "EMAIL_NOT_VERIFIED" })).toBe(true);
+    expect(isExpectedFailure({ code: "INVALID_EMAIL_OR_PASSWORD" })).toBe(true);
+  });
+
+  it.each([
+    "42P01",
+    "40P01",
+    "ECONNREFUSED",
+    "EAI_AGAIN",
+    "UND_ERR_CONNECT_TIMEOUT",
+    "CERT_HAS_EXPIRED",
+  ])("reports a driver or network error with code %s", (code) => {
+    const originalException = Object.assign(new Error("connection failed"), { code });
+    expect(filterAndScrubSentryEvent({ extra: { ok: true } }, { originalException })).toEqual(
+      expect.objectContaining({ extra: { ok: true } }),
+    );
+  });
+
   it("lets defects without a code through", () => {
     expect(isExpectedFailure(new Error("boom"))).toBe(false);
     expect(isExpectedFailure({ message: "boom" })).toBe(false);
