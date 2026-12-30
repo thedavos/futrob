@@ -1,5 +1,3 @@
-"use client";
-
 import { EyeIcon, GlobeHemisphereWestIcon, InfoIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Button, Caption, Card, Heading, typography } from "@futrob/ui";

@@ -12,7 +12,6 @@ import type {
   ListCompetitionParticipantsResponse,
   ListOrganizationCompetitionsResponse,
   ListOrganizationTeamsResponse,
-  RequestId,
 } from "@futrob/api-contracts";
 
 /** Storybook-only client. Production code keeps `competitions-browser-client.ts`. */
@@ -20,7 +19,6 @@ export class CompetitionsClientError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
-    readonly requestId?: RequestId,
   ) {
     super(code);
     this.name = "CompetitionsClientError";
@@ -283,10 +281,6 @@ export function listCompetitionParticipants(
 
 export function listOrganizationTeams(): Promise<ListOrganizationTeamsResponse> {
   return resolveQuery(organizationTeams);
-}
-
-export async function addCompetitionParticipant() {
-  throw new CompetitionsClientError(503, "competitions.unavailable");
 }
 
 export async function removeCompetitionParticipant(): Promise<void> {

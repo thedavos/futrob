@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, type ReactNode } from "react";
 import type { RosterMembershipRoleDto } from "@futrob/api-contracts";
 import { rosterMembershipRoleSchema } from "@futrob/api-contracts";

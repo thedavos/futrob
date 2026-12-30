@@ -65,7 +65,6 @@ export type BracketStageLayout = {
 
   readonly width: number;
   readonly height: number;
-  readonly encounterCount: number;
   readonly byeCount: number;
   readonly twoLegCount: number;
   /** Winner places whose source Encounter is not drawable here (unknown, ambiguous or elsewhere). */
@@ -182,7 +181,6 @@ export function layoutBracketStage(
     wires,
     width: columns.length * nodeWidth + (columns.length - 1) * columnGap,
     height,
-    encounterCount: encounters.length,
     byeCount: encounters.filter((e) => isBye(e.home) || isBye(e.away)).length,
     twoLegCount: encounters.filter((e) => e.officialMatchCount === 2).length,
     unlinkedWinnerCount,

@@ -1,5 +1,3 @@
-"use client";
-
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
 import { FilterSearch } from "@/shared/presentation/filters/filter-search.tsx";
 import type { CompetitionDto } from "@futrob/api-contracts";

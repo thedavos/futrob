@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef } from "react";
 import { CameraIcon, ShieldPlusIcon } from "@phosphor-icons/react";
 import * as stylex from "@stylexjs/stylex";

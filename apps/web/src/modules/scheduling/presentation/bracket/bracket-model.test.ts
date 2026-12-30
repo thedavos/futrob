@@ -249,7 +249,6 @@ describe("layoutBracketStage counts", () => {
   it("counts byes without treating them as played", () => {
     const stage = onlyStage(sixTeamsWithByes);
     expect(stage.byeCount).toBe(2);
-    expect(stage.encounterCount).toBe(7);
     expect(stage.wires).toHaveLength(6);
   });
 

@@ -73,18 +73,6 @@ export function normalizeCompetitionsSearch(
   };
 }
 
-export function competitionStatusFilter(
-  search: OrganizationCompetitionsSearch,
-): CompetitionStatusDto | null {
-  return search.status ?? null;
-}
-
-export function competitionsSearchFromStatus(
-  status: CompetitionStatusDto | null,
-): OrganizationCompetitionsSearch {
-  return { status: status ?? undefined };
-}
-
 export function groupCompetitions(
   competitions: readonly CompetitionDto[],
   search: OrganizationCompetitionsSearch,

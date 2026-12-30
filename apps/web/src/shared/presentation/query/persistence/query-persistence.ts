@@ -50,8 +50,6 @@ export type QueryPersistence = {
    * until the returned function runs. Call only once the session and its actor are confirmed.
    */
   readonly start: (actorId: string) => () => void;
-  /** Blocks any restore and write in flight, and empties the store for every tab. */
-  readonly purge: () => Promise<void>;
   /** Listens for identity purges and for other tabs' purges until the returned function runs. */
   readonly connect: () => () => void;
 };
@@ -323,7 +321,6 @@ export function createQueryPersistence({
         if (session === owner) block();
       };
     },
-    purge,
     connect() {
       const stopPurging = onIdentityPurge(queryClient, () => void purge());
       let channel: BroadcastChannel | null = null;

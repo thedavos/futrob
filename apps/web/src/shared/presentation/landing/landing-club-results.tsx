@@ -1,5 +1,3 @@
-"use client";
-
 import type { ExternalClubDto } from "@futrob/api-contracts";
 import { applyStyles, Caption, Text } from "@futrob/ui";
 import { eaPlatformLabel } from "@/modules/game-data/presentation/ea-club-search-meta.ts";

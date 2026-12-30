@@ -420,5 +420,3 @@ export const organizationsBrowserClient = {
     });
   },
 };
-
-export { pathForPostAuthDestination } from "./post-auth-destination-path.ts";

@@ -1,5 +1,3 @@
-"use client";
-
 import { dataRows } from "@/shared/presentation/data-view/data-rows.styles.ts";
 import { useId, useState } from "react";
 import { CaretDownIcon, CaretUpIcon } from "@phosphor-icons/react";

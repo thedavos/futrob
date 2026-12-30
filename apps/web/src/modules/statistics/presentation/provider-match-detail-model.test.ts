@@ -6,7 +6,6 @@ import {
   providerMatchDetailModel,
   providerMatchRosterModel,
   providerPositionLabelKey,
-  providerPositionShortLabelKey,
 } from "./provider-match-detail-model.ts";
 import {
   MIN_PLAYMAKER_PASS_ATTEMPTS,
@@ -69,11 +68,7 @@ describe("provider match detail model", () => {
 
   it("maps known positions and leaves abbreviations unchanged", () => {
     expect(providerPositionLabelKey("goalkeeper")).toBe("player.matchDetail.position.goalkeeper");
-    expect(providerPositionShortLabelKey("goalkeeper")).toBe(
-      "player.matchDetail.position.short.goalkeeper",
-    );
     expect(providerPositionLabelKey("ST")).toBeNull();
-    expect(providerPositionShortLabelKey("ST")).toBeNull();
   });
 
   it("strips roster players and names the listed-club MVP for the scoreboard row", () => {

@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, type CSSProperties } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { isEaClubCrestUrl } from "@futrob/ea-clubs";

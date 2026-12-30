@@ -1,5 +1,3 @@
-"use client";
-
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { captureUnexpectedError } from "@/observability/capture-unexpected-error.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";

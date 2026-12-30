@@ -12,8 +12,3 @@ export function buildInvitationShareUrl(
 ): string {
   return `${origin}${invitationAcceptPath(plainToken)}`;
 }
-
-/** Strip invitation tokens from pathnames before any telemetry or logs. */
-export function redactInvitationTokenFromPath(pathname: string): string {
-  return pathname.replace(/^(\/invitations\/accept\/)[^/]+(?=\/|$)/, "$1:token");
-}

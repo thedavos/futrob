@@ -86,8 +86,6 @@ export const styles = stylex.create({
     paddingRight: "0.75rem",
     whiteSpace: "normal",
   },
-  error: { color: colors.danger },
-  warning: { color: colors.warning },
   blockers: {
     display: "grid",
     gap: "0.375rem",

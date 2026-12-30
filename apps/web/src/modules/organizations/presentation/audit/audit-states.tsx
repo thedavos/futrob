@@ -32,7 +32,6 @@ export function AuditFeedback({
   const { t } = useI18n();
   return (
     <>
-      {" "}
       {state.kind === "error" ? (
         <RetryAlert message={t("audit.loadError")} retry={state.retry} t={t} />
       ) : null}

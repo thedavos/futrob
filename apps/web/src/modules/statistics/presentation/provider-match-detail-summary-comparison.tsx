@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useState } from "react";
 import { ArrowsLeftRightIcon } from "@phosphor-icons/react";
 import { SectionHeading } from "@/shared/presentation/section-heading.tsx";

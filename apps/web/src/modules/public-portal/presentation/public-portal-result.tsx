@@ -18,7 +18,6 @@ import { ClubCrestAvatar } from "@/shared/presentation/club-crest-avatar.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { MatchShareButton, type ResultSharing } from "./result-share-dialog.tsx";
 import { roundLabel, resultSummary } from "./result-summary.ts";
-export { resultSummary } from "./result-summary.ts";
 import type { PortalRef } from "./public-portal-model.ts";
 import { PortalStandaloneFrame } from "./public-portal-organization.tsx";
 import { sharedStyles } from "./public-portal-shared.styles.ts";

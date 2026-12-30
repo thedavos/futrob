@@ -113,7 +113,6 @@ export function RankingPlayerDetail({
 }
 
 type SelectedPlayer = {
-  readonly id: string;
   readonly name: string;
   readonly team: string;
   /** Appearance figures, taken from the open kind when the player is ranked there. */
@@ -129,7 +128,6 @@ function selectedPlayer({ data, kind, names, selectedId, t }: DetailProps): Sele
   if (!row) return null;
   const resolved = rankingNamesOf(names);
   return {
-    id: selectedId,
     name: rankingRowNamePending(names, row)
       ? t("competition.rankings.names.loading")
       : (rankingPlayerName(resolved, row) ?? t("competition.rankings.player.unnamed")),

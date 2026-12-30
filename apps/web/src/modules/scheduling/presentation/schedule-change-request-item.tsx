@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState } from "react";
 import type { EncounterViewDto, ScheduleChangeRequestDto } from "@futrob/api-contracts";
 import {

@@ -1,5 +1,3 @@
-"use client";
-
 import { ChartBarIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { STATISTICS_PERMISSION } from "@futrob/statistics";

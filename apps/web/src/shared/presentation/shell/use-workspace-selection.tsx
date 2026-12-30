@@ -19,7 +19,6 @@ import {
   type CompetitionSelectorOption,
   type OrganizationSelectorOption,
   type WorkspaceSelection,
-  isSameWorkspaceSelection,
   personalWorkspaceSelection,
   resolveDefaultWorkspaceSelection,
   resolvePersonalExternalClubId,
@@ -246,7 +245,6 @@ function useWorkspaceSelectionState() {
     selection.kind === WORKSPACE_SELECTION_KIND.personal
       ? associatedClubs.find((club) => club.externalClubId === selection.externalClubId)
       : undefined;
-  const associatedClubName = selectedPersonalClub?.name ?? associatedClubs[0]?.name ?? null;
   const playerIdentity = useMemo(
     () =>
       commandBarIdentity({
@@ -328,22 +326,14 @@ function useWorkspaceSelectionState() {
     [queryClient, teamsQuery.data],
   );
 
-  const isSame = useCallback(
-    (other: WorkspaceSelection) => isSameWorkspaceSelection(selection, other),
-    [selection],
-  );
-
   const playerProfile = profileQuery.isSuccess ? profileQuery.data : undefined;
   const playerIdentityReady = !profileQuery.isPending;
 
   return useMemo(
     () => ({
       selection,
-      memberships,
       competitions,
       selectorModel,
-      associatedClubs,
-      associatedClubName,
       playerIdentity,
       playerIdentityReady,
       playerProfile,
@@ -353,16 +343,11 @@ function useWorkspaceSelectionState() {
       navPending,
       prefetchOptionAccess,
       select,
-      isSame,
     }),
     [
       allowedPermissions,
-      associatedClubName,
-      associatedClubs,
       capability,
       competitions,
-      isSame,
-      memberships,
       navPending,
       playerIdentity,
       playerIdentityReady,

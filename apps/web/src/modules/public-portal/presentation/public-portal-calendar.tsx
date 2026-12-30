@@ -46,8 +46,6 @@ import { PortalEmptySection } from "./public-portal-empty-section.tsx";
 import { calendarStyles } from "./public-portal-calendar.styles.ts";
 import type { PortalCalendar } from "./public-portal-cover.tsx";
 
-export { PortalCoverView, type PortalCalendar } from "./public-portal-cover.tsx";
-
 type CalendarViewMode = "rounds" | "agenda";
 
 function PortalNoFixture({

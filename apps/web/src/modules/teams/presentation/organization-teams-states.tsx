@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@tanstack/react-router";
 import { LockSimpleIcon, PlusIcon, UsersThreeIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import {

@@ -4,7 +4,6 @@ import { effectiveAccessQueryKey } from "@/shared/presentation/query/use-effecti
 import type {
   ExploreCompetitionDto,
   ExploreCompetitionsResponse,
-  GetExploreCompetitionResponse,
   ListAccessibleCompetitionsResponse,
   ListMyMembershipsResponse,
 } from "@futrob/api-contracts";
@@ -108,12 +107,6 @@ export function explorePageFixture(
     total: items.length,
     nextCursor,
   };
-}
-
-export function exploreDetailFixture(
-  overrides?: Parameters<typeof exploreCompetitionFixture>[0],
-): GetExploreCompetitionResponse {
-  return exploreCompetitionFixture(overrides);
 }
 
 export function exploreMembershipsFixture(

@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState, type Dispatch, type RefObject } from "react";
 import type {
   EncounterCandidateDto,

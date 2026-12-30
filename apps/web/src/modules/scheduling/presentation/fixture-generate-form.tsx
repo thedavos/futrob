@@ -1,5 +1,3 @@
-"use client";
-
 import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
 import { CalendarXIcon, BracketsSquareIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";

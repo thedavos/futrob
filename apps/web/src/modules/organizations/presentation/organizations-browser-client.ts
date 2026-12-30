@@ -109,5 +109,3 @@ export const organizationsBrowserClient = {
     input: CreateCompetitionInvitationRequest,
   ) => organizations().createCompetitionInvitation(organizationId, competitionId, input),
 };
-
-export { pathForPostAuthDestination } from "./post-auth-destination-path.ts";

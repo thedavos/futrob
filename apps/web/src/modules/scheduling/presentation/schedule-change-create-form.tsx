@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import type {

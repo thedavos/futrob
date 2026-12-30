@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import { applyStyles, Badge, Field, FieldError, FieldLabel, Input, Separator } from "@futrob/ui";
 import {

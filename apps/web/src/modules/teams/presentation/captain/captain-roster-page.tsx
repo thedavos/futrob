@@ -1,5 +1,3 @@
-"use client";
-
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { TeamSanctionsSection } from "@/modules/competitions/presentation/sanctions/team-sanctions-section.tsx";
 import { useSearchClubsMutation } from "@/modules/game-data/presentation/game-data-queries.ts";

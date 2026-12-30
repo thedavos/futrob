@@ -1,5 +1,3 @@
-"use client";
-
 import { PlayerPlusSection } from "../player-insights/player-plus-section.tsx";
 import { usePlayerPlan } from "@/modules/billing/presentation/player-plan-card.tsx";
 import { lazy, Suspense } from "react";

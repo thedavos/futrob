@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {

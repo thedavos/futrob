@@ -116,14 +116,13 @@ function InformationStepSkeleton() {
   );
 }
 
-function HeadingBone({ badge = false, copy = false }: { badge?: boolean; copy?: boolean }) {
+function HeadingBone({ badge = false }: { badge?: boolean }) {
   return (
     <div {...applyStyles(bones.heading)}>
       <div {...applyStyles(pageStyles.titleRow)}>
         <Skeleton {...applyStyles(bones.headingTitle)} />
         {badge ? <Skeleton {...applyStyles(bones.headingBadge)} /> : null}
       </div>
-      {copy ? <Skeleton {...applyStyles(bones.headingCopy)} /> : null}
     </div>
   );
 }

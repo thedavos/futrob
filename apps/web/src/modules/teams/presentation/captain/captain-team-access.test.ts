@@ -30,7 +30,6 @@ function teams(organizationId = "org-1"): GetMyTeamsResponse {
 /** What the hook feeds in once the teams query has succeeded. */
 function loaded(competitionId: string) {
   return {
-    competitionId,
     teamsStatus: "success",
     membership: membershipForCompetition(competitionId, teams()),
   } as const;

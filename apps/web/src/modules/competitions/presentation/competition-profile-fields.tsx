@@ -1,5 +1,3 @@
-"use client";
-
 import { DateField } from "@/shared/presentation/date-picker/date-field.tsx";
 import { useId, useState, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";

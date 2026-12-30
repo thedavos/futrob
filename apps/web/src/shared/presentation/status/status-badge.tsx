@@ -1,6 +1,4 @@
-"use client";
-
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Badge, type HostClassName } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -22,7 +20,6 @@ export type StatusBadgeProps = StatusBadgeTarget & {
   /** Use inline for counters and dense data rows. */
   readonly appearance?: ComponentProps<typeof Badge>["appearance"];
   readonly className?: HostClassName;
-  readonly style?: CSSProperties;
 };
 
 /**
@@ -33,7 +30,6 @@ export function StatusBadge({
   label,
   appearance = "soft",
   className,
-  style,
   ...target
 }: StatusBadgeProps) {
   const { t } = useI18n();
@@ -47,7 +43,6 @@ export function StatusBadge({
       appearance={appearance}
       data-status-domain={target.domain}
       data-status-value={target.status}
-      style={style}
       variant={spec.variant}
     >
       <IconGlyph aria-hidden="true" weight="regular" {...applyStyles(styles.icon)} />

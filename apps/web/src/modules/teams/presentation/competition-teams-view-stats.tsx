@@ -1,5 +1,3 @@
-"use client";
-
 import type { CompetitionTeamManagementDetailResponse } from "@futrob/api-contracts";
 import { isRosterWritable } from "@futrob/sdk";
 import {

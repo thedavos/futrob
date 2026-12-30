@@ -22,11 +22,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import {
-  LiveStatusRegion,
-  resetLiveStatus,
-  useLiveStatus,
-} from "@/shared/presentation/live-status-region.tsx";
+import { LiveStatusRegion, useLiveStatus } from "@/shared/presentation/live-status-region.tsx";
 import { PageScaffold } from "@/shared/presentation/page-scaffold.tsx";
 import { StubRouterProvider } from "@/shared/presentation/stub-router.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
@@ -79,7 +75,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  resetLiveStatus();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

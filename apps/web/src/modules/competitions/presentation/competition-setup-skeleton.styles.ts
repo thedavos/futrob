@@ -75,11 +75,6 @@ export const setupSkeleton = stylex.create({
     maxWidth: "100%",
     height: "1.5rem",
   },
-  headingCopy: {
-    width: "16rem",
-    maxWidth: "100%",
-    height: "1rem",
-  },
   headingBadge: {
     width: "4.5rem",
     height: "1.25rem",

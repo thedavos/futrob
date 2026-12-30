@@ -1,4 +1,3 @@
-"use client";
 import { rounds } from "./competition-encounters-rounds.styles.ts";
 
 import { CaretDownIcon, CaretUpIcon, ClockIcon, SoccerBallIcon } from "@phosphor-icons/react";

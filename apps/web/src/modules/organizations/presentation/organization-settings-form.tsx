@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowRightIcon, ClockIcon, LinkSimpleIcon } from "@phosphor-icons/react";
 import type { OrganizationProfileDto } from "@futrob/api-contracts";

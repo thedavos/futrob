@@ -195,15 +195,7 @@ function MembersStoryShell(args: StoryArgs) {
       },
     });
     return queryClient;
-  }, [
-    args.accessLoading,
-    args.canInvite,
-    args.creation,
-    args.roleChange,
-    args.grants,
-    args.grantsLoad,
-    args.grantWrite,
-  ]);
+  }, [args.creation, args.roleChange, args.grants, args.grantsLoad, args.grantWrite]);
   const router = useMemo(() => {
     const rootRoute = createRootRoute({ component: Outlet });
     const page = createRoute({

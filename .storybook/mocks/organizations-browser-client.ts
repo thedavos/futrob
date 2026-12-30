@@ -2,5 +2,4 @@
 export {
   configureOrganizationsStory,
   organizationsBrowserClient,
-  pathForPostAuthDestination,
 } from "../../apps/web/src/modules/organizations/presentation/organizations-story-client.ts";
