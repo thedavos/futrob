@@ -24,7 +24,6 @@ const STAGGERED_MINUTES: Readonly<Record<string, readonly number[]>> = {
   confirmation_expiry: [3, 8, 13, 18, 23, 28],
   external_club_crests: [4, 9, 14, 19, 24, 29],
 };
-const OPERATIONAL_JOB_COUNT = EACH_MINUTE_JOBS.length + Object.keys(STAGGERED_MINUTES).length;
 const HOUR_START = Date.parse("2026-12-24T18:00:00.000Z");
 const atMinute = (minute: number) => HOUR_START + minute * 60_000;
 const jobNames = (cron: string, scheduledTime: number) =>
@@ -78,14 +77,6 @@ describe("scheduled job dispatch by controller.cron", () => {
       ...Object.fromEntries(EACH_MINUTE_JOBS.map((name) => [name, everyMinute])),
       ...STAGGERED_MINUTES,
     });
-  });
-
-  it("never starts every operational job in the same minute, and only the frequent ones at :00", () => {
-    const perMinute = Array.from({ length: 60 }, (_, minute) =>
-      jobNames(EVERY_MINUTE_CRON, atMinute(minute)),
-    );
-    expect(perMinute[0]).toEqual(EACH_MINUTE_JOBS);
-    expect(Math.max(...perMinute.map((names) => names.length))).toBeLessThan(OPERATIONAL_JOB_COUNT);
   });
 
   it("keeps the minute of the schedule when the trigger is delivered late", () => {

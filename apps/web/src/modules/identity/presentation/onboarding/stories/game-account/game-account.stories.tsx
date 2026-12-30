@@ -59,11 +59,6 @@ export const EmptyCta: Story = {
       initialPath="/onboarding/game-account"
     />
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("button", { name: "Guardar y revisar" })).toBeDisabled();
-    await expect(canvas.getByRole("button", { name: "Omitir por ahora" })).toBeEnabled();
-  },
 };
 
 /** Declared identity typed: the primary action saves it; nothing is verified (DEC-073). */

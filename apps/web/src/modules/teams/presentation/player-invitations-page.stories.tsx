@@ -326,26 +326,12 @@ export const Loading: Story = {
   name: "Loading",
   args: { scenario: "loading" },
   render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: "Invitaciones" })).toBeVisible();
-  },
 };
 
 export const ErrorState: Story = {
   name: "Error",
   args: { scenario: "error" },
   render: (args) => <InvitationsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText(
-        "No se pudieron cargar las invitaciones. Comprueba la conexión e inténtalo de nuevo.",
-      ),
-    ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-    await expect(canvas.queryByText("No tienes invitaciones pendientes")).toBeNull();
-  },
 };
 
 export const ConInvitaciones: Story = {

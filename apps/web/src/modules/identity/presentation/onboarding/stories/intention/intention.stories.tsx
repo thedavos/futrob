@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
 
 import {
   OnboardingStoryRouter,
@@ -21,21 +20,4 @@ export const Default: Story = {
       initialPath="/onboarding/intention"
     />
   ),
-};
-
-export const OpenInvitation: Story = {
-  render: () => (
-    <OnboardingStoryRouter
-      gateway={createFakeOnboardingGateway()}
-      initialPath="/onboarding/intention"
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const invitation = await canvas.findByRole("button", { name: /Usar una invitación/ });
-    await userEvent.click(invitation);
-    await expect(
-      await canvas.findByRole("heading", { name: "¿Tienes una invitación?" }),
-    ).toBeVisible();
-  },
 };

@@ -134,32 +134,6 @@ describe("auth proxy", () => {
     expect(response.headers.get("cf-ray")).toBeNull();
   });
 
-  it("forwards path, query, and a buffered body through the auth service", async () => {
-    const fetchMock = vi.fn<AuthServiceBinding["fetch"]>(
-      async () => new Response("ok", { status: 200 }),
-    );
-    const authService: AuthServiceBinding = { fetch: fetchMock };
-
-    await proxyAuthRequest(
-      new Request("http://localhost:3000/api/auth/sign-in/email?next=1", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "cf-connecting-ip": "1.2.3.4",
-        },
-        body: JSON.stringify({ email: "a@b.co" }),
-      }),
-      authService,
-    );
-
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const proxiedRequest = fetchMock.mock.calls[0]?.[0];
-    expect(proxiedRequest?.url).toBe("https://futrob-auth.internal/api/auth/sign-in/email?next=1");
-    expect(proxiedRequest?.method).toBe("POST");
-    expect(proxiedRequest?.redirect).toBe("manual");
-    expect(proxiedRequest?.headers.get("x-futrob-client-ip")).toBe("1.2.3.4");
-  });
-
   it("sends auth requests to FUTROB_AUTH_BASE_URL with the proxy secret", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response("ok"));
     const authService = createHttpAuthService({

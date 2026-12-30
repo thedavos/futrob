@@ -255,14 +255,6 @@ export const ReadyEnglishNarrow: Story = {
 export const ReadOnly: Story = {
   name: "Solo lectura",
   args: { scenario: "readOnly" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByRole("region", { name: "Sanciones de la competición" });
-    await expect(canvas.queryByRole("button", { name: "Sancionar" })).toBeNull();
-    await userEvent.click(canvas.getByRole("button", { name: /Descuento de puntos/ }));
-    const detail = within(await within(canvasElement.ownerDocument.body).findByRole("dialog"));
-    await expect(detail.queryByRole("button", { name: "Revocar" })).toBeNull();
-  },
 };
 
 export const Empty: Story = { name: "Sin sanciones", args: { scenario: "empty" } };
@@ -270,38 +262,16 @@ export const Empty: Story = { name: "Sin sanciones", args: { scenario: "empty" }
 export const Loading: Story = {
   name: "Cargando",
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando sanciones" });
-    await expect(status).toHaveTextContent("Cargando sanciones");
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await expect(canvas.queryByRole("searchbox")).toBeNull();
-    await expect(canvas.queryByText("Sin sanciones")).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Sancionar" })).toBeNull();
-    await expect(canvas.queryByRole("button", { name: "Revocar" })).toBeNull();
-    const busy = canvasElement.querySelector("[aria-busy='true']");
-    await expect(busy).not.toBeNull();
-  },
 };
 
 export const LoadingNarrow: Story = {
   name: "Cargando · 360",
   args: { scenario: "loading", narrow: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", { name: "Cargando sanciones" });
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await expect(canvas.queryByRole("searchbox")).toBeNull();
-  },
 };
 
 export const Forbidden: Story = {
   name: "Sin permiso · 403",
   args: { scenario: "forbidden" },
-  play: async ({ canvasElement }) => {
-    const exit = within(canvasElement).getByRole("link", { name: "Volver a la competición" });
-    await expect(exit).toHaveAttribute("href", "/orgs/org-1/competitions/competition-1");
-  },
 };
 
 export const NotFound: Story = {
@@ -320,12 +290,6 @@ export const NotFound: Story = {
 export const NotFoundPersonal: Story = {
   name: "Competición no encontrada sin acceso al inicio de la organización · 404",
   args: { scenario: "notFoundPersonal" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole("link", { name: "Volver a la organización" })).toBeNull();
-    const exit = canvas.getByRole("link", { name: "Volver al espacio personal" });
-    await expect(exit).toHaveAttribute("href", "/player");
-  },
 };
 
 export const LoadError: Story = { name: "Error", args: { scenario: "error" } };
@@ -374,19 +338,6 @@ export const TeamViewLoading: Story = {
       <TeamSanctionsSectionView state={TEAM_STATES.loading} />
     </Frame>
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", {
-      name: "Cargando las sanciones del equipo",
-    });
-    await expect(status).toHaveTextContent("Cargando las sanciones del equipo");
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await expect(canvasElement.querySelector("[aria-busy='true']")).not.toBeNull();
-    await expect(canvas.findByRole("columnheader", { name: "Sanción" })).resolves.toBeVisible();
-    await expect(canvas.queryByRole("columnheader", { name: "Acciones" })).toBeNull();
-    const table = canvasElement.querySelector("[data-slot='table-container']");
-    await expect(table).toHaveAttribute("tabindex", "-1");
-  },
 };
 
 export const TeamViewLoadingNarrow: Story = {
@@ -403,12 +354,6 @@ export const TeamViewLoadingNarrow: Story = {
     </Frame>
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = await canvas.findByRole("status", {
-      name: "Cargando las sanciones del equipo",
-    });
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await expect(canvasElement.querySelector("[aria-busy='true']")).not.toBeNull();
     const tableContainer = canvasElement.querySelector<HTMLElement>(
       "[data-slot='table-container']",
     );

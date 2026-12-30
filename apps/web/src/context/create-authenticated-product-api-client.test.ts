@@ -45,71 +45,43 @@ describe("productApiBffErrorResponse", () => {
     });
   });
 
-  it("returns a sanitized 503 when rate-limit infrastructure is unavailable", async () => {
-    const requestId = "6128b21e-92a7-4dd7-b4df-5b044325203b";
-
-    const response = productApiBffErrorResponseForError(
+  it.each([
+    [
+      "rate-limit infrastructure is unavailable",
       new BffRateLimitUnavailableError(),
-      requestId,
-    );
-
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      code: "api.rate_limit_unavailable",
-      messageKey: "errors.api.rate_limit_unavailable",
-      requestId,
-    });
-  });
-
-  it("returns a sanitized 503 when the product API is unreachable", async () => {
-    const requestId = "9c1d0a3e-2f7b-4c8a-9d1e-6b5a4c3d2e1f";
-    const response = productApiBffErrorResponseForError(
+      "api.rate_limit_unavailable",
+      "errors.api.rate_limit_unavailable",
+    ],
+    [
+      "the product API is unreachable",
       new ProductApiUnreachableError(),
-      requestId,
-    );
-
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      code: "product_api.unreachable",
-      messageKey: "errors.product_api.unreachable",
-      requestId,
-    });
-  });
-
-  it("returns a sanitized 503 when the auth service is not configured", async () => {
-    const requestId = "2c9f1a44-0b7e-4d2a-9f11-8a6c3b1d0e22";
-    const response = productApiBffErrorResponseForError(
+      "product_api.unreachable",
+      "errors.product_api.unreachable",
+    ],
+    [
+      "the auth service is not configured",
       new AuthServiceMisconfiguredError({
         code: "auth.misconfigured",
         message: "FUTROB_AUTH_BASE_URL and AUTH_PROXY_SECRET are required",
       }),
-      requestId,
-    );
-
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      code: "auth.misconfigured",
-      messageKey: "errors.auth.misconfigured",
-      requestId,
-    });
-  });
-
-  it("returns a sanitized 503 when the auth service is unreachable", async () => {
-    const requestId = "8e4c2b11-5a90-4f3d-b7c6-1d2e3f4a5b60";
-    const response = productApiBffErrorResponseForError(
+      "auth.misconfigured",
+      "errors.auth.misconfigured",
+    ],
+    [
+      "the auth service is unreachable",
       new AuthServiceUnavailableError({
         code: "auth.unavailable",
         message: "Authentication service is unavailable",
       }),
-      requestId,
-    );
+      "auth.unavailable",
+      "errors.auth.unavailable",
+    ],
+  ])("returns a sanitized 503 when %s", async (_name, error, code, messageKey) => {
+    const requestId = "6128b21e-92a7-4dd7-b4df-5b044325203b";
+    const response = productApiBffErrorResponseForError(error, requestId);
 
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({
-      code: "auth.unavailable",
-      messageKey: "errors.auth.unavailable",
-      requestId,
-    });
+    expect(await response.json()).toEqual({ code, messageKey, requestId });
   });
 
   it("sanitizes unexpected BFF failures without a request ID", async () => {

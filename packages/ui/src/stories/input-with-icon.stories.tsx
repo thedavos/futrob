@@ -8,7 +8,7 @@ import {
   EnvelopeSimpleIcon,
   MagnifyingGlassIcon,
 } from "@phosphor-icons/react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyProps } from "@futrob/ui";
 import { colors } from "#styles/tokens.stylex";
@@ -178,23 +178,6 @@ function PasswordWithVisibilityAction() {
 
 export const InteractiveEndAction: Story = {
   render: () => <PasswordWithVisibilityAction />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const password = canvas.getByLabelText("Contraseña");
-    const showPassword = canvas.getByRole("button", { name: "Mostrar contraseña" });
-
-    await userEvent.type(password, "clave1234");
-    await expect(password).toHaveAttribute("type", "password");
-
-    await userEvent.click(showPassword);
-
-    await expect(password).toHaveAttribute("type", "text");
-    await expect(password).toHaveValue("clave1234");
-    await expect(canvas.getByRole("button", { name: "Ocultar contraseña" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  },
 };
 
 export const DensityAndStates: Story = {

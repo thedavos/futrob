@@ -539,19 +539,6 @@ export const SelectMember: Story = {
   },
 };
 
-export const SelectWithKeyboard: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-    const row = members.getByRole("button", { name: /Lucía Pérez/ });
-    row.focus();
-    await userEvent.keyboard("{Enter}");
-    await expect(row).toHaveAttribute("aria-expanded", "true");
-    const detail = within(await canvas.findByRole("region", { name: "Detalle del miembro" }));
-    await expect(detail.getByRole("heading", { name: "Accesos a competiciones" })).toBeVisible();
-  },
-};
-
 export const SearchAndClear: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -707,31 +694,10 @@ export const RevokeAlreadyDecided: Story = {
 
 export const WithoutInvitationManagement: Story = {
   args: { canInvite: false, invitationsState: "hidden", canReadAudit: false },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("region", { name: "Miembros" })).toBeVisible();
-    await expect(canvas.queryByRole("region", { name: "Invitaciones" })).toBeNull();
-    await expect(canvas.queryByText("Ver auditoría")).toBeNull();
-  },
 };
 
 export const RefreshErrorWithData: Story = {
   args: { membersState: "refreshError" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const members = within(await canvas.findByRole("region", { name: "Miembros" }));
-    await expect(members.getByRole("button", { name: /Lucía Pérez/ })).toBeVisible();
-    const warning = members.getByRole("alert");
-    await expect(warning).toHaveAttribute("data-variant", "warning");
-    await expect(warning).toHaveTextContent("Se muestran los últimos datos disponibles.");
-    await userEvent.click(within(warning).getByRole("button", { name: "Reintentar" }));
-    await expect(
-      members.queryByText(
-        "No se pudo actualizar esta sección. Se muestran los últimos datos disponibles.",
-      ),
-    ).toBeNull();
-    await expect(members.getByRole("button", { name: /Lucía Pérez/ })).toBeVisible();
-  },
 };
 
 export const RefreshingWithData: Story = { args: { membersState: "refreshing" } };

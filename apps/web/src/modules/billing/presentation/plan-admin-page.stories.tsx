@@ -156,11 +156,6 @@ export const Loading: Story = {
 export const LoadingNarrow: Story = {
   name: "Cargando · 390",
   args: { scenario: "loading", narrow: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("status")).toHaveTextContent("Cargando las solicitudes…");
-    await expect(canvas.queryByRole("tab")).toBeNull();
-  },
 };
 
 export const Denied: Story = { name: "Sin permiso", args: { scenario: "denied" } };

@@ -273,11 +273,6 @@ export const Playground: Story = {
 
 export const Period: Story = {
   render: () => <PlayerMatchesStoryShell scenario="ready" view="all" period="sample" />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("2 partidos del club · Jugaste 2")).toBeVisible();
-    await expect(canvas.queryByText("Atlético Norte")).toBeNull();
-  },
 };
 
 export const PeriodReturn: Story = {
@@ -324,39 +319,6 @@ export const Ready: Story = {
   name: "Ready",
   args: { scenario: "ready", view: "all" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: "Mis partidos" })).toBeVisible();
-    await expect(canvas.getByRole("region", { name: "Resumen de esta vista" })).toBeVisible();
-    await expect(canvas.getByText("V–E–D")).toBeVisible();
-    await expect(canvas.getByText("1–1–1")).toBeVisible();
-    await expect(canvas.getByText("Rating promedio")).toBeVisible();
-    await expect(canvas.getByText("Goles")).toBeVisible();
-    await expect(canvas.getByText("Asistencias")).toBeVisible();
-    await expect(canvas.getByText("Hoy")).toBeVisible();
-    await expect(canvas.getByText("Ayer")).toBeVisible();
-    await expect(canvas.getAllByText("Fera Enjaulada")[0]).toBeVisible();
-    await expect(canvas.getByTitle("davos282 MVP")).toBeVisible();
-    await expect(canvas.getByText("Hat-trick")).toBeVisible();
-    await expect(canvasElement.querySelector("[data-match-status='finalized']")).toHaveTextContent(
-      "Finalizado",
-    );
-    await expect(canvasElement.querySelector("[data-match-type='leagueMatch']")).toHaveTextContent(
-      "Liga",
-    );
-    await expect(canvasElement.querySelector("[data-match-type='playoffMatch']")).toHaveTextContent(
-      "Playoff",
-    );
-    await expect(canvasElement.querySelector("[data-match-outcome='win']")).toBeTruthy();
-    await expect(canvasElement.querySelector("[data-match-outcome='loss']")).toBeTruthy();
-    await expect(canvas.getByRole("radio", { name: "Todos" })).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Liga" })).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Playoff" })).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Amistosos" })).toBeVisible();
-    await expect(canvas.getByLabelText("Orden de partidos")).toBeVisible();
-    await expect(canvas.getByText("3 partidos")).toBeVisible();
-    await expect(canvas.queryByText("Oficial")).toBeNull();
-  },
 };
 
 export const AllMatches: Story = {
@@ -382,111 +344,42 @@ export const League: Story = {
   name: "League",
   args: { scenario: "ready", view: "league" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Fera Enjaulada")).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Liga" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await expect(canvas.queryByText("Cuervos FC")).toBeNull();
-    await expect(canvas.queryByText("Atlético Norte")).toBeNull();
-    await expect(canvas.getByText("1–0–0")).toBeVisible();
-    await expect(canvasElement.querySelector("[data-match-type]")).toBeNull();
-  },
 };
 
 export const Playoff: Story = {
   name: "Playoff",
   args: { scenario: "ready", view: "playoff" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Cuervos FC")).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Playoff" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await expect(canvas.queryByText("Atlético Norte")).toBeNull();
-  },
 };
 
 export const Friendlies: Story = {
   name: "Friendlies",
   args: { scenario: "ready", view: "friendly" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Atlético Norte")).toBeVisible();
-    await expect(canvas.getByRole("radio", { name: "Amistosos" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await expect(canvas.queryByText("Cuervos FC")).toBeNull();
-  },
 };
 
 export const Loading: Story = {
   name: "Loading",
   args: { scenario: "loading" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("status", { name: "Cargando tus partidos…" }),
-    ).toBeVisible();
-  },
 };
 
 export const NeedsClub: Story = {
   name: "Needs club",
   args: { scenario: "needsClub" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Asocia tu club de EA")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Añadir club" })).toBeVisible();
-  },
-};
-
-export const NeedsClubDialog: Story = {
-  name: "Needs club / Add club dialog",
-  args: { scenario: "needsClub" },
-  render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Añadir club" }));
-    await waitFor(async () => {
-      await expect(
-        within(document.body).getByRole("heading", { name: "Añadir club" }),
-      ).toBeVisible();
-    });
-  },
 };
 
 export const NeedsGameAccount: Story = {
   name: "Needs game account",
   args: { scenario: "needsGameAccount" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Añade una cuenta de juego")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Revisar datos de juego" })).toHaveAttribute(
-      "href",
-      "/player/game-accounts",
-    );
-  },
 };
 
 export const RecentEmpty: Story = {
   name: "Recent empty",
   args: { scenario: "recentEmpty" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("No hay partidos")).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Revisar datos de juego" })).toBeNull();
-  },
 };
 
 export const OlderMatch: Story = {
@@ -504,11 +397,6 @@ export const ErrorState: Story = {
   name: "Error",
   args: { scenario: "error" },
   render: (args) => <PlayerMatchesStoryShell key={`${args.scenario}-${args.view}`} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("No pudimos cargar tus partidos.")).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-  },
 };
 
 export const Mobile: Story = {

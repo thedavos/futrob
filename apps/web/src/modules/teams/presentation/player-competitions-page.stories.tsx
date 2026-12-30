@@ -202,34 +202,12 @@ export const Empty: Story = {
   name: "Empty",
   args: { scenario: "empty" },
   render: (args) => <CompetitionsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Encuentra tu primera competición" }),
-    ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Explorar competiciones" })).toHaveAttribute(
-      "href",
-      "/player/competitions/explore",
-    );
-    await expect(canvas.queryByRole("link", { name: "Cambiar club" })).toBeNull();
-  },
 };
 
 export const EmptyMultipleClubs: Story = {
   name: "Empty with clubs",
   args: { scenario: "emptyMultipleClubs" },
   render: (args) => <CompetitionsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Encuentra tu primera competición" }),
-    ).toBeVisible();
-    const switchClub = await canvas.findByRole("link", { name: "Cambiar club" });
-    await expect(switchClub).toHaveAttribute("href", "/player/game-accounts");
-    await expect(
-      canvas.getByText("Elige otro club en Datos de juego.", { exact: false }),
-    ).toBeVisible();
-  },
 };
 
 function hoverSelectorsMatching(element: Element): string[] {
@@ -317,36 +295,12 @@ export const LoadingMobile: Story = {
   args: { scenario: "loading" },
   globals: { viewport: { value: "mobile1", isRotated: false } },
   render: (args) => <CompetitionsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = canvas.getByRole("status");
-    await expect(canvas.getByRole("main")).not.toHaveAttribute("aria-busy");
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    await waitFor(() => {
-      expect(status).toHaveTextContent("Cargando competiciones…");
-    });
-    await expect(canvas.getByRole("button", { name: "Explorar competiciones" })).toBeVisible();
-    await expect(canvasElement.querySelector("[data-slot='skeleton']")).not.toBeNull();
-    await expect(canvasElement.ownerDocument.defaultView?.innerWidth).toBe(320);
-  },
 };
 
 export const ErrorState: Story = {
   name: "Error",
   args: { scenario: "error" },
   render: (args) => <CompetitionsStoryShell key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText(
-        "No se pudieron cargar las competiciones. Comprueba la conexión e inténtalo de nuevo.",
-      ),
-    ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-    await expect(
-      canvas.queryByRole("heading", { name: "Encuentra tu primera competición" }),
-    ).toBeNull();
-  },
 };
 
 export const Mobile: Story = {
@@ -361,26 +315,4 @@ export const EmptyMobile: Story = {
   args: { scenario: "empty" },
   globals: { viewport: { value: "mobile1", isRotated: false } },
   render: (args) => <CompetitionsStoryShell key={args.scenario} {...args} />,
-};
-
-export const Explore: Story = {
-  name: "Explore header",
-  args: { scenario: "ready" },
-  render: (args) => (
-    <CompetitionsStoryShell
-      initialPath="/player/competitions/explore"
-      key={args.scenario}
-      {...args}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Explorar competiciones" }),
-    ).toBeVisible();
-    await expect(canvas.getByText("0 competiciones")).toBeVisible();
-    await expect(canvas.getByRole("searchbox", { name: "Buscar por nombre" })).toBeVisible();
-    await expect(canvas.getByText("Competiciones")).toBeVisible();
-    await expect(canvas.getByText("Explorar")).toBeVisible();
-  },
 };

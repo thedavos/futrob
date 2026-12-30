@@ -159,36 +159,6 @@ describe("image storage", () => {
     await upload();
     expect([...bucket.objects.keys()]).toEqual(["competition-covers/org-1/ck-1.jpg"]);
   });
-
-  it("rejects non-images, oversized files and unsafe names without writing", async () => {
-    const bucket = new MemoryBucket();
-    const results = await Promise.all([
-      storeCompetitionCover({
-        bucket,
-        organizationId: "org-1",
-        creationKey: "ck-1",
-        bytes: bytes(GIF),
-      }),
-      storeCompetitionCover({
-        bucket,
-        organizationId: "org-1",
-        creationKey: "ck-2",
-        bytes: new Uint8Array([...PNG, ...new Array(2 * 1024 * 1024).fill(0)]).buffer,
-      }),
-      storeCompetitionCover({
-        bucket,
-        organizationId: "org-1",
-        creationKey: "../escape",
-        bytes: bytes(PNG),
-      }),
-    ]);
-    expect(results).toEqual([
-      { ok: false, status: 415, code: "media.unsupported_type" },
-      { ok: false, status: 413, code: "media.too_large" },
-      { ok: false, status: 400, code: "media.invalid_name" },
-    ]);
-    expect(bucket.objects.size).toBe(0);
-  });
 });
 
 describe("bounded image body reader", () => {

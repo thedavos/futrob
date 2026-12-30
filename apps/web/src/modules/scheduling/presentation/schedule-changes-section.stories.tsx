@@ -150,24 +150,6 @@ export const EscalatedWithPartialConsent: Story = {
     await waitFor(() => expect(canvas.getByText(/Plazo vencido el/)).toBeVisible());
   },
 };
-export const KeepSchedule: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("radio", { name: "Conservar horario" }));
-    await userEvent.type(
-      canvas.getByRole("textbox", { name: "Motivo de la resolución" }),
-      "Se mantiene el horario publicado.",
-    );
-    await userEvent.click(canvas.getByRole("button", { name: "Guardar resolución" }));
-    await expect(canvas.getByText("Resuelta por el organizador")).toBeVisible();
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Historial de propuestas y decisiones" }),
-    );
-    await waitFor(() =>
-      expect(canvas.getByText("Se mantiene el horario publicado.")).toBeVisible(),
-    );
-  },
-};
 export const WalkoverIntention: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

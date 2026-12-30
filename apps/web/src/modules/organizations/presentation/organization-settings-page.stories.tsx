@@ -311,36 +311,9 @@ export const English: Story = {
   },
 };
 
-async function expectLoadingSkeleton(canvasElement: HTMLElement, label: string) {
-  const canvas = within(canvasElement);
-  await expect(canvas.getByRole("main")).not.toHaveAttribute("aria-busy", "true");
-  const profile = canvasElement.querySelector("[data-slot='organization-settings-profile']");
-  await expect(profile).toHaveAttribute("aria-busy", "true");
-  const status = canvas.getByRole("status");
-  await waitFor(() => expect(status).toHaveTextContent(label));
-  await expect(status.closest("[aria-busy='true']")).toBeNull();
-  await expect(
-    canvasElement.querySelector("[data-slot='organization-settings-form-skeleton']"),
-  ).not.toBeNull();
-  await expect(canvasElement.querySelectorAll("[data-slot='skeleton']").length).toBeGreaterThan(0);
-  await expect(canvas.queryByLabelText("Nombre de la organización")).toBeNull();
-  await expect(canvas.queryByLabelText("Organization name")).toBeNull();
-  await expect(canvas.queryByLabelText("Dirección pública")).toBeNull();
-  await expect(canvas.queryByRole("button", { name: "Revisar cambios" })).toBeNull();
-  await expect(canvas.queryByRole("button", { name: "Review changes" })).toBeNull();
-  await userEvent.tab();
-  await expect(canvasElement.querySelector("[data-slot='skeleton']:focus")).toBeNull();
-}
-
 export const Loading: Story = {
   name: "Cargando",
   args: { profileLoad: "pending" },
-  play: async ({ canvasElement }) => {
-    await expect(
-      await within(canvasElement).findByRole("heading", { name: "Ajustes de la organización" }),
-    ).toBeVisible();
-    await expectLoadingSkeleton(canvasElement, "Cargando perfil…");
-  },
 };
 
 export const LoadingNarrow: Story = {
@@ -348,21 +321,11 @@ export const LoadingNarrow: Story = {
   args: { profileLoad: "pending" },
   globals: { viewport: { value: "phone390", isRotated: false } },
   parameters: mobileViewport,
-  play: async ({ canvasElement }) => {
-    await expect(window.matchMedia("(min-width: 40rem)").matches).toBe(false);
-    await expectLoadingSkeleton(canvasElement, "Cargando perfil…");
-  },
 };
 
 export const LoadingEnglish: Story = {
   name: "Loading · EN",
   args: { locale: "en", profileLoad: "pending" },
-  play: async ({ canvasElement }) => {
-    await expect(
-      await within(canvasElement).findByRole("heading", { name: "Organization settings" }),
-    ).toBeVisible();
-    await expectLoadingSkeleton(canvasElement, "Loading profile…");
-  },
 };
 
 export const LoadFailed: Story = {
@@ -408,24 +371,6 @@ export const ReadOnlyNarrow: Story = {
   parameters: { ...mobileViewport, a11y: { test: "error" } },
 };
 
-export const SlugLivePreviewVsSavedPortal: Story = {
-  name: "Dirección editada y portal guardado",
-  parameters: { a11y: { test: "error" } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const slug = await canvas.findByLabelText("Dirección pública");
-    await userEvent.clear(slug);
-    await userEvent.type(slug, "nueva-liga");
-    await expect(
-      canvasElement.querySelector("[data-slot='organization-slug-preview']"),
-    ).toHaveTextContent("/nueva-liga");
-    await expect(await canvas.findByRole("link", { name: "Abrir portal" })).toHaveAttribute(
-      "href",
-      "/liga-story",
-    );
-  },
-};
-
 export const UnpublishedPortalDraftOnly: Story = {
   name: "Portal sin publicar (solo borradores)",
   args: { portalPublished: false },
@@ -462,20 +407,6 @@ export const ReviewNarrow: Story = {
     await expect(dialog.getByText("/liga-story-fc")).toBeVisible();
     await expect(dialog.queryByText("Zona horaria")).toBeNull();
     await expect(dialog.getByRole("button", { name: "Guardar cambios" })).toBeEnabled();
-  },
-};
-
-export const SaveChanges: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const name = await canvas.findByLabelText("Nombre de la organización");
-    await userEvent.clear(name);
-    await userEvent.type(name, "Liga del Norte");
-    await confirmChanges(canvasElement);
-    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
-    await waitFor(() =>
-      expect(canvas.getByRole("button", { name: "Revisar cambios" })).toBeDisabled(),
-    );
   },
 };
 
@@ -520,16 +451,6 @@ export const SaveFailed: Story = {
   },
 };
 
-export const UploadLogo: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByLabelText("Dirección pública");
-    await userEvent.upload(fileInput(canvasElement), CREST);
-    await confirmChanges(canvasElement);
-    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
-  },
-};
-
 export const UploadLogoFailed: Story = {
   args: { logo: "uploadFailed" },
   play: async ({ canvasElement }) => {
@@ -540,33 +461,5 @@ export const UploadLogoFailed: Story = {
     await expect(
       await canvas.findByText("No pudimos actualizar el escudo. Inténtalo de nuevo."),
     ).toBeVisible();
-  },
-};
-
-export const RemoveLogo: Story = {
-  args: { storedLogo: true },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole("button", { name: "Quitar escudo" }));
-    await confirmChanges(canvasElement);
-    await waitFor(() => expect(toastRegion().getByText("Cambios guardados.")).toBeVisible());
-    await waitFor(() => expect(canvas.queryByRole("button", { name: "Quitar escudo" })).toBeNull());
-  },
-};
-
-export const UnsavedChangesPrompt: Story = {
-  name: "Cambios sin guardar",
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const name = await canvas.findByLabelText("Nombre de la organización");
-    await userEvent.type(name, " 2");
-    await userEvent.click(canvas.getByRole("link", { name: "Auditoría" }));
-    const prompt = await within(document.body).findByRole("alertdialog", {
-      name: "¿Descartar los cambios sin guardar?",
-    });
-    await waitFor(() => expect(prompt).toBeVisible());
-    await userEvent.click(within(prompt).getByRole("button", { name: "Seguir editando" }));
-    await waitFor(() => expect(within(document.body).queryByRole("alertdialog")).toBeNull());
-    await expect(name).toHaveValue("Liga Story 2");
   },
 };

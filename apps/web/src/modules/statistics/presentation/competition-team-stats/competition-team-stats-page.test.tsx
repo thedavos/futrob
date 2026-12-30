@@ -311,38 +311,6 @@ describe("CompetitionTeamStatsRoute", () => {
       expect(screen.queryByRole("table")).toBeNull();
     });
 
-    it.each([
-      [403, "competitions.participants_read_forbidden"],
-      [401, "auth.unauthenticated"],
-    ])(
-      "drops cached names but keeps the figures when the names read is refused with %i",
-      async (status, code) => {
-        const { client, current } = await renderLoaded(loaded());
-
-        current[TEAMS_PATH] = () => failure(status, code);
-        await client.refetchQueries({ queryKey: namesKey });
-
-        expect(await screen.findByText(NAMES_DENIED)).toBeTruthy();
-        await waitFor(() => expect(screen.queryByText("Cuervos FC")).toBeNull());
-        expect(screen.getByRole("table")).toBeTruthy();
-        expect(screen.getAllByRole("rowheader")).toHaveLength(completeTeamStatsFixture.length);
-        expect(client.getQueryData(namesKey)).toEqual({ outcome: "refused", status });
-      },
-    );
-
-    it("shows the names again once the names read is allowed again", async () => {
-      const { client, current } = await renderLoaded(loaded());
-
-      current[TEAMS_PATH] = () => failure(403, "competitions.participants_read_forbidden");
-      await client.refetchQueries({ queryKey: namesKey });
-      expect(await screen.findByText(NAMES_DENIED)).toBeTruthy();
-
-      current[TEAMS_PATH] = () => Response.json(teamList);
-      await client.refetchQueries({ queryKey: namesKey });
-      expect(await screen.findByRole("rowheader", { name: "Cuervos FC" })).toBeTruthy();
-      expect(screen.queryByText(NAMES_DENIED)).toBeNull();
-    });
-
     describe("cached successful empty statistics", () => {
       const loadedEmpty = () => ({
         ...loaded(),

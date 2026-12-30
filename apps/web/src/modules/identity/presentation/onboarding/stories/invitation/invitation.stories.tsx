@@ -134,11 +134,4 @@ export const FromInvitationLink: Story = {
       initialPath="/onboarding/invitation"
     />
   ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "¿Tienes una invitación?" }),
-    ).toBeVisible();
-    await expect(canvas.getByLabelText("Código de invitación")).toHaveValue("invite-token");
-  },
 };

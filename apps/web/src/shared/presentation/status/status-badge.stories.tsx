@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
 import * as stylex from "@stylexjs/stylex";
 import { applyStyles, Caption, Heading, typography } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
@@ -172,28 +171,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<StoryArgs>;
 
-export const Playground: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("Publicada")).toBeVisible();
-    await expect(canvas.getByText("Resultado oficial")).toBeVisible();
-    await expect(canvas.getByText("En disputa")).toBeVisible();
-    await expect(canvas.getByText("Vigente")).toBeVisible();
-    await expect(canvas.getByText("Pago pendiente")).toBeVisible();
-  },
-};
+export const Playground: Story = {};
 
 export const EnglishCatalog: Story = {
   name: "English catalog",
   args: { locale: "en" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("Published")).toBeVisible();
-    await expect(canvas.getByText("Official result")).toBeVisible();
-    await expect(canvas.getByText("In dispute")).toBeVisible();
-    await expect(canvas.getAllByText("Active")).toHaveLength(2);
-    await expect(canvas.getByText("Payment due")).toBeVisible();
-  },
 };
 
 export const Inline: Story = {

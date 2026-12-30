@@ -95,27 +95,6 @@ export const Flat: Story = {
   ),
 };
 
-export const Elevated: Story = {
-  args: { variant: "elevated" },
-  render: (args) => (
-    <Card {...args}>
-      <CardHeader>
-        <CardTitle>Invitación preparada</CardTitle>
-        <CardDescription>Elevación suave con ring embebido (sin border).</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <p {...applyProps(undefined, undefined, typography.caption, styles.muted)}>
-          Usa esta variante solo para entidades autónomas sobre fondo plano.
-        </p>
-      </CardContent>
-      <CardFooter {...applyProps(undefined, undefined, styles.footerEnd)}>
-        <Button variant="outline">Volver</Button>
-        <Button>Continuar</Button>
-      </CardFooter>
-    </Card>
-  ),
-};
-
 export const Compare: Story = {
   parameters: { layout: "padded" },
   render: () => (
