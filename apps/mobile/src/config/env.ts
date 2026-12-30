@@ -4,13 +4,13 @@
  */
 const DEFAULT_WEB_ORIGIN = "http://localhost:3000";
 
-export interface MobileEnvSource {
+interface MobileEnvSource {
   readonly EXPO_PUBLIC_FUTROB_API_BASE_URL?: string;
   readonly EXPO_PUBLIC_FUTROB_WEB_BASE_URL?: string;
   readonly EXPO_PUBLIC_FUTROB_AUTH_BASE_URL?: string;
 }
 
-export interface MobileOrigins {
+interface MobileOrigins {
   readonly apiBaseUrl: string;
   readonly webOrigin: string;
   readonly authOrigin: string;

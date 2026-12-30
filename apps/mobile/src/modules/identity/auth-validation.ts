@@ -2,8 +2,8 @@
  * Field validation mirroring apps/web identity forms (same ES copy):
  * see `login-form-validation.ts` / `signup-form-validation.ts`.
  */
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const MIN_PASSWORD_LENGTH = 8;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 8;
 const PASSWORD_HAS_LETTER = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/;
 const PASSWORD_HAS_NUMBER = /\d/;
 

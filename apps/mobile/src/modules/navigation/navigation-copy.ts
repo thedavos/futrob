@@ -55,8 +55,6 @@ const es = {
   more: {
     title: "Más",
     account: "Cuenta",
-    accountDescription: "Perfil, seguridad y sesiones",
-    languageDescription: "Idioma de la app",
     signOut: "Cerrar sesión",
   },
   destinations: {
@@ -124,8 +122,6 @@ const en = {
   more: {
     title: "More",
     account: "Account",
-    accountDescription: "Profile, security and sessions",
-    languageDescription: "App language",
     signOut: "Sign out",
   },
   destinations: {
@@ -156,10 +152,7 @@ type NavigationCopy = {
   optionsErrorTitle: string;
   optionsErrorDescription: string;
   retry: string;
-  more: Record<
-    "title" | "account" | "accountDescription" | "languageDescription" | "signOut",
-    string
-  >;
+  more: Record<"title" | "account" | "signOut", string>;
   /** Title and description of each «Más» destination. */
   destinations: Record<MoreDestinationId, readonly [title: string, description: string]>;
 };

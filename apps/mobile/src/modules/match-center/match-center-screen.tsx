@@ -8,6 +8,7 @@ import type { ManualCandidateDto } from "@futrob/api-contracts";
 import { EMPTY_TEAM_DRAFT, NO_ASSIGNMENTS, referenceKey, teamDraftReducer } from "@futrob/sdk";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { competitionHref } from "@/modules/competition/competition-read-frame";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
@@ -149,8 +150,7 @@ function MatchBody({ route, state }: { route: RouteParams; state: MatchCenter })
   }
   const scheduled =
     readOnly && view && !decision?.status && new Date(view.scheduledStartAt) > new Date();
-  const goBack = () =>
-    router.canGoBack() ? router.back() : router.replace(nativeRoute(fallbackRoute));
+  const goBack = useGoBack(fallbackRoute);
   // Responders need the rival’s evidence first. New proposals start with the available EA games.
   const draftFirst =
     decision?.allowed.includes("propose") && team.kind === "visible" && team.sides.length === 1;

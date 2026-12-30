@@ -8,13 +8,12 @@ import { useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import { matchOutcome, matchRosters, providerMatchMode } from "@futrob/sdk";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
-import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { StackFrame } from "@/modules/navigation/stack-frame";
 import { Card, EmptyState, ErrorState, Icon, LoadingState, Tabs, Text } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { usePersonalClub, useRecentMatch } from "./player-space-data";
-import { EaPrerequisite } from "./manual-player-states";
-import { LoginRedirect, PrerequisiteState } from "./player-space-states";
+import { MatchesPrerequisite } from "./manual-player-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 type Section = "summary" | "players" | "data";
 
@@ -31,7 +30,6 @@ export function MatchDetailScreen({
 }) {
   const { language } = useMobileCopy();
   const copy = playerSpaceCopy(language);
-  const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
   // Wait for the profile so the detail is read once, for the personal space's club.
   const query = useRecentMatch(
@@ -44,14 +42,6 @@ export function MatchDetailScreen({
     return <LoginRedirect />;
   }
 
-  const manualMatches = (
-    <PrerequisiteState
-      title={copy.matches.manualTitle}
-      description={copy.matches.manualDescription}
-      actionLabel={copy.competitions.title}
-      href="/player/competitions"
-    />
-  );
   const match = query.data?.status === "ready" ? query.data.match.match : null;
   const es = language === "es";
 
@@ -75,27 +65,11 @@ export function MatchDetailScreen({
       );
     }
     if (result.status === "needs_club") {
-      return (
-        <EaPrerequisite loadingLabel={copy.match.loading} manual={manualMatches}>
-          <PrerequisiteState
-            title={copy.matches.needsClubTitle}
-            description={copy.matches.needsClubDescription}
-            actionLabel={destinations["ea-clubs"][0]}
-            href="/player/ea-clubs"
-          />
-        </EaPrerequisite>
-      );
+      return <MatchesPrerequisite missing="club" loadingLabel={copy.match.loading} copy={copy} />;
     }
     if (result.status === "needs_game_account") {
       return (
-        <EaPrerequisite loadingLabel={copy.match.loading} manual={manualMatches}>
-          <PrerequisiteState
-            title={copy.matches.needsGameAccountTitle}
-            description={copy.matches.needsGameAccountDescription}
-            actionLabel={destinations["game-accounts"][0]}
-            href="/player/game-accounts"
-          />
-        </EaPrerequisite>
+        <MatchesPrerequisite missing="game-account" loadingLabel={copy.match.loading} copy={copy} />
       );
     }
 

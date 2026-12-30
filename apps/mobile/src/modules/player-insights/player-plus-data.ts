@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from "react";
-import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useExternalSync } from "@futrob/ui/hooks/use-external-sync";
 import {
@@ -14,6 +13,7 @@ import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { SessionGeneration } from "@/modules/identity/session-store";
 import type { PlayerHomeSnapshot } from "@/modules/player-home/player-home-model";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { useOnForeground } from "@/modules/query/use-on-foreground";
 import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import type { InsightsPeriod } from "./insights-period";
@@ -66,12 +66,7 @@ export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined, accountO
     if (enabled) void refetch({ cancelRefetch: false });
   }, [enabled, refetch]);
   useFocusEffect(refresh);
-  useExternalSync(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refresh();
-    });
-    return () => subscription.remove();
-  }, [refresh]);
+  useOnForeground(refresh);
 
   // The mounted analyses follow the matches played while the player was away.
   useRefreshStaleOnReturn(useMemo(() => mobileQueryKeys.playerPlus(generation), [generation]));

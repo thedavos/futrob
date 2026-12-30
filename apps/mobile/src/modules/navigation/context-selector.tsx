@@ -5,7 +5,7 @@ import { useSessionUser } from "@/modules/identity/use-session-user";
 
 import { memo, useState } from "react";
 import { Pressable, View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import {
   isSameWorkspaceContext,
   resolvePersonalExternalClubId,
@@ -14,9 +14,9 @@ import {
   type WorkspaceContext,
   type WorkspaceOptions,
 } from "@futrob/sdk";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
-import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
 import { theme } from "@/theme/theme";
 import {
   Button,
@@ -54,7 +54,7 @@ export const ContextSelector = memo(function ContextSelector({
   const [open, setOpen] = useState(false);
 
   if (isUnauthorized(options.error)) {
-    return <Redirect href={LOGIN_ROUTE} />;
+    return <LoginRedirect />;
   }
 
   const context = withDefaultClub(requested, options.data);

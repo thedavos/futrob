@@ -12,6 +12,7 @@ import {
   type PlayerGameAccountInputDto,
 } from "@futrob/api-contracts";
 import type { FutrobClient } from "@futrob/sdk";
+import { invitationDestinationRoute, invitationLinkRoute } from "./invitation-routes.ts";
 import {
   clearOnboardingDraft,
   emptyOnboardingDraft,
@@ -30,9 +31,9 @@ export function stepsForPath(
   return onboardingStepsForPath(path, includeAccount);
 }
 
-export type FinishResult = { readonly route: string };
+type FinishResult = { readonly route: string };
 
-export function accountFromDraft(draft: OnboardingDraft): PlayerGameAccountInputDto | null {
+function accountFromDraft(draft: OnboardingDraft): PlayerGameAccountInputDto | null {
   const values = draft.gameAccount;
   const parsed = playerGameAccountInputSchema.safeParse({
     ...values,
@@ -199,9 +200,7 @@ export class NativeOnboardingFlow {
           gameAccount: account,
         });
         await clearOnboardingDraft();
-        return {
-          route: `/orgs/${encodeURIComponent(result.destination.organizationId)}`,
-        };
+        return { route: invitationDestinationRoute(result.destination) };
       }
       if (this.draft.path === "invitation") {
         const result = await this.gateway.identity.completeInvitationOnboarding({
@@ -209,9 +208,7 @@ export class NativeOnboardingFlow {
           gameAccount: account,
         });
         await clearOnboardingDraft();
-        return {
-          route: `/orgs/${encodeURIComponent(result.destination.organizationId)}/competitions/${encodeURIComponent(result.destination.competitionId)}`,
-        };
+        return { route: invitationDestinationRoute(result.destination) };
       }
       await this.gateway.identity.completePlayerOnboarding({
         gameAccount: account,
@@ -227,9 +224,7 @@ export class NativeOnboardingFlow {
       const pendingInvitation = await peekPendingInvitation("resume");
       await clearOnboardingDraft();
       return {
-        route: pendingInvitation
-          ? `/invitations/accept/${encodeURIComponent(pendingInvitation)}`
-          : "/player",
+        route: pendingInvitation ? invitationLinkRoute(pendingInvitation) : "/player",
       };
     } finally {
       this.active = false;

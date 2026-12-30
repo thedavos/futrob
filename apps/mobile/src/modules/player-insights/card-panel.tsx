@@ -53,7 +53,7 @@ export function CardPanel({
 }
 
 /** Everything the image shows, in words, for screen readers. */
-export function playerCardText(
+function playerCardText(
   card: PlayerCardDto,
   copy: PlayerInsightsCopy,
   format: InsightsFormat,

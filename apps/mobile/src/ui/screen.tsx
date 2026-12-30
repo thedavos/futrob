@@ -2,7 +2,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { theme } from "@/theme/theme";
 
-export type ScreenEdge = "top" | "bottom" | "left" | "right";
+type ScreenEdge = "top" | "bottom" | "left" | "right";
 
 const ALL_EDGES: readonly ScreenEdge[] = ["top", "bottom", "left", "right"];
 

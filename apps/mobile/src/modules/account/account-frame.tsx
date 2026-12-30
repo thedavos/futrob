@@ -1,9 +1,8 @@
 import { PlayerBar } from "@/modules/navigation/context-tabs-layout";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { useRouter } from "expo-router";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
-import { nativeRoute } from "@/modules/identity/native-route";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
 import { Icon, Screen, Text } from "@/ui";
 import { accountCopy } from "./account-copy.ts";
@@ -24,8 +23,8 @@ export function AccountFrame({
   backHref?: string;
   accessibilityLabel?: string;
 }) {
-  const router = useRouter();
   const { copy } = useAccountCopy();
+  const goBack = useGoBack(backHref);
   return (
     <Screen scroll centered={false} contentPadding={8} bottomBar={<PlayerBar active="more" />}>
       <View style={{ gap: theme.spacing[4], maxWidth: 520, width: "100%", alignSelf: "center" }}>
@@ -35,9 +34,7 @@ export function AccountFrame({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={copy.back}
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace(nativeRoute(backHref))
-            }
+            onPress={goBack}
             style={{ width: 44, height: 44, justifyContent: "center" }}
           >
             <Icon name="back" size={23} color="foreground" />

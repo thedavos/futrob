@@ -4,18 +4,23 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BrandBar } from "./player-welcome";
-import { OnboardingArt, StadiumBackdrop } from "@/ui/player-art";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
 import { Button, EmptyState, Input, Screen, Text } from "@/ui";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
 import {
-  AUTH_ERROR_GENERIC,
   AuthError,
   INVALID_RESET_TOKEN,
   requestPasswordReset,
   resetPassword,
 } from "@/modules/identity/auth-api";
 import { AUTH_PASSWORD_HINT, validateEmail, validatePassword } from "./auth-validation";
-import { localizeAuthMessage, useMobileCopy, type MobileCopyKey } from "./mobile-copy";
+import {
+  authErrorMessage,
+  localizeAuthMessage,
+  useMobileCopy,
+  type MobileCopyKey,
+} from "./mobile-copy";
 
 function Frame({
   title,
@@ -26,16 +31,14 @@ function Frame({
   subtitle?: string;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
+  const goBack = useGoBack(LOGIN_ROUTE);
   return (
     <Screen scroll centered={false} gutter={24} background={<StadiumBackdrop />}>
       <View style={{ gap: theme.spacing[5], maxWidth: 400, width: "100%", alignSelf: "center" }}>
         <View style={{ gap: theme.spacing[2] }}>
-          <BrandBar
-            back={() => (router.canGoBack() ? router.back() : router.replace(LOGIN_ROUTE))}
-          />
+          <BrandBar back={goBack} />
           <View style={{ marginTop: theme.spacing[5], marginBottom: theme.spacing[3] }}>
-            <OnboardingArt name="permissions" size={116} />
+            <Illustration name="permissions" size={116} />
           </View>
           <Text role="page">{title}</Text>
           {subtitle ? (
@@ -77,12 +80,7 @@ export function ForgotPasswordScreen() {
       await requestPasswordReset(email.trim());
       setSent(true);
     } catch (error) {
-      setFormError(
-        localizeAuthMessage(
-          error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-          language,
-        ),
-      );
+      setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
     } finally {
       setSubmitting(false);
     }
@@ -167,12 +165,7 @@ export function ResetPasswordScreen() {
         setOutcome("invalid");
         return;
       }
-      setFormError(
-        localizeAuthMessage(
-          error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-          language,
-        ),
-      );
+      setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
     } finally {
       setSubmitting(false);
     }

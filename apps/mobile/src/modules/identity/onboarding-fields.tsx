@@ -12,6 +12,7 @@ import {
 import { EmailVerificationNotice } from "@/modules/account/email-verification-notice";
 import { theme } from "@/theme/theme";
 import { Button, Icon, List, ListItem, Input, Text } from "@/ui";
+import { ONBOARDING_STEP_LABELS } from "./onboarding-header.tsx";
 import type { NativeOnboardingFlow } from "./onboarding-flow.ts";
 import { missingRequiredStep, stepsForPath } from "./onboarding-flow.ts";
 import type { MobileCopyKey, MobileLanguage } from "./mobile-copy.ts";
@@ -28,19 +29,9 @@ type Props = {
   setClubs: (clubs: readonly ExternalClubDto[]) => void;
   change: (patch: Parameters<NativeOnboardingFlow["update"]>[0]) => Promise<void>;
   run: (operation: () => Promise<void>) => Promise<void>;
-
   goTo: (step: OnboardingStepDto) => Promise<void>;
   refresh: () => void;
 };
-
-const editTitleKey = {
-  intention: "intention",
-  organization: "organization",
-  invitation: "invitation",
-  "game-account": "account",
-  club: "club",
-  review: "review",
-} as const satisfies Record<OnboardingStepDto, MobileCopyKey>;
 
 export function OnboardingFields({
   flow,
@@ -54,7 +45,6 @@ export function OnboardingFields({
   setClubs,
   change,
   run,
-
   goTo,
   refresh,
 }: Props) {
@@ -66,6 +56,19 @@ export function OnboardingFields({
     setSearched(undefined);
     setClubs([]);
   }
+  const inspectInvitation = (
+    <Button
+      variant="outline"
+      label={t("inspect")}
+      loading={busy}
+      onPress={() =>
+        void run(async () => {
+          await flow.inspectInvitation();
+          refresh();
+        })
+      }
+    />
+  );
   switch (step) {
     case "intention":
       return (
@@ -105,17 +108,7 @@ export function OnboardingFields({
             autoCapitalize="none"
             onChangeText={(invitationToken) => void change({ invitationToken })}
           />
-          <Button
-            variant="outline"
-            label={t("inspect")}
-            loading={busy}
-            onPress={() =>
-              void run(async () => {
-                await flow.inspectInvitation();
-                refresh();
-              })
-            }
-          />
+          {inspectInvitation}
           {flow.preview ? (
             <Text role="body">
               {flow.preview.organizationName} · {flow.preview.competitionName} ·{" "}
@@ -258,7 +251,7 @@ export function OnboardingFields({
                   tabular
                   title={
                     (id === "club" ? draft.club?.name : draft.gameAccount.identifier) ||
-                    t(editTitleKey[id])
+                    t(ONBOARDING_STEP_LABELS[id])
                   }
                   description={
                     id === "club"
@@ -267,7 +260,7 @@ export function OnboardingFields({
                         : undefined
                       : draft.gameAccount.platform && platforms[draft.gameAccount.platform]
                   }
-                  accessibilityLabel={t("edit") + " " + t(editTitleKey[id])}
+                  accessibilityLabel={t("edit") + " " + t(ONBOARDING_STEP_LABELS[id])}
                   leading={
                     id === "club" && draft.club ? (
                       <ClubMark club={draft.club} size={36} />
@@ -299,19 +292,7 @@ export function OnboardingFields({
             </Text>
           ) : null}
           {draft.path === "invitation" ? <Text>{t("invitationToken")}: ••••</Text> : null}
-          {draft.path === "invitation" && !flow.preview ? (
-            <Button
-              variant="outline"
-              label={t("inspect")}
-              loading={busy}
-              onPress={() =>
-                void run(async () => {
-                  await flow.inspectInvitation();
-                  refresh();
-                })
-              }
-            />
-          ) : null}
+          {draft.path === "invitation" && !flow.preview ? inspectInvitation : null}
           {draft.path === "invitation" && flow.preview ? (
             <Text>
               {flow.preview.organizationName} · {flow.preview.competitionName}
@@ -340,7 +321,7 @@ export function OnboardingFields({
               <Button
                 key={editStep}
                 variant="ghost"
-                label={`${t("edit")} ${t(editTitleKey[editStep])}`}
+                label={`${t("edit")} ${t(ONBOARDING_STEP_LABELS[editStep])}`}
                 onPress={() => void run(() => goTo(editStep))}
               />
             ))}

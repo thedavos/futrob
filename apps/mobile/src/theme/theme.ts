@@ -44,7 +44,7 @@ function typographyValue(token: TokenValue): string {
   return typographyValue(referenced);
 }
 
-export const themeColors = themeToHexColors(LIGHT_THEME);
+const themeColors = themeToHexColors(LIGHT_THEME);
 
 export type ThemeColorName = keyof typeof themeColors;
 
@@ -75,7 +75,7 @@ function fontKeyForWeight(token: TokenValue): FontKey {
 
 const ROLE_CACHE = new Map<TypoRole, TextStyle>();
 
-export function typoStyle(role: TypoRole): TextStyle {
+function typoStyle(role: TypoRole): TextStyle {
   const cached = ROLE_CACHE.get(role);
   if (cached) {
     return cached;
@@ -101,7 +101,7 @@ export function typoStyle(role: TypoRole): TextStyle {
   return style;
 }
 
-export interface FutrobTheme {
+interface FutrobTheme {
   readonly colors: typeof themeColors;
   readonly navigationDurationMs: number;
   readonly spacing: {
@@ -130,13 +130,6 @@ export interface FutrobTheme {
   };
   /** Universal control height: 44dp (tokens.css --control-height). */
   readonly controlHeight: number;
-  readonly textSizes: {
-    xs: number;
-    sm: number;
-    base: number;
-    lg: number;
-    xl: number;
-  };
   readonly fontFamily: typeof FONT_FAMILY;
   readonly typo: typeof typoStyle;
 }
@@ -172,14 +165,6 @@ export const theme: FutrobTheme = {
   },
 
   controlHeight: lengthToDp(rawValue(GEOMETRY_TOKENS["control-height"])),
-
-  textSizes: {
-    xs: lengthToDp(rawValue(TYPOGRAPHY_TOKENS["text-xs"])),
-    sm: lengthToDp(rawValue(TYPOGRAPHY_TOKENS["text-sm"])),
-    base: lengthToDp(rawValue(TYPOGRAPHY_TOKENS["text-base"])),
-    lg: lengthToDp(rawValue(TYPOGRAPHY_TOKENS["text-lg"])),
-    xl: lengthToDp(rawValue(TYPOGRAPHY_TOKENS["text-xl"])),
-  },
 
   fontFamily: FONT_FAMILY,
   typo: typoStyle,

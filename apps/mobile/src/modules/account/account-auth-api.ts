@@ -63,7 +63,7 @@ export async function changeAccountName(name: string): Promise<void> {
     throw new AccountAuthError("auth.session_changed");
 }
 
-export interface DeviceSessions {
+interface DeviceSessions {
   readonly sessions: readonly AuthSession[];
   /** The bearer this device holds; it is the token of its own session. */
   readonly currentToken: string;
@@ -115,7 +115,7 @@ const emailStatusSchema = z
   .object({ user: z.object({ email: z.string(), emailVerified: z.boolean() }) })
   .nullable();
 
-export interface AccountEmailStatus {
+interface AccountEmailStatus {
   readonly email: string;
   readonly verified: boolean;
 }

@@ -3,10 +3,11 @@ import { Linking, Pressable, View } from "react-native";
 import { WEB_ORIGIN } from "@/config/env";
 import { useState } from "react";
 import { usePathname, useRouter } from "expo-router";
+import { rosterInvitationLinkRoute } from "@/modules/identity/invitation-routes";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { Button, Dialog, Input, Text, Icon } from "@/ui";
-import { OnboardingArt, StadiumBackdrop } from "@/ui/player-art";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
 
 type InvitationKind = "roster" | "competition";
 
@@ -136,9 +137,7 @@ export function InvitationCode({
                 }
                 if (!review) return setReview(true);
                 close();
-                router.push(
-                  nativeRoute("/roster-invitations/accept/" + encodeURIComponent(target.token)),
-                );
+                router.push(nativeRoute(rosterInvitationLinkRoute(target.token)));
               }}
             />
             <Button
@@ -150,7 +149,7 @@ export function InvitationCode({
         }
       >
         <View style={{ marginTop: 8, marginBottom: 3 }}>
-          <OnboardingArt name="invitation" size={122} />
+          <Illustration name="invitation" size={122} />
         </View>
         <Text role="page">
           {review

@@ -15,7 +15,6 @@ import {
 } from "@futrob/sdk";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 
-import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { theme } from "@/theme/theme";
 import {
   Icon,
@@ -30,15 +29,14 @@ import {
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { usePersonalClub, useRecentMatches } from "./player-space-data";
-import { EaPrerequisite } from "./manual-player-states";
-import { LoginRedirect, PrerequisiteState } from "./player-space-states";
+import { MatchesPrerequisite } from "./manual-player-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 /** Mis partidos: provider matches of the personal space's club, by type, order and day. */
 export function MatchesScreen({ now = new Date() }: { now?: Date }) {
   const router = useRouter();
   const { language } = useMobileCopy();
   const copy = playerSpaceCopy(language);
-  const destinations = navigationCopy(language).destinations;
   const personal = usePersonalClub();
   const matches = useRecentMatches(personal.clubId);
   const [expanded, setExpanded] = useState(false);
@@ -50,15 +48,6 @@ export function MatchesScreen({ now = new Date() }: { now?: Date }) {
   if (isUnauthorized(personal.profile.error) || isUnauthorized(matches.error)) {
     return <LoginRedirect />;
   }
-
-  const manualMatches = (
-    <PrerequisiteState
-      title={copy.matches.manualTitle}
-      description={copy.matches.manualDescription}
-      actionLabel={copy.competitions.title}
-      href="/player/competitions"
-    />
-  );
 
   const bounds = window === "week" ? insightsPeriod("week", now) : undefined;
   const data = matches.data;
@@ -87,16 +76,7 @@ export function MatchesScreen({ now = new Date() }: { now?: Date }) {
     }
     if (personal.profile.isPending) return <LoadingState label={copy.matches.loading} />;
     if (personal.clubId === undefined) {
-      return (
-        <EaPrerequisite loadingLabel={copy.matches.loading} manual={manualMatches}>
-          <PrerequisiteState
-            title={copy.matches.needsClubTitle}
-            description={copy.matches.needsClubDescription}
-            actionLabel={destinations["ea-clubs"][0]}
-            href="/player/ea-clubs"
-          />
-        </EaPrerequisite>
-      );
+      return <MatchesPrerequisite missing="club" loadingLabel={copy.matches.loading} copy={copy} />;
     }
     if (matches.isError) {
       return (
@@ -156,25 +136,15 @@ export function MatchesScreen({ now = new Date() }: { now?: Date }) {
     switch (state.kind) {
       case "needs-club":
         return (
-          <EaPrerequisite loadingLabel={copy.matches.loading} manual={manualMatches}>
-            <PrerequisiteState
-              title={copy.matches.needsClubTitle}
-              description={copy.matches.needsClubDescription}
-              actionLabel={destinations["ea-clubs"][0]}
-              href="/player/ea-clubs"
-            />
-          </EaPrerequisite>
+          <MatchesPrerequisite missing="club" loadingLabel={copy.matches.loading} copy={copy} />
         );
       case "needs-game-account":
         return (
-          <EaPrerequisite loadingLabel={copy.matches.loading} manual={manualMatches}>
-            <PrerequisiteState
-              title={copy.matches.needsGameAccountTitle}
-              description={copy.matches.needsGameAccountDescription}
-              actionLabel={destinations["game-accounts"][0]}
-              href="/player/game-accounts"
-            />
-          </EaPrerequisite>
+          <MatchesPrerequisite
+            missing="game-account"
+            loadingLabel={copy.matches.loading}
+            copy={copy}
+          />
         );
       case "empty":
         return (

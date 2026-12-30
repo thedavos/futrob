@@ -13,7 +13,7 @@ import { insightsFormat, type InsightsFormat } from "./insights-format";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 import type { ReadyInsights } from "./player-insights-types";
 
-export function adviceText(
+function adviceText(
   { code, role, target, unit }: PlayerRecommendationDto,
   copy: PlayerInsightsCopy,
   format: InsightsFormat,

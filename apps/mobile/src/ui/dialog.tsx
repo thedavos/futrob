@@ -20,7 +20,7 @@ import { Text } from "./text";
  * `@futrob/ui` Dialog contract: a heading, optional description, scrollable body and a
  * footer for actions. Android back, the backdrop and the close button all call `onClose`.
  */
-export interface DialogProps {
+interface DialogProps {
   open: boolean;
   onClose: () => void;
   title: string;

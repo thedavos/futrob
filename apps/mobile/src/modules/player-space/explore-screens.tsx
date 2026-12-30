@@ -26,7 +26,7 @@ import {
   useExploreCompetitions,
   useMyCompetitions,
 } from "./player-space-data";
-import { LoginRedirect } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 const EXPLORE_HREF = "/player/explore";
 

@@ -21,7 +21,7 @@ export type ContextTabId =
   | "standings"
   | "more";
 
-export type ContextTabDefinition = {
+type ContextTabDefinition = {
   readonly id: ContextTabId;
   /** Path below the context root; empty for the root itself. */
   readonly path: string;
@@ -29,7 +29,7 @@ export type ContextTabDefinition = {
   readonly alternativePermission?: PermissionDto;
 };
 
-export type ContextTab = {
+type ContextTab = {
   readonly id: ContextTabId;
   readonly href: string;
   /** Hidden until `EffectiveAccess` allows it; the focused tab always stays visible. */
@@ -38,7 +38,7 @@ export type ContextTab = {
 
 const MORE: ContextTabDefinition = { id: "more", path: "/more" };
 
-export const CONTEXT_TABS = {
+const CONTEXT_TABS = {
   personal: [
     { id: "home", path: "" },
     { id: "matches", path: "/matches" },
@@ -99,7 +99,7 @@ export function contextTabs(
  */
 export type ContextLinkId = "bracket" | "rankings" | "teams" | "rules" | "sanctions";
 
-export type ContextLink = { readonly id: ContextLinkId; readonly href: string };
+type ContextLink = { readonly id: ContextLinkId; readonly href: string };
 
 const CONTEXT_LINKS = {
   personal: [],
@@ -153,16 +153,16 @@ export type MoreDestinationId =
   | "game-accounts"
   | "explore";
 
-export type MoreDestinationDefinition = {
+type MoreDestinationDefinition = {
   readonly id: MoreDestinationId;
   /** Path below the context root. */
   readonly path: string;
   readonly requiredPermission?: PermissionDto;
 };
 
-export type MoreDestination = { readonly id: MoreDestinationId; readonly href: string };
+type MoreDestination = { readonly id: MoreDestinationId; readonly href: string };
 
-export const MORE_DESTINATIONS = {
+const MORE_DESTINATIONS = {
   personal: [
     { id: "teams", path: "/teams" },
     { id: "explore", path: "/explore" },

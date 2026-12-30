@@ -21,7 +21,7 @@ import {
 } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { usePlayerProfile, useSaveGameAccount } from "./player-space-data";
-import { LoginRedirect } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
 

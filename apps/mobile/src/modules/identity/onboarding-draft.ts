@@ -12,8 +12,6 @@ import {
 const DRAFT_KEY = "futrob.onboarding.draft.v1";
 const INVITATION_KEY = "futrob.onboarding.pending-invitation";
 const draftSchema = z.object({
-  version: z.literal(2),
-  userId: z.string().min(1),
   path: onboardingPathSchema.nullable(),
   organizationName: z.string(),
   organizationTimeZone: z.string(),
@@ -21,6 +19,10 @@ const draftSchema = z.object({
   invitationToken: z.string(),
   gameAccount: playerGameAccountInputSchema.omit({ gameEdition: true }).partial(),
   club: externalClubSchema.nullable(),
+});
+const storedDraftSchema = draftSchema.extend({
+  version: z.literal(2),
+  userId: z.string().min(1),
 });
 
 export type OnboardingDraft = {
@@ -55,26 +57,9 @@ export async function loadOnboardingDraft(userId: string): Promise<OnboardingDra
   const raw = await SecureStore.getItemAsync(DRAFT_KEY);
   if (!raw) return emptyOnboardingDraft();
   try {
-    const parsed = draftSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success || parsed.data.userId !== userId) return emptyOnboardingDraft();
-    const {
-      path,
-      organizationName,
-      organizationTimeZone,
-      organizationAccountStep,
-      invitationToken,
-      gameAccount,
-      club,
-    } = parsed.data;
-    return {
-      path,
-      organizationName,
-      organizationTimeZone,
-      organizationAccountStep,
-      invitationToken,
-      gameAccount,
-      club,
-    };
+    const stored = storedDraftSchema.safeParse(JSON.parse(raw));
+    if (!stored.success || stored.data.userId !== userId) return emptyOnboardingDraft();
+    return draftSchema.parse(stored.data);
   } catch {
     return emptyOnboardingDraft();
   }

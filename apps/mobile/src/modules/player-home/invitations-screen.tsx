@@ -26,7 +26,7 @@ import {
   useEntryInvitations,
   useRosterInvitations,
 } from "@/modules/player-space/player-space-data";
-import { LoginRedirect } from "@/modules/player-space/player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 export function InvitationsScreen() {
   const { language } = useMobileCopy();

@@ -8,7 +8,7 @@ import { Text } from "./text";
  * Mobile List — rows separated by a hairline inside a flat surface. Rows are the unit of
  * navigation on mobile (design.md: «La fila … es la unidad de navegación»).
  */
-export interface ListProps extends ViewProps {
+interface ListProps extends ViewProps {
   /** Accessible name for the list when the surrounding heading does not already name it. */
   label?: string;
 }
@@ -45,7 +45,7 @@ export function List({ label, style, children, ...props }: ListProps) {
   );
 }
 
-export interface ListItemProps {
+interface ListItemProps {
   title: string;
   description?: string;
   /** Align digits in rows containing performance figures. */

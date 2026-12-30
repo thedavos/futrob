@@ -12,10 +12,10 @@ import { theme } from "@/theme/theme";
 import { Button, Dialog, EmptyState, ErrorState, List, ListItem, LoadingState, Text } from "@/ui";
 import { teamOrganizationCopy } from "./team-organization-copy";
 import { useMyTeams, useSetActiveTeam } from "./team-organization-data";
-import { LoginRedirect } from "./team-organization-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 /** Path of a Team's roster page, in its competition context. */
-export function teamPath(team: PlayerTeamMembershipDto): string {
+function teamPath(team: PlayerTeamMembershipDto): string {
   const { organizationId, competitionId } = team.membership;
   return `${workspaceContextPath({ kind: "competition", organizationId, competitionId })}/team`;
 }

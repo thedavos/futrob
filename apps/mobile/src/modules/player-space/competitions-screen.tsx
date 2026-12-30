@@ -19,7 +19,7 @@ import { nativeRoute } from "@/modules/identity/native-route";
 import { Icon, Tabs, Button, EmptyState, ErrorState, Card, LoadingState, Screen, Text } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { useMyCompetitions, useNextEncounter } from "./player-space-data";
-import { LoginRedirect } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 const EXPLORE_HREF = "/player/explore";
 

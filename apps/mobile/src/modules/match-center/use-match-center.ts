@@ -41,9 +41,9 @@ import {
   type MatchScope,
 } from "./match-center-query";
 
-export type TeamSide = "home" | "away";
+type TeamSide = "home" | "away";
 
-export type EncounterState =
+type EncounterState =
   | { readonly kind: "loading"; readonly header?: { home: string; away: string } }
   | { readonly kind: "not_found" }
   | { readonly kind: "error"; readonly retry: () => void; readonly retrying: boolean }

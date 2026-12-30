@@ -162,7 +162,6 @@ const es = {
     assists: "Asistencias",
     mvps: "MVP",
     perMatch: (value: string) => `${value} por partido`,
-    bestMatch: "Mejor actuación",
     versus: (opponent: string) => `vs ${opponent}`,
     noScore: "Sin marcador de EA",
     ratingValue: (value: string) => `Rating ${value}`,
@@ -228,7 +227,6 @@ const es = {
     you: "Tú",
     attributes: "Atributos",
     metrics: "Partidos compartidos",
-    metric: "Métrica",
     stats: {
       rating: "Rating",
       goals: "Goles por partido",

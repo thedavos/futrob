@@ -36,7 +36,7 @@ export type MatchCenterQueryValue =
     }
   | { readonly kind: "refused" };
 
-export type ManualRead =
+type ManualRead =
   | { readonly status: "ready"; readonly data: ListManualCandidatesResponse }
   | { readonly status: "forbidden" }
   | { readonly status: "unavailable" };

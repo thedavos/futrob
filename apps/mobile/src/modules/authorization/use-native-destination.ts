@@ -11,7 +11,7 @@ export type Destination =
   | { kind: "organization"; organizationId: string }
   | { kind: "competition"; organizationId: string; competitionId: string; setup?: boolean };
 
-export type DestinationData = {
+type DestinationData = {
   memberships: readonly MembershipSummaryDto[];
   competitions: readonly CompetitionDto[];
   permissions: ReadonlySet<string>;

@@ -60,6 +60,6 @@
     "better-auth": "^1.7.30",
     "jsqr": "1.4.0",
     "typescript": "6.0.2",
-    "vite-plus": "1.6.0"
+    "vite-plus": "1.12.0"
   }
 }

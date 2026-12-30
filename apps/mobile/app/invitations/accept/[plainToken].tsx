@@ -23,13 +23,14 @@ export default function InvitationLinkRoute() {
   const queryClient = useQueryClient();
   const generation = useSessionGeneration();
   const token = plainToken ?? "";
+  // No gate is mounted here: the next screen reads a fresh one instead of the resume route.
+  const dropGate = useCallback(() => {
+    queryClient.removeQueries({ queryKey: mobileQueryKeys.sessionGate(generation), exact: true });
+  }, [queryClient, generation]);
   const onReady = useCallback(
     (outcome: InvitationLinkAcceptOutcome) => {
       if (outcome.redeemed) {
-        queryClient.removeQueries({
-          queryKey: mobileQueryKeys.sessionGate(generation),
-          exact: true,
-        });
+        dropGate();
         void queryClient.invalidateQueries({
           queryKey: mobileQueryKeys.workspaceOptions(generation),
         });
@@ -38,7 +39,7 @@ export default function InvitationLinkRoute() {
         queryClient.removeQueries({ queryKey: mobileQueryKeys.onboardingFlowAll(generation) });
       }
     },
-    [queryClient, generation],
+    [queryClient, generation, dropGate],
   );
   const state = useInvitationLinkAccept(token, onReady);
 
@@ -67,10 +68,7 @@ export default function InvitationLinkRoute() {
                   label={t("goHome")}
                   onPress={() => {
                     void dismissInvitationLinkAccept(token).then(() => {
-                      queryClient.removeQueries({
-                        queryKey: mobileQueryKeys.sessionGate(generation),
-                        exact: true,
-                      });
+                      dropGate();
                       router.replace(nativeRoute("/"));
                     });
                   }}

@@ -15,7 +15,7 @@ import {
   type useMatchDetail,
 } from "@/modules/match-center/match-center-query";
 
-export interface ProposalTarget {
+interface ProposalTarget {
   readonly requestId: string;
   readonly proposalId: string;
 }

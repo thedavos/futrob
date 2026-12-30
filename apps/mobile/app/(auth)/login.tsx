@@ -3,13 +3,18 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { BrandBar } from "@/modules/identity/player-welcome";
-import { OnboardingArt, StadiumBackdrop } from "@/ui/player-art";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
 import { Button, Screen, Text } from "@/ui";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
-import { signInEmail, AuthError, AUTH_ERROR_GENERIC } from "@/modules/identity/auth-api";
+import { AuthError, signInEmail } from "@/modules/identity/auth-api";
 import { saveSession } from "@/modules/identity/session-store";
 import { validateEmail, validateRequired } from "@/modules/identity/auth-validation";
-import { localizeAuthMessage, useMobileCopy } from "@/modules/identity/mobile-copy";
+import {
+  authErrorMessage,
+  localizeAuthMessage,
+  useMobileCopy,
+} from "@/modules/identity/mobile-copy";
 
 interface FieldErrors {
   email?: string | null;
@@ -18,6 +23,7 @@ interface FieldErrors {
 
 export default function LoginScreen() {
   const router = useRouter();
+  const goBack = useGoBack("/");
   const { language, t } = useMobileCopy();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,12 +49,7 @@ export default function LoginScreen() {
       await saveSession(session);
       router.replace("/");
     } catch (error) {
-      setFormError(
-        localizeAuthMessage(
-          error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-          language,
-        ),
-      );
+      setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
     } finally {
       setSubmitting(false);
     }
@@ -57,10 +58,10 @@ export default function LoginScreen() {
   return (
     <Screen scroll centered={false} gutter={24} background={<StadiumBackdrop />}>
       <View style={{ gap: theme.spacing[5], maxWidth: 400, width: "100%", alignSelf: "center" }}>
-        <BrandBar back={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+        <BrandBar back={goBack} />
         <View style={{ gap: theme.spacing[1] }}>
           <View style={{ marginTop: 8, marginBottom: 16 }}>
-            <OnboardingArt name="shirt" size={104} />
+            <Illustration name="shirt" size={104} />
           </View>
           <Text role="page" accessibilityRole="header">
             {t("loginTitle")}

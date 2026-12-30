@@ -13,6 +13,7 @@ import { getFutrobClient } from "@/modules/api/futrob-client";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { logout } from "@/modules/identity/session-lifecycle";
+import { useResetSessionGate } from "@/modules/identity/use-session-gate-query";
 import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
@@ -45,6 +46,7 @@ export function DeleteAccountScreen() {
   const { copy, language, t } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
+  const resetGate = useResetSessionGate();
   const key = mobileQueryKeys.accountDeletion(generation);
   const status = useQuery({
     queryKey: key,
@@ -59,7 +61,7 @@ export function DeleteAccountScreen() {
       // Any failure but a refusal may have saved the date (ADR-0030): drop the cached "ready"
       // gate, so no account screen opens before it answers again.
       if (!deletionRefused(error)) {
-        void queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+        void resetGate();
       }
       await queryClient.invalidateQueries({ queryKey: key });
     },
@@ -164,6 +166,7 @@ function DeletionScheduledBody() {
   const { copy, language } = useAccountCopy();
   const generation = useSessionGeneration();
   const queryClient = useQueryClient();
+  const resetGate = useResetSessionGate();
   const status = useQuery({
     queryKey: mobileQueryKeys.accountDeletion(generation),
     queryFn: () => getFutrobClient().identity.getAccountDeletion(),
@@ -172,7 +175,7 @@ function DeletionScheduledBody() {
     mutationFn: () => getFutrobClient().identity.cancelAccountDeletion(),
     onSuccess: async (status) => {
       queryClient.setQueryData(mobileQueryKeys.accountDeletion(generation), status);
-      await queryClient.resetQueries({ queryKey: mobileQueryKeys.sessionGate(generation) });
+      await resetGate();
       router.replace(nativeRoute("/"));
     },
   });

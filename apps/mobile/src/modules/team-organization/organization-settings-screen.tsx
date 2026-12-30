@@ -18,7 +18,7 @@ import {
   useOrganizationProfile,
   useUpdateOrganizationProfile,
 } from "./team-organization-data";
-import { LoginRedirect } from "./team-organization-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 /**
  * Ajustes: the organization's name and public address (web's settings › general). Only who

@@ -1,6 +1,6 @@
 import { BrandBar } from "@/modules/identity/player-welcome";
 import { useState } from "react";
-import { OnboardingArt, Illustration, StadiumBackdrop } from "@/ui/player-art";
+import { Illustration, StadiumBackdrop } from "@/ui/player-art";
 import { View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActiveScreen } from "@/modules/query/use-active-screen";
@@ -101,7 +101,7 @@ export function EmailVerificationNotice({
         }
       >
         <View style={{ marginTop: theme.spacing[2] }}>
-          <OnboardingArt name="invitation" size={134} />
+          <Illustration name="invitation" size={134} />
         </View>
         <Text role="page" style={{ textAlign: "center", marginTop: 4 }}>
           {es ? "Revisa tu correo" : "Check your email"}

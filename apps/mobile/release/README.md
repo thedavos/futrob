@@ -1,8 +1,32 @@
 # Prepare the mobile store release
 
-This directory contains repository configuration and editorial store copy for MOB-08.
-It does not create Expo projects, builds, credentials, store records or releases.
-Run account commands yourself after reviewing the prerequisites below.
+Use this checklist for a specific candidate. Record the commit, build number, device,
+environment and result for each check. Keep credentials and raw session links out of reports.
+The [verification history](../../../docs/verification/mobile-player-release-2026-12-29.md)
+identifies the builds and environments covered by previous runs.
+
+## Check the candidate before signing
+
+Run these commands at the repository root with Node 24 and the locked dependencies.
+Use an isolated PostgreSQL instance for integration tests. Review skipped tests separately.
+
+```sh
+npm run check
+npm run typecheck
+npm run test -- --run
+npm run openapi:check
+npm run build
+npm run bundle:budget
+npm run smoke:worker
+npm audit
+npm audit --omit=dev -w @futrob/mobile
+```
+
+Export the mobile bundle for each platform with the candidate environment. Exclude the
+Test Store key from distribution builds. Keep source maps private. Follow the
+[Player Plus guide](revenuecat.md) for the migration order, catalog, environment checks
+and purchase scenarios. Resolve the App Review activation issue before submitting iOS
+with purchases enabled.
 
 ## Link the project and prepare credentials
 
@@ -76,27 +100,17 @@ Capture real iPhone, iPad and Android release-candidate screenshots for the enab
 device families and create the Play feature graphic. Complete review contact, support
 contact, app-access instructions with a disposable review account, age/content ratings,
 privacy and data-safety answers using the actual services and data. Use [the public account deletion page](https://futrob.com/account/delete) for the external deletion URL. Verify the complete request flow with a disposable account. Do not submit until these owner inputs and the
-remaining required mobile flows have been verified. Before enabling in-app purchases, follow the [RevenueCat verification steps](revenuecat.md) for each store.
+remaining required mobile flows have been verified.
 
-## Build, test and submit yourself
+## Build and test the candidate
 
-These commands are owner steps. None were run for MOB-08.
+Run the builds from the mobile workspace with the owner’s EAS account.
 
 ```sh
 cd apps/mobile
 eas build --profile preview --platform all
 eas build --profile production --platform all
-# Select the reviewed production artifacts explicitly.
-eas submit --profile production --platform ios --id <ios-build-id>
-eas submit --profile production --platform android --id <android-build-id>
 ```
-
-Complete the first Android upload manually in Play Console before later EAS submissions,
-as described in [Expo's Android submission guide](https://docs.expo.dev/submit/android/).
-The configured Android submission targets the internal track as a draft. iOS uploads
-are reviewed in App Store Connect and TestFlight before any store release. Uploads do
-not replace the store listing or the owner's final release decision. No automatic
-submission workflow is configured.
 
 Verify account settings, remote session revocation, deletion and cancellation on both
 platforms, along with the player flows for single-role and multi-role accounts and link matrix. Use VoiceOver and TalkBack,
@@ -122,3 +136,21 @@ including the release, build number and original file and line. Inspect the even
 breadcrumb URLs and trace for sensitive data. Keep personal data, invitation codes,
 password reset links and session credentials out of the evidence. Record the build
 and the result separately from local export checks.
+
+## Submit approved builds
+
+After the device and subscription checks pass, select the exact artifacts that were tested.
+
+```sh
+cd apps/mobile
+# Select the reviewed production artifacts explicitly.
+eas submit --profile production --platform ios --id <ios-build-id>
+eas submit --profile production --platform android --id <android-build-id>
+```
+
+Complete the first Android upload manually in Play Console before later EAS submissions,
+as described in [Expo's Android submission guide](https://docs.expo.dev/submit/android/).
+The configured Android submission targets the internal track as a draft. iOS uploads
+are reviewed in App Store Connect and TestFlight before any store release. Uploads do
+not replace the store listing or the owner's final release decision. No automatic
+submission workflow is configured.

@@ -1,11 +1,15 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Share, View } from "react-native";
 import { isUnauthorized } from "@/modules/api/futrob-client";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { theme } from "@/theme/theme";
 import { Button, Dialog, Input, List, ListItem, ListSection, Text } from "@/ui";
 import { teamOrganizationCopy } from "./team-organization-copy";
-import { shareInvitation } from "./team-organization-states";
+
+/** The system share sheet; the link is also visible on screen when sharing is unavailable. */
+function shareInvitation(message: string, url: string) {
+  void Share.share({ message, url }).catch(() => undefined);
+}
 
 export function InvitationDialog<Role extends string>({
   title,

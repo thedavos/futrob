@@ -1,12 +1,6 @@
-import { Redirect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { nativeRoute } from "@/modules/identity/native-route";
-import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
 import { Button, PlayerEmptyState } from "@/ui";
-
-/** Sends a 401 back to login; the session was already cleared where the read failed. */
-export function LoginRedirect() {
-  return <Redirect href={LOGIN_ROUTE} />;
-}
 
 /** A missing prerequisite names what is missing and links to where it is set up. */
 export function PrerequisiteState({

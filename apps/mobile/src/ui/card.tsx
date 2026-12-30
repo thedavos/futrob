@@ -6,7 +6,7 @@ import { Text } from "./text";
  * Mobile Card — the `flat` surface of `@futrob/ui` Card: surface background, structural
  * border and `corner-xl`. `title` renders a section heading inside the card.
  */
-export interface CardProps extends ViewProps {
+interface CardProps extends ViewProps {
   title?: string;
   /** Drop the inner padding when the content brings its own (lists, media). */
   flush?: boolean;

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { PlayerHomeFailure, PlayerHomeSnapshot, PlayerHomeSource } from "./player-home-model";
 
-export interface LoadPlayerHomeInput {
+interface LoadPlayerHomeInput {
   externalClubId?: string;
   signal?: AbortSignal;
   client?: FutrobClient;

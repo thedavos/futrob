@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
-import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 import {
   rememberPersonalClub,
   useRememberedPersonalClub,
@@ -42,7 +42,7 @@ export function PlayerHomeScreen({ language }: { language: MobileLanguage }) {
   };
 
   if (home.unauthorized) {
-    return <Redirect href={LOGIN_ROUTE} />;
+    return <LoginRedirect />;
   }
   if (!club && home.initialClub) {
     return <Redirect href={nativeRoute(`/player?club=${encodeURIComponent(home.initialClub)}`)} />;

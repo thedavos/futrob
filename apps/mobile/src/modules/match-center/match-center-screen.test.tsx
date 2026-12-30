@@ -1381,7 +1381,6 @@ describe("Match Center on the Encounter route", () => {
       ...candidates,
       candidates: [],
     });
-    const user = userEvent.setup();
     renderApp(ROUTE);
 
     expect(

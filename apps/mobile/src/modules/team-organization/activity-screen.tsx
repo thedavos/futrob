@@ -33,7 +33,7 @@ import {
 } from "@/ui";
 import { teamOrganizationCopy } from "./team-organization-copy";
 import { isForbidden, useActivityFeed } from "./team-organization-data";
-import { LoginRedirect } from "./team-organization-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 function destinationHref(row: ActivityRow): string | null {
   const { destination } = row;

@@ -17,7 +17,8 @@ import {
   useOrganizationMembers,
 } from "./team-organization-data";
 import { InvitationDialog } from "./invitation-dialog";
-import { INVITATION_ORIGIN, LoginRedirect } from "./team-organization-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
+import { WEB_ORIGIN } from "@/config/env";
 
 const ORG_ROLES = [
   "organizer",
@@ -194,7 +195,7 @@ function MemberInvitationDialog({
       invitation={
         created
           ? {
-              url: buildOrganizationInvitationShareUrl(INVITATION_ORIGIN, created.token),
+              url: buildOrganizationInvitationShareUrl(WEB_ORIGIN, created.token),
               expiresAt: created.expiresAt,
             }
           : undefined

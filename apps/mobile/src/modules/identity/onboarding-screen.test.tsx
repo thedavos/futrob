@@ -27,6 +27,14 @@ const competitionInvitation = {
   expiresAt: "2026-12-31T00:00:00.000Z",
 };
 
+const organizationInvitation = {
+  kind: "organization",
+  organizationId: "org-1",
+  organizationName: "Liga Staff",
+  role: "staff",
+  expiresAt: "2026-12-31T00:00:00.000Z",
+};
+
 function invalidInvitation() {
   return Response.json(
     {
@@ -203,29 +211,8 @@ it("opens a pending competition invitation with its code ready for the player", 
 });
 
 it("routes a pending organization invitation through personal onboarding instead of competition onboarding (#565)", async () => {
-  let status: OnboardingStatusDto = {
-    completed: false,
-    completedAt: null,
-    version: null,
-    path: null,
-    currentStep: "intention",
-  };
-  installFakeApi({
-    "/identity/onboarding": (_url, init) => {
-      if (init?.method === "PATCH") {
-        status = { ...status, ...(JSON.parse(String(init.body)) as Partial<OnboardingStatusDto>) };
-      }
-      return Response.json(status);
-    },
-    "/invitations/preview": () =>
-      Response.json({
-        kind: "organization",
-        organizationId: "org-1",
-        organizationName: "Liga Staff",
-        role: "staff",
-        expiresAt: "2026-12-31T00:00:00.000Z",
-      }),
-  });
+  const api = installOnboardingApi();
+  api.routes["/invitations/preview"] = () => Response.json(organizationInvitation);
   await savePendingInvitation("org-staff-new-account");
 
   renderApp("/(onboarding)/welcome", { queryClient: createMobileQueryClient() });
@@ -235,29 +222,8 @@ it("routes a pending organization invitation through personal onboarding instead
 });
 
 it("redirects interrupted organization onboarding to personal review when an organization invitation is pending (#565)", async () => {
-  let status: OnboardingStatusDto = {
-    completed: false,
-    completedAt: null,
-    version: null,
-    path: "organization",
-    currentStep: "organization",
-  };
-  installFakeApi({
-    "/identity/onboarding": (_url, init) => {
-      if (init?.method === "PATCH") {
-        status = { ...status, ...(JSON.parse(String(init.body)) as Partial<OnboardingStatusDto>) };
-      }
-      return Response.json(status);
-    },
-    "/invitations/preview": () =>
-      Response.json({
-        kind: "organization",
-        organizationId: "org-1",
-        organizationName: "Liga Staff",
-        role: "staff",
-        expiresAt: "2026-12-31T00:00:00.000Z",
-      }),
-  });
+  const api = installOnboardingApi({ path: "organization", currentStep: "organization" });
+  api.routes["/invitations/preview"] = () => Response.json(organizationInvitation);
   await saveOnboardingDraft("ana", {
     ...emptyOnboardingDraft(),
     path: "organization",
@@ -272,32 +238,12 @@ it("redirects interrupted organization onboarding to personal review when an org
 });
 
 it("clears warm onboarding cache when opening an organization invitation link right after visiting organization setup (#565)", async () => {
-  let status: OnboardingStatusDto = {
-    completed: false,
-    completedAt: null,
-    version: null,
-    path: "organization",
-    currentStep: "organization",
-  };
+  const api = installOnboardingApi({ path: "organization", currentStep: "organization" });
   let previewCalls = 0;
-  installFakeApi({
-    "/identity/onboarding": (_url, init) => {
-      if (init?.method === "PATCH") {
-        status = { ...status, ...(JSON.parse(String(init.body)) as Partial<OnboardingStatusDto>) };
-      }
-      return Response.json(status);
-    },
-    "/invitations/preview": () => {
-      previewCalls += 1;
-      return Response.json({
-        kind: "organization",
-        organizationId: "org-1",
-        organizationName: "Liga Staff",
-        role: "staff",
-        expiresAt: "2026-12-31T00:00:00.000Z",
-      });
-    },
-  });
+  api.routes["/invitations/preview"] = () => {
+    previewCalls += 1;
+    return Response.json(organizationInvitation);
+  };
   await saveOnboardingDraft("ana", {
     ...emptyOnboardingDraft(),
     path: "organization",

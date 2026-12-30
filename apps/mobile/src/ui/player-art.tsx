@@ -64,15 +64,6 @@ export const StadiumBackdrop = memo(function StadiumBackdrop() {
     </View>
   );
 });
-export function OnboardingArt({
-  name,
-  size = 128,
-}: {
-  name: keyof typeof illustrations;
-  size?: number;
-}) {
-  return <Illustration name={name} size={size} />;
-}
 const horizontalShade = [
   [0, 0.902],
   [65, 0.26],

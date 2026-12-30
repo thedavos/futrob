@@ -5,15 +5,20 @@ import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { BrandBar } from "@/modules/identity/player-welcome";
 import { Button, Input, Screen, Text } from "@/ui";
+import { useGoBack } from "@/modules/navigation/use-go-back";
 import { theme } from "@/theme/theme";
-import { signUpEmail, AuthError, AUTH_ERROR_GENERIC } from "@/modules/identity/auth-api";
+import { signUpEmail, AuthError } from "@/modules/identity/auth-api";
 import { saveSession } from "@/modules/identity/session-store";
 import {
   validateEmail,
   validatePassword,
   validateRequired,
 } from "@/modules/identity/auth-validation";
-import { localizeAuthMessage, useMobileCopy } from "@/modules/identity/mobile-copy";
+import {
+  authErrorMessage,
+  localizeAuthMessage,
+  useMobileCopy,
+} from "@/modules/identity/mobile-copy";
 
 interface FieldErrors {
   name?: string | null;
@@ -23,6 +28,7 @@ interface FieldErrors {
 
 export default function SignupScreen() {
   const router = useRouter();
+  const goBack = useGoBack("/");
   const { language, t } = useMobileCopy();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -57,12 +63,7 @@ export default function SignupScreen() {
       if (error instanceof AuthError && error.code === "USER_ALREADY_EXISTS") {
         setFieldErrors({ email: localizeAuthMessage(error.message, language) });
       } else {
-        setFormError(
-          localizeAuthMessage(
-            error instanceof AuthError ? error.message : AUTH_ERROR_GENERIC,
-            language,
-          ),
-        );
+        setFormError(authErrorMessage(error instanceof AuthError ? error : null, language));
       }
     } finally {
       setSubmitting(false);
@@ -72,7 +73,7 @@ export default function SignupScreen() {
   return (
     <Screen scroll centered={false} gutter={24}>
       <View style={{ gap: theme.spacing[5], maxWidth: 400, width: "100%", alignSelf: "center" }}>
-        <BrandBar back={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+        <BrandBar back={goBack} />
         <View style={{ gap: theme.spacing[1], marginTop: theme.spacing[2] }}>
           <Text role="page" accessibilityRole="header">
             {t("signupTitle")}

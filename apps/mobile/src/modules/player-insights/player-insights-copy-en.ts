@@ -86,7 +86,6 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
     assists: "Assists",
     mvps: "MVP",
     perMatch: (value) => `${value} per match`,
-    bestMatch: "Best performance",
     versus: (opponent) => `vs ${opponent}`,
     noScore: "No score from EA",
     ratingValue: (value) => `Rating ${value}`,
@@ -196,7 +195,6 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
     you: "You",
     attributes: "Attributes",
     metrics: "Shared matches",
-    metric: "Metric",
     stats: {
       rating: "Rating",
       goals: "Goals per match",

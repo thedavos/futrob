@@ -20,13 +20,13 @@ const purchaseFailure = z.object({
   userCancelled: z.boolean().optional(),
 });
 const PLAYER_PLUS_ENTITLEMENT = "futrob_player_plus";
-export interface StoreChoice {
+interface StoreChoice {
   product: string;
   price: string;
   period: "MONTHLY" | "ANNUAL";
 }
 export type StoreAction = "subscribe" | "restore" | "manage" | StoreChoice;
-export type StoreResult =
+type StoreResult =
   | StoreChoice[]
   | "managed"
   | "active"

@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { AUTH_ERROR_GENERIC, type AuthError } from "./auth-api.ts";
 
 const LANGUAGE_KEY = "futrob.mobile.language";
 export type MobileLanguage = "es" | "en";
@@ -14,7 +15,6 @@ const messages = {
     confirm: "Confirmar",
     intention: "¿Cómo quieres empezar?",
     organization: "Organización",
-    competition: "Primera competición",
     invitation: "Invitación",
     account: "Cuenta de juego",
     club: "Club EA",
@@ -24,11 +24,7 @@ const messages = {
     invitationPath: "Aceptar invitación",
     createGameAccount: "Crea tu cuenta",
     orgName: "Nombre de la organización",
-    competitionName: "Nombre de la competición",
     platform: "Plataforma",
-    region: "Región",
-    timezone: "Zona horaria",
-    format: "Formato",
     identifier: "ID de EA",
     optionalAccount: "La cuenta de juego es opcional.",
     verifyInvitation:
@@ -46,7 +42,6 @@ const messages = {
     incompleteAccount: "Completa los tres datos de cuenta o déjalos vacíos.",
     selectClub: "Seleccionar",
     removeClub: "Quitar club",
-    selected: "Seleccionado",
     noSession: "Tu sesión terminó. Inicia sesión de nuevo.",
     genericError: "No se pudo completar. Intenta de nuevo.",
     networkError: "Comprueba tu conexión e inténtalo de nuevo.",
@@ -113,7 +108,6 @@ const messages = {
     confirm: "Confirm",
     intention: "How would you like to start?",
     organization: "Organization",
-    competition: "First competition",
     invitation: "Invitation",
     account: "Game account",
     club: "EA club",
@@ -123,11 +117,7 @@ const messages = {
     invitationPath: "Accept invitation",
     createGameAccount: "Create your account",
     orgName: "Organization name",
-    competitionName: "Competition name",
     platform: "Platform",
-    region: "Region",
-    timezone: "Time zone",
-    format: "Format",
     identifier: "Game identifier",
     optionalAccount: "A game account is optional.",
     verifyInvitation:
@@ -145,7 +135,6 @@ const messages = {
     incompleteAccount: "Complete all three account fields or leave them empty.",
     selectClub: "Select",
     removeClub: "Remove club",
-    selected: "Selected",
     noSession: "Your session ended. Sign in again.",
     genericError: "We couldn't finish. Please try again.",
     networkError: "Check your connection and try again.",
@@ -231,6 +220,11 @@ export function localizeAuthMessage(
   return language === "en"
     ? (Object.entries(AUTH_ENGLISH_ERRORS).find(([source]) => source === message)?.[1] ?? message)
     : message;
+}
+
+/** What to show for a failed auth request; `null` is any failure that is not an `AuthError`. */
+export function authErrorMessage(error: AuthError | null, language: MobileLanguage): string | null {
+  return localizeAuthMessage(error?.message ?? AUTH_ERROR_GENERIC, language);
 }
 
 /**

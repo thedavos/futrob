@@ -29,7 +29,7 @@ function isPlayerRole(role: TypoRole | keyof typeof playerType): role is keyof t
   return Object.hasOwn(playerType, role);
 }
 
-export interface TextProps extends Omit<RNTextProps, "role"> {
+interface TextProps extends Omit<RNTextProps, "role"> {
   /** Typography role from the design system (default: body). */
   role?: TypoRole | keyof typeof playerType;
   /** Keep digit widths stable in counts, dates and scores. */

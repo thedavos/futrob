@@ -26,10 +26,10 @@ function gateway() {
   const saveOnboardingProgress = vi.fn(async () => status("player", "review"));
   const completePlayerOnboarding = vi.fn(async () => ({ destination: "personal" }));
   const completeOrganizationOnboarding = vi.fn(async () => ({
-    destination: { organizationId: "org-1", competitionId: "comp-1" },
+    destination: { kind: "organization", organizationId: "org-1" },
   }));
   const completeInvitationOnboarding = vi.fn(async () => ({
-    destination: { organizationId: "org-2", competitionId: "comp-2" },
+    destination: { kind: "competition", organizationId: "org-2", competitionId: "comp-2" },
   }));
   const inspectCompetitionInvitation = vi.fn(async () => ({
     organizationId: "org-2",

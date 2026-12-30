@@ -31,7 +31,7 @@ import {
 } from "@/ui";
 import { clubPlatformLabel, playerSpaceCopy } from "./player-space-copy";
 import { useAssociateClub, useClubSearch, usePersonalClub } from "./player-space-data";
-import { LoginRedirect } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 type Copy = ReturnType<typeof playerSpaceCopy>;
 

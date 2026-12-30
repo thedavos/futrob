@@ -7,13 +7,12 @@ import {
   PeriodPicker,
   StatisticsHeading,
 } from "./statistics-controls";
-import { ClubMark } from "@/ui/player-art";
 import { ContextSelector } from "@/modules/navigation/context-selector";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { RatingEvolution } from "./rating-evolution";
 import { PlusPreview } from "@/modules/player-insights/plus-preview";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 
 import { insightsPeriod, type InsightsPeriodId } from "@/modules/player-insights/insights-period";
@@ -30,7 +29,7 @@ import {
   PlayerPlusSection,
   type PlayerPlusView,
 } from "@/modules/player-insights/player-plus-section";
-import { Icon, Button, Card, EmptyState, ErrorState, Screen, Text } from "@/ui";
+import { Button, EmptyState, ErrorState, Screen } from "@/ui";
 import { playerSpaceCopy } from "./player-space-copy";
 import { usePersonalClub } from "./player-space-data";
 import {
@@ -38,9 +37,11 @@ import {
   ManualOfficialStatisticsSection,
   OfficialStatistics,
 } from "./manual-player-states";
-import { LoginRedirect, PrerequisiteState } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
+import { PrerequisiteState } from "./player-space-states";
 
 import { GameProfile } from "./game-profile";
+import { AnalysisBackBar, PartialCoverageNotice, PlanEndedNotice } from "./statistics-notices";
 
 /**
  * Mis estadísticas: the EA performance profile for the personal space's club. These are
@@ -169,61 +170,15 @@ export function StatisticsScreen() {
 
     return (
       <>
-        {free && hadPlus ? (
-          <Card style={{ gap: 12, paddingVertical: 16 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Icon name="info" color="primary" size={22} />
-              <Text role="strong" style={{ flex: 1 }}>
-                {es ? "Tu plan actual es Free" : "You’re now on Free"}
-              </Text>
-            </View>
-            <Text role="small" color="muted-foreground">
-              {es
-                ? "Tu acceso a Player Plus finalizó. Conservas tus partidos, tu evolución y tus atributos."
-                : "Your Player Plus access ended. Your matches, trends and attributes are still available."}
-            </Text>
-          </Card>
-        ) : null}
+        {free && hadPlus ? <PlanEndedNotice /> : null}
         {insights?.status === "partial" &&
         stats.summary.matchesPlayed > 0 &&
         (!standalone || detail?.tab !== "form") ? (
-          <Card style={{ gap: 12, paddingVertical: 16 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Icon name="warning" color="warning" size={22} />
-              <Text role="strong" style={{ flex: 1 }}>
-                {missingLineup
-                  ? es
-                    ? "Faltan alineaciones de EA"
-                    : "Missing EA lineups"
-                  : insightsCopy.form.partial}
-              </Text>
-            </View>
-            {missingLineup ? (
-              <Text role="small" color="muted-foreground">
-                {es
-                  ? "El resumen solo incluye las actuaciones disponibles. Algunas rachas podrían estar incompletas."
-                  : "The summary includes only available appearances. Some streaks may be incomplete."}
-              </Text>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                minHeight: 44,
-                marginVertical: -12,
-                alignSelf: "flex-start",
-              }}
-              disabled={profile.isFetching}
-              onPress={() => void profile.refetch()}
-            >
-              <Text role="link" color="primary">
-                {copy.retry}
-              </Text>
-              <Icon name="chevron-right" color="primary" />
-            </Pressable>
-          </Card>
+          <PartialCoverageNotice
+            missingLineup={missingLineup}
+            retrying={profile.isFetching}
+            onRetry={() => void profile.refetch()}
+          />
         ) : null}
         {standalone ? null : stats.summary.matchesPlayed > 0 ? (
           <GameProfile
@@ -335,41 +290,20 @@ export function StatisticsScreen() {
       >
         {plus === "1" && !active ? <ContextSelector context={{ kind: "personal" }} /> : null}
         {standalone ? (
-          <View
-            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                detail
-                  ? es
-                    ? "Mis análisis"
-                    : "My analyses"
-                  : es
-                    ? "Volver a mis estadísticas"
-                    : "Back to my stats"
-              }
-              onPress={back}
-              style={{
-                flexDirection: "row",
-                gap: 16,
-                alignItems: "center",
-                minHeight: 44,
-                paddingTop: 4,
-              }}
-            >
-              <Icon name="back" size={23} color="foreground" />
-              <Text role="title">{backLabel}</Text>
-            </Pressable>
-            {detail && !detail.teammateId && personal.club ? (
-              <View style={{ paddingTop: 6 }}>
-                <ClubMark
-                  club={{ name: personal.club.externalClubName, imageUrl: personal.club.imageUrl }}
-                  size={30}
-                />
-              </View>
-            ) : null}
-          </View>
+          <AnalysisBackBar
+            label={backLabel}
+            accessibilityLabel={
+              detail
+                ? es
+                  ? "Mis análisis"
+                  : "My analyses"
+                : es
+                  ? "Volver a mis estadísticas"
+                  : "Back to my stats"
+            }
+            onPress={back}
+            club={detail && !detail.teammateId ? personal.club : null}
+          />
         ) : null}
         {standalone && (!detail || detail.tab === "card") ? null : (
           <StatisticsHeading

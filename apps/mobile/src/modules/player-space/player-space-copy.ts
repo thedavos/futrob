@@ -20,7 +20,6 @@ const es = {
   retry: "Reintentar",
   matches: {
     title: "Mis partidos",
-    description: (club: string) => `Partidos de ${club} según EA.`,
     loading: "Cargando tus partidos…",
     error: "No pudimos cargar tus partidos",
     errorDescription: "Comprueba la conexión e inténtalo de nuevo.",
@@ -108,13 +107,9 @@ const es = {
     },
     mvp: "MVP",
     unknown: "—",
-    playerLine: (position: string | null, rating: string | null) =>
-      [position, rating === null ? null : `Rating ${rating}`].filter(Boolean).join(" · ") ||
-      "Sin datos",
   },
   statistics: {
     title: "Mis estadísticas",
-    description: (club: string) => `Tu rendimiento con ${club} en los últimos partidos de EA.`,
     loading: "Cargando tus estadísticas…",
     error: "No pudimos cargar tus estadísticas",
     emptyTitle: "Aún no hay apariciones tuyas",
@@ -140,7 +135,6 @@ const es = {
     },
     summary: "Resumen",
     matches: "Partidos",
-    record: "V–E–D",
     goals: "Goles",
     assists: "Asistencias",
     rating: "Rating promedio",
@@ -156,7 +150,6 @@ const es = {
   },
   competitions: {
     title: "Mis torneos",
-    description: "Competiciones en las que participas con un equipo.",
     loading: "Cargando competiciones…",
     error: "No pudimos cargar las competiciones",
     emptyTitle: "Tu club aún no participa en competiciones",
@@ -220,8 +213,6 @@ const es = {
     close: "Cerrar",
   },
   clubs: {
-    title: "Clubes EA",
-    description: "Elige el club desde el que consultar tus partidos.",
     loading: "Cargando clubes…",
     error: "No se pudieron cargar los clubes",
     emptyTitle: "Sin clubes asociados",
@@ -237,7 +228,6 @@ const es = {
     noResults: "No encontramos clubes para esa búsqueda.",
     associateFailed: "No se pudo añadir el club. Inténtalo de nuevo.",
     associated: "Ya asociado",
-    selectedHint: "Club de tus partidos",
     close: "Cerrar",
   },
   format: {

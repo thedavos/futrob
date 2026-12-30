@@ -19,7 +19,7 @@ interface CommandCopy {
 }
 
 /** Same wording as web's `encounter.*` catalog, so both clients name things alike. */
-export const es = {
+const es = {
   back: "Volver",
   nextPick: (slot: number, team: string) => `Elige el partido ${slot} para ${team}.`,
   nextReview: "Revisa los partidos antes de enviar la propuesta.",

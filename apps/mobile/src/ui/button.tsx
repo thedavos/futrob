@@ -10,9 +10,9 @@ import type { ThemeColorName } from "@/theme/theme";
  * primary | secondary | outline | ghost | destructive.
  * Height is the universal 44dp control token. No dense mode on mobile.
  */
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
+type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
 
-export interface ButtonProps extends Omit<ViewProps, "children"> {
+interface ButtonProps extends Omit<ViewProps, "children"> {
   variant?: ButtonVariant;
   label: string;
   endIcon?: IconName;

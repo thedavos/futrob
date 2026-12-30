@@ -17,7 +17,7 @@ import { isTerminalInvitationCode } from "./invitation-link-accept.ts";
 import { useSessionGateQuery } from "./use-session-gate-query.ts";
 import { routeForOnboardingStatus, type GateResult } from "./session-gate.ts";
 
-export type NativeOnboardingLoad = {
+type NativeOnboardingLoad = {
   readonly flow: NativeOnboardingFlow;
   /** Why the restored invitation could not be checked; the review still opens to change it. */
   readonly invitationError?: Error;

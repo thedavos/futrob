@@ -6,7 +6,6 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
   retry: "Try again",
   matches: {
     title: "My matches",
-    description: (club: string) => `${club} matches as EA reports them.`,
     loading: "Loading your matches…",
     error: "We couldn't load your matches",
     errorDescription: "Check your connection and try again.",
@@ -71,13 +70,9 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     },
     mvp: "MVP",
     unknown: "—",
-    playerLine: (position: string | null, rating: string | null) =>
-      [position, rating === null ? null : `Rating ${rating}`].filter(Boolean).join(" · ") ||
-      "No data",
   },
   statistics: {
     title: "My statistics",
-    description: (club: string) => `Your performance with ${club} in EA's latest matches.`,
     loading: "Loading your statistics…",
     error: "We couldn't load your statistics",
     emptyTitle: "No appearances yet",
@@ -101,7 +96,6 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     },
     summary: "Summary",
     matches: "Matches",
-    record: "W–D–L",
     goals: "Goals",
     assists: "Assists",
     rating: "Average rating",
@@ -117,7 +111,6 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
   },
   competitions: {
     title: "My tournaments",
-    description: "Competitions you play in with a team.",
     loading: "Loading competitions…",
     error: "We couldn't load the competitions",
     emptyTitle: "Your club is not in a competition yet",
@@ -181,8 +174,6 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     close: "Close",
   },
   clubs: {
-    title: "EA Clubs",
-    description: "Choose the club your matches come from.",
     loading: "Loading clubs…",
     error: "We couldn't load the clubs",
     emptyTitle: "No associated clubs",
@@ -198,7 +189,6 @@ export const playerSpaceCopyEn: PlayerSpaceCopy = {
     noResults: "No clubs matched your search.",
     associateFailed: "The club could not be added. Try again.",
     associated: "Already added",
-    selectedHint: "Club for your matches",
     close: "Close",
   },
   format: {

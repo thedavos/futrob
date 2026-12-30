@@ -8,13 +8,16 @@ import {
   playsOnlyManual,
 } from "@/modules/competition/result-source";
 import { StatGrid, type Stat } from "@/modules/player-insights/insight-parts";
+import { useMobileCopy } from "@/modules/identity/mobile-copy";
+import { navigationCopy } from "@/modules/navigation/navigation-copy";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { useRefreshStaleOnReturn } from "@/modules/query/use-refresh-stale-on-return";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { Card, EmptyState, ErrorState, LoadingState, Text } from "@/ui";
 import type { PlayerSpaceCopy } from "./player-space-copy";
 import { useMyCompetitions } from "./player-space-data";
-import { LoginRedirect } from "./player-space-states";
+import { PrerequisiteState } from "./player-space-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 
 /**
  * Asking for an EA club or account only makes sense to someone whose competitions read EA.
@@ -45,6 +48,49 @@ export function EaPrerequisite({
       ? hasOnlyManualHistory(mine.data.competitions)
       : playsOnlyManual(mine.data.competitions));
   return useManual ? manual : children;
+}
+
+/** Mis partidos and its detail read EA: what is missing, or the way to manual competitions. */
+export function MatchesPrerequisite({
+  missing,
+  loadingLabel,
+  copy,
+}: {
+  missing: "club" | "game-account";
+  loadingLabel: string;
+  copy: PlayerSpaceCopy;
+}) {
+  const { language } = useMobileCopy();
+  const { destinations } = navigationCopy(language);
+  return (
+    <EaPrerequisite
+      loadingLabel={loadingLabel}
+      manual={
+        <PrerequisiteState
+          title={copy.matches.manualTitle}
+          description={copy.matches.manualDescription}
+          actionLabel={copy.competitions.title}
+          href="/player/competitions"
+        />
+      }
+    >
+      {missing === "club" ? (
+        <PrerequisiteState
+          title={copy.matches.needsClubTitle}
+          description={copy.matches.needsClubDescription}
+          actionLabel={destinations["ea-clubs"][0]}
+          href="/player/ea-clubs"
+        />
+      ) : (
+        <PrerequisiteState
+          title={copy.matches.needsGameAccountTitle}
+          description={copy.matches.needsGameAccountDescription}
+          actionLabel={destinations["game-accounts"][0]}
+          href="/player/game-accounts"
+        />
+      )}
+    </EaPrerequisite>
+  );
 }
 
 /** Shows approved official statistics whenever the player has manual competitions, even with EA linked. */

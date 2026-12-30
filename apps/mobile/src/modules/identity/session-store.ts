@@ -10,19 +10,19 @@ const storedUserSchema = z.object({
   email: z.string().min(1),
 });
 
-export interface SessionUser {
+interface SessionUser {
   readonly id: string;
   readonly name: string;
   readonly email: string;
 }
 
-export interface Session {
+interface Session {
   readonly token: string;
   readonly user: SessionUser;
 }
 
 /** SecureStore-compatible credential backend. Tests swap this for an in-memory map. */
-export interface SessionCredentialStore {
+interface SessionCredentialStore {
   setItemAsync(key: string, value: string): Promise<void>;
   getItemAsync(key: string): Promise<string | null>;
   deleteItemAsync(key: string): Promise<void>;

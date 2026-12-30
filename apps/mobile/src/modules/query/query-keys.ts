@@ -9,6 +9,8 @@ const sessionScope = (generation: SessionGeneration) => [SESSION_SCOPE, generati
 export const mobileQueryKeys = {
   sessionGate: (generation: SessionGeneration) =>
     [...sessionScope(generation), "session-gate"] as const,
+  rosterInvitationLink: (generation: SessionGeneration, token: string) =>
+    [...sessionScope(generation), "roster-invitation-link", token] as const,
   onboardingFlow: (generation: SessionGeneration, step: string) =>
     [...sessionScope(generation), "onboarding-flow", step] as const,
   onboardingFlowAll: (generation: SessionGeneration) =>

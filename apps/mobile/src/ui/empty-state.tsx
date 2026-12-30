@@ -7,7 +7,7 @@ import { theme } from "@/theme/theme";
  * Mobile EmptyState — open composition on the page background (no dashed panel or elevation),
  * mirroring `@futrob/ui` EmptyState.
  */
-export interface EmptyStateProps extends ViewProps {
+interface EmptyStateProps extends ViewProps {
   title: string;
   description?: string;
   action?: React.ReactNode;

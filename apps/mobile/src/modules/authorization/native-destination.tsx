@@ -1,11 +1,13 @@
 import { isUnauthorized } from "@/modules/api/futrob-client";
 import { View } from "react-native";
-import { Redirect, useRouter } from "expo-router";
+import { workspaceContextPath } from "@futrob/sdk";
+import { useRouter } from "expo-router";
 import { DeferredInvitationAction } from "@/modules/identity/deferred-invitation-action";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { logout } from "@/modules/identity/session-lifecycle";
 import { LOGIN_ROUTE } from "@/modules/identity/session-gate";
 import { resultSourceCopy } from "@/modules/competition/result-source";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
 import { useMobileCopy, type MobileLanguage } from "@/modules/identity/mobile-copy";
 import { nativeRoute } from "@/modules/identity/native-route";
 import type { CompetitionDto } from "@futrob/api-contracts";
@@ -60,7 +62,7 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
   const standalone = isStandalone(destination);
 
   if (isUnauthorized(query.error ?? null)) {
-    return <Redirect href={LOGIN_ROUTE} />;
+    return <LoginRedirect />;
   }
 
   return (
@@ -119,7 +121,14 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                       <ListItem
                         key={item.organizationId}
                         title={item.organizationName}
-                        onPress={() => go(`/orgs/${encodeURIComponent(item.organizationId)}`)}
+                        onPress={() =>
+                          go(
+                            workspaceContextPath({
+                              kind: "organization",
+                              organizationId: item.organizationId,
+                            }),
+                          )
+                        }
                       />
                     ))}
                   </List>
@@ -139,7 +148,11 @@ function NativeDestinationBody({ destination }: { destination: Destination }) {
                     language={language}
                     onOpen={(id) =>
                       go(
-                        `/orgs/${encodeURIComponent(orgId!)}/competitions/${encodeURIComponent(id)}`,
+                        workspaceContextPath({
+                          kind: "competition",
+                          organizationId: destination.organizationId,
+                          competitionId: id,
+                        }),
                       )
                     }
                   />

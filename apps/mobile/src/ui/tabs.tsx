@@ -7,14 +7,14 @@ import { Text } from "./text";
  * `line` (2dp lime indicator, default) and `pills` (filled segment).
  * Active tabs are announced as selected. Both variants scroll horizontally when narrow.
  */
-export type TabsVariant = "line" | "pills";
+type TabsVariant = "line" | "pills";
 
-export interface TabsItem<Id extends string> {
+interface TabsItem<Id extends string> {
   id: Id;
   label: string;
 }
 
-export interface TabsProps<Id extends string> {
+interface TabsProps<Id extends string> {
   items: readonly TabsItem<Id>[];
   value: Id;
   onChange: (id: Id) => void;

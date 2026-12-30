@@ -47,7 +47,8 @@ import {
   useTeamDetail,
 } from "./team-organization-data";
 import { InvitationDialog } from "./invitation-dialog";
-import { INVITATION_ORIGIN, LoginRedirect } from "./team-organization-states";
+import { LoginRedirect } from "@/modules/identity/login-redirect";
+import { WEB_ORIGIN } from "@/config/env";
 
 type Capabilities = {
   readonly manageRoster: boolean;
@@ -360,7 +361,7 @@ function RosterInvitationDialog({
       invitation={
         created
           ? {
-              url: buildRosterInvitationShareUrl(INVITATION_ORIGIN, created.token),
+              url: buildRosterInvitationShareUrl(WEB_ORIGIN, created.token),
               expiresAt: created.expiresAt,
             }
           : undefined

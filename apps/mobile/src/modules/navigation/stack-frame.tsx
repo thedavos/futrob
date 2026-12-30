@@ -1,10 +1,9 @@
 import { PlayerBar } from "@/modules/navigation/context-tabs-layout";
 import type { ReactNode } from "react";
 import { View, Pressable } from "react-native";
-import { useRouter } from "expo-router";
 import { GateBoundary } from "@/modules/identity/gate-boundary";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
-import { nativeRoute } from "@/modules/identity/native-route";
+import { useGoBack } from "./use-go-back";
 import { theme } from "@/theme/theme";
 import { Icon, Screen, Text } from "@/ui";
 
@@ -25,8 +24,8 @@ export function StackFrame({
   header?: ReactNode;
   action?: ReactNode;
 }) {
-  const router = useRouter();
   const { t } = useMobileCopy();
+  const goBack = useGoBack(fallbackHref);
   return (
     <GateBoundary mode="ready">
       <Screen
@@ -53,9 +52,7 @@ export function StackFrame({
                 style={{ width: 44, marginRight: -5, minHeight: 44, justifyContent: "center" }}
                 accessibilityRole="button"
                 accessibilityLabel={t("back")}
-                onPress={() =>
-                  router.canGoBack() ? router.back() : router.replace(nativeRoute(fallbackHref))
-                }
+                onPress={goBack}
               >
                 <Icon name="back" size={23} color="foreground" />
               </Pressable>
