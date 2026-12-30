@@ -185,11 +185,14 @@ async function insertProfiledOrganization(
 
 async function withSchema(run: (client: PoolClient) => Promise<void>): Promise<void> {
   const isolated = await createIsolatedSchema(databaseUrl!, "org_profile_migration");
-  const client = await isolated.pool.connect();
   try {
-    await run(client);
+    const client = await isolated.pool.connect();
+    try {
+      await run(client);
+    } finally {
+      client.release();
+    }
   } finally {
-    client.release();
     await isolated.drop();
   }
 }
