@@ -124,6 +124,11 @@ Bajar el cupo por debajo de los aprobados responde `competitions.invalid_capacit
   superarlo por uno.
 - Fuera de alcance: fecha de cierre automática y volver a postular después de un
   rechazo.
+- Quitar un equipo de la competición (solo en `draft` o `registration`) vacía su plantilla
+  en ella, en la misma transacción y bajo la misma exclusión que el rechazo. Así sus
+  jugadores pueden entrar con otro equipo. También revoca las invitaciones de plantilla del
+  equipo y reabre la plantilla si estaba cerrada: si se vuelve a inscribir, empieza de cero.
+  La invitación de competición con la que entró ya no sirve para volver.
 - Una plantilla rechazada queda congelada tal como estaba al rechazar; el staff no puede
   prepararla ni corregir sus roles.
 

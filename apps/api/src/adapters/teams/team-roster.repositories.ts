@@ -140,6 +140,16 @@ export class InMemoryCompetitionRosterMembershipRepository
     this.rows.set(membership.id, membership);
     return membership;
   }
+
+  async removeByTeam(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamId: TeamId,
+  ): Promise<void> {
+    for (const row of await this.listByTeam(organizationId, competitionId, teamId)) {
+      this.rows.delete(row.id);
+    }
+  }
 }
 
 export class InMemoryActiveTeamPreferenceRepository implements ActiveTeamPreferenceRepository {
@@ -336,6 +346,18 @@ export class PostgresCompetitionRosterMembershipRepository
       ],
     );
     return rehydrateRoster(result.rows[0]);
+  }
+
+  async removeByTeam(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamId: TeamId,
+  ): Promise<void> {
+    await getPgExecutor(this.pool).query(
+      `DELETE FROM competition_roster_memberships
+       WHERE organization_id = $1 AND competition_id = $2 AND team_id = $3`,
+      [organizationId, competitionId, teamId],
+    );
   }
 }
 

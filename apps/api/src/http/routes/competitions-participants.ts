@@ -177,7 +177,7 @@ export function registerCompetitionParticipantRoutes(app: Hono, deps: AppDeps): 
 
   secured.openapi(removeCompetitionParticipantRoute, async (c) => {
     const params = c.req.valid("param");
-    const result = await deps.modules.competitions.removeParticipant.execute({
+    const result = await deps.modules.activityCommands.removeParticipant.execute({
       actorId: c.get("actorId"),
       organizationId: asOrganizationId(params.organizationId),
       competitionId: asCompetitionId(params.competitionId),

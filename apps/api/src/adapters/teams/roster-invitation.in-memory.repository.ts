@@ -4,7 +4,14 @@ import {
   ROSTER_INVITATION_STATUS,
   type RosterInvitation,
 } from "@futrob/teams";
-import { compareByTime, TIME_SORT_DIRECTION, type ActorId } from "@futrob/shared-kernel";
+import {
+  compareByTime,
+  TIME_SORT_DIRECTION,
+  type ActorId,
+  type CompetitionId,
+  type OrganizationId,
+  type TeamId,
+} from "@futrob/shared-kernel";
 
 type RedemptionKey = `${string}:${string}`;
 
@@ -119,5 +126,29 @@ export class InMemoryRosterInvitationRepository implements RosterInvitationRepos
     };
     this.byHash.set(current.tokenHash, accepted);
     return accepted;
+  }
+
+  async revokeByTeam(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamId: TeamId,
+    now: Date,
+  ): Promise<readonly string[]> {
+    const revocable = [...this.byHash.values()].filter(
+      (row) =>
+        row.organizationId === organizationId &&
+        row.competitionId === competitionId &&
+        row.teamId === teamId &&
+        (row.status === ROSTER_INVITATION_STATUS.pending ||
+          row.status === ROSTER_INVITATION_STATUS.accepted),
+    );
+    for (const row of revocable) {
+      this.byHash.set(row.tokenHash, {
+        ...row,
+        status: ROSTER_INVITATION_STATUS.revoked,
+        respondedAt: now,
+      });
+    }
+    return revocable.map((row) => row.id);
   }
 }

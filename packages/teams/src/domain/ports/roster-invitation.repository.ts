@@ -1,4 +1,4 @@
-import type { ActorId } from "@futrob/shared-kernel";
+import type { ActorId, CompetitionId, OrganizationId, TeamId } from "@futrob/shared-kernel";
 import type { RosterInvitation } from "../entities/roster-invitation.ts";
 
 export interface ClaimPendingOptions {
@@ -50,4 +50,14 @@ export interface RosterInvitationRepository {
     actorId: ActorId,
     now: Date,
   ): Promise<RosterInvitation | null>;
+  /**
+   * Revokes the Team's pending and accepted invitations in one competition, so none can put
+   * a player back on its roster. Returns the ids of the revoked ones.
+   */
+  revokeByTeam(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamId: TeamId,
+    now: Date,
+  ): Promise<readonly string[]>;
 }

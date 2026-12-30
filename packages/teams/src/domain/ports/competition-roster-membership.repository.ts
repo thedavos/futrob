@@ -31,4 +31,10 @@ export interface CompetitionRosterMembershipRepository {
   ): Promise<readonly CompetitionRosterMembership[]>;
   add(membership: CompetitionRosterMembership): Promise<CompetitionRosterMembership | null>;
   update(membership: CompetitionRosterMembership): Promise<CompetitionRosterMembership>;
+  /** Empties a Team's roster in one competition, so its players can join another Team there. */
+  removeByTeam(
+    organizationId: OrganizationId,
+    competitionId: CompetitionId,
+    teamId: TeamId,
+  ): Promise<void>;
 }

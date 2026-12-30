@@ -7,16 +7,24 @@ import {
   type CompetitionEntryRepository,
   type RegisterTeamEntryUseCase,
   type RejectCompetitionEntryUseCase,
+  type RemoveCompetitionParticipantUseCase,
 } from "@futrob/competitions";
 import {
   err,
   ok,
   type ActorId,
   type AuthorizationPort,
+  type ClockPort,
   type Result,
   type TransactionPort,
 } from "@futrob/shared-kernel";
-import type { RosterMutationPort, RosterMutationScope } from "@futrob/teams";
+import type {
+  CompetitionRosterMembershipRepository,
+  CompetitionRosterStateRepository,
+  RosterInvitationRepository,
+  RosterMutationPort,
+  RosterMutationScope,
+} from "@futrob/teams";
 import type { ActivityWriter } from "@/di/notifications.module.ts";
 import { runAtomically } from "./run-atomically.ts";
 import { competitionName, teamName, type ActivitySubjectReaders } from "./activity-subjects.ts";
@@ -93,6 +101,24 @@ export class CompetitionEntryActivity {
     });
   }
 
+  /** The organizer removed the Team: nothing is left to answer about its entry or invitations. */
+  async removed(
+    entryId: string,
+    revokedInvitationIds: readonly string[],
+    actorId: ActorId,
+  ): Promise<void> {
+    await this.deps.writer.close({
+      source: { name: SOURCE, id: entryId },
+      closedByActorId: actorId,
+    });
+    for (const id of revokedInvitationIds) {
+      await this.deps.writer.close({
+        source: { name: "roster_invitation", id },
+        closedByActorId: actorId,
+      });
+    }
+  }
+
   private async names(entry: CompetitionEntry) {
     const [competition, team] = await Promise.all([
       competitionName(this.deps.readers, entry.organizationId, entry.competitionId),
@@ -104,6 +130,7 @@ export class CompetitionEntryActivity {
 
 type RegisterInput = Parameters<RegisterTeamEntryUseCase["execute"]>[0];
 type DecideInput = Parameters<ApproveCompetitionEntryUseCase["execute"]>[0];
+type RemoveInput = Parameters<RemoveCompetitionParticipantUseCase["execute"]>[0];
 
 /**
  * Entry commands composed with their activity in one transaction.
@@ -114,6 +141,10 @@ type DecideInput = Parameters<ApproveCompetitionEntryUseCase["execute"]>[0];
  * for an entry of that competition queues for the lock; any other gets its typed error
  * without waiting behind roster writes and never reaches the use case, so no rejection
  * commits outside the lock.
+ *
+ * Removing a Team takes the same exclusion and clears its roster with it: a player holds one
+ * roster place per competition, so a leftover one would keep them out of other Teams. Its
+ * invitations are revoked and its roster reopened, so the Team starts over if it comes back.
  */
 export function createCompetitionEntryCommands(deps: {
   readonly transaction: TransactionPort;
@@ -124,6 +155,11 @@ export function createCompetitionEntryCommands(deps: {
   readonly register: Pick<RegisterTeamEntryUseCase, "execute">;
   readonly approve: Pick<ApproveCompetitionEntryUseCase, "execute">;
   readonly reject: Pick<RejectCompetitionEntryUseCase, "execute">;
+  readonly remove: Pick<RemoveCompetitionParticipantUseCase, "execute">;
+  readonly rosters: Pick<CompetitionRosterMembershipRepository, "removeByTeam">;
+  readonly rosterStates: Pick<CompetitionRosterStateRepository, "save">;
+  readonly rosterInvitations: Pick<RosterInvitationRepository, "revokeByTeam">;
+  readonly clock: ClockPort;
 }) {
   const { transaction, activity } = deps;
   return {
@@ -150,10 +186,34 @@ export function createCompetitionEntryCommands(deps: {
           if (result.isOk()) await activity.decided(result.value, input.actorId);
           return result;
         };
-        const lockScope = await rejectionLockScope(deps, input);
+        const lockScope = await entryRosterScope(deps, input);
         if (lockScope.isErr()) return lockScope;
         return runAtomically(transaction, () =>
           deps.rosterMutations.runExclusive(lockScope.value, reject),
+        );
+      },
+    },
+    removeParticipant: {
+      execute: async (input: RemoveInput) => {
+        const lockScope = await entryRosterScope(deps, input);
+        if (lockScope.isErr()) return lockScope;
+        const { organizationId, competitionId, teamId } = lockScope.value;
+        return runAtomically(transaction, () =>
+          deps.rosterMutations.runExclusive(lockScope.value, async () => {
+            const result = await deps.remove.execute(input);
+            if (result.isOk()) {
+              await deps.rosters.removeByTeam(organizationId, competitionId, teamId);
+              await deps.rosterStates.save({ ...lockScope.value, lockedAt: null });
+              const revoked = await deps.rosterInvitations.revokeByTeam(
+                organizationId,
+                competitionId,
+                teamId,
+                deps.clock.now(),
+              );
+              await activity.removed(input.entryId, revoked, input.actorId);
+            }
+            return result;
+          }),
         );
       },
     },
@@ -161,11 +221,11 @@ export function createCompetitionEntryCommands(deps: {
 }
 
 /**
- * The roster scope a rejection must lock, or the typed error that ends the request before
+ * The roster scope a rejection or a removal must lock, or the typed error that ends the request before
  * it reaches the use case: the actor lacks `participants.manage` or the entry is not in that
  * competition. The use case re-checks both under the lock.
  */
-async function rejectionLockScope(
+async function entryRosterScope(
   deps: {
     readonly authorization: AuthorizationPort;
     readonly entries: Pick<CompetitionEntryRepository, "findById">;
@@ -181,7 +241,7 @@ async function rejectionLockScope(
     return err(
       new CompetitionAuthorizationForbidden({
         code: "authorization.forbidden",
-        message: "Cannot reject entries in this competition",
+        message: "Cannot manage entries in this competition",
         permission: COMPETITION_PERMISSION.participantsManage,
       }),
     );

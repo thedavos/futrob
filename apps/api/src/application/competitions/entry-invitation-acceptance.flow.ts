@@ -1,17 +1,18 @@
-import type {
-  CompetitionDraft,
-  CompetitionEntry,
-  CompetitionEntryRepository,
-  EntryInvitation,
+import {
+  ENTRY_INVITATION_STATUS,
   EntryInvitationAlreadyDecided,
-  EntryInvitationReference,
-  PublicEntryInvitationLinkError,
-  RecordEntryInvitationAcceptanceUseCase,
-  RegisterInvitedEntryError,
-  RegisterInvitedEntryUseCase,
-  ResolveEntryInvitationError,
-  ResolveEntryInvitationUseCase,
-  ResolvePublicEntryInvitationLinkUseCase,
+  type CompetitionDraft,
+  type CompetitionEntry,
+  type CompetitionEntryRepository,
+  type EntryInvitation,
+  type EntryInvitationReference,
+  type PublicEntryInvitationLinkError,
+  type RecordEntryInvitationAcceptanceUseCase,
+  type RegisterInvitedEntryError,
+  type RegisterInvitedEntryUseCase,
+  type ResolveEntryInvitationError,
+  type ResolveEntryInvitationUseCase,
+  type ResolvePublicEntryInvitationLinkUseCase,
 } from "@futrob/competitions";
 import type { OrganizationRepository } from "@futrob/organizations";
 import {
@@ -178,6 +179,16 @@ export class EntryInvitationAcceptanceFlow {
         new RosterCompetitionConflict({
           code: "teams.roster_competition_conflict",
           message: "Player already belongs to a team in this competition",
+        }),
+      );
+    }
+
+    // Accepted before, but its team is no longer here: the organizer removed it.
+    if (invitation.status === ENTRY_INVITATION_STATUS.accepted) {
+      return err(
+        new EntryInvitationAlreadyDecided({
+          code: "competitions.entry_invitation_already_decided",
+          message: "The invitation was already accepted",
         }),
       );
     }

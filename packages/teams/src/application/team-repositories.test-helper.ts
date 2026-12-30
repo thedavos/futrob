@@ -113,6 +113,14 @@ export class Rosters implements CompetitionRosterMembershipRepository {
         row.teamId === teamId,
     );
   }
+  async removeByTeam(
+    organizationId: CompetitionRosterMembership["organizationId"],
+    competitionId: CompetitionRosterMembership["competitionId"],
+    teamId: CompetitionRosterMembership["teamId"],
+  ) {
+    const removed = await this.listByTeam(organizationId, competitionId, teamId);
+    this.rows = this.rows.filter((row) => !removed.includes(row));
+  }
   async add(membership: CompetitionRosterMembership) {
     const existing = await this.findByPlayerAndCompetition(
       membership.playerProfileId,
