@@ -70,6 +70,19 @@ describe("mobile product API client", () => {
       "https://api.staging.futrob.com/v1",
     );
     expect(resolveProductApiBaseUrl("http://localhost:8787/v1")).toBe("http://localhost:8787/v1");
+
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, service: "futrob", apiVersion: "v1" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await getFutrobClient("https://api.futrob.com/v1").meta.ping();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.futrob.com/v1/meta/ping",
+      expect.any(Object),
+    );
   });
 
   it("keeps auth fallback and web links on WEB_ORIGIN when API points directly at apps/api /v1", () => {

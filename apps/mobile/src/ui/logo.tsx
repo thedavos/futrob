@@ -8,8 +8,6 @@ export const LOGO_PATH =
 export interface LogoProps {
   /** Mark height in dp; width follows the canonical aspect ratio (553/622). */
   height?: number;
-  /** Render in foreground color instead of brand lime. */
-  monochrome?: boolean;
   /** Accessible label when the mark stands alone. */
   accessibilityLabel?: string;
 }
