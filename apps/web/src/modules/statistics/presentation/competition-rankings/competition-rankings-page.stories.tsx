@@ -213,6 +213,13 @@ type Story = StoryObj<StoryArgs>;
 export const Playground: Story = {};
 export const Paginated: Story = { name: "Saltos de página", args: { scenario: "paginated" } };
 
+// Axe runs after play. Let the incoming tab finish fading in before it measures contrast.
+async function settledRankingPanel(canvas: ReturnType<typeof within>, name: string) {
+  const panel: HTMLElement = await canvas.findByRole("tabpanel", { name });
+  await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+  return within(panel);
+}
+
 export const Ready: Story = {
   name: "Goleadores",
   parameters: { a11y: { test: "error" } },
@@ -224,10 +231,9 @@ export const Ready: Story = {
     await expect(canvas.getByText("Más goles en partidos oficiales aprobados.")).toBeVisible();
 
     await userEvent.click(canvas.getByRole("tab", { name: "Porteros" }));
-    await waitFor(async () => {
-      const keepers = canvas.getByRole("table", { name: "Ranking de porteros" });
-      await expect(within(keepers).getByRole("columnheader", { name: "Paradas" })).toBeVisible();
-    });
+    const panel = await settledRankingPanel(canvas, "Porteros");
+    const keepers = await panel.findByRole("table", { name: "Ranking de porteros" });
+    await expect(within(keepers).getByRole("columnheader", { name: "Paradas" })).toBeVisible();
   },
 };
 
@@ -257,6 +263,8 @@ export const Manual: Story = {
     await userEvent.click(canvas.getByRole("tab", { name: "Porteros" }));
     await expect(await canvas.findByText("Esta competición no lo mide")).toBeVisible();
     await userEvent.click(canvas.getByRole("tab", { name: "Goleadores" }));
+    const panel = await settledRankingPanel(canvas, "Goleadores");
+    await expect(await panel.findByRole("table", { name: "Ranking de goleadores" })).toBeVisible();
   },
 };
 
