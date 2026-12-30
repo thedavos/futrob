@@ -5,21 +5,18 @@ import {
   asOfficialMatchSlotId,
   asOrganizationId,
   asTeamId,
-  type AuthorizationPort,
   type DomainEvent,
-  type EncounterId,
 } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
-import type { EncounterScheduleSnapshot } from "../domain/entities/encounter-schedule-snapshot.ts";
 import type { FixturePlan } from "../domain/entities/fixture-plan.ts";
 import type { OfficialMatch } from "../domain/entities/official-match.ts";
 import type { FixtureAuditEntry } from "../domain/ports/fixture-editing.ports.ts";
 import type { FixtureEncounterReschedule } from "../domain/ports/fixture-encounter-reschedule-log.port.ts";
-import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
 import type { OfficialMatchRepository } from "../domain/ports/official-match.repository.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
 import { withOpeningAdvancement } from "../domain/policies/reconcile-fixture-advancement.ts";
 import { EditFixtureEncounterUseCase } from "./edit-fixture-encounter.use-case.ts";
+import { authorization, Snapshots } from "./generate-competition-fixture.test-harness.ts";
 
 const organizationId = asOrganizationId("org-1");
 const competitionId = asCompetitionId("competition-1");
@@ -38,33 +35,6 @@ const original = generateFixturePlan({
   seed,
   homeAndAway: false,
 });
-
-function authorization(allowed = true): AuthorizationPort {
-  return {
-    decide: async (request) => ({ ...request, allowed, reason: allowed ? "allowed" : "denied" }),
-    getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
-  };
-}
-
-class Snapshots implements EncounterScheduleRepository {
-  readonly rows = new Map<EncounterId, EncounterScheduleSnapshot>();
-  async findById(encounterId: EncounterId) {
-    return this.rows.get(encounterId) ?? null;
-  }
-  async upsert(snapshot: EncounterScheduleSnapshot) {
-    this.rows.set(snapshot.encounterId, snapshot);
-    return snapshot;
-  }
-  async upsertMany(snapshots: readonly EncounterScheduleSnapshot[]) {
-    for (const snapshot of snapshots) this.rows.set(snapshot.encounterId, snapshot);
-  }
-  async deleteByEncounterIds(encounterIds: readonly EncounterId[]) {
-    for (const encounterId of encounterIds) this.rows.delete(encounterId);
-  }
-  async findNextUpcomingByTeamIds() {
-    return null;
-  }
-}
 
 class Matches implements OfficialMatchRepository {
   constructor(public rows: OfficialMatch[] = []) {}

@@ -1,30 +1,16 @@
-import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { invitationStatusAt, type InvitationStatus } from "@futrob/organizations";
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
-import { Pool, type PoolClient } from "pg";
+import { Pool } from "pg";
 import { PostgresTransactionPort } from "@/adapters/persistence/pg-transaction.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 import { PostgresInvitationRepository } from "./postgres.repository.ts";
+import { createIsolatedSchema, migrateIsolatedSchema } from "@/testing/isolated-schema.ts";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
-const schemas: string[] = [];
 
 suite("PostgresInvitationRepository.claimRedemption", () => {
-  afterEach(async () => {
-    const pool = new Pool({ connectionString: databaseUrl });
-    try {
-      for (const schema of schemas.splice(0)) {
-        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-      }
-    } finally {
-      await pool.end();
-    }
-  });
-
   it.each([1, 3])(
     "keeps concurrent retries by the same actor idempotent with capacity %s",
     async (maxRedemptions) => {
@@ -101,17 +87,6 @@ suite("PostgresInvitationRepository.claimRedemption", () => {
 });
 
 suite("PostgresInvitationRepository revocation", () => {
-  afterEach(async () => {
-    const pool = new Pool({ connectionString: databaseUrl });
-    try {
-      for (const schema of schemas.splice(0)) {
-        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-      }
-    } finally {
-      await pool.end();
-    }
-  });
-
   it("lets exactly one of a revoke and a single-use claim win the row", async () => {
     await withSchema(async (pool, applicationName) => {
       await seedOrganization(pool, "claimer");
@@ -347,17 +322,6 @@ suite("PostgresInvitationRepository revocation", () => {
 });
 
 suite("PostgresInvitationRepository expiry and paging", () => {
-  afterEach(async () => {
-    const pool = new Pool({ connectionString: databaseUrl });
-    try {
-      for (const schema of schemas.splice(0)) {
-        await pool.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
-      }
-    } finally {
-      await pool.end();
-    }
-  });
-
   it("expires a lapsed pending row but never overwrites a revocation", async () => {
     await withSchema(async (pool) => {
       await seedOrganization(pool);
@@ -472,32 +436,23 @@ suite("PostgresInvitationRepository expiry and paging", () => {
   });
 });
 
+/** The pool names its connections so `waitForLockWaiters` counts only this test's waits. */
 async function withSchema(
   run: (pool: Pool, applicationName: string) => Promise<void>,
 ): Promise<void> {
-  const admin = new Pool({ connectionString: databaseUrl });
-  const client = await admin.connect();
-  const schema = `invitation_redemption_${randomUUID().replaceAll("-", "")}`;
-  schemas.push(schema);
-  try {
-    await client.query(`CREATE SCHEMA "${schema}"`);
-    await client.query(`SET search_path TO "${schema}"`);
-    await applyMigrations(client);
-  } finally {
-    client.release();
-    await admin.end();
-  }
-
-  const applicationName = `t07_${schema}`;
+  const isolated = await createIsolatedSchema(databaseUrl!, "invitation_redemption");
+  const applicationName = `t07_${isolated.schema}`;
   const pool = new Pool({
     connectionString: databaseUrl,
-    options: `-c search_path=${schema}`,
+    options: `-c search_path=${isolated.schema}`,
     application_name: applicationName,
   });
   try {
+    await migrateIsolatedSchema(isolated.pool);
     await run(pool, applicationName);
   } finally {
     await pool.end();
+    await isolated.drop();
   }
 }
 
@@ -539,12 +494,4 @@ function deferred(): { readonly promise: Promise<void>; readonly resolve: () => 
     resolve = done;
   });
   return { promise, resolve };
-}
-
-async function applyMigrations(client: PoolClient): Promise<void> {
-  const directory = resolve(import.meta.dirname, "../../../migrations");
-  const files = (await readdir(directory)).filter((file) => file.endsWith(".sql")).sort();
-  for (const file of files) {
-    await client.query(await readFile(resolve(directory, file), "utf8"));
-  }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import searchClubsFixture from "@/adapters/game-data/ea-clubs/fixtures/search-clubs.json";
+import searchClubsFixture from "@futrob/ea-clubs/fixtures/search-clubs.json";
 import { createApp } from "@/app.ts";
 import { createModules } from "@/di/create-modules.ts";
 import { createFetch } from "@/http/http-app.harness.ts";

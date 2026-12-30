@@ -1,25 +1,13 @@
-import {
-  asActorId,
-  asCompetitionId,
-  asOrganizationId,
-  asTeamId,
-  type AuthorizationPort,
-} from "@futrob/shared-kernel";
+import { asActorId, asCompetitionId, asOrganizationId, asTeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import type { FixturePlan } from "../domain/entities/fixture-plan.ts";
 import { generateFixturePlan } from "../domain/policies/generate-fixture-plan.ts";
 import { GetCurrentCompetitionFixtureUseCase } from "./get-current-competition-fixture.use-case.ts";
+import { authorization } from "./generate-competition-fixture.test-harness.ts";
 
 const organizationId = asOrganizationId("org-1");
 const competitionId = asCompetitionId("competition-1");
 const actorId = asActorId("actor-1");
-
-function authorization(allowed: boolean): AuthorizationPort {
-  return {
-    decide: async (request) => ({ ...request, allowed, reason: allowed ? "allowed" : "denied" }),
-    getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
-  };
-}
 
 function plan(generationVersion: number): FixturePlan {
   return generateFixturePlan({

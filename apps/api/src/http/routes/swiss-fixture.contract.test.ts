@@ -8,6 +8,7 @@ import { asActorId, asCompetitionId, asEncounterId, asOrganizationId } from "@fu
 import { describe, expect, it } from "vite-plus/test";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
 import {
+  LEAGUE_RULES,
   buildAppWithModules,
   onboardingCompetition,
   serviceHeaders,
@@ -23,24 +24,6 @@ const WITHDRAW_PATH =
   "/organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/swiss/withdrawals";
 const CLOSE_PATH =
   "/organizations/{organizationId}/competitions/{competitionId}/fixtures/{fixturePlanId}/swiss/rounds/{roundNumber}/close";
-
-const SWISS_RULES = {
-  regularStage: {
-    officialMatchesPerEncounter: 1,
-    resolutionMode: "independent_matches",
-    winPoints: 3,
-    drawPoints: 1,
-    lossPoints: 0,
-    allowRescheduling: true,
-    maxReschedulesPerTeam: 2,
-    minimumRescheduleNoticeHours: 12,
-    rescheduleProposalExpiryHours: 12,
-    rescheduleRequiresOpponentApproval: true,
-    rescheduleRequiresOrganizerApproval: false,
-  },
-  knockoutStage: null,
-  maxRosterSize: 16,
-};
 
 async function setup() {
   const { app, modules } = buildAppWithModules(stubFetch);
@@ -66,7 +49,7 @@ async function setup() {
     app.request(base, {
       method: "PATCH",
       headers: serviceHeaders(ORGANIZER),
-      body: JSON.stringify({ ...onboardingCompetition, format: "swiss", rules: SWISS_RULES }),
+      body: JSON.stringify({ ...onboardingCompetition, format: "swiss", rules: LEAGUE_RULES }),
     });
   const post = (path: string, body: object, actor = ORGANIZER) =>
     app.request(`${base}${path}`, {

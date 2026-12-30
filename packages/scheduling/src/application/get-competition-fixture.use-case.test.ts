@@ -1,21 +1,10 @@
-import {
-  asActorId,
-  asCompetitionId,
-  asOrganizationId,
-  type AuthorizationPort,
-} from "@futrob/shared-kernel";
+import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { GetCompetitionFixtureUseCase } from "./get-competition-fixture.use-case.ts";
+import { authorization } from "./generate-competition-fixture.test-harness.ts";
 
 const organizationId = asOrganizationId("org-1");
 const competitionId = asCompetitionId("competition-1");
-
-function authorization(allowed: boolean): AuthorizationPort {
-  return {
-    decide: async (request) => ({ ...request, allowed, reason: allowed ? "allowed" : "denied" }),
-    getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
-  };
-}
 
 describe("GetCompetitionFixtureUseCase", () => {
   it("does not query fixture persistence for an unauthorized actor", async () => {

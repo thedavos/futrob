@@ -1,7 +1,6 @@
 import { asActorId, compareByTime, TIME_SORT_DIRECTION } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import type { PlayerExternalClubAssociation } from "../domain/entities/player-external-club-association.ts";
-import type { PlayerGameAccount } from "../domain/entities/player-game-account.ts";
 import {
   GameAccountConflict,
   GameAccountNotFound,
@@ -9,32 +8,14 @@ import {
   InvalidGameEdition,
   PlayerProfileNotFound,
 } from "../domain/errors/team.errors.ts";
-import type { PlayerProfile } from "../domain/entities/player-profile.ts";
 import type { PlayerExternalClubAssociationRepository } from "../domain/ports/player-external-club-association.repository.ts";
-import type { PlayerGameAccountRepository } from "../domain/ports/player-game-account.repository.ts";
-import type { PlayerProfileRepository } from "../domain/ports/player-profile.repository.ts";
 import { AddPlayerGameAccountUseCase } from "./add-player-game-account/add-player-game-account.use-case.ts";
 import { UpdatePlayerGameAccountUseCase } from "./update-player-game-account/update-player-game-account.use-case.ts";
 import { AssociatePlayerExternalClubUseCase } from "./associate-player-external-club/associate-player-external-club.use-case.ts";
 import { EnsurePlayerProfileUseCase } from "./ensure-player-profile/ensure-player-profile.use-case.ts";
 import { GetPlayerProfileUseCase } from "./get-player-profile/get-player-profile.use-case.ts";
 import { LinkProviderExternalPlayerIdUseCase } from "./link-provider-external-player-id/link-provider-external-player-id.use-case.ts";
-
-class Profiles implements PlayerProfileRepository {
-  rows: PlayerProfile[] = [];
-  async findById(playerProfileId: string) {
-    return this.rows.find((row) => row.id === playerProfileId) ?? null;
-  }
-  async findByActor(actorId: PlayerProfile["actorId"]) {
-    return this.rows.find((row) => row.actorId === actorId) ?? null;
-  }
-  async saveIfAbsent(profile: PlayerProfile) {
-    const existing = await this.findByActor(profile.actorId);
-    if (existing) return existing;
-    this.rows.push(profile);
-    return profile;
-  }
-}
+import { Accounts, Profiles } from "./team-repositories.test-helper.ts";
 
 class Associations implements PlayerExternalClubAssociationRepository {
   rows = new Map<string, PlayerExternalClubAssociation>();
@@ -55,84 +36,6 @@ class Associations implements PlayerExternalClubAssociationRepository {
     const next = existing ? { ...association, associatedAt: existing.associatedAt } : association;
     this.rows.set(key, next);
     return next;
-  }
-}
-
-class Accounts implements PlayerGameAccountRepository {
-  rows: PlayerGameAccount[] = [];
-  async findById(id: string) {
-    return this.rows.find((row) => row.id === id) ?? null;
-  }
-  async findByIds(ids: readonly string[]) {
-    const wanted = new Set(ids);
-    return this.rows.filter((row) => wanted.has(row.id));
-  }
-  async listByProfile(playerProfileId: string) {
-    return this.rows.filter((row) => row.playerProfileId === playerProfileId);
-  }
-  async findByNormalizedIdentifier(normalizedIdentifier: string) {
-    return this.rows.filter((row) => row.normalizedIdentifier === normalizedIdentifier);
-  }
-  async saveIfAbsent(account: PlayerGameAccount) {
-    const existing = this.rows.find(
-      (row) =>
-        row.playerProfileId === account.playerProfileId &&
-        row.normalizedIdentifier === account.normalizedIdentifier &&
-        row.platform === account.platform &&
-        row.gameEdition === account.gameEdition,
-    );
-    if (existing) return existing;
-    this.rows.push(account);
-    return account;
-  }
-  async updateDeclaredIdentity(account: PlayerGameAccount) {
-    const existing = this.rows.find(
-      (row) =>
-        row.id !== account.id &&
-        row.playerProfileId === account.playerProfileId &&
-        row.normalizedIdentifier === account.normalizedIdentifier &&
-        row.platform === account.platform &&
-        row.gameEdition === account.gameEdition,
-    );
-    if (existing) {
-      throw new GameAccountConflict({
-        code: "teams.game_account_conflict",
-        message: "Game account already exists",
-      });
-    }
-    const index = this.rows.findIndex((row) => row.id === account.id);
-    if (index < 0) return null;
-    this.rows[index] = account;
-    return account;
-  }
-  async setProviderExternalPlayerId(input: {
-    readonly accountId: string;
-    readonly providerExternalPlayerId: string;
-  }) {
-    const index = this.rows.findIndex((row) => row.id === input.accountId);
-    if (index < 0) return null;
-    const updated = {
-      ...this.rows[index],
-      providerExternalPlayerId: input.providerExternalPlayerId,
-    };
-    this.rows[index] = updated;
-    return updated;
-  }
-  async findByCorrelation(input: {
-    readonly platform: PlayerGameAccount["platform"];
-    readonly gameEdition: string;
-    readonly providerExternalPlayerId?: string;
-    readonly normalizedIdentifier?: string;
-  }) {
-    return this.rows.filter(
-      (row) =>
-        row.platform === input.platform &&
-        row.gameEdition === input.gameEdition &&
-        ((input.providerExternalPlayerId !== undefined &&
-          row.providerExternalPlayerId === input.providerExternalPlayerId) ||
-          (input.normalizedIdentifier !== undefined &&
-            row.normalizedIdentifier === input.normalizedIdentifier)),
-    );
   }
 }
 

@@ -17,7 +17,7 @@ import {
 import { InMemoryRawObservationArchive } from "../archive/in-memory-raw-observation-archive.ts";
 import { rawObservation } from "../archive/raw-observation-archive.fixtures.ts";
 import { EaClubsGameDataAdapter } from "../ea-clubs/ea-clubs-game-data.adapter.ts";
-import clubMatches from "../ea-clubs/fixtures/club-matches.json" with { type: "json" };
+import clubMatches from "@futrob/ea-clubs/fixtures/club-matches.json" with { type: "json" };
 import { PostgresProviderResponseCache } from "../resilience/provider-response-cache.ts";
 import { PostgresProviderMatchRepository } from "./postgres.repository.ts";
 import { PostgresRawObservationRepository } from "./postgres-raw-observation.repository.ts";
