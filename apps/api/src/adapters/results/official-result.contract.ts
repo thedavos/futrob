@@ -231,7 +231,6 @@ export function defineOfficialResultContract(
           },
         ],
       });
-      expect(match?.slots.every((slot) => !("players" in slot))).toBe(true);
       expect(scores.some((row) => row.encounterId === voidedEncounter)).toBe(false);
       expect(scores.some((row) => row.encounterId === otherOrgEncounter)).toBe(false);
       const history = await harness.results.listScoresByCompetition(

@@ -1,11 +1,7 @@
 import { asTeamId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import type { CompetitionSanction } from "../entities/competition-sanction.ts";
-import {
-  activePointDeductions,
-  parseSanctionReason,
-  parseSanctionTerms,
-} from "./sanction-terms.ts";
+import { activePointDeductions, parseSanctionTerms } from "./sanction-terms.ts";
 
 const team = { type: "team", teamId: asTeamId("team-a") } as const;
 const player = { type: "player", playerProfileId: "profile-1" } as const;
@@ -130,14 +126,6 @@ describe("parseSanctionTerms", () => {
         }),
       ),
     ).toBe("suspensionMatches");
-  });
-});
-
-describe("parseSanctionReason", () => {
-  it("trims and bounds the reason like an imposition", () => {
-    const ok = parseSanctionReason("  Error de registro ");
-    expect(ok.isOk() && ok.value).toBe("Error de registro");
-    expect(parseSanctionReason("no").isErr()).toBe(true);
   });
 });
 

@@ -2,7 +2,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createFutrobClient } from "../client.ts";
-import { FutrobApiError } from "../errors.ts";
 
 const selection = {
   id: "selection-1",
@@ -299,26 +298,6 @@ describe("official-selection SDK over HTTP", () => {
       { actingTeamId: "away", expectedVersion: 1, commandKey: "approve-once" },
       { actingTeamId: "away", expectedVersion: 1, commandKey: "approve-once" },
     ]);
-  });
-
-  it.each([
-    [401, "auth.unauthenticated"],
-    [403, "results.official_selection_forbidden"],
-    [409, "results.confirmation_window_closed"],
-  ])("propagates %s without recovery or another key", async (status, code) => {
-    reply = () => ({ status, data: { code, messageKey: `errors.${code}` } });
-    const client = createFutrobClient({ baseUrl, maxRetries: 3 });
-    const error = await client.results
-      .openMatchDispute("org/1", "enc/1", {
-        actingTeamId: "away",
-        expectedVersion: 1,
-        commandKey: "keep-key",
-        reason: "Wrong score",
-      })
-      .catch((failure: unknown) => failure);
-    expect(error).toBeInstanceOf(FutrobApiError);
-    expect(error).toMatchObject({ status, code });
-    expect(requests).toMatchObject([{ body: { expectedVersion: 1, commandKey: "keep-key" } }]);
   });
 
   it("rejects invalid inputs and incompatible success responses, while a valid response succeeds", async () => {

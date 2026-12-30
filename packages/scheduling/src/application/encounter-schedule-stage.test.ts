@@ -78,7 +78,6 @@ describe("encounter schedule stage", () => {
       if (!encounter) return;
       const snapshot = await snapshots.findById(encounter.id);
       expect(snapshot?.stageId).toBe(event.payload.stageId);
-      expect(snapshot?.stageId).toBeTruthy();
     }
   });
 });
