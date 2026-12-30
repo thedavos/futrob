@@ -17,7 +17,7 @@ import {
 import { InMemoryRawObservationArchive } from "../archive/in-memory-raw-observation-archive.ts";
 import { rawObservation } from "../archive/raw-observation-archive.fixtures.ts";
 import { EaClubsGameDataAdapter } from "../ea-clubs/ea-clubs-game-data.adapter.ts";
-import clubMatches from "../ea-clubs/fixtures/club-matches.json" with { type: "json" };
+import clubMatches from "@futrob/ea-clubs/fixtures/club-matches.json" with { type: "json" };
 import { PostgresProviderResponseCache } from "../resilience/provider-response-cache.ts";
 import { PostgresProviderMatchRepository } from "./postgres.repository.ts";
 import { PostgresRawObservationRepository } from "./postgres-raw-observation.repository.ts";
@@ -235,7 +235,7 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
 
   it("archives an observation stored before its query was recorded", async () => {
     const legacy = rawObservation("legacy", { ingestionContext: null });
-    await raw.append(legacy);
+    await raw.appendMany([legacy]);
     const archive = new InMemoryRawObservationArchive();
 
     await archiveUseCase(archive).execute();
@@ -309,7 +309,7 @@ describe.skipIf(!databaseUrl)("game-data batch writes on Postgres", () => {
   });
 
   it("refuses to drop a payload whose row does not name an artifact", async () => {
-    await raw.append(rawObservation("a"));
+    await raw.appendMany([rawObservation("a")]);
 
     await expect(
       raw.markArchived({ observationIds: ["a"], storageRef: "inline" }),

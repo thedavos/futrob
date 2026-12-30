@@ -4,30 +4,16 @@ export const EMAIL_LOCALES = ["es", "en"] as const;
 export type EmailLocale = (typeof EMAIL_LOCALES)[number];
 export const DEFAULT_EMAIL_LOCALE: EmailLocale = "es";
 
-/** FTR-NTF-001: the facts Futrob notifies by email. */
-export const EMAIL_TEMPLATE = {
-  registration: "registration",
-  upcomingMatch: "upcoming_match",
-  reschedule: "reschedule",
-  eaCandidates: "ea_candidates",
-  proposedSelection: "proposed_selection",
-  resultOrDispute: "result_or_dispute",
-  organizerDecision: "organizer_decision",
-  sanction: "sanction",
-} as const;
-
-export type EmailTemplate = (typeof EMAIL_TEMPLATE)[keyof typeof EMAIL_TEMPLATE];
-
 /**
  * Critical email asks the recipient to act on competitive work or tells them about a
  * decision against them. It ignores the opt-out and carries no unsubscribe link.
  */
 export const CRITICAL_EMAIL_TEMPLATES: ReadonlySet<EmailTemplate> = new Set([
-  EMAIL_TEMPLATE.reschedule,
-  EMAIL_TEMPLATE.proposedSelection,
-  EMAIL_TEMPLATE.resultOrDispute,
-  EMAIL_TEMPLATE.organizerDecision,
-  EMAIL_TEMPLATE.sanction,
+  "reschedule",
+  "proposed_selection",
+  "result_or_dispute",
+  "organizer_decision",
+  "sanction",
 ]);
 
 export function isCriticalEmail(template: EmailTemplate): boolean {
@@ -46,7 +32,7 @@ interface EmailIntentBase extends EmailNames {
   readonly path: string;
 }
 
-/** What an email says, by template. Copy and layout come from the template catalog. */
+/** What an email says, by template (FTR-NTF-001). Copy and layout come from the template catalog. */
 export type EmailIntent = EmailIntentBase &
   (
     | { readonly template: "registration"; readonly requiresAction: boolean }
@@ -71,3 +57,5 @@ export type EmailIntent = EmailIntentBase &
         readonly target?: "team" | "player";
       }
   );
+
+export type EmailTemplate = EmailIntent["template"];

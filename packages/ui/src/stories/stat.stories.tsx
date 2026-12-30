@@ -208,11 +208,6 @@ export const NumericStates: Story = {
           <StatHint>Sin goles aún</StatHint>
         </Stat>
         <Stat>
-          <StatLabel>Entero</StatLabel>
-          <StatValue size="compact">12</StatValue>
-          <StatHint>Goles</StatHint>
-        </Stat>
-        <Stat>
           <StatLabel>Decimal</StatLabel>
           <StatValue size="compact">8,4</StatValue>
           <StatHint>Rating medio</StatHint>
@@ -221,21 +216,6 @@ export const NumericStates: Story = {
           <StatLabel>Negativo</StatLabel>
           <StatValue size="compact">−3</StatValue>
           <StatHint>Diferencia de goles</StatHint>
-        </Stat>
-        <Stat>
-          <StatLabel>Porcentaje</StatLabel>
-          <StatValue size="compact">67%</StatValue>
-          <StatHint>Victorias</StatHint>
-        </Stat>
-        <Stat>
-          <StatLabel>100%</StatLabel>
-          <StatValue size="compact">100%</StatValue>
-          <StatHint>Partidos jugados</StatHint>
-        </Stat>
-        <Stat>
-          <StatLabel>0%</StatLabel>
-          <StatValue size="compact">0%</StatValue>
-          <StatHint>Empates</StatHint>
         </Stat>
         <Stat>
           <StatLabel>Largo</StatLabel>
@@ -378,69 +358,6 @@ export const TripleLayout: Story = {
           <StatValue size="compact">3</StatValue>
         </Stat>
       </StatGroup>
-    </div>
-  ),
-};
-
-export const PlayerKpiStrip: Story = {
-  name: "Player KPI strip",
-  render: () => (
-    <div {...applyProps(undefined, undefined, styles.strip)}>
-      <div {...applyProps(undefined, undefined, styles.stripPanel)}>
-        <p {...applyProps(undefined, undefined, typography.label, styles.label)}>Con datos</p>
-        <StatGroup>
-          <Stat>
-            <StatLabel>PJ</StatLabel>
-            <StatValue size="compact">18</StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>Goles</StatLabel>
-            <StatValue size="compact">7</StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>Asist.</StatLabel>
-            <StatValue size="compact">4</StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>Rating</StatLabel>
-            <StatValue size="compact">8,1</StatValue>
-          </Stat>
-        </StatGroup>
-      </div>
-      <div {...applyProps(undefined, undefined, styles.stripPanel)}>
-        <p {...applyProps(undefined, undefined, typography.label, styles.label)}>
-          Sin datos oficiales
-        </p>
-        <StatGroup>
-          <Stat>
-            <StatLabel>PJ</StatLabel>
-            <StatValue size="compact" tone="muted">
-              —
-            </StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>Goles</StatLabel>
-            <StatValue size="compact" tone="muted">
-              —
-            </StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>Asist.</StatLabel>
-            <StatValue size="compact" tone="muted">
-              —
-            </StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>Rating</StatLabel>
-            <StatValue size="compact" tone="muted">
-              —
-            </StatValue>
-          </Stat>
-        </StatGroup>
-        <p {...applyProps(undefined, undefined, typography.caption, styles.hint)}>
-          Solo resultados oficiales aprobados. No incluye amistosos ni candidatos EA.
-        </p>
-      </div>
     </div>
   ),
 };

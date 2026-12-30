@@ -1,5 +1,3 @@
-"use client";
-
 import { useId } from "react";
 import { applyStyles, Skeleton, vis } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";

@@ -11,10 +11,6 @@ const styles = stylex.create({
     width: "auto",
     maxWidth: "none",
   },
-  brandLogo: {
-    height: "4rem",
-    width: "auto",
-  },
   logoMd: {
     height: "3rem",
     width: "auto",
@@ -119,7 +115,6 @@ const styles = stylex.create({
 });
 
 const playgroundLogo = applyStyles(styles.playgroundLogo);
-const brandLogo = applyStyles(styles.brandLogo);
 
 const meta = {
   title: "Foundations/Logo",
@@ -150,16 +145,6 @@ export const Playground: Story = {
       <Logo {...args} />
     </div>
   ),
-};
-
-export const Brand: Story = {
-  name: "Brand lime",
-  args: {
-    monochrome: false,
-    title: "Futrob",
-    className: brandLogo.className,
-    style: brandLogo.style,
-  },
 };
 
 export const Monochrome: Story = {

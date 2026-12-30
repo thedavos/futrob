@@ -14,6 +14,7 @@ import { createModules } from "@/di/create-modules.ts";
 import type { EmailSettings } from "@/di/notifications.module.ts";
 import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
 import {
+  LEAGUE_RULES,
   INTERNAL_JOB_SECRET,
   onboardingCompetition,
   serviceHeaders,
@@ -21,24 +22,6 @@ import {
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 import { assignOrganizationPlanForTest } from "@/testing/organization-plan.fixture.ts";
-
-const LEAGUE_RULES = {
-  regularStage: {
-    officialMatchesPerEncounter: 1,
-    resolutionMode: "independent_matches",
-    winPoints: 3,
-    drawPoints: 1,
-    lossPoints: 0,
-    allowRescheduling: true,
-    maxReschedulesPerTeam: 2,
-    minimumRescheduleNoticeHours: 12,
-    rescheduleProposalExpiryHours: 12,
-    rescheduleRequiresOpponentApproval: true,
-    rescheduleRequiresOrganizerApproval: false,
-  },
-  knockoutStage: null,
-  maxRosterSize: 16,
-};
 
 const ORGANIZER = "actor-mail-organizer";
 const APPLICANT = "actor-mail-applicant";

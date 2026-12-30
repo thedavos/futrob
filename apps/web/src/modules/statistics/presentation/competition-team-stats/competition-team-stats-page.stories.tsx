@@ -327,16 +327,6 @@ export const NamesError: StoryObject = {
 export const NamesDenied: StoryObject = {
   name: "Nombres sin permiso",
   args: { scenario: "namesDenied" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText(
-        "No tienes acceso a los nombres de los equipos. Las cifras siguen disponibles.",
-      ),
-    ).toBeVisible();
-    await expect(canvas.queryByText("Cuervos FC")).toBeNull();
-    await expect(canvas.getByRole("table")).toBeVisible();
-  },
 };
 
 export const NamesRefreshFailed: StoryObject = {

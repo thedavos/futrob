@@ -1,5 +1,3 @@
-"use client";
-
 import * as stylex from "@stylexjs/stylex";
 import type { SentEntryInvitationDto } from "@futrob/api-contracts";
 import { Alert, AlertDescription, applyStyles, Button, typography } from "@futrob/ui";

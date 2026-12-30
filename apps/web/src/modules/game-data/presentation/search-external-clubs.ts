@@ -12,18 +12,10 @@ export type ExternalClubSearchFn = (
   options?: { readonly signal?: AbortSignal },
 ) => Promise<readonly ExternalClubDto[]>;
 
-let searchOverride: ExternalClubSearchFn | null = null;
-
-/** Storybook seam so club search does not hit the live game-data BFF. */
-export function configureExternalClubSearch(search: ExternalClubSearchFn | null): void {
-  searchOverride = search;
-}
-
 export async function searchExternalClubs(
   input: ExternalClubSearchInput,
   options?: { readonly signal?: AbortSignal },
 ): Promise<readonly ExternalClubDto[]> {
-  if (searchOverride) return searchOverride(input, options);
   const result = await gameDataBrowserClient.searchClubs(input, options);
   if (!result.isOk()) throw result.error;
   return result.value.clubs;

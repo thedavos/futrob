@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@tanstack/react-router";
 import { ShieldCheckIcon, TrophyIcon } from "@phosphor-icons/react";
 import { useId } from "react";

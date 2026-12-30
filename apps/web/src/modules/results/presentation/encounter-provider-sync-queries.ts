@@ -40,7 +40,6 @@ export function useEncounterProviderSync(input: {
   const queryClient = useQueryClient();
   const { scope } = input;
   const statusKey = [...queryKeys.encounters.providerSync(scope.encounterId), scope] as const;
-  const candidatesKey = queryKeys.encounters.candidates(scope.encounterId);
   const matchCenterKey = queryKeys.encounters.matchCenter(scope);
 
   const sync = useMutation({
@@ -53,10 +52,7 @@ export function useEncounterProviderSync(input: {
     onError: (error) => {
       // A club was unlinked meanwhile: the candidate list explains which Team lacks one.
       if (error instanceof FutrobApiError && error.status === 409) {
-        void Promise.all([
-          queryClient.invalidateQueries({ queryKey: candidatesKey }),
-          queryClient.invalidateQueries({ queryKey: matchCenterKey }),
-        ]);
+        void queryClient.invalidateQueries({ queryKey: matchCenterKey });
       }
     },
   });
@@ -77,10 +73,7 @@ export function useEncounterProviderSync(input: {
         signal,
       });
       if (previous?.state === "syncing" && next.state !== "syncing") {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: candidatesKey }),
-          queryClient.invalidateQueries({ queryKey: matchCenterKey }),
-        ]);
+        await queryClient.invalidateQueries({ queryKey: matchCenterKey });
       }
       return next;
     },

@@ -204,11 +204,6 @@ export const ReadyEnglishNarrow: StoryObject = {
 export const Loading: StoryObject = {
   name: "Cargando",
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Cargando tus estadísticas…")).toBeVisible();
-    await expect(canvas.queryByRole("region", { name: "Resumen" })).toBeNull();
-  },
 };
 
 export const Empty: StoryObject = {

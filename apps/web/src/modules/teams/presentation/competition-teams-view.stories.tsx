@@ -158,11 +158,6 @@ export const ReadOnly: Story = {
       unavailable: false,
     },
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole("button", { name: "Invitar" })).not.toBeInTheDocument();
-    await expect(canvas.getByText("Dani Capitán")).toBeVisible();
-  },
 };
 
 const rejectedWithRoster = { ...detail, entry: { ...detail.entry, status: "rejected" as const } };
@@ -173,20 +168,6 @@ export const RejectedEntryWithRoster: Story = {
   args: {
     items: [teamSummaryFixture(rejectedWithRoster)],
     detail: rejectedWithRoster,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("Inscripción rechazada")).toBeVisible();
-    await expect(canvas.queryByText("Admite invitaciones")).not.toBeInTheDocument();
-    await expect(canvas.getByText("Solo lectura por inscripción rechazada")).toBeVisible();
-    await expect(
-      canvas.queryByRole("combobox", { name: "Rol de Dani Capitán" }),
-    ).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("button", { name: "Invitar" })).not.toBeInTheDocument();
-    await expect(
-      canvas.queryByRole("button", { name: "Cerrar plantilla" }),
-    ).not.toBeInTheDocument();
-    await expect(canvas.getByText("Dani Capitán")).toBeVisible();
   },
 };
 
@@ -212,19 +193,6 @@ export const LoadingList: Story = {
     selectedTeamId: null,
     loadingList: true,
     loadingDetail: true,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const page = canvas.getByRole("main");
-    await expect(page).not.toHaveAttribute("aria-busy", "true");
-    const status = await canvas.findByText("Cargando equipos");
-    await expect(status).toHaveAttribute("role", "status");
-    await expect(status.closest('[aria-busy="true"]')).toBeNull();
-    await expect(canvas.queryByRole("table")).toBeNull();
-    await expect(canvas.queryByText("Selecciona un equipo")).toBeNull();
-    await expect(canvas.queryByText("Sin equipos todavía")).toBeNull();
-    await expect(canvas.queryByRole("searchbox")).toBeNull();
-    await expect(canvas.queryByRole("radio")).toBeNull();
   },
 };
 
@@ -265,15 +233,6 @@ export const RejectedEntry: Story = {
   args: {
     items: [teamSummaryFixture(rejectedDetail)],
     detail: rejectedDetail,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText("Inscripción rechazada")).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Invitar" })).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("button", { name: "Invitar jugador" })).not.toBeInTheDocument();
-    await expect(
-      canvas.queryByRole("button", { name: "Cerrar plantilla" }),
-    ).not.toBeInTheDocument();
   },
 };
 

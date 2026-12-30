@@ -10,7 +10,6 @@ export function twoSlotSeriesRows(): TeamContributionRow[] {
       team_id: "home-team",
       goals_for: 1,
       goals_against: 0,
-      resolution_mode: null,
     }),
     contributionRow({
       id: "result-legacy:1:2:home",
@@ -20,7 +19,6 @@ export function twoSlotSeriesRows(): TeamContributionRow[] {
       team_id: "home-team",
       goals_for: 0,
       goals_against: 2,
-      resolution_mode: null,
     }),
     contributionRow({
       id: "result-legacy:1:1:away",
@@ -31,7 +29,6 @@ export function twoSlotSeriesRows(): TeamContributionRow[] {
       external_club_id: "club-2",
       goals_for: 0,
       goals_against: 1,
-      resolution_mode: null,
     }),
     contributionRow({
       id: "result-legacy:1:2:away",
@@ -42,7 +39,6 @@ export function twoSlotSeriesRows(): TeamContributionRow[] {
       external_club_id: "club-2",
       goals_for: 2,
       goals_against: 0,
-      resolution_mode: null,
     }),
   ];
 }
@@ -78,7 +74,6 @@ export function contributionRow(
     red_cards: null,
     is_mvp: null,
     rating: null,
-    resolution_mode: null,
     ...input,
   };
 }

@@ -17,12 +17,6 @@ import { defaultSwissRoundCount, pairSwissRound } from "./pair-swiss-round.ts";
 import { swissRoundEncounters } from "./reconcile-swiss-rounds.ts";
 import { instantForZonedParts, zonedParts } from "./zoned-instant.ts";
 
-export {
-  fixtureGenerationKey,
-  fixtureSpecFingerprint,
-  fixtureSpecFingerprint as fixtureGenerationFingerprint,
-} from "./fixture-generation-key.ts";
-
 interface GeneratedStage {
   readonly stage: FixtureStage;
   readonly nextRoundOffset: number;

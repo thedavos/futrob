@@ -264,10 +264,7 @@ export function WorkspaceHostDialogs({
               })}
             </ul>
           ) : dialog.kind === "create-organization-for-competition" ? (
-            <CreateOrganizationForm
-              dense
-              onCreated={(created) => startDraft(created.organizationId)}
-            />
+            <CreateOrganizationForm onCreated={(created) => startDraft(created.organizationId)} />
           ) : null}
         </AdaptiveDialogBody>
       </AdaptiveDialogContent>

@@ -6,7 +6,6 @@ import type {
 import { asActorId, asCompetitionId, asOrganizationId } from "@futrob/shared-kernel";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { auditObjectHref } from "@/application/organizations/audit-object-href.ts";
 import { getPgExecutor } from "./pg-transaction.ts";
 
 const rowSchema = z.object({
@@ -21,7 +20,6 @@ const rowSchema = z.object({
   object_type: z.string(),
   object_id: z.string(),
   object_label: z.string().nullable(),
-  object_href: z.string().nullable(),
 });
 
 export type AuditSqlParam = string | number | Date | readonly string[];
@@ -178,8 +176,7 @@ export function buildPostgresAuditQuery(
       ${branch.columns.requestId ?? "NULL::text"} AS request_id,
       ${branch.columns.objectType} AS object_type,
       ${branch.columns.objectId} AS object_id,
-      ${branch.columns.objectLabel ?? "NULL::text"} AS object_label,
-      NULL::text AS object_href`;
+      ${branch.columns.objectLabel ?? "NULL::text"} AS object_label`;
     const whereClause = predicates.join(" AND ");
 
     ctes.push(
@@ -223,12 +220,12 @@ export function buildPostgresAuditQuery(
       ? `WITH ${ctes.join(",\n")}
         SELECT id, organization_id, competition_id, actor_id, action, reason,
                date_trunc('milliseconds', raw_occurred_at) AS occurred_at,
-               request_id, object_type, object_id, object_label, object_href
+               request_id, object_type, object_id, object_label
         FROM b0`
       : `WITH ${ctes.join(",\n")}
         SELECT id, organization_id, competition_id, actor_id, action, reason,
                date_trunc('milliseconds', raw_occurred_at) AS occurred_at,
-               request_id, object_type, object_id, object_label, object_href
+               request_id, object_type, object_id, object_label
         FROM (${unionParts.join(" UNION ALL ")}) AS audit
         ORDER BY occurred_at DESC, id COLLATE "C" DESC
         LIMIT ${limitParam}`;
@@ -252,7 +249,7 @@ export class PostgresAuditSource implements OrganizationAuditSourcePort {
     const rows = await getPgExecutor(this.pool).query(built.text, built.values);
     return rows.rows.map((raw) => {
       const row = rowSchema.parse(raw);
-      const entry = {
+      return {
         id: row.id,
         organizationId: asOrganizationId(row.organization_id),
         competitionId: row.competition_id ? asCompetitionId(row.competition_id) : null,
@@ -266,10 +263,10 @@ export class PostgresAuditSource implements OrganizationAuditSourcePort {
           type: row.object_type,
           id: row.object_id,
           label: row.object_label,
-          href: row.object_href,
+          // The unified reader resolves the link.
+          href: null,
         },
       };
-      return { ...entry, object: { ...entry.object, href: auditObjectHref(entry) } };
     });
   }
 }

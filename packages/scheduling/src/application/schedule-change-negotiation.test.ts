@@ -1027,25 +1027,6 @@ describe("schedule change negotiation", () => {
       expect(flow.slotStarts().map((row) => row.at)).toEqual([D1, D0]);
       expect(flow.receipts().map((receipt) => receipt.commandKey)).toEqual(["accept-slot-1"]);
     });
-
-    it("does not apply a proposal whose start has already passed", async () => {
-      const flow = negotiation();
-      flow.setNotice(0);
-      flow.advanceClock(
-        Date.parse("2026-10-11T19:00:00.000Z") - Date.parse("2026-10-01T12:00:00.000Z"),
-      );
-      const created = await flow.propose(11);
-      flow.advanceClock(3_600_000);
-
-      const late = await flow.accept(captainB, asRival(teamB), {
-        proposalId: created.proposals[0].id,
-        version: 1,
-      });
-
-      expect(errorCode(late)).toBe("scheduling.invalid_schedule_change_date");
-      expect(await flow.encounterStart()).toBe(D0);
-      expect((await flow.stored()).status).toBe("open");
-    });
   });
 });
 

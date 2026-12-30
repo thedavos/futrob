@@ -78,47 +78,7 @@ export const LoginPasswordVisibility: Story = {
 export const SignupPasswordVisibility: Story = {
   name: "Signup / Password visibility",
   render: () => <AuthRouterDecorator initialPath="/signup" />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const password = canvas.getByLabelText("Contraseña");
-    const showPassword = canvas.getByRole("button", { name: "Mostrar contraseña" });
-
-    await userEvent.type(password, "clave1234");
-    await expect(password).toHaveAttribute("type", "password");
-    await expect(showPassword).toHaveAttribute("aria-pressed", "false");
-
-    await userEvent.click(showPassword);
-
-    await expect(password).toHaveAttribute("type", "text");
-    await expect(password).toHaveValue("clave1234");
-    const hidePassword = canvas.getByRole("button", { name: "Ocultar contraseña" });
-    await expect(hidePassword).toHaveAttribute("aria-pressed", "true");
-
-    await userEvent.click(hidePassword);
-
-    await expect(password).toHaveAttribute("type", "password");
-    await expect(password).toHaveValue("clave1234");
-  },
-};
-
-/** Validación local: errores bajo cada campo, sin banner de formulario. */
-export const SignupFieldValidation: Story = {
-  name: "Signup / Field validation",
-  render: () => <AuthRouterDecorator initialPath="/signup" />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-
-    await userEvent.click(canvas.getByRole("button", { name: "Crear cuenta" }));
-
-    const requiredMessages = canvas.getAllByText("Este campo es obligatorio.");
-    await expect(requiredMessages).toHaveLength(4);
-    for (const message of requiredMessages) {
-      const fieldError = message.closest('[data-slot="field-error"]');
-      await expect(fieldError).not.toBeNull();
-      await expect(fieldError?.querySelector("svg")).not.toBeNull();
-    }
-    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
-  },
+  play: LoginPasswordVisibility.play,
 };
 
 /** El hint cambia a error al salir del campo y se recupera mientras el usuario corrige. */

@@ -72,15 +72,7 @@ export function teamPerformanceRows(
   }));
 }
 
-export type TeamPerformanceSummary = {
-  readonly scored: number;
-  readonly incomplete: number;
-  readonly approvedSources: number;
-};
-
-export function teamPerformanceSummary(
-  snapshot: TeamPerformanceRankingSnapshotDto,
-): TeamPerformanceSummary {
+export function teamPerformanceSummary(snapshot: TeamPerformanceRankingSnapshotDto) {
   const scored = snapshot.rows.filter((row) => row.status === "scored").length;
   return {
     scored,
@@ -89,32 +81,7 @@ export function teamPerformanceSummary(
   };
 }
 
-export type TeamPerformanceMetricLeader = {
-  readonly teamIds: readonly string[];
-  readonly value: number;
-  readonly evidence: TeamPerformanceEvidence;
-  readonly coverage: TeamPerformanceCoverage;
-};
-
-export type TeamPerformanceHighlights = {
-  readonly leader: {
-    readonly teamIds: readonly string[];
-    readonly score: number;
-    readonly leadOverSecond: number | null;
-  } | null;
-  readonly bestForm: TeamPerformanceMetricLeader | null;
-  readonly bestDefense: TeamPerformanceMetricLeader | null;
-  readonly scored: number;
-  readonly incomplete: number;
-  readonly total: number;
-  readonly approvedSources: number;
-  readonly bestByMetric: Readonly<Partial<Record<TeamPerformanceMetric, number>>>;
-};
-
-function metricLeader(
-  rows: readonly Row[],
-  metric: TeamPerformanceMetric,
-): TeamPerformanceMetricLeader | null {
+function metricLeader(rows: readonly Row[], metric: TeamPerformanceMetric) {
   let max: number | null = null;
   let leaders: Row[] = [];
   for (const row of rows) {
@@ -133,7 +100,6 @@ function metricLeader(
     teamIds: leaders.map((row) => row.teamId),
     value: max,
     evidence: first.evidence,
-    coverage: first.coverage,
   };
 }
 
@@ -141,9 +107,7 @@ function metricLeader(
  * Derives executive KPI highlights directly from the server snapshot without inventing
  * missing values or altering server positions.
  */
-export function teamPerformanceHighlights(
-  snapshot: TeamPerformanceRankingSnapshotDto,
-): TeamPerformanceHighlights {
+export function teamPerformanceHighlights(snapshot: TeamPerformanceRankingSnapshotDto) {
   const summary = teamPerformanceSummary(snapshot);
   const scoredRows = snapshot.rows.filter(
     (row): row is Row & { readonly score: number; readonly position: number } =>
@@ -163,12 +127,6 @@ export function teamPerformanceHighlights(
       })()
     : null;
 
-  const bestByMetric: Partial<Record<TeamPerformanceMetric, number>> = {};
-  for (const metric of TEAM_PERFORMANCE_METRICS) {
-    const top = metricLeader(snapshot.rows, metric);
-    if (top && top.value > 0) bestByMetric[metric] = top.value;
-  }
-
   return {
     leader,
     bestForm: metricLeader(snapshot.rows, "recentForm"),
@@ -177,7 +135,6 @@ export function teamPerformanceHighlights(
     incomplete: summary.incomplete,
     total: snapshot.rows.length,
     approvedSources: summary.approvedSources,
-    bestByMetric,
   };
 }
 

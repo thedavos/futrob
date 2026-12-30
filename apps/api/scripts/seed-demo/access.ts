@@ -5,8 +5,6 @@ import { HOURS, type PlayerRecord } from "./engine.ts";
 import type { LigaAndina } from "./liga-andina.ts";
 import { EA_PLATFORM, GAME_EDITION, GAME_PLATFORM, type People } from "./people.ts";
 
-const DAY_MS = 24 * HOURS;
-
 type OnboardPlayer = (
   account: DemoAccount,
   options: { gamertag?: string; clubId?: string },
@@ -103,7 +101,7 @@ export async function seedInvitations(
       .teams.createRosterInvitation(liga.org.id, liga.clausura.id, pumas.id, {
         role: "player",
         inviteeIdentifier: people.gamertagOf(people.named.invitVencida),
-        expiresInMs: 2 * DAY_MS,
+        expiresInMs: 48 * HOURS,
         message: "Prueba con Atlético Pumas",
         invitedByDisplayName: liga.org.organizer.name,
       });
@@ -174,11 +172,6 @@ export async function seedPersonalSpace(
       { gamertag: "Rival_Arquero", position: "goalkeeper" },
     ],
   });
-  const ago = (days: number, hour = 1) => {
-    const date = new Date(context.now.getTime() - days * DAY_MS);
-    date.setUTCHours(hour, 0, 0, 0);
-    return date;
-  };
   const match = (
     clubId: string,
     days: number,
@@ -188,13 +181,12 @@ export async function seedPersonalSpace(
       absent?: string[];
       cards?: Record<string, { yellow?: number; red?: number }>;
       matchType?: "leagueMatch" | "playoffMatch" | "friendlyMatch";
-      hour?: number;
     } = {},
   ) =>
     context.ea.addMatch({
       homeClubId: clubId,
       awayClubId: rivales.clubId,
-      occurredAt: ago(days, extras.hour),
+      occurredAt: context.daysFromNow(-days, 1),
       homeGoals: score[0],
       awayGoals: score[1],
       matchType: extras.matchType,

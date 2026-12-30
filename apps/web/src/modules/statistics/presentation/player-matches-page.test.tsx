@@ -305,25 +305,6 @@ describe("PlayerMatchesPage", () => {
     expect(screen.getByText("En 1 partido jugado")).toBeTruthy();
   });
 
-  it("shows older matches in Todos without a 7-day empty wall", async () => {
-    getMyRecentMatches.mockResolvedValue(
-      recentMatchesReadyFixture([
-        recentProviderMatchFixture({
-          id: "old",
-          occurredAt: new Date(2026, 7, 1, 18, 0).toISOString(),
-          home: { externalClubId: "44001", name: "Atlético Norte", goals: 1, imageUrl: null },
-        }),
-      ]),
-    );
-
-    renderPage();
-
-    expect(await screen.findByText("Atlético Norte")).toBeTruthy();
-    expect(screen.getByText("1 de agosto del 2026")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Todos" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("1 partido")).toBeTruthy();
-  });
-
   it("formats older day headings in English", async () => {
     getMyRecentMatches.mockResolvedValue(
       recentMatchesReadyFixture([

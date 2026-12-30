@@ -1,5 +1,3 @@
-"use client";
-
 import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 
 import { useId, useState, type ReactNode } from "react";

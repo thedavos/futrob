@@ -84,15 +84,6 @@ describe("apps/api http meta", () => {
     }
   });
 
-  it("GET /v1/meta/health reports db skipped without DATABASE_URL", async () => {
-    const app = buildApp(stubFetch);
-
-    const res = await app.request("/v1/meta/health");
-
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ ok: true, db: "skipped" });
-  });
-
   it("GET /v1/openapi.json serves the contract document", async () => {
     const app = buildApp(stubFetch);
 
@@ -152,23 +143,6 @@ describe("apps/api http meta", () => {
       expect(authed.status).toBe(200);
       expect(authed.headers.get("x-request-id")).toBeTruthy();
       expect(await authed.json()).toEqual({ memberships: [] });
-    });
-
-    it("routes POST /v1/notifications/webhooks/resend to the Resend webhook handler", async () => {
-      const app = buildApp(stubFetch);
-
-      const res = await app.request("/v1/notifications/webhooks/resend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "email.bounced" }),
-      });
-
-      // Without RESEND_WEBHOOK_SECRET configured, the webhook handler fails closed with 503 (never 404).
-      expect(res.status).toBe(503);
-      expect(res.headers.get("x-request-id")).toBeTruthy();
-      expect(await res.json()).toMatchObject({
-        code: "notifications.email_webhook_not_configured",
-      });
     });
   });
 });

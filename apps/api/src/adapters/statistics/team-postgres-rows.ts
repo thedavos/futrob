@@ -72,7 +72,6 @@ export interface TeamContributionRow {
   readonly red_cards: number | string | null;
   readonly is_mvp: boolean | null;
   readonly rating: number | string | null;
-  readonly resolution_mode?: string | null;
 }
 
 export interface TeamCompetitionStatsRow {
@@ -273,9 +272,6 @@ function parseTeamSide(value: string): TeamMatchSide {
 export function encodedStandingResolutionMode(
   row: TeamContributionRow,
 ): StandingResolutionMode | null {
-  if (row.resolution_mode === "independent_matches" || row.resolution_mode === "aggregate_score") {
-    return row.resolution_mode;
-  }
   const suffix = row.id.split(":").at(-1);
   if (suffix === "independent_matches" || suffix === "aggregate_score") return suffix;
   return null;

@@ -31,6 +31,7 @@ import {
   slot,
 } from "@/di/official-selection.composition.fixture.ts";
 import {
+  LEAGUE_RULES,
   INTERNAL_JOB_SECRET,
   buildApp,
   onboardingCompetition,
@@ -38,24 +39,6 @@ import {
   stubFetch,
 } from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
-
-const LEAGUE_RULES = {
-  regularStage: {
-    officialMatchesPerEncounter: 1,
-    resolutionMode: "independent_matches",
-    winPoints: 3,
-    drawPoints: 1,
-    lossPoints: 0,
-    allowRescheduling: true,
-    maxReschedulesPerTeam: 2,
-    minimumRescheduleNoticeHours: 12,
-    rescheduleProposalExpiryHours: 12,
-    rescheduleRequiresOpponentApproval: true,
-    rescheduleRequiresOrganizerApproval: false,
-  },
-  knockoutStage: null,
-  maxRosterSize: 16,
-};
 
 type App = ReturnType<typeof buildApp>;
 

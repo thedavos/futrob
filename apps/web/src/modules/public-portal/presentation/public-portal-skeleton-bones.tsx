@@ -26,7 +26,7 @@ function EncounterBones({ count }: { readonly count: readonly number[] }) {
             <div {...applyStyles(sharedStyles.meta)}>
               <Skeleton {...applyStyles(styles.whenBone)} />
               <div {...applyStyles(sharedStyles.statusCell)}>
-                <Skeleton {...applyStyles(styles.badgeBone)} />
+                <Skeleton {...applyStyles(boneStyles.badgeBone)} />
               </div>
             </div>
             <div {...applyStyles(sharedStyles.matchup)}>
@@ -112,7 +112,7 @@ function TeamsBones() {
               <Skeleton {...applyStyles(boneStyles.subLineBone)} />
             </div>
             <div {...applyStyles(teamsStyles.points)}>
-              <Skeleton {...applyStyles(styles.badgeBone)} />
+              <Skeleton {...applyStyles(boneStyles.badgeBone)} />
             </div>
             <Skeleton {...applyStyles(teamsStyles.calendarLink, boneStyles.calendarBone)} />
           </li>

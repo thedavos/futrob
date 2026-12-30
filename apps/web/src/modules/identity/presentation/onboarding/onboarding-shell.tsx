@@ -21,7 +21,6 @@ import stadium from "@/assets/kickoff-stadium.svg";
 import {
   SupportErrorAlert,
   type SupportError,
-  type SupportErrorAlertCopy,
 } from "@/shared/presentation/support-error-alert.tsx";
 import { LocaleSelect } from "@/shared/presentation/i18n/locale-select.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -203,15 +202,6 @@ export function OnboardingShell({
     if (error) errorRef.current?.focus();
   }, [error]);
 
-  const supportCopy: SupportErrorAlertCopy = {
-    retryAfter: (seconds) => t("support.retryAfter", { seconds }),
-    codeLabel: t("support.codeLabel"),
-    copyAria: t("support.copy.aria"),
-    copyAction: t("support.copy.action"),
-    copyDone: t("support.copy.done"),
-    copySuccess: t("support.copy.success"),
-    copyFailure: t("support.copy.failure"),
-  };
   const entrance = currentStepId === "intention";
   const image = {
     intention: null,
@@ -289,7 +279,7 @@ export function OnboardingShell({
           </header>
           {error ? (
             <div ref={errorRef} tabIndex={-1} {...applyStyles(styles.error)}>
-              <SupportErrorAlert copy={supportCopy} error={error} />
+              <SupportErrorAlert error={error} />
             </div>
           ) : null}
           {children}

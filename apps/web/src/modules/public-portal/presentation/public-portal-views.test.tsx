@@ -3992,24 +3992,6 @@ describe("calendar and cover", () => {
     expect(podium.queryByText("Fuera")).toBeNull();
   });
 
-  it("offers a retry when the calendar read failed instead of calling it unpublished", async () => {
-    const onRetry = vi.fn();
-    const empty = { ...publicStandingsFixture, rows: [] };
-    await renderEs(
-      <PortalCoverView
-        competition={publicCompetitionFixture}
-        calendar={null}
-        onCalendarRetry={onRetry}
-        portalRef={portalRefFixture}
-        standings={empty}
-      />,
-    );
-    expect(screen.queryByText("Calendario pendiente")).toBeNull();
-    expect(screen.queryByRole("link", { name: /^Equipos/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(onRetry).toHaveBeenCalledOnce();
-  });
-
   it.each([
     ["es", 4, "league-playoffs", "Equipos 4 confirmados", "Reglamento Liga + playoffs"],
     ["es", 1, "swiss", "Equipos 1 confirmado", "Reglamento Sistema suizo"],

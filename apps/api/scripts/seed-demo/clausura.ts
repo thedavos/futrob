@@ -1,3 +1,4 @@
+import { addDays } from "@futrob/shared-kernel";
 import { attempt, type SeedContext } from "./context.ts";
 import {
   currentRounds,
@@ -23,8 +24,6 @@ import {
   rivalOf,
   type StoryInput,
 } from "./stories.ts";
-
-const DAY_MS = 24 * HOURS;
 
 // ── Clausura 26 ──────────────────────────────────────────────────────────────
 
@@ -195,7 +194,7 @@ async function seedClausuraReschedules(
     (encounter) => encounter !== condoresEncounter && encounter !== pumasEncounter,
   );
   const plusDay = (encounter: PlayableEncounter, days: number, hour = 21) => {
-    const date = new Date(encounter.kickoff.getTime() + days * DAY_MS);
+    const date = addDays(encounter.kickoff, days);
     date.setUTCHours(hour + 5, 0, 0, 0);
     return date;
   };

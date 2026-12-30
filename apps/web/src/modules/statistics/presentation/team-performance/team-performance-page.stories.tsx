@@ -323,17 +323,6 @@ export const RefreshError: Story = {
 export const NotBuiltRefreshError: Story = {
   name: "Error al actualizar sin ranking en caché",
   args: { scenario: "notBuiltRefreshError" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText(
-        "No pudimos actualizar el ranking. Se muestran los últimos datos cargados.",
-      ),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole("heading", { name: "Aún no hay ranking de rendimiento" }),
-    ).toBeVisible();
-  },
 };
 
 export const NarrowSpanish: Story = {

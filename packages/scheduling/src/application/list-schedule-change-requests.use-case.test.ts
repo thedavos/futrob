@@ -16,6 +16,7 @@ import type { ScheduleChangeRequest } from "../domain/entities/schedule-change-r
 import { ScheduleChangeRequestNotFound } from "../domain/errors/schedule-change-request.errors.ts";
 import type { ScheduleChangeRequestRepository } from "../domain/ports/schedule-change-request.repository.ts";
 import { ListScheduleChangeRequestsUseCase } from "./list-schedule-change-requests.use-case.ts";
+import { authorization } from "./generate-competition-fixture.test-harness.ts";
 
 const organizationId = asOrganizationId("org-1");
 const competitionId = asCompetitionId("competition-1");
@@ -108,18 +109,6 @@ class FakeRequests implements Pick<ScheduleChangeRequestRepository, "listByEncou
   async save(row: ScheduleChangeRequest) {
     return row;
   }
-}
-
-function authorization(allowed = true): AuthorizationPort {
-  return {
-    decide: async (request) => ({
-      ...request,
-      allowed,
-      permission: request.permission,
-      reason: allowed ? "allowed" : "denied",
-    }),
-    getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
-  };
 }
 
 function listUseCase(deps: {

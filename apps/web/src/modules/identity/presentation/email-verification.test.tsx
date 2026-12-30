@@ -123,50 +123,18 @@ describe("EmailVerificationNotice", () => {
 });
 
 describe("VerifyEmailResult", () => {
-  it("sends an organization-only user to their organization after verifying", async () => {
+  it.each<[Parameters<typeof resolveDestination>[0], string]>([
+    [{ kind: "organization", organizationId: "org-1" }, "/orgs/org-1"],
+    [{ kind: "organizationPicker", memberships: [] }, "/orgs"],
+    [{ kind: "personal" }, "/player"],
+    [{ kind: "onboarding" }, "/onboarding"],
+  ])("leads a verified user with destination %j to %s", async (destination, href) => {
     signedIn(true);
-    resolveDestination({ kind: "organization", organizationId: "org-1" });
+    resolveDestination(destination);
     render(<AuthRouterDecorator initialPath="/verify-email" />);
 
     expect(await screen.findByText("Correo confirmado")).toBeTruthy();
-    expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute(
-      "href",
-      "/orgs/org-1",
-    );
-  });
-
-  it("sends a multi-organization user to the organization picker", async () => {
-    signedIn(true);
-    resolveDestination({ kind: "organizationPicker", memberships: [] });
-    render(<AuthRouterDecorator initialPath="/verify-email" />);
-
-    expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute(
-      "href",
-      "/orgs",
-    );
-  });
-
-  it("confirms a verified email and leads a personal user into their player space", async () => {
-    signedIn(true);
-    resolveDestination({ kind: "personal" });
-    render(<AuthRouterDecorator initialPath="/verify-email" />);
-
-    expect(await screen.findByText("Correo confirmado")).toBeTruthy();
-    expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute(
-      "href",
-      "/player",
-    );
-  });
-
-  it("leads an account still in onboarding to /onboarding", async () => {
-    signedIn(true);
-    resolveDestination({ kind: "onboarding" });
-    render(<AuthRouterDecorator initialPath="/verify-email" />);
-
-    expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute(
-      "href",
-      "/onboarding",
-    );
+    expect(await screen.findByRole("link", { name: "Ir a Futrob" })).toHaveAttribute("href", href);
   });
 
   it("falls back to /onboarding when resolving the destination fails", async () => {

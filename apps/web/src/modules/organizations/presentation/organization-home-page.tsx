@@ -1,5 +1,3 @@
-"use client";
-
 import { useQueryClient } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
 import {

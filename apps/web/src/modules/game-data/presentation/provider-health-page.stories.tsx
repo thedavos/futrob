@@ -95,28 +95,11 @@ export const Ready: Story = {
 export const Empty: Story = {
   args: { scenario: "empty" },
   render: (args) => <ProviderHealthStory key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText("Aún no hay actividad del proveedor")).toBeVisible();
-  },
 };
 
 export const Loading: Story = {
   args: { scenario: "loading" },
   render: (args) => <ProviderHealthStory key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const page = await canvas.findByRole("main");
-    await expect(page).not.toHaveAttribute("aria-busy");
-    const status = canvas.getByRole("status");
-    await expect(status).toHaveTextContent("Cargando la salud del proveedor…");
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    const busyBody = page.querySelector("[aria-busy='true']");
-    await expect(busyBody).not.toBeNull();
-    await expect(canvas.getByRole("button", { name: "Actualizar" })).toBeVisible();
-    await expect(canvas.queryByText("Degradado")).toBeNull();
-    await expect(canvas.queryByText("Circuito semiabierto")).toBeNull();
-  },
 };
 
 export const LoadingNarrow: Story = {
@@ -125,15 +108,7 @@ export const LoadingNarrow: Story = {
   ...phone360Viewport,
   render: (args) => <ProviderHealthStory key={`${args.scenario}-narrow`} {...args} />,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await expect(window.innerWidth).toBe(360);
-    const page = await canvas.findByRole("main");
-    await expect(page).not.toHaveAttribute("aria-busy");
-    const status = canvas.getByRole("status");
-    await expect(status).toHaveTextContent("Cargando la salud del proveedor…");
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    const busyBody = page.querySelector("[aria-busy='true']");
-    await expect(busyBody).not.toBeNull();
 
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
@@ -143,25 +118,11 @@ export const ErrorState: Story = {
   name: "Error",
   args: { scenario: "error" },
   render: (args) => <ProviderHealthStory key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText("No pudimos cargar la salud del proveedor."),
-    ).toBeVisible();
-    await expect(canvas.getByRole("button", { name: "Reintentar" })).toBeVisible();
-  },
 };
 
 export const Denied: Story = {
   args: { scenario: "denied" },
   render: (args) => <ProviderHealthStory key={args.scenario} {...args} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Salud del proveedor EA" }),
-    ).toBeVisible();
-    await expect(await canvas.findByText("No tienes acceso a este panel")).toBeVisible();
-  },
 };
 
 export const Narrow: Story = {

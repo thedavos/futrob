@@ -6,15 +6,6 @@ import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-clien
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 
-export function useEncounterViewQuery(organizationId: string, encounterId: string) {
-  return useQuery({
-    queryKey: queryKeys.encounters.view(organizationId, encounterId),
-    queryFn: ({ signal }) =>
-      browserSdkClient().encounters.getView(organizationId, encounterId, { signal }),
-    retry: shouldRetryQuery,
-  });
-}
-
 export function useCompetitionEncountersQuery(organizationId: string, competitionId: string) {
   const actorId = useContext(SessionActorContext);
   return useQuery({
@@ -30,16 +21,6 @@ export function useCompetitionDisputesQuery(organizationId: string, competitionI
     queryKey: queryKeys.encounters.disputes(organizationId, competitionId),
     queryFn: ({ signal }) =>
       browserSdkClient().results.listCompetitionDisputes(organizationId, competitionId, { signal }),
-    retry: shouldRetryQuery,
-  });
-}
-
-export function useEncounterCandidatesQuery(encounterId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.encounters.candidates(encounterId),
-    queryFn: ({ signal }) =>
-      browserSdkClient().results.listEncounterCandidates(encounterId, { signal }),
-    enabled,
     retry: shouldRetryQuery,
   });
 }

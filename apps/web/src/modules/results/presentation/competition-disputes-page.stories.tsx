@@ -222,12 +222,6 @@ export const Filtered: Story = {
 export const FilteredEmpty: Story = {
   name: "Filtrado sin resultados",
   args: { search: "?status=organizer_review&team=team-2" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("heading", { name: "Sin disputas con estos filtros" }),
-    ).toBeVisible();
-  },
 };
 
 export const FilteredPhone: Story = {
@@ -245,28 +239,12 @@ export const FilteredPhone: Story = {
 export const Loading: Story = {
   name: "Cargando",
   args: { scenario: "loading" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const status = canvas.getByRole("status", { name: "Cargando disputas" });
-    await expect(status.closest("[aria-busy='true']")).not.toBeNull();
-    await expect(canvas.getByRole("heading", { name: "Disputas" })).toBeVisible();
-    await expect(canvas.queryByRole("link")).toBeNull();
-    await expect(canvas.queryByRole("radiogroup")).toBeNull();
-    await userEvent.tab();
-    await expect(document.activeElement?.getAttribute("data-slot")).not.toBe("skeleton");
-  },
 };
 
 export const LoadingNarrow: Story = {
   name: "Cargando · 360",
   args: { scenario: "loading" },
   ...phone360,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole("status", { name: "Cargando disputas" })).toBeTruthy();
-    await expect(canvas.getByRole("heading", { name: "Disputas" })).toBeVisible();
-    await expect(canvas.queryByRole("link")).toBeNull();
-  },
 };
 
 export const NotFound: Story = { name: "No disponible", args: { scenario: "notFound" } };

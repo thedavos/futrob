@@ -3,23 +3,11 @@ import { contributionRow } from "./team-contribution-row.fixture.ts";
 import { rehydrateStandingSnapshot, rehydrateTeamContribution } from "./team-postgres-rows.ts";
 
 describe("rehydrateTeamContribution", () => {
-  it("prefers a resolution_mode column over the id suffix", () => {
-    expect(
-      rehydrateTeamContribution(
-        contributionRow({
-          id: "result-1:1:1:home:independent_matches",
-          resolution_mode: "aggregate_score",
-        }),
-      ).resolutionMode,
-    ).toBe("aggregate_score");
-  });
-
   it("reads the frozen mode from the contribution id when the column is absent", () => {
     expect(
       rehydrateTeamContribution(
         contributionRow({
           id: "result-1:1:1:home:aggregate_score",
-          resolution_mode: null,
         }),
       ).resolutionMode,
     ).toBe("aggregate_score");
@@ -30,7 +18,6 @@ describe("rehydrateTeamContribution", () => {
       rehydrateTeamContribution(
         contributionRow({
           id: "result-1:1:1:home:independent_matches",
-          resolution_mode: null,
         }),
         "aggregate_score",
       ).resolutionMode,
@@ -42,7 +29,6 @@ describe("rehydrateTeamContribution", () => {
       rehydrateTeamContribution(
         contributionRow({
           id: "result-1:1:1:home",
-          resolution_mode: null,
         }),
         "independent_matches",
       ).resolutionMode,
@@ -54,7 +40,6 @@ describe("rehydrateTeamContribution", () => {
       rehydrateTeamContribution(
         contributionRow({
           id: "result-1:1:1:home",
-          resolution_mode: null,
         }),
       ),
     ).toThrow(/missing frozen resolutionMode and encounter stage rules/);

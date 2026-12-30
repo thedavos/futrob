@@ -7,7 +7,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuLink,
   Skeleton,
@@ -172,20 +171,14 @@ export function NavItemList({
     };
     return (
       <SidebarMenuItem key={item.id}>
-        {item.stub ? (
-          <SidebarMenuButton {...props} disabled>
-            {label}
-          </SidebarMenuButton>
-        ) : (
-          <SidebarNavLink
-            {...props}
-            activeOptions={activeOptions}
-            onClick={() => setOpenMobile(false)}
-            to={item.href}
-          >
-            {label}
-          </SidebarNavLink>
-        )}
+        <SidebarNavLink
+          {...props}
+          activeOptions={activeOptions}
+          onClick={() => setOpenMobile(false)}
+          to={item.href}
+        >
+          {label}
+        </SidebarNavLink>
       </SidebarMenuItem>
     );
   }

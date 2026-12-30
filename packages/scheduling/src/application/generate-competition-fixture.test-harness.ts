@@ -243,7 +243,7 @@ export function source(
   return { load: async () => ({ ...sourceSnapshot, ...overrides }) };
 }
 
-export function authorization(allowed: boolean): AuthorizationPort {
+export function authorization(allowed = true): AuthorizationPort {
   return {
     decide: async (request) => ({ ...request, allowed, reason: allowed ? "allowed" : "denied" }),
     getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),

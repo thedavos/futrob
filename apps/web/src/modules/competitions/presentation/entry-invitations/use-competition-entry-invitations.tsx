@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useState, type ReactNode } from "react";
 import type { GamePlatformDto } from "@futrob/api-contracts";
 import { buildEntryInvitationShareUrl, buildWhatsAppShareUrl } from "@futrob/sdk";

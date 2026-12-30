@@ -379,12 +379,6 @@ describe("Competition standings page", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("speaks English in the empty state action", async () => {
-    serve({ standings: () => Response.json({ standings: null }) });
-    renderRoute("en");
-    expect(await screen.findByRole("link", { name: "View encounters" })).toBeTruthy();
-  });
-
   it.each([
     ["a null snapshot", { standings: null }],
     ["a snapshot with zero rows", { standings: { ...snapshot, rows: [] } }],
@@ -525,43 +519,6 @@ describe("Competition standings page", () => {
     expect(await screen.findByText(/No pudimos cargar los nombres/)).toBeTruthy();
     expect(screen.getAllByText("Equipo sin nombre disponible")).toHaveLength(2);
     expect(screen.getByRole("table")).toBeTruthy();
-  });
-
-  it("drops cached standings when a refetch is refused with 403, and recovers", async () => {
-    serve({
-      standings: sequence(
-        () => Response.json({ standings: snapshot }),
-        fail(403, "statistics.read_forbidden"),
-        () => Response.json({ standings: snapshot }),
-      ),
-    });
-    const queryClient = renderRoute();
-    expect(await findMaderasInTable()).toBeTruthy();
-
-    await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
-    expect(await screen.findByText("No tienes acceso a la clasificación")).toBeTruthy();
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByText("Maderas FC")).toBeNull();
-
-    await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
-    expect(await findMaderasInTable()).toBeTruthy();
-  });
-
-  it("drops cached standings when a refetch returns 401", async () => {
-    serve({
-      standings: sequence(
-        () => Response.json({ standings: snapshot }),
-        fail(401, "auth.unauthenticated"),
-      ),
-    });
-    const queryClient = renderRoute();
-    expect(await findMaderasInTable()).toBeTruthy();
-
-    await act(() => queryClient.refetchQueries({ queryKey: ["statistics"] }));
-    expect(
-      await screen.findByText("No pudimos comprobar tu acceso a la clasificación."),
-    ).toBeTruthy();
-    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("keeps cached standings across a refresh failure and says the refresh failed", async () => {

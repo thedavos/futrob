@@ -6,6 +6,7 @@ import {
 } from "@futrob/api-contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  LEAGUE_RULES,
   buildApp,
   onboardingCompetition,
   serviceHeaders,
@@ -34,23 +35,7 @@ describe("apps/api http fixtures", () => {
       headers: serviceHeaders(organizer),
       body: JSON.stringify({
         ...onboardingCompetition,
-        rules: {
-          regularStage: {
-            officialMatchesPerEncounter: 1,
-            resolutionMode: "independent_matches",
-            winPoints: 3,
-            drawPoints: 1,
-            lossPoints: 0,
-            allowRescheduling: true,
-            maxReschedulesPerTeam: 2,
-            minimumRescheduleNoticeHours: 12,
-            rescheduleProposalExpiryHours: 12,
-            rescheduleRequiresOpponentApproval: true,
-            rescheduleRequiresOrganizerApproval: false,
-          },
-          knockoutStage: null,
-          maxRosterSize: 16,
-        },
+        rules: LEAGUE_RULES,
       }),
     });
     for (const [name, creationKey] of [

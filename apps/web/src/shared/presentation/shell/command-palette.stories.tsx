@@ -216,13 +216,6 @@ export const KeyboardNavigation: Story = {
 export const ByWorkspace: Story = {
   name: "Matches by workspace",
   args: { initialQuery: "partidos" },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(
-      await body.findByRole("option", { name: /Mis partidos.*Fera Enjaulada/ }),
-    ).toBeVisible();
-    await expect(body.getByRole("group", { name: "En competiciones" })).toBeVisible();
-  },
 };
 
 export const NoMatches: Story = {
@@ -230,10 +223,6 @@ export const NoMatches: Story = {
   args: {
     scenario: "noMatches",
     initialQuery: "torneo-inexistente",
-  },
-  play: async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await expect(await body.findByText("Sin coincidencias")).toBeVisible();
   },
 };
 

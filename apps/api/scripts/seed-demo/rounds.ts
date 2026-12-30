@@ -14,7 +14,7 @@ import {
   type RosterSlot,
   type TeamHandle,
 } from "./engine.ts";
-import { playOfficial, playWithAlternative, type StoryInput } from "./stories.ts";
+import { playOfficial, type StoryInput } from "./stories.ts";
 
 interface BuildCompetitionInput {
   readonly org: OrgHandle;
@@ -65,7 +65,7 @@ export async function buildCompetition(
   return { org: input.org, id: competitionId, name: input.name, captains, teams: input.teams };
 }
 
-type SimpleStory = "official" | "alternative" | "tie" | "skip";
+type SimpleStory = "official" | "tie" | "skip";
 
 /**
  * Plays past rounds in order. Knockout rounds only know their Teams once the previous
@@ -98,7 +98,6 @@ export async function playAllRounds(
           ? []
           : playMatches(context, competition, encounter, {
               random,
-              extra: story === "alternative" ? 1 : 0,
               scores: scoresFor(story, encounter, random),
             }),
       ]),
@@ -114,10 +113,9 @@ export async function playAllRounds(
       const encounterMatches = matches.get(encounter.id) ?? [];
       if (story === "skip" || encounterMatches.length === 0) continue;
       const input: StoryInput = { context, competition, encounter, matches: encounterMatches };
-      await attempt(context, `${competition.name} ${encounter.id} (${story})`, async () => {
-        if (story === "alternative") await playWithAlternative(input);
-        else await playOfficial(input);
-      });
+      await attempt(context, `${competition.name} ${encounter.id} (${story})`, () =>
+        playOfficial(input),
+      );
     }
   }
 }

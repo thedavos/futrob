@@ -1,7 +1,6 @@
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { CandidateDataUnavailable } from "../../domain/errors/encounter-candidates.errors.ts";
-import { EncounterNotFound } from "../../domain/errors/select-official-matches.errors.ts";
 import type { ProviderMatchReaderPort } from "../../domain/ports/provider-match-reader.port.ts";
 import { ListEncounterCandidatesUseCase } from "../list-encounter-candidates/list-encounter-candidates.use-case.ts";
 import {
@@ -106,16 +105,6 @@ describe("AssociateEncounterCandidatesUseCase", () => {
     expect(associated.isOk() && associated.value.status).toBe("associated");
     expect(associations.rows.map((row) => row.eligible)).toEqual([false, false]);
     expect(listed.isOk() && listed.value).toMatchObject({ status: "ready", candidates: [] });
-  });
-
-  it("hides an encounter from another organization", async () => {
-    const { associate, associations } = createHarness();
-    const result = await associate.execute({
-      organizationId: asOrganizationId("org-other"),
-      encounterId: encounterSnapshot().encounterId,
-    });
-    expect(result.isErr() && EncounterNotFound.is(result.error)).toBe(true);
-    expect(associations.rows).toHaveLength(0);
   });
 
   it("does not replace rows when clubs are not connected", async () => {

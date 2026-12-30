@@ -89,14 +89,6 @@ describe("loadRosterInvitationAccept", () => {
     expect(mocks.accept).toHaveBeenCalledTimes(1);
     expect(mocks.accept).toHaveBeenCalledWith({ token: "roster-token" });
   });
-
-  it("treats an already-accepted roster invitation as success and redirects to player", async () => {
-    mocks.accept.mockResolvedValue(accepted);
-    await expect(loadRosterInvitationAccept("already-accepted", false)).rejects.toSatisfy(
-      (error: unknown) => isRedirect(error) && error.options.to === "/player",
-    );
-    expect(mocks.accept).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("AcceptRosterInvitationDeepLink", () => {

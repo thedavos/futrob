@@ -1,5 +1,3 @@
-"use client";
-
 import { PageTrail } from "@/shared/presentation/page-trail.tsx";
 import { useCopyFeedback } from "@/shared/presentation/use-copy-feedback.ts";
 

@@ -5,7 +5,6 @@ import {
   asOfficialMatchSlotId,
   asOrganizationId,
   asTeamId,
-  type AuthorizationPort,
 } from "@futrob/shared-kernel";
 import { unwrapErr } from "@futrob/test-support";
 import { describe, expect, it } from "vite-plus/test";
@@ -14,6 +13,7 @@ import type { EncounterScheduleSnapshot } from "../domain/entities/encounter-sch
 import type { OfficialMatch } from "../domain/entities/official-match.ts";
 import type { EncounterScheduleRepository } from "../domain/ports/encounter-schedule.repository.ts";
 import { UpsertEncounterScheduleSnapshotUseCase } from "./upsert-encounter-schedule-snapshot.use-case.ts";
+import { authorization } from "./generate-competition-fixture.test-harness.ts";
 
 class Encounters implements EncounterScheduleRepository {
   readonly rows = new Map<string, EncounterScheduleSnapshot>();
@@ -42,13 +42,6 @@ const snapshot: EncounterScheduleSnapshot = {
   scheduledStartAt: new Date("2026-08-10T20:00:00.000Z"),
   officialMatchCount: 2,
 };
-
-function authorization(allowed: boolean): AuthorizationPort {
-  return {
-    decide: async (request) => ({ ...request, allowed, reason: allowed ? "allowed" : "denied" }),
-    getEffectiveAccess: async (input) => ({ ...input, roles: [], permissions: [] }),
-  };
-}
 
 function participants(approvedTeamIds: readonly string[] = ["home-1", "away-1"]) {
   return {

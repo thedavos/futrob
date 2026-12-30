@@ -1,13 +1,11 @@
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   applyStyles,
-  Badge,
   ChoiceGroup,
   ChoiceGroupItem,
   Field,
-  FieldDescription,
   FieldError,
   FieldLabel,
   Input,
@@ -96,11 +94,6 @@ const styles = stylex.create({
   },
   trigger: { minWidth: 0, backgroundColor: colors.background, fontSize: "var(--text-sm)" },
   value: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
-  formatItem: {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.5rem",
-  },
 });
 
 const fieldGap = applyStyles(styles.fieldGap);
@@ -115,17 +108,7 @@ export type CompetitionDraftFieldsProps = {
 
   readonly nameInputRef?: Ref<HTMLInputElement>;
   readonly timeZoneTriggerRef?: Ref<HTMLButtonElement>;
-  /** Formats the organization's plan leaves out: listed with a badge and not selectable. */
-  readonly formatAvailability?: CompetitionFormatAvailability;
 };
-
-export interface CompetitionFormatAvailability {
-  readonly unavailable: ReadonlySet<CompetitionFormatDto>;
-  /** Short plan name shown next to an unavailable format (e.g. «Pro»). */
-  readonly badgeLabel: string;
-  /** Explains the gate below the select; may hold a link to the plans. */
-  readonly hint?: ReactNode;
-}
 
 function draftFieldsCopy(t: Translator) {
   return {
@@ -155,7 +138,6 @@ export function CompetitionDraftFields({
 
   nameInputRef,
   timeZoneTriggerRef,
-  formatAvailability,
 }: CompetitionDraftFieldsProps) {
   const { t } = useI18n();
   const copy = draftFieldsCopy(t);
@@ -324,7 +306,6 @@ export function CompetitionDraftFields({
             options={copy.formats}
             value={value.format}
             disabled={disabled}
-            availability={formatAvailability}
             onSelect={selectFormat}
           />
         </div>
@@ -347,26 +328,13 @@ export function CompetitionDraftFields({
             <SelectValue {...applyStyles(styles.value)} placeholder={copy.formatPlaceholder} />
           </SelectTrigger>
           <SelectContent>
-            {copy.formats.map((item) => {
-              const unavailable = formatAvailability?.unavailable.has(item.value) ?? false;
-              return (
-                <SelectItem disabled={unavailable} key={item.value} value={item.value}>
-                  {unavailable ? (
-                    <span {...applyStyles(styles.formatItem)}>
-                      {item.label}{" "}
-                      <Badge variant="emphasis">{formatAvailability?.badgeLabel}</Badge>
-                    </span>
-                  ) : (
-                    item.label
-                  )}
-                </SelectItem>
-              );
-            })}
+            {copy.formats.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
-        {formatAvailability?.hint && formatAvailability.unavailable.size > 0 ? (
-          <FieldDescription>{formatAvailability.hint}</FieldDescription>
-        ) : null}
         {fieldError?.field === "format" ? (
           <FieldError id={errorId} match>
             {t(fieldError.messageKey)}

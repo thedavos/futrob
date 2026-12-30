@@ -23,7 +23,7 @@ describe("RebuildCompetitionRankingsUseCase eligibility", () => {
   it("applies the defaults when no reader is wired", async () => {
     const { run } = harness();
 
-    const snapshots = await run({});
+    const snapshots = await run();
 
     expect(snapshots[0]?.eligibility).toEqual({ minimumMatches: 3, minimumTeamMinutesRatio: 0.6 });
     expect(scorerPlayers(snapshots)).toEqual([]);
@@ -32,7 +32,7 @@ describe("RebuildCompetitionRankingsUseCase eligibility", () => {
   it("applies the defaults when the competition configures nothing", async () => {
     const { run } = harness({ configured: null });
 
-    const snapshots = await run({});
+    const snapshots = await run();
 
     expect(snapshots[0]?.eligibility).toEqual({ minimumMatches: 3, minimumTeamMinutesRatio: 0.6 });
     expect(scorerPlayers(snapshots)).toEqual([]);
@@ -43,20 +43,11 @@ describe("RebuildCompetitionRankingsUseCase eligibility", () => {
       configured: { minimumMatches: 1, minimumTeamMinutesRatio: 0.6 },
     });
 
-    const snapshots = await run({});
+    const snapshots = await run();
 
     expect(reader.getRankingEligibility).toHaveBeenCalledWith(competitionId);
     expect(snapshots[0]?.eligibility).toEqual({ minimumMatches: 1, minimumTeamMinutesRatio: 0.6 });
     expect(scorerPlayers(snapshots)).toEqual(["short-minutes"]);
-  });
-
-  it("replaces the competition minimums when the caller passes an override", async () => {
-    const { run } = harness({ configured: { minimumMatches: 1, minimumTeamMinutesRatio: 0.25 } });
-
-    const snapshots = await run({ eligibility: { minimumMatches: 5 } });
-
-    expect(snapshots[0]?.eligibility).toEqual({ minimumMatches: 5, minimumTeamMinutesRatio: 0.6 });
-    expect(scorerPlayers(snapshots)).toEqual([]);
   });
 });
 
@@ -102,11 +93,10 @@ function harness(options: { readonly configured?: RankingEligibilityConfig | nul
   });
   return {
     reader,
-    run: async (input: { readonly eligibility?: Partial<RankingEligibilityConfig> }) => {
+    run: async () => {
       await useCase.execute({
         organizationId: asOrganizationId("organization-1"),
         competitionId,
-        ...input,
       });
       return saved;
     },

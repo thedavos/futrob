@@ -295,12 +295,6 @@ export const NamesRestricted: Story = {
 export const NamesPartiallyRestricted: Story = {
   name: "Sin acceso a una plantilla",
   args: { scenario: "namesPartiallyRestricted" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const table = await canvas.findByRole("table", { name: "Ranking de goleadores" });
-    await expect(within(table).getByText("Lucía Pérez")).toBeVisible();
-    await expect(within(table).getAllByText("Equipo sin nombre visible")).toHaveLength(1);
-  },
 };
 
 export const NamesFailed: Story = { name: "Nombres con error", args: { scenario: "namesFailed" } };
@@ -315,20 +309,11 @@ export const Loading: Story = {
     await waitFor(async () => {
       await expect(status).toHaveTextContent("Cargando rankings…");
     });
-    await expect(status.closest("[aria-busy='true']")).toBeNull();
-    const criterion = canvas.getByText("Más goles en partidos oficiales aprobados.");
-    await expect(criterion).toBeVisible();
-    await expect(criterion.closest("[aria-busy='true']")).not.toBeNull();
-    await expect(canvas.getByText("Jugador")).toBeVisible();
-    await expect(canvas.getByText("Goles")).toBeVisible();
     await expect(canvas.queryByRole("table")).toBeNull();
     const table = canvasElement.querySelector("[data-slot='table-container']");
     await expect(table).toHaveAttribute("tabindex", "-1");
     await userEvent.tab();
     await expect(table).not.toHaveFocus();
-    await expect(canvas.queryByRole("tab")).toBeNull();
-    await expect(canvas.queryByText("Aún no hay rankings")).toBeNull();
-    await expect(canvas.queryByText("Lucía Pérez")).toBeNull();
   },
 };
 

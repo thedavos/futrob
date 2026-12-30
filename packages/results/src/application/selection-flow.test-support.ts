@@ -28,7 +28,6 @@ import type {
 import {
   MemoryOfficialResults,
   MemoryOfficialSelections,
-  MemoryReferenceClaims,
 } from "./selection-memory.test-support.ts";
 import { RESULT_PERMISSION } from "../domain/policies/result-permissions.ts";
 import { encounterCandidateAssociationId } from "../domain/policies/reconcile-candidate-associations.ts";
@@ -68,7 +67,6 @@ class MultiEncounterReader implements EncounterReaderPort {
  */
 export class ScriptedAuthorization implements AuthorizationPort {
   private readonly grants = new Map<string, Set<Permission>>();
-  readonly requests: AuthorizationRequest[] = [];
 
   allow(actor: ActorId, ...permissions: Permission[]) {
     const set = this.grants.get(actor) ?? new Set<Permission>();
@@ -81,7 +79,6 @@ export class ScriptedAuthorization implements AuthorizationPort {
   }
 
   async decide(request: AuthorizationRequest) {
-    this.requests.push(request);
     const allowed = this.grants.get(request.actorId)?.has(request.permission) ?? false;
     return {
       allowed,
@@ -112,7 +109,7 @@ export class ScriptedTeamRepresentation implements TeamRepresentationPort {
   }
 }
 
-export { MemoryOfficialResults, MemoryOfficialSelections, MemoryReferenceClaims };
+export { MemoryOfficialResults, MemoryOfficialSelections };
 
 /** Origins keyed by `type:id`, scoped to one organization and Encounter like the real bridge. */
 export class ScriptedAdministrativeOrigins implements AdministrativeOriginReaderPort {
@@ -177,7 +174,6 @@ export const ACTORS = {
   homeCaptain: asActorId("actor-home-captain"),
   homeVice: asActorId("actor-home-vice"),
   awayCaptain: asActorId("actor-away-captain"),
-  awayVice: asActorId("actor-away-vice"),
   operator: asActorId("actor-operator"),
   staffNoGrant: asActorId("actor-staff"),
   outsider: asActorId("actor-outsider"),
@@ -188,7 +184,6 @@ export const EVENTS = {
   confirmed: "results.official-selection-confirmed",
   disputeOpened: "results.match-dispute-opened",
   approved: "results.official-result-approved",
-  voided: "results.official-result-voided",
 } as const;
 
 function ref(externalId: string): ExternalReference {
@@ -208,7 +203,6 @@ export interface HarnessOptions {
   readonly matchOccurredAt?: string;
   readonly matchIds?: readonly string[];
   readonly incompleteMatchIds?: readonly string[];
-  readonly claims?: MemoryReferenceClaims;
 }
 
 export function createSelectionHarness(options: HarnessOptions = {}) {
@@ -253,7 +247,7 @@ export function createSelectionHarness(options: HarnessOptions = {}) {
   reader.encounters.set(ENCOUNTER, snapshot(ENCOUNTER));
 
   const associations = new MemoryEncounterCandidateAssociations();
-  const selections = new MemoryOfficialSelections(options.claims);
+  const selections = new MemoryOfficialSelections();
   const results = new MemoryOfficialResults();
   const authorization = new ScriptedAuthorization();
   const teamRepresentation = new ScriptedTeamRepresentation();
@@ -266,14 +260,12 @@ export function createSelectionHarness(options: HarnessOptions = {}) {
       RESULT_PERMISSION.officialSelectionResolve,
     );
   }
-  for (const actor of [ACTORS.awayCaptain, ACTORS.awayVice]) {
-    teamRepresentation.set(actor, AWAY, actor === ACTORS.awayVice ? "vice_captain" : "captain");
-    authorization.allow(
-      actor,
-      RESULT_PERMISSION.officialSelectionPropose,
-      RESULT_PERMISSION.officialSelectionResolve,
-    );
-  }
+  teamRepresentation.set(ACTORS.awayCaptain, AWAY, "captain");
+  authorization.allow(
+    ACTORS.awayCaptain,
+    RESULT_PERMISSION.officialSelectionPropose,
+    RESULT_PERMISSION.officialSelectionResolve,
+  );
   authorization.allow(ACTORS.operator, RESULT_PERMISSION.resultApprove);
 
   async function associate(

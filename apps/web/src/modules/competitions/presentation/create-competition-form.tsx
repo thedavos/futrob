@@ -1,5 +1,3 @@
-"use client";
-
 import { DEFAULT_GAME_EDITION } from "@futrob/api-contracts";
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";

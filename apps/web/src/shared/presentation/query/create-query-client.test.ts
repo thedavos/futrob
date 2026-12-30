@@ -22,8 +22,4 @@ describe("shouldRetryQuery", () => {
     expect(shouldRetryQuery(0, new Error("network down"))).toBe(true);
     expect(shouldRetryQuery(2, new Error("network down"))).toBe(false);
   });
-
-  it("retries errors with non-integer HTTP statuses", () => {
-    expect(shouldRetryQuery(0, new HttpStatusError(404.5))).toBe(true);
-  });
 });

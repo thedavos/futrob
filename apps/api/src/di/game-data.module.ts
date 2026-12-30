@@ -51,7 +51,7 @@ import {
   SchedulingManualCaptureEncounterReader,
   TeamsManualCaptureRosterReader,
 } from "@/adapters/game-data/manual/manual-capture-context.ts";
-import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/internal.ts";
+import { InMemoryGameDataProviderRegistry } from "@/adapters/game-data/registry/in-memory-provider-registry.adapter.ts";
 import { GameDataExternalClubCrestSource } from "@/adapters/teams/external-club-crest.source.ts";
 import {
   createRequestCorrelation,
