@@ -2980,6 +2980,15 @@ Viven en `apps/mobile/src/ui/` — espejo de contrato, no de implementación:
 - Elevación: solo overlays futuros usarían elevación nativa; nunca combinar borde y sombra.
 - Iconos: `Icon` provee el subconjunto SVG operativo vigente; catálogo Phosphor RN completo pendiente.
 
+### Mi tarjeta
+
+Bajo la vista previa, un botón `ghost` alterna el gráfico en un toque. Su texto indica la acción
+disponible («Ver barras» o «Ver radar»). A su derecha, un grupo de muestras circulares permite
+elegir el fondo. Cada muestra usa el fondo de la tarjeta, tiene
+nombre accesible y un área táctil de 44 dp. La elegida lleva un aro y una marca de verificación.
+Si falta espacio, el grupo pasa completo a la fila siguiente. Si faltan atributos para el radar,
+se muestran las barras y se conserva el selector de color. Compartir es la acción primaria.
+
 ### Marca de app
 
 Iconos y splash se generan desde el logo canónico de `packages/ui` mediante

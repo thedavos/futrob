@@ -3,19 +3,23 @@ import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import type Svg from "react-native-svg";
 import type { PlayerCardDto } from "@futrob/api-contracts";
 import { theme } from "@/theme/theme";
-import { Button, Card, Dialog, EmptyState, Icon, Tabs, Text } from "@/ui";
+import { Button, Card, Dialog, EmptyState, Icon, Text } from "@/ui";
 import { CoverageNotice, InsightState } from "./insight-parts";
 import { insightsFormat, MISSING, type InsightsFormat } from "./insights-format";
 import type { InsightsPeriod } from "./insights-period";
 import { PLAYER_CARD_RATIO, PlayerCardSvg } from "./player-card-svg";
-import { PLAYER_CARD_THEME_IDS, type PlayerCardThemeId } from "./player-card-themes";
+import {
+  PLAYER_CARD_THEME_IDS,
+  PLAYER_CARD_THEMES,
+  type PlayerCardThemeId,
+} from "./player-card-themes";
 import type { PlayerInsightsCopy } from "./player-insights-copy";
 import { useMyPlayerCard, type PlayerPlusScope } from "./player-plus-data";
 import { savePlayerCard, sharePlayerCard } from "./share-player-card";
 
 const MAX_PREVIEW_WIDTH = 358;
 // Leave room for the tab bar, top inset, heading and the chart, theme and share controls.
-const CARD_SCREEN_CHROME = 448;
+const CARD_SCREEN_CHROME = 400;
 const ATTRIBUTES = ["attack", "pass", "defense", "impact", "discipline"] as const;
 
 export function CardPanel({
@@ -89,7 +93,7 @@ function ShareableCard({
   const window = useWindowDimensions();
   const image = useRef<Svg>(null);
   const canRadar = card.attributes.length >= 3 && card.attributes.every((a) => a.score !== null);
-  const [chart, setChart] = useState<"radar" | "bars">("radar");
+  const [preferRadar, setPreferRadar] = useState(true);
   const [themeId, setThemeId] = useState<PlayerCardThemeId>("graphite");
   const [task, setTask] = useState<"share" | "save" | null>(null);
   const [notice, setNotice] = useState<ExportNotice | null>(null);
@@ -201,7 +205,7 @@ function ShareableCard({
         }}
       >
         <PlayerCardSvg
-          radar={canRadar && chart === "radar"}
+          radar={canRadar && preferRadar}
           ref={image}
           card={card}
           themeId={themeId}
@@ -209,43 +213,40 @@ function ShareableCard({
           width={width}
         />
       </View>
-      <View style={{ gap: 4, marginTop: -2 }}>
-        {canRadar ? (
-          <Tabs
-            stretch
-            label={copy.locale.startsWith("es") ? "Gráfico" : "Chart"}
-            variant="pills"
-            value={chart}
-            onChange={(id) => {
-              setChart(id);
-              setNotice(null);
-            }}
-            items={[
-              { id: "radar", label: "Radar" },
-              { id: "bars", label: copy.locale.startsWith("es") ? "Barras" : "Bars" },
-            ]}
-          />
-        ) : null}
+      <View style={{ gap: theme.spacing[4] }}>
         <View
           style={{
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             flexWrap: "wrap",
+            columnGap: theme.spacing[6],
+            rowGap: theme.spacing[2],
           }}
         >
-          <Text role="small" color="muted-foreground">
-            Color
-          </Text>
-          <Tabs
-            variant="pills"
-            label={copy.card.themeLabel}
+          {canRadar ? (
+            <Button
+              variant="ghost"
+              accent
+              label={preferRadar ? copy.card.showBars : copy.card.showRadar}
+              endIcon={preferRadar ? "statistics" : "target"}
+              onPress={() => {
+                setPreferRadar((current) => !current);
+                setNotice(null);
+              }}
+            />
+          ) : (
+            <Text role="small" color="muted-foreground">
+              {copy.card.themeLabel}
+            </Text>
+          )}
+          <CardColors
+            copy={copy.card}
             value={themeId}
             onChange={(id) => {
               setThemeId(id);
               setNotice(null);
             }}
-            items={PLAYER_CARD_THEME_IDS.map((id) => ({ id, label: copy.card.themes[id] }))}
           />
         </View>
         {notice ? (
@@ -286,5 +287,64 @@ function ShareableCard({
         <Card title={copy.card.title}>{details}</Card>
       )}
     </>
+  );
+}
+
+function CardColors({
+  copy,
+  value,
+  onChange,
+}: {
+  copy: PlayerInsightsCopy["card"];
+  value: PlayerCardThemeId;
+  onChange: (id: PlayerCardThemeId) => void;
+}) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={copy.themeLabel}
+      style={{ flexDirection: "row" }}
+    >
+      {PLAYER_CARD_THEME_IDS.map((id) => {
+        const checked = id === value;
+        const palette = PLAYER_CARD_THEMES[id];
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="radio"
+            accessibilityLabel={copy.themes[id]}
+            aria-checked={checked}
+            onPress={() => {
+              if (!checked) onChange(id);
+            }}
+            style={({ pressed }) => ({
+              width: theme.controlHeight,
+              height: theme.controlHeight,
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: theme.corner.full,
+                backgroundColor: theme.colors[palette.background],
+                borderColor: theme.colors["muted-foreground"],
+                borderWidth: checked ? 0 : 1,
+                outlineWidth: checked ? 2 : 0,
+                outlineOffset: 3,
+                outlineColor: theme.colors.foreground,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {checked ? <Icon name="check" size={18} color={palette.text} /> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

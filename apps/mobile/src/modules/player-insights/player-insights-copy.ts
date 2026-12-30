@@ -277,6 +277,8 @@ const es = {
   card: {
     title: "Tarjeta de jugador",
     description: "Nada se publica hasta que la compartas.",
+    showRadar: "Ver radar",
+    showBars: "Ver barras",
     themeLabel: "Diseño de la tarjeta",
     themes: { graphite: "Grafito", lime: "Lima", olive: "Oliva" } satisfies Record<
       PlayerCardThemeId,

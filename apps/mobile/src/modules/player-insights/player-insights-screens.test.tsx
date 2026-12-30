@@ -668,14 +668,12 @@ describe("Player card", () => {
     expect(screen.getByText(/No es una valoración de EA/)).toBeInTheDocument();
     expect(share).not.toHaveBeenCalled();
 
-    expect(screen.getByRole("tab", { name: "Radar" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "Barras" }));
-    expect(screen.getByRole("tab", { name: "Barras" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Grafito", selected: true })).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "Lima", selected: false }));
-    expect(screen.getByRole("tab", { name: "Lima", selected: true })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Grafito", selected: false })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Barras", selected: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ver barras" }));
+    expect(screen.getByRole("radio", { name: "Grafito", checked: true })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Lima", checked: false }));
+    expect(screen.getByRole("radio", { name: "Lima", checked: true })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Grafito", checked: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver radar" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Compartir tarjeta" }));
 
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
@@ -686,6 +684,7 @@ describe("Player card", () => {
     // The background is the first shape of the card.
     expect(/<rect[^>]*fill="([^"]+)"/.exec(drawn)?.[1]).toBe(theme.colors.primary);
     expect(drawn).toContain("8 partidos");
+    expect(drawn).toContain("Disciplina");
     expect(drawn).not.toMatch(/davos@example\.com|actor-1|profile-1|account-1|club-cuervos/);
     expect(screen.queryByRole("button", { name: "Guardar PNG" })).toBeNull();
   });
@@ -718,6 +717,32 @@ describe("Player card", () => {
     expect(screen.getByRole("button", { name: "Compartir tarjeta" })).toBeEnabled();
   });
 
+  it("keeps color choices available without offering radar when an attribute is missing", async () => {
+    const api = insightsApi(PERSONAL);
+    const { card } = cardResponse;
+    api.routes[CARD] = json({
+      ...cardResponse,
+      card: {
+        ...card,
+        attributes: card.attributes.map((a) =>
+          a.attribute === "pass" ? { ...a, score: null } : a,
+        ),
+        futrobRating: {
+          status: "unavailable",
+          missingAttributes: ["pass"],
+          formula: card.futrobRating.formula,
+        },
+      },
+    });
+    renderApp("/player/statistics");
+    const user = await openTab("Tarjeta");
+
+    await user.click(await screen.findByRole("radio", { name: "Oliva" }));
+    expect(screen.getByRole("radio", { name: "Oliva", checked: true })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ver (radar|barras)/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Compartir tarjeta" })).toBeEnabled();
+  });
+
   it("does not offer an empty card", async () => {
     const api = insightsApi(PERSONAL);
     api.routes[CARD] = json({
@@ -742,6 +767,9 @@ it("reads in English with the role's own advice", async () => {
   expect(
     await screen.findByText("Lay the ball off before turning until you reach 75%."),
   ).toBeInTheDocument();
-  await openTab("Card");
+  const user = await openTab("Card");
+  await user.click(await screen.findByRole("button", { name: "Show bars" }));
+  await user.click(screen.getByRole("button", { name: "Show radar" }));
+  expect(screen.getByRole("button", { name: "Show bars" })).toBeEnabled();
   expect(await screen.findByRole("img", { name: /Futrob Rating: 74\/99/ })).toBeInTheDocument();
 });

@@ -241,6 +241,8 @@ export const playerInsightsCopyEn: PlayerInsightsCopy = {
   card: {
     title: "Player card",
     description: "Nothing is published until you share it.",
+    showRadar: "Show radar",
+    showBars: "Show bars",
     themeLabel: "Card design",
     themes: { graphite: "Graphite", lime: "Lime", olive: "Olive" },
     rating: "Futrob Rating",
