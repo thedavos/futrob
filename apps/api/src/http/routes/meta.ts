@@ -24,12 +24,9 @@ export function registerMetaRoutes(app: Hono, deps: AppDeps): void {
 
   router.openapi(metaHealthRoute, async () => {
     const db = await deps.checkDbHealth();
-    return jsonResponse({
-      ok: db !== "error",
-      service: "futrob",
-      apiVersion: "v1",
-      db,
-    });
+    const ok = db !== "error";
+    // Uptime checks only read the status, so an unreachable database cannot answer 200.
+    return jsonResponse({ ok, service: "futrob", apiVersion: "v1", db }, ok ? 200 : 503);
   });
 
   app.route("/", router);

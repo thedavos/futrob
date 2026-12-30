@@ -21,6 +21,7 @@ export function createMetaResource(http: HttpClient) {
         path: "/meta/health",
         method: "GET",
         options,
+        resourceStatus: 503,
         parse: (data) => healthResponseSchema.parse(data),
       });
     },

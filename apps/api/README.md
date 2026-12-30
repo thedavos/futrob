@@ -22,7 +22,7 @@ Meta / contract:
 
 - `GET /meta/ping` — service ping (`pingResponseSchema`).
 - `GET /meta/health` — `SELECT 1` against Postgres when `DATABASE_URL` is set,
-  otherwise `db: "skipped"`.
+  otherwise `db: "skipped"`. Answers 503 with the same body when the query fails.
 - `GET /openapi.json` and `GET /openapi.yaml` — the checked-in OAS 3.1 artifacts
   generated from Zod (`npm run generate:openapi`).
 

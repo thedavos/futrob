@@ -3,7 +3,14 @@ import { gunzipSync } from "node:zlib";
 import { serve } from "@hono/node-server";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
-import { buildApp, serviceHeaders, stubFetch } from "@/http/http-app.harness.ts";
+import { createApp } from "@/app.ts";
+import {
+  buildApp,
+  buildAppWithModules,
+  INTERNAL_JOB_SECRET,
+  serviceHeaders,
+  stubFetch,
+} from "@/http/http-app.harness.ts";
 import { parseResponse } from "@/http/parse-response.ts";
 
 const openApiDocumentSchema = z.object({ openapi: z.string() });
@@ -115,6 +122,21 @@ describe("apps/api http meta", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:3000");
       expect(res.headers.get("x-request-id")).toBeTruthy();
+    });
+
+    it("answers /v1/meta/health with 503 when the database does not respond", async () => {
+      const { modules } = buildAppWithModules(stubFetch);
+      const app = createApp({
+        modules,
+        checkDbHealth: () => Promise.resolve("error"),
+        internalJobSecret: INTERNAL_JOB_SECRET,
+        correlationLogger: { info: () => undefined, error: () => undefined },
+      });
+
+      const res = await app.request("/v1/meta/health");
+
+      expect(res.status).toBe(503);
+      expect(await res.json()).toMatchObject({ ok: false, db: "error" });
     });
 
     it("applies CORS, correlation, ETag/304, and service auth on /v1", async () => {
