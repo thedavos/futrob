@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { unwrapErr } from "@futrob/test-support";
 import {
   asActorId,
@@ -42,8 +42,8 @@ function buildHarness(options?: { maxSize?: number }) {
   const accounts = new Accounts();
   const mutations = new SerialRosterMutations();
   const shared = { clock: harness.clock, ids: harness.ids };
-  /** Runs right after the invitation reads the Team's live entry. */
-  const entry: { afterCheck?: () => Promise<void> } = {};
+  /** Whether the Team still has a live entry in the competition. */
+  const entry = { live: true };
   /** `${actorId}:${permission}` pairs the fake authorization refuses; everything else is allowed. */
   const denied = new Set<string>();
   const authorization: import("@futrob/shared-kernel").AuthorizationPort = {
@@ -61,12 +61,7 @@ function buildHarness(options?: { maxSize?: number }) {
     accounts,
     tokens: harness.tokens,
     authorization,
-    entryGate: {
-      canMutateRoster: async () => {
-        await entry.afterCheck?.();
-        return true;
-      },
-    },
+    entryGate: { canMutateRoster: async () => entry.live },
     mutations,
     ...shared,
   });
@@ -100,6 +95,14 @@ function buildHarness(options?: { maxSize?: number }) {
 }
 
 type Harness = ReturnType<typeof buildHarness>;
+
+function signal() {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 function seedTeam(ctx: Harness) {
   const orgId = asOrganizationId("org-1");
@@ -184,25 +187,82 @@ describe("CreateRosterInvitationUseCase directed invitations", () => {
     expect(stored?.redeemPolicy).toBe("single");
   });
 
-  it("leaves nothing to accept when the Team is removed while its invitation is being created", async () => {
+  it.each([
+    {
+      change: "the Team is removed",
+      apply: (ctx: Harness) => void (ctx.entry.live = false),
+      code: "teams.roster_entry_inactive",
+    },
+    {
+      change: "the captain is replaced",
+      apply: (ctx: Harness) =>
+        void ctx.denied.add(`captain-1:${TEAM_PERMISSION.rosterRolesManage}`),
+      code: "authorization.forbidden",
+    },
+  ])("saves nothing when $change while the invitation waits", async ({ apply, code }) => {
     const ctx = buildHarness();
     const { orgId, teamId, competitionId } = seedTeam(ctx);
     const scope = { organizationId: orgId, competitionId, teamId };
-    let removing: Promise<void> | undefined;
-    // The removal arrives once the invitation has seen a live entry, and gets time to finish.
-    ctx.entry.afterCheck = async () => {
-      removing = ctx.mutations.runExclusive(scope, async () => {
-        await ctx.invitations.revokeByTeam(orgId, competitionId, teamId, ctx.clock.now());
-      });
-      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
-    };
+    const finish = signal();
+    const otherWrite = ctx.mutations.runExclusive(scope, async () => {
+      await finish.promise;
+      apply(ctx);
+    });
+    const queued = signal();
+    const runExclusive = ctx.mutations.runExclusive.bind(ctx.mutations);
+    vi.spyOn(ctx.mutations, "runExclusive").mockImplementation((lockScope, operation) => {
+      const run = runExclusive(lockScope, operation);
+      queued.resolve();
+      return run;
+    });
+    const create = vi.spyOn(ctx.invitations, "create");
 
-    const created = await ctx.createInvitation.execute({
+    const creating = ctx.createInvitation.execute({
+      ...scope,
+      role: "captain",
+      invitedByActorId: asActorId("captain-1"),
+    });
+    const first = await Promise.race([
+      creating.then(() => "answered"),
+      queued.promise.then(() => "queued"),
+    ]);
+    expect(first).toBe("queued");
+    finish.resolve();
+    await otherWrite;
+
+    expect(unwrapErr(await creating).code).toBe(code);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("saves the invitation before another roster write can start", async () => {
+    const ctx = buildHarness();
+    const { orgId, teamId, competitionId } = seedTeam(ctx);
+    const scope = { organizationId: orgId, competitionId, teamId };
+    const saving = signal();
+    const finish = signal();
+    const order: string[] = [];
+    const save = ctx.invitations.create.bind(ctx.invitations);
+    vi.spyOn(ctx.invitations, "create").mockImplementation(async (invitation) => {
+      saving.resolve();
+      await finish.promise;
+      await save(invitation);
+      order.push("saved");
+    });
+
+    const creating = ctx.createInvitation.execute({
       ...scope,
       invitedByActorId: asActorId("captain-1"),
     });
+    await saving.promise;
+    const removing = ctx.mutations.runExclusive(scope, async () => {
+      order.push("removed");
+      await ctx.invitations.revokeByTeam(orgId, competitionId, teamId, ctx.clock.now());
+    });
+    finish.resolve();
+    const created = await creating;
     await removing;
 
+    expect(order).toEqual(["saved", "removed"]);
     if (!created.isOk()) throw created.error;
     const stored = await ctx.invitations.findById(created.value.invitationId);
     expect(stored?.status).toBe(ROSTER_INVITATION_STATUS.revoked);

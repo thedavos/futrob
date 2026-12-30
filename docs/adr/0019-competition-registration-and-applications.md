@@ -92,8 +92,8 @@ escritura que ya leyó `pending` se confirma antes que el rechazo; las posterior
 `rejected`. Solo hace cola una solicitud con `participants.manage` sobre una inscripción
 de esa competición; las demás reciben su error tipado sin esperar el bloqueo y sin
 llegar al caso de uso, así que ningún rechazo se confirma fuera de la exclusión. Crear una
-invitación no toma esa exclusión: una creada en paralelo al
-rechazo queda inservible, porque aceptarla vuelve a pasar por el gate bajo el lock.
+invitación también la toma, y dentro vuelve a comprobar los permisos y la inscripción: así
+una creada en paralelo a la baja del equipo se revoca con las demás o se rechaza.
 
 El error es un conflicto de estado (HTTP 409), no una denegación de permisos: el staff
 conserva sus permisos heredados (ADR-0017), pero el estado de la inscripción impide la

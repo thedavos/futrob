@@ -6,6 +6,7 @@ import {
   type CompetitionId,
   type IdGeneratorPort,
   type OrganizationId,
+  type Permission,
   type Result,
   type TeamId,
   type ActorId,
@@ -91,17 +92,6 @@ export class CreateRosterInvitationUseCase {
   async execute(
     input: CreateRosterInvitationInput,
   ): Promise<Result<CreateRosterInvitationResult, CreateRosterInvitationError>> {
-    const forbidden = await teamPermissionError({
-      authorization: this.deps.authorization,
-      actorId: input.invitedByActorId,
-      permission: TEAM_PERMISSION.invitationsManage,
-      scope: {
-        organizationId: input.organizationId,
-        competitionId: input.competitionId,
-        teamId: input.teamId,
-      },
-    });
-    if (forbidden) return err(forbidden);
     const role = input.role ?? "player";
     if (!isRosterMembershipRole(role)) {
       return err(
@@ -112,30 +102,37 @@ export class CreateRosterInvitationUseCase {
         }),
       );
     }
+    const forbidden = await this.permissionError(input, role);
+    if (forbidden) return err(forbidden);
 
-    if (role !== "player") {
-      const cannotGrant = await teamPermissionError({
+    // Removing the Team or replacing its captain takes the same exclusion, so what the
+    // invitation depends on is read again once it is this request's turn.
+    return this.deps.mutations.runExclusive(input, () => this.createExclusive(input, role));
+  }
+
+  private async permissionError(input: CreateRosterInvitationInput, role: RosterMembershipRole) {
+    const check = (permission: Permission) =>
+      teamPermissionError({
         authorization: this.deps.authorization,
         actorId: input.invitedByActorId,
-        permission: permissionToGrantRosterRole(role),
+        permission,
         scope: {
           organizationId: input.organizationId,
           competitionId: input.competitionId,
           teamId: input.teamId,
         },
       });
-      if (cannotGrant) return err(cannotGrant);
-    }
-
-    // Removing or rejecting the Team takes the same exclusion: an invitation that already saw
-    // its entry is saved before the Team's invitations are revoked, never after.
-    return this.deps.mutations.runExclusive(input, () => this.createExclusive(input, role));
+    const forbidden = await check(TEAM_PERMISSION.invitationsManage);
+    if (forbidden || role === "player") return forbidden;
+    return check(permissionToGrantRosterRole(role));
   }
 
   private async createExclusive(
     input: CreateRosterInvitationInput,
     role: RosterMembershipRole,
   ): Promise<Result<CreateRosterInvitationResult, CreateRosterInvitationError>> {
+    const forbidden = await this.permissionError(input, role);
+    if (forbidden) return err(forbidden);
     const team = await this.deps.teams.findById(input.organizationId, input.teamId);
     if (!team) {
       return err(
