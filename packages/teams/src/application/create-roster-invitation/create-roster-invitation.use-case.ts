@@ -11,10 +11,7 @@ import {
   type ActorId,
 } from "@futrob/shared-kernel";
 import type { RosterMembershipRole } from "../../domain/entities/competition-roster-membership.ts";
-import {
-  normalizeGameAccountIdentifier,
-  type PlayerGameAccount,
-} from "../../domain/entities/player-game-account.ts";
+import { normalizeGameAccountIdentifier } from "../../domain/entities/player-game-account.ts";
 import {
   isRosterMembershipRole,
   ROSTER_INVITATION_STATUS,
@@ -28,7 +25,6 @@ import {
   type CreateRosterInvitationError,
 } from "../../domain/errors/roster-invitation.errors.ts";
 import { TeamNotFound } from "../../domain/errors/team.errors.ts";
-import type { CompetitionPlatformReader } from "../../domain/ports/competition-platform.reader.ts";
 import type { PlayerGameAccountRepository } from "../../domain/ports/player-game-account.repository.ts";
 import type { PlayerProfileRepository } from "../../domain/ports/player-profile.repository.ts";
 import type { RosterEntryGatePort } from "../../domain/ports/roster-entry-gate.port.ts";
@@ -87,7 +83,6 @@ export class CreateRosterInvitationUseCase {
       readonly tokens: RosterInvitationTokenPort;
       readonly authorization: AuthorizationPort;
       readonly entryGate: RosterEntryGatePort;
-      readonly competitionPlatforms: CompetitionPlatformReader;
     },
   ) {}
 
@@ -145,7 +140,7 @@ export class CreateRosterInvitationUseCase {
     const inviteeIdentifier = normalizeOptionalText(input.inviteeIdentifier);
     let inviteeActorId: ActorId | null = null;
     if (inviteeIdentifier) {
-      const invitee = await this.resolveInvitee(input, inviteeIdentifier);
+      const invitee = await this.resolveInvitee(inviteeIdentifier);
       if (!invitee.isOk()) return err(invitee.error);
       inviteeActorId = invitee.value;
     }
@@ -199,38 +194,17 @@ export class CreateRosterInvitationUseCase {
   }
 
   /**
-   * The player who declared the identifier. The same one can exist on several platforms, so
-   * when it matches several players only those on the competition's platform count, and if
-   * that still leaves more than one the invitation is refused rather than sent to a guess.
+   * The player who declared the identifier. Players can repeat one, on the same platform or
+   * on another, and nothing here says which of them the captain means, so a repeated one is
+   * refused rather than sent to a guess.
    */
   private async resolveInvitee(
-    scope: Pick<CreateRosterInvitationInput, "organizationId" | "competitionId">,
     identifier: string,
   ): Promise<Result<ActorId, RosterInviteeNotFound | RosterInviteeAmbiguous>> {
     const accounts = await this.deps.accounts.findByNormalizedIdentifier(
       normalizeGameAccountIdentifier(identifier),
     );
-    let actorIds = await this.actorsOf(accounts);
-    if (actorIds.length > 1) {
-      const platform = await this.deps.competitionPlatforms.findPlatform(
-        scope.organizationId,
-        scope.competitionId,
-      );
-      const samePlatform = await this.actorsOf(
-        accounts.filter((account) => account.platform === platform),
-      );
-      if (samePlatform.length > 0) actorIds = samePlatform;
-    }
-    const [actorId, ...others] = actorIds;
-    if (!actorId) {
-      return err(
-        new RosterInviteeNotFound({
-          code: "teams.invitee_not_found",
-          message: "No player is registered with that game identifier",
-          identifier,
-        }),
-      );
-    }
+    const [profileId, ...others] = new Set(accounts.map((account) => account.playerProfileId));
     if (others.length > 0) {
       return err(
         new RosterInviteeAmbiguous({
@@ -240,13 +214,17 @@ export class CreateRosterInvitationUseCase {
         }),
       );
     }
-    return ok(actorId);
-  }
-
-  private async actorsOf(accounts: readonly PlayerGameAccount[]): Promise<ActorId[]> {
-    const profileIds = [...new Set(accounts.map((account) => account.playerProfileId))];
-    const profiles = await Promise.all(profileIds.map((id) => this.deps.profiles.findById(id)));
-    return profiles.flatMap((profile) => (profile ? [profile.actorId] : []));
+    const profile = profileId ? await this.deps.profiles.findById(profileId) : null;
+    if (!profile) {
+      return err(
+        new RosterInviteeNotFound({
+          code: "teams.invitee_not_found",
+          message: "No player is registered with that game identifier",
+          identifier,
+        }),
+      );
+    }
+    return ok(profile.actorId);
   }
 
   private async resolveInviterGamertag(invitedByActorId: ActorId): Promise<string | null> {

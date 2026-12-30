@@ -67,7 +67,6 @@ function buildHarness(options?: { maxSize?: number }) {
     tokens: harness.tokens,
     authorization,
     entryGate: { canMutateRoster: async () => true },
-    competitionPlatforms: { findPlatform: async () => "playstation" },
     ...shared,
   });
   const acceptInvitation = new AcceptRosterInvitationUseCase({

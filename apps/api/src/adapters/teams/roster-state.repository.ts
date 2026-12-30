@@ -3,13 +3,11 @@ import {
   asOrganizationId,
   asTeamId,
   type CompetitionId,
-  type GamePlatform,
   type OrganizationId,
   type TeamId,
 } from "@futrob/shared-kernel";
 import {
   resolveMaxRosterSize,
-  type CompetitionPlatformReader,
   type CompetitionRosterState,
   type CompetitionRosterStateBatchReader,
   type CompetitionRosterStateRepository,
@@ -111,18 +109,6 @@ export class CompetitionRulesRosterCapacityPort implements RosterCapacityPort {
   async getMaxRosterSize(competitionId: CompetitionId): Promise<number> {
     const rules = await this.competitions.findRulesByCompetitionId(competitionId);
     return resolveMaxRosterSize(rules?.maxRosterSize ?? null);
-  }
-}
-
-export class RepositoryCompetitionPlatformReader implements CompetitionPlatformReader {
-  constructor(private readonly competitions: CompetitionRepository) {}
-
-  async findPlatform(
-    organizationId: OrganizationId,
-    competitionId: CompetitionId,
-  ): Promise<GamePlatform | null> {
-    const draft = await this.competitions.findById(organizationId, competitionId);
-    return draft?.competition.platform ?? null;
   }
 }
 

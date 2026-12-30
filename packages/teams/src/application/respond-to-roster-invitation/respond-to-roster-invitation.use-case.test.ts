@@ -60,7 +60,6 @@ function buildHarness(options?: { maxSize?: number }) {
     tokens: harness.tokens,
     authorization,
     entryGate: { canMutateRoster: async () => true },
-    competitionPlatforms: { findPlatform: async () => "playstation" },
     ...shared,
   });
   const respond = new RespondToRosterInvitationUseCase({
@@ -191,29 +190,9 @@ describe("CreateRosterInvitationUseCase directed invitations", () => {
     expect(RosterInviteeNotFound.is(unwrapErr(created))).toBe(true);
   });
 
-  it("picks the player on the competition's platform when the identifier is repeated", async () => {
-    const ctx = buildHarness();
-    const { orgId, teamId, competitionId } = seedTeam(ctx);
-    const captain = seedPlayerAccount(ctx, "captain-1", "CapiAlex");
-    seedPlayerAccount(ctx, "older-xbox", "Leo10", "xbox");
-    const invitee = seedPlayerAccount(ctx, "newer-playstation", "leo10");
-
-    const created = await ctx.createInvitation.execute({
-      organizationId: orgId,
-      competitionId,
-      teamId,
-      invitedByActorId: captain,
-      inviteeIdentifier: "Leo10",
-    });
-
-    if (!created.isOk()) throw created.error;
-    const stored = await ctx.invitations.findById(created.value.invitationId);
-    expect(stored?.inviteeActorId).toBe(invitee);
-  });
-
   it.each([
-    ["on the competition's platform", ["playstation", "playstation"]],
-    ["on other platforms", ["xbox", "pc"]],
+    ["on one platform", ["playstation", "playstation"]],
+    ["on different platforms", ["xbox", "playstation"]],
   ] as const)("refuses to guess between several players %s", async (_case, platforms) => {
     const ctx = buildHarness();
     const { orgId, teamId, competitionId } = seedTeam(ctx);
