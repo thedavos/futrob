@@ -103,8 +103,34 @@ Usa dos jugadores aislados. Abre Perfil → Player Plus → Qué incluye Player 
 3. Con el paywall abierto, intenta comprar en web con el mismo jugador. Comprueba el 409 y la ausencia de un pedido. Cancela el paywall, inicia la compra en web y verifica que el móvil no abre la tienda. Repite con la app suspendida más de 30 minutos y un pedido web nuevo antes de reanudar el paywall.
 4. Comprueba la restauración desde el paywall y desde «Restaurar compras». Con una cuenta Free que puede comprar, ambos recorridos usan una reserva. Una restauración directa libera su reserva incluso si falla. Si la web ya estaba consultando el estado cuando el móvil libera la reserva, debe recibir 409 sin abrir la pasarela de pago. Una consulta nueva debe reflejar el estado actual.
 
-### Bloqueo de App Review
+### Cuenta de App Review
 
-El [perfil de distribución](../eas.json) usa la API de producción. El adaptador exige que el entorno de la compra coincida con el configurado en el servidor. Por ello una compra de revisión en sandbox puede completarse en la tienda sin activar Player Plus. El [P1 de App Review](https://github.com/thedavos/futrob/pull/572#discussion_r5088520357) sigue abierto.
+El [perfil de distribución](../eas.json) usa la API de producción, pero Apple revisa ese binario con compras de sandbox. La API de producción las rechaza por defecto. `REVENUECAT_APP_REVIEW_ACTOR_ID` autoriza a una sola cuenta a activar Player Plus con ellas.
 
-Antes de enviar un binario con compras, comprueba la activación y restauración con la cuenta de revisión en ese mismo binario y el rechazo del recibo de prueba para usuarios normales. Conserva la separación de entornos. No actives sandbox globalmente en producción.
+| Cuenta en producción     | Compras que cuentan                                        |
+| ------------------------ | ---------------------------------------------------------- |
+| La autorizada            | Reales y sandbox de App Store. Una real vigente va primero |
+| Todas las demás          | Solo reales. Un recibo de sandbox no da acceso             |
+| Todas, sin esta variable | Solo reales                                                |
+
+- El servidor compara la variable con el `ActorId` de la sesión autenticada. La app no puede solicitar la excepción. El campo `sandbox` de la respuesta solo informa del entorno que se aplica a esa cuenta.
+- Se mantienen las comprobaciones de permiso, vigencia, gracia, reembolso y renovación, y las reservas de compra.
+- La variable admite un único identificador. La API no arranca si contiene una lista o un comodín, o si `REVENUECAT_ENVIRONMENT=sandbox`.
+- Usa una cuenta exclusiva para la revisión, sin suscripción real, y solo en iOS. No autorices la cuenta de un cliente.
+- Si la cuenta tiene una suscripción real vigente o con renovación pendiente, la API responde `sandbox: false` y bloquea otra compra en web y móvil. El bloqueo también se aplica a las suscripciones canceladas hasta que termine el periodo pagado.
+- El acceso requiere que RevenueCat confirme el derecho `futrob_player_plus`. Si lo vincula a una compra sandbox reembolsada y también existe una suscripción real, el bloqueo de compra se mantiene. Revisa el derecho en RevenueCat antes de continuar.
+
+#### Preparar la revisión
+
+1. Crea la cuenta de revisión en producción con el registro normal y verifica su correo. No le asignes Player Plus ni un beneficio de organización, porque ocultarían la compra.
+2. Obtén su `actors.id` con una consulta de solo lectura. Esta variable no admite el correo ni el App User ID de RevenueCat.
+3. Inicia sesión con ella en la app y pulsa «Ver suscripciones» una vez, sin comprar. Así se crea su App User ID, un UUID distinto del `ActorId`. Consúltalo en `billing_player_plus_preferences.store_customer_id` con una lectura.
+4. En RevenueCat, abre la configuración general del proyecto y ajusta [Sandbox Testing Access](https://www.revenuecat.com/docs/projects/sandbox-access) a **Allowed App User IDs only**. Agrega ese App User ID y conserva los de las cuentas de prueba que ya uses. Si falta, RevenueCat no concede el permiso y Player Plus sigue inactivo aunque la API lo autorice.
+5. Define `REVENUECAT_APP_REVIEW_ACTOR_ID` en el servicio de la API de producción y despliega. Conserva `REVENUECAT_ENVIRONMENT=production`.
+6. Con el binario que vas a enviar, instalado desde TestFlight, compra y restaura con esa cuenta. Comprueba que Player Plus se activa.
+7. Repite la compra de sandbox con otra cuenta y comprueba que sigue en Free.
+8. Introduce las credenciales de la cuenta de revisión en los campos de inicio de sesión de App Review. No las guardes en el repositorio.
+
+Al terminar la revisión, borra la variable, despliega y retira el App User ID de Sandbox Testing Access. El acceso de sandbox desaparece en la siguiente consulta del plan. Vuelve a definirla antes de cada envío que Apple deba revisar con compras.
+
+Las pruebas automatizadas simulan la respuesta de RevenueCat. El [P1 de App Review](https://github.com/thedavos/futrob/pull/572#discussion_r5088520357) necesita además los pasos 6 y 7 con el binario real antes del envío.

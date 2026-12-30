@@ -80,13 +80,12 @@ describe.skipIf(!db)("billing privacy", () => {
       pool,
       clock: { now: () => now },
       mobileStore: {
-        sandbox: true,
         status: async () => {
           const snapshot = storeStatus;
           const pause = pauseNextLookup;
           pauseNextLookup = undefined;
           await pause?.();
-          return snapshot;
+          return { sandbox: true, ...snapshot };
         },
       },
       payments: {

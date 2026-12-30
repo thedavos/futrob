@@ -187,7 +187,7 @@ describe("apps/api http account deletion", () => {
       eaClubsBaseUrl: "https://proclubs.ea.com/api/fc",
       pool: undefined,
       email: { sender, webBaseUrl: "https://futrob.com" },
-      mobileStore: { sandbox: true, status: async () => ({ active: true, renewalPending: true }) },
+      mobileStore: { status: async () => ({ sandbox: true, active: true, renewalPending: true }) },
     });
     expect(
       await modules.billing.playerPlus.openStore(asActorId("actor-public"), true),

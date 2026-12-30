@@ -1,4 +1,5 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vite-plus/test";
+import { Platform } from "react-native";
 import { clearSession, getSessionGeneration, saveSession } from "@/modules/identity/session-store";
 import { runPlayerStore, storeKey } from "./player-store";
 import { installFakeApi } from "../../../test/fake-api";
@@ -53,6 +54,7 @@ const active = {
 };
 const customer = { appUserId: "customer", active: false, sandbox: true, canPurchase: true };
 const refresh = vi.fn();
+const platform = Platform.OS;
 
 describe("Player Plus native store", () => {
   beforeEach(async () => {
@@ -78,6 +80,7 @@ describe("Player Plus native store", () => {
     });
   });
   afterEach(async () => {
+    Platform.OS = platform;
     vi.useRealTimers();
     await clearSession();
     vi.unstubAllGlobals();
@@ -87,6 +90,33 @@ describe("Player Plus native store", () => {
     vi.stubGlobal("__DEV__", false);
     expect(storeKey()).toBeUndefined();
   });
+  it.each(["subscribe", "restore"] as const)(
+    "activates Plus on iOS distribution after the API verifies an App Review %s",
+    async (action) => {
+      Platform.OS = "ios";
+      vi.stubGlobal("__DEV__", false);
+      vi.stubEnv("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY", "appl_fixture");
+      let verified = false;
+      installFakeApi({
+        "/players/me/plan/store": (_url, init) =>
+          init?.method === "PUT"
+            ? Response.json({ reservationId: "checkout-1" })
+            : Response.json({ ...customer, active: verified, canPurchase: !verified }),
+      });
+      if (action === "subscribe") {
+        paywall.mockImplementationOnce(async () => {
+          verified = true;
+          return "PURCHASED";
+        });
+      } else {
+        sdk.restorePurchases.mockImplementationOnce(async () => {
+          verified = true;
+          return active;
+        });
+      }
+      expect(await runPlayerStore(action, getSessionGeneration(), refresh)).toBe("active");
+    },
+  );
   it("never opens the paywall or charges a selected package if web took the checkout first", async () => {
     installFakeApi({
       "/players/me/plan/store": (_url, init) =>

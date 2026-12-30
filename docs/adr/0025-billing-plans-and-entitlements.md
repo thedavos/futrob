@@ -140,7 +140,11 @@ No hay adapter: la asignación manual por superusuario es el único escritor en 
 Los planes de organización se contratan en web. Mobile admite únicamente suscripciones
 personales de [Player Plus](../../apps/mobile/release/revenuecat.md). El servidor vincula
 un UUID aleatorio al actor y consulta RevenueCat para decidir el acceso. Los pagos de tienda
-se gestionan allí y se mantienen separados de los pedidos de las pasarelas web.
+se gestionan allí y se mantienen separados de los pedidos de las pasarelas web. En
+producción solo cuentan las compras reales. La excepción es una única
+[cuenta de App Review](../../apps/mobile/release/revenuecat.md#cuenta-de-app-review), que el
+servidor autoriza por `ActorId` y que también acepta el sandbox de App Store. Una suscripción
+real vigente tiene prioridad e impide otra compra.
 
 ### Espacio personal del jugador
 

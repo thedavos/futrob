@@ -54,14 +54,15 @@ export interface PlayerPlusStore extends SubscriptionRepository {
 }
 
 interface PlayerStoreStatus {
+  /** Environment the store must use for this account. The server decides it, never the client. */
+  readonly sandbox: boolean;
   readonly active: boolean;
   readonly renewalPending: boolean;
   readonly renewalStore?: "play_store" | "app_store";
 }
 
 export interface PlayerStorePort {
-  readonly sandbox: boolean;
-  status(customer: string, now: Date): Promise<PlayerStoreStatus>;
+  status(customer: string, now: Date, actorId: ActorId): Promise<PlayerStoreStatus>;
 }
 
 function pausedStore(status: PlayerStoreStatus | null) {
@@ -86,7 +87,8 @@ export async function inspectPlayerStore(
     (customerMode === "ensure" && mobileStore
       ? await subscriptions.ensureStoreCustomer(actorId)
       : null);
-  const status = customer && mobileStore ? await mobileStore.status(customer, checkedAt) : null;
+  const status =
+    customer && mobileStore ? await mobileStore.status(customer, checkedAt, actorId) : null;
   return { customer, checkedAt, status, releaseVersion: snapshot.releaseVersion };
 }
 
@@ -179,7 +181,7 @@ export class PlayerPlus {
     if (!check.customer || !check.status) return null;
     return {
       appUserId: check.customer,
-      sandbox: this.deps.mobileStore.sandbox,
+      sandbox: check.status.sandbox,
       active: check.status.active,
       ...pausedStore(check.status),
       canPurchase: accountActive && (await this.canReserve(actorId, check)),

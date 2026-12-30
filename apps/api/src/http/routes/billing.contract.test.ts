@@ -7,8 +7,10 @@ import {
 import { asActorId, asOrganizationId } from "@futrob/shared-kernel";
 import { describe, expect, it } from "vite-plus/test";
 import { expectMatchesOpenApi } from "@/http/contract/openapi-contract.ts";
+import { revenueCatFromEnv } from "@/adapters/billing/revenuecat.ts";
 import {
   buildAppWithModules,
+  createFetch,
   INTERNAL_JOB_SECRET,
   onboardingCompetition,
   serviceHeaders,
@@ -53,8 +55,8 @@ describe("billing HTTP contract", () => {
     let paused = false;
     const { app } = buildAppWithModules(stubFetch, [], {
       mobileStore: {
-        sandbox: true,
         status: async () => ({
+          sandbox: true,
           active: false,
           renewalPending: paused,
           renewalStore: "play_store" as const,
@@ -112,13 +114,12 @@ describe("billing HTTP contract", () => {
     let restoring = false;
     const { app } = buildAppWithModules(stubFetch, [], {
       mobileStore: {
-        sandbox: true,
         async status() {
           if (restoring) {
             lookup.resolve();
             await finish.promise;
           }
-          return { active: false, renewalPending: false };
+          return { sandbox: true, active: false, renewalPending: false };
         },
       },
     });
@@ -145,10 +146,9 @@ describe("billing HTTP contract", () => {
     const pending = deferred();
     const lookup = deferred();
     let offline = false;
-    const free = { active: false, renewalPending: false };
+    const free = { sandbox: true, active: false, renewalPending: false };
     const { app } = buildAppWithModules(stubFetch, [], {
       mobileStore: {
-        sandbox: true,
         async status() {
           if (offline) {
             lookup.resolve();
@@ -177,8 +177,11 @@ describe("billing HTTP contract", () => {
     const active = new Set<string>();
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       mobileStore: {
-        sandbox: true,
-        status: async (id) => ({ active: active.has(id), renewalPending: active.has(id) }),
+        status: async (id) => ({
+          sandbox: true,
+          active: active.has(id),
+          renewalPending: active.has(id),
+        }),
       },
     });
     const path = "/v1/players/me/plan";
@@ -204,6 +207,71 @@ describe("billing HTTP contract", () => {
     expect(await (await open(OUTSIDER)).json()).toMatchObject({ canPurchase: false });
     await modules.accountDeletion.cancel.execute({ actorId: asActorId(OUTSIDER) });
     expect(await (await open(OUTSIDER)).json()).toMatchObject({ canPurchase: true });
+  });
+
+  it("activates an App Review sandbox purchase only for the account authorized on the server", async () => {
+    const REVIEWER = "actor-app-review";
+    const customers = new Set<string>();
+    let purchase: object = { is_sandbox: true };
+    const mobileStore = revenueCatFromEnv(
+      {
+        REVENUECAT_ENVIRONMENT: "production",
+        REVENUECAT_API_KEY: "sk_fixture",
+        REVENUECAT_APP_REVIEW_ACTOR_ID: REVIEWER,
+      },
+      createFetch((url) => {
+        const bought = customers.has(url.split("/").at(-1) ?? "");
+        const expires_date = "2027-01-01T00:00:00Z";
+        return Response.json({
+          subscriber: {
+            entitlements: bought
+              ? { futrob_player_plus: { product_identifier: "monthly", expires_date } }
+              : {},
+            subscriptions: bought
+              ? { monthly: { store: "app_store", expires_date, ...purchase } }
+              : {},
+          },
+        });
+      }),
+    );
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore,
+      clock: { now: () => new Date("2026-12-01T00:00:00Z") },
+    });
+    const path = "/v1/players/me/plan";
+    const open = async (actor: string) =>
+      parseResponse(
+        playerStoreSchema,
+        await app.request(path + "/store", { method: "POST", headers: serviceHeaders(actor) }),
+      );
+    const read = async (actor: string) =>
+      (await app.request(path, { headers: serviceHeaders(actor) })).json();
+
+    const review = await open(REVIEWER);
+    const player = await open(OUTSIDER);
+    expect(review).toMatchObject({ sandbox: true, active: false, canPurchase: true });
+    expect(player).toMatchObject({ sandbox: false, active: false, canPurchase: true });
+    customers.add(review.appUserId).add(player.appUserId);
+
+    expect(await read(REVIEWER)).toMatchObject({ active: true, personal: true });
+    expect(await open(REVIEWER)).toMatchObject({ active: true, canPurchase: false });
+    expect(await read(OUTSIDER)).toMatchObject({ active: false, personal: false });
+    expect(await open(OUTSIDER)).toMatchObject({ sandbox: false, active: false });
+
+    // Authorizing a paying customer by mistake must not hide their plan or sell it again.
+    purchase = { is_sandbox: false, unsubscribe_detected_at: "2026-11-20T00:00:00Z" };
+    expect(await read(REVIEWER)).toMatchObject({ active: true, personal: true });
+    expect(await open(REVIEWER)).toMatchObject({
+      sandbox: false,
+      active: true,
+      canPurchase: false,
+    });
+    const reserve = await app.request(path + "/store", {
+      method: "PUT",
+      headers: serviceHeaders(REVIEWER),
+      body: JSON.stringify({ action: "reserve" }),
+    });
+    expect(reserve.status).toBe(409);
   });
 
   it("publishes the catalog anonymously", async () => {

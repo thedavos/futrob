@@ -47,10 +47,17 @@ export function revenueCatFromEnv(
   ) {
     throw new Error("Invalid RevenueCat server environment or API key");
   }
+  // Apple reviews the production binary with sandbox purchases. Trust them for one account only.
+  const reviewer = source.REVENUECAT_APP_REVIEW_ACTOR_ID?.trim();
+  if (reviewer && (sandbox || !/^[\w-]+$/.test(reviewer))) {
+    throw new Error("Invalid RevenueCat App Review account");
+  }
 
   return {
-    sandbox,
-    async status(customer, now) {
+    async status(customer, now, actorId) {
+      const review = Boolean(reviewer) && actorId === reviewer;
+      const accepted = (item: { is_sandbox: boolean; store?: string }) =>
+        item.is_sandbox === sandbox || (review && item.is_sandbox && item.store === "app_store");
       try {
         const result = await fetcher(
           "https://api.revenuecat.com/v1/subscribers/" + encodeURIComponent(customer),
@@ -66,17 +73,19 @@ export function revenueCatFromEnv(
         const future = (date: string | null | undefined) =>
           Boolean(date && Date.parse(date) > current);
         // Prevent a duplicate checkout while another subscription can still renew or retry.
-        const renewal = Object.values(subscriber.subscriptions).find(
-          (item) =>
-            item.is_sandbox === sandbox &&
-            !item.refunded_at &&
-            !item.unsubscribe_detected_at &&
-            Boolean(item.expires_date) &&
-            (future(item.expires_date) ||
-              future(item.grace_period_expires_date) ||
-              future(item.auto_resume_date) ||
-              Boolean(item.billing_issues_detected_at)),
+        const purchases = Object.values(subscriber.subscriptions).filter(
+          (item) => accepted(item) && !item.refunded_at && Boolean(item.expires_date),
         );
+        const paid = (item: (typeof purchases)[number]) =>
+          future(item.expires_date) || future(item.grace_period_expires_date);
+        const renews = (item: (typeof purchases)[number]) =>
+          !item.unsubscribe_detected_at &&
+          (paid(item) || future(item.auto_resume_date) || Boolean(item.billing_issues_detected_at));
+        // A reviewer with a real subscription, even canceled but still paid, must not buy again.
+        const real = review
+          ? purchases.find((item) => !item.is_sandbox && (paid(item) || renews(item)))
+          : undefined;
+        const renewal = real ?? purchases.find(renews);
         const entitlement = subscriber.entitlements.futrob_player_plus;
         const subscription =
           entitlement && subscriber.subscriptions[entitlement.product_identifier];
@@ -86,13 +95,17 @@ export function revenueCatFromEnv(
         const active = Boolean(
           entitlement?.expires_date &&
           subscription?.expires_date &&
-          subscription.is_sandbox === sandbox &&
+          accepted(subscription) &&
           !subscription.refunded_at &&
           ((future(entitlement.expires_date) && future(subscription.expires_date)) ||
             future(subscription.grace_period_expires_date)),
         );
         const renewalStore = renewal?.store;
-        const status = { active, renewalPending: Boolean(renewal) };
+        const status = {
+          sandbox: sandbox || (review && !real),
+          active,
+          renewalPending: Boolean(renewal),
+        };
         if (renewalStore === "play_store" || renewalStore === "app_store")
           return { ...status, renewalStore };
         return status;
