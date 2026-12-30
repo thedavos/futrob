@@ -20,16 +20,12 @@ const USAGE = `Uso:
       [--status active|trialing|past_due|canceled] [--trial-ends <ISO>]
   npm run cli -- billing-smoke --actor <organizer> --superuser <superuser>`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 const limit = (value: number | null) => (value === null ? "∞" : String(value));
 
 export function plans(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
-    const catalog = yield* apiCall(configOf(common), (client) => client.billing.listPublicPlans());
+    const catalog = yield* apiCall(common, (client) => client.billing.listPublicPlans());
     if (common.json) {
       printJson(catalog);
       return 0;
@@ -48,7 +44,7 @@ export function orgPlan(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const plan = yield* apiCall(configOf(common), (client) =>
+    const plan = yield* apiCall(common, (client) =>
       client.billing.getOrganizationPlan(organizationId),
     );
     if (common.json) {
@@ -74,7 +70,7 @@ export function orgEntitlements(raw: string[]): Effect.Effect<number, CliError> 
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.billing.getOrganizationEntitlements(organizationId),
     );
     printJson(result);
@@ -103,7 +99,7 @@ export function orgPlanAssign(raw: string[]): Effect.Effect<number, CliError> {
         }),
       );
     }
-    const assigned = yield* apiCall(configOf(common), (client) =>
+    const assigned = yield* apiCall(common, (client) =>
       client.billing.assignOrganizationPlan(organizationId, parsed.data),
     );
     if (common.json) printJson(assigned);
@@ -137,7 +133,7 @@ const failureSummary = (error: ApiError) =>
 export function billingSmoke(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
-    const organizer = configOf(common);
+    const organizer = common;
     const superuserId = flagString(common.flags, "superuser");
     if (!common.actorId || !superuserId) {
       return yield* Effect.fail(

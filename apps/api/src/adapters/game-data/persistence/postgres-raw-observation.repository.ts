@@ -13,10 +13,6 @@ export class PostgresRawObservationRepository
 {
   constructor(private readonly pool: Pool) {}
 
-  append(observation: RawProviderObservation): Promise<void> {
-    return this.appendMany([observation]);
-  }
-
   async appendMany(observations: readonly RawProviderObservation[]): Promise<void> {
     // DO NOTHING keeps the first observation of a key, so a repeated one here must too.
     const unique = uniqueInKeyOrder(observations, idempotencyKey, "first");

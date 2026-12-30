@@ -15,13 +15,6 @@ export function findPlayerAppearances(
   );
 }
 
-export function findPlayerAppearance(
-  match: ProviderMatch,
-  accounts: readonly PlayerRecentMatchIdentity[],
-): ProviderPlayerMatchStats | null {
-  return findPlayerAppearances(match, accounts)[0] ?? null;
-}
-
 function playerMatchesAccount(
   player: ProviderPlayerMatchStats,
   account: PlayerRecentMatchIdentity,

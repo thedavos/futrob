@@ -12,9 +12,6 @@ const logger = createConsoleLogger({ format: "styled", scope: "api:http" });
 
 logger.info("cache.warmed", { entries: 42 });
 logger.error("sync.failed", { provider: "ea-clubs" });
-
-const child = logger.child("queue");
-child.debug("job.received", { jobId });
 ```
 
 ### Formatos
@@ -27,7 +24,7 @@ child.debug("job.received", { jobId });
 
 ### Niveles
 
-`debug < info < warn < error`. El mínimo es `info`; configúralo con `level`.
+`info`, `warn` y `error`. Todos se emiten.
 
 ## Convenciones
 

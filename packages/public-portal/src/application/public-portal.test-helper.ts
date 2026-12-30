@@ -5,11 +5,7 @@ import {
   type CompetitionId,
   type TeamId,
 } from "@futrob/shared-kernel";
-import {
-  parseCalendarDate,
-  parseCompetitionCover,
-  type CompetitionStatus,
-} from "@futrob/competitions";
+import { parseCalendarDate, parseCompetitionCover } from "@futrob/competitions";
 import { asPublicCompetitionKey } from "../domain/public-competition-key.ts";
 import type {
   PublicCompetitionScope,
@@ -61,22 +57,15 @@ export function competitionSource(
 
 export function publishedReader(
   source: PublicCompetitionSource | null,
-): PublishedCompetitionReaderPort & { readonly requested: string[] } {
-  const requested: string[] = [];
+): PublishedCompetitionReaderPort {
   return {
-    requested,
     async findByKey(key) {
-      requested.push(`${key.organizationSlug}/${key.competition}`);
       return key.organizationSlug === PUBLIC_KEY.organizationSlug &&
         key.competition === PUBLIC_KEY.competition
         ? source
         : null;
     },
   };
-}
-
-export function sourceWithStatus(status: CompetitionStatus): PublicCompetitionSource {
-  return competitionSource({ status });
 }
 
 /** Opaque public reference of a team in the fake directory; never derived from the team id. */

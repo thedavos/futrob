@@ -9,7 +9,6 @@ import {
 import { playoffCut, standingsTables } from "@futrob/sdk";
 import { requirePositionals } from "../lib/args.ts";
 import { apiCall } from "../lib/futrob-client.ts";
-import type { ClientConfig } from "../lib/futrob-client.ts";
 import type { CliError } from "../lib/errors.ts";
 import { flagBoolean, flagString, parseCommon } from "../lib/parse-flags.ts";
 import { formatGameData, print, printJson } from "../lib/print.ts";
@@ -38,17 +37,11 @@ const USAGE = `Uso:
   npm run cli -- comp-apply <competitionId> <teamName> [--key creationKey]
   npm run cli -- comp-application <competitionId>`;
 
-function configOf(common: ReturnType<typeof parseCommon>): ClientConfig {
-  return { baseUrl: common.baseUrl, actorId: common.actorId };
-}
-
 export function compList(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
-      client.competitions.list(organizationId),
-    );
+    const result = yield* apiCall(common, (client) => client.competitions.list(organizationId));
     if (common.json) {
       printJson(result);
       return 0;
@@ -64,7 +57,7 @@ export function compShow(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const draft = yield* apiCall(configOf(common), (client) =>
+    const draft = yield* apiCall(common, (client) =>
       client.competitions.getDraft(organizationId, competitionId),
     );
     if (common.json) printJson(draft);
@@ -77,7 +70,7 @@ export function compPublish(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const published = yield* apiCall(configOf(common), (client) =>
+    const published = yield* apiCall(common, (client) =>
       client.competitions.publish(organizationId, competitionId),
     );
     if (common.json) {
@@ -93,7 +86,7 @@ export function compRegistrationOpen(raw: string[]): Effect.Effect<number, CliEr
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const opened = yield* apiCall(configOf(common), (client) =>
+    const opened = yield* apiCall(common, (client) =>
       client.competitions.openRegistration(organizationId, competitionId),
     );
     if (common.json) {
@@ -109,7 +102,7 @@ export function compRegistrationClose(raw: string[]): Effect.Effect<number, CliE
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const closed = yield* apiCall(configOf(common), (client) =>
+    const closed = yield* apiCall(common, (client) =>
       client.competitions.closeRegistration(organizationId, competitionId),
     );
     if (common.json) {
@@ -129,7 +122,7 @@ export function compExplore(raw: string[]): Effect.Effect<number, CliError> {
     const status = flagString(common.flags, "status");
     const region = flagString(common.flags, "region");
     const platform = flagString(common.flags, "platform");
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.competitions.explore({
         q,
         format: format ? competitionFormatSchema.parse(format) : undefined,
@@ -156,9 +149,7 @@ export function compExploreShow(raw: string[]): Effect.Effect<number, CliError> 
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [competitionId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const item = yield* apiCall(configOf(common), (client) =>
-      client.competitions.getExplore(competitionId),
-    );
+    const item = yield* apiCall(common, (client) => client.competitions.getExplore(competitionId));
     if (common.json) {
       printJson(item);
       return 0;
@@ -178,7 +169,7 @@ export function participantAdd(raw: string[]): Effect.Effect<number, CliError> {
       3,
       USAGE,
     );
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.competitions.addParticipant(organizationId, competitionId, {
         kind: "existing-team",
         teamId,
@@ -197,7 +188,7 @@ export function participantList(raw: string[]): Effect.Effect<number, CliError> 
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.competitions.listParticipants(organizationId, competitionId),
     );
     if (common.json) {
@@ -220,7 +211,7 @@ export function entryRegister(raw: string[]): Effect.Effect<number, CliError> {
       USAGE,
     );
     const creationKey = flagString(common.flags, "creation-key");
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.competitions.registerTeamEntry(organizationId, competitionId, {
         teamId,
         creationKey,
@@ -254,7 +245,7 @@ function decideEntry(
       3,
       USAGE,
     );
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       decision === "approve"
         ? client.competitions.approveTeamEntry(organizationId, competitionId, entryId)
         : client.competitions.rejectTeamEntry(organizationId, competitionId, entryId),
@@ -272,7 +263,7 @@ export function standings(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.statistics.getCompetitionStandings({ organizationId, competitionId }),
     );
     if (common.json) {
@@ -302,7 +293,7 @@ export function compApply(raw: string[]): Effect.Effect<number, CliError> {
     const common = parseCommon(raw);
     const [competitionId, teamName] = yield* requirePositionals(common.positionals, 2, USAGE);
     const creationKey = flagString(common.flags, "key") ?? `cli-apply-${randomUUID()}`;
-    const application = yield* apiCall(configOf(common), (client) =>
+    const application = yield* apiCall(common, (client) =>
       client.competitions.apply(competitionId, { teamName, creationKey }),
     );
     if (common.json) {
@@ -318,7 +309,7 @@ export function compApplication(raw: string[]): Effect.Effect<number, CliError> 
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [competitionId] = yield* requirePositionals(common.positionals, 1, USAGE);
-    const { application } = yield* apiCall(configOf(common), (client) =>
+    const { application } = yield* apiCall(common, (client) =>
       client.competitions.getMyApplication(competitionId),
     );
     if (common.json) {
@@ -338,7 +329,7 @@ export function statisticsRebuild(raw: string[]): Effect.Effect<number, CliError
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.statistics.rebuildCompetitionStatistics({ organizationId, competitionId }),
     );
     printJson(result);
@@ -358,7 +349,7 @@ function lifecycleStep(step: LifecycleStep, raw: string[]): Effect.Effect<number
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const result = yield* apiCall(configOf(common), (client) =>
+    const result = yield* apiCall(common, (client) =>
       client.competitions[step](organizationId, competitionId),
     );
     if (common.json) printJson(result);
@@ -375,7 +366,7 @@ export function compFinish(raw: string[]): Effect.Effect<number, CliError> {
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    const finished = yield* apiCall(configOf(common), (client) =>
+    const finished = yield* apiCall(common, (client) =>
       client.competitions.finish(organizationId, competitionId, {
         confirmUnofficialEncounters: flagBoolean(common.flags, "confirm-unofficial"),
         reason: flagString(common.flags, "reason") ?? null,
@@ -391,7 +382,7 @@ export function compDeleteDraft(raw: string[]): Effect.Effect<number, CliError> 
   return Effect.gen(function* () {
     const common = parseCommon(raw);
     const [organizationId, competitionId] = yield* requirePositionals(common.positionals, 2, USAGE);
-    yield* apiCall(configOf(common), (client) =>
+    yield* apiCall(common, (client) =>
       client.competitions.deleteDraft(organizationId, competitionId),
     );
     if (common.json) printJson({ deleted: competitionId });

@@ -7,7 +7,6 @@ export {
 } from "./errors.ts";
 export {
   REQUEST_ID_HEADER,
-  requestCorrelationSchema,
   requestIdSchema,
   type RequestCorrelation,
   type RequestId,
@@ -26,7 +25,6 @@ export {
 } from "./conditional-request.ts";
 export {
   DEFAULT_CURSOR_PAGE_LIMIT,
-  MAX_CURSOR_PAGE_LIMIT,
   cursorPaginationLimitSchema,
   cursorTokenSchema,
   optInCursorPaginationQuerySchema,
@@ -58,7 +56,6 @@ export {
   RATE_LIMIT_POLICY,
   checkRateLimitRequestSchema,
   checkRateLimitResponseSchema,
-  rateLimitPolicySchema,
   type CheckRateLimitRequest,
   type CheckRateLimitResponse,
   type RateLimitPolicy,

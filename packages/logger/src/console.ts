@@ -1,6 +1,5 @@
 import { colorMethod, colorStatus, levelLabelColor, DIM, MAGENTA, RESET } from "./colors.ts";
 import {
-  logLevelEnabled,
   type AppLogger,
   type ConsoleLoggerOptions,
   type LogLevel,
@@ -15,7 +14,6 @@ type Write = (message: string) => void;
 
 interface Emitter {
   readonly write: Write;
-  readonly minLevel: LogLevel;
   readonly format: "styled" | "plain" | "json";
   readonly scope: string | null;
 }
@@ -88,13 +86,11 @@ export function formatHttpAccessLog(input: {
 export function createConsoleLogger(options: ConsoleLoggerOptions = {}): AppLogger {
   const emitter: Emitter = {
     write: (message) => console.info(message),
-    minLevel: options.level ?? "info",
     format: options.format ?? "styled",
     scope: options.scope ?? null,
   };
 
   function emit(level: LogLevel, event: string, fields: LogFields = {}): void {
-    if (!logLevelEnabled(emitter.minLevel, level)) return;
     const line = eventLine(emitter, level, event, fields);
     if (level === "error") {
       console.error(line);
@@ -107,21 +103,9 @@ export function createConsoleLogger(options: ConsoleLoggerOptions = {}): AppLogg
     emitter.write(line);
   }
 
-  function makeLogger(scope: string | null): AppLogger {
-    return {
-      debug: (event, fields) => emit("debug", event, fields),
-      info: (event, fields) => emit("info", event, fields),
-      warn: (event, fields) => emit("warn", event, fields),
-      error: (event, fields) => emit("error", event, fields),
-      child(extra: string): AppLogger {
-        return makeLogger(scope ? `${scope}.${extra}` : extra);
-      },
-    };
-  }
-
-  const scoped = makeLogger(options.scope ?? null);
   return {
-    ...scoped,
-    child: (extra: string) => makeLogger(`${options.scope ? `${options.scope}.` : ""}${extra}`),
+    info: (event, fields) => emit("info", event, fields),
+    warn: (event, fields) => emit("warn", event, fields),
+    error: (event, fields) => emit("error", event, fields),
   };
 }

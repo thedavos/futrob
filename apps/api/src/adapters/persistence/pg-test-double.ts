@@ -1,10 +1,4 @@
-import type { Pool, PoolClient } from "pg";
-import { z } from "zod";
-
-const queryTextSchema = z.union([
-  z.string(),
-  z.object({ text: z.string() }).transform((query) => query.text),
-]);
+import type { Pool } from "pg";
 
 export type FakePgQueryResult = Readonly<{
   rows: readonly object[];
@@ -34,10 +28,7 @@ export function createFakePgClient(
   return {
     queries,
     query: async (sql, values) => {
-      const parsedText = queryTextSchema.safeParse(sql);
-      if (parsedText.success) {
-        queries.push(parsedText.data);
-      }
+      queries.push(sql);
       return queryImpl(sql, values);
     },
     release: () => undefined,
@@ -55,10 +46,4 @@ export function createFakePgPool(client: FakePgClient): FakePgPool {
 export function asPgPool(fake: FakePgPool): Pool {
   // SAFETY: Test double implements only query/connect used by repositories under test.
   return fake as Pool;
-}
-
-/** Wraps a fake client for repositories that expect `pg.PoolClient` at the type level. */
-export function asPgClient(fake: FakePgQueryable): PoolClient {
-  // SAFETY: Test double implements only query/release used by repositories under test.
-  return fake as PoolClient;
 }

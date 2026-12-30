@@ -52,7 +52,7 @@ describe.skipIf(!databaseUrl)("0095 immutable observations and onboarding events
       ),
     ).rejects.toMatchObject(RESTRICT_VIOLATION);
 
-    await repository.append({ ...observation, id: "observation-2" });
+    await repository.appendMany([{ ...observation, id: "observation-2" }]);
 
     const stored = await pool.query("SELECT id, payload_json FROM raw_provider_observations");
     expect(stored.rows).toEqual([{ id: "observation-1", payload_json: { score: "2-1" } }]);
@@ -104,7 +104,7 @@ async function upgradedDatabase(): Promise<Pool> {
   for (const file of files.filter((name) => name < MIGRATION).sort()) await apply(pool, file);
 
   await seedActors(pool, "actor-funnel");
-  await new PostgresRawObservationRepository(pool).append(observation);
+  await new PostgresRawObservationRepository(pool).appendMany([observation]);
   await pool.query(
     `INSERT INTO actor_onboarding_events (
        actor_id, kind, onboarding_path, onboarding_step, onboarding_version, occurred_at

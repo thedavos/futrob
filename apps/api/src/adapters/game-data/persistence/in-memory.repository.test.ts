@@ -39,12 +39,10 @@ describe("InMemoryRawObservationRepository", () => {
       ingestionContext: null,
     };
 
-    await repository.append(observation);
-    await repository.append({
-      ...observation,
-      id: "observation-2",
-      payload: { score: "changed" },
-    });
+    await repository.appendMany([observation]);
+    await repository.appendMany([
+      { ...observation, id: "observation-2", payload: { score: "changed" } },
+    ]);
 
     expect(repository.rows).toEqual([observation]);
   });
