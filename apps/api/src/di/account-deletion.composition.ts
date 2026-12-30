@@ -26,7 +26,7 @@ import {
   hasPlayerRenewal,
   listOrganizationsWithRenewal,
   removeDeletedActorBilling,
-} from "@/adapters/billing/subscriptions.ts";
+} from "@/adapters/billing/account-deletion.cleanup.ts";
 import { removeDeletedActorFromCompetitions } from "@/adapters/competitions/account-deletion.cleanup.ts";
 import {
   InMemoryAccountDeletionRepository,

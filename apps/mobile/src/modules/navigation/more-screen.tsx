@@ -167,7 +167,7 @@ function PlayerIdentity() {
   ).length;
   const { language } = useMobileCopy();
   const { profile, club, clubId } = usePersonalClub();
-  const { active, free, personal } = usePlayerPlusAccess(
+  const { active, free, personal, pausedStore } = usePlayerPlusAccess(
     playerPlusScope(profile.data, clubId),
     Boolean(storeKey()),
   );
@@ -223,7 +223,7 @@ function PlayerIdentity() {
           title={language === "es" ? "Invitaciones" : "Invitations"}
           onPress={() => router.push(nativeRoute("/player/invitations"))}
         />
-        {free ? (
+        {free && !pausedStore ? (
           <PlusPreview profile />
         ) : active ? (
           <ListItem
@@ -234,7 +234,7 @@ function PlayerIdentity() {
           />
         ) : null}
       </List>
-      {personal && storeKey() ? <PlayerStoreActions manage /> : null}
+      {(personal || pausedStore) && storeKey() ? <PlayerStoreActions manage /> : null}
     </>
   );
 }

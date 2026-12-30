@@ -339,17 +339,29 @@ export const disputeResultSchema = z.discriminatedUnion("kind", [
 export type DisputeCommand = z.infer<typeof disputeCommandSchema>;
 export type DisputeRow = z.infer<typeof disputeRowSchema>;
 export type DisputeResult = z.infer<typeof disputeResultSchema>;
+const pausedStoreSchema = z.enum(["play_store", "app_store", "customer_center"]).optional();
+const reservationId = z.string().min(1).max(160);
+export const storeCheckoutCommandSchema = z.union([
+  z.strictObject({ action: z.literal("reserve") }),
+  z.strictObject({ action: z.enum(["renew", "release"]), reservationId }),
+]);
+export type StoreCheckoutCommand = z.infer<typeof storeCheckoutCommandSchema>;
+export const storeCheckoutResultSchema = z.strictObject({
+  reservationId: reservationId.nullable(),
+});
 export const playerStoreSchema = z.strictObject({
   appUserId: z.string().min(1),
   sandbox: z.boolean(),
   active: z.boolean(),
   canPurchase: z.boolean(),
+  pausedStore: pausedStoreSchema,
 });
 export type PlayerStore = z.infer<typeof playerStoreSchema>;
 
 export const playerPlanSchema = z
   .object({
     personal: z.boolean(),
+    pausedStore: pausedStoreSchema,
     eligible: z.boolean(),
     optedIn: z.boolean(),
     active: z.boolean(),

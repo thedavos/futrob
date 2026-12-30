@@ -15,6 +15,7 @@ const subscriberResponse = z.object({
       z.string(),
       z.object({
         is_sandbox: z.boolean(),
+        store: z.string().optional(),
         expires_date: expiry,
         refunded_at: expiry.optional(),
         unsubscribe_detected_at: expiry.optional(),
@@ -65,7 +66,7 @@ export function revenueCatFromEnv(
         const future = (date: string | null | undefined) =>
           Boolean(date && Date.parse(date) > current);
         // Prevent a duplicate checkout while another subscription can still renew or retry.
-        const renewalPending = Object.values(subscriber.subscriptions).some(
+        const renewal = Object.values(subscriber.subscriptions).find(
           (item) =>
             item.is_sandbox === sandbox &&
             !item.refunded_at &&
@@ -90,7 +91,11 @@ export function revenueCatFromEnv(
           ((future(entitlement.expires_date) && future(subscription.expires_date)) ||
             future(subscription.grace_period_expires_date)),
         );
-        return { active, renewalPending };
+        const renewalStore = renewal?.store;
+        const status = { active, renewalPending: Boolean(renewal) };
+        if (renewalStore === "play_store" || renewalStore === "app_store")
+          return { ...status, renewalStore };
+        return status;
       } catch {
         throw new PaymentProviderUnavailable({
           code: "billing.payment_provider_unavailable",

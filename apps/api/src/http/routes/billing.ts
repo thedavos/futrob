@@ -35,6 +35,7 @@ import {
   getPlayerPlusRoute,
   getPlayerPlanRoute,
   openPlayerStoreRoute,
+  storeCheckoutRoute,
   setPlayerOptInRoute,
   assignPlayerPlusRoute,
   assignOrganizationPlanRoute,
@@ -162,6 +163,23 @@ export function registerBillingRoutes(app: Hono, deps: AppDeps): void {
       if (!(cause instanceof PaymentProviderUnavailable)) throw cause;
     }
     return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+  });
+  secured.openapi(storeCheckoutRoute, async (c) => {
+    try {
+      const actorId = c.get("actorId");
+      const account = await deps.modules.accountDeletion.accounts.findState(actorId);
+      const result = await billing.playerPlus.storeCheckout(
+        actorId,
+        account.kind === "active",
+        c.req.valid("json"),
+      );
+      return result
+        ? jsonResponse(result)
+        : failureToHttp({ code: "billing.invalid_subscription" }, 409);
+    } catch (cause) {
+      if (!(cause instanceof PaymentProviderUnavailable)) throw cause;
+      return failureToHttp({ code: "billing.payment_provider_unavailable" }, 503);
+    }
   });
   secured.openapi(getPlayerPlanRoute, async (c) =>
     jsonResponse(await billing.playerPlus.read(c.get("actorId"))),

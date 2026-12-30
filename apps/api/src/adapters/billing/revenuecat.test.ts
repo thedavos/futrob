@@ -60,6 +60,31 @@ describe("verified native subscriptions", () => {
       renewalPending: expected,
     });
   });
+  it("identifies the store that can resume a paused plan without granting Plus", async () => {
+    const store = revenueCatFromEnv(
+      config,
+      createFetch(() =>
+        Response.json({
+          subscriber: {
+            entitlements: {},
+            subscriptions: {
+              monthly: {
+                is_sandbox: false,
+                store: "play_store",
+                expires_date: now.toISOString(),
+                auto_resume_date: expires_date,
+              },
+            },
+          },
+        }),
+      ),
+    );
+    expect(await store?.status("opaque", now)).toEqual({
+      active: false,
+      renewalPending: true,
+      renewalStore: "play_store",
+    });
+  });
   it("rejects an incomplete store response when an unexpired entitlement lacks its subscription record", async () => {
     const store = revenueCatFromEnv(
       config,

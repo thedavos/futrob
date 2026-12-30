@@ -49,6 +49,59 @@ describe("billing HTTP contract", () => {
     await expectMatchesOpenApi(result, "post", "/players/me/plan/store");
   });
 
+  it("binds a store reservation to the authenticated account and never sells a paused plan", async () => {
+    let paused = false;
+    const { app } = buildAppWithModules(stubFetch, [], {
+      mobileStore: {
+        sandbox: true,
+        status: async () => ({
+          active: false,
+          renewalPending: paused,
+          renewalStore: "play_store" as const,
+        }),
+      },
+    });
+    const path = "/players/me/plan/store";
+    const request = (body: unknown) =>
+      app.request("/v1" + path, {
+        method: "PUT",
+        headers: serviceHeaders(OUTSIDER),
+        body: JSON.stringify(body),
+      });
+    expect(
+      (
+        await app.request("/v1" + path, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "reserve" }),
+        })
+      ).status,
+    ).toBe(401);
+    expect((await request({ action: "reserve", actorId: ORGANIZER })).status).toBe(400);
+    const response = await request({ action: "reserve" });
+    expect(response.status).toBe(200);
+    await expectMatchesOpenApi(response.clone(), "put", path);
+    const { reservationId } = await response.json();
+    expect((await request({ action: "release", reservationId })).status).toBe(200);
+    paused = true;
+    const conflict = await request({ action: "reserve" });
+    expect(conflict.status).toBe(409);
+    await expectMatchesOpenApi(conflict, "put", path);
+    const headers = serviceHeaders(OUTSIDER);
+    const plan = await app.request("/v1/players/me/plan", { headers });
+    expect(await plan.json()).toMatchObject({
+      active: false,
+      personal: false,
+      pausedStore: "play_store",
+    });
+    const store = await app.request("/v1" + path, { method: "POST", headers });
+    expect(await store.json()).toMatchObject({
+      active: false,
+      canPurchase: false,
+      pausedStore: "play_store",
+    });
+  });
+
   it("returns bootstrap while RevenueCat is unavailable after opening the store", async () => {
     const pending = deferred();
     const lookup = deferred();

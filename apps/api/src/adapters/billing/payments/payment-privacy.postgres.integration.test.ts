@@ -11,6 +11,7 @@ import {
   migrateIsolatedSchema,
   type IsolatedSchema,
 } from "@/testing/isolated-schema.ts";
+import { deferred } from "@/testing/deferred.ts";
 import { seedActors } from "@/testing/seed-actors.ts";
 import { paddle } from "./paddle.ts";
 import { dispatchBillingMail } from "./communications.ts";
@@ -44,13 +45,23 @@ describe.skipIf(!db)("billing privacy", () => {
     let price = "plus";
     let storeStatus = { active: false, renewalPending: false };
     let checkoutSessions = 0;
+    const checkingStore = deferred();
+    const allowReservation = deferred();
+    let pauseReservation = false;
     let period = new Date("2027-01-01");
     const { app, modules } = buildAppWithModules(stubFetch, [], {
       pool,
       clock: { now: () => now },
       mobileStore: {
         sandbox: true,
-        status: async () => storeStatus,
+        status: async () => {
+          if (pauseReservation) {
+            pauseReservation = false;
+            checkingStore.resolve();
+            await allowReservation.promise;
+          }
+          return storeStatus;
+        },
       },
       payments: {
         routes: { PE: "culqi" },
@@ -154,10 +165,46 @@ describe.skipIf(!db)("billing privacy", () => {
 
     storeStatus = { active: false, renewalPending: false };
     expect(await openStore()).toMatchObject({ canPurchase: true });
+    const native = (body: unknown, actor = "plus-buyer") =>
+      app.request(path + "/store", {
+        method: "PUT",
+        headers: serviceHeaders(actor),
+        body: JSON.stringify(body),
+      });
+    const reserve = () => native({ action: "reserve" });
+    pauseReservation = true;
+    const pending = reserve();
+    await checkingStore.promise;
+    const racingWebCheckout = post(checkout);
+    allowReservation.resolve();
+    const held = await pending;
+    expect((await racingWebCheckout).status).toBe(409);
+    expect(held.status).toBe(200);
+    const { reservationId } = await held.json();
+    expect(reservationId).toBeTruthy();
+    expect((await post(checkout)).status).toBe(409);
+    expect((await reserve()).status).toBe(409);
+    expect((await native({ action: "release", reservationId }, "other-player")).status).toBe(409);
+    expect(await openStore()).toMatchObject({ canPurchase: false });
+    expect(checkoutSessions).toBe(0);
+    now = new Date("2026-12-01T00:20:00Z");
+    expect((await native({ action: "renew", reservationId })).status).toBe(200);
+    now = new Date("2026-12-01T00:31:00Z");
+    expect((await post(checkout)).status).toBe(409);
+    expect((await native({ action: "release", reservationId })).status).toBe(200);
+    const second = await (await reserve()).json();
+    expect(second.reservationId).not.toBe(reservationId);
+    expect((await native({ action: "release", reservationId })).status).toBe(409);
+    expect((await post(checkout)).status).toBe(409);
+    now = new Date("2026-12-01T01:02:00Z");
+    expect((await native({ action: "renew", reservationId: second.reservationId })).status).toBe(
+      409,
+    );
     const attempts = await Promise.all([post(checkout), post(checkout)]);
     expect(await openStore()).toMatchObject({ active: false, canPurchase: false });
     expect(attempts.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(checkoutSessions).toBe(1);
+    expect((await reserve()).status).toBe(409);
     const orderId = (await read()).order.id;
     expect(
       (

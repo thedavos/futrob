@@ -3,6 +3,8 @@ import {
   playerPlusDetailsSchema,
   playerPlanSchema,
   playerStoreSchema,
+  storeCheckoutCommandSchema,
+  storeCheckoutResultSchema,
   playerPaymentCommandSchema,
   playerPaymentResultSchema,
   playerOptInSchema,
@@ -135,6 +137,20 @@ export const openPlayerStoreRoute = defineRoute({
     schema: namedSchema("PlayerStore", playerStoreSchema),
   },
   errors: [401, 503],
+});
+export const storeCheckoutRoute = defineRoute({
+  method: "put",
+  path: "/players/me/plan/store",
+  operationId: "playerStoreCheckout",
+  tags: ["billing"],
+  summary: "Reserve, renew or release the signed-in player's native checkout",
+  body: namedSchema("StoreCheckoutCommand", storeCheckoutCommandSchema),
+  success: {
+    status: 200,
+    description: "Current native checkout reservation",
+    schema: namedSchema("StoreCheckoutResult", storeCheckoutResultSchema),
+  },
+  errors: [400, 401, 409, 503],
 });
 export const getPlayerPlanRoute = defineRoute({
   method: "get",

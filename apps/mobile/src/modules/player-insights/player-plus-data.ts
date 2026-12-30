@@ -91,6 +91,7 @@ export function usePlayerPlusAccess(scope: PlayerPlusScope | undefined, accountO
   return {
     active,
     personal: active && plan.data?.personal,
+    pausedStore: enabled && plan.isSuccess && plan.data.pausedStore,
     free: enabled && plan.isSuccess && !plan.data.active,
   };
 }

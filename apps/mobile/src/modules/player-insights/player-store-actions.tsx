@@ -29,6 +29,7 @@ export function PlayerStoreActions({ manage = false }: { manage?: boolean }) {
     external: es
       ? "Revisa tu plan y los beneficios de tu organización en Futrob."
       : "Check your plan and organization benefits in Futrob.",
+    managed: null,
     cancelled: null,
     active: null,
   };

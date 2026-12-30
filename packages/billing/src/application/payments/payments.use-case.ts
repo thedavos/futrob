@@ -145,15 +145,6 @@ export class PaymentsUseCase {
       };
     }
     if (input.action === "checkout") {
-      if (subject.type === "actor") {
-        const status = await mobileStoreStatus(
-          this.deps.mobileStore,
-          subscriptions,
-          actorId,
-          this.deps.clock,
-        );
-        if (status && storeBlocksPurchase(status)) conflict();
-      }
       const provider = this.provider(
         settings.routes[input.country] ?? settings.routes["*"] ?? unavailable(),
       );
@@ -179,6 +170,16 @@ export class PaymentsUseCase {
       await this.withLock(subject, async () => {
         if (await store.current(subject)) conflict();
         if (subject.type === "actor") {
+          // Use the same actor lock as native reservation and release. A pre-lock store
+          // snapshot can be stale by the time a web order is written.
+          if (await subscriptions.storeCheckout(actorId, this.deps.clock.now())) conflict();
+          const status = await mobileStoreStatus(
+            this.deps.mobileStore,
+            subscriptions,
+            actorId,
+            this.deps.clock,
+          );
+          if (status && storeBlocksPurchase(status)) conflict();
           const previous = await subscriptions.findForActor(subject.actorId);
           if (previous && subscriptionGrantsPlan(previous, this.deps.clock.now())) conflict();
         }

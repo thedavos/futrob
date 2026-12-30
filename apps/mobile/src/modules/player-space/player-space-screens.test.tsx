@@ -1,4 +1,4 @@
-import { AppState, Share, type AppStateStatus } from "react-native";
+import { AppState, Linking, Share, type AppStateStatus } from "react-native";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type {
@@ -118,6 +118,7 @@ afterEach(async () => {
   await clearSession();
   await SecureStore.deleteItemAsync("futrob.mobile.language");
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("a player of manual competitions alone", () => {
@@ -1080,4 +1081,33 @@ it("shows sample chemistry from a Free profile and returns to that profile", asy
   await user.click(screen.getByRole("button", { name: "Qué incluye Player Plus" }));
   await user.click(screen.getByRole("button", { name: "Volver a mi perfil" }));
   expect(await screen.findByRole("heading", { name: "Mi perfil" })).toBeInTheDocument();
+});
+
+it("opens Google Play management from a Free profile during a subscription pause", async () => {
+  vi.stubGlobal("__DEV__", true);
+  vi.stubEnv("EXPO_PUBLIC_REVENUECAT_TEST_API_KEY", "test_fixture");
+  const api = playerApi();
+  api.routes["/players/me/plan"] = json({
+    active: false,
+    personal: false,
+    eligible: false,
+    optedIn: false,
+    pausedStore: "play_store",
+  });
+  api.routes["/players/me/plan/store"] = json({
+    active: false,
+    canPurchase: false,
+    sandbox: true,
+    appUserId: "customer",
+    pausedStore: "play_store",
+  });
+  const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+  const user = userEvent.setup();
+  renderApp("/player/more");
+  await user.click(await screen.findByRole("button", { name: "Gestionar suscripción" }));
+  await waitFor(() =>
+    expect(open).toHaveBeenCalledWith("https://play.google.com/store/account/subscriptions"),
+  );
+  expect(screen.getByText("Free")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Free · Descubre Player Plus" })).toBeNull();
 });

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { Platform } from "react-native";
+import { FutrobApiError } from "@futrob/sdk";
+import { subscriptionStores } from "@/modules/account/subscription-stores";
+import { Linking, Platform } from "react-native";
 import type PurchasesSDK from "react-native-purchases";
 import type { CustomerInfo, PurchasesOffering } from "react-native-purchases";
 import { readLanguage, type MobileLanguage } from "@/modules/identity/mobile-copy";
@@ -24,6 +26,7 @@ export interface StoreChoice {
 export type StoreAction = "subscribe" | "restore" | "manage" | StoreChoice;
 export type StoreResult =
   | StoreChoice[]
+  | "managed"
   | "active"
   | "cancelled"
   | "waiting"
@@ -138,6 +141,52 @@ async function connectStore(
   return Purchases;
 }
 
+type CheckoutOutcome = "paid" | "restored" | "cancelled" | "unavailable" | "external";
+
+async function reservedCheckout(
+  current: () => boolean,
+  purchase: (renew: () => Promise<boolean>) => Promise<CheckoutOutcome>,
+): Promise<CheckoutOutcome> {
+  const billing = getFutrobClient().billing;
+  let reservationId: string | null;
+  try {
+    ({ reservationId } = await billing.playerStoreCheckout({ action: "reserve" }));
+  } catch (error) {
+    if (error instanceof FutrobApiError && error.status === 409) return "external";
+    throw error;
+  }
+  if (!reservationId) return "unavailable";
+  if (!current()) return "cancelled";
+  const id = reservationId;
+  const renew = async () => {
+    if (!current()) return false;
+    try {
+      const result = await billing.playerStoreCheckout({ action: "renew", reservationId: id });
+      return current() && result.reservationId === id;
+    } catch {
+      return false;
+    }
+  };
+  const timer = setInterval(() => void renew(), 5 * 60_000);
+  let release = false;
+  try {
+    const result = await purchase(renew);
+    release = result === "cancelled" || result === "restored";
+    return result;
+  } catch (error) {
+    release = purchaseFailure.safeParse(error).data?.userCancelled === true;
+    throw error;
+  } finally {
+    clearInterval(timer);
+    // Never open a second checkout on an ambiguous receipt or before server verification.
+    if (release && current()) {
+      await billing
+        .playerStoreCheckout({ action: "release", reservationId: id })
+        .catch(() => undefined);
+    }
+  }
+}
+
 async function checkout(
   Purchases: typeof PurchasesSDK,
   action: StoreChoice | "subscribe",
@@ -156,7 +205,10 @@ async function checkout(
         choice.price === action.price,
     );
     if (!selected) return "unavailable";
-    await Purchases.purchasePackage(selected.item);
+    return reservedCheckout(current, async () => {
+      await Purchases.purchasePackage(selected.item);
+      return "paid";
+    });
   } else if (
     offering.metadata.native_paywall !== true ||
     choices.length !== offering.availablePackages.length
@@ -168,12 +220,28 @@ async function checkout(
   } else {
     const { default: RevenueCatUI, PAYWALL_RESULT } = await import("react-native-purchases-ui");
     if (!current()) return "cancelled";
-    const result = await RevenueCatUI.presentPaywall({ offering, displayCloseButton: true });
-    if (result === PAYWALL_RESULT.CANCELLED) return "cancelled";
-    if (result === PAYWALL_RESULT.RESTORED) return "restored";
-    if (result !== PAYWALL_RESULT.PURCHASED) return "unavailable";
+    return reservedCheckout(current, async (renew) => {
+      let pending = false;
+      const result = await RevenueCatUI.presentPaywall({
+        offering,
+        displayCloseButton: true,
+        callbacks: {
+          // A suspended paywall may outlive its reservation. Revalidate at the purchase tap.
+          onPurchasePackageInitiated: ({ resume }) => {
+            if (pending) resume(false);
+            else void renew().then(resume);
+          },
+          onPurchaseError: ({ error }) => {
+            if (error.code === Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) pending = true;
+          },
+        },
+      });
+      if (pending) return "paid";
+      if (result === PAYWALL_RESULT.CANCELLED) return "cancelled";
+      if (result === PAYWALL_RESULT.RESTORED) return "restored";
+      return result === PAYWALL_RESULT.PURCHASED ? "paid" : "unavailable";
+    });
   }
-  return "paid";
 }
 
 export async function runPlayerStore(
@@ -197,7 +265,13 @@ export async function runPlayerStore(
     if (key.startsWith("test_") && !store.sandbox) return "unavailable";
     if (action !== "manage" && action !== "restore" && !store.canPurchase)
       return store.active ? "active" : "external";
-    if (action === "manage" && !store.active) return "external";
+    if (action === "manage" && !store.active) {
+      if (!store.pausedStore) return "external";
+      if (store.pausedStore !== "customer_center") {
+        await Linking.openURL(subscriptionStores[store.pausedStore].url);
+        return "managed";
+      }
+    }
     const Purchases = await connectStore(key, store.appUserId, current, refresh);
     if (!Purchases || !current()) return "cancelled";
     pendingCode = Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR;
@@ -223,6 +297,7 @@ export async function runPlayerStore(
     const verified = await billing.openPlayerStore();
     if (!current() || verified.appUserId !== store.appUserId) return "cancelled";
     if (verified.active) return "active";
+    if (action === "manage" && verified.pausedStore) return "managed";
     if (transaction === "paid") return "waiting";
     let info: CustomerInfo;
     try {

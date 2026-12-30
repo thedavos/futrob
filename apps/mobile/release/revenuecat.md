@@ -41,7 +41,7 @@ Las ofertas mixtas usan la selección de Futrob y excluyen compras vitalicias.
 
 ## 3. Separar los entornos
 
-Configura primero Postgres y la API. Aplica la [migración 0096](../../api/migrations/0096_player_store_customer.sql) por el proceso de despliegue del entorno. Para desarrollo utiliza una base privada con `DATABASE_URL` comprobada. Nunca ejecutes la migración local sobre una base compartida.
+Configura primero Postgres y la API. Aplica las migraciones [0096](../../api/migrations/0096_player_store_customer.sql) y [0097](../../api/migrations/0097_player_store_checkout.sql) por el proceso de despliegue del entorno. Publica la API y el BFF antes de distribuir la app que utiliza reservas. Las versiones móviles anteriores no reservan el pago. Para desarrollo utiliza una base privada con `DATABASE_URL` comprobada. Nunca ejecutes la migración local sobre una base compartida.
 
 | Destino                                                                          | App móvil, clave pública                                                              | API, solo en el servidor                                                               |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -69,9 +69,10 @@ import { PlayerStoreActions } from "@/modules/player-insights/player-store-actio
 
 export function PlayerSubscription() {
   const enabled = Boolean(storeKey());
-  const { free, personal } = usePlayerPlusAccess(undefined, enabled);
-  if (!enabled || (!free && !personal)) return null;
-  return <PlayerStoreActions manage={Boolean(personal)} />;
+  const { free, personal, pausedStore } = usePlayerPlusAccess(undefined, enabled);
+  const manage = Boolean(personal || pausedStore);
+  if (!enabled || (!free && !manage)) return null;
+  return <PlayerStoreActions manage={manage} />;
 }
 ```
 
@@ -79,10 +80,11 @@ La aplicación ya monta estas acciones en Perfil y en la vista previa de Player 
 
 1. Al pulsar una acción, `client.billing.openPlayerStore()` envía el Bearer a `POST /api/v1/players/me/plan/store`. La API deriva la cuenta y entrega un [identificador opaco](https://www.revenuecat.com/docs/customers/identifying-customers). El cliente no elige el titular.
 2. El controlador usa `configure` o `logIn`, lee `getCustomerInfo()` y consulta `entitlements.active.futrob_player_plus`. Al cambiar la sesión retira el listener y cierra la sesión de compras. Las respuestas de la sesión previa se descartan.
-3. Si puede comprar, consulta `getOfferings()` y utiliza `purchasePackage` en el selector propio o `presentPaywall` cuando está habilitado para una oferta exclusiva de suscripciones. El jugador también puede elegir `restorePurchases` o gestionar su compra activa con `presentCustomerCenter`. Cancelar el diálogo conserva el plan anterior. Si el pago queda pendiente, evita repetirlo y consulta el estado o restaura la compra.
+3. Tras consultar `getOfferings()`, la app reserva el pago con `client.billing.playerStoreCheckout({ action: "reserve" })` antes de ejecutar `purchasePackage` o abrir `presentPaywall`. La reserva dura 30 minutos. La app la renueva cada cinco minutos y comprueba su vigencia al pulsar Comprar en el paywall. Si la reserva se perdió, responde `resume(false)`. Una cancelación confirmada libera la reserva. Si el pago se completó, está pendiente o el resultado es incierto, la reserva se conserva hasta su vencimiento. El jugador también puede elegir `restorePurchases` o gestionar su compra activa con `presentCustomerCenter`. Cancelar el diálogo conserva el plan anterior. Si el pago queda pendiente, evita repetirlo y consulta el estado o restaura la compra.
 4. El [adaptador de la API](../../api/src/adapters/billing/revenuecat.ts) consulta [Subscribers REST v1](https://www.revenuecat.com/docs/api-v1) y verifica vigencia, entorno, gracia y reembolso. La aplicación solo concede análisis cuando el plan de Futrob está activo. La verificación es bajo demanda, sin depender de un webhook. Supervisa la latencia y los límites de RevenueCat. Si falla, se bloquea la compra y no se concede acceso nuevo.
 5. Con una renovación activa, abre «Eliminar cuenta». Verifica el aviso de cobro y los enlaces de App Store y Google Play incluso al cambiar de plataforma. Puedes iniciar el borrado sin cancelar la renovación. El plazo de 30 días es independiente del ciclo de cobro. Durante el plazo se deshabilitan nuevas compras y se puede cancelar el borrado. Al anonimizar se elimina el vínculo local con la tienda. Consulta [ADR-0030](../../../docs/adr/0030-account-deletion-by-anonymization.md).
-6. Comprueba también el caso inverso. Una suscripción de tienda vigente o con renovación pendiente bloquea una compra nueva en web y móvil. Durante una pausa con reanudación automática, el jugador pierde el acceso de tienda al terminar el periodo pagado. Verifica que el checkout web devuelve 409 sin crear un pedido y que, al vencer definitivamente la suscripción, se puede volver a comprar. Un pedido web abierto o el derecho personal o de creador bloquean otra compra desde la app. Borrar la cuenta de Futrob no cancela la renovación en Apple o Google.
+6. Comprueba también el caso inverso. Una suscripción de tienda vigente o con renovación pendiente bloquea una compra nueva en web y móvil. Durante una pausa con reanudación automática, el jugador pierde el acceso de tienda al terminar el periodo pagado. Comprueba que Perfil sigue mostrando «Gestionar suscripción» en Free y que abre la [gestión de Google Play](https://developer.android.com/google/play/billing/subscriptions) si la renovación corresponde a esa tienda. Si el proveedor no identifica la tienda, se abre Customer Center. Verifica que el checkout web devuelve 409 sin crear un pedido y que, al vencer definitivamente la suscripción, se puede volver a comprar. Un pedido web abierto o el derecho personal o de creador bloquean otra compra desde la app. Borrar la cuenta de Futrob no cancela la renovación en Apple o Google.
+7. Con el paywall abierto, intenta comprar en web con el mismo jugador. Comprueba el 409 y la ausencia de un pedido. Cancela el paywall, inicia la compra en web y verifica que el móvil no abre la tienda. Repite con la app suspendida más de 30 minutos y un pedido web nuevo antes de reanudar el paywall.
 
 ## 5. Verificar antes de publicar
 

@@ -34,6 +34,24 @@ describe("billing SDK resource", () => {
     expect(await client.billing.openPlayerStore()).toEqual(access);
   });
 
+  it("sends the reservation handle only in the authenticated request body", async () => {
+    const client = createFutrobClient({
+      baseUrl: "https://app.example.com/api/v1",
+      fetchImpl: mockFetch(async (input, init) => {
+        expect(requestUrl(input)).toBe("https://app.example.com/api/v1/players/me/plan/store");
+        expect(init?.method).toBe("PUT");
+        expect(JSON.parse(String(init?.body))).toEqual({
+          action: "release",
+          reservationId: "mine",
+        });
+        return Response.json({ reservationId: null });
+      }),
+    });
+    expect(
+      await client.billing.playerStoreCheckout({ action: "release", reservationId: "mine" }),
+    ).toEqual({ reservationId: null });
+  });
+
   it("reads personal billing status for the signed-in account without specifying an actor", async () => {
     const client = createFutrobClient({
       baseUrl: "https://app.example.com/api/v1",

@@ -63,7 +63,12 @@ describe("Player Plus native store", () => {
       token: "session",
       user: { id: "user", name: "Ada", email: "ada@example.test" },
     });
-    installFakeApi({ "/players/me/plan/store": () => Response.json(customer) });
+    installFakeApi({
+      "/players/me/plan/store": (_url, init) =>
+        init?.method === "PUT"
+          ? Response.json({ reservationId: "checkout-1" })
+          : Response.json(customer),
+    });
     sdk.getCustomerInfo.mockResolvedValue(inactive);
     sdk.getOfferings.mockResolvedValue({
       all: {
@@ -80,6 +85,102 @@ describe("Player Plus native store", () => {
   it("never configures the test store in a release", () => {
     vi.stubGlobal("__DEV__", false);
     expect(storeKey()).toBeUndefined();
+  });
+  it("never opens the paywall or charges a selected package if web took the checkout first", async () => {
+    installFakeApi({
+      "/players/me/plan/store": (_url, init) =>
+        init?.method === "PUT"
+          ? Response.json(
+              {
+                code: "billing.invalid_subscription",
+                messageKey: "errors.billing.invalid_subscription",
+              },
+              { status: 409 },
+            )
+          : Response.json(customer),
+    });
+    const generation = getSessionGeneration();
+    expect(await runPlayerStore("subscribe", generation, refresh)).toBe("external");
+    expect(
+      await runPlayerStore(
+        { product: "player_plus_monthly", period: "MONTHLY", price: "$3" },
+        generation,
+        refresh,
+      ),
+    ).toBe("external");
+    expect(paywall).not.toHaveBeenCalled();
+    expect(sdk.purchasePackage).not.toHaveBeenCalled();
+  });
+  it("reserves before displaying the paywall and releases only its own cancellation", async () => {
+    const events: unknown[] = [];
+    installFakeApi({
+      "/players/me/plan/store": (_url, init) => {
+        if (init?.method !== "PUT") return Response.json(customer);
+        const command = JSON.parse(String(init.body));
+        events.push(command);
+        return Response.json({ reservationId: command.action === "release" ? null : "checkout-1" });
+      },
+    });
+    paywall.mockImplementationOnce(async () => {
+      events.push("paywall");
+      return "CANCELLED";
+    });
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("cancelled");
+    expect(events).toEqual([
+      { action: "reserve" },
+      "paywall",
+      { action: "release", reservationId: "checkout-1" },
+    ]);
+  });
+  it("stops the native payment if the lease expired while the paywall was suspended", async () => {
+    installFakeApi({
+      "/players/me/plan/store": (_url, init) => {
+        if (init?.method !== "PUT") return Response.json(customer);
+        return JSON.parse(String(init.body)).action === "reserve"
+          ? Response.json({ reservationId: "old" })
+          : Response.json(
+              {
+                code: "billing.invalid_subscription",
+                messageKey: "errors.billing.invalid_subscription",
+              },
+              { status: 409 },
+            );
+      },
+    });
+    const resume = vi.fn();
+    paywall.mockImplementationOnce(async ({ callbacks }) => {
+      const allowed = await new Promise<boolean>((resolve) =>
+        callbacks.onPurchasePackageInitiated({ resume: resolve }),
+      );
+      resume(allowed);
+      return allowed ? "PURCHASED" : "CANCELLED";
+    });
+    await runPlayerStore("subscribe", getSessionGeneration(), refresh);
+    expect(resume).toHaveBeenCalledWith(false);
+  });
+  it("keeps a pending payment reserved and refuses another tap even if the paywall closes", async () => {
+    const actions: string[] = [];
+    installFakeApi({
+      "/players/me/plan/store": (_url, init) => {
+        if (init?.method !== "PUT") return Response.json(customer);
+        actions.push(JSON.parse(String(init.body)).action);
+        return Response.json({ reservationId: "checkout-1" });
+      },
+    });
+    const attempts: boolean[] = [];
+    paywall.mockImplementationOnce(async ({ callbacks }) => {
+      const attempt = () =>
+        new Promise<boolean>((resume) => callbacks.onPurchasePackageInitiated({ resume }));
+      attempts.push(await attempt());
+      callbacks.onPurchaseError({
+        error: { code: sdk.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR },
+      });
+      attempts.push(await attempt());
+      return "CANCELLED";
+    });
+    expect(await runPlayerStore("subscribe", getSessionGeneration(), refresh)).toBe("waiting");
+    expect(attempts).toEqual([true, false]);
+    expect(actions).toEqual(["reserve", "renew"]);
   });
   it("opens a subscription-only paywall and leaves Free intact on cancellation", async () => {
     paywall.mockResolvedValue("CANCELLED");

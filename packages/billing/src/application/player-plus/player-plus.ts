@@ -29,10 +29,19 @@ import type {
   ResolveOrganizationEntitlementsUseCase,
 } from "../resolve-entitlements/resolve-entitlements.use-case.ts";
 
+type StoreCheckoutCommand =
+  | { action: "reserve" }
+  | { action: "renew" | "release"; reservationId: string };
+
+// Keep a crashed device from blocking checkout indefinitely. Live paywalls renew every five minutes.
+const CHECKOUT_LEASE_MS = 30 * 60 * 1000;
+
 export interface PlayerPlusStore extends SubscriptionRepository {
   withActorLock<T>(id: ActorId, fn: () => Promise<T>): Promise<T>;
   storeCustomer(id: ActorId): Promise<string | null>;
   ensureStoreCustomer(id: ActorId): Promise<string | null>;
+  storeCheckout(id: ActorId, now: Date): Promise<string | null>;
+  saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null): Promise<void>;
   optedIn(id: ActorId): Promise<boolean>;
   setOptIn(id: ActorId, enabled: boolean, now: Date): Promise<void>;
   actorExists(id: ActorId): Promise<boolean>;
@@ -41,6 +50,7 @@ export interface PlayerPlusStore extends SubscriptionRepository {
 interface PlayerStoreStatus {
   readonly active: boolean;
   readonly renewalPending: boolean;
+  readonly renewalStore?: "play_store" | "app_store";
 }
 
 export interface PlayerStorePort {
@@ -51,6 +61,11 @@ export interface PlayerStorePort {
 // A paused subscription can resume billing even while access is suspended.
 export function storeBlocksPurchase(status: PlayerStoreStatus): boolean {
   return status.active || status.renewalPending;
+}
+
+function pausedStore(status: PlayerStoreStatus | null) {
+  if (!status || status.active || !status.renewalPending) return {};
+  return { pausedStore: status.renewalStore ?? ("customer_center" as const) };
 }
 
 export async function mobileStoreStatus(
@@ -96,18 +111,24 @@ export class PlayerPlus {
       this.deps.subscriptions.optedIn(actorId),
       this.eligible(actorId),
     ]);
-    const personal = rights.playerPremiumInsights || (await this.hasStoreAccess(actorId));
-    return { personal, eligible, optedIn, active: personal || (eligible && optedIn) };
+    const status = rights.playerPremiumInsights ? null : await this.readStoreStatus(actorId);
+    const personal = rights.playerPremiumInsights || Boolean(status?.active);
+    return {
+      personal,
+      eligible,
+      optedIn,
+      active: personal || (eligible && optedIn),
+      ...pausedStore(status),
+    };
   }
 
-  private async hasStoreAccess(actorId: ActorId) {
+  private async readStoreStatus(actorId: ActorId) {
     const { mobileStore, subscriptions, clock } = this.deps;
     try {
-      const status = await mobileStoreStatus(mobileStore, subscriptions, actorId, clock);
-      return status?.active ?? false;
+      return await mobileStoreStatus(mobileStore, subscriptions, actorId, clock);
     } catch (cause) {
       // Keep independently granted access available during a store outage.
-      if (cause instanceof PaymentProviderUnavailable) return false;
+      if (cause instanceof PaymentProviderUnavailable) return null;
       throw cause;
     }
   }
@@ -117,23 +138,48 @@ export class PlayerPlus {
     if (!mobileStore) return null;
     const appUserId = await subscriptions.ensureStoreCustomer(actorId);
     if (!appUserId) return null;
-    const [status, rights, eligible, order] = await Promise.all([
-      mobileStore.status(appUserId, clock.now()),
-      personal.execute(actorId),
-      this.eligible(actorId),
-      payments?.current({ type: "actor", actorId }),
-    ]);
+    const status = await mobileStore.status(appUserId, clock.now());
+    // Reservation runs on one transaction connection. Stop at the first purchase blocker.
+    const canPurchase =
+      accountActive &&
+      !storeBlocksPurchase(status) &&
+      !(await subscriptions.storeCheckout(actorId, clock.now())) &&
+      !(await payments?.current({ type: "actor", actorId })) &&
+      !(await personal.execute(actorId)).playerPremiumInsights &&
+      !(await this.eligible(actorId));
     return {
       appUserId,
       sandbox: mobileStore.sandbox,
       active: status.active,
-      canPurchase:
-        accountActive &&
-        !storeBlocksPurchase(status) &&
-        !order &&
-        !rights.playerPremiumInsights &&
-        !eligible,
+      ...pausedStore(status),
+      canPurchase,
     };
+  }
+
+  async storeCheckout(actorId: ActorId, accountActive: boolean, command: StoreCheckoutCommand) {
+    const { subscriptions, clock, ids } = this.deps;
+    return subscriptions.withActorLock(actorId, async () => {
+      if (!accountActive && command.action !== "release") return null;
+      let reservationId: string;
+      if (command.action === "reserve") {
+        const store = await this.openStore(actorId, accountActive);
+        if (!store?.canPurchase) return null;
+        reservationId = ids.generate();
+      } else {
+        const current = await subscriptions.storeCheckout(actorId, clock.now());
+        if (current !== command.reservationId) return null;
+        if (command.action === "release") {
+          await subscriptions.saveStoreCheckout(actorId, null);
+          return { reservationId: null };
+        }
+        reservationId = current;
+      }
+      await subscriptions.saveStoreCheckout(actorId, {
+        id: reservationId,
+        expiresAt: new Date(clock.now().getTime() + CHECKOUT_LEASE_MS),
+      });
+      return { reservationId };
+    });
   }
 
   async setOptIn(actorId: ActorId, enabled: boolean) {

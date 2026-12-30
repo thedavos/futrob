@@ -104,6 +104,23 @@ export class PostgresSubscriptionRepository implements SubscriptionRepository {
     return result.rows[0]?.store_customer_id ?? null;
   }
 
+  async storeCheckout(id: ActorId, now: Date) {
+    const result = await getPgExecutor(this.pool).query<{ store_checkout_id: string }>(
+      `SELECT store_checkout_id FROM billing_player_plus_preferences
+       WHERE actor_id = $1 AND store_checkout_until > $2`,
+      [id, now],
+    );
+    return result.rows[0]?.store_checkout_id ?? null;
+  }
+  async saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null) {
+    const result = await getPgExecutor(this.pool).query(
+      `UPDATE billing_player_plus_preferences SET store_checkout_id=$2,store_checkout_until=$3
+       WHERE actor_id=$1 AND store_customer_id IS NOT NULL`,
+      [id, checkout?.id ?? null, checkout?.expiresAt ?? null],
+    );
+    if (result.rowCount !== 1) throw new Panic("Missing store customer during checkout");
+  }
+
   async optedIn(id: ActorId) {
     const result = await getPgExecutor(this.pool).query<{ enabled: boolean }>(
       "SELECT enabled FROM billing_player_plus_preferences WHERE actor_id=$1",
@@ -307,6 +324,15 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
     this.storeCustomers.set(id, customer);
     return customer;
   }
+  private readonly storeCheckouts = new Map<ActorId, { id: string; expiresAt: Date }>();
+  async storeCheckout(id: ActorId, now: Date) {
+    const checkout = this.storeCheckouts.get(id);
+    return checkout && checkout.expiresAt > now ? checkout.id : null;
+  }
+  async saveStoreCheckout(id: ActorId, checkout: { id: string; expiresAt: Date } | null) {
+    if (checkout) this.storeCheckouts.set(id, checkout);
+    else this.storeCheckouts.delete(id);
+  }
   private readonly optedActors = new Set<ActorId>();
   async actorExists() {
     return true;
@@ -397,37 +423,4 @@ export class InMemoryPlanChangeAuditRepository implements PlanChangeAuditReposit
       .sort((a, b) => compareTime(b.occurredAt, a.occurredAt) || b.id.localeCompare(a.id))
       .slice(0, limit);
   }
-}
-
-/** An order that is still being paid or will renew (ADR-0030). */
-const OPEN_RENEWAL_SQL = `phase <> 'closed' AND NOT (phase = 'active' AND ending)`;
-
-/** Keep management available until checkout is closed or renewal has been stopped. */
-export async function hasPlayerRenewal(pool: Pool, actorId: ActorId) {
-  const orders = await getPgExecutor(pool).query(
-    `SELECT 1 FROM billing_orders WHERE actor_id = $1 AND ${OPEN_RENEWAL_SQL}`,
-    [actorId],
-  );
-  return !!orders.rowCount;
-}
-
-/** Of the given organizations, those whose plan is still being paid or will renew. */
-export async function listOrganizationsWithRenewal(
-  pool: Pool,
-  organizationIds: readonly OrganizationId[],
-): Promise<ReadonlySet<OrganizationId>> {
-  if (organizationIds.length === 0) return new Set();
-  const orders = await getPgExecutor(pool).query<{ organization_id: string }>(
-    `SELECT DISTINCT organization_id FROM billing_orders
-     WHERE organization_id = ANY($1) AND ${OPEN_RENEWAL_SQL}`,
-    [organizationIds],
-  );
-  return new Set(orders.rows.map((row) => asOrganizationId(row.organization_id)));
-}
-
-/** ADR-0030 keeps actor tombstones and historical audit entries, but no personal settings. */
-export async function removeDeletedActorBilling(pool: Pool, actorId: ActorId) {
-  const db = getPgExecutor(pool);
-  await db.query("DELETE FROM billing_player_plus_preferences WHERE actor_id=$1", [actorId]);
-  await db.query("DELETE FROM billing_subscriptions WHERE actor_id=$1", [actorId]);
 }

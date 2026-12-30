@@ -1,3 +1,4 @@
+import { subscriptionStores } from "./subscription-stores";
 import { useState } from "react";
 import { Alert, Linking, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -39,11 +40,6 @@ function deletionRefused(error: Error): boolean {
   );
 }
 
-const subscriptionStores = [
-  { name: "App Store", url: "https://apps.apple.com/account/subscriptions/" },
-  { name: "Google Play", url: "https://play.google.com/store/account/subscriptions" },
-];
-
 export function DeleteAccountScreen() {
   const router = useRouter();
   const { copy, language, t } = useAccountCopy();
@@ -76,7 +72,7 @@ export function DeleteAccountScreen() {
         <Text>{copy.deleteIntro}</Text>
         <View style={{ gap: theme.spacing[2] }}>
           <Text>{copy.deleteStoreNotice}</Text>
-          {subscriptionStores.map(({ name, url }) => (
+          {Object.values(subscriptionStores).map(({ name, url }) => (
             <Button
               key={name}
               variant="outline"
