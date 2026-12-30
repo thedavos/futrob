@@ -11,10 +11,13 @@ import {
 } from "@tanstack/react-query";
 import type {
   AssociateMyPlayerExternalClubRequest,
-  MyEntryInvitationDto,
   PlayerGameAccountInputDto,
 } from "@futrob/api-contracts";
-import { FutrobApiError, resolvePersonalExternalClubId } from "@futrob/sdk";
+import {
+  entryInvitationDisplayStatus,
+  FutrobApiError,
+  resolvePersonalExternalClubId,
+} from "@futrob/sdk";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import { getSessionGeneration, type SessionGeneration } from "@/modules/identity/session-store";
 import {
@@ -237,19 +240,19 @@ export function useRosterInvitations() {
   });
 }
 
-/** The API keeps an unanswered invitation as pending after its deadline; here it is over. */
-function withExpiry(invitation: MyEntryInvitationDto) {
-  const { expiresAt, status } = invitation;
-  const expired =
-    status === "pending" && expiresAt !== null && new Date(expiresAt).getTime() <= Date.now();
-  return { ...invitation, status: expired ? ("expired" as const) : status };
-}
-
 export function useEntryInvitations() {
   const generation = useSessionGeneration();
   return useQuery({
     queryKey: mobileQueryKeys.playerSpace(generation, "entry-invitations"),
     queryFn: ({ signal }) => getFutrobClient().entryInvitations.listMine({ signal }),
-    select: (data) => ({ invitations: data.invitations.map(withExpiry) }),
+    select: (data) => {
+      const now = new Date();
+      return {
+        invitations: data.invitations.map((item) => ({
+          ...item,
+          status: entryInvitationDisplayStatus(item, now),
+        })),
+      };
+    },
   });
 }

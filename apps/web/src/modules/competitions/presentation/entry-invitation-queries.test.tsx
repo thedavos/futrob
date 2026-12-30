@@ -162,6 +162,25 @@ describe("revoking a sent entry invitation", () => {
     ]);
   });
 
+  it("shows the expired invitation as revoked once the player is invited again", async () => {
+    inviteTeamCaptain.mockResolvedValue({ ...invitation("a2"), inviteeActorId: "actor-a" });
+    const { result, statuses } = renderCommands();
+
+    await act(async () => {
+      await result.current.invite.mutateAsync({
+        inviteeActorId: "actor-a",
+        inviteeLabel: "Capitán a",
+        message: null,
+      });
+    });
+
+    expect(statuses()).toEqual([
+      ["a2", "pending"],
+      ["a", "revoked"],
+      ["b", "pending"],
+    ]);
+  });
+
   it("refreshes the sent list when an invite confirms before the initial list load finishes", async () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     let listCalls = 0;

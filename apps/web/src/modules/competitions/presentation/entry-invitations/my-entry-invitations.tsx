@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Link } from "@tanstack/react-router";
 import type { MyEntryInvitationDto } from "@futrob/api-contracts";
+import { entryInvitationDisplayStatus } from "@futrob/sdk";
 import { applyStyles } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { TrophyIcon } from "@phosphor-icons/react";
@@ -27,9 +28,7 @@ const styles = stylex.create({
 });
 export function pendingEntryInvitations(invitations: readonly MyEntryInvitationDto[], now: Date) {
   return invitations.filter(
-    (invitation) =>
-      invitation.status === "pending" &&
-      (invitation.expiresAt === null || new Date(invitation.expiresAt) > now),
+    (invitation) => entryInvitationDisplayStatus(invitation, now) === "pending",
   );
 }
 

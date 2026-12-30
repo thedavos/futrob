@@ -34,6 +34,12 @@ export interface InviteTeamCaptainInput extends EntryInvitationScope {
   readonly message?: string | null;
 }
 
+export interface InviteTeamCaptainOutput {
+  readonly invitation: EntryInvitation;
+  /** The expired invitation this one replaces, now revoked, if there was one. */
+  readonly replaced: EntryInvitation | null;
+}
+
 /**
  * Invites one player to bring a team; they become its captain when they accept. An earlier
  * invitation that expired unanswered is withdrawn, since only one per player may be pending.
@@ -52,7 +58,7 @@ export class InviteTeamCaptainUseCase {
 
   async execute(
     input: InviteTeamCaptainInput,
-  ): Promise<Result<EntryInvitation, InviteTeamCaptainError>> {
+  ): Promise<Result<InviteTeamCaptainOutput, InviteTeamCaptainError>> {
     const message = input.message?.trim() || null;
     if (message && message.length > ENTRY_INVITATION_MESSAGE_MAX_LENGTH) {
       return err(
@@ -70,23 +76,18 @@ export class InviteTeamCaptainUseCase {
       input.inviteeActorId,
     );
     const now = this.deps.clock.now();
-    if (pending && !isEntryInvitationExpired(pending, now)) {
-      return err(
-        new EntryInvitationPendingConflict({
-          code: "competitions.entry_invitation_pending_conflict",
-          message: "The player already has a pending invitation to this competition",
-        }),
-      );
-    }
-    if (pending) {
-      await this.deps.invitations.updatePending({
-        ...pending,
-        status: ENTRY_INVITATION_STATUS.revoked,
-        respondedAt: now,
-      });
-    }
-    return ok(
-      await this.deps.invitations.create({
+    if (pending && !isEntryInvitationExpired(pending, now)) return err(pendingConflict());
+    const replaced = pending
+      ? await this.deps.invitations.updatePending({
+          ...pending,
+          status: ENTRY_INVITATION_STATUS.revoked,
+          respondedAt: now,
+        })
+      : null;
+    // Someone else closed the expired one first, most likely by inviting the player again.
+    if (pending && !replaced) return err(pendingConflict());
+    return ok({
+      invitation: await this.deps.invitations.create({
         id: this.deps.ids.generate(),
         organizationId: input.organizationId,
         competitionId: input.competitionId,
@@ -102,6 +103,14 @@ export class InviteTeamCaptainUseCase {
         respondedAt: null,
         acceptedEntryId: null,
       }),
-    );
+      replaced,
+    });
   }
+}
+
+function pendingConflict(): EntryInvitationPendingConflict {
+  return new EntryInvitationPendingConflict({
+    code: "competitions.entry_invitation_pending_conflict",
+    message: "The player already has a pending invitation to this competition",
+  });
 }

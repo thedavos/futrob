@@ -1,5 +1,5 @@
 import { createOrganizationCompetitionFixture } from "@/http/organization-competition.fixture.ts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   entryInvitationLinkResponseSchema,
   listActivitiesResponseSchema,
@@ -213,6 +213,37 @@ describe("apps/api http entry invitations", () => {
     });
     expect(preview.status).toBe(400);
     expect(await preview.json()).toMatchObject({ code: "competitions.entry_invitation_revoked" });
+  });
+
+  it("replaces an expired invitation and closes its activity", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-01T12:00:00.000Z") });
+    try {
+      const app = buildApp(stubFetch);
+      const organizer = "actor-entry-organizer-expiry";
+      const invitee = "actor-entry-expiry";
+      const { organizationId, base } = await competition(app, organizer);
+      await player(app, invitee, "expiry");
+      const invite = async () =>
+        parseResponse(
+          sentEntryInvitationSchema,
+          await post(app, base, organizer, { inviteeActorId: invitee, inviteeLabel: "expiry" }),
+        );
+      const first = await invite();
+      vi.setSystemTime(new Date("2026-11-15T12:00:00.000Z"));
+      const second = await invite();
+
+      const feed = await parseResponse(
+        listActivitiesResponseSchema,
+        await app.request(`/v1/organizations/${organizationId}/activities`, {
+          headers: serviceHeaders(organizer),
+        }),
+      );
+      const statuses = new Map(feed.activities.map((item) => [item.resourceId, item.status]));
+      expect(statuses.get(first.id)).toBe("closed");
+      expect(statuses.get(second.id)).toBe("open");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("marks each candidate as entered, invited or free in one search", async () => {

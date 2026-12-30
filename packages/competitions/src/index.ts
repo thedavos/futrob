@@ -149,6 +149,7 @@ export type { EntryInvitationCodePort } from "./domain/ports/entry-invitation-co
 export {
   InviteTeamCaptainUseCase,
   type InviteTeamCaptainInput,
+  type InviteTeamCaptainOutput,
 } from "./application/entry-invitations/invite-team-captain.use-case.ts";
 export {
   EnsureEntryInvitationLinkUseCase,

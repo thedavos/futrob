@@ -64,11 +64,19 @@ export function useEntryInvitationCommands(organizationId: string, competitionId
         queryClient.getQueryData<ListSentEntryInvitationsResponse>(sentKey) !== undefined;
       queryClient.setQueryData<ListSentEntryInvitationsResponse>(sentKey, (current) => {
         if (!current) return { invitations: [created] };
-        const exists = current.invitations.some((item) => item.id === created.id);
+        // Only one per player can be pending: inviting again withdraws an expired one.
+        const others = current.invitations.map((item) =>
+          item.id !== created.id &&
+          item.inviteeActorId === created.inviteeActorId &&
+          item.status === "pending"
+            ? { ...item, status: "revoked" as const, respondedAt: created.createdAt }
+            : item,
+        );
+        const exists = others.some((item) => item.id === created.id);
         return {
           invitations: exists
-            ? current.invitations.map((item) => (item.id === created.id ? created : item))
-            : [created, ...current.invitations],
+            ? others.map((item) => (item.id === created.id ? created : item))
+            : [created, ...others],
         };
       });
       await Promise.all([

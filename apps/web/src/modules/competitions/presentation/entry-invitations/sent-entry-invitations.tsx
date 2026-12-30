@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import type { SentEntryInvitationDto } from "@futrob/api-contracts";
+import { entryInvitationDisplayStatus } from "@futrob/sdk";
 import { Alert, AlertDescription, applyStyles, Button, typography } from "@futrob/ui";
 import { StatusBadge } from "@/shared/presentation/status/status-badge.tsx";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -49,19 +50,6 @@ const styles = stylex.create({
   },
 });
 
-type SentStatus = "pending" | "accepted" | "declined" | "revoked" | "expired";
-
-function sentStatus(invitation: SentEntryInvitationDto, now: Date): SentStatus {
-  if (
-    invitation.status === "pending" &&
-    invitation.expiresAt !== null &&
-    new Date(invitation.expiresAt).getTime() <= now.getTime()
-  ) {
-    return "expired";
-  }
-  return invitation.status;
-}
-
 /** Directed invitations the organizer sent for the competition, with revoke. */
 export function SentEntryInvitations({
   invitations,
@@ -81,7 +69,7 @@ export function SentEntryInvitations({
   const { t } = useI18n();
   if (invitations.length === 0) return null;
   const pending = invitations.filter(
-    (invitation) => sentStatus(invitation, now) === "pending",
+    (invitation) => entryInvitationDisplayStatus(invitation, now) === "pending",
   ).length;
   return (
     <section aria-labelledby="sent-entry-invitations" {...applyStyles(styles.section)}>
@@ -100,7 +88,7 @@ export function SentEntryInvitations({
       ) : null}
       <ul {...applyStyles(styles.list)}>
         {invitations.map((invitation) => {
-          const status = sentStatus(invitation, now);
+          const status = entryInvitationDisplayStatus(invitation, now);
           const label =
             invitation.inviteeLabel ?? t("competitions.entryInvitation.sent.playerFallback");
           return (

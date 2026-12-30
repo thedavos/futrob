@@ -19,6 +19,10 @@ export {
 } from "./conditional-reads.ts";
 export { httpResponseBodySchema, type HttpResponseBody } from "./wire-body.ts";
 export { buildRosterInvitationShareUrl } from "./roster-invitation-share-url.ts";
+export {
+  entryInvitationDisplayStatus,
+  type EntryInvitationDisplayStatus,
+} from "./entry-invitation-status.ts";
 export { buildEntryInvitationShareUrl, buildWhatsAppShareUrl } from "./entry-invitation-share.ts";
 
 export type { ActivitiesResource, ListActivitiesInput } from "./resources/activities.ts";
