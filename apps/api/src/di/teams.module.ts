@@ -60,6 +60,7 @@ import {
 import {
   CompetitionRulesRosterCapacityPort,
   InMemoryCompetitionRosterStateRepository,
+  RepositoryCompetitionPlatformReader,
   PostgresCompetitionRosterStateRepository,
 } from "@/adapters/teams/roster-state.repository.ts";
 import {
@@ -246,6 +247,7 @@ export function createTeamsModule(input: {
       tokens: rosterInvitationTokens,
       authorization: input.authorization,
       entryGate: input.entryGate,
+      competitionPlatforms: new RepositoryCompetitionPlatformReader(input.competitions),
       ...shared,
     }),
     listMyRosterInvitations: new ListMyRosterInvitationsUseCase({

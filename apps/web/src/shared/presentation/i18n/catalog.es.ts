@@ -3924,6 +3924,8 @@ export const es = {
     "No se pudieron confirmar. Las acciones están deshabilitadas.",
   "errors.teams.invitee_not_found":
     "No encontramos ese ID de juego en Futrob. Revisa el ID o comparte un enlace individual.",
+  "errors.teams.invitee_identifier_conflict":
+    "Varios jugadores usan ese ID de juego. Comparte un enlace individual con quien quieras invitar.",
   "errors.teams.roster_full": "La plantilla ya alcanzó su cupo máximo.",
   "errors.teams.roster_entry_inactive":
     "Este equipo ya no está activo en la competición. No se pueden cambiar plantillas.",

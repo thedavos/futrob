@@ -50,6 +50,7 @@ export type {
   ExternalClubCrestRequest,
   ExternalClubCrestSourcePort,
 } from "./domain/ports/external-club-crest.port.ts";
+export type { CompetitionPlatformReader } from "./domain/ports/competition-platform.reader.ts";
 export type { RosterCapacityPort } from "./domain/ports/roster-capacity.port.ts";
 export type { RosterEntryGatePort } from "./domain/ports/roster-entry-gate.port.ts";
 export type {
