@@ -123,6 +123,8 @@ describe("expected-failure filter", () => {
     "EAI_AGAIN",
     "UND_ERR_CONNECT_TIMEOUT",
     "CERT_HAS_EXPIRED",
+    "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "INVALID_CA",
   ])("reports a driver or network error with code %s", (code) => {
     const originalException = Object.assign(new Error("connection failed"), { code });
     expect(filterAndScrubSentryEvent({ extra: { ok: true } }, { originalException })).toEqual(

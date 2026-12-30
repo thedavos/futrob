@@ -56,7 +56,7 @@ const SENSITIVE_KEY =
  * system errors (`ECONNREFUSED`), and Node, undici and TLS failures (`ERR_…`, `CERT_…`).
  */
 const INFRASTRUCTURE_CODE =
-  /^((?=.*\d)[0-9A-Z]{5}|E[A-Z0-9]+|(EAI|ERR|UND_ERR|HPE)_.+|.*_?CERT(_.+)?)$/;
+  /^((?=.*\d)[0-9A-Z]{5}|E[A-Z0-9]+|(EAI|ERR|UND_ERR|HPE)_.+|.*_?CERT(_.+)?|UNABLE_TO_(DECODE|DECRYPT|GET|VERIFY)_.+|INVALID_CA)$/;
 const expectedFailureSchema = z.object({
   code: z
     .string()
