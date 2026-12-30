@@ -28,6 +28,9 @@ export const metaHealthRoute = defineRoute({
     description: "Current service and database health",
     schema: HealthResponse,
   },
+  extraResponses: {
+    503: { description: "The database does not answer", schema: HealthResponse },
+  },
 });
 
 export const getPerformanceDiagnosticsRoute = defineRoute({

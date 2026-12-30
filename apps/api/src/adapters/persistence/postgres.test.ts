@@ -1,5 +1,10 @@
+import { createServer, type Socket } from "node:net";
 import { describe, expect, it } from "vite-plus/test";
-import { createPostgresPool, createRateLimitPostgresPool } from "./postgres.ts";
+import {
+  createPostgresHealth,
+  createPostgresPool,
+  createRateLimitPostgresPool,
+} from "./postgres.ts";
 
 // pg opens no connection until a query, so these pools never reach a server.
 const DATABASE_URL = "postgres://futrob:unused@127.0.0.1:1/futrob";
@@ -89,6 +94,37 @@ describe.skipIf(!testDatabaseUrl)("Postgres pools on Postgres", () => {
       await expect(pool.query("SELECT 1 AS ok")).resolves.toMatchObject({ rows: [{ ok: 1 }] });
     } finally {
       await pool.end();
+    }
+  });
+});
+
+describe("Postgres health probe", () => {
+  it("reports an error when an open connection stops answering", async () => {
+    const sockets: Socket[] = [];
+    // Accepts the login, then keeps the socket open and never answers the query.
+    const silent = createServer((socket) => {
+      sockets.push(socket);
+      socket.once("data", () => {
+        const authenticationOk = Buffer.from([0x52, 0, 0, 0, 8, 0, 0, 0, 0]);
+        const readyForQuery = Buffer.from([0x5a, 0, 0, 0, 5, 0x49]);
+        socket.write(Buffer.concat([authenticationOk, readyForQuery]));
+      });
+    });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const address = silent.address();
+    if (!address || typeof address === "string") throw new Error("Missing server address");
+    const pool = createPostgresPool(
+      `postgres://futrob:unused@127.0.0.1:${address.port}/futrob`,
+      () => undefined,
+    );
+    const health = createPostgresHealth(pool, 50);
+    try {
+      await expect(health.check()).resolves.toBe("error");
+      expect(sockets).toHaveLength(1);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await health.close();
+      silent.close();
     }
   });
 });

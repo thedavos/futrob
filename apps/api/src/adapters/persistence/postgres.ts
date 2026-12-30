@@ -145,11 +145,17 @@ export function createRateLimitPostgresPool(
   return pool;
 }
 
+/** With the pool's connection wait, it must stay under the 15 s that uptime checks allow. */
+const HEALTH_QUERY_TIMEOUT_MS = 5_000;
+
 /**
  * Lazy Postgres health probe. Without a pool it reports `skipped` so the API
  * boots without a database.
  */
-export function createPostgresHealth(pool: Pool | undefined): PostgresHealth {
+export function createPostgresHealth(
+  pool: Pool | undefined,
+  timeoutMs = HEALTH_QUERY_TIMEOUT_MS,
+): PostgresHealth {
   if (!pool) {
     return {
       check: () => Promise.resolve("skipped"),
@@ -157,10 +163,12 @@ export function createPostgresHealth(pool: Pool | undefined): PostgresHealth {
     };
   }
 
+  // `statement_timeout` runs on the server, so it cannot bound a connection that went silent.
+  const probe = { text: "SELECT 1", query_timeout: timeoutMs };
   return {
     async check() {
       try {
-        await pool.query("SELECT 1");
+        await pool.query(probe);
         return "ok";
       } catch {
         return "error";
