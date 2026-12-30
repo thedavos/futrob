@@ -759,4 +759,39 @@ describe.each(rosterReadCases)("%s roster reads by teams", (_name, createReposit
       expect((await states.findByTeams(...read)).size).toBe(0);
     }
   });
+
+  it("empties one team's roster and leaves other teams and competitions alone", async () => {
+    const { rosters } = await createRepositories();
+    const organizationId = asOrganizationId("org-1");
+    const [first, second] = [asCompetitionId("competition-1"), asCompetitionId("competition-2")];
+    const [teamA, teamB] = [asTeamId("team-a"), asTeamId("team-b")];
+    const add = (
+      id: string,
+      playerProfileId: string,
+      competitionId: typeof first,
+      teamId: typeof teamA,
+    ) =>
+      rosters.add({
+        id,
+        organizationId,
+        competitionId,
+        teamId,
+        playerProfileId,
+        gameAccountId: null,
+        role: "player",
+        createdAt,
+      });
+    await add("m-1", "profile-1", first, teamA);
+    await add("m-2", "profile-2", first, teamB);
+    await add("m-3", "profile-1", second, teamA);
+
+    await rosters.removeByTeam(asOrganizationId("org-2"), first, teamA);
+    expect(await rosters.listByTeam(organizationId, first, teamA)).toHaveLength(1);
+    await rosters.removeByTeam(organizationId, first, teamA);
+
+    expect(await rosters.listByTeam(organizationId, first, teamA)).toEqual([]);
+    expect(await rosters.listByTeam(organizationId, first, teamB)).toHaveLength(1);
+    expect(await rosters.listByTeam(organizationId, second, teamA)).toHaveLength(1);
+    expect((await add("m-4", "profile-1", first, teamB))?.teamId).toBe(teamB);
+  });
 });

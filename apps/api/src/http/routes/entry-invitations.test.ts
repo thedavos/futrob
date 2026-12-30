@@ -2,6 +2,7 @@ import { createOrganizationCompetitionFixture } from "@/http/organization-compet
 import { describe, expect, it } from "vite-plus/test";
 import {
   entryInvitationLinkResponseSchema,
+  listCompetitionParticipantsResponseSchema,
   listActivitiesResponseSchema,
   publicEntryInvitationLinkSchema,
   searchEntryInviteesResponseSchema,
@@ -163,6 +164,46 @@ describe("apps/api http entry invitations", () => {
       headers: serviceHeaders(organizer),
     });
     expect(await searchAfter.json()).toMatchObject({ players: [{ inCompetition: true }] });
+  });
+
+  it("frees the players of a team the organizer removes to join another team", async () => {
+    const app = buildApp(stubFetch);
+    const organizer = "actor-entry-organizer-removal";
+    const captain = "actor-entry-removed-captain";
+    const { organizationId, competitionId, base } = await competition(app, organizer);
+    await player(app, captain, "RemovedCaptain");
+    const enter = async (teamName: string, creationKey: string) => {
+      const sent = await parseResponse(
+        sentEntryInvitationSchema,
+        await post(app, base, organizer, { inviteeActorId: captain, inviteeLabel: "captain" }),
+      );
+      return post(app, `/v1/entry-invitations/${sent.id}/accept`, captain, {
+        teamName,
+        creationKey,
+      });
+    };
+    expect((await enter("Primero", "entry-removal-0001")).status).toBe(201);
+    const participantsPath = `/v1/organizations/${organizationId}/competitions/${competitionId}/participants`;
+    const { participants } = await parseResponse(
+      listCompetitionParticipantsResponseSchema,
+      await app.request(participantsPath, { headers: serviceHeaders(organizer) }),
+    );
+    const entryPath = `${participantsPath}/${participants[0]?.id}`;
+
+    const denied = await app.request(entryPath, {
+      method: "DELETE",
+      headers: serviceHeaders(captain),
+    });
+    expect(denied.status).toBe(403);
+    const removed = await app.request(entryPath, {
+      method: "DELETE",
+      headers: serviceHeaders(organizer),
+    });
+    expect(removed.status).toBe(204);
+
+    const again = await enter("Segundo", "entry-removal-0002");
+    expect(again.status).toBe(201);
+    expect(await again.json()).toMatchObject({ application: { teamName: "Segundo" } });
   });
 
   it("lets the invited player decline and the organizer revoke", async () => {

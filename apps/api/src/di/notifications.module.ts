@@ -363,6 +363,8 @@ export function createActivityFeed(input: {
         register: competitions.registerTeamEntry,
         approve: competitions.approveTeamEntry,
         reject: competitions.rejectTeamEntry,
+        remove: competitions.removeParticipant,
+        rosters: input.teams.repositories.rosters,
       }),
       ...createScheduleChangeCommands({
         transaction: input.transaction,
