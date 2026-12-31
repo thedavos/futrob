@@ -392,7 +392,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
       competitions: competitions.repository,
       recorded: activityFeed.notifications.activities,
       writer: activityFeed.notifications.writer,
-      readers: { competitions: competitions.repository, teams: teams.repositories.teams },
+      teams: teams.repositories.teams,
       transaction,
       clock,
       windowMinutes: DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES,

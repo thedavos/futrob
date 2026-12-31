@@ -137,7 +137,12 @@ function suite(backend: () => Promise<Backend>) {
     }
     const inWindow = new Date(KICKOFF.getTime() - 90 * MINUTE);
 
+    const one = vi.spyOn(modules.competitions.repository, "findById");
+    const many = vi.spyOn(modules.competitions.repository, "findByIds");
     expect(await run(inWindow)).toEqual({ reminded: 202 });
+    // The competition is read once per run, not once per Encounter it has in the window.
+    expect(one.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(many).toHaveBeenCalledTimes(1);
     // Every later run of the window skips them before opening a transaction.
     const record = vi.spyOn(modules.notifications.writer, "record");
     expect(await run(inWindow)).toEqual({ reminded: 0 });

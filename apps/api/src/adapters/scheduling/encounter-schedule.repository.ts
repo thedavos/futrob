@@ -151,11 +151,15 @@ export class InMemoryEncounterScheduleRepository
       });
   }
 
-  /** The Encounter start and the start of each of its OfficialMatch slots. */
+  /** The Encounter start and the start of each OfficialMatch it plays, not of a slot it dropped. */
   private slotStarts(row: EncounterScheduleSnapshot): readonly Date[] {
     const starts = [row.scheduledStartAt];
     for (const match of this.officialMatches?.rows.values() ?? []) {
-      if (match.encounterId === row.encounterId && match.organizationId === row.organizationId) {
+      if (
+        match.encounterId === row.encounterId &&
+        match.organizationId === row.organizationId &&
+        match.slot <= row.officialMatchCount
+      ) {
         starts.push(match.scheduledStartAt);
       }
     }
@@ -296,6 +300,7 @@ export class PostgresEncounterScheduleRepository
            FROM official_matches AS slot
            WHERE slot.encounter_id = encounter.encounter_id
              AND slot.organization_id = encounter.organization_id
+             AND slot.slot <= encounter.official_match_count
          ) AS starts
          WHERE starts.start_at >= $2
        ) AS upcoming
@@ -326,6 +331,7 @@ export class PostgresEncounterScheduleRepository
              SELECT 1 FROM official_matches AS slot
              WHERE slot.encounter_id = encounter.encounter_id
                AND slot.organization_id = encounter.organization_id
+               AND slot.slot <= encounter.official_match_count
                AND slot.scheduled_start_at >= $1
                AND slot.scheduled_start_at <= $2
            )

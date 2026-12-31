@@ -271,6 +271,20 @@ function defineNextUpcomingContract(
       encounter: later,
       startsAt: later.scheduledStartAt,
     });
+
+    // Down to a single match, the stored second slot is no longer played.
+    await repository.upsert({ ...split, officialMatchCount: 1 });
+    expect(await nextAt("2026-10-14T00:00:00.000Z")).toEqual({
+      encounter: later,
+      startsAt: later.scheduledStartAt,
+    });
+    expect(
+      await repository.listStartingBetween({
+        from: new Date("2026-10-15T00:00:00.000Z"),
+        to: new Date("2026-10-16T00:00:00.000Z"),
+        limit: 10,
+      }),
+    ).toEqual([]);
   });
 }
 
