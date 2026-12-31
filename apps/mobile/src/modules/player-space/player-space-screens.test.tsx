@@ -1025,6 +1025,34 @@ describe("Cuentas de juego y Clubes EA", () => {
 });
 
 describe("«Más» in the personal space", () => {
+  it("searches the same club again after the search failed", async () => {
+    const api = playerApi();
+    const club = {
+      providerKey: "ea-clubs",
+      externalClubId: "club-tigres",
+      name: "Tigres FC",
+      platform: "common-gen5",
+      gameEdition: "fc27",
+      imageUrl: null,
+    };
+    const search = vi
+      .fn(() => Response.json({ clubs: [club] }))
+      .mockImplementationOnce(() => apiError(503));
+    api.routes["/game-data/clubs/search"] = search;
+    const user = userEvent.setup();
+    renderApp("/player/ea-clubs");
+
+    await user.click(await screen.findByRole("button", { name: "Añadir club" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByLabelText("Nombre del club"), "Tigres");
+    await user.click(dialog.getByRole("button", { name: "Buscar" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("No pudimos buscar clubes");
+
+    await user.click(dialog.getByRole("button", { name: "Buscar" }));
+    expect(await dialog.findByRole("button", { name: /^Tigres FC/ })).toBeInTheDocument();
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
   it("lists the player's secondary destinations", async () => {
     playerApi();
     const user = userEvent.setup();

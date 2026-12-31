@@ -529,4 +529,24 @@ describe("roster invitation responses", () => {
     await user.click(within(dialog).getByRole("button", { name: label }));
     await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
   });
+
+  it("shows the joined team's competition in Mis competiciones after accepting", async () => {
+    const api = playerApi();
+    let joined = false;
+    api.routes["/competitions/mine"] = () =>
+      Response.json(joined ? competitions : { competitions: [] });
+    api.routes["/roster-invitations/invite-1/respond"] = () => {
+      joined = true;
+      return Response.json({ status: "accepted", membership: null });
+    };
+    renderApp("/player?club=club-cuervos", { queryClient: createMobileQueryClient() });
+    const user = userEvent.setup();
+    const invitations = await screen.findAllByRole("button", { name: /Revisar invitación de/ });
+    await user.click(invitations[0]!);
+    await user.click(screen.getByRole("button", { name: "Aceptar" }));
+    await waitFor(() => expect(joined).toBe(true));
+
+    await user.click(screen.getByRole("tab", { name: "Torneos" }));
+    expect(await screen.findByRole("button", { name: /^Liga Futrob/ })).toBeInTheDocument();
+  });
 });

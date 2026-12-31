@@ -2,10 +2,12 @@ import { View } from "react-native";
 import { teamOrganizationCopy } from "@/modules/team-organization/team-organization-copy";
 import { useMyCompetitions } from "@/modules/player-space/player-space-data";
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RosterInvitationInboxItemDto } from "@futrob/api-contracts";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
+import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
+import { mobileQueryKeys } from "@/modules/query/query-keys";
 import { Button, Dialog, Text } from "@/ui";
 import { ClubMark, Scene } from "@/ui/player-art";
 
@@ -31,12 +33,23 @@ export function RosterInvitationActions({
   const [selected, setSelected] = useState<string | null>(null);
   const pending = invitations.filter((item) => item.status === "pending");
   const item = pending.find((x) => x.invitationId === selected);
+  const client = useQueryClient();
+  const generation = useSessionGeneration();
   const mutation = useMutation({
     mutationFn: ({ id, action }: { id: string; action: "accept" | "decline" }) =>
       getFutrobClient().teams.rosterInvitations.respond(id, { action }),
-    onSuccess: () => {
+    onSuccess: (_response, { action }) => {
       setSelected(null);
       refresh();
+      if (action !== "accept") return;
+      // Joining a Team changes which competitions, Teams and contexts are mine.
+      for (const queryKey of [
+        mobileQueryKeys.playerSpace(generation),
+        mobileQueryKeys.teamOrganization(generation),
+        mobileQueryKeys.workspaceOptions(generation),
+      ]) {
+        void client.invalidateQueries({ queryKey });
+      }
     },
   });
   if (!pending.length) return null;

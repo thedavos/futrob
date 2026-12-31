@@ -244,7 +244,13 @@ function AddClubDialog({
 
   function search() {
     const query = name.trim();
-    if (query) setSubmitted({ query, platform });
+    if (!query) return;
+    // Asking again for what just failed keeps the same query key: nothing would refetch it.
+    if (results.isError && submitted?.query === query && submitted.platform === platform) {
+      void results.refetch();
+      return;
+    }
+    setSubmitted({ query, platform });
   }
 
   function choose(club: ExternalClubDto) {
