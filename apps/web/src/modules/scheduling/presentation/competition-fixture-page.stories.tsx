@@ -182,6 +182,7 @@ const STATES: Record<Scenario, CompetitionFixturePageState> = {
     refused: false,
     retry,
     canManageSwiss: true,
+    canEdit: true,
   }),
   manage: manageState,
   generateLeague: generateState(source("league", { teamCount: 4 })),
@@ -582,7 +583,7 @@ export const SwissEnglishNarrow: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { name: "Swiss stage" })).toBeVisible();
+    await expect(await canvas.findByRole("heading", { name: "Swiss stage" })).toBeVisible();
     await expect(canvas.getByText("Maderas FC has a bye")).toBeVisible();
     const close = canvas.getByRole("button", { name: "Close round without result" });
     await expect(close.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -595,7 +596,7 @@ export const SwissWithdrawDialog: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Retirar equipo" }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Retirar equipo" }));
     const body = within(canvasElement.ownerDocument.body);
     const popup = await body.findByRole("alertdialog");
     await waitFor(() => expect(popup).toBeVisible());
@@ -617,7 +618,9 @@ export const SwissCloseDialog: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("button", { name: "Cerrar ronda sin resultado" }));
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Cerrar ronda sin resultado" }),
+    );
     const body = within(canvasElement.ownerDocument.body);
     const dialog = within(await body.findByRole("alertdialog"));
     await waitFor(() =>

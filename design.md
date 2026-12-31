@@ -1853,8 +1853,11 @@ durante las inscripciones lleva a Equipos y con portal disponible ofrece «Ver p
 
 En `/orgs/$orgId/competitions/$competitionId/fixture`, abrir «Jornadas» en la jornada del
 próximo cruce programado o en la del último si ya pasaron todos. Conservar las fechas de
-una misma jornada bajo una sola portada. El formato suizo mantiene la vista operativa
-con descansos, retiradas y cierre de ronda.
+una misma jornada bajo una sola portada. En el formato suizo, abrir la última ronda emparejada
+y conservar la selección al volver de un cruce. Mostrar el progreso de emparejamientos y las
+retiradas junto al selector. Destacar sobre el estadio el cruce único de la ronda actual y
+usar filas compactas para varios cruces. Mantener los descansos y las acciones permitidas al
+pie de la ronda. Para rondas sin emparejar, indicar la fecha prevista y la ronda de la que dependen.
 
 - «Agenda» permite recorrer las fechas en orden. «Mes» muestra los cruces del día junto
   al selector mensual en escritorio y debajo en móvil. Conservar la vista, los filtros

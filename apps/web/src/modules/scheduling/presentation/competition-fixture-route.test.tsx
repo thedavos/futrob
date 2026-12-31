@@ -11,6 +11,8 @@ import { swissFixture } from "./competition-fixture.fixtures.ts";
 import { CompetitionFixtureRoute } from "./competition-fixture-page.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useRouterState: () => undefined,
   Link: ({ children }: { children?: ReactNode }) => <a href="#encounter">{children}</a>,
 }));
 

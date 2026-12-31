@@ -1,5 +1,5 @@
 import { OptionSelect } from "@/shared/presentation/option-select.tsx";
-import { CalendarXIcon } from "@phosphor-icons/react";
+import { CalendarXIcon, UserMinusIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import { FutrobApiError } from "@futrob/sdk";
 import {
@@ -38,6 +38,7 @@ export function SwissRoundActions({
   canClose,
   commands,
   onNotice,
+  onRoundClosed,
   organizationId,
   roundNumber,
   swiss,
@@ -45,6 +46,7 @@ export function SwissRoundActions({
   readonly canClose: boolean;
   readonly commands: SwissFixtureCommands;
   readonly onNotice: (notice: FixtureNotice) => void;
+  readonly onRoundClosed: () => void;
   readonly organizationId: string;
   readonly roundNumber: number;
   readonly swiss: SwissFixtureView;
@@ -74,7 +76,10 @@ export function SwissRoundActions({
           command="close"
           confirmLabel={t("fixture.close.confirm")}
           description={t("fixture.close.description")}
-          onNotice={onNotice}
+          onNotice={(notice) => {
+            onNotice(notice);
+            if (notice.tone === "success") onRoundClosed();
+          }}
           organizationId={organizationId}
           run={async ({ reason, requestId }) => {
             await commands.closeRound(swiss.fixturePlanId, roundNumber, { reason, requestId });
@@ -117,7 +122,12 @@ function SwissActionDialog(props: ActionProps) {
       }}
       open={open}
     >
-      <AlertDialogTrigger render={<Button variant="outline" />}>
+      <AlertDialogTrigger render={<Button variant="outline" className={styles.roundAction} />}>
+        {props.command === "withdraw" ? (
+          <UserMinusIcon aria-hidden />
+        ) : (
+          <CalendarXIcon aria-hidden />
+        )}
         {props.triggerLabel}
       </AlertDialogTrigger>
       <AlertDialogContent>
