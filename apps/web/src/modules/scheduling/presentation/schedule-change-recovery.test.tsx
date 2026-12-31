@@ -6,7 +6,12 @@ import {
   acceptScheduleChangeProposalRequestSchema,
   type ScheduleChangeRequestDto,
 } from "@futrob/api-contracts";
-import { captainCreation, noCreation, openScheduleChange } from "./schedule-changes.fixtures.ts";
+import {
+  captainCreation,
+  escalatedScheduleChange,
+  noCreation,
+  openScheduleChange,
+} from "./schedule-changes.fixtures.ts";
 import {
   apiError,
   command,
@@ -157,6 +162,39 @@ describe("reschedule command recovery", () => {
       expect(api.sent[1]!.body).toEqual(api.sent[0]!.body);
     },
   );
+
+  it("keeps the organizer's resolution when the command and the reread both fail", async () => {
+    const user = userEvent.setup();
+    const api = scheduleChangeServer({
+      requests: [escalatedScheduleChange()],
+      creation: noCreation,
+    });
+    api.on(`${PATH}/request-1/resolve`, () => {
+      api.setOffline(true);
+      throw new TypeError("Network interrupted");
+    });
+    mountSection();
+    const reason = () => screen.getByRole("textbox", { name: "Motivo de la resolución" });
+    const save = () => screen.getByRole("button", { name: "Guardar resolución" });
+    await user.type(
+      await screen.findByRole("textbox", { name: "Motivo de la resolución" }),
+      "Acuerdo",
+    );
+    await user.click(save());
+
+    await screen.findByText("Actualiza las reprogramaciones para enviar. Tu borrador se conserva.");
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(reason()).toHaveValue("Acuerdo");
+    expect(save()).toBeDisabled();
+
+    api.setOffline(false);
+    await user.click(screen.getByRole("button", { name: "Actualizar reprogramaciones" }));
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(reason()).toHaveValue("Acuerdo");
+    await user.click(save());
+    await waitFor(() => expect(api.sent.length).toBe(2));
+    expect(api.sent[1]!.body).toEqual(api.sent[0]!.body);
+  });
 
   it.each([
     [

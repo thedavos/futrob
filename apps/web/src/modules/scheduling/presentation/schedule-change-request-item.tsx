@@ -50,8 +50,7 @@ export function ScheduleChangeRequestItem({
     t,
   });
   const deadline = format.format(new Date(current.responseDeadline));
-  const canResolve =
-    request.status === "escalated" && request.allowedActions.includes("resolve") && !refreshFailed;
+  const canResolve = request.status === "escalated" && request.allowedActions.includes("resolve");
   return (
     <li {...applyStyles(styles.request)}>
       <div ref={summary} tabIndex={-1} {...applyStyles(styles.meta)}>
@@ -104,11 +103,12 @@ export function ScheduleChangeRequestItem({
       {canResolve ? (
         <ScheduleResolutionForm
           key={`${request.id}:${request.version}`}
+          paused={refreshFailed}
           request={request}
           resolve={commands.resolve}
           view={view}
         />
-      ) : request.status === "escalated" && !request.allowedActions.includes("resolve") ? (
+      ) : request.status === "escalated" ? (
         <Caption>{t("reschedule.noPermission")}</Caption>
       ) : null}
     </li>

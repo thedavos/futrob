@@ -20,7 +20,7 @@ import {
   Subtitle,
   typography,
 } from "@futrob/ui";
-import type { GamePlatformDto } from "@futrob/api-contracts";
+import type { GamePlatformDto, PlayerGameAccountDto } from "@futrob/api-contracts";
 import { GAME_PLATFORM } from "@futrob/shared-kernel";
 import gamepadUrl from "@/assets/game-controller.svg";
 import pitch from "@/assets/background-match.webp";
@@ -37,6 +37,7 @@ import { styles } from "./player-game-data-setup.styles.ts";
 import {
   useAddMyGameAccountMutation,
   useAssociateMyExternalClubMutation,
+  useUpdateMyGameAccountMutation,
 } from "./player-queries.ts";
 
 type SetupStepId = "platform" | "club" | "identifier";
@@ -67,6 +68,7 @@ export function GameDataSetupSection({
   const { t } = useI18n();
   const feedback = useClubFeedback();
   const addAccount = useAddMyGameAccountMutation();
+  const updateAccount = useUpdateMyGameAccountMutation();
   const associateClub = useAssociateMyExternalClubMutation();
   const platformLabelId = useId();
   const validationErrorId = useId();
@@ -74,12 +76,13 @@ export function GameDataSetupSection({
   const [active, setActive] = useState(false);
   const [step, setStep] = useState<SetupStepId>("platform");
   const [draft, setDraft] = useState<SetupDraft>(emptyDraft);
-  const [accountSaved, setAccountSaved] = useState(false);
+  /** The account an earlier attempt saved before the club failed; corrections update it. */
+  const [savedAccount, setSavedAccount] = useState<PlayerGameAccountDto | null>(null);
   const [validationErrorKey, setValidationErrorKey] = useState<ParameterlessMessageKey | null>(
     null,
   );
   const [saveFailed, setSaveFailed] = useState(false);
-  const submitting = addAccount.isPending || associateClub.isPending;
+  const submitting = addAccount.isPending || updateAccount.isPending || associateClub.isPending;
   const validationError = validationErrorKey ? t(validationErrorKey) : null;
   const steps = [
     { id: "platform", label: t("player.gameData.setup.steps.platform") },
@@ -97,7 +100,7 @@ export function GameDataSetupSection({
     setActive(true);
     setStep("platform");
     setDraft(emptyDraft());
-    setAccountSaved(false);
+    setSavedAccount(null);
     setValidationErrorKey(null);
     setSaveFailed(false);
     onActiveChange?.(true);
@@ -107,7 +110,7 @@ export function GameDataSetupSection({
     setActive(false);
     setStep("platform");
     setDraft(emptyDraft());
-    setAccountSaved(false);
+    setSavedAccount(null);
     setValidationErrorKey(null);
     setSaveFailed(false);
     onActiveChange?.(false);
@@ -139,13 +142,16 @@ export function GameDataSetupSection({
     if (!platform || !club) return;
     setSaveFailed(false);
     try {
-      if (!accountSaved) {
-        await addAccount.mutateAsync({
-          identifier,
-          platform,
-          gameEdition: DEFAULT_GAME_EDITION,
+      const account = { identifier, platform, gameEdition: DEFAULT_GAME_EDITION };
+      if (!savedAccount) {
+        const { gameAccount } = await addAccount.mutateAsync(account);
+        setSavedAccount(gameAccount);
+      } else if (savedAccount.identifier !== identifier || savedAccount.platform !== platform) {
+        const { gameAccount } = await updateAccount.mutateAsync({
+          ...account,
+          accountId: savedAccount.id,
         });
-        setAccountSaved(true);
+        setSavedAccount(gameAccount);
       }
       const { externalClub } = await associateClub.mutateAsync({
         providerKey: club.providerKey,
