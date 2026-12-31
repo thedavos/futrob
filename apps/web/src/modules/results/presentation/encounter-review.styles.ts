@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 
-const stacked = "@container (max-width: 40rem)";
+const mobile = "@container (max-width: 40rem)";
+const stacked = "@container (max-width: 55rem)";
 export const review = stylex.create({
   root: { position: "relative", minWidth: 0, overflowWrap: "anywhere" },
   layout: {
@@ -13,6 +14,27 @@ export const review = stylex.create({
     alignItems: "start",
     gap: { default: space.s6, [stacked]: space.s4 },
   },
+  comparisonLayout: {
+    gridTemplateColumns: {
+      default: "minmax(0, 2fr) minmax(16rem, 1fr)",
+      [stacked]: "minmax(0,1fr)",
+    },
+  },
+  folded: { display: { default: "block", [mobile]: "none" } },
+  mobileButton: {
+    display: { default: "none", [mobile]: "inline-flex" },
+    alignItems: "center",
+    gap: space.s2,
+    minHeight: "2.75rem",
+    padding: 0,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    color: colors.foreground,
+    fontWeight: "var(--font-weight-semibold)",
+    cursor: "pointer",
+  },
+  desktopTitle: { display: { default: "block", [mobile]: "none" } },
+
   column: { display: "flex", flexDirection: "column", minWidth: 0, gap: space.s4 },
   aside: {
     minWidth: 0,
@@ -197,7 +219,7 @@ export const review = stylex.create({
     minHeight: { default: "2.75rem", "@media (min-width:40rem) and (pointer:fine)": "2.25rem" },
     maxWidth: "100%",
     paddingBlock: "0.5rem",
-    width: { default: "auto", [stacked]: "100%" },
+    width: { default: "auto", [mobile]: "100%" },
   },
   emptyStatus: { ":empty": { display: "none" } },
 });
@@ -210,16 +232,6 @@ export const compare = stylex.create({
     borderRadius: "var(--corner-lg)",
     overflow: "hidden",
     minWidth: 0,
-  },
-  table: { width: "100%", tableLayout: "fixed", borderSpacing: 0, textAlign: "start" },
-  cell: {
-    verticalAlign: "top",
-    textAlign: "start",
-    fontWeight: "normal",
-    padding: { default: space.s4, "@container (max-width: 32rem)": space.s2 },
-    borderInlineStartWidth: { default: 1, ":first-child": 0 },
-    borderInlineStartStyle: "solid",
-    borderInlineStartColor: colors.border,
   },
   head: { backgroundColor: colors.surface },
   divider: { borderTopWidth: 1, borderTopStyle: "solid", borderTopColor: colors.border },
@@ -243,7 +255,6 @@ export const compare = stylex.create({
   },
   decision: { display: "flex", flexWrap: "wrap", gap: space.s2, justifyContent: "flex-end" },
   score: { display: "flex", alignItems: "center", gap: space.s2 },
-  compact: { paddingBlock: space.s1, flexWrap: "wrap", gap: space.s2 },
   inset: { padding: space.s3 },
   wrap: {
     paddingInline: space.s3,
@@ -258,12 +269,10 @@ export const compare = stylex.create({
     gridColumn: { default: "auto", "@container (max-width: 36rem)": "1 / -1" },
   },
   wrapHeader: { whiteSpace: "normal", paddingInline: space.s2 },
-  rowLabel: { paddingBottom: space.s1 },
   caret: {
     flexShrink: 0,
     transform: { default: "none", ":is(details[open] > summary > span > svg)": "rotate(180deg)" },
   },
-  evidence: { paddingTop: 0, paddingBottom: space.s2 },
   plain: { borderBottomWidth: 0 },
   strip: {
     display: "grid",

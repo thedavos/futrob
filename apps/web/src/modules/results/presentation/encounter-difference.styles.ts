@@ -1,0 +1,120 @@
+import * as stylex from "@stylexjs/stylex";
+import { colors, space } from "@futrob/ui/styles/tokens.stylex";
+
+const narrow = "@container (max-width: 35rem)";
+export const diff = stylex.create({
+  root: {
+    containerType: "inline-size",
+    minWidth: 0,
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    gap: space.s3,
+  },
+  headline: {
+    fontSize: "var(--text-xl)",
+    lineHeight: 1.25,
+    fontWeight: "var(--font-weight-bold)",
+    margin: 0,
+  },
+  excerpt: {
+    minWidth: 0,
+    overflow: "hidden",
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: { default: 1, "@container (max-width: 40rem)": 2 },
+    color: colors.mutedForeground,
+  },
+  privacy: { marginInlineStart: { default: "auto", "@container (max-width: 30rem)": 0 } },
+  grid: {
+    display: "grid",
+    alignItems: "center",
+    gap: space.s3,
+    flexGrow: 1,
+    minWidth: 0,
+    gridTemplateColumns: {
+      default: "minmax(0,1.25fr) minmax(0,1fr) 5.75rem",
+      [narrow]: "minmax(0,1fr) auto",
+    },
+    rowGap: space.s1,
+  },
+  withTotal: {
+    gridTemplateColumns: {
+      default: "minmax(0,1.25fr) minmax(0,1fr) 5.75rem 7rem",
+      [narrow]: "minmax(0,1fr) auto",
+    },
+  },
+  labels: {
+    display: { default: "grid", [narrow]: "none" },
+    backgroundColor: colors.surface,
+    color: colors.mutedForeground,
+    paddingBlock: space.s3,
+    paddingInlineStart: space.s4,
+    paddingInlineEnd: "2.5rem",
+  },
+  mobileLabel: {
+    display: { default: "none", [narrow]: "block" },
+    backgroundColor: colors.surface,
+    padding: space.s3,
+  },
+  toggle: {
+    paddingInline: { default: space.s4, [narrow]: space.s3 },
+    gap: space.s2,
+    borderRadius: 0,
+  },
+  club: { display: "flex", alignItems: "center", minWidth: 0, gap: space.s2 },
+  crest: { height: "2.125rem", width: "1.875rem", flexShrink: 0 },
+  record: {
+    display: "flex",
+    flexDirection: { default: "column", [narrow]: "row" },
+    flexWrap: "wrap",
+    columnGap: space.s2,
+    alignItems: { default: "flex-start", [narrow]: "baseline" },
+    minWidth: 0,
+    fontWeight: "var(--font-weight-semibold)",
+    gridColumn: { default: "auto", [narrow]: "1" },
+    gridRow: { default: "auto", [narrow]: "2" },
+  },
+  end: { textAlign: "end" },
+  result: {
+    textAlign: "end",
+    fontSize: "var(--text-xl)",
+    fontVariantNumeric: "tabular-nums",
+    fontWeight: "var(--font-weight-semibold)",
+    whiteSpace: "nowrap",
+  },
+  aggregate: {
+    textAlign: "end",
+    fontVariantNumeric: "tabular-nums",
+    whiteSpace: "nowrap",
+    fontSize: { default: "var(--text-base)", [narrow]: "var(--text-xs)" },
+    color: colors.mutedForeground,
+    fontWeight: "var(--font-weight-semibold)",
+  },
+  totalLabel: { display: { default: "none", [narrow]: "inline" } },
+  shared: {
+    display: "flex",
+    flexGrow: 1,
+    alignItems: "center",
+    gap: space.s2,
+    minWidth: 0,
+    fontWeight: "var(--font-weight-semibold)",
+  },
+  check: { color: colors.success, flexShrink: 0 },
+  unavailable: { color: colors.warning, paddingInline: space.s3, paddingBottom: space.s2 },
+  reasons: { minWidth: 0, flex: "1 1 11rem" },
+  reasonToggle: {
+    width: "fit-content",
+    justifyContent: "flex-start",
+    fontWeight: "var(--font-weight-medium)",
+    color: colors.mutedForeground,
+    gap: space.s2,
+    paddingInline: space.s1,
+  },
+  caret: {
+    transform: {
+      default: "none",
+      ":is([aria-expanded=true] > svg:last-child)": "rotate(180deg)",
+    },
+  },
+  hint: { flexGrow: 1, flexBasis: "15rem", maxWidth: "23rem", marginInlineEnd: "auto" },
+});

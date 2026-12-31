@@ -952,14 +952,16 @@ acción principal a la derecha de su explicación. En móvil, apilarlas en ese o
   Agrupar fecha, zona horaria y formato al pie. Bajo la cabecera, explicar el siguiente
   paso o el efecto del resultado en la clasificación.
 - Reunir el caso actual y el historial en Expediente. Situar las propuestas y acciones
-  a la izquierda y la cronología a la derecha. En móvil, colocar el historial debajo.
+  a la izquierda y la cronología a la derecha. En móvil, plegar el historial debajo de las acciones.
   Mantener Partidos EA, Horario y Resumen en la misma navegación, según los permisos.
 - Desplegar la evidencia de cada partido y de cada decisión en su propia fila. Mostrar
   el global solo en series acumuladas y distinguir el propuesto del oficial. Conservar
   los controles de decisión en el caso actual y el historial como consulta.
-- En disputas con dos propuestas EA de la misma ronda, alinear las columnas por
-  equipo. Unificar solo las referencias idénticas del mismo partido. Destacar las
-  diferencias, con la fecha y el marcador en el orden del enfrentamiento.
+- En disputas con dos propuestas EA de la misma ronda, mostrar primero los partidos
+  con referencias distintas. Alinear una fila por equipo con fecha, registro EA,
+  marcador y global propuesto cuando corresponda. Resumir cada coincidencia en una
+  fila desplegable. Mantener los motivos completos accesibles y aclarar que tomar
+  el caso inicia la revisión de la organización y deja el resultado pendiente.
 - En Partidos EA, separar la cercanía al horario de la asignación propuesta. En
   Horario, comparar el inicio vigente con el solicitado. En Resumen, identificar
   los marcadores pendientes sin anticipar su efecto en la clasificación.

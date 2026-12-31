@@ -1,4 +1,4 @@
-import { useRef, type Dispatch, type RefObject } from "react";
+import { useRef, useState, useId, type Dispatch, type RefObject } from "react";
 import {
   buildOperatorIntent,
   OPERATOR_COMMANDS,
@@ -21,7 +21,15 @@ import {
   Text,
   useExternalSync,
 } from "@futrob/ui";
-import { ArrowsClockwiseIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import {
+  ArrowsClockwiseIcon,
+  ShieldCheckIcon,
+  LockSimpleIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  ClockCounterClockwiseIcon,
+  HandPalmIcon,
+} from "@phosphor-icons/react";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { DisputeCommandDialog } from "./dispute-command-dialog.tsx";
@@ -36,6 +44,7 @@ import {
 } from "./official-result-controls.tsx";
 import { ReviewProposals } from "./encounter-review-proposals.tsx";
 import type { ProposalComparison } from "./encounter-comparison.ts";
+import { diff } from "./encounter-difference.styles.ts";
 import { compare, review } from "./encounter-review.styles.ts";
 import { styles } from "./selection.styles.ts";
 import { useCommandAttempt } from "./use-command-attempt.ts";
@@ -179,6 +188,43 @@ function ReviewReady({
   const allowed = operatorCommandsFor(view);
   const readVersion = readVersionOf(view);
   const resultActions = officialResultActionsOf(view, voidResult);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyId = useId();
+  const HistoryCaret = historyOpen ? CaretUpIcon : CaretDownIcon;
+  const differences = comparison?.slots.filter((row) => !row.same);
+  const privacy = (
+    <Caption as="span" className={[review.meta, !!comparison && diff.privacy]}>
+      {comparison ? (
+        <LockSimpleIcon aria-hidden size={14} />
+      ) : (
+        <ShieldCheckIcon aria-hidden size={16} />
+      )}
+      {t("encounter.review.private")}
+      {view.selection &&
+        " · " + t("encounter.selection.version", { version: view.selection.version })}
+    </Caption>
+  );
+  const comparisonHeader =
+    differences && view.selection
+      ? {
+          title:
+            differences.length === 1
+              ? t("encounter.compare.question", { slot: differences[0]!.slot })
+              : t(
+                  differences.length
+                    ? "encounter.compare.questionMany"
+                    : "encounter.compare.allSame",
+                ),
+          metadata: (
+            <>
+              <Caption as="span">
+                {t("encounter.selection.round", { round: view.selection.round })}
+              </Caption>
+              {privacy}
+            </>
+          ),
+        }
+      : undefined;
 
   function submit(command: OperatorCommand) {
     const checked = buildOperatorIntent(command, view, draft.input, draft.submission);
@@ -190,10 +236,11 @@ function ReviewReady({
   return (
     <>
       {read.refreshFailed ? <Text role="status">{t("encounter.review.refreshFailed")}</Text> : null}
-      <div {...applyStyles(review.layout)}>
+      <div {...applyStyles(review.layout, !!comparison && review.comparisonLayout)}>
         <div {...applyStyles(review.column)}>
           <SelectionStatusSummary
             operator
+            comparison={comparisonHeader}
             encounter={encounter}
             format={format}
             t={t}
@@ -211,6 +258,11 @@ function ReviewReady({
           />
           {allowed.length > 0 ? (
             <div {...applyStyles(compare.decision)}>
+              {allowed.includes("review_dispute") && (
+                <Caption className={diff.hint}>
+                  {t("encounter.review.command.review_dispute.description")}
+                </Caption>
+              )}
               {allowed.map((command) => (
                 <Button
                   dense
@@ -225,6 +277,7 @@ function ReviewReady({
                     dispatch({ type: "open", command });
                   }}
                 >
+                  {command === "review_dispute" && <HandPalmIcon aria-hidden />}
                   {t(`encounter.review.command.${command}.trigger`)}
                 </Button>
               ))}
@@ -244,17 +297,25 @@ function ReviewReady({
             t={t}
             voidResult={voidResult}
           />
-          <Caption as="p" className={review.meta}>
-            <ShieldCheckIcon aria-hidden size={16} />
-            {t("encounter.review.private")}
-            {view.selection &&
-              " · " + t("encounter.selection.version", { version: view.selection.version })}
-          </Caption>
+          {!comparison && privacy}
         </div>
         <div {...applyStyles(review.aside)}>
           <div {...applyStyles(review.heading)}>
             <Heading as="h3" className={review.title}>
-              {t("encounter.review.tabs.history")}
+              <button
+                type="button"
+                aria-expanded={historyOpen}
+                aria-controls={historyId}
+                {...applyStyles(review.mobileButton)}
+                onClick={() => setHistoryOpen(!historyOpen)}
+              >
+                <ClockCounterClockwiseIcon size={17} aria-hidden />
+                {t("encounter.review.tabs.history")}
+                <HistoryCaret size={15} aria-hidden />
+              </button>
+              <span {...applyStyles(review.desktopTitle)}>
+                {t("encounter.review.tabs.history")}
+              </span>
             </Heading>
             <span {...applyStyles(review.count)}>
               <Caption as="span">
@@ -274,18 +335,20 @@ function ReviewReady({
               </Button>
             </span>
           </div>
-          {view.actions.length > 0 ? (
-            <SelectionHistory
-              timelineCandidates={candidates}
-              actions={view.actions}
-              encounter={encounter}
-              format={format}
-              proposals={view.proposals}
-              t={t}
-            />
-          ) : (
-            <Caption>{t("encounter.review.historyEmpty")}</Caption>
-          )}
+          <div id={historyId} {...applyStyles(!historyOpen && review.folded)}>
+            {view.actions.length > 0 ? (
+              <SelectionHistory
+                timelineCandidates={candidates}
+                actions={view.actions}
+                encounter={encounter}
+                format={format}
+                proposals={view.proposals}
+                t={t}
+              />
+            ) : (
+              <Caption>{t("encounter.review.historyEmpty")}</Caption>
+            )}
+          </div>
         </div>
       </div>
       {OPERATOR_COMMANDS.map((command) => (

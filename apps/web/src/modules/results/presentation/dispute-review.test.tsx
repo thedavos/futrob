@@ -22,6 +22,7 @@ import { CommandDialog } from "./selection-command-dialog.tsx";
 import { EncounterRoute } from "./encounter-route.tsx";
 import {
   approvalReason,
+  alternativeReason,
   awayRematch,
   commandResponse,
   disputeCase,
@@ -266,7 +267,7 @@ describe("Operator dispute review in the Match Center", () => {
     );
     expect(prior.getByText("Primera ronda cerrada.")).toBeTruthy();
     expect(
-      within(panel.getByRole("table", { name: "Propuestas" })).queryByText(
+      within(panel.getByRole("group", { name: "Propuestas" })).queryByText(
         "Primera ronda cerrada.",
       ),
     ).toBeNull();
@@ -276,7 +277,9 @@ describe("Operator dispute review in the Match Center", () => {
     serve({ approves: true, alsoHome: true, dossier: { current: disputeCase() } });
     renderEncounter();
     const panel = await findReview();
-    expect(await panel.findByText("Difieren")).toBeTruthy();
+    expect(
+      await panel.findByRole("heading", { name: "¿Qué registro corresponde al partido 2?" }),
+    ).toBeTruthy();
     expect(panel.queryByRole("button", { name: "Contrastar fechas en EA" })).toBeNull();
     await userEvent.setup().click(screen.getByRole("tab", { name: /^Partidos EA/ }));
     expect(screen.getByRole("list", { name: "Partidos EA candidatos" })).toBeTruthy();
@@ -302,11 +305,79 @@ describe("Operator dispute review in the Match Center", () => {
     expect(screen.getByText(/25 min después/, { selector: "summary span" })).toBeTruthy();
   });
 
+  it("shows one proposed aggregate outside the reasons when every EA reference agrees", async () => {
+    const view = disputeCase();
+    const away = { ...view.proposals[1]!, slots: homeProposal.slots };
+    serve({ approves: true, dossier: { current: { ...view, proposals: [homeProposal, away] } } });
+    renderEncounter();
+    const panel = await findReview();
+    const comparison = within(await panel.findByRole("group", { name: "Propuestas" }));
+    expect(comparison.getByText("Global propuesto")).toBeTruthy();
+    expect(comparison.getAllByRole("button", { name: /Ambos coinciden/ })).toHaveLength(2);
+    expect(
+      comparison.getByRole("button", { name: "Motivos de los equipos", expanded: false }),
+    ).toBeTruthy();
+    expect(panel.queryByText("Global oficial")).toBeNull();
+  });
+
+  it("identifies both matches when the teams disagree on both records", async () => {
+    const view = disputeCase();
+    const away = view.proposals[1]!;
+    const slots = away.slots.map((slot) =>
+      slot.officialSlot === 1
+        ? {
+            ...slot,
+            providerMatchRef: { ...slot.providerMatchRef, externalId: m5.reference.externalId },
+          }
+        : slot,
+    );
+    serve({
+      approves: true,
+      dossier: { current: { ...view, proposals: [homeProposal, { ...away, slots }] } },
+    });
+    renderEncounter();
+    const panel = await findReview();
+    const comparison = within(await panel.findByRole("group", { name: "Propuestas" }));
+    for (const name of ["Partido 1", "Partido 2"]) {
+      const match = within(comparison.getByRole("group", { name }));
+      expect(match.getAllByRole("button")).toHaveLength(2);
+    }
+    expect(comparison.queryByText(/Ambos coinciden/)).toBeNull();
+  });
+
+  it("keeps the EA reference and explains a missing candidate without inventing a score", async () => {
+    serve({
+      approves: true,
+      candidates: readyCandidates([m1, m2]),
+      dossier: { current: disputeCase() },
+    });
+    renderEncounter();
+    const panel = await findReview();
+    const away = within(await panel.findByRole("group", { name: X_Z }));
+    expect(away.getByText("Partido 2: ya no figura entre los candidatos")).toBeTruthy();
+    expect(away.getByText("Partido EA m-3")).toBeTruthy();
+    expect(away.queryByText(SLOT_2_OF_X_Z)).toBeNull();
+    expect(
+      away.getByRole("button", { name: /Marcador no disponible.*Global propuesto no disponible/ }),
+    ).toBeTruthy();
+    expect(panel.getByRole("button", { name: "Tomar el caso" })).toBeTruthy();
+  });
+
   it("cross-checks proposals, EA dates and the schedule without making scores official", async () => {
     const user = userEvent.setup();
     serve({ approves: true, dossier: { current: disputeCase() } });
     renderEncounter();
     const panel = await findReview();
+    const away = within(await panel.findByRole("group", { name: X_Z }));
+    const record = away.getByRole("button", { name: /^Partido 2/ });
+    await user.click(record);
+    expect(away.getByText(/Horario más cercano · Partido 1/)).toBeTruthy();
+    await user.click(record);
+    const reasons = await panel.findByRole("button", { name: "Motivos de los equipos" });
+    expect(panel.queryByText(alternativeReason)).toBeNull();
+    await user.click(reasons);
+    expect(panel.getByText(alternativeReason)).toBeTruthy();
+    await user.click(reasons);
     await user.click(await panel.findByRole("button", { name: "Contrastar fechas en EA" }));
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Partidos EA/ }));
     expect(screen.getByText("Ambos equipos · Partido 1")).toBeTruthy();
@@ -317,7 +388,9 @@ describe("Operator dispute review in the Match Center", () => {
     expect(screen.queryByRole("button", { name: "Usar en partido 1" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Volver al expediente" }));
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^Expediente/ }));
-    expect(review().getByText("Difieren")).toBeTruthy();
+    expect(
+      review().getByRole("heading", { name: "¿Qué registro corresponde al partido 2?" }),
+    ).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: /^Horario/ }));
     expect(screen.getByText("Horario programado")).toBeTruthy();
     expect(screen.getByText("Sin solicitudes de reprogramación")).toBeTruthy();
@@ -341,10 +414,14 @@ describe("Operator dispute review in the Match Center", () => {
       const panel = await findReview();
       const first = within(await panel.findByRole("group", { name: X_Y }));
       expect(first.getByText(SLOT_2_OF_X_Y)).toBeTruthy();
-      const table = within(panel.getByRole("table", { name: "Propuestas" }));
-      expect(table.getAllByRole("button", { name: /^Partido 1/ })).toHaveLength(1);
-      expect(table.getAllByRole("button", { name: /^Partido 2/ })).toHaveLength(2);
-      expect(table.queryAllByText("Global propuesto")).toHaveLength(
+      const comparison = within(panel.getByRole("group", { name: "Propuestas" }));
+      const records = comparison.getAllByRole("button", { name: /^Partido [12]/ });
+      expect(records).toEqual([
+        comparison.getByRole("button", { name: /^Partido 2\s*Cuervos FC/ }),
+        comparison.getByRole("button", { name: /^Partido 2\s*Maderas FC/ }),
+        comparison.getByRole("button", { name: /^Partido 1 · Ambos coinciden/ }),
+      ]);
+      expect(comparison.queryAllByRole("button", { name: /Global propuesto/ })).toHaveLength(
         resolutionMode === "aggregate_score" ? 2 : 0,
       );
       expect(panel.queryByText("Global oficial")).toBeNull();
