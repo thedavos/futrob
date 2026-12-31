@@ -373,6 +373,7 @@ export class PostgresEncounterScheduleRepository
              SELECT 1 FROM official_matches AS slot
              WHERE slot.encounter_id = encounter.encounter_id
                AND slot.organization_id = encounter.organization_id
+               AND slot.slot <= encounter.official_match_count
                AND slot.scheduled_start_at >= $3
                AND slot.scheduled_start_at <= $4
            )

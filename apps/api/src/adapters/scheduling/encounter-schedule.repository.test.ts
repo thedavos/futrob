@@ -278,11 +278,16 @@ function defineNextUpcomingContract(
       encounter: later,
       startsAt: later.scheduledStartAt,
     });
+    const day = {
+      from: new Date("2026-10-15T00:00:00.000Z"),
+      to: new Date("2026-10-16T00:00:00.000Z"),
+    };
+    expect(await repository.listStartingBetween({ ...day, limit: 10 })).toEqual([]);
     expect(
-      await repository.listStartingBetween({
-        from: new Date("2026-10-15T00:00:00.000Z"),
-        to: new Date("2026-10-16T00:00:00.000Z"),
-        limit: 10,
+      await repository.listByOrganizationTeamsAndWindow({
+        ...day,
+        organizationId: split.organizationId,
+        teamIds: [split.homeTeamId],
       }),
     ).toEqual([]);
   });
