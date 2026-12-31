@@ -562,6 +562,12 @@ Variantes cerradas: `default`, `secondary`, `outline`, `ghost`, `destructive`, `
 Storybook es la referencia ejecutable de las primitivas y contiene escenarios de botones,
 formularios, navegación, data tables y overlays.
 
+En `Flows`, cada perfil tiene un recorrido interactivo, accesos a pasos concretos y demostraciones
+automáticas. «Volver» conserva los cambios, «Inicio» regresa al espacio del perfil y «Reiniciar»
+restaura los datos iniciales de la historia. Las acciones entre perfiles se simulan dentro de la
+misma historia. La liga de ejemplo usa dos equipos y una jornada. Los datos se mantienen en
+memoria y las integraciones con autenticación, EA, correo y facturación son simuladas.
+
 ```bash
 npm run storybook
 npm run storybook:build
