@@ -21,6 +21,7 @@ import {
   approvedSelection,
   pendingSelection,
   disputeCase,
+  disputeReason,
   noSelection,
   reviewCase,
   resolvedByApproval,
@@ -46,10 +47,26 @@ import { leagueFixture } from "@/modules/scheduling/presentation/fixture-calenda
 import { overviewEncounters } from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
 
 const matches = [m1, m2, m3];
+// Keep the redaction and literal HTML example in the component stories.
+const flowReason =
+  "El segundo partido fue un amistoso. El encuentro oficial se disputó a las 20:40 y tenemos capturas que lo demuestran.";
+function flowDispute(dispute: OfficialSelectionViewDto["disputes"][number]) {
+  return dispute.openedReason === disputeReason
+    ? { ...dispute, openedReason: flowReason }
+    : dispute;
+}
+
 const read = (view: OfficialSelectionViewDto) =>
   ({
     kind: "ready",
-    view,
+    view: {
+      ...view,
+      activeDispute: view.activeDispute && flowDispute(view.activeDispute),
+      disputes: view.disputes.map(flowDispute),
+      actions: view.actions.map((action) =>
+        action.reason === disputeReason ? { ...action, reason: flowReason } : action,
+      ),
+    },
     refreshing: false,
     refreshFailed: false,
     refresh: () => undefined,
