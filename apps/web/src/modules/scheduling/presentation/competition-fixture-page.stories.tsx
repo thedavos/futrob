@@ -705,8 +705,9 @@ export const GenerateSwiss: Story = {
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const preview = await canvas.findByRole("button", { name: "Preview" });
     await expect(canvas.queryByRole("checkbox")).toBeNull();
-    await userEvent.click(canvas.getByRole("button", { name: "Preview" }));
+    await userEvent.click(preview);
     await expect(await canvas.findByText("Enter a future date and time.")).toBeVisible();
   },
 };
