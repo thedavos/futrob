@@ -141,11 +141,12 @@ describe("CompetitionBracketPageView", () => {
     expect(container.querySelector("[aria-busy='true']")?.hasAttribute("inert")).toBe(true);
   });
 
-  it("draws every Encounter as a link to its page, with one line per traced source", async () => {
+  it("links the Encounters with both Teams known and draws the rest, with one line per traced source", async () => {
     const { container } = mount(sixteenTeamKnockout);
     const region = await screen.findByRole("region", { name: "Cuadro desplazable: Eliminación" });
     expect(region.getAttribute("tabindex")).toBe("0");
-    expect(within(region).getAllByRole("link")).toHaveLength(15);
+    expect(within(region).getAllByRole("link")).toHaveLength(8);
+    expect(within(region).getAllByRole("group", { name: /, cruce \d/ })).toHaveLength(7);
     expect(container.querySelectorAll("[data-slot=bracket-wire]")).toHaveLength(14);
     expect(
       within(region)
@@ -159,7 +160,7 @@ describe("CompetitionBracketPageView", () => {
       "/orgs/org-1/competitions/competition-1/encounters/fixture-cup:stage:1:round:1:encounter:1",
     );
     expect(
-      within(region).getByRole("link", {
+      within(region).getByRole("group", {
         name: /^Final, cruce 1: Ganador de la semifinal 1 contra Ganador de la semifinal 2\..*Rival por definir\.$/,
       }),
     ).toBeTruthy();
@@ -177,7 +178,8 @@ describe("CompetitionBracketPageView", () => {
     const onTeamChange = vi.fn();
     const { container } = mount(sixteenTeamKnockout, { teamId: "team-3", onTeamChange });
     expect(await screen.findByText(/1 de 15 cruces destacados/)).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: /Fuera del filtro\.$/ })).toHaveLength(14);
+    expect(screen.getAllByRole("link", { name: /Fuera del filtro\.$/ })).toHaveLength(7);
+    expect(screen.getAllByRole("group", { name: /Fuera del filtro\.$/ })).toHaveLength(7);
     expect(container.querySelectorAll("[data-slot=bracket-wire]")).toHaveLength(14);
     await userEvent.click(screen.getByRole("button", { name: "Quitar filtro" }));
     expect(onTeamChange).toHaveBeenCalledWith(null);
@@ -196,6 +198,7 @@ describe("CompetitionBracketPageView", () => {
     expect(screen.getByText("2 descansos")).toBeTruthy();
     expect(within(region).getAllByText("Descansa")).toHaveLength(2);
     expect(within(region).getAllByText("Sin rival")).toHaveLength(2);
+    expect(within(region).queryByRole("link", { name: /Descansa/ })).toBeNull();
   });
 
   it("tells the reader when a place cannot be traced instead of drawing a line", async () => {
@@ -308,6 +311,8 @@ describe("CompetitionBracketPageView", () => {
     expect(decodeURIComponent(row.getAttribute("href") ?? "")).toContain(
       "encounters/fixture-cup:stage:1:round:1:encounter:1",
     );
+    const undecided = screen.getByText("Ganador de octavos 1 vs Ganador de octavos 2");
+    expect(undecided.closest("a")).toBeNull();
   });
 
   it("sends a league without knockout to the calendar", async () => {

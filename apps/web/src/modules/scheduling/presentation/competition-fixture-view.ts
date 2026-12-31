@@ -54,7 +54,7 @@ export type FixtureSide =
       readonly pendingTie: FixtureTieTeams;
     };
 
-/** A bye and a closed encounter have no Encounter page, so they never read as a link. */
+/** What a row stands for; `hasEncounterPage` says whether it opens one. */
 export type FixtureEncounterKind = "match" | "bye" | "closed";
 
 export type FixtureEncounterView = {
@@ -197,6 +197,13 @@ export function competitionFixtureView(
     })),
     swiss: fixture.format === "swiss" ? swissView(fixture, names, withdrawnIds) : null,
   };
+}
+
+/** The API answers an Encounter only between two known Teams, until its round closes it. */
+export function hasEncounterPage(encounter: FixtureEncounterView): boolean {
+  return (
+    encounter.kind === "match" && encounter.home.kind === "team" && encounter.away.kind === "team"
+  );
 }
 
 function encounterKind(encounter: FixtureEncounterDto): FixtureEncounterKind {

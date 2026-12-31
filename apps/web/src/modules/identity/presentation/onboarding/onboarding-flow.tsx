@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import type {
   ExternalClubDto,
@@ -18,9 +18,10 @@ import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { PendingScreen } from "@/shared/presentation/status-screen.tsx";
 import { buildSupportFields } from "@/shared/presentation/support-fields.ts";
 import type { SupportError } from "@/shared/presentation/support-error-alert.tsx";
-import type { ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
+import type { Locale, ParameterlessMessageKey } from "@/shared/presentation/i18n/catalogs.ts";
 import { useRetryAfterCountdown } from "@/shared/presentation/use-retry-after-countdown.ts";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
+import { EMAIL_PREFERENCES_WRITE_KEY } from "@/modules/notifications/presentation/email-queries.ts";
 import { finalizationError } from "./onboarding-finalization-errors.ts";
 import { useExternalSync } from "@futrob/ui";
 import { isOnboardingPathname, routeForOnboardingStep } from "./onboarding-routing.ts";
@@ -77,13 +78,23 @@ export function OnboardingFlowProvider({
   /** Production passes the signed-in user's browser store; stories and tests keep memory. */
   draftStore?: OnboardingDraftStore;
 }>) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const queryClient = useQueryClient();
   const saveProgressMutation = useSaveOnboardingProgressMutation((input) =>
     gateway.saveProgress(input),
   );
+  // Under Account's key, so its email controls wait for this write instead of racing it.
+  const saveEmailLanguage = useMutation({
+    mutationKey: EMAIL_PREFERENCES_WRITE_KEY,
+    mutationFn: (next: Locale) => gateway.saveEmailLanguage(next),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.emailPreferences(),
+        exact: true,
+      }),
+  });
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const finishingRef = useRef(false);
@@ -223,6 +234,9 @@ export function OnboardingFlowProvider({
         setSaving(true);
         setLeaving(true);
         setError(null);
+        // The language picker here only sets a cookie. Account can still change it, so a
+        // failure never holds the person back.
+        saveEmailLanguage.mutate(locale);
         let result: OnboardingFinishResult;
         try {
           result = await finishOnboardingPath[path](gateway, draft);
@@ -300,6 +314,7 @@ export function OnboardingFlowProvider({
       retry.blocked,
       retry.remainingSeconds,
       retry.start,
+      saveEmailLanguage,
       saveProgressMutation,
       saving,
       t,

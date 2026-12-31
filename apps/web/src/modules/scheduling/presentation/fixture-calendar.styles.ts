@@ -151,6 +151,8 @@ export const styles = stylex.create({
     transitionProperty: "background-color",
     transitionDuration: { default: "var(--duration-normal)", [media.reduceMotion]: "0ms" },
   },
+  /** A pairing without a page yet: nothing to open, so nothing reacts to the pointer. */
+  rowPlain: { backgroundColor: "transparent" },
   centeredRow: {
     gridTemplateColumns: {
       default: "max-content minmax(0,1fr) 1rem",

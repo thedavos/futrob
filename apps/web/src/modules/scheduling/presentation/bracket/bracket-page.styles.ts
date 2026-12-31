@@ -220,6 +220,9 @@ export const styles = stylex.create({
     transitionDuration: "var(--duration-normal)",
     transitionTimingFunction: "var(--ease-emphasized)",
   },
+  /** A place whose Teams are still to be known opens nothing, so the pointer changes nothing. */
+  cardPlain: { borderColor: colors.border, backgroundColor: colors.surface },
+  cardPlainDimmed: { backgroundColor: colors.background },
   /** Outside the Team filter: still opaque so lines never show through, only quieter. */
   cardDimmed: {
     borderStyle: "dashed",

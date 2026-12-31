@@ -18,6 +18,7 @@ import {
 import { EncounterPageView } from "@/modules/results/presentation/encounter-page.tsx";
 import { CompetitionFixturePageView } from "./competition-fixture-page.tsx";
 import { competitionFixturePageState } from "./competition-fixture-state.ts";
+import { groupsKnockoutFixture } from "./competition-fixture.fixtures.ts";
 import { FIXTURE_CALENDAR_NOW, leagueFixture } from "./fixture-calendar.fixtures.ts";
 import { fixtureCalendarSearchSchema } from "./fixture-calendar-search.ts";
 
@@ -26,7 +27,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(query: string, wide = true) {
+function mount(query: string, wide = true, data = leagueFixture) {
   vi.stubGlobal(
     "matchMedia",
     vi.fn(() => ({
@@ -36,7 +37,7 @@ function mount(query: string, wide = true) {
     })),
   );
   const state = competitionFixturePageState({
-    data: leagueFixture,
+    data,
     failed: false,
     refused: false,
     retry: () => undefined,
@@ -84,6 +85,18 @@ function mount(query: string, wide = true) {
 }
 
 describe("calendar return navigation", () => {
+  it("opens only the Encounters whose two Teams are known", async () => {
+    mount("view=agenda", true, groupsKnockoutFixture);
+    const undecided = await screen.findAllByText(/^Ganador de/);
+    for (const side of undecided) expect(side.closest("a")).toBeNull();
+    cleanup();
+
+    mount("view=month&month=2026-10&day=2026-10-12", true, groupsKnockoutFixture);
+    expect(
+      await screen.findByRole("link", { name: /Abrir Cuervos FC vs Maderas FC/ }),
+    ).toBeInTheDocument();
+  });
+
   it("returns through the loading breadcrumb to the calendar and its open day", async () => {
     const user = userEvent.setup();
     const { router } = mount("view=month&month=2026-11&day=2026-11-16&team=team-atlas");

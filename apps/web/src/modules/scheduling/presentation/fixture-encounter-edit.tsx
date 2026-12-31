@@ -35,7 +35,11 @@ import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { editStyles, FixturePair, FixtureEditSummary } from "./fixture-edit-summary.tsx";
 import { fixtureRoundLabel, fixtureSideLabel } from "./competition-fixture-labels.ts";
 import { styles } from "./competition-fixture-page.styles.ts";
-import type { CompetitionFixtureView, FixtureEncounterView } from "./competition-fixture-view.ts";
+import {
+  hasEncounterPage,
+  type CompetitionFixtureView,
+  type FixtureEncounterView,
+} from "./competition-fixture-view.ts";
 import {
   encounterEditDefaults,
   encounterPairingTeams,
@@ -124,19 +128,21 @@ function EncounterActions({
           ref={trigger}
         />
         <DropdownMenuContent align="end" contextLabel={home + " " + t("encounter.vs") + " " + away}>
-          <DropdownMenuItem
-            render={
-              <Link
-                params={params}
-                from="/orgs/$orgId/competitions/$competitionId/fixture"
-                search={fixtureReturnSearch}
-                to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-              />
-            }
-          >
-            <EyeIcon aria-hidden="true" />
-            {t("fixture.actions.view")}
-          </DropdownMenuItem>
+          {hasEncounterPage(encounter) ? (
+            <DropdownMenuItem
+              render={
+                <Link
+                  params={params}
+                  from="/orgs/$orgId/competitions/$competitionId/fixture"
+                  search={fixtureReturnSearch}
+                  to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
+                />
+              }
+            >
+              <EyeIcon aria-hidden="true" />
+              {t("fixture.actions.view")}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem onClick={() => setOpen(true)}>
             <PencilSimpleIcon aria-hidden="true" />
             {t("fixture.edit.title")}

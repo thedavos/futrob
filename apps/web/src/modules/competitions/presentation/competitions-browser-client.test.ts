@@ -49,3 +49,19 @@ it("overwrites the same cover on a retry even if the browser can no longer decod
   expect(retry).toEqual(first);
   expect([...objects.keys()]).toEqual([first.key]);
 });
+
+it("asks for the permission on the competition whose cover changes", async () => {
+  const requested: string[] = [];
+  vi.stubGlobal("createImageBitmap", undefined);
+  vi.stubGlobal("fetch", async (url: string) => {
+    requested.push(url);
+    return Response.json({ key: "competition-covers/org-1/cup-1.png" }, { status: 201 });
+  });
+  const file = new File([new Uint8Array(12)], "cover.png", { type: "image/png" });
+  await uploadCompetitionCover("org-1", "cup-1", file, "cup");
+  await uploadCompetitionCover("org-1", "new-key", file);
+  expect(requested).toEqual([
+    "/api/v1/organizations/org-1/competitions/covers/cup-1?competitionId=cup",
+    "/api/v1/organizations/org-1/competitions/covers/new-key",
+  ]);
+});

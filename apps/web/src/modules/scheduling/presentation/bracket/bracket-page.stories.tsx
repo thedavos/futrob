@@ -265,9 +265,7 @@ export const AccessibleList: Story = {
     await userEvent.click(await canvas.findByRole("tab", { name: "Lista" }));
     await waitFor(async () => {
       await expect(canvas.getByRole("link", { name: /Cuervos FC vs Maderas FC/ })).toBeVisible();
-      await expect(
-        canvas.getByRole("link", { name: /^Ganador de octavos 1 vs Ganador de octavos 2/ }),
-      ).toBeVisible();
+      await expect(canvas.getByText("Ganador de octavos 1 vs Ganador de octavos 2")).toBeVisible();
     });
   },
 };
@@ -286,7 +284,8 @@ export const TwoLegs: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { level: 2, name: "Knockout" })).toBeVisible();
     await expect(canvas.getByText("Two legs")).toBeVisible();
-    await expect(canvas.getAllByRole("link", { name: /Two legs/ })).toHaveLength(6);
+    await expect(canvas.getAllByRole("link", { name: /Two legs/ })).toHaveLength(4);
+    await expect(canvas.getAllByRole("group", { name: /Two legs/ })).toHaveLength(2);
   },
 };
 
@@ -348,9 +347,9 @@ export const Narrow: Story = {
       canvas.getByRole("button", { name: "Octavos de final", pressed: true }),
     ).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Semifinales" }));
-    await expect(canvas.getAllByRole("link")).toHaveLength(2);
+    await expect(canvas.getAllByRole("group", { name: /^Semifinales,/ })).toHaveLength(2);
     await userEvent.click(canvas.getByRole("button", { name: "Ver final" }));
-    await expect(canvas.getByRole("link", { name: /^Final,/ })).toBeVisible();
+    await expect(canvas.getByRole("group", { name: /^Final,/ })).toBeVisible();
     const region = canvas.getByRole("region", { name: /Cuadro desplazable/ });
     await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
@@ -370,7 +369,7 @@ export const Stale: Story = {
     await expect(
       canvas.getByText("No pudimos cargar los marcadores. El cuadro muestra solo el calendario."),
     ).toBeVisible();
-    await expect(canvas.getAllByRole("link")).toHaveLength(15);
+    await expect(canvas.getAllByRole("link")).toHaveLength(8);
   },
 };
 

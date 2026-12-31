@@ -1,8 +1,8 @@
 import { MatchDigit, MatchMarker } from "@/shared/presentation/match-score.tsx";
-import { Link } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
 import { applyStyles, Badge, Caption, Heading, Text, vis } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { EncounterLink } from "../encounter-link.tsx";
 import { fixtureRoundLabel, fixtureSideLabel } from "../competition-fixture-labels.ts";
 import { matchesTeam, type BracketNode } from "./bracket-model.ts";
 import {
@@ -125,14 +125,11 @@ function BracketListRow({
     ...(encounter.officialMatchCount === 2 ? [t("bracket.twoLegs")] : []),
   ].join(" · ");
   return (
-    <Link
-      params={{
-        orgId: scope.organizationId,
-        competitionId: scope.competitionId,
-        encounterId: encounter.id,
-      }}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(styles.listRow)}
+    <EncounterLink
+      {...scope}
+      encounter={encounter}
+      plainStyle={applyStyles(styles.listRow)}
+      style={applyStyles(styles.listRow)}
     >
       <span {...applyStyles(styles.listRowSide)}>
         <Text as="span" className={styles.listRowName} weight="semibold">
@@ -164,6 +161,6 @@ function BracketListRow({
         <Badge variant={STATUS_BADGE[status]}>{bracketStatusLabel(status, t)}</Badge>
         <Caption as="span">{details}</Caption>
       </span>
-    </Link>
+    </EncounterLink>
   );
 }

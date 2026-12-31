@@ -45,9 +45,9 @@ export function PlayerCompetitionsExplorePage({
   const memberships = isHttpRefusalError(membershipsQuery.error)
     ? []
     : (membershipsQuery.data?.memberships ?? []);
-  const accessibleCompetitionIds = isHttpRefusalError(accessibleQuery.error)
+  const accessibleCompetitions = isHttpRefusalError(accessibleQuery.error)
     ? []
-    : (accessibleQuery.data?.competitions.map((item) => item.competition.id) ?? []);
+    : (accessibleQuery.data?.competitions ?? []);
 
   return (
     <main {...applyStyles(styles.main)}>
@@ -108,7 +108,7 @@ export function PlayerCompetitionsExplorePage({
                     organizationId: item.organization.id,
                     competitionId: item.competition.id,
                     memberships,
-                    accessibleCompetitionIds,
+                    accessibleCompetitions,
                   })}
                 />
               ))}

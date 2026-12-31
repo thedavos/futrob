@@ -13,6 +13,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { OnboardingPathDto } from "@futrob/api-contracts";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
+import { loadCatalog, type Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { EMAIL_PREFERENCES_WRITE_KEY } from "@/modules/notifications/presentation/email-queries.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { OnboardingFlowProvider } from "./onboarding-flow.tsx";
 import { storyResumeDraftStore } from "./onboarding-story-draft.ts";
@@ -52,11 +54,15 @@ function renderCompletion({
   failCompletion = false,
   readWorkspace = async (updated: string) => updated,
   readBeforeCompletion = false,
+  locale = "es",
+  onSaveEmailLanguage,
 }: {
   path?: OnboardingPathDto;
   failCompletion?: boolean;
   readWorkspace?: (updated: string) => Promise<string>;
   readBeforeCompletion?: boolean;
+  locale?: Locale;
+  onSaveEmailLanguage?: (locale: Locale) => void | Promise<void>;
 } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 30_000, retry: false } },
@@ -67,6 +73,7 @@ function renderCompletion({
     path,
     currentStep: "review",
     failComplete: failCompletion,
+    onSaveEmailLanguage,
   });
   const draftStore = storyResumeDraftStore(gateway.initialStatus);
 
@@ -94,7 +101,7 @@ function renderCompletion({
 
   const root = createRootRoute({
     component: () => (
-      <PresentationTestProvider initialLocale="es" persistLocale={async () => undefined}>
+      <PresentationTestProvider initialLocale={locale} persistLocale={async () => undefined}>
         <QueryClientProvider client={client}>
           <OnboardingFlowProvider
             gateway={gateway}
@@ -147,6 +154,36 @@ describe("leaving onboarding", () => {
     expect(screen.queryByText("Datos anteriores")).toBeNull();
     expect(router.state.location.pathname).toBe(pathname);
     expect(draftStore.load()).toBeNull();
+  });
+
+  it("keeps the chosen language for the person's email", async () => {
+    await loadCatalog("en");
+    let settle = () => {};
+    const saved = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const onSaveEmailLanguage = vi.fn(() => saved);
+    const { client } = renderCompletion({ locale: "en", onSaveEmailLanguage });
+    fireEvent.click(await screen.findByRole("button", { name: "Create organization" }));
+
+    await screen.findByRole("heading", { name: "Panel del espacio" });
+    expect(onSaveEmailLanguage).toHaveBeenCalledWith("en");
+    // Account keeps its email controls waiting until this write settles.
+    const writes = () => client.isMutating({ mutationKey: EMAIL_PREFERENCES_WRITE_KEY });
+    expect(writes()).toBe(1);
+    settle();
+    await waitFor(() => expect(writes()).toBe(0));
+  });
+
+  it("enters even when the email language cannot be saved", async () => {
+    renderCompletion({
+      onSaveEmailLanguage: () => {
+        throw new Error("offline");
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Crear organización" }));
+    expect(await screen.findByRole("heading", { name: "Panel del espacio" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("hands the old and new screens to the browser page transition", async () => {

@@ -11,6 +11,8 @@ import type {
   SearchClubsQueryInput,
 } from "@futrob/api-contracts";
 import { identityBrowserClient } from "@/modules/identity/presentation/identity-browser-client.ts";
+import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
+import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { gameDataBrowserClient } from "@/modules/game-data/presentation/game-data-browser-client.ts";
 
 export interface OnboardingGateway {
@@ -32,6 +34,8 @@ export interface OnboardingGateway {
     input: SearchClubsQueryInput,
     options?: { readonly signal?: AbortSignal },
   ): Promise<readonly ExternalClubDto[]>;
+  /** Email goes out in the language the person reads the app in, kept with their account. */
+  saveEmailLanguage(locale: Locale): Promise<void>;
 }
 
 export const browserOnboardingGateway: OnboardingGateway = {
@@ -48,5 +52,11 @@ export const browserOnboardingGateway: OnboardingGateway = {
       throw result.error;
     }
     return result.value.clubs;
+  },
+  async saveEmailLanguage(locale) {
+    const { email } = browserSdkClient();
+    const current = await email.getPreferences();
+    if (current.locale === locale) return;
+    await email.savePreferences({ locale, nonCriticalEmail: current.nonCriticalEmail });
   },
 };

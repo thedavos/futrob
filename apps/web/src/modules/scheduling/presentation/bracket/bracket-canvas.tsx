@@ -2,7 +2,6 @@ import { MatchDigit } from "@/shared/presentation/match-score.tsx";
 import { useState, useRef } from "react";
 import trophy from "@/assets/trophy-cup.webp";
 import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
-import { Link } from "@tanstack/react-router";
 import {
   CalendarBlankIcon,
   CheckIcon,
@@ -16,6 +15,7 @@ import {
 } from "@phosphor-icons/react";
 import { applyStyles, Caption, Heading, Text, typography, type Icon } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
+import { EncounterLink } from "../encounter-link.tsx";
 import { fixtureRoundLabel, fixtureSideLabel } from "../competition-fixture-labels.ts";
 import {
   BRACKET_GEOMETRY,
@@ -294,23 +294,26 @@ function BracketCard({
         : spokenStatus,
   });
   const StatusIcon = STATUS_ICON[status];
+  const name = dimmed ? `${label} ${t("bracket.node.outsideFilter")}` : label;
+  const state = [
+    node.isFinal && styles.finalCard,
+    status === "tie" && styles.tieCard,
+    teamId !== null && !dimmed && styles.followedCard,
+    dimmed && styles.cardDimmed,
+  ];
   return (
-    <Link
-      title={label}
-      aria-label={dimmed ? `${label} ${t("bracket.node.outsideFilter")}` : label}
-      params={{
-        orgId: scope.organizationId,
-        competitionId: scope.competitionId,
-        encounterId: encounter.id,
-      }}
-      to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-      {...applyStyles(
+    <EncounterLink
+      {...scope}
+      encounter={encounter}
+      label={name}
+      plainLabel={name}
+      plainStyle={applyStyles(
         styles.card,
-        node.isFinal && styles.finalCard,
-        status === "tie" && styles.tieCard,
-        teamId !== null && !dimmed && styles.followedCard,
-        dimmed && styles.cardDimmed,
+        styles.cardPlain,
+        ...state,
+        dimmed && styles.cardPlainDimmed,
       )}
+      style={applyStyles(styles.card, ...state)}
     >
       <span {...applyStyles(styles.cardMeta, status === "tie" && styles.tieMeta)}>
         <Caption as="span">{t("bracket.node.number", { number: node.position })}</Caption>
@@ -338,7 +341,7 @@ function BracketCard({
           t={t}
         />
       ))}
-    </Link>
+    </EncounterLink>
   );
 }
 

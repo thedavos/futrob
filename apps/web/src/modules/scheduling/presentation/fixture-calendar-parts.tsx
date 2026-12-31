@@ -1,6 +1,4 @@
 import { MatchMarker } from "@/shared/presentation/match-score.tsx";
-import { Link } from "@tanstack/react-router";
-import { fixtureReturnSearch } from "./fixture-calendar-search.ts";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { applyStyles, Badge, Caption, Text, Heading } from "@futrob/ui";
@@ -10,7 +8,7 @@ import {
   fixtureSideLabel,
   fixtureStageLabel,
 } from "./competition-fixture-labels.ts";
-import type { FixtureSide } from "./competition-fixture-view.ts";
+import { hasEncounterPage, type FixtureSide } from "./competition-fixture-view.ts";
 import { formatDateKey } from "@/shared/presentation/date-picker/calendar-dates.ts";
 import {
   type FixtureCalendarEntry,
@@ -20,6 +18,7 @@ import {
 } from "./fixture-calendar-model.ts";
 import { styles } from "./fixture-calendar.styles.ts";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
+import { EncounterLink } from "./encounter-link.tsx";
 import { EditableEncounter } from "./fixture-encounter-edit.tsx";
 
 export type FixtureCalendarScope = {
@@ -97,7 +96,7 @@ type LinkProps = FixtureCalendarScope & {
   readonly format: FixtureCalendarFormat;
 };
 
-function encounterLinkProps({ competitionId, entry, format, organizationId }: LinkProps) {
+function encounterLinkProps({ entry, format }: LinkProps) {
   const { t } = format;
   const home = fixtureSideLabel(entry.encounter.home, t);
   const away = fixtureSideLabel(entry.encounter.away, t);
@@ -113,7 +112,6 @@ function encounterLinkProps({ competitionId, entry, format, organizationId }: Li
       away,
       date: `${format.longDate(entry.date)}, ${time}`,
     }),
-    params: { orgId: organizationId, competitionId, encounterId: entry.encounter.id },
   };
 }
 
@@ -184,7 +182,7 @@ function FixtureEncounterRow({
   readonly compact: boolean;
   readonly uniform: FixtureDayUniformContext;
 }) {
-  const { away, awayOpen, home, homeOpen, label, params, time } = encounterLinkProps(props);
+  const { away, awayOpen, home, homeOpen, label, time } = encounterLinkProps(props);
   const { entry, format, competitionId, organizationId } = props;
   const meta = fixtureEntryMeta(entry, format, uniform);
   const side = (name: string, open: boolean, local: boolean) => (
@@ -195,19 +193,21 @@ function FixtureEncounterRow({
       </Text>
     </span>
   );
+  const row = [styles.row, !compact && styles.centeredRow];
   return (
     <EditableEncounter
       encounter={entry.encounter}
       competitionId={competitionId}
       organizationId={organizationId}
     >
-      <Link
-        aria-label={label}
-        params={params}
-        from="/orgs/$orgId/competitions/$competitionId/fixture"
-        search={fixtureReturnSearch}
-        to="/orgs/$orgId/competitions/$competitionId/encounters/$encounterId"
-        {...applyStyles(styles.row, !compact && styles.centeredRow)}
+      <EncounterLink
+        competitionId={competitionId}
+        encounter={entry.encounter}
+        fromFixture
+        label={label}
+        organizationId={organizationId}
+        plainStyle={applyStyles(...row, styles.rowPlain)}
+        style={applyStyles(...row)}
       >
         <span {...applyStyles(!compact && styles.stackedTime)}>
           <MatchMarker size="fixture">
@@ -232,8 +232,10 @@ function FixtureEncounterRow({
             </Caption>
           ) : null}
         </span>
-        <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
-      </Link>
+        {hasEncounterPage(entry.encounter) ? (
+          <CaretRightIcon aria-hidden="true" {...applyStyles(styles.chevron)} />
+        ) : null}
+      </EncounterLink>
     </EditableEncounter>
   );
 }
