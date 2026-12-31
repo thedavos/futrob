@@ -1,3 +1,5 @@
+import type { ProposalComparison } from "./encounter-comparison.ts";
+import { ComparisonCandidates } from "./encounter-comparison-candidates.tsx";
 import type { ReactNode } from "react";
 import type {
   EncounterCandidateWindowDto,
@@ -49,6 +51,7 @@ export type CandidatesState =
     };
 
 export function CandidatesSection({
+  comparison,
   approvedAssignments,
   proposedAssignments,
   canAssign,
@@ -60,6 +63,7 @@ export function CandidatesSection({
   t,
   view,
 }: {
+  readonly comparison?: ProposalComparison | null;
   readonly approvedAssignments?: SlotAssignments | null;
   readonly proposedAssignments: SlotAssignments | null;
   readonly canAssign: boolean;
@@ -129,6 +133,7 @@ export function CandidatesSection({
         </Alert>
       ) : null}
       <CandidatesBody
+        comparison={comparison}
         proposedAssignments={proposedAssignments}
         canAssign={canAssign}
         approvedAssignments={approvedAssignments ?? null}
@@ -145,6 +150,7 @@ export function CandidatesSection({
 }
 
 function CandidatesBody({
+  comparison,
   approvedAssignments,
   proposedAssignments,
   canAssign,
@@ -156,6 +162,7 @@ function CandidatesBody({
   t,
   view,
 }: {
+  readonly comparison?: ProposalComparison | null;
   readonly approvedAssignments: SlotAssignments | null;
   readonly proposedAssignments: SlotAssignments | null;
   readonly canAssign: boolean;
@@ -231,28 +238,38 @@ function CandidatesBody({
       return (
         <>
           <Caption>{searchedWindowsLabel(data.windows, formats, t)}</Caption>
-          <ul aria-label={t("encounter.candidates.list")} {...applyStyles(styles.list)}>
-            {data.candidates.map((candidate, index) => {
-              const key = candidateKey(candidate);
-              const approvedSlot = approvedAssignments ? slotOf(approvedAssignments, key) : null;
-              return (
-                <CandidateRow
-                  approvedSlot={approvedSlot}
-                  assignedSlot={slotOf(assignments, key)}
-                  candidate={candidate}
-                  first={index === 0}
-                  formats={formats}
-                  key={key}
-                  onAssign={(slot) => onAssign(slot, key)}
-                  selectionLocked={selectionLocked}
-                  view={view}
-                  proposedSlot={proposedAssignments ? slotOf(proposedAssignments, key) : null}
-                  canAssign={canAssign}
-                  t={t}
-                />
-              );
-            })}
-          </ul>
+          {comparison ? (
+            <ComparisonCandidates
+              candidates={data.candidates}
+              comparison={comparison}
+              formats={formats}
+              view={view}
+              t={t}
+            />
+          ) : (
+            <ul aria-label={t("encounter.candidates.list")} {...applyStyles(styles.list)}>
+              {data.candidates.map((candidate, index) => {
+                const key = candidateKey(candidate);
+                const approvedSlot = approvedAssignments ? slotOf(approvedAssignments, key) : null;
+                return (
+                  <CandidateRow
+                    approvedSlot={approvedSlot}
+                    assignedSlot={slotOf(assignments, key)}
+                    candidate={candidate}
+                    first={index === 0}
+                    formats={formats}
+                    key={key}
+                    onAssign={(slot) => onAssign(slot, key)}
+                    selectionLocked={selectionLocked}
+                    view={view}
+                    proposedSlot={proposedAssignments ? slotOf(proposedAssignments, key) : null}
+                    canAssign={canAssign}
+                    t={t}
+                  />
+                );
+              })}
+            </ul>
+          )}
         </>
       );
     default: {

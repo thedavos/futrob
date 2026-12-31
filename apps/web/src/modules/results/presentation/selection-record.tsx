@@ -1,4 +1,4 @@
-import { useId, type ComponentProps } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import type {
   EncounterCandidateDto,
   EncounterViewDto,
@@ -19,7 +19,8 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { currentProposalOf } from "./selection-draft.ts";
 import { ProposalSlots } from "./selection-slots.tsx";
 import { ReviewEvent } from "./encounter-review-event.tsx";
-import { review } from "./encounter-review.styles.ts";
+import { diff } from "./encounter-difference.styles.ts";
+import { compare, review } from "./encounter-review.styles.ts";
 import { styles } from "./selection.styles.ts";
 
 /*
@@ -67,7 +68,11 @@ export function SelectionStatusSummary({
   format,
   t,
   operator = false,
-}: SelectionRecordProps & { readonly operator?: boolean }) {
+  comparison,
+}: SelectionRecordProps & {
+  readonly operator?: boolean;
+  readonly comparison?: { readonly title: string; readonly metadata: ReactNode };
+}) {
   const status: SelectionStatus = view.selection?.status ?? "none";
   const { variant, icon: StatusIcon } = STATUS[status];
   const current = currentProposalOf(view);
@@ -88,6 +93,7 @@ export function SelectionStatusSummary({
             <StatusIcon aria-hidden="true" />
             {t(`encounter.selection.status.${status}`)}
           </Badge>
+          {comparison?.metadata}
           {view.selection && !operator ? (
             <>
               <Caption as="span">
@@ -115,8 +121,30 @@ export function SelectionStatusSummary({
           })}
         </Caption>
       ) : null}
-      {view.activeDispute ? (
-        <div aria-label={t("encounter.selection.dispute.title")} role="group">
+      {comparison && (
+        <Heading as="h3" className={diff.headline}>
+          {comparison.title}
+        </Heading>
+      )}
+      {view.activeDispute && comparison ? (
+        <div
+          role="group"
+          aria-label={t("encounter.selection.dispute.title")}
+          {...applyStyles(diff.excerpt)}
+        >
+          <span>
+            {t("encounter.selection.dispute.openedBy", {
+              team: teamName(view.activeDispute.openedByTeamId),
+            })}
+          </span>{" "}
+          · <span>{view.activeDispute.openedReason}</span>
+        </div>
+      ) : view.activeDispute ? (
+        <div
+          {...applyStyles(operator && compare.reason)}
+          aria-label={t("encounter.selection.dispute.title")}
+          role="group"
+        >
           <Text look="label">
             {t("encounter.selection.dispute.title")} ·{" "}
             {t(`encounter.selection.dispute.status.${view.activeDispute.status}`)}

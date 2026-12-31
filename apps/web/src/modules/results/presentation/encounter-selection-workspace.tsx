@@ -1,10 +1,19 @@
+import type { ProposalComparison } from "./encounter-comparison.ts";
 import type { Dispatch } from "react";
 import type {
   EncounterCandidateDto,
   EncounterViewDto,
   ManualCandidateDto,
 } from "@futrob/api-contracts";
-import { Alert, AlertDescription, applyStyles, Caption, Card, SectionTitle } from "@futrob/ui";
+import {
+  Alert,
+  AlertDescription,
+  Button,
+  applyStyles,
+  Caption,
+  Card,
+  SectionTitle,
+} from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { CandidatesSection, type CandidatesState } from "./encounter-candidates.tsx";
 import {
@@ -43,6 +52,8 @@ export function EncounterSelectionWorkspace({
   approvedAssignments,
   assignments,
   candidateList,
+  comparison,
+  onBackToReview,
   candidates,
   dispatch,
   displayedPreview,
@@ -57,6 +68,8 @@ export function EncounterSelectionWorkspace({
 }: {
   readonly approvedAssignments: SlotAssignments | null;
   readonly assignments: SlotAssignments;
+  readonly comparison: ProposalComparison | null;
+  readonly onBackToReview: () => void;
   readonly candidateList: readonly EncounterCandidateDto[];
   readonly candidates: CandidatesState;
   readonly dispatch: Dispatch<TeamDraftEvent>;
@@ -134,6 +147,7 @@ export function EncounterSelectionWorkspace({
   ) : (
     <CandidatesSection
       key="candidates"
+      comparison={comparison}
       canAssign={canAssign}
       proposedAssignments={proposedAssignments}
       approvedAssignments={approvedAssignments}
@@ -149,6 +163,17 @@ export function EncounterSelectionWorkspace({
       view={view}
     />
   );
+  if (comparison)
+    return (
+      <>
+        {evidence}
+        <div {...applyStyles(styles.actions)}>
+          <Button variant="outline" onClick={onBackToReview}>
+            {t("encounter.compare.back")}
+          </Button>
+        </div>
+      </>
+    );
   const teamPanel = teamSelection ? (
     <TeamSelectionSection
       key="team"

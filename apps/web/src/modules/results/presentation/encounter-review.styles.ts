@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 
-const stacked = "@container (max-width: 40rem)";
+const mobile = "@container (max-width: 40rem)";
+const stacked = "@container (max-width: 55rem)";
 export const review = stylex.create({
   root: { position: "relative", minWidth: 0, overflowWrap: "anywhere" },
   layout: {
@@ -13,6 +14,27 @@ export const review = stylex.create({
     alignItems: "start",
     gap: { default: space.s6, [stacked]: space.s4 },
   },
+  comparisonLayout: {
+    gridTemplateColumns: {
+      default: "minmax(0, 2fr) minmax(16rem, 1fr)",
+      [stacked]: "minmax(0,1fr)",
+    },
+  },
+  folded: { display: { default: "block", [mobile]: "none" } },
+  mobileButton: {
+    display: { default: "none", [mobile]: "inline-flex" },
+    alignItems: "center",
+    gap: space.s2,
+    minHeight: "2.75rem",
+    padding: 0,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    color: colors.foreground,
+    fontWeight: "var(--font-weight-semibold)",
+    cursor: "pointer",
+  },
+  desktopTitle: { display: { default: "block", [mobile]: "none" } },
+
   column: { display: "flex", flexDirection: "column", minWidth: 0, gap: space.s4 },
   aside: {
     minWidth: 0,
@@ -197,7 +219,67 @@ export const review = stylex.create({
     minHeight: { default: "2.75rem", "@media (min-width:40rem) and (pointer:fine)": "2.25rem" },
     maxWidth: "100%",
     paddingBlock: "0.5rem",
-    width: { default: "auto", [stacked]: "100%" },
+    width: { default: "auto", [mobile]: "100%" },
   },
   emptyStatus: { ":empty": { display: "none" } },
+});
+
+export const compare = stylex.create({
+  frame: {
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    borderRadius: "var(--corner-lg)",
+    overflow: "hidden",
+    minWidth: 0,
+  },
+  head: { backgroundColor: colors.surface },
+  divider: { borderTopWidth: 1, borderTopStyle: "solid", borderTopColor: colors.border },
+  difference: { backgroundColor: "color-mix(in oklab,var(--warning) 6%,transparent)" },
+  reason: {
+    backgroundColor: "color-mix(in oklab,var(--warning) 7%,transparent)",
+    borderInlineStartWidth: 3,
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: colors.warning,
+    borderRadius: "var(--corner-md)",
+    padding: space.s3,
+    display: "grid",
+    gap: space.s1,
+  },
+  inline: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: space.s2,
+  },
+  decision: { display: "flex", flexWrap: "wrap", gap: space.s2, justifyContent: "flex-end" },
+  score: { display: "flex", alignItems: "center", gap: space.s2 },
+  inset: { padding: space.s3 },
+  wrap: {
+    paddingInline: space.s3,
+    display: "grid",
+    gridTemplateColumns: {
+      default: "1fr 1.1fr auto",
+      "@container (max-width: 36rem)": "minmax(0,1fr) auto",
+    },
+  },
+  attribution: {
+    gridRow: { default: "auto", "@container (max-width: 36rem)": "2" },
+    gridColumn: { default: "auto", "@container (max-width: 36rem)": "1 / -1" },
+  },
+  wrapHeader: { whiteSpace: "normal", paddingInline: space.s2 },
+  caret: {
+    flexShrink: 0,
+    transform: { default: "none", ":is(details[open] > summary > span > svg)": "rotate(180deg)" },
+  },
+  plain: { borderBottomWidth: 0 },
+  strip: {
+    display: "grid",
+    gridAutoFlow: { default: "column", "@container (max-width: 40rem)": "row" },
+    gridAutoColumns: "minmax(0,1fr)",
+    gap: 1,
+    backgroundColor: colors.border,
+  },
+  fact: { display: "grid", gap: space.s1, padding: space.s4, backgroundColor: colors.surface },
 });

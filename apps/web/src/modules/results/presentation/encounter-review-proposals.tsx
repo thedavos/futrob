@@ -1,28 +1,48 @@
-import { useState } from "react";
+import { ReviewSlot } from "./encounter-review-slot.tsx";
+import { diff } from "./encounter-difference.styles.ts";
 import type { EncounterCandidateDto, OfficialSelectionProposalDto } from "@futrob/api-contracts";
-import { candidateKey, candidateOrientation, type SlotPreview } from "@futrob/sdk";
-import { CaretDownIcon, CaretUpIcon, WarningIcon } from "@phosphor-icons/react";
-import { applyStyles, Badge, Caption, Heading, Score, Text, typography } from "@futrob/ui";
+import type { TeamScore } from "@futrob/sdk";
+import {
+  SoccerBallIcon,
+  CaretDownIcon,
+  CheckCircleIcon,
+  ChatTextIcon,
+} from "@phosphor-icons/react";
+import {
+  applyStyles,
+  Badge,
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  vis,
+  Caption,
+  Heading,
+  Text,
+  typography,
+} from "@futrob/ui";
 import { WorkspaceClubCrest } from "@/shared/presentation/club-crest-avatar.tsx";
 import { getDateTimeFormat } from "@/shared/presentation/intl-formatters.ts";
-import { kickoffOffset } from "./encounter-candidate-row.tsx";
-import { EncounterScorePill } from "./encounter-score.tsx";
-import { review } from "./encounter-review.styles.ts";
-import { useManualResultsContext } from "./manual-results-context.tsx";
-import { ManualResultDetail } from "./manual-result-detail.tsx";
+import type { ProposalComparison } from "./encounter-comparison.ts";
+import { ProposalTotal } from "./encounter-comparison-scores.tsx";
+import { compare, review } from "./encounter-review.styles.ts";
 import {
   proposalLabel,
   standingOf,
   teamNameIn,
   type SelectionRecordProps,
 } from "./selection-record.tsx";
-import { proposalPreview, type SlotLine } from "./selection-slots.tsx";
+import { proposalPreview } from "./selection-slots.tsx";
 import { styles } from "./selection.styles.ts";
 
-type Props = SelectionRecordProps & { readonly candidates: readonly EncounterCandidateDto[] };
+type Props = SelectionRecordProps & {
+  readonly comparison?: ProposalComparison | null;
+  readonly onCompareEA?: () => void;
+  readonly candidates: readonly EncounterCandidateDto[];
+};
 
 export function ReviewProposals(props: Props) {
-  const { view, t } = props;
+  const { view, t, comparison } = props;
   const proposals = [...view.proposals].sort(
     (a, b) => b.round - a.round || b.sequence - a.sequence,
   );
@@ -30,14 +50,263 @@ export function ReviewProposals(props: Props) {
     return view.selection?.status === "approved" ? null : (
       <Caption>{t("encounter.review.empty")}</Caption>
     );
+  const previous = proposals.filter(
+    (p) => !comparison?.columns.some((c) => c.proposal.id === p.id),
+  );
   return (
-    <ol aria-label={t("encounter.selection.proposals.title")} {...applyStyles(styles.list)}>
-      {proposals.map((proposal) => (
-        <li key={proposal.id} aria-label={proposalLabel(proposal, t)}>
-          <ReviewProposal {...props} proposal={proposal} />
-        </li>
+    <>
+      {comparison && <ReviewDifferences {...props} comparison={comparison} />}
+      {previous.length > 0 && (
+        <ol
+          aria-label={t(
+            comparison ? "encounter.compare.prior" : "encounter.selection.proposals.title",
+          )}
+          {...applyStyles(styles.list)}
+        >
+          {previous.map((proposal) => (
+            <li key={proposal.id} aria-label={proposalLabel(proposal, t)}>
+              <ReviewProposal {...props} proposal={proposal} />
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+function ReviewDifferences({
+  comparison,
+  encounter,
+  candidates,
+  view,
+  format,
+  t,
+  onCompareEA,
+}: Props & { readonly comparison: ProposalComparison }) {
+  const proposals = comparison.columns.map(({ proposal }) => ({
+    proposal,
+    label: proposalLabel(proposal, t),
+    team: proposal.proposingTeamId === encounter.home.teamId ? encounter.home : encounter.away,
+    standing: standingOf(view, proposal),
+    ...proposalPreview({ encounter, candidates, slots: proposal.slots, t }),
+  }));
+  const played = getDateTimeFormat(t.locale, {
+    timeZone: encounter.competition.timeZone,
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const showTotal = proposals.some((p) => p.preview.series.kind === "aggregate");
+  const slots = comparison.slots.map((row, index) => ({ ...row, index }));
+  const differences = slots.filter((row) => !row.same);
+  const shared = slots.filter((row) => row.same);
+  const commonSeries = differences.length === 0 ? proposals[0]?.preview.series : null;
+  const teamName = teamNameIn(encounter, t);
+  const dispute = view.activeDispute;
+
+  return (
+    <div
+      role="group"
+      aria-label={t("encounter.selection.proposals.title")}
+      {...applyStyles(diff.root)}
+    >
+      {differences.map(({ slot, index }) => (
+        <div
+          key={slot}
+          role="group"
+          aria-label={t("encounter.slot.label", { slot })}
+          {...applyStyles(compare.frame)}
+        >
+          {differences.length > 1 && (
+            <div aria-hidden {...applyStyles(diff.mobileLabel, typography.caption)}>
+              {t("encounter.slot.label", { slot })}
+            </div>
+          )}
+          <div
+            {...applyStyles(
+              diff.grid,
+              showTotal && diff.withTotal,
+              diff.labels,
+              typography.caption,
+            )}
+            aria-hidden
+          >
+            <span>{t("encounter.compare.from")}</span>
+            <span>{t("encounter.compare.record")}</span>
+            <span {...applyStyles(diff.end)}>{t("encounter.slot.label", { slot })}</span>
+            {showTotal && (
+              <span {...applyStyles(diff.end)}>{t("encounter.review.proposedTotal")}</span>
+            )}
+          </div>
+          {proposals.map(({ proposal, team, label, standing, preview, lines }) => {
+            const item = preview.slots[index]!;
+            const line = lines[index]!;
+            const candidate = item.kind === "unassigned" ? null : item.candidate;
+            const series = preview.series;
+            return (
+              <div
+                role="group"
+                key={proposal.id}
+                aria-label={label}
+                {...applyStyles(compare.divider)}
+              >
+                <ReviewSlot
+                  slot={item}
+                  line={line}
+                  encounter={encounter}
+                  t={t}
+                  metadata={
+                    <Caption>
+                      {label} ·{" "}
+                      <time dateTime={proposal.createdAt}>
+                        {format.format(new Date(proposal.createdAt))}
+                      </time>
+                    </Caption>
+                  }
+                >
+                  <span {...applyStyles(diff.grid, showTotal && diff.withTotal)}>
+                    <span {...applyStyles(vis.srOnly)}>{t("encounter.slot.label", { slot })}</span>
+                    <span {...applyStyles(diff.club)}>
+                      <WorkspaceClubCrest
+                        name={team.name}
+                        imageUrl={team.externalClub?.imageUrl ?? null}
+                        className={diff.crest}
+                      />
+                      <span {...applyStyles(review.body)}>
+                        <span {...applyStyles(review.eventName)}>{team.name}</span>
+                        <Caption as="span">{t(standing.label)}</Caption>
+                      </span>
+                    </span>
+                    <span {...applyStyles(diff.record)}>
+                      {candidate && (
+                        <time dateTime={candidate.occurredAt}>
+                          {played.format(new Date(candidate.occurredAt))}
+                        </time>
+                      )}
+                      <Caption as="span">
+                        {candidate ? "EA " + candidate.reference.externalId : line.match}
+                      </Caption>
+                    </span>
+                    <span {...applyStyles(diff.result)}>
+                      {item.kind === "scored" ? (
+                        <ProposedScore score={item.score} label={line.summary} />
+                      ) : (
+                        <MissingScore label={t("encounter.compare.noScore")} />
+                      )}
+                    </span>
+                    {showTotal && (
+                      <span {...applyStyles(diff.aggregate)}>
+                        <span aria-hidden {...applyStyles(diff.totalLabel)}>
+                          {t("encounter.compare.total")}{" "}
+                        </span>
+                        {series.kind === "aggregate" ? (
+                          <ProposedScore
+                            score={series.total}
+                            label={`${t("encounter.review.proposedTotal")} ${series.total.home}–${series.total.away}`}
+                          />
+                        ) : (
+                          <MissingScore label={t("encounter.compare.noTotal")} />
+                        )}
+                      </span>
+                    )}
+                  </span>
+                </ReviewSlot>
+              </div>
+            );
+          })}
+        </div>
       ))}
-    </ol>
+      <Caption>
+        {t("encounter.compare.order")} · {encounter.home.name} – {encounter.away.name}
+      </Caption>
+      {shared.map(({ slot, index }) => {
+        const first = proposals[0]!;
+        const item = first.preview.slots[index]!;
+        return (
+          <ReviewSlot key={slot} slot={item} line={first.lines[index]!} encounter={encounter} t={t}>
+            <span {...applyStyles(diff.shared)}>
+              <CheckCircleIcon size={18} aria-hidden {...applyStyles(diff.check)} />
+              <span {...applyStyles(review.body)}>
+                {t("encounter.slot.label", { slot })} · {t("encounter.compare.same")}
+              </span>
+              {item.kind === "scored" && (
+                <ProposedScore score={item.score} label={`${item.score.home}–${item.score.away}`} />
+              )}
+            </span>
+          </ReviewSlot>
+        );
+      })}
+      {commonSeries?.kind === "aggregate" && (
+        <div {...applyStyles(compare.inline)}>
+          <Caption as="span">{t("encounter.review.proposedTotal")}</Caption>
+          <ProposalTotal {...commonSeries.total} />
+        </div>
+      )}
+      <div {...applyStyles(compare.inline)}>
+        <Collapsible className={diff.reasons}>
+          <CollapsibleTrigger className={[review.toggle, diff.reasonToggle]}>
+            <ChatTextIcon aria-hidden size={17} />
+            {t("encounter.compare.reasons")}
+            <CaretDownIcon aria-hidden size={14} {...applyStyles(diff.caret)} />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div {...applyStyles(review.details)}>
+              {dispute && (
+                <div>
+                  <Text weight="semibold">
+                    {teamName(dispute.openedByTeamId)} ·{" "}
+                    {t(`encounter.selection.dispute.status.${dispute.status}`)}
+                  </Text>
+                  <Text as="p" className={styles.reason}>
+                    {dispute.openedReason}
+                  </Text>
+                </div>
+              )}
+              {proposals.map(({ proposal, label, team }) => (
+                <div key={proposal.id}>
+                  <Text weight="semibold">
+                    {team.name} · {label}
+                  </Text>
+                  <Caption>{format.format(new Date(proposal.createdAt))}</Caption>
+                  {proposal.reason && (
+                    <Text as="p" className={styles.reason}>
+                      {proposal.reason}
+                    </Text>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+        {onCompareEA && (
+          <Button variant="ghost" onClick={onCompareEA}>
+            <SoccerBallIcon aria-hidden />
+            {t("encounter.compare.check")}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MissingScore({ label }: { readonly label: string }) {
+  return (
+    <>
+      <span {...applyStyles(vis.srOnly)}>{label}</span>
+      <span aria-hidden>—</span>
+    </>
+  );
+}
+
+function ProposedScore({ score, label }: { readonly score: TeamScore; readonly label: string }) {
+  return (
+    <span>
+      <span {...applyStyles(vis.srOnly)}>{label}</span>
+      <span aria-hidden>
+        {score.home} <span {...applyStyles(review.muted)}>–</span> {score.away}
+      </span>
+    </span>
   );
 }
 
@@ -103,11 +372,7 @@ function ReviewProposal({
             <Caption as="span">
               {t(approved ? "encounter.review.approvedTotal" : "encounter.review.proposedTotal")}
             </Caption>
-            <Score as="span" className={review.total}>
-              <span {...applyStyles(total.home > total.away && review.leading)}>{total.home}</span>
-              <span {...applyStyles(review.muted)}> – </span>
-              <span {...applyStyles(total.away > total.home && review.leading)}>{total.away}</span>
-            </Score>
+            <ProposalTotal {...total} />
           </div>
         )}
       </div>
@@ -123,121 +388,6 @@ function ReviewProposal({
           />
         ))}
       </div>
-    </div>
-  );
-}
-
-function ReviewSlot({
-  encounter,
-  slot,
-  line,
-  t,
-}: Pick<Props, "encounter" | "t"> & { readonly slot: SlotPreview; readonly line: SlotLine }) {
-  const [open, setOpen] = useState(false);
-  const manual = useManualResultsContext() !== null;
-  const candidate = slot.kind !== "unassigned" ? slot.candidate : null;
-  const Caret = open ? CaretUpIcon : CaretDownIcon;
-  if (slot.kind !== "scored")
-    return (
-      <div {...applyStyles(review.details)}>
-        <Text>{line.summary}</Text>
-        {line.match && <Caption>{line.match}</Caption>}
-      </div>
-    );
-  const played =
-    candidate &&
-    getDateTimeFormat(t.locale, {
-      timeZone: encounter.competition.timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(new Date(candidate.occurredAt));
-  const warning = [
-    line.warning,
-    candidate?.metadata.winnerByForfeit && t("encounter.candidate.forfeit"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const duration = candidate?.metadata.durationSeconds;
-  return (
-    <div {...applyStyles(review.slot)}>
-      <button
-        type="button"
-        aria-expanded={open}
-        {...applyStyles(review.toggle)}
-        onClick={() => setOpen(!open)}
-      >
-        <span {...applyStyles(review.crests)}>
-          {[encounter.home, encounter.away].map((side) => (
-            <WorkspaceClubCrest
-              key={side.teamId}
-              name={side.name}
-              imageUrl={side.externalClub?.imageUrl ?? null}
-              className={review.crest}
-            />
-          ))}
-        </span>
-        <span {...applyStyles(review.body)}>
-          <span {...applyStyles(review.eventName)}>
-            {t("encounter.slot.label", { slot: slot.slot })}
-          </span>
-          {candidate && (
-            <Caption as="span">
-              {played}
-              {manual
-                ? null
-                : ` · EA ${
-                    candidate.reference.externalId.length > 6
-                      ? "…" + candidate.reference.externalId.slice(-4)
-                      : candidate.reference.externalId
-                  }`}
-            </Caption>
-          )}
-        </span>
-        <EncounterScorePill
-          label={line.summary}
-          score={[{ homeGoals: slot.score.home, awayGoals: slot.score.away }]}
-        />
-        <Caret size={15} aria-hidden {...applyStyles(review.expand)} />
-      </button>
-      {warning && (
-        <Caption as="p" className={review.warning}>
-          <WarningIcon aria-hidden size={15} />
-          {warning}
-        </Caption>
-      )}
-      {open && (
-        <div {...applyStyles(review.details)}>
-          {line.match && <Text as="p">{line.match}</Text>}
-          {manual && candidate ? (
-            <ManualResultDetail
-              candidateKey={candidateKey(candidate)}
-              timeZone={encounter.competition.timeZone}
-            />
-          ) : candidate ? (
-            <>
-              <Caption as="p">
-                {candidateOrientation(encounter, candidate) === "reversed" &&
-                  t("encounter.candidate.reversed") + " · "}
-                {candidate.home.name} {candidate.home.goals}–{candidate.away.goals}{" "}
-                {candidate.away.name}
-              </Caption>
-              <div {...applyStyles(typography.caption, review.meta)}>
-                <span>{kickoffOffset(encounter, candidate, t)}</span>
-                <span>
-                  {duration == null
-                    ? t("encounter.candidate.durationUnknown")
-                    : t("encounter.candidate.duration", { minutes: Math.round(duration / 60) })}
-                </span>
-                <span>
-                  {t("encounter.candidate.players", { count: candidate.playerObservationCount })}
-                </span>
-              </div>
-            </>
-          ) : (
-            <Text>{line.summary}</Text>
-          )}
-        </div>
-      )}
     </div>
   );
 }

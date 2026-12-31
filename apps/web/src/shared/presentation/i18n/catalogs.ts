@@ -637,6 +637,9 @@ export interface MessageParamsByKey extends AuditNarrativeParams {
   readonly "encounter.selection.conflict": { readonly from: number; readonly to: number };
   readonly "encounter.selection.conflictStale": { readonly from: number };
   readonly "encounter.selection.history.selected": { readonly proposal: string };
+  readonly "encounter.compare.question": { readonly slot: number };
+  readonly "encounter.compare.disputed": { readonly slot: number };
+  readonly "encounter.compare.activity": { readonly requests: number; readonly actions: number };
   readonly "encounter.review.by": { readonly team: string };
   readonly "encounter.review.actionCount": { readonly count: number };
   readonly "encounter.selection.history.winner": { readonly team: string };

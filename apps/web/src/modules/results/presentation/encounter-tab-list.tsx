@@ -8,6 +8,14 @@ import { applyStyles, TabsCount, TabsList, TabsTrigger } from "@futrob/ui";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { styles } from "./encounter-page.styles.ts";
 
+export type EncounterTab = "overview" | "selection" | "schedule" | "review";
+
+export function isEncounterTab(value: string): value is EncounterTab {
+  return (
+    value === "overview" || value === "selection" || value === "schedule" || value === "review"
+  );
+}
+
 /** A tab's count badge; `alert` marks something that waits on the viewer. */
 export type TabCount = { readonly count: number; readonly alert: boolean };
 
