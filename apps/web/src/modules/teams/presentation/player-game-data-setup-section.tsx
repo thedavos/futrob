@@ -60,6 +60,11 @@ const setupSecondary = applyStyles(styles.setupSecondary);
 const setupFieldGap = applyStyles(styles.setupFieldGap);
 const setupPlatformGrid = applyStyles(styles.setupPlatformGrid);
 
+type SavedAccount = {
+  readonly id: string;
+  readonly values: Pick<PlayerGameAccountDto, "identifier" | "platform"> | null;
+};
+
 export function GameDataSetupSection({
   onActiveChange,
 }: {
@@ -76,8 +81,11 @@ export function GameDataSetupSection({
   const [active, setActive] = useState(false);
   const [step, setStep] = useState<SetupStepId>("platform");
   const [draft, setDraft] = useState<SetupDraft>(emptyDraft);
-  /** The account an earlier attempt saved before the club failed; corrections update it. */
-  const [savedAccount, setSavedAccount] = useState<PlayerGameAccountDto | null>(null);
+  /**
+   * The account an earlier attempt saved before the club failed; corrections update it.
+   * `values` is null while an update's outcome is unknown: the next attempt writes again.
+   */
+  const [savedAccount, setSavedAccount] = useState<SavedAccount | null>(null);
   const [validationErrorKey, setValidationErrorKey] = useState<ParameterlessMessageKey | null>(
     null,
   );
@@ -145,13 +153,17 @@ export function GameDataSetupSection({
       const account = { identifier, platform, gameEdition: DEFAULT_GAME_EDITION };
       if (!savedAccount) {
         const { gameAccount } = await addAccount.mutateAsync(account);
-        setSavedAccount(gameAccount);
-      } else if (savedAccount.identifier !== identifier || savedAccount.platform !== platform) {
+        setSavedAccount({ id: gameAccount.id, values: gameAccount });
+      } else if (
+        savedAccount.values?.identifier !== identifier ||
+        savedAccount.values.platform !== platform
+      ) {
+        setSavedAccount({ id: savedAccount.id, values: null });
         const { gameAccount } = await updateAccount.mutateAsync({
           ...account,
           accountId: savedAccount.id,
         });
-        setSavedAccount(gameAccount);
+        setSavedAccount({ id: gameAccount.id, values: gameAccount });
       }
       const { externalClub } = await associateClub.mutateAsync({
         providerKey: club.providerKey,

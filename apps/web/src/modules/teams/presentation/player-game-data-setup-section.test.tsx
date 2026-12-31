@@ -41,24 +41,17 @@ vi.mock("@/modules/game-data/presentation/ea-club-link-form.tsx", () => ({
   ),
 }));
 
-afterEach(() => {
-  cleanup();
-  vi.clearAllMocks();
-});
+const { profile } = playerProfileFixture();
+const saved = playerGameAccountFixture({ identifier: "davso282", platform: "playstation" });
 
-it("saves the corrected identifier when the club failed after the account was stored", async () => {
+/** Opens the flow with a platform and a club chosen, at the identifier step. */
+async function openIdentifierStep() {
   const user = userEvent.setup();
-  const { profile } = playerProfileFixture();
-  const saved = playerGameAccountFixture({ identifier: "davso282", platform: "playstation" });
   client.addMyGameAccount.mockResolvedValue({ profile, gameAccount: saved });
   client.updateMyGameAccount.mockImplementation(async (_id, input) => ({
     profile,
     gameAccount: { ...saved, ...input },
   }));
-  client.associateMyExternalClub
-    .mockRejectedValueOnce(new Error("offline"))
-    .mockRejectedValueOnce(new Error("offline"))
-    .mockResolvedValue({ profile, externalClub: playerExternalClubFixture() });
   render(
     <I18nProvider initialLocale="es" persistLocale={async () => undefined}>
       <QueryTestProvider>
@@ -66,29 +59,64 @@ it("saves the corrected identifier when the club failed after the account was st
       </QueryTestProvider>
     </I18nProvider>,
   );
-
   await user.click(screen.getByRole("button", { name: "Empezar registro" }));
   await user.click(screen.getByRole("radio", { name: "PlayStation" }));
   await user.click(screen.getByRole("button", { name: "Continuar" }));
   await user.click(screen.getByRole("button", { name: "Elegir club" }));
   await user.click(screen.getByRole("button", { name: "Continuar" }));
-  const identifier = screen.getByRole("textbox");
-  const submit = () =>
-    user.click(screen.getByRole("button", { name: "Registra tu identificador" }));
-  await user.type(identifier, "davso282");
-  await submit();
+  return async (identifier: string) => {
+    const field = screen.getByRole("textbox");
+    await user.clear(field);
+    await user.type(field, identifier);
+    await user.click(screen.getByRole("button", { name: "Registra tu identificador" }));
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+it("saves the corrected identifier when the club failed after the account was stored", async () => {
+  client.associateMyExternalClub
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ profile, externalClub: playerExternalClubFixture() });
+  const submit = await openIdentifierStep();
+  await submit("davso282");
   await screen.findByRole("alert");
 
-  await user.clear(identifier);
-  await user.type(identifier, "davos282");
-  await submit();
+  await submit("davos282");
   await waitFor(() => expect(client.associateMyExternalClub).toHaveBeenCalledTimes(2));
   await screen.findByRole("alert");
-  await submit();
+  await submit("davos282");
 
   expect(await screen.findByRole("button", { name: "Empezar registro" })).toBeVisible();
   expect(client.addMyGameAccount).toHaveBeenCalledOnce();
   expect(client.updateMyGameAccount.mock.calls).toEqual([
     [saved.id, expect.objectContaining({ identifier: "davos282", platform: "playstation" })],
   ]);
+});
+
+it("writes the first identifier again when a later correction got no answer", async () => {
+  client.associateMyExternalClub
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ profile, externalClub: playerExternalClubFixture() });
+  const submit = await openIdentifierStep();
+  await submit("davso282");
+  await screen.findByRole("alert");
+
+  // The server may have stored this one: only the answer was lost.
+  client.updateMyGameAccount.mockRejectedValueOnce(new Error("offline"));
+  await submit("davos282");
+  await waitFor(() => expect(client.updateMyGameAccount).toHaveBeenCalledOnce());
+  await screen.findByRole("alert");
+  await submit("davso282");
+
+  expect(await screen.findByRole("button", { name: "Empezar registro" })).toBeVisible();
+  expect(client.updateMyGameAccount).toHaveBeenLastCalledWith(
+    saved.id,
+    expect.objectContaining({ identifier: "davso282" }),
+  );
+  expect(client.updateMyGameAccount).toHaveBeenCalledTimes(2);
 });

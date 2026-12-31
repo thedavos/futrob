@@ -11,8 +11,8 @@ import {
 import { RESULT_PERMISSION } from "@futrob/results";
 import { allowedPermissionSet, getEffectiveAccess } from "@/context/permissions.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import { isHttpRefusalError } from "@/shared/presentation/query/scoped-placeholder-data.ts";
 import { officialSelectionBrowserClient } from "./official-selection-browser-client.ts";
-import { isRefusal } from "./encounter-queries.ts";
 import { useSelectionRead } from "./official-selection-queries.ts";
 import type { TeamSelectionState, TeamSide } from "./team-selection-section.tsx";
 
@@ -127,7 +127,7 @@ export function useTeamSelection({
     kind: "visible",
     acting: { side, sides, choose: setChosen },
     responseAccess: response.isError
-      ? isRefusal(response.error)
+      ? isHttpRefusalError(response.error)
         ? "denied"
         : "error"
       : response.isFetching || response.isPending

@@ -331,6 +331,24 @@ describe("Team negotiation in the Match Center", () => {
     expect(posts).toEqual([]);
   });
 
+  it("closes the rejection draft when the permission is refused", async () => {
+    const user = userEvent.setup();
+    let revoked = false;
+    serve({
+      speaksFor: ["team-away"],
+      views: { "team-away": pendingSelection([...ANSWERS]) },
+      resolve: (url) => (revoked ? failure(403, "api.forbidden") : responseAccess(url)),
+    });
+    const { client } = renderEncounter();
+    await user.click(await screen.findByRole("button", { name: "Rechazar" }));
+    expect(dialog("Rechazar la propuesta").getByRole("textbox")).toBeInTheDocument();
+
+    revoked = true;
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
   it("A proposes m-1/m-2 and waits without a confirm; B confirms version 1 and sees the approved result", async () => {
     const user = userEvent.setup();
     const views: Partial<Record<Team, OfficialSelectionViewDto>> = { "team-home": noSelection() };
