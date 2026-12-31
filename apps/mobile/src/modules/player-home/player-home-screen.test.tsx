@@ -11,7 +11,7 @@ import type {
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearSession, getSession, saveSession } from "@/modules/identity/session-store";
-import { currentLocation } from "../../../test/expo-router";
+import { currentLocation, useRouter } from "../../../test/expo-router";
 import { apiError, installFakeApi } from "../../../test/fake-api";
 import { cleanupApp, renderApp } from "../../../test/render-app";
 import { gameProfile, invitation, lastMatch, profile, snapshot } from "./player-home.fixtures";
@@ -528,5 +528,91 @@ describe("roster invitation responses", () => {
     expect(respond).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole("button", { name: label }));
     await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
+  });
+
+  /** The player is in no competition until `join` runs. */
+  function joiningApi() {
+    const api = playerApi();
+    let joined = false;
+    const mine = () => Response.json(joined ? competitions : { competitions: [] });
+    api.routes["/competitions/mine"] = mine;
+    api.routes["/roster-invitations/invite-1/respond"] = () => {
+      joined = true;
+      return Response.json({ status: "accepted", membership: null });
+    };
+    api.routes["/roster-invitations/accept"] = () => {
+      joined = true;
+      return Response.json({
+        id: "membership",
+        organizationId: "org-1",
+        competitionId: "competition-liga",
+        teamId: "team-cuervos",
+        playerProfileId: "player",
+        gameAccountId: null,
+        role: "player",
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+    };
+    return { api, mine, hasJoined: () => joined };
+  }
+
+  async function acceptFirstInvitation(user: ReturnType<typeof userEvent.setup>) {
+    const invitations = await screen.findAllByRole("button", { name: /Revisar invitación de/ });
+    await user.click(invitations[0]!);
+    await user.click(screen.getByRole("button", { name: "Aceptar" }));
+  }
+
+  async function expectJoinedCompetition(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("tab", { name: "Torneos" }));
+    expect(await screen.findByRole("button", { name: /^Liga Futrob/ })).toBeInTheDocument();
+  }
+
+  it("shows the joined team's competition in Mis competiciones after accepting", async () => {
+    const { hasJoined } = joiningApi();
+    renderApp("/player?club=club-cuervos", { queryClient: createMobileQueryClient() });
+    const user = userEvent.setup();
+    await acceptFirstInvitation(user);
+    await waitFor(() => expect(hasJoined()).toBe(true));
+    await expectJoinedCompetition(user);
+  });
+
+  it("shows it when a read asked before accepting answers afterwards", async () => {
+    const { api, mine, hasJoined } = joiningApi();
+    let answerBefore = () => {};
+    const before = new Promise<Response>((resolve) => {
+      answerBefore = () => resolve(Response.json({ competitions: [] }));
+    });
+    // The entry gate reads it first; the invitations' own read is the one that hangs.
+    let gateRead = false;
+    api.routes["/competitions/mine"] = () => {
+      if (hasJoined() || !gateRead) {
+        gateRead = true;
+        return mine();
+      }
+      return before;
+    };
+    renderApp("/player/invitations", { queryClient: createMobileQueryClient() });
+    const user = userEvent.setup();
+    await acceptFirstInvitation(user);
+    await waitFor(() => expect(hasJoined()).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => answerBefore());
+
+    act(() => useRouter().push("/player/competitions"));
+    expect(await screen.findByRole("button", { name: /^Liga Futrob/ })).toBeInTheDocument();
+  });
+
+  it("shows it after joining through a link", async () => {
+    const { hasJoined } = joiningApi();
+    renderApp("/player/competitions", { queryClient: createMobileQueryClient() });
+    const user = userEvent.setup();
+    expect(
+      await screen.findByText("Tu club aún no participa en competiciones"),
+    ).toBeInTheDocument();
+    act(() => useRouter().push("/roster-invitations/accept/roster-token"));
+    await waitFor(() => expect(currentLocation()?.pathname).toBe("/player"));
+    expect(hasJoined()).toBe(true);
+    await screen.findByRole("tab", { name: "Torneos" });
+    await expectJoinedCompetition(user);
   });
 });

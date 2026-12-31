@@ -7,6 +7,7 @@ import { clearPendingRosterInvitation } from "@/modules/identity/onboarding-draf
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
 import { useResetSessionGate } from "@/modules/identity/use-session-gate-query";
 import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { refreshJoinedTeam } from "@/modules/query/refresh-joined-team";
 import { nativeRoute } from "@/modules/identity/native-route";
 import { useMobileCopy } from "@/modules/identity/mobile-copy";
 import { Button, EmptyState, Screen, Text } from "@/ui";
@@ -25,9 +26,7 @@ export default function RosterInvitationRoute() {
       const route = await acceptRosterInvitationLink(token);
       if (route === "/player") {
         await resetGate();
-        await queryClient.invalidateQueries({
-          queryKey: mobileQueryKeys.playerHomeAll(generation),
-        });
+        await refreshJoinedTeam(queryClient, generation);
       }
       return route;
     },
