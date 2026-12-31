@@ -271,6 +271,8 @@ export interface ActivityFeed {
   readonly selection: SelectionActivityProjector;
   /** Entries recorded by the flows that create them outside a single command. */
   readonly entries: CompetitionEntryActivity;
+  /** Closes the rows of requests that a change of Teams cancelled. */
+  readonly scheduleChanges: ScheduleChangeActivity;
   readonly commands: ActivityCommands;
 }
 
@@ -348,6 +350,7 @@ export function createActivityFeed(input: {
   return {
     notifications,
     entries,
+    scheduleChanges,
     selection: new SelectionActivityProjector({
       writer: notifications.writer,
       encounterReader: input.encounterReader,

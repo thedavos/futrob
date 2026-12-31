@@ -202,6 +202,15 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
     for (const row of stats) this.rows.set(row.playerProfileId, row);
   }
 
+  /** What another transaction commits while this one waits for the players it holds. */
+  committedWhileWaiting: (() => Promise<void>) | null = null;
+
+  async lockPlayers(): Promise<void> {
+    const committed = this.committedWhileWaiting;
+    this.committedWhileWaiting = null;
+    await committed?.();
+  }
+
   async deleteByPlayerProfiles(playerProfileIds: readonly string[]): Promise<void> {
     for (const playerProfileId of playerProfileIds) this.rows.delete(playerProfileId);
   }
@@ -821,6 +830,45 @@ describe("ProjectOfficialResultUseCase", () => {
       totals: { goals: 2 },
     });
   });
+
+  it.each(["project", "rebuild"] as const)(
+    "%s adds the match another competition approved at the same time to the personal row",
+    async (command) => {
+      const here = officialResult({
+        players: [player({ externalPlayerId: "matched", goals: 1, minutesPlayed: 90 })],
+      });
+      const elsewhere = officialResult({
+        id: "result-elsewhere",
+        encounterId: "encounter-elsewhere",
+        competitionId: "competition-2",
+        players: [player({ externalPlayerId: "matched", goals: 2, minutesPlayed: 90 })],
+      });
+      const harness = makeHarness({
+        results: [here, elsewhere],
+        resolutions: {
+          matched: { status: "matched", playerProfileId: "profile-1", gameAccountId: "account-1" },
+        },
+      });
+      harness.personalStats.committedWhileWaiting = async () => {
+        const other = await harness.project.execute({ officialResultId: elsewhere.id });
+        expect(other.isOk()).toBe(true);
+      };
+
+      const result =
+        command === "project"
+          ? await harness.project.execute({ officialResultId: here.id })
+          : await makeRebuild(harness).rebuild.execute({
+              organizationId: here.organizationId,
+              competitionId: here.competitionId,
+            });
+
+      expect(result.isOk()).toBe(true);
+      expect(await harness.personalStats.findByPlayerProfile("profile-1")).toMatchObject({
+        matchesPlayed: 2,
+        totals: { goals: 3 },
+      });
+    },
+  );
 
   it("clears the encounter from the latest voided revision instead of restoring an older approval", async () => {
     const revisionOne = officialResult({

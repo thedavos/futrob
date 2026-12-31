@@ -159,6 +159,9 @@ export class InMemoryPlayerCompetitionStatsRepository implements PlayerCompetiti
 export class InMemoryPlayerPersonalStatsRepository implements PlayerPersonalStatsRepository {
   private readonly rows = new Map<string, PlayerPersonalStats>();
 
+  /** Nothing to hold: in-memory transactions do not isolate their writes. */
+  async lockPlayers(): Promise<void> {}
+
   async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
     for (const row of stats) this.rows.set(row.playerProfileId, row);
   }

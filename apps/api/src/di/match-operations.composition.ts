@@ -45,6 +45,7 @@ import {
   DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES,
   RunUpcomingMatchReminders,
 } from "@/application/notifications/upcoming-match-reminders.ts";
+import { CancelStaleScheduleChanges } from "@/application/scheduling/cancel-stale-schedule-changes.ts";
 import { RunScheduleChangeExpiry } from "@/application/scheduling/run-schedule-change-expiry.ts";
 import { EaCandidatesActivity } from "@/application/notifications/ea-candidates-activity.ts";
 import { findProvisionedSystemActor } from "@/adapters/identity/configured-system-actor.ts";
@@ -218,8 +219,6 @@ export function createMatchOperations(input: MatchOperationsInput) {
     clock,
     ids,
   });
-  encounterParticipants.bind(new ResultsCandidateEligibilityAdapter(results));
-
   const activityFeed = createActivityFeed({
     pool,
     clock,
@@ -233,6 +232,14 @@ export function createMatchOperations(input: MatchOperationsInput) {
     teams,
     scheduling,
   });
+  encounterParticipants.bind(
+    new CancelStaleScheduleChanges({
+      candidates: new ResultsCandidateEligibilityAdapter(results),
+      requests: scheduling.scheduleChangeRequests,
+      activity: activityFeed.scheduleChanges,
+      clock,
+    }),
+  );
   const candidateNotices = new EaCandidatesActivity({
     writer: activityFeed.notifications.writer,
     encounterReader,

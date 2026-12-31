@@ -206,6 +206,7 @@ export class ProjectOfficialResultUseCase {
     affectedPlayerProfiles: ReadonlySet<string>,
   ): Promise<void> {
     if (affectedPlayerProfiles.size === 0) return;
+    await this.deps.personalStats.lockPlayers([...affectedPlayerProfiles]);
     const updatedAt = this.deps.clock.now();
     const byPlayer = new Map<string, PlayerMatchContribution[]>();
     for (const contribution of await this.deps.contributions.listByPlayerProfiles([

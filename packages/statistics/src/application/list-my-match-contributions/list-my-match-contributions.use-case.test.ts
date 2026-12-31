@@ -109,6 +109,10 @@ class PersonalStatsRepository implements PlayerPersonalStatsRepository {
     throw new Error("not used");
   }
 
+  async lockPlayers(): Promise<void> {
+    throw new Error("not used");
+  }
+
   async deleteByPlayerProfiles(): Promise<void> {
     throw new Error("not used");
   }

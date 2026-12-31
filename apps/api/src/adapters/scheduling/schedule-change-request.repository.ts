@@ -43,6 +43,12 @@ export interface CountAppliedReschedulesInput {
   readonly teamId: TeamId;
 }
 
+export interface CancelActiveScheduleChangeRequestsInput {
+  readonly organizationId: OrganizationId;
+  readonly encounterId: EncounterId;
+  readonly cancelledAt: Date;
+}
+
 export class InMemoryScheduleChangeRequestRepository implements ScheduleChangeRequestRepository {
   readonly rows = new Map<string, ScheduleChangeRequest>();
   readonly receipts: ScheduleChangeCommandReceipt[] = [];
@@ -124,6 +130,22 @@ export class InMemoryScheduleChangeRequestRepository implements ScheduleChangeRe
         if (time !== 0) return time;
         return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
       });
+  }
+
+  async cancelActiveByEncounter(
+    input: CancelActiveScheduleChangeRequestsInput,
+  ): Promise<readonly ScheduleChangeRequest[]> {
+    const active = await this.listActiveByEncounter(input.organizationId, input.encounterId);
+    return active.map((request) => {
+      const cancelled: ScheduleChangeRequest = {
+        ...request,
+        status: "cancelled",
+        version: request.version + 1,
+        updatedAt: new Date(input.cancelledAt),
+      };
+      this.rows.set(request.id, cancelled);
+      return cancelled;
+    });
   }
 
   async countAppliedByTeam(input: CountAppliedReschedulesInput): Promise<number> {
@@ -264,6 +286,24 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
        WHERE request.organization_id = $1 AND request.encounter_id = $2
        ORDER BY request.created_at ASC, request.id ASC`,
       [organizationId, encounterId],
+    );
+  }
+
+  /** Bumps the version too, so a command that read the request before loses its compare-and-set. */
+  async cancelActiveByEncounter(
+    input: CancelActiveScheduleChangeRequestsInput,
+  ): Promise<readonly ScheduleChangeRequest[]> {
+    const cancelled = await getPgExecutor(this.pool).query<{ id: string }>(
+      `UPDATE schedule_change_requests
+       SET status = 'cancelled', version = version + 1, updated_at = $3
+       WHERE organization_id = $1 AND encounter_id = $2 AND status IN ('open', 'escalated')
+       RETURNING id`,
+      [input.organizationId, input.encounterId, input.cancelledAt.toISOString()],
+    );
+    if (cancelled.rows.length === 0) return [];
+    const ids = new Set(cancelled.rows.map((row) => row.id));
+    return (await this.listByEncounter(input.organizationId, input.encounterId)).filter((request) =>
+      ids.has(request.id),
     );
   }
 

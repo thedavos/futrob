@@ -39,20 +39,13 @@ export class ScheduleChangeActivity {
     },
   ) {}
 
-  /**
-   * `recordedBy` is the actor of the command. `closedBy` is who gets the credit for
-   * closing rows: the system closes the window when nobody answered in time.
-   */
-  async project(
-    request: ScheduleChangeRequest,
-    recordedBy: ActorId,
-    closedBy: ActorId | null = recordedBy,
-  ): Promise<void> {
+  /** Nobody is asked any more about a request that no longer waits for an answer. */
+  async closeSettled(request: ScheduleChangeRequest, closedBy: ActorId | null): Promise<void> {
     const { writer } = this.deps;
-    const current = currentScheduleChangeProposal(request);
-    const awaitingAnswer = request.status === "open";
+    const awaited =
+      request.status === "open" ? currentScheduleChangeProposal(request).id : undefined;
     for (const proposal of request.proposals) {
-      if (awaitingAnswer && proposal.id === current.id) continue;
+      if (proposal.id === awaited) continue;
       await writer.close({
         source: { name: PROPOSAL, id: proposal.id },
         closedByActorId: closedBy,
@@ -66,6 +59,21 @@ export class ScheduleChangeActivity {
         closedAt: request.updatedAt,
       });
     }
+  }
+
+  /**
+   * `recordedBy` is the actor of the command. `closedBy` is who gets the credit for
+   * closing rows: the system closes the window when nobody answered in time.
+   */
+  async project(
+    request: ScheduleChangeRequest,
+    recordedBy: ActorId,
+    closedBy: ActorId | null = recordedBy,
+  ): Promise<void> {
+    const { writer } = this.deps;
+    const current = currentScheduleChangeProposal(request);
+    const awaitingAnswer = request.status === "open";
+    await this.closeSettled(request, closedBy);
 
     const encounter = await this.deps.encounters.findById(request.encounterId);
     if (!encounter) return;
