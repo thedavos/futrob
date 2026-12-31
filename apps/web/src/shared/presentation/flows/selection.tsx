@@ -42,9 +42,9 @@ const styles = stylex.create({
       ":disabled": colors.surface,
     },
     borderColor: { default: colors.border, ":hover": colors.borderStrong },
-    color: colors.foreground,
-    opacity: { default: 1, ":disabled": 0.55 },
+    color: { default: colors.foreground, ":disabled": colors.textDisabled },
   },
+  inactive: { color: colors.textDisabled },
   tile: {
     gridTemplateColumns: "minmax(0,1fr)",
     justifyItems: "center",
@@ -211,7 +211,6 @@ export function Selection({ children }: { children: ReactNode }) {
                 static
                 className={[styles.choice, series && styles.tile, selected && styles.selected]}
                 aria-label={`${action} ${labels.match} ${when} · ${home} ${displayScore(score)} ${away} · ${duration}`}
-                aria-pressed={selected}
                 disabled={disabled}
                 onClick={() =>
                   update({
@@ -222,14 +221,30 @@ export function Selection({ children }: { children: ReactNode }) {
                 }
               >
                 {series ? (
-                  <span {...applyStyles(typography.caption, styles.muted)}>EA · {when}</span>
+                  <span
+                    {...applyStyles(typography.caption, styles.muted, disabled && styles.inactive)}
+                  >
+                    EA · {when}
+                  </span>
                 ) : (
                   <span {...applyStyles(styles.meta)}>
                     <span {...applyStyles(styles.time)}>{when}</span>
-                    <span {...applyStyles(typography.caption, styles.muted)}>EA · {duration}</span>
+                    <span
+                      {...applyStyles(
+                        typography.caption,
+                        styles.muted,
+                        disabled && styles.inactive,
+                      )}
+                    >
+                      EA · {duration}
+                    </span>
                   </span>
                 )}
-                <Score as="span" align="center" className={styles.score}>
+                <Score
+                  as="span"
+                  align="center"
+                  className={[styles.score, disabled && styles.inactive]}
+                >
                   {displayScore(score)}
                 </Score>
                 <span {...applyStyles(styles.pick, selected && styles.chosen)}>

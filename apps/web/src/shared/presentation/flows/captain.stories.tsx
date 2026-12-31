@@ -100,11 +100,17 @@ export const EditSeries: Story = {
     const second = await button(/^Elegir partido de las 20:26/);
     const third = await button(/^Elegir partido de las 20:51/);
     await userEvent.click(first);
+    await expect(first).toHaveAccessibleName(/^Quitar partido de las 20:04/);
+    await expect(first).toHaveTextContent("Quitar");
+    await expect(canvas.getByText("1 de 2 elegidos")).toBeVisible();
     await expect(review).toBeDisabled();
     await userEvent.click(third);
+    await expect(canvas.getByText("2 de 2 elegidos")).toBeVisible();
     await expect(second).toBeDisabled();
     await expect(review).toBeEnabled();
     await userEvent.click(await button(/^Quitar partido de las 20:04/));
+    await expect(first).toHaveAccessibleName(/^Elegir partido de las 20:04/);
+    await expect(first).toHaveTextContent("Elegir");
     await expect(second).toBeEnabled();
     await expect(review).toBeDisabled();
     await userEvent.click(second);
@@ -113,13 +119,8 @@ export const EditSeries: Story = {
       /Partido 1\s*0 – 2\s*Partido 2\s*1 – 0/,
     );
     await userEvent.click(await button("Corregir selección"));
-    await expect(await button(/^Quitar partido de las 20:51/)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(await button(/^Quitar partido de las 20:26/)).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(await button(/^Quitar partido de las 20:51/)).toHaveTextContent("Quitar");
+    await expect(await button(/^Quitar partido de las 20:26/)).toHaveTextContent("Quitar");
+    await expect(await button(/^Elegir partido de las 20:04/)).toBeDisabled();
   },
 };
