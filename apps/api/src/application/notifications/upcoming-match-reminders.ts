@@ -1,3 +1,8 @@
+import {
+  isPlayStoppedStatus,
+  type CompetitionDraft,
+  type CompetitionRepository,
+} from "@futrob/competitions";
 import type { RecordedActivityReader } from "@futrob/notifications";
 import {
   officialMatchSchedules,
@@ -11,6 +16,7 @@ import {
   TaggedError,
   type ActorId,
   type ClockPort,
+  type CompetitionId,
   type Result,
   type TransactionPort,
 } from "@futrob/shared-kernel";
@@ -30,7 +36,8 @@ const PAGE_SIZE = 200;
  * Reminds both Teams of each OfficialMatch slot starting within the window. The reminder is
  * keyed by Encounter, slot and current start: every run inside the window finds it recorded
  * and skips it before any write, so it is told once; a slot moved to another start is told
- * again with its new start. A slot that already started is never reminded. Runs every minute
+ * again with its new start. A slot that already started is never reminded, and neither is one of
+ * a competition whose play is stopped or over (ADR-0025). Runs every minute
  * from the web Worker Cron.
  */
 export class RunUpcomingMatchReminders {
@@ -40,7 +47,10 @@ export class RunUpcomingMatchReminders {
       readonly officialMatches: Pick<OfficialMatchRepository, "listByEncounter">;
       readonly recorded: RecordedActivityReader;
       readonly writer: ActivityWriter;
-      readonly readers: ActivitySubjectReaders;
+      readonly readers: {
+        readonly competitions: Pick<CompetitionRepository, "findByIds">;
+        readonly teams: ActivitySubjectReaders["teams"];
+      };
       readonly transaction: TransactionPort;
       readonly clock: ClockPort;
       readonly windowMinutes: number;
@@ -60,8 +70,15 @@ export class RunUpcomingMatchReminders {
     }
     const now = this.deps.clock.now();
     const until = new Date(now.getTime() + this.deps.windowMinutes * 60_000);
+    const competitions = new Map<CompetitionId, CompetitionDraft | null>();
+    const readers: ActivitySubjectReaders = {
+      competitions: { findById: async (_organizationId, id) => competitions.get(id) ?? null },
+      teams: this.deps.readers.teams,
+    };
     let reminded = 0;
-    for await (const encounter of this.encountersStartingBetween(now, until)) {
+    for await (const encounter of this.encountersStartingBetween(now, until, competitions)) {
+      const competition = competitions.get(encounter.competitionId)?.competition;
+      if (competition && isPlayStoppedStatus(competition.status)) continue;
       const slots = officialMatchSchedules(
         encounter,
         await this.deps.officialMatches.listByEncounter(encounter.encounterId),
@@ -87,7 +104,7 @@ export class RunUpcomingMatchReminders {
       });
       const pending = reminders.filter((reminder) => !recordedIds.has(reminder.sourceId));
       if (pending.length === 0) continue;
-      const subject = await encounterSubject(this.deps.readers, encounter);
+      const subject = await encounterSubject(readers, encounter);
       for (const { startsAt, sourceId } of pending) {
         const recorded = await this.deps.transaction.runInTransaction(() =>
           this.deps.writer.record({
@@ -110,8 +127,25 @@ export class RunUpcomingMatchReminders {
     return ok({ reminded });
   }
 
+  /** Adds the competitions a page is the first to name: one read, however many Encounters. */
+  private async loadCompetitions(
+    known: Map<CompetitionId, CompetitionDraft | null>,
+    page: readonly EncounterScheduleSnapshot[],
+  ): Promise<void> {
+    const missing = new Map(
+      page.filter((row) => !known.has(row.competitionId)).map((row) => [row.competitionId, row]),
+    );
+    if (missing.size === 0) return;
+    const found = await this.deps.readers.competitions.findByIds([...missing.values()]);
+    for (const id of missing.keys()) known.set(id, found.get(id) ?? null);
+  }
+
   /** Every page of the window: a crowded kickoff must not hide the Encounters past the first. */
-  private async *encountersStartingBetween(from: Date, to: Date) {
+  private async *encountersStartingBetween(
+    from: Date,
+    to: Date,
+    competitions: Map<CompetitionId, CompetitionDraft | null>,
+  ) {
     let after: Pick<EncounterScheduleSnapshot, "scheduledStartAt" | "encounterId"> | undefined;
     for (;;) {
       const page = await this.deps.encounters.listStartingBetween({
@@ -120,6 +154,7 @@ export class RunUpcomingMatchReminders {
         limit: PAGE_SIZE,
         after,
       });
+      await this.loadCompetitions(competitions, page);
       yield* page;
       const last = page.at(-1);
       if (page.length < PAGE_SIZE || !last) return;

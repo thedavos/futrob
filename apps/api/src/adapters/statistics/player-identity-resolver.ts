@@ -19,8 +19,11 @@ const PLATFORM_CANDIDATES = new Map<string, readonly GamePlatform[]>([
   ["pc", ["pc"]],
   ["nintendo-switch-1", ["nintendo-switch-1"]],
   ["nintendo-switch-2", ["nintendo-switch-2"]],
-  ["common-gen5", ["playstation", "xbox"]],
+  // EA's own keys: the pools of a generation, and the consoles that search on their own.
+  ["common-gen5", ["playstation", "xbox", "pc"]],
   ["common-gen4", ["playstation", "xbox"]],
+  ["ps5", ["playstation"]],
+  ["nx", ["nintendo-switch-1", "nintendo-switch-2"]],
 ]);
 
 interface Correlation {

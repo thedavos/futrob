@@ -73,6 +73,29 @@ describe("TeamsPlayerIdentityResolver", () => {
   });
 
   it.each([
+    { provider: "ps5", platform: "playstation" },
+    { provider: "nx", platform: "nintendo-switch-1" },
+    { provider: "nx", platform: "nintendo-switch-2" },
+    { provider: "common-gen5", platform: "pc" },
+  ] as const)("matches a $platform account in EA's $provider matches", async (scenario) => {
+    const accounts = repositoryWith([
+      account({ platform: scenario.platform, providerExternalPlayerId: "922546779" }),
+    ]);
+
+    await expect(
+      resolveOne(new TeamsPlayerIdentityResolver(rosterRepositoryWith([]), accounts), {
+        externalPlayerId: "922546779",
+        platform: scenario.provider,
+        gameEdition: "fc26",
+      }),
+    ).resolves.toEqual({
+      status: "matched",
+      playerProfileId: "profile-1",
+      gameAccountId: "account-1",
+    });
+  });
+
+  it.each([
     { roster: "pins the account", gameAccountId: "account-1" },
     { roster: "names no account", gameAccountId: null },
   ])("matches EA's numeric player by its name when the roster $roster", async (roster) => {

@@ -122,14 +122,18 @@ function dependencies(
     rosters: { listByPlayerProfile: async () => [membership(homeTeamId)] },
     encounters: {
       findNextUpcomingByTeamIds: async () => ({
-        encounterId,
-        organizationId,
-        competitionId,
-        stageId: asFixtureStageId("stage-1"),
-        homeTeamId,
-        awayTeamId,
-        scheduledStartAt: new Date("2026-09-07T21:00:00.000Z"),
-        officialMatchCount: 1,
+        encounter: {
+          encounterId,
+          organizationId,
+          competitionId,
+          stageId: asFixtureStageId("stage-1"),
+          homeTeamId,
+          awayTeamId,
+          scheduledStartAt: new Date("2026-09-05T21:00:00.000Z"),
+          officialMatchCount: 2,
+        },
+        // Slot 1 was played on the 5th; the answer names the match still to play.
+        startsAt: new Date("2026-09-07T21:00:00.000Z"),
       }),
     },
     competitions: { findById: async () => ({ competition: competition() }) },
@@ -186,7 +190,7 @@ describe("GetMyNextEncounterUseCase", () => {
       },
       round: { number: 4, total: 4 },
       scheduledStartAt: new Date("2026-09-07T21:00:00.000Z"),
-      officialMatchCount: 1,
+      officialMatchCount: 2,
       home: {
         teamId: homeTeamId,
         name: "Cuervos FC1",

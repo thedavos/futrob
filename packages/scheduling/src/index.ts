@@ -38,6 +38,7 @@ export {
 export type {
   EncounterParticipantValidationPort,
   EncounterScheduleRepository,
+  UpcomingEncounter,
 } from "./domain/ports/encounter-schedule.repository.ts";
 export type { EncounterWindowReaderPort } from "./domain/ports/encounter-window-reader.port.ts";
 export type {

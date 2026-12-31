@@ -9,6 +9,7 @@ import {
   asFixtureStageId,
   type EncounterScheduleSnapshot,
   type OfficialMatch,
+  type OfficialMatchRepository,
 } from "@futrob/scheduling";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
@@ -21,7 +22,10 @@ import {
   InMemoryEncounterScheduleRepository,
   PostgresEncounterScheduleRepository,
 } from "./encounter-schedule.repository.ts";
-import { InMemoryOfficialMatchRepository } from "./official-match.repository.ts";
+import {
+  InMemoryOfficialMatchRepository,
+  PostgresOfficialMatchRepository,
+} from "./official-match.repository.ts";
 
 describe("InMemoryEncounterScheduleRepository", () => {
   it("defensively refuses cross-tenant reparenting for an existing ID", async () => {
@@ -95,7 +99,10 @@ describe("InMemoryEncounterScheduleRepository", () => {
     await repository.upsert(past);
     await repository.upsert(otherTeam);
 
-    expect(await repository.findNextUpcomingByTeamIds([asTeamId("home-1")], now)).toEqual(next);
+    expect(await repository.findNextUpcomingByTeamIds([asTeamId("home-1")], now)).toEqual({
+      encounter: next,
+      startsAt: next.scheduledStartAt,
+    });
     expect(await repository.findNextUpcomingByTeamIds([], now)).toBeNull();
   });
 
@@ -216,11 +223,85 @@ function defineCompetitionScopeContract(
   });
 }
 
-describe("findInCompetition in memory", () => {
+function defineNextUpcomingContract(
+  create: () => {
+    readonly repository: InMemoryEncounterScheduleRepository | PostgresEncounterScheduleRepository;
+    readonly matches: Pick<OfficialMatchRepository, "upsertMany">;
+  },
+) {
+  it("finds the second match moved to another day once the first is played", async () => {
+    const { repository, matches } = create();
+    const encounter = (id: string, start: string): EncounterScheduleSnapshot => ({
+      encounterId: asEncounterId(id),
+      organizationId: asOrganizationId("org-a"),
+      competitionId: asCompetitionId("comp-a"),
+      stageId: asFixtureStageId("stage-1"),
+      homeTeamId: asTeamId("org-a-home"),
+      awayTeamId: asTeamId("org-a-away"),
+      scheduledStartAt: new Date(start),
+      officialMatchCount: 2,
+    });
+    const split = encounter("encounter-split", "2026-10-13T20:00:00.000Z");
+    const later = encounter("encounter-later", "2026-10-20T20:00:00.000Z");
+    await repository.upsertMany([split, later]);
+    await matches.upsertMany(
+      (["2026-10-13T20:00:00.000Z", "2026-10-15T20:00:00.000Z"] as const).map((start, index) => ({
+        id: asOfficialMatchSlotId(`encounter-split:official-match:${index + 1}`),
+        encounterId: split.encounterId,
+        organizationId: split.organizationId,
+        competitionId: split.competitionId,
+        slot: index === 0 ? 1 : 2,
+        status: "scheduled",
+        scheduledStartAt: new Date(start),
+        createdAt: new Date("2026-10-01T00:00:00.000Z"),
+      })),
+    );
+    const nextAt = (now: string) =>
+      repository.findNextUpcomingByTeamIds([split.homeTeamId], new Date(now));
+
+    expect(await nextAt("2026-10-12T00:00:00.000Z")).toEqual({
+      encounter: split,
+      startsAt: new Date("2026-10-13T20:00:00.000Z"),
+    });
+    expect(await nextAt("2026-10-14T00:00:00.000Z")).toEqual({
+      encounter: split,
+      startsAt: new Date("2026-10-15T20:00:00.000Z"),
+    });
+    expect(await nextAt("2026-10-16T00:00:00.000Z")).toEqual({
+      encounter: later,
+      startsAt: later.scheduledStartAt,
+    });
+
+    // Down to a single match, the stored second slot is no longer played.
+    await repository.upsert({ ...split, officialMatchCount: 1 });
+    expect(await nextAt("2026-10-14T00:00:00.000Z")).toEqual({
+      encounter: later,
+      startsAt: later.scheduledStartAt,
+    });
+    const day = {
+      from: new Date("2026-10-15T00:00:00.000Z"),
+      to: new Date("2026-10-16T00:00:00.000Z"),
+    };
+    expect(await repository.listStartingBetween({ ...day, limit: 10 })).toEqual([]);
+    expect(
+      await repository.listByOrganizationTeamsAndWindow({
+        ...day,
+        organizationId: split.organizationId,
+        teamIds: [split.homeTeamId],
+      }),
+    ).toEqual([]);
+  });
+}
+
+describe("encounter schedule contracts in memory", () => {
   defineCompetitionScopeContract(() => new InMemoryEncounterScheduleRepository());
+  defineNextUpcomingContract(() => {
+    const matches = new InMemoryOfficialMatchRepository();
+    return { repository: new InMemoryEncounterScheduleRepository(matches), matches };
+  });
 });
 
-describe.skipIf(!databaseUrl)("findInCompetition on Postgres", () => {
+describe.skipIf(!databaseUrl)("encounter schedule contracts on Postgres", () => {
   let isolated: IsolatedSchema;
 
   beforeAll(async () => {
@@ -249,4 +330,8 @@ describe.skipIf(!databaseUrl)("findInCompetition on Postgres", () => {
   });
 
   defineCompetitionScopeContract(() => new PostgresEncounterScheduleRepository(isolated.pool));
+  defineNextUpcomingContract(() => ({
+    repository: new PostgresEncounterScheduleRepository(isolated.pool),
+    matches: new PostgresOfficialMatchRepository(isolated.pool),
+  }));
 });

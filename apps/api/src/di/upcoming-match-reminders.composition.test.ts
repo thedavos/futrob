@@ -1,4 +1,5 @@
 import { runUpcomingMatchRemindersResponseSchema } from "@futrob/api-contracts";
+import type { CompetitionStatus } from "@futrob/competitions";
 import type { ProviderMatchRepository } from "@futrob/game-data";
 import { asFixtureStageId } from "@futrob/scheduling";
 import { asEncounterId, asOfficialMatchSlotId, asTeamId, type TeamId } from "@futrob/shared-kernel";
@@ -136,7 +137,12 @@ function suite(backend: () => Promise<Backend>) {
     }
     const inWindow = new Date(KICKOFF.getTime() - 90 * MINUTE);
 
+    const one = vi.spyOn(modules.competitions.repository, "findById");
+    const many = vi.spyOn(modules.competitions.repository, "findByIds");
     expect(await run(inWindow)).toEqual({ reminded: 202 });
+    // The competition is read once per run, not once per Encounter it has in the window.
+    expect(one.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(many).toHaveBeenCalledTimes(1);
     // Every later run of the window skips them before opening a transaction.
     const record = vi.spyOn(modules.notifications.writer, "record");
     expect(await run(inWindow)).toEqual({ reminded: 0 });
@@ -175,6 +181,30 @@ function suite(backend: () => Promise<Backend>) {
     ]);
     expect((await reminders(HOME)).rows).toHaveLength(1);
   });
+
+  it.each(["paused", "finished", "archived"] as const)(
+    "does not remind the matches of a %s competition",
+    async (status) => {
+      const { modules, run, reminders } = await seed(await backend());
+      const setStatus = async (next: CompetitionStatus) => {
+        const draft = (await modules.competitions.repository.findById(ORG, COMPETITION))!;
+        const { status: previous } = draft.competition;
+        await modules.competitions.repository.changeStatus(
+          { ...draft, competition: { ...draft.competition, status: next } },
+          previous,
+        );
+        return previous;
+      };
+      const playing = await setStatus(status);
+      const inWindow = new Date(KICKOFF.getTime() - 90 * MINUTE);
+
+      expect(await run(inWindow)).toEqual({ reminded: 0 });
+      expect((await reminders(HOME)).rows).toEqual([]);
+
+      await setStatus(playing);
+      expect(await run(inWindow)).toEqual({ reminded: 1 });
+    },
+  );
 
   it("reminds both Teams of each slot once, inside the 2 h before its current start", async () => {
     const { run, reminders, moveSlot2 } = await seed(await backend());
