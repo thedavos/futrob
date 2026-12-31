@@ -1,7 +1,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as stylex from "@stylexjs/stylex";
-import { Alert, AlertDescription, applyStyles, Body, Button, Logo } from "@futrob/ui";
+import { Alert, AlertDescription, applyStyles, Body, Button, Logo, useToast } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { accountDeletionGate } from "@futrob/sdk";
 import { authClient } from "@/modules/identity/auth-client.ts";
@@ -64,7 +64,17 @@ export function AccountDeletionGate({
   const snapshot = account?.actorId === actorId && account.checkedAt <= mountedAt ? account : null;
   const status = useAccountDeletionQuery(snapshot);
   const cancel = useCancelAccountDeletionMutation();
-  const leave = useMutation({ mutationFn: () => changeIdentity(queryClient, signOut) });
+  const toast = useToast();
+  const leave = useMutation({
+    mutationFn: () => changeIdentity(queryClient, signOut),
+    // Checking the session again unmounts this screen: only the app's toasts outlive it.
+    onError: () =>
+      toast.show({
+        id: "sign-out",
+        variant: "destructive",
+        title: t("shell.account.signOutFailed"),
+      }),
+  });
 
   // A failed refresh cannot grant access, but a known grace period still allows cancellation.
   // An older cached "active" result cannot override a newly scheduled deletion.
@@ -108,11 +118,6 @@ export function AccountDeletionGate({
         {cancel.isError ? (
           <Alert role="alert" variant="destructive">
             <AlertDescription>{t("accountDeletion.cancelError")}</AlertDescription>
-          </Alert>
-        ) : null}
-        {leave.isError ? (
-          <Alert role="alert" variant="destructive">
-            <AlertDescription>{t("shell.account.signOutFailed")}</AlertDescription>
           </Alert>
         ) : null}
         <div {...applyStyles(styles.actions)}>

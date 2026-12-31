@@ -120,6 +120,8 @@ it.each([401, 403, 404])(
     serve(
       () => Response.json(queue),
       () => failure(status, "authorization.forbidden"),
+      () => failure(429, "api.rate_limited"),
+      () => Response.json(queue),
     );
     const client = renderRoute();
     expect(await screen.findAllByText(/Pijadores FC/)).not.toHaveLength(0);
@@ -128,6 +130,13 @@ it.each([401, 403, 404])(
 
     await waitFor(() => expect(screen.queryByText(/Pijadores FC/)).toBeNull());
     expect(screen.queryByText("Liga Verify", { exact: false })).toBeNull();
+
+    // A failure that says nothing about access must not bring back what was refused.
+    await act(() => client.invalidateQueries());
+    expect(screen.queryByText(/Pijadores FC/)).toBeNull();
+
+    await act(() => client.invalidateQueries());
+    expect(await screen.findAllByText(/Pijadores FC/)).not.toHaveLength(0);
   },
 );
 

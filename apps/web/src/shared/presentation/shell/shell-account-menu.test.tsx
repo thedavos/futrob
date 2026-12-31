@@ -253,7 +253,7 @@ describe("account menu in mobile navigation", () => {
         await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
         return;
       }
-      expect(await screen.findByText(/No pudimos cerrar la sesión/)).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent(/No pudimos cerrar la sesión/);
       expect(router.state.location.pathname).toBe("/player");
     },
   );

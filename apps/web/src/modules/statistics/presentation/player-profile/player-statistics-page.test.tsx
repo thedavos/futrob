@@ -328,6 +328,27 @@ describe("PlayerStatisticsPage", () => {
     expect(terms).toBeChecked();
   });
 
+  it("offers a retry instead of an analysis nobody asked for when an active plan's poll fails", async () => {
+    const active = { active: true, personal: true, eligible: false, optedIn: false };
+    playerPlan.mockResolvedValueOnce(active);
+    getMyGameProfile.mockResolvedValue({ status: "ready", profile: gameProfileReadyFixture() });
+    const client = createTestQueryClient();
+    renderPage({ client });
+    const panel = within(await screen.findByRole("region", { name: "Player Plus" }));
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.billing.playerPlan())?.status).toBe("success"),
+    );
+
+    playerPlan.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(active);
+    await act(() => client.invalidateQueries({ queryKey: queryKeys.billing.playerPlan() }));
+
+    const alert = await panel.findByRole("alert");
+    expect(alert).toHaveTextContent("No pudimos consultar tu acceso");
+    expect(panel.queryByRole("status", { name: /Analizando/ })).toBeNull();
+    await userEvent.click(within(alert).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(panel.queryByRole("alert")).toBeNull());
+  });
+
   it("requires explicit consent before a standalone USD 3 monthly checkout", async () => {
     getMyGameProfile.mockResolvedValue({ status: "needs_club" });
     playerPayment.mockResolvedValueOnce({

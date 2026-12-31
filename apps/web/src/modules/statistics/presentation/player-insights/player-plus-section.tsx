@@ -50,12 +50,22 @@ export function PlayerPlusSection({
     active,
     ready: data?.status === "ready" && !profileQuery.isPlaceholderData,
   });
+  // Access is unknown after a failed poll: the analysis is not asked for, so it is not loading.
+  const accessFailure = plan.isError ? (
+    <RetryAlert
+      message={t("plus.accessError")}
+      retry={() => void plan.refetch()}
+      t={t}
+      variant="warning"
+    />
+  ) : null;
   return (
     <PlayerPlanCard
       preview={<PlayerComparisonPreview />}
       plan={plan}
       hasComparison={insights?.status === "ready"}
     >
+      {accessFailure}
       {insights ? (
         <PlayerComparison
           insights={insights}
@@ -78,7 +88,7 @@ export function PlayerPlusSection({
           t={t}
         />
       ) : null}
-      {data?.status === "ready" && query.externalClubId !== undefined ? (
+      {!accessFailure && data?.status === "ready" && query.externalClubId !== undefined ? (
         <Suspense fallback={<InsightsLoading label={t("insights.loading")} />}>
           <PlayerInsightsPanel
             scope={scope}
