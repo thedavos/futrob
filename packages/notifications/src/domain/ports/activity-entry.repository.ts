@@ -3,6 +3,8 @@ import type {
   ActivityAudienceRef,
   ActivityAudienceScope,
   ActivityEntry,
+  ActivityKind,
+  ActivityResourceType,
   ActivitySource,
   ActivitySourceName,
   ActivityStatus,
@@ -31,6 +33,14 @@ export interface CloseActivityCommand {
   readonly source: ActivitySource;
   /** Only this audience; every audience of the source when absent. */
   readonly audience?: ActivityAudienceRef;
+  readonly closedAt: Date;
+  readonly closedByActorId: ActorId | null;
+}
+
+export interface CloseResourceActivityCommand {
+  readonly organizationId: OrganizationId;
+  readonly kind: ActivityKind;
+  readonly resource: { readonly type: ActivityResourceType; readonly id: string };
   readonly closedAt: Date;
   readonly closedByActorId: ActorId | null;
 }
@@ -64,6 +74,8 @@ export interface ActivityEntryRepository {
   insertIfAbsent(entries: readonly ActivityEntry[]): Promise<readonly ActivityEntry[]>;
   /** Closes open rows of the source; returns how many changed. */
   close(command: CloseActivityCommand): Promise<number>;
+  /** Closes the open rows of a kind about a resource, whatever their source. */
+  closeByResource(command: CloseResourceActivityCommand): Promise<number>;
   /** Ordered by `lastEventAt DESC, id DESC`. */
   list(query: ActivityQuery): Promise<readonly ActivityEntry[]>;
 }

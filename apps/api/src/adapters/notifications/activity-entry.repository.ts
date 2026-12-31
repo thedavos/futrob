@@ -7,6 +7,7 @@ import {
   type ActivityEntryRepository,
   type ActivityQuery,
   type CloseActivityCommand,
+  type CloseResourceActivityCommand,
   type RecordedActivityReader,
   type RecordedSourcesQuery,
 } from "@futrob/notifications";
@@ -214,6 +215,24 @@ export class PostgresActivityEntryRepository
         command.closedByActorId,
         command.audience?.audience ?? null,
         command.audience?.audienceId ?? null,
+      ],
+    );
+    return result.rowCount ?? 0;
+  }
+
+  async closeByResource(command: CloseResourceActivityCommand): Promise<number> {
+    const result = await getPgExecutor(this.pool).query(
+      `UPDATE activity_entries
+       SET status = 'closed', closed_at = $5, last_event_at = $5, closed_by_actor_id = $6
+       WHERE organization_id = $1 AND kind = $2 AND resource_type = $3 AND resource_id = $4
+         AND status = 'open'`,
+      [
+        command.organizationId,
+        command.kind,
+        command.resource.type,
+        command.resource.id,
+        command.closedAt,
+        command.closedByActorId,
       ],
     );
     return result.rowCount ?? 0;

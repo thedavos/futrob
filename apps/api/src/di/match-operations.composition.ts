@@ -236,7 +236,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     new CancelStaleScheduleChanges({
       candidates: new ResultsCandidateEligibilityAdapter(results),
       requests: scheduling.scheduleChangeRequests,
-      activity: activityFeed.scheduleChanges,
+      activity: activityFeed.notifications.writer,
       clock,
     }),
   );

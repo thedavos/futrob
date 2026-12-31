@@ -28,6 +28,7 @@ export type {
   ActivityPosition,
   ActivityQuery,
   CloseActivityCommand,
+  CloseResourceActivityCommand,
   RecordedActivityReader,
   RecordedSourcesQuery,
 } from "./domain/ports/activity-entry.repository.ts";

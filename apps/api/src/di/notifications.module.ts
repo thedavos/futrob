@@ -11,6 +11,7 @@ import {
   UnsubscribeEmailUseCase,
   type ActivityEntryRepository,
   type CloseActivityInput,
+  type CloseResourceActivityCommand,
   type EmailContactsPort,
   type EmailOutboxRepository,
   type EmailSenderPort,
@@ -94,6 +95,7 @@ export interface ActivityWriter {
    */
   record(input: ActivityFact): Promise<boolean>;
   close(input: CloseActivityInput): Promise<void>;
+  closeByResource(input: CloseResourceActivityCommand): Promise<void>;
 }
 
 export type ResendWebhookReceipt =
@@ -257,6 +259,9 @@ export function createNotificationsModule(input: {
       async close(activity) {
         await closeActivity.execute(activity);
       },
+      async closeByResource(command) {
+        await activities.closeByResource(command);
+      },
     },
   };
 }
@@ -271,8 +276,6 @@ export interface ActivityFeed {
   readonly selection: SelectionActivityProjector;
   /** Entries recorded by the flows that create them outside a single command. */
   readonly entries: CompetitionEntryActivity;
-  /** Closes the rows of requests that a change of Teams cancelled. */
-  readonly scheduleChanges: ScheduleChangeActivity;
   readonly commands: ActivityCommands;
 }
 
@@ -350,7 +353,6 @@ export function createActivityFeed(input: {
   return {
     notifications,
     entries,
-    scheduleChanges,
     selection: new SelectionActivityProjector({
       writer: notifications.writer,
       encounterReader: input.encounterReader,

@@ -132,20 +132,16 @@ export class InMemoryScheduleChangeRequestRepository implements ScheduleChangeRe
       });
   }
 
-  async cancelActiveByEncounter(
-    input: CancelActiveScheduleChangeRequestsInput,
-  ): Promise<readonly ScheduleChangeRequest[]> {
+  async cancelActiveByEncounter(input: CancelActiveScheduleChangeRequestsInput): Promise<void> {
     const active = await this.listActiveByEncounter(input.organizationId, input.encounterId);
-    return active.map((request) => {
-      const cancelled: ScheduleChangeRequest = {
+    for (const request of active) {
+      this.rows.set(request.id, {
         ...request,
         status: "cancelled",
         version: request.version + 1,
         updatedAt: new Date(input.cancelledAt),
-      };
-      this.rows.set(request.id, cancelled);
-      return cancelled;
-    });
+      });
+    }
   }
 
   async countAppliedByTeam(input: CountAppliedReschedulesInput): Promise<number> {
@@ -290,20 +286,12 @@ export class PostgresScheduleChangeRequestRepository implements ScheduleChangeRe
   }
 
   /** Bumps the version too, so a command that read the request before loses its compare-and-set. */
-  async cancelActiveByEncounter(
-    input: CancelActiveScheduleChangeRequestsInput,
-  ): Promise<readonly ScheduleChangeRequest[]> {
-    const cancelled = await getPgExecutor(this.pool).query<{ id: string }>(
+  async cancelActiveByEncounter(input: CancelActiveScheduleChangeRequestsInput): Promise<void> {
+    await getPgExecutor(this.pool).query(
       `UPDATE schedule_change_requests
        SET status = 'cancelled', version = version + 1, updated_at = $3
-       WHERE organization_id = $1 AND encounter_id = $2 AND status IN ('open', 'escalated')
-       RETURNING id`,
+       WHERE organization_id = $1 AND encounter_id = $2 AND status IN ('open', 'escalated')`,
       [input.organizationId, input.encounterId, input.cancelledAt.toISOString()],
-    );
-    if (cancelled.rows.length === 0) return [];
-    const ids = new Set(cancelled.rows.map((row) => row.id));
-    return (await this.listByEncounter(input.organizationId, input.encounterId)).filter((request) =>
-      ids.has(request.id),
     );
   }
 
