@@ -22,8 +22,8 @@ export interface UploadCompetitionCoverDeps {
 
 /**
  * Stores a cover for whoever may update the competition. With `competitionId`, the permission is
- * asked for that competition and the key is held to its id, so its staff, who have no role in
- * the organization, can upload one without reaching another competition's file.
+ * asked for that competition, whose staff may have no role in the organization, and the server
+ * names the file: a stored cover, also one of an archived competition, is never overwritten.
  */
 export async function handleUploadCompetitionCover(
   request: Request,
@@ -43,12 +43,6 @@ export async function handleUploadCompetitionCover(
     }
     // A new competition has no id yet, so its cover needs the permission on the organization.
     const competitionId = new URL(request.url).searchParams.get("competitionId");
-    if (competitionId !== null && !params.creationKey.startsWith(`${competitionId}-`)) {
-      return apiErrorResponse(400, {
-        code: "media.invalid_name",
-        messageKey: "errors.media.invalid_name",
-      });
-    }
     const { client } = await deps.createClient(request);
     const access = await client.authorization.getEffectiveAccess(
       competitionId === null
@@ -77,7 +71,8 @@ export async function handleUploadCompetitionCover(
     const stored = await storeCompetitionCover({
       bucket: MEDIA_BUCKET,
       organizationId: params.organizationId,
-      creationKey: params.creationKey,
+      creationKey:
+        competitionId === null ? params.creationKey : `${competitionId}-${crypto.randomUUID()}`,
       bytes,
     });
     if (!stored.ok) {

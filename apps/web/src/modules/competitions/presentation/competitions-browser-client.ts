@@ -234,7 +234,8 @@ const uploadedCoverSchema = z.object({ key: z.string().min(1) });
 
 /**
  * PUT raw bytes; the Worker sniffs the type and stores under the organization prefix. Naming
- * the competition lets whoever only manages that one upload; its key must start with its id.
+ * the competition lets whoever only manages that one upload, and the server names the file:
+ * use the returned key.
  */
 export async function uploadCompetitionCover(
   organizationId: string,
