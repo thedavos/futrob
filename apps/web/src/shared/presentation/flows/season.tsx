@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { applyStyles } from "@futrob/ui";
 import type { RankingKindDto } from "@futrob/api-contracts";
 import { CompetitionTeamStatsPageView } from "@/modules/statistics/presentation/competition-team-stats/competition-team-stats-page.tsx";
 import {
@@ -25,7 +26,7 @@ import { CompetitionFixturePageView } from "@/modules/scheduling/presentation/co
 import { competitionFixturePageState } from "@/modules/scheduling/presentation/competition-fixture-state.ts";
 import { FIXTURE_CALENDAR_NOW } from "@/modules/scheduling/presentation/fixture-calendar.fixtures.ts";
 import { swissFixture } from "@/modules/scheduling/presentation/competition-fixture.fixtures.ts";
-import { Action, Menu, Panel } from "./controls.tsx";
+import { Action, Actions, Menu, Panel, styles } from "./controls.tsx";
 import { profiles, useFlow } from "./session.tsx";
 
 const season = profiles.Organizer.home + "/competitions/season";
@@ -109,7 +110,7 @@ function SwissCalendar() {
     canManageSwiss: true,
   });
   return (
-    <>
+    <div {...applyStyles(styles.stack)}>
       <CompetitionFixturePageView
         {...scope}
         now={FIXTURE_CALENDAR_NOW}
@@ -151,9 +152,11 @@ function SwissCalendar() {
           },
         }}
       />
-      <Action onClick={() => go(profiles.Organizer.home + "/settings/audit")}>
-        Consultar auditoría
-      </Action>
-    </>
+      <Actions>
+        <Action onClick={() => go(profiles.Organizer.home + "/settings/audit")}>
+          Consultar auditoría
+        </Action>
+      </Actions>
+    </div>
   );
 }
