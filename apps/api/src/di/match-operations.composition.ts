@@ -389,6 +389,7 @@ export function createMatchOperations(input: MatchOperationsInput) {
     runUpcomingMatchReminders: new RunUpcomingMatchReminders({
       encounters: scheduling.encounterWindow,
       officialMatches: scheduling.officialMatches,
+      competitions: competitions.repository,
       recorded: activityFeed.notifications.activities,
       writer: activityFeed.notifications.writer,
       readers: { competitions: competitions.repository, teams: teams.repositories.teams },

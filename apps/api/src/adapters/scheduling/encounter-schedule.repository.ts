@@ -5,6 +5,7 @@ import {
   type EncounterWindowReaderPort,
   type EncounterScheduleRepository,
   type EncounterScheduleSnapshot,
+  type UpcomingEncounter,
 } from "@futrob/scheduling";
 import {
   asCompetitionId,
@@ -29,6 +30,10 @@ const encounterScheduleRowSchema = z.object({
   away_team_id: pgTextSchema,
   scheduled_start_at: pgTimestampSchema,
   official_match_count: z.coerce.number().pipe(z.union([z.literal(1), z.literal(2)])),
+});
+
+const upcomingEncounterRowSchema = encounterScheduleRowSchema.extend({
+  starts_at: pgTimestampSchema,
 });
 
 export class InMemoryEncounterScheduleRepository
@@ -85,19 +90,22 @@ export class InMemoryEncounterScheduleRepository
   async findNextUpcomingByTeamIds(
     teamIds: readonly TeamId[],
     now: Date,
-  ): Promise<EncounterScheduleSnapshot | null> {
+  ): Promise<UpcomingEncounter | null> {
     if (teamIds.length === 0) return null;
     const wanted = new Set(teamIds);
     return (
       [...this.rows.values()]
-        .filter(
-          (row) =>
-            row.scheduledStartAt.getTime() >= now.getTime() &&
-            (wanted.has(row.homeTeamId) || wanted.has(row.awayTeamId)),
+        .filter((row) => wanted.has(row.homeTeamId) || wanted.has(row.awayTeamId))
+        .flatMap((encounter) =>
+          this.slotStarts(encounter)
+            .filter((startsAt) => startsAt >= now)
+            .map((startsAt): UpcomingEncounter => ({ encounter, startsAt })),
         )
         .sort((left, right) => {
-          const byTime = left.scheduledStartAt.getTime() - right.scheduledStartAt.getTime();
-          return byTime !== 0 ? byTime : left.encounterId.localeCompare(right.encounterId);
+          const byTime = left.startsAt.getTime() - right.startsAt.getTime();
+          return byTime !== 0
+            ? byTime
+            : left.encounter.encounterId.localeCompare(right.encounter.encounterId);
         })[0] ?? null
     );
   }
@@ -272,21 +280,36 @@ export class PostgresEncounterScheduleRepository
   async findNextUpcomingByTeamIds(
     teamIds: readonly TeamId[],
     now: Date,
-  ): Promise<EncounterScheduleSnapshot | null> {
+  ): Promise<UpcomingEncounter | null> {
     if (teamIds.length === 0) return null;
     const result = await getPgExecutor(this.pool).query(
-      `SELECT encounter_id, organization_id, competition_id, stage_id, home_team_id, away_team_id,
-              scheduled_start_at, official_match_count
-       FROM encounter_schedule_snapshots
-       WHERE (home_team_id = ANY($1::text[]) OR away_team_id = ANY($1::text[]))
-         AND scheduled_start_at >= $2
-         AND stage_id IS NOT NULL
-       ORDER BY scheduled_start_at ASC, encounter_id ASC
+      `SELECT encounter.encounter_id, encounter.organization_id, encounter.competition_id,
+              encounter.stage_id, encounter.home_team_id, encounter.away_team_id,
+              encounter.scheduled_start_at, encounter.official_match_count, upcoming.starts_at
+       FROM encounter_schedule_snapshots AS encounter
+       CROSS JOIN LATERAL (
+         SELECT MIN(starts.start_at) AS starts_at
+         FROM (
+           SELECT encounter.scheduled_start_at AS start_at
+           UNION ALL
+           SELECT slot.scheduled_start_at
+           FROM official_matches AS slot
+           WHERE slot.encounter_id = encounter.encounter_id
+             AND slot.organization_id = encounter.organization_id
+         ) AS starts
+         WHERE starts.start_at >= $2
+       ) AS upcoming
+       WHERE (encounter.home_team_id = ANY($1::text[]) OR encounter.away_team_id = ANY($1::text[]))
+         AND encounter.stage_id IS NOT NULL
+         AND upcoming.starts_at IS NOT NULL
+       ORDER BY upcoming.starts_at ASC, encounter.encounter_id ASC
        LIMIT 1`,
       [teamIds, now.toISOString()],
     );
-    const row = result.rows[0];
-    return row ? rehydrateEncounterScheduleSnapshot(encounterScheduleRowSchema.parse(row)) : null;
+    if (!result.rows[0]) return null;
+    const row = upcomingEncounterRowSchema.parse(result.rows[0]);
+    const encounter = rehydrateEncounterScheduleSnapshot(row);
+    return encounter && { encounter, startsAt: row.starts_at };
   }
 
   async listStartingBetween(

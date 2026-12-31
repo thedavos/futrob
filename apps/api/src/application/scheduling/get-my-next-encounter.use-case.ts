@@ -1,4 +1,4 @@
-import type { EncounterScheduleSnapshot } from "@futrob/scheduling";
+import type { UpcomingEncounter } from "@futrob/scheduling";
 import type { ActorId, ClockPort, TeamId } from "@futrob/shared-kernel";
 import type { CompetitionRosterMembership, PlayerProfile } from "@futrob/teams";
 import {
@@ -21,7 +21,7 @@ export type GetMyNextEncounterDependencies = EncounterSummaryDependencies & {
     findNextUpcomingByTeamIds(
       teamIds: readonly TeamId[],
       now: Date,
-    ): Promise<EncounterScheduleSnapshot | null>;
+    ): Promise<UpcomingEncounter | null>;
   };
 };
 
@@ -36,16 +36,16 @@ export class GetMyNextEncounterUseCase {
     const teamIds = uniqueTeamIds(memberships);
     if (teamIds.length === 0) return null;
 
-    const snapshot = await this.deps.encounters.findNextUpcomingByTeamIds(
+    const upcoming = await this.deps.encounters.findNextUpcomingByTeamIds(
       teamIds,
       this.deps.clock.now(),
     );
-    if (!snapshot) return null;
+    if (!upcoming) return null;
 
-    const summary = await summarizeEncounter(this.deps, snapshot);
+    const summary = await summarizeEncounter(this.deps, upcoming.encounter);
     if (!summary) return null;
     const { resolutionMode: _resolutionMode, ...encounter } = summary;
-    return encounter;
+    return { ...encounter, scheduledStartAt: upcoming.startsAt };
   }
 }
 

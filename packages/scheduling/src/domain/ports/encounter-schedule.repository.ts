@@ -1,6 +1,12 @@
 import type { EncounterId, TeamId } from "@futrob/shared-kernel";
 import type { EncounterScheduleSnapshot } from "../entities/encounter-schedule-snapshot.ts";
 
+export interface UpcomingEncounter {
+  readonly encounter: EncounterScheduleSnapshot;
+  /** Start of its next OfficialMatch: later than the Encounter's own once slot 1 is played. */
+  readonly startsAt: Date;
+}
+
 export interface EncounterScheduleRepository {
   findById(encounterId: EncounterId): Promise<EncounterScheduleSnapshot | null>;
   /** Returns null when an existing ID belongs to a different tenant/competition. */
@@ -11,10 +17,11 @@ export interface EncounterScheduleRepository {
    */
   upsertMany(snapshots: readonly EncounterScheduleSnapshot[]): Promise<void>;
   deleteByEncounterIds(encounterIds: readonly EncounterId[]): Promise<void>;
+  /** The Encounter with the next OfficialMatch to start, when a slot may have moved alone (#122). */
   findNextUpcomingByTeamIds(
     teamIds: readonly TeamId[],
     now: Date,
-  ): Promise<EncounterScheduleSnapshot | null>;
+  ): Promise<UpcomingEncounter | null>;
 }
 
 export interface EncounterParticipantValidationPort {

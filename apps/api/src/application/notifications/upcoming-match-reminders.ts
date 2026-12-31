@@ -1,3 +1,4 @@
+import { isPlayStoppedStatus, type CompetitionRepository } from "@futrob/competitions";
 import type { RecordedActivityReader } from "@futrob/notifications";
 import {
   officialMatchSchedules,
@@ -30,7 +31,8 @@ const PAGE_SIZE = 200;
  * Reminds both Teams of each OfficialMatch slot starting within the window. The reminder is
  * keyed by Encounter, slot and current start: every run inside the window finds it recorded
  * and skips it before any write, so it is told once; a slot moved to another start is told
- * again with its new start. A slot that already started is never reminded. Runs every minute
+ * again with its new start. A slot that already started is never reminded, and neither is one of
+ * a competition whose play is stopped or over (ADR-0025). Runs every minute
  * from the web Worker Cron.
  */
 export class RunUpcomingMatchReminders {
@@ -38,6 +40,7 @@ export class RunUpcomingMatchReminders {
     private readonly deps: {
       readonly encounters: Pick<EncounterWindowReaderPort, "listStartingBetween">;
       readonly officialMatches: Pick<OfficialMatchRepository, "listByEncounter">;
+      readonly competitions: Pick<CompetitionRepository, "findById">;
       readonly recorded: RecordedActivityReader;
       readonly writer: ActivityWriter;
       readonly readers: ActivitySubjectReaders;
@@ -60,8 +63,10 @@ export class RunUpcomingMatchReminders {
     }
     const now = this.deps.clock.now();
     const until = new Date(now.getTime() + this.deps.windowMinutes * 60_000);
+    const isPlaying = this.playingCompetitions();
     let reminded = 0;
     for await (const encounter of this.encountersStartingBetween(now, until)) {
+      if (!(await isPlaying(encounter))) continue;
       const slots = officialMatchSchedules(
         encounter,
         await this.deps.officialMatches.listByEncounter(encounter.encounterId),
@@ -108,6 +113,20 @@ export class RunUpcomingMatchReminders {
       }
     }
     return ok({ reminded });
+  }
+
+  /** Reads each competition's status once per run, however many Encounters it has in the window. */
+  private playingCompetitions() {
+    const known = new Map<string, Promise<boolean>>();
+    return ({ organizationId, competitionId }: EncounterScheduleSnapshot): Promise<boolean> => {
+      const playing =
+        known.get(competitionId) ??
+        this.deps.competitions
+          .findById(organizationId, competitionId)
+          .then((draft) => !(draft && isPlayStoppedStatus(draft.competition.status)));
+      known.set(competitionId, playing);
+      return playing;
+    };
   }
 
   /** Every page of the window: a crowded kickoff must not hide the Encounters past the first. */
