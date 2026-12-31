@@ -17,6 +17,7 @@ import {
   useLocation,
 } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { AppToastProvider } from "@/shared/presentation/app-toast-provider.tsx";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { OnboardingCompletedGate } from "@/modules/identity/presentation/onboarding-completed-gate.tsx";
 import { Route } from "./_app.tsx";
@@ -116,7 +117,9 @@ describe("onboarding access", () => {
     render(
       <QueryClientProvider client={client}>
         <I18nProvider initialLocale="es">
-          <RouterProvider router={router} />
+          <AppToastProvider>
+            <RouterProvider router={router} />
+          </AppToastProvider>
         </I18nProvider>
       </QueryClientProvider>,
     );
@@ -163,7 +166,9 @@ describe("onboarding access", () => {
       >
         <QueryClientProvider client={client}>
           <I18nProvider initialLocale="es">
-            <RouterProvider router={router} />
+            <AppToastProvider>
+              <RouterProvider router={router} />
+            </AppToastProvider>
           </I18nProvider>
         </QueryClientProvider>
       </Session>
