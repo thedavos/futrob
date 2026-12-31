@@ -24,6 +24,9 @@ import { ArrowRightIcon, LockIcon, SealCheckIcon } from "@phosphor-icons/react";
 import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { EncounterScorePill } from "./encounter-score.tsx";
 import { candidateKey, type EncounterPreview } from "@futrob/sdk";
+import type { ProposalComparison } from "./encounter-comparison.ts";
+import { PendingFacts } from "./encounter-comparison-scores.tsx";
+import { compare } from "./encounter-review.styles.ts";
 import { styles } from "./encounter-page.styles.ts";
 import type { Formats } from "./encounter-parts.tsx";
 import { useManualResultsContext } from "./manual-results-context.tsx";
@@ -36,6 +39,7 @@ export function EncounterOverviewTab({
   approvedPreview,
   approvedProposal,
   candidatesCount,
+  comparison,
   formats,
   hasReviewTab,
   onNavigateTab,
@@ -46,7 +50,8 @@ export function EncounterOverviewTab({
 }: {
   readonly approvedPreview: EncounterPreview | null;
   readonly approvedProposal: OfficialSelectionProposalDto | null;
-  readonly candidatesCount: number;
+  readonly candidatesCount: number | null;
+  readonly comparison: ProposalComparison | null;
   readonly formats: Formats;
   readonly hasReviewTab: boolean;
   readonly onNavigateTab: (tab: OverviewTargetTab) => void;
@@ -176,11 +181,16 @@ export function EncounterOverviewTab({
                 {t("encounter.overview.quickTitle")}
               </SectionTitle>
               <Caption>
-                {t("encounter.overview.quickSummary", {
-                  candidates: candidatesCount,
-                  requests: requestsCount,
-                  actions: actionsCount,
-                })}
+                {candidatesCount === null
+                  ? t("encounter.compare.activity", {
+                      requests: requestsCount,
+                      actions: actionsCount,
+                    })
+                  : t("encounter.overview.quickSummary", {
+                      candidates: candidatesCount,
+                      requests: requestsCount,
+                      actions: actionsCount,
+                    })}
               </Caption>
             </div>
             <div {...applyStyles(styles.actions)}>
@@ -207,18 +217,31 @@ export function EncounterOverviewTab({
       ? "review"
       : "selection";
 
+  const differences = comparison?.slots.filter((row) => !row.same);
+  const status = selectionView?.selection?.status;
   const selectionTabLabel = t(hasReviewTab ? "encounter.detail.ea" : "encounter.tabs.selection");
 
   return (
     <Card aria-labelledby="encounter-overview-pending" className={styles.panelCard}>
       <div {...applyStyles(styles.panelCardHeader)}>
         <div {...applyStyles(styles.panelCardCopy)}>
+          {comparison && (status === "disputed" || status === "organizer_review") && (
+            <div>
+              <Badge variant="warning">{t(`encounter.selection.status.${status}`)}</Badge>
+            </div>
+          )}
           <Heading as="h2" id="encounter-overview-pending">
-            {t("encounter.overview.pendingTitle")}
+            {comparison && status === "organizer_review"
+              ? t("encounter.compare.reviewing")
+              : differences?.length === 1
+                ? t("encounter.compare.disputed", { slot: differences[0]!.slot })
+                : t("encounter.overview.pendingTitle")}
           </Heading>
-          <Caption>
-            {t("encounter.overview.pendingDescription", { tab: selectionTabLabel })}
-          </Caption>
+          {!comparison && (
+            <Caption>
+              {t("encounter.overview.pendingDescription", { tab: selectionTabLabel })}
+            </Caption>
+          )}
         </div>
         <Button onClick={() => onNavigateTab(primaryTarget)} variant="default">
           {primaryTarget === "review"
@@ -228,11 +251,16 @@ export function EncounterOverviewTab({
         </Button>
       </div>
 
+      {comparison && <PendingFacts view={view} candidatesCount={candidatesCount} t={t} />}
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t("encounter.overview.table.match")}</TableHead>
-            <TableHead align="end">{t("encounter.overview.table.score")}</TableHead>
+            <TableHead className={comparison ? compare.wrapHeader : undefined}>
+              {t("encounter.overview.table.match")}
+            </TableHead>
+            <TableHead className={comparison ? compare.wrapHeader : undefined} align="end">
+              {t("encounter.overview.table.score")}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -251,12 +279,17 @@ export function EncounterOverviewTab({
                 </div>
               </TableCell>
               <TableCell align="end">
-                <Caption>—</Caption>
+                {comparison ? (
+                  <Badge variant="neutral">{t("encounter.compare.unapproved")}</Badge>
+                ) : (
+                  <Caption>—</Caption>
+                )}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      {comparison && <Caption>{t("encounter.compare.impact")}</Caption>}
     </Card>
   );
 }

@@ -35,7 +35,8 @@ import {
   type VoidOfficialResult,
 } from "./official-result-controls.tsx";
 import { ReviewProposals } from "./encounter-review-proposals.tsx";
-import { review } from "./encounter-review.styles.ts";
+import type { ProposalComparison } from "./encounter-comparison.ts";
+import { compare, review } from "./encounter-review.styles.ts";
 import { styles } from "./selection.styles.ts";
 import { useCommandAttempt } from "./use-command-attempt.ts";
 import { RetryAlert } from "@/shared/presentation/retry-alert.tsx";
@@ -63,6 +64,8 @@ export type DisputeReviewState =
 export function DisputeReviewSection({
   administrativeEntry,
   candidates,
+  comparison,
+  onCompareEA,
   dispatch,
   draft,
   encounter,
@@ -72,6 +75,8 @@ export function DisputeReviewSection({
   /** An entry point on the page asked for the administrative result; wins over the URL's. */
   readonly administrativeEntry?: AdministrativeEntry | null;
   readonly candidates: readonly EncounterCandidateDto[];
+  readonly comparison?: ProposalComparison | null;
+  readonly onCompareEA?: () => void;
   readonly dispatch: Dispatch<OperatorDraftEvent>;
   readonly draft: OperatorDraft;
   readonly encounter: EncounterViewDto;
@@ -123,6 +128,8 @@ export function DisputeReviewSection({
       {read.kind === "ready" ? (
         <ReviewReady
           candidates={candidates}
+          comparison={comparison}
+          onCompareEA={onCompareEA}
           dispatch={dispatch}
           draft={draft}
           encounter={encounter}
@@ -140,6 +147,8 @@ export function DisputeReviewSection({
 
 function ReviewReady({
   candidates,
+  comparison,
+  onCompareEA,
   dispatch,
   draft,
   encounter,
@@ -151,6 +160,8 @@ function ReviewReady({
   voidResult,
 }: {
   readonly candidates: readonly EncounterCandidateDto[];
+  readonly comparison?: ProposalComparison | null;
+  readonly onCompareEA?: () => void;
   readonly dispatch: Dispatch<OperatorDraftEvent>;
   readonly draft: OperatorDraft;
   readonly encounter: EncounterViewDto;
@@ -190,6 +201,8 @@ function ReviewReady({
           />
           <SelectionOutcome encounter={encounter} format={format} t={t} view={view} />
           <ReviewProposals
+            comparison={comparison}
+            onCompareEA={onCompareEA}
             candidates={candidates}
             encounter={encounter}
             format={format}
@@ -197,7 +210,7 @@ function ReviewReady({
             view={view}
           />
           {allowed.length > 0 ? (
-            <div {...applyStyles(styles.actions)}>
+            <div {...applyStyles(compare.decision)}>
               {allowed.map((command) => (
                 <Button
                   dense

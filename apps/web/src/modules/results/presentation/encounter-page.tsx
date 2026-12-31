@@ -1,4 +1,5 @@
-import { useReducer, useState } from "react";
+import { useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { EncounterViewDto } from "@futrob/api-contracts";
 import { applyStyles, Card, Tabs, TabsContent, Text } from "@futrob/ui";
 import { I18nVariant, useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
@@ -27,7 +28,7 @@ import {
   EncounterSelectionWorkspace,
   selectionWorkspaceKey,
 } from "./encounter-selection-workspace.tsx";
-import { EncounterTabList } from "./encounter-tab-list.tsx";
+import { EncounterTabList, isEncounterTab, type EncounterTab } from "./encounter-tab-list.tsx";
 import {
   EMPTY_OPERATOR_DRAFT,
   EMPTY_TEAM_DRAFT,
@@ -37,7 +38,8 @@ import {
 } from "@futrob/sdk";
 import { styles } from "./encounter-page.styles.ts";
 import { encounterFormats } from "./encounter-parts.tsx";
-import { ManualResultsProvider } from "./manual-results-context.tsx";
+import { proposalComparison } from "./encounter-comparison.ts";
+import { ManualResultsProvider, useManualResultsContext } from "./manual-results-context.tsx";
 import { manualCandidatesState, manualEncounterView } from "./manual-results-model.ts";
 import type { ManualResultsState } from "./manual-results-queries.ts";
 import type { TeamSelectionState } from "./team-selection-section.tsx";
@@ -52,8 +54,6 @@ export type EncounterState =
 
 type Refreshable = { readonly refreshing: boolean; readonly refresh: () => void };
 type ViewRefresh = Refreshable & { readonly refreshFailed: boolean };
-
-type EncounterTab = "overview" | "selection" | "schedule" | "review";
 
 type EncounterSharedProps = {
   /** Organization review panel; only an actor who approves results gets one. */
@@ -228,10 +228,22 @@ function EncounterReady({
           : "selection";
   const activeTab: EncounterTab =
     selectedTab && (selectedTab !== "review" || hasReviewTab) ? selectedTab : defaultTab;
+  const tabs = useRef<HTMLDivElement>(null);
+  function navigateToTab(tab: EncounterTab) {
+    flushSync(() => setSelectedTab(tab));
+    tabs.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }
   const pinTab = (tab: EncounterTab) => selectedTab === null && setSelectedTab(tab);
 
   const reviewRead =
     hasReviewTab && disputeReview.read.kind === "ready" ? disputeReview.read : null;
+  const manual = useManualResultsContext();
+  const comparison =
+    reviewRead && !manual && !isApproved && operatorDraft.submission.status !== "refused"
+      ? proposalComparison(view, reviewRead.view)
+      : null;
+  const candidateCount =
+    candidates.kind === "ready" && candidates.data.status === "ready" ? candidateList.length : null;
   const refreshable = [
     viewRefresh ?? null,
     candidates.kind === "ready" ? candidates : null,
@@ -299,26 +311,16 @@ function EncounterReady({
           ) : null}
 
           <Tabs
+            ref={tabs}
             className={styles.tabsRoot}
             onValueChange={(value) => {
-              if (
-                value === "overview" ||
-                value === "selection" ||
-                value === "schedule" ||
-                value === "review"
-              ) {
-                setSelectedTab(value);
-              }
+              if (isEncounterTab(value)) setSelectedTab(value);
             }}
             value={activeTab}
             variant="pills"
           >
             <EncounterTabList
-              candidates={
-                candidates.kind === "ready" && candidates.data.status === "ready"
-                  ? candidateList.length
-                  : null
-              }
+              candidates={candidateCount}
               review={
                 hasReviewTab
                   ? reviewCount !== null
@@ -341,10 +343,11 @@ function EncounterReady({
                 <EncounterOverviewTab
                   approvedPreview={approvedPreview}
                   approvedProposal={approvedProposal}
-                  candidatesCount={candidateList.length}
+                  candidatesCount={candidateCount}
+                  comparison={comparison}
                   formats={formats}
                   hasReviewTab={hasReviewTab}
-                  onNavigateTab={(tab) => setSelectedTab(tab)}
+                  onNavigateTab={navigateToTab}
                   requestsCount={totalScheduleRequests}
                   selectionView={selectionView}
                   t={t}
@@ -358,6 +361,8 @@ function EncounterReady({
                 <EncounterSelectionWorkspace
                   approvedAssignments={approvedAssignments}
                   assignments={assignments}
+                  comparison={hasTeamPanel ? null : comparison}
+                  onBackToReview={() => navigateToTab("review")}
                   candidateList={candidateList}
                   candidates={candidates}
                   dispatch={dispatch}
@@ -379,6 +384,7 @@ function EncounterReady({
                 <div {...applyStyles(styles.tabPanel)}>
                   <Card className={styles.panelCard}>
                     <ScheduleChangesSection
+                      operator={hasReviewTab}
                       onRecordWalkover={
                         hasReviewTab
                           ? (walkover) => {
@@ -399,6 +405,12 @@ function EncounterReady({
               <TabsContent value="review">
                 <div {...applyStyles(styles.tabPanel)}>
                   <DisputeReviewSection
+                    comparison={comparison}
+                    onCompareEA={
+                      hasTeamPanel || candidates.kind === "forbidden"
+                        ? undefined
+                        : () => navigateToTab("selection")
+                    }
                     administrativeEntry={administrativeEntry}
                     candidates={candidateList}
                     dispatch={operatorDispatch}

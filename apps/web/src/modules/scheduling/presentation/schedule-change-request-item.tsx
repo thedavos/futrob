@@ -25,8 +25,10 @@ export function ScheduleChangeRequestItem({
   commands,
   refreshFailed,
   announce,
+  operator = false,
   onRecordWalkover,
 }: {
+  readonly operator?: boolean;
   readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
   readonly request: ScheduleChangeRequestDto;
   readonly view: EncounterViewDto;
@@ -43,7 +45,8 @@ export function ScheduleChangeRequestItem({
   const currentStart = currentStartOf(request.scope, view);
   const proposer = teamName(current.proposedByTeamId);
   const at = (iso: string) => format.format(new Date(iso));
-  const summaryText = summarySentence(scheduleChangeSummary(request, view), {
+  const change = scheduleChangeSummary(request, view);
+  const summaryText = summarySentence(change, {
     scope: request.scope,
     team: proposer,
     at,
@@ -61,9 +64,30 @@ export function ScheduleChangeRequestItem({
         >
           {t(`reschedule.status.${request.status}`)}
         </Badge>
-        <Text className={styles.summary} tone="default">
-          {summaryText}
-        </Text>
+        {operator && change.kind === "pending" ? (
+          <>
+            <Text weight="semibold">
+              {t("reschedule.proposedBy", { team: proposer })} ·{" "}
+              {request.scope.type === "entire_encounter"
+                ? t("reschedule.scope.encounter")
+                : t("reschedule.scope.slot", { slot: request.scope.officialSlot })}
+            </Text>
+            <div {...applyStyles(styles.dates)}>
+              <div {...applyStyles(styles.date)}>
+                <Caption>{t("reschedule.currentStart")}</Caption>
+                <time dateTime={change.from}>{at(change.from)}</time>
+              </div>
+              <div {...applyStyles(styles.date)}>
+                <Caption>{t("reschedule.proposedStart")}</Caption>
+                <time dateTime={change.to}>{at(change.to)}</time>
+              </div>
+            </div>
+          </>
+        ) : (
+          <Text className={styles.summary} tone="default">
+            {summaryText}
+          </Text>
+        )}
         {request.status === "open" ? (
           <Text>{t("reschedule.respondBy", { date: deadline })}</Text>
         ) : (

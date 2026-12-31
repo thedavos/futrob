@@ -33,11 +33,9 @@ export function CandidateRow({
   readonly t: Translator;
 }) {
   const playedAt = formats.kickoff.format(new Date(candidate.occurredAt));
-  const { metadata } = candidate;
   const orientation = candidateOrientation(view, candidate);
   const reversed = orientation === "reversed";
   const matched = orientation !== null;
-  const eaScore = `${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`;
   const reference = t("encounter.candidate.reference", { match: candidate.reference.externalId });
   return (
     <li
@@ -89,6 +87,48 @@ export function CandidateRow({
       ) : (
         <Text className={styles.warning}>{t("encounter.slot.unmatched")}</Text>
       )}
+      <CandidateDetails view={view} candidate={candidate} t={t} />
+      {selectionLocked ? (
+        <Caption>{t("encounter.candidate.selectionClosed")}</Caption>
+      ) : !canAssign || !matched ? null : (
+        <div {...applyStyles(styles.assignmentActions)}>
+          {view.officialMatches.map(({ officialSlot: slot }) => {
+            const pressed = assignedSlot === slot;
+            return (
+              <Button
+                aria-label={t("encounter.candidate.useIn", { slot })}
+                aria-pressed={pressed}
+                key={slot}
+                onClick={() => onAssign(slot)}
+                className={styles.assignButton}
+                variant={pressed ? "secondary" : "outline"}
+              >
+                {pressed ? <CheckIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
+                {t("encounter.slot.label", { slot })}
+              </Button>
+            );
+          })}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function CandidateDetails({
+  candidate,
+  view,
+  t,
+}: {
+  readonly candidate: EncounterCandidateDto;
+  readonly view: EncounterViewDto;
+  readonly t: Translator;
+}) {
+  const { metadata } = candidate;
+  const reversed = candidateOrientation(view, candidate) === "reversed";
+  const eaScore = `${candidate.home.name} ${candidate.home.goals}–${candidate.away.goals} ${candidate.away.name}`;
+  const reference = t("encounter.candidate.reference", { match: candidate.reference.externalId });
+  return (
+    <>
       <div {...applyStyles(styles.sectionCopy)}>
         <Caption className={styles.teamName}>
           {reversed ? `${t("encounter.candidate.reversed")} · ` : ""}
@@ -129,38 +169,12 @@ export function CandidateRow({
           </Badge>
         )}
       </div>
-      {selectionLocked ? (
-        <Caption>{t("encounter.candidate.selectionClosed")}</Caption>
-      ) : !canAssign || !matched ? null : (
-        <div {...applyStyles(styles.assignmentActions)}>
-          {view.officialMatches.map(({ officialSlot: slot }) => {
-            const pressed = assignedSlot === slot;
-            return (
-              <Button
-                aria-label={t("encounter.candidate.useIn", { slot })}
-                aria-pressed={pressed}
-                key={slot}
-                onClick={() => onAssign(slot)}
-                className={styles.assignButton}
-                variant={pressed ? "secondary" : "outline"}
-              >
-                {pressed ? <CheckIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
-                {t("encounter.slot.label", { slot })}
-              </Button>
-            );
-          })}
-        </div>
-      )}
-    </li>
+    </>
   );
 }
 
 // The nearest kickoff is context only. Association and eligibility remain server decisions.
-export function kickoffOffset(
-  view: EncounterViewDto,
-  candidate: EncounterCandidateDto,
-  t: Translator,
-) {
+export function nearestKickoff(view: EncounterViewDto, candidate: EncounterCandidateDto) {
   const at = new Date(candidate.occurredAt);
   const offsets = view.officialMatches.map((match) => ({
     slot: match.officialSlot,
@@ -169,6 +183,15 @@ export function kickoffOffset(
   const nearest = offsets.reduce((best, item) =>
     Math.abs(item.delta) < Math.abs(best.delta) ? item : best,
   );
+  return { nearest, simultaneous: offsets.every((item) => item.delta === nearest.delta) };
+}
+
+export function kickoffOffset(
+  view: EncounterViewDto,
+  candidate: EncounterCandidateDto,
+  t: Translator,
+) {
+  const { nearest, simultaneous } = nearestKickoff(view, candidate);
   const minutes = Math.round(Math.abs(nearest.delta) / 60_000);
   const relative =
     minutes === 0
@@ -176,7 +199,7 @@ export function kickoffOffset(
       : t(nearest.delta < 0 ? "encounter.candidate.before" : "encounter.candidate.after", {
           minutes,
         });
-  return offsets.every((item) => item.delta === nearest.delta)
+  return simultaneous
     ? relative
     : `${t("encounter.slot.label", { slot: nearest.slot })} · ${relative}`;
 }

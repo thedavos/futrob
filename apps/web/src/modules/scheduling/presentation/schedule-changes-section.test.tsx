@@ -23,23 +23,33 @@ const view = encounterView({
   away: { ...encounterView().away, teamId: "team-away" },
 });
 function Harness({
+  operator,
   onRecordWalkover,
 }: {
+  readonly operator?: boolean;
   readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
 }) {
   const state = useScheduleChanges("encounter-1", true);
-  return <ScheduleChangesSection onRecordWalkover={onRecordWalkover} state={state} view={view} />;
+  return (
+    <ScheduleChangesSection
+      operator={operator}
+      onRecordWalkover={onRecordWalkover}
+      state={state}
+      view={view}
+    />
+  );
 }
 function mount(
   locale: "es" | "en" = "es",
   onRecordWalkover?: (walkover: WalkoverToRecord) => void,
+  operator = false,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
       <I18nProvider initialLocale={locale}>
-        <Harness onRecordWalkover={onRecordWalkover} />
+        <Harness operator={operator} onRecordWalkover={onRecordWalkover} />
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -122,6 +132,14 @@ describe("organizer reschedule resolution", () => {
       "Plazo vencido el 1 nov 2026, 17:00; escalada procesada el 1 nov 2026, 17:05.",
     ]);
   });
+  it("shows current and proposed times to the organizer without a walkover action", async () => {
+    service();
+    mount("es", undefined, true);
+    expect(await screen.findByText("Horario actual")).toBeTruthy();
+    expect(screen.getByText("Inicio propuesto")).toBeTruthy();
+    expect(screen.getByText("2 nov 2026, 21:30")).toBeTruthy();
+  });
+
   it("requires a reason and focuses the field before sending any command", async () => {
     const user = userEvent.setup();
     const { received } = service();

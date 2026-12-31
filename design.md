@@ -957,6 +957,12 @@ acción principal a la derecha de su explicación. En móvil, apilarlas en ese o
 - Desplegar la evidencia de cada partido y de cada decisión en su propia fila. Mostrar
   el global solo en series acumuladas y distinguir el propuesto del oficial. Conservar
   los controles de decisión en el caso actual y el historial como consulta.
+- En disputas con dos propuestas EA de la misma ronda, alinear las columnas por
+  equipo. Unificar solo las referencias idénticas del mismo partido. Destacar las
+  diferencias, con la fecha y el marcador en el orden del enfrentamiento.
+- En Partidos EA, separar la cercanía al horario de la asignación propuesta. En
+  Horario, comparar el inicio vigente con el solicitado. En Resumen, identificar
+  los marcadores pendientes sin anticipar su efecto en la clasificación.
 
 ### Clasificación de la organización
 

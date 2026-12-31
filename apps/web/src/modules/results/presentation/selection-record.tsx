@@ -19,7 +19,7 @@ import type { Translator } from "@/shared/presentation/i18n/translate.ts";
 import { currentProposalOf } from "./selection-draft.ts";
 import { ProposalSlots } from "./selection-slots.tsx";
 import { ReviewEvent } from "./encounter-review-event.tsx";
-import { review } from "./encounter-review.styles.ts";
+import { compare, review } from "./encounter-review.styles.ts";
 import { styles } from "./selection.styles.ts";
 
 /*
@@ -116,7 +116,11 @@ export function SelectionStatusSummary({
         </Caption>
       ) : null}
       {view.activeDispute ? (
-        <div aria-label={t("encounter.selection.dispute.title")} role="group">
+        <div
+          {...applyStyles(operator && compare.reason)}
+          aria-label={t("encounter.selection.dispute.title")}
+          role="group"
+        >
           <Text look="label">
             {t("encounter.selection.dispute.title")} ·{" "}
             {t(`encounter.selection.dispute.status.${view.activeDispute.status}`)}

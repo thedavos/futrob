@@ -1,8 +1,34 @@
 import * as stylex from "@stylexjs/stylex";
-import { colors } from "@futrob/ui/styles/tokens.stylex";
+import { colors, space } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 
 export const styles = stylex.create({
+  dates: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,15rem),1fr))",
+    gap: space.s3,
+    width: "100%",
+  },
+  date: {
+    display: "grid",
+    gap: space.s2,
+    padding: space.s4,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderStyle: "solid",
+    borderColor: colors.border,
+    borderRadius: "var(--corner-lg)",
+  },
+  calendar: { display: "flex", gap: space.s2, alignItems: "center", color: colors.mutedForeground },
+  empty: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s2,
+    alignItems: "center",
+    textAlign: "center",
+    paddingBlock: space.s6,
+    color: colors.mutedForeground,
+  },
   section: { display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 },
   header: {
     display: "flex",

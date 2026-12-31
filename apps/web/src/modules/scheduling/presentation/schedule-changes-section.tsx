@@ -10,6 +10,7 @@ import type {
   ScheduleChangeCreationOptionsDto,
   ScheduleChangeRequestDto,
 } from "@futrob/api-contracts";
+import { CalendarBlankIcon } from "@phosphor-icons/react";
 import { applyStyles, Button, Caption, SectionTitle, Skeleton, Text } from "@futrob/ui";
 import { useI18n } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { isPendingScheduleChange, scheduleChangeCreationBlocks } from "@futrob/sdk";
@@ -62,11 +63,13 @@ export type ScheduleChangesState =
     };
 
 export function ScheduleChangesSection({
+  operator = false,
   onRecordWalkover,
   state,
   view,
 }: {
   /** Set only for an actor who approves results; opens the administrative result (#356). */
+  readonly operator?: boolean;
   readonly onRecordWalkover?: (walkover: WalkoverToRecord) => void;
   readonly state: ScheduleChangesState;
   readonly view: EncounterViewDto;
@@ -115,8 +118,55 @@ export function ScheduleChangesSection({
     createTrigger.current?.focus();
   }
 
+  const actions =
+    state.kind === "ready" ? (
+      <div {...applyStyles(styles.actions)}>
+        {canCreate || protectedResult ? (
+          <Button
+            variant={operator ? "outline" : "default"}
+            ref={createTrigger}
+            disabled={!canCreate}
+            aria-describedby={protectedResult ? protectionId : undefined}
+            aria-expanded={canCreate ? formOpen : undefined}
+            onClick={canCreate ? (formOpen ? cancelCreate : openCreate) : undefined}
+          >
+            {t("reschedule.create.open")}
+          </Button>
+        ) : null}
+        <Button
+          variant={operator ? "ghost" : "outline"}
+          disabled={state.refreshing}
+          onClick={state.refresh}
+        >
+          {t("reschedule.refresh")}
+        </Button>
+      </div>
+    ) : null;
   return (
     <section aria-labelledby="encounter-rescheduling" {...applyStyles(styles.section)}>
+      {operator && state.kind === "ready" && (
+        <>
+          <div {...applyStyles(styles.header)}>
+            <SectionTitle>{t("encounter.compare.scheduled")}</SectionTitle>
+            <Caption>{t("reschedule.zone", { zone: view.competition.timeZone })}</Caption>
+          </div>
+          <div {...applyStyles(styles.dates)}>
+            {view.officialMatches.map((match) => (
+              <div key={match.officialSlot} {...applyStyles(styles.date)}>
+                <span {...applyStyles(styles.calendar)}>
+                  <CalendarBlankIcon size={18} aria-hidden />
+                  {t("encounter.slot.label", { slot: match.officialSlot })}
+                </span>
+                <Text weight="semibold">
+                  <time dateTime={match.scheduledStartAt}>
+                    {format.format(new Date(match.scheduledStartAt))}
+                  </time>
+                </Text>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       <div {...applyStyles(styles.header)}>
         <div {...applyStyles(styles.copy)}>
           <SectionTitle id="encounter-rescheduling" ref={sectionTitle} tabIndex={-1}>
@@ -124,24 +174,7 @@ export function ScheduleChangesSection({
           </SectionTitle>
           <Caption>{t("reschedule.description")}</Caption>
         </div>
-        {state.kind === "ready" ? (
-          <div {...applyStyles(styles.actions)}>
-            {canCreate || protectedResult ? (
-              <Button
-                ref={createTrigger}
-                disabled={!canCreate}
-                aria-describedby={protectedResult ? protectionId : undefined}
-                aria-expanded={canCreate ? formOpen : undefined}
-                onClick={canCreate ? (formOpen ? cancelCreate : openCreate) : undefined}
-              >
-                {t("reschedule.create.open")}
-              </Button>
-            ) : null}
-            <Button variant="outline" disabled={state.refreshing} onClick={state.refresh}>
-              {t("reschedule.refresh")}
-            </Button>
-          </div>
-        ) : null}
+        {!operator && actions}
       </div>
       <Text role="status">{status}</Text>
       {state.kind === "ready" && !canCreate && !state.refreshFailed
@@ -194,7 +227,8 @@ export function ScheduleChangesSection({
         <Text role="status">{t("reschedule.refreshFailed")}</Text>
       ) : null}
       {state.kind === "ready" && state.requests.length === 0 ? (
-        <div {...applyStyles(styles.copy)}>
+        <div {...applyStyles(operator ? styles.empty : styles.copy)}>
+          {operator && <CalendarBlankIcon aria-hidden size={30} />}
           <Text tone="default" weight="medium">
             {t("reschedule.empty")}
           </Text>
@@ -205,6 +239,7 @@ export function ScheduleChangesSection({
         <ol aria-label={t("reschedule.title")} {...applyStyles(styles.list)}>
           {state.requests.map((request) => (
             <ScheduleChangeRequestItem
+              operator={operator}
               key={request.id}
               request={request}
               view={view}
@@ -218,6 +253,7 @@ export function ScheduleChangesSection({
           ))}
         </ol>
       ) : null}
+      {operator && actions}
     </section>
   );
 }
