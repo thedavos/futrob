@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { OnboardingPathDto } from "@futrob/api-contracts";
 import { PresentationTestProvider } from "@/shared/presentation/presentation-test-provider.tsx";
 import { loadCatalog, type Locale } from "@/shared/presentation/i18n/catalogs.ts";
+import { EMAIL_PREFERENCES_WRITE_KEY } from "@/modules/notifications/presentation/email-queries.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
 import { OnboardingFlowProvider } from "./onboarding-flow.tsx";
 import { storyResumeDraftStore } from "./onboarding-story-draft.ts";
@@ -61,7 +62,7 @@ function renderCompletion({
   readWorkspace?: (updated: string) => Promise<string>;
   readBeforeCompletion?: boolean;
   locale?: Locale;
-  onSaveEmailLanguage?: (locale: Locale) => void;
+  onSaveEmailLanguage?: (locale: Locale) => void | Promise<void>;
 } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { staleTime: 30_000, retry: false } },
@@ -157,12 +158,21 @@ describe("leaving onboarding", () => {
 
   it("keeps the chosen language for the person's email", async () => {
     await loadCatalog("en");
-    const onSaveEmailLanguage = vi.fn();
-    renderCompletion({ locale: "en", onSaveEmailLanguage });
+    let settle = () => {};
+    const saved = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    const onSaveEmailLanguage = vi.fn(() => saved);
+    const { client } = renderCompletion({ locale: "en", onSaveEmailLanguage });
     fireEvent.click(await screen.findByRole("button", { name: "Create organization" }));
 
     await screen.findByRole("heading", { name: "Panel del espacio" });
     expect(onSaveEmailLanguage).toHaveBeenCalledWith("en");
+    // Account keeps its email controls waiting until this write settles.
+    const writes = () => client.isMutating({ mutationKey: EMAIL_PREFERENCES_WRITE_KEY });
+    expect(writes()).toBe(1);
+    settle();
+    await waitFor(() => expect(writes()).toBe(0));
   });
 
   it("enters even when the email language cannot be saved", async () => {
