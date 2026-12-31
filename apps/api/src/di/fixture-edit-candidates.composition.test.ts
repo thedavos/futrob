@@ -230,20 +230,22 @@ async function seedLeague(backend: Backend, matches: readonly ProviderMatch[], c
       expectedVersion: 0,
       commandKey,
     });
-  /** The home captain asks to play on 2026-09-15 at 18:00 Lima (23:00Z); returns the accept. */
+  /** The home captain asks to play on 2026-09-15 at 18:00 Lima (23:00Z). */
+  const reschedule = {
+    actorId: HOME_CAPTAIN,
+    organizationId: ORG,
+    competitionId: COMPETITION,
+    encounterId: ENCOUNTER,
+    requestingTeamId: HOME,
+    scope: { type: "entire_encounter" },
+    timeZone: "America/Lima",
+    proposedWallTime: { year: 2026, month: 9, day: 15, hour: 18, minute: 0, second: 0 },
+    reason: "Travel conflict",
+    idempotencyKey: "reschedule-378",
+  } as const;
+  /** Sends that request; returns the rival's accept. */
   const requestReschedule = async () => {
-    const created = await modules.scheduling.createScheduleChangeRequest.execute({
-      actorId: HOME_CAPTAIN,
-      organizationId: ORG,
-      competitionId: COMPETITION,
-      encounterId: ENCOUNTER,
-      requestingTeamId: HOME,
-      scope: { type: "entire_encounter" },
-      timeZone: "America/Lima",
-      proposedWallTime: { year: 2026, month: 9, day: 15, hour: 18, minute: 0, second: 0 },
-      reason: "Travel conflict",
-      idempotencyKey: "reschedule-378",
-    });
+    const created = await modules.scheduling.createScheduleChangeRequest.execute(reschedule);
     if (created.isErr()) throw created.error;
     return () =>
       modules.scheduling.acceptScheduleChangeProposal.execute({
@@ -272,7 +274,7 @@ async function seedLeague(backend: Backend, matches: readonly ProviderMatch[], c
     );
     return { rows, emails: emails.flat() };
   };
-  return { modules, eligibility, edit, propose, requestReschedule, candidateNotices };
+  return { modules, eligibility, edit, propose, reschedule, requestReschedule, candidateNotices };
 }
 
 /** Before the kickoff, so the negotiated start is still in the future. */
@@ -732,6 +734,52 @@ function suite(backend: () => Promise<Backend>) {
     expect(previous.isErr() && previous.error.code).toBe("results.candidate_not_associated");
     const current = await propose(["home-vs-newcomer"], "propose-current-pairing");
     expect(current.isOk()).toBe(true);
+  });
+
+  it("cancels the schedule change the previous pairing was negotiating", async () => {
+    const { modules, edit, reschedule } = await seedLeague(await backend(), [], BEFORE_KICKOFF);
+    const { scheduleChangeRequests } = modules.scheduling;
+    const created = await modules.activityCommands.createScheduleChangeRequest.execute(reschedule);
+    if (created.isErr()) throw created.error;
+    const request = created.value;
+    const awaiting = async (teamId: ReturnType<typeof asTeamId>) => {
+      const listed = await modules.notifications.listActivities.execute({
+        audiences: [{ audience: "team", audienceId: teamId }],
+      });
+      if (!listed.isOk()) throw listed.error;
+      return listed.value.items.filter(
+        (row) => row.kind === "schedule_change" && row.status === "open",
+      );
+    };
+    expect(await awaiting(AWAY)).toHaveLength(1);
+
+    const repaired = await edit({ requestId: "repair-pairing", awayTeamId: NEWCOMER });
+
+    expect(repaired.isOk()).toBe(true);
+    expect(await scheduleChangeRequests.listActiveByEncounter(ORG, ENCOUNTER)).toEqual([]);
+    expect(await scheduleChangeRequests.findById(ORG, request.id)).toMatchObject({
+      status: "cancelled",
+      version: request.version + 1,
+    });
+    expect(await awaiting(AWAY)).toEqual([]);
+    const accepted = await modules.scheduling.acceptScheduleChangeProposal.execute({
+      actorId: OPERATOR,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      encounterId: ENCOUNTER,
+      requestId: request.id,
+      proposalId: request.proposals[0].id,
+      expectedVersion: request.version,
+      commandKey: "accept-previous-pairing",
+      responder: { authority: "rival_team", teamId: NEWCOMER },
+    });
+    expect(accepted.isErr()).toBe(true);
+    // The new pairing can negotiate its own change.
+    const again = await modules.activityCommands.createScheduleChangeRequest.execute({
+      ...reschedule,
+      idempotencyKey: "reschedule-new-pairing",
+    });
+    expect(again.isOk()).toBe(true);
   });
 }
 

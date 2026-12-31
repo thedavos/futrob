@@ -4,6 +4,7 @@ import {
   type ActivityEntryRepository,
   type ActivityQuery,
   type CloseActivityCommand,
+  type CloseResourceActivityCommand,
   type RecordedActivityReader,
   type RecordedSourcesQuery,
 } from "@futrob/notifications";
@@ -58,22 +59,41 @@ export class InMemoryActivityEntryRepository
   }
 
   async close(command: CloseActivityCommand): Promise<number> {
-    let closed = 0;
-    this.rows.forEach((row, index) => {
-      const matches =
-        row.status === ACTIVITY_STATUS.open &&
+    return this.closeRows(
+      command,
+      (row) =>
         row.sourceName === command.source.name &&
         row.sourceId === command.source.id &&
         (!command.audience ||
           (row.audience === command.audience.audience &&
-            row.audienceId === command.audience.audienceId));
-      if (!matches) return;
+            row.audienceId === command.audience.audienceId)),
+    );
+  }
+
+  async closeByResource(command: CloseResourceActivityCommand): Promise<number> {
+    return this.closeRows(
+      command,
+      (row) =>
+        row.organizationId === command.organizationId &&
+        row.kind === command.kind &&
+        row.resourceType === command.resource.type &&
+        row.resourceId === command.resource.id,
+    );
+  }
+
+  private closeRows(
+    { closedAt, closedByActorId }: Pick<CloseActivityCommand, "closedAt" | "closedByActorId">,
+    matches: (row: ActivityEntry) => boolean,
+  ): number {
+    let closed = 0;
+    this.rows.forEach((row, index) => {
+      if (row.status !== ACTIVITY_STATUS.open || !matches(row)) return;
       this.rows[index] = {
         ...row,
         status: ACTIVITY_STATUS.closed,
-        closedAt: command.closedAt,
-        closedByActorId: command.closedByActorId,
-        lastEventAt: command.closedAt,
+        closedAt,
+        closedByActorId,
+        lastEventAt: closedAt,
       };
       closed += 1;
     });

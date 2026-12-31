@@ -11,6 +11,7 @@ import {
   UnsubscribeEmailUseCase,
   type ActivityEntryRepository,
   type CloseActivityInput,
+  type CloseResourceActivityCommand,
   type EmailContactsPort,
   type EmailOutboxRepository,
   type EmailSenderPort,
@@ -94,6 +95,7 @@ export interface ActivityWriter {
    */
   record(input: ActivityFact): Promise<boolean>;
   close(input: CloseActivityInput): Promise<void>;
+  closeByResource(input: CloseResourceActivityCommand): Promise<void>;
 }
 
 export type ResendWebhookReceipt =
@@ -256,6 +258,9 @@ export function createNotificationsModule(input: {
       },
       async close(activity) {
         await closeActivity.execute(activity);
+      },
+      async closeByResource(command) {
+        await activities.closeByResource(command);
       },
     },
   };

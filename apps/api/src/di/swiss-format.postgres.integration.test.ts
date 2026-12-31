@@ -355,11 +355,42 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
   });
 
   it("rolls the void back when a later encounter has a selection, and unpairs when not", async () => {
-    const { approve, count, modules, propose, round } = await setup();
+    const { approve, count, modules, planId, propose, round } = await setup();
     const first = await round(1);
     await approve(first[0]!);
     await approve(first[1]!);
     const later = await round(2);
+    const moved = await modules.scheduling.editFixtureEncounter.execute({
+      actorId: OPERATOR,
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      fixturePlanId: planId,
+      encounterId: later[1]!.id,
+      scheduledStartAt: new Date(later[1]!.scheduledStartAt.getTime() + 3_600_000),
+      reason: "Venue closed",
+      requestId: "move-before-unpairing",
+    });
+    expect(moved.isOk()).toBe(true);
+    // The deadline of a schedule change passed unanswered: the organizer has it as pending.
+    await modules.notifications.writer.record({
+      organizationId: ORG,
+      competitionId: COMPETITION,
+      kind: "schedule_change",
+      source: { name: "schedule_change_escalation", id: "request-escalated" },
+      resource: { type: "encounter", id: later[1]!.id },
+      subject: {},
+      actorId: OPERATOR,
+      recipients: [{ audience: "organization", audienceId: ORG, requiresAction: true }],
+    });
+    const pendingScheduleChanges = async () => {
+      const listed = await modules.notifications.listActivities.execute({
+        audiences: [{ audience: "organization", audienceId: ORG }],
+        status: "open",
+      });
+      if (!listed.isOk()) throw listed.error;
+      return listed.value.items.filter((row) => row.kind === "schedule_change").length;
+    };
+    expect(await pendingScheduleChanges()).toBe(1);
     await propose(later[0]!);
     const standing = () =>
       modules.statistics.useCases.getCompetitionStandings.execute({
@@ -402,6 +433,9 @@ describe.skipIf(!databaseUrl)("Swiss format on Postgres", () => {
       expect(await count("encounter_schedule_snapshots", id)).toBe(0);
       expect(await count("official_matches", id)).toBe(0);
     }
+    expect(await pendingScheduleChanges()).toBe(0);
+    // Who edited the unpaired encounter, and why, stays in the organization's audit.
+    expect(await count("fixture_encounter_audit", later[1]!.id)).toBe(1);
 
     const selectionAfter = await modules.results.selections.findLatestByEncounter(first[0]!.id);
     expect(selectionAfter?.status).toBe("voided");

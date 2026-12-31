@@ -9,6 +9,7 @@ import type {
   ActivityEntryRepository,
   ActivityQuery,
   CloseActivityCommand,
+  CloseResourceActivityCommand,
 } from "../domain/ports/activity-entry.repository.ts";
 import { CloseActivityUseCase } from "./close-activity/close-activity.use-case.ts";
 import { ListActivitiesUseCase } from "./list-activities/list-activities.use-case.ts";
@@ -34,24 +35,41 @@ export class MemoryActivities implements ActivityEntryRepository {
   }
 
   async close(command: CloseActivityCommand): Promise<number> {
+    return this.closeRows(
+      command,
+      (row) =>
+        row.sourceName === command.source.name &&
+        row.sourceId === command.source.id &&
+        (!command.audience ||
+          (row.audience === command.audience.audience &&
+            row.audienceId === command.audience.audienceId)),
+    );
+  }
+
+  async closeByResource(command: CloseResourceActivityCommand): Promise<number> {
+    return this.closeRows(
+      command,
+      (row) =>
+        row.organizationId === command.organizationId &&
+        row.kind === command.kind &&
+        row.resourceType === command.resource.type &&
+        row.resourceId === command.resource.id,
+    );
+  }
+
+  private closeRows(
+    { closedAt, closedByActorId }: Pick<CloseActivityCommand, "closedAt" | "closedByActorId">,
+    matches: (row: ActivityEntry) => boolean,
+  ): number {
     let closed = 0;
     this.rows.forEach((row, index) => {
-      if (
-        row.status !== ACTIVITY_STATUS.open ||
-        row.sourceName !== command.source.name ||
-        row.sourceId !== command.source.id ||
-        (command.audience &&
-          (row.audience !== command.audience.audience ||
-            row.audienceId !== command.audience.audienceId))
-      ) {
-        return;
-      }
+      if (row.status !== ACTIVITY_STATUS.open || !matches(row)) return;
       this.rows[index] = {
         ...row,
         status: ACTIVITY_STATUS.closed,
-        closedAt: command.closedAt,
-        closedByActorId: command.closedByActorId,
-        lastEventAt: command.closedAt,
+        closedAt,
+        closedByActorId,
+        lastEventAt: closedAt,
       };
       closed += 1;
     });

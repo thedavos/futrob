@@ -218,6 +218,7 @@ export class RebuildCompetitionStatisticsUseCase {
     const updatedAt = this.deps.clock.now();
     const personal = new Map<string, PlayerMatchContribution[]>();
     const players = [...affectedPlayerProfiles];
+    await this.deps.personalStats.lockPlayers(players);
     for (const contribution of await this.deps.contributions.listByPlayerProfiles(players)) {
       if (contribution.correlationStatus !== "matched" || contribution.playerProfileId === null) {
         continue;

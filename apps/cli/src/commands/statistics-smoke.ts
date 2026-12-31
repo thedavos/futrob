@@ -100,6 +100,7 @@ async function smoke(): Promise<number> {
       findByPlayerProfile: (playerProfileId: string) =>
         Promise.resolve(playerProfileId === "profile_1" ? fakePersonalStats : null),
       upsertMany: () => Promise.resolve(),
+      lockPlayers: async () => undefined,
       deleteByPlayerProfiles: () => Promise.resolve(),
     },
     competitionStats: {

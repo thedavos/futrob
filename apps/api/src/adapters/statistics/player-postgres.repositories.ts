@@ -16,7 +16,7 @@ import {
   matchedContributionFilters,
   rehydratePersonalStats,
 } from "@/adapters/statistics/player-postgres-rows.ts";
-import { getPgExecutor } from "@/adapters/persistence/pg-transaction.ts";
+import { getPgExecutor, isInPgTransaction } from "@/adapters/persistence/pg-transaction.ts";
 
 const CONTRIBUTION_COLUMNS = 31;
 
@@ -305,6 +305,19 @@ export class PostgresPlayerCompetitionStatsRepository implements PlayerCompetiti
 
 export class PostgresPlayerPersonalStatsRepository implements PlayerPersonalStatsRepository {
   constructor(private readonly pool: Pool) {}
+
+  /** Taken in one order, so two results that share players never wait on each other. */
+  async lockPlayers(playerProfileIds: readonly string[]): Promise<void> {
+    if (playerProfileIds.length === 0) return;
+    if (!isInPgTransaction()) throw new Error("Holding players requires a Postgres transaction.");
+    await getPgExecutor(this.pool).query(
+      `SELECT pg_advisory_xact_lock(hashtextextended('player-personal-stats:' || player.id, 0))
+       FROM (
+         SELECT DISTINCT id FROM UNNEST($1::text[]) AS input(id) ORDER BY id
+       ) AS player`,
+      [[...playerProfileIds]],
+    );
+  }
 
   async upsertMany(stats: readonly PlayerPersonalStats[]): Promise<void> {
     if (stats.length === 0) return;

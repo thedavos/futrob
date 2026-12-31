@@ -133,8 +133,9 @@ correlacionado y el emparejamiento no, porque se orienta por los slots del encue
   salida. Un resultado aprobado nunca se toca.
 
 Ambos comandos exigen `encounters.schedule.manage` y un motivo. Dejan rastro en `swiss_round_actions`,
-una tabla por plan, porque `fixture_encounter_audit` tiene una clave foránea en cascada al encuentro
-y admite un solo registro por `request_id`. Repetir el mismo `requestId` no vuelve a aplicar nada.
+una tabla por plan, porque `fixture_encounter_audit` describe un encuentro y admite un solo registro
+por `request_id`. Desemparejar una ronda borra sus encuentros, pero conserva la auditoría de sus
+ediciones (migración 0099). Repetir el mismo `requestId` no vuelve a aplicar nada.
 
 Las parejas no se editan a mano. `EditFixtureEncounterUseCase` rechaza cambiar equipos en un plan
 suizo y rechaza editar un encuentro cerrado, porque proyectarlo lo reviviría.

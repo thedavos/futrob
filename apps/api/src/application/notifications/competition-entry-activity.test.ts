@@ -89,6 +89,7 @@ function setup(options: { readonly allowed: readonly boolean[] }) {
       writer: {
         record: async () => true,
         close: async () => undefined,
+        closeByResource: async () => undefined,
       },
       readers: {
         competitions: { findById: async () => null },
