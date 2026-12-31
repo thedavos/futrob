@@ -389,10 +389,9 @@ export function createMatchOperations(input: MatchOperationsInput) {
     runUpcomingMatchReminders: new RunUpcomingMatchReminders({
       encounters: scheduling.encounterWindow,
       officialMatches: scheduling.officialMatches,
-      competitions: competitions.repository,
       recorded: activityFeed.notifications.activities,
       writer: activityFeed.notifications.writer,
-      teams: teams.repositories.teams,
+      readers: { competitions: competitions.repository, teams: teams.repositories.teams },
       transaction,
       clock,
       windowMinutes: DEFAULT_UPCOMING_MATCH_WINDOW_MINUTES,

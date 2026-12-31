@@ -45,10 +45,12 @@ export class RunUpcomingMatchReminders {
     private readonly deps: {
       readonly encounters: Pick<EncounterWindowReaderPort, "listStartingBetween">;
       readonly officialMatches: Pick<OfficialMatchRepository, "listByEncounter">;
-      readonly competitions: Pick<CompetitionRepository, "findByIds">;
       readonly recorded: RecordedActivityReader;
       readonly writer: ActivityWriter;
-      readonly teams: ActivitySubjectReaders["teams"];
+      readonly readers: {
+        readonly competitions: Pick<CompetitionRepository, "findByIds">;
+        readonly teams: ActivitySubjectReaders["teams"];
+      };
       readonly transaction: TransactionPort;
       readonly clock: ClockPort;
       readonly windowMinutes: number;
@@ -71,7 +73,7 @@ export class RunUpcomingMatchReminders {
     const competitions = new Map<CompetitionId, CompetitionDraft | null>();
     const readers: ActivitySubjectReaders = {
       competitions: { findById: async (_organizationId, id) => competitions.get(id) ?? null },
-      teams: this.deps.teams,
+      teams: this.deps.readers.teams,
     };
     let reminded = 0;
     for await (const encounter of this.encountersStartingBetween(now, until, competitions)) {
@@ -134,7 +136,7 @@ export class RunUpcomingMatchReminders {
       page.filter((row) => !known.has(row.competitionId)).map((row) => [row.competitionId, row]),
     );
     if (missing.size === 0) return;
-    const found = await this.deps.competitions.findByIds([...missing.values()]);
+    const found = await this.deps.readers.competitions.findByIds([...missing.values()]);
     for (const id of missing.keys()) known.set(id, found.get(id) ?? null);
   }
 
