@@ -1,162 +1,139 @@
+import { useMyCompetitionApplicationQuery } from "@/modules/competitions/presentation/competition-queries.ts";
+import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
+import { exploreCompetitionFixture } from "@/modules/competitions/presentation/explore/explore-competitions.fixtures.ts";
 import { useState } from "react";
-import { Caption, Text } from "@futrob/ui";
-import { InvitationForm } from "@/modules/teams/presentation/captain/invitation-form.tsx";
-import { useRoleLabels } from "@/modules/teams/presentation/roster-role-labels.ts";
-import { Action, Actions, Entry, Menu, Panel, Row, Submit } from "./controls.tsx";
+import { CompetitionTeamsView } from "@/modules/teams/presentation/competition-teams-view.tsx";
+import { teamSummaryFixture } from "@/modules/teams/presentation/competition-teams-view.fixtures.ts";
+import type { CaptainRosterPageViewProps } from "@/modules/teams/presentation/captain/captain-roster-page-view.tsx";
+import type { CaptainInvitationsPageViewProps } from "@/modules/teams/presentation/captain/captain-invitations-page-view.tsx";
+import { STORY_EXTERNAL_CLUBS } from "@/modules/identity/presentation/onboarding/onboarding-story-router.tsx";
+import { captainLinks } from "@/modules/teams/presentation/captain/captain-links.tsx";
+import { captainStoryAccess } from "@/modules/teams/presentation/captain/captain-story-frame.tsx";
+import { CaptainRosterPageView } from "@/modules/teams/presentation/captain/captain-roster-page-view.tsx";
+import { CaptainInvitationsPageView } from "@/modules/teams/presentation/captain/captain-invitations-page-view.tsx";
+import { rosterInvitationLink } from "@/modules/teams/presentation/roster-invitation-link.ts";
 import { useFlow } from "./session.tsx";
 
+function useTeam(path: string) {
+  const { league, update, profile } = useFlow();
+  const { detail, denied } = league;
+  const personal = path.startsWith("/player/");
+  const role = detail.members[0]?.membership.role;
+  const captain = !denied && profile !== "Player" && role === "captain";
+  const manage = captain || (!denied && profile !== "Player" && role === "vice_captain");
+  const shared = {
+    access: denied ? captainStoryAccess.forbidden : captainStoryAccess.ready,
+    capabilities: {
+      manageRoster: manage,
+      manageRoles: captain,
+      manageInvitations: manage,
+      manageExternalClub: manage,
+    },
+    detail: denied ? null : detail,
+    competitionName: league.name,
+    error: null,
+    links: captainLinks(personal ? null : "org-story", detail.entry.competitionId),
+    onRetry: () => undefined,
+    onRetryDetail: () => undefined,
+  };
+  const invitations: CaptainInvitationsPageViewProps = {
+    ...shared,
+    created: league.invitation,
+    onReset: () => update({ invitation: null }),
+    onCreateInvitation: async (input) =>
+      update({
+        invitation: {
+          url: rosterInvitationLink("story-token"),
+          recipient: input.inviteeIdentifier,
+          group: input.redeemPolicy === "multi",
+        },
+      }),
+  };
+  const roster: CaptainRosterPageViewProps = {
+    ...shared,
+    page: path.endsWith("/team") ? "competitionPlayer.team" : "captain.roster",
+    membershipId: profile === "Player" ? "member-2" : "member-1",
+    onChangeRole: async (id, next) => {
+      const members = detail.members.map((row) => {
+        const member = row.membership;
+        if (member.id === id) return { ...row, membership: { ...member, role: next } };
+        if (next === "captain" && member.role === "captain")
+          return { ...row, membership: { ...member, role: "player" as const } };
+        return row;
+      });
+      update({ detail: { ...detail, members } });
+    },
+    onSetRosterOpen: async (open) =>
+      update({
+        detail: { ...detail, roster: { ...detail.roster, state: open ? "open" : "closed" } },
+      }),
+    onSearchClubs: async (query) =>
+      STORY_EXTERNAL_CLUBS.filter((club) => club.name.toLowerCase().includes(query.toLowerCase())),
+    onConnectClub: async (club) =>
+      update({
+        detail: {
+          ...detail,
+          externalClub: { ...club, externalClubName: club.name, teamId: detail.team.id },
+        },
+      }),
+  };
+  return { roster, invitations };
+}
 export function Captain({ path }: { path: string }) {
-  const { league: l, go, update } = useFlow();
-  const roles = useRoleLabels();
-  const [error, setError] = useState(false);
-  if (l.denied)
-    return (
-      <Panel title="Sin acceso al equipo">
-        <Action onClick={() => go("/player")}>Volver al espacio personal</Action>
-      </Panel>
-    );
-  if (path === "/captain/invite")
-    return (
-      <Panel title="Invitar a la plantilla" kicker={l.home}>
-        <InvitationForm
-          canManageRoles={!l.vice}
-          onReset={() => setError(false)}
-          onCreate={async (invitation) =>
-            go("/captain/link", { invitation, inviteStatus: "open" }, "Invitación creada")
-          }
-        />
-      </Panel>
-    );
-  if (path === "/captain/link" && l.invitation) {
-    const invite = l.invitation;
-    return (
-      <Panel
-        title={
-          l.inviteStatus === "open"
-            ? "Invitación pendiente"
-            : l.inviteStatus === "revoked"
-              ? "Invitación revocada"
-              : l.inviteStatus === "accepted"
-                ? "Invitación aceptada"
-                : "Invitación rechazada"
-        }
-        kicker={l.home}
-      >
-        <Row
-          label={
-            invite.inviteeIdentifier ??
-            (invite.redeemPolicy === "multi" ? "Enlace grupal" : "Enlace individual")
-          }
-        >
-          {roles[invite.role]}
-        </Row>
-        {invite.message && <Text>{invite.message}</Text>}
-        {l.inviteStatus === "open" ? (
-          <>
-            <Caption>Código de demostración · NORTE26</Caption>
-            <Submit
-              label="Aceptar como jugador"
-              save={(read) => {
-                if (read("code") !== "NORTE26") {
-                  setError(true);
-                  return;
-                }
-                go(
-                  "/captain/roster",
-                  { member: invite.inviteeIdentifier ?? read("player"), inviteStatus: "accepted" },
-                  "Invitación aceptada",
-                );
-              }}
-            >
-              {!invite.inviteeIdentifier && (
-                <Entry name="player" label="Identificador del jugador" value="Pibe_9" />
-              )}
-              <Entry name="code" label="Código de invitación" value="NORTE26" />
-              {error && <Text role="alert">El código no coincide con la invitación.</Text>}
-            </Submit>
-            <Actions>
-              <Action
-                secondary
-                onClick={() => update({ inviteStatus: "declined" }, "Invitación rechazada")}
-              >
-                Rechazar invitación
-              </Action>
-              <Action
-                secondary
-                onClick={() => update({ inviteStatus: "revoked" }, "Invitación revocada")}
-              >
-                Revocar invitación
-              </Action>
-            </Actions>
-          </>
-        ) : (
-          <Action onClick={() => go("/captain/invite")}>Crear otra invitación</Action>
-        )}
-      </Panel>
-    );
-  }
-  if (path === "/captain/roster")
-    return (
-      <Panel title="Plantilla" kicker={l.home}>
-        <Row label="Alex">{l.vice ? "Subcapitán" : "Capitán"}</Row>
-        {l.member && (
-          <>
-            <Row label={l.member}>{roles[l.invitation?.role ?? "player"]}</Row>
-            {!l.vice && (
-              <Actions>
-                <Action
-                  secondary
-                  onClick={() =>
-                    update(
-                      {
-                        vice: true,
-                        invitation: l.invitation ? { ...l.invitation, role: "captain" } : null,
-                      },
-                      "Capitanía transferida a " + l.member,
-                    )
-                  }
-                >
-                  Transferir capitanía
-                </Action>
-                <Action
-                  secondary
-                  onClick={() => update({ member: "", invitation: null }, "Baja de " + l.member)}
-                >
-                  Retirar jugador
-                </Action>
-              </Actions>
-            )}
-          </>
-        )}
-        {l.vice && (
-          <Caption>
-            Como subcapitán puedes invitar jugadores. Solo el capitán cambia los roles.
-          </Caption>
-        )}
-        <Menu
-          items={[
-            ["Invitar a la plantilla", "/captain/invite"],
-            ["Volver a mi equipo", "/captain"],
-          ]}
-        />
-      </Panel>
-    );
+  const { roster, invitations } = useTeam(path);
+  return path.endsWith("/invitations") || path === "/captain/invite" ? (
+    <CaptainInvitationsPageView {...invitations} />
+  ) : (
+    <CaptainRosterPageView {...roster} />
+  );
+}
+export function Teams() {
+  const {
+    league: { detail: current, invitation },
+    profile,
+    update,
+  } = useFlow();
+  const { roster, invitations } = useTeam("");
+  const { competition } = exploreCompetitionFixture();
+  const query = useMyCompetitionApplicationQuery(competition.id, profile === "Player");
+  const application = profile === "Player" ? query.data?.application : null;
+  const detail = application
+    ? {
+        ...current,
+        team: { ...current.team, name: application.teamName },
+        entry: { ...current.entry, status: application.status },
+      }
+    : current;
+  const [id, onSelectTeam] = useState<string | null>(application ? detail.team.id : null);
   return (
-    <Panel title={l.home} kicker={l.vice ? "Subcapitán" : "Capitán"}>
-      <Row label={l.name}>vs. {l.away}</Row>
-      <Menu
-        items={[
-          ["Centro de partido", "/match"],
-          ["Solicitar reprogramación", "/reschedule"],
-          ["Plantilla", "/captain/roster"],
-          ["Crear invitación", "/captain/invite"],
-        ]}
-      />
-      {l.invitation && (
-        <Action secondary onClick={() => go("/captain/link")}>
-          Consultar invitación
-        </Action>
-      )}
-    </Panel>
+    <CompetitionTeamsView
+      {...roster}
+      capabilities={{ ...roster.capabilities, manageEntries: true, unavailable: false }}
+      items={[teamSummaryFixture(detail)]}
+      selectedTeamId={id}
+      detail={id ? detail : null}
+      onSelectTeam={onSelectTeam}
+      onCreateInvitation={invitations.onCreateInvitation}
+      invitationUrl={invitation?.url}
+      onDecideEntry={async (decision) => {
+        if (application) {
+          configureCompetitionsStory({
+            application: {
+              application: {
+                ...application,
+                status: decision === "approve" ? "approved" : "rejected",
+              },
+            },
+          });
+          await query.refetch();
+        }
+        update({
+          detail: {
+            ...detail,
+            entry: { ...detail.entry, status: decision === "approve" ? "approved" : "rejected" },
+          },
+        });
+      }}
+    />
   );
 }

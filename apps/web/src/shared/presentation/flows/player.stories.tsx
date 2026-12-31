@@ -1,3 +1,4 @@
+import { goToStep } from "./journey.ts";
 import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Flow, installFlowApi } from "./flow.tsx";
@@ -79,10 +80,16 @@ export const FilterAndReturn: Story = {
   args: { start: "/player/matches", seed: "ready" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await canvas.findByText("3 partidos");
     await userEvent.click(await canvas.findByRole("radio", { name: "Liga" }));
-    await userEvent.click(await canvas.findByRole("link", { name: /Fera Enjaulada/ }));
+    await canvas.findByText("1 partido");
+    await userEvent.click(await canvas.findByRole("link", { name: /^Ver Fera Enjaulada/ }));
     await userEvent.click(await canvas.findByRole("link", { name: "Mis partidos" }));
-    await expect(await canvas.findByRole("radio", { name: "Liga", checked: true })).toBeVisible();
+    await expect(await canvas.findByText("1 partido")).toBeVisible();
+    await expect(canvas.getByRole("radio", { name: "Liga" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   },
 };
 
@@ -95,11 +102,16 @@ export const ApprovedEntry: Story = {
     await userEvent.type(await canvas.findByLabelText("Nombre del equipo"), "Cruz del Sur");
     await userEvent.click(canvas.getByRole("button", { name: "Enviar solicitud" }));
     await expect(await canvas.findByText("Solicitud enviada")).toBeVisible();
-    await userEvent.click(await canvas.findByRole("button", { name: "Aprobar inscripción" }));
+    await goToStep(canvasElement, "Revisar como organizador");
+    await userEvent.click(await canvas.findByRole("button", { name: "Aprobar" }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("alertdialog"));
+    await userEvent.click(await dialog.findByRole("button", { name: "Aprobar inscripción" }));
+    await expect(await canvas.findByText("Aprobada")).toBeVisible();
+    await userEvent.click(await canvas.findByRole("button", { name: "Volver" }));
     await userEvent.click(
       await canvas.findByRole("link", { name: "Ver partidos de la competición" }),
     );
-    await userEvent.click(await canvas.findByRole("button", { name: "Mi equipo" }));
+    await goToStep(canvasElement, "Mi equipo");
     await expect(await canvas.findByText("Cruz del Sur")).toBeVisible();
   },
 };
@@ -121,7 +133,7 @@ export const PlayerClub: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: /Fera Enjaulada/ }));
     await userEvent.click(canvas.getByRole("button", { name: "Revisar club" }));
     await userEvent.click(await canvas.findByRole("button", { name: "Entrar a mi espacio" }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Datos de juego" }));
+    await goToStep(canvasElement, "Datos de juego");
     await expect(await canvas.findByText(/gamer23/)).toBeVisible();
   },
 };

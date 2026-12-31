@@ -68,6 +68,7 @@ export type OrganizationsStoryState = {
   readonly logo: OrganizationsLogoStoryState;
   readonly acceptInvitation: invitationStory.OrganizationsInvitationStoryState;
   readonly createOrganization: OrganizationsCreateStoryState;
+  readonly members: ListOrganizationMembersResponse["members"];
   readonly membershipsLoad: "success" | "pending" | "error" | "forbidden";
   readonly memberships: ListMyMembershipsResponse;
   readonly changeRole: "success" | "pending" | "lastOrganizer";
@@ -89,6 +90,7 @@ const DEFAULT_STATE: OrganizationsStoryState = {
   logo: "success",
   acceptInvitation: "success",
   createOrganization: "success",
+  members: [],
   membershipsLoad: "success",
   memberships: { memberships: [] },
   changeRole: "success",
@@ -114,7 +116,7 @@ function invitationError(code: string, status = 400, retryAfterSeconds?: number)
 
 export const organizationsBrowserClient = {
   async listMembers(_organizationId: string): Promise<ListOrganizationMembersResponse> {
-    return { members: [] };
+    return { members: state.members };
   },
   changeMemberRole(
     organizationId: string,
@@ -124,6 +126,12 @@ export const organizationsBrowserClient = {
     if (state.changeRole === "pending") return hang();
     if (state.changeRole === "lastOrganizer")
       return Promise.reject(invitationError("authorization.last_organizer", 409));
+    state = {
+      ...state,
+      members: state.members.map((member) =>
+        member.actorId === actorId ? { ...member, role: input.role } : member,
+      ),
+    };
     return Promise.resolve({
       organizationId,
       actorId,

@@ -1,319 +1,333 @@
-import { Season, analysisPath, swissPath } from "./season.tsx";
-import { Staff } from "./staff.tsx";
+import { Link } from "@tanstack/react-router";
+import { AccessDeniedState } from "../access-denied-state.tsx";
+import { useI18n } from "../i18n/i18n-provider.tsx";
+import { CompetitionDisputesPageView } from "@/modules/results/presentation/competition-disputes-page.tsx";
+import { NO_DISPUTE_FILTERS } from "@/modules/results/presentation/competition-disputes-filters.ts";
+import { OrganizationTeamsPage } from "@/modules/teams/presentation/organization-teams-page.tsx";
+import { CompetitionRulesPageView } from "@/modules/competitions/presentation/competition-rules-page.tsx";
+import { publishedDraft } from "@/modules/competitions/presentation/competition-rules-fixtures.ts";
 import { useState } from "react";
-import { Caption, Text, Alert, AlertDescription } from "@futrob/ui";
-import { CreateCompetitionForm } from "@/modules/competitions/presentation/create-competition-form.tsx";
-import { Setup } from "./setup.tsx";
+import { useQueryClient } from "@tanstack/react-query";
+import type { CompetitionExploreListingDto } from "@futrob/api-contracts";
+import { OrganizationHomePage } from "@/modules/organizations/presentation/organization-home-page.tsx";
 import { OrganizationSettingsPage } from "@/modules/organizations/presentation/organization-settings-page.tsx";
+import { OrganizationMembersPage } from "@/modules/organizations/presentation/organization-members-page.tsx";
 import { OrganizationPlanRoute } from "@/modules/billing/presentation/organization-plan-page.tsx";
-import { Action, Actions, Entry, Menu, Panel, Row, Submit } from "./controls.tsx";
-import { create, profiles, setup, useFlow, portal } from "./session.tsx";
+import { CreateCompetitionForm } from "@/modules/competitions/presentation/create-competition-form.tsx";
+import { OrganizationCompetitionsPage } from "@/modules/competitions/presentation/organization-competitions-page.tsx";
+import {
+  CompetitionSetupPage,
+  type CompetitionSetupStep,
+} from "@/modules/competitions/presentation/competition-setup-page.tsx";
+import { CompetitionOverviewView } from "@/modules/competitions/presentation/overview/competition-overview-page.tsx";
+import {
+  OVERVIEW_NOW,
+  overviewCompetition,
+  overviewTeams,
+  overviewEntries,
+  overviewEncounters,
+  overviewActivities,
+} from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
+import { CompetitionEncountersPageView } from "@/modules/results/presentation/competition-encounters-page.tsx";
+import { CompetitionSanctionsPageView } from "@/modules/competitions/presentation/sanctions/competition-sanctions-page.tsx";
+import { AuditPageView } from "@/modules/organizations/presentation/audit/audit-page.tsx";
+import type { AuditFilters } from "@/modules/organizations/presentation/audit/audit-filters.tsx";
+import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
+import { queryKeys } from "../query/query-keys.ts";
+import { Season } from "./season.tsx";
+import { Teams } from "./captain.tsx";
+import { create, profiles, useFlow } from "./session.tsx";
 
+const organizationId = "org-story";
+const scope = { organizationId, competitionId: "competition-1" };
 const home = profiles.Organizer.home;
-const stateLabels = {
-  new: "Sin competición",
-  draft: "Borrador",
-  registration: "Inscripciones abiertas",
-  published: "Publicada",
-  paused: "En pausa",
-  finished: "Finalizada",
-  archived: "Archivada",
-};
 export function Organizer({ path }: { path: string }) {
-  const { league: l, go, update, profile } = useFlow();
-  if (profile === "Player" && path.includes("competition-invited"))
+  const { league, profile } = useFlow();
+  const [step, setStep] = useState<CompetitionSetupStep>("information");
+  const { t } = useI18n();
+  if (league.denied)
     return (
-      <Panel title="Copa Invitación" kicker="Invitación aceptada">
-        <Text>Ya formas parte de Liga invitante.</Text>
-        <Menu
-          items={[
-            ["Mis competiciones", "/player/competitions"],
-            ["Inicio del jugador", "/player"],
-          ]}
-        />
-      </Panel>
-    );
-  if (l.denied || profile !== "Organizer")
-    return (
-      <Panel title="Sin permiso">
-        <Text>Solo el organizador puede administrar esta competición.</Text>
-        <Action onClick={() => go("/player")}>Ir a mi espacio</Action>
-      </Panel>
-    );
-  if (path.startsWith(home + "/competitions/season")) return <Season path={path} />;
-  if (path === create) return <CreateCompetitionForm organizationId="org-story" />;
-  if (path === setup) return <Setup />;
-  if (path === home + "/settings") return <OrganizationSettingsPage organizationId="org-story" />;
-  if (path.endsWith("/settings/plan"))
-    return <OrganizationPlanRoute organizationId="org-story" name={l.organization} />;
-  if (path.endsWith("/settings/members")) return <Staff />;
-  if (path.endsWith("/settings/audit"))
-    return (
-      <Panel title="Auditoría" kicker={l.organization}>
-        {l.log.length === 0 ? (
-          <Caption>Aún no hay actividad.</Caption>
-        ) : (
-          l.log.map((entry, i) => (
-            <Row key={i} label={String(i + 1)}>
-              <Text>{entry}</Text>
-            </Row>
-          ))
-        )}
-        <Action onClick={() => go(home)}>Volver a la organización</Action>
-      </Panel>
-    );
-  if (path === "/entries") return <Entries />;
-  if (path === "/schedule") return <Schedule />;
-  if (path === "/sanctions")
-    return (
-      <Panel title="Sanciones" kicker={l.name}>
-        <Row label={l.home}>{l.sanction ? "−" + l.sanction + " puntos" : "Sin sanciones"}</Row>
-        {l.sanction ? (
-          <Action onClick={() => update({ sanction: 0 }, "Sanción revocada")}>
-            Revocar sanción
-          </Action>
-        ) : (
-          <Submit
-            label="Aplicar sanción"
-            save={(read) =>
-              update({ sanction: Number(read("points")) }, "Sanción por " + read("reason"))
-            }
-          >
-            <Entry
-              label="Puntos a descontar"
-              type="number"
-              name="points"
-              value="1"
-              min={1}
-              max={9}
-            />
-            <Entry label="Motivo" name="reason" value="Alineación indebida" />
-          </Submit>
-        )}
-        {l.decision === "official" && (
-          <Action onClick={() => go(portal + "/standings")}>Ver clasificación</Action>
-        )}
-        <Action secondary onClick={() => go(home)}>
-          Volver a la organización
-        </Action>
-      </Panel>
-    );
-  if (path === "/lifecycle")
-    return (
-      <Panel title={l.name} kicker={stateLabels[l.stage]}>
-        {l.stage === "published" && (
-          <Actions>
-            <Action onClick={() => update({ stage: "paused" }, "Competición en pausa")}>
-              Pausar competición
-            </Action>
-            <Action
-              secondary
-              onClick={() => update({ stage: "finished" }, "Competición finalizada")}
-            >
-              Finalizar competición
-            </Action>
-          </Actions>
-        )}
-        {l.stage === "paused" && (
-          <Action onClick={() => update({ stage: "published" }, "Competición reanudada")}>
-            Reanudar competición
-          </Action>
-        )}
-        {l.stage === "finished" && (
-          <Action onClick={() => update({ stage: "archived" }, "Competición archivada")}>
-            Archivar competición
-          </Action>
-        )}
-        {l.stage === "draft" && (
-          <Action onClick={() => go(home, { stage: "new", name: "" }, "Borrador eliminado")}>
-            Eliminar borrador
-          </Action>
-        )}
-        <Menu
-          items={[
-            ["Ver auditoría", home + "/settings/audit"],
-            ["Volver a la organización", home],
-          ]}
-        />
-      </Panel>
-    );
-  const active = l.stage === "published";
-  return (
-    <Panel title={l.organization} kicker="Organizador">
-      {l.name && (
-        <Row label={stateLabels[l.stage]}>
-          <Text weight="medium">{l.name}</Text>
-        </Row>
-      )}
-      {(l.stage === "new" || l.stage === "archived") && (
-        <Action onClick={() => go(create)}>Crear competición</Action>
-      )}
-      {l.stage === "draft" && <Action onClick={() => go(setup)}>Continuar configuración</Action>}
-      {l.stage === "registration" && (
-        <Action onClick={() => go("/entries")}>Revisar inscripciones</Action>
-      )}
-      {active && (
-        <>
-          <Action onClick={() => go(l.kickoff ? "/match" : "/schedule")}>
-            {l.kickoff ? "Abrir enfrentamiento" : "Generar calendario"}
-          </Action>
-          <Menu
-            items={[
-              [l.kickoff ? "Editar calendario" : "Programar jornada", "/schedule"],
-              ["Equipos y plantillas", "/teams"],
-              ["Sanciones", "/sanctions"],
-              ["Ver portal público", portal],
-            ]}
-          />
-        </>
-      )}
-      {l.stage !== "new" && l.stage !== "registration" && (
-        <Action secondary onClick={() => go("/lifecycle")}>
-          Gestionar competición
-        </Action>
-      )}
-      <Menu
-        items={[
-          ["Analizar temporada de ejemplo", analysisPath],
-          ["Gestionar torneo suizo de ejemplo", swissPath],
-          ["Configuración de la organización", home + "/settings"],
-          ["Miembros y roles", home + "/settings/members"],
-          ["Plan y uso", home + "/settings/plan"],
-          ["Auditoría", home + "/settings/audit"],
-        ]}
+      <AccessDeniedState
+        exit={{ label: t("player.backToWorkspace"), link: <Link to="/player" /> }}
       />
-    </Panel>
+    );
+  if (path === home || path === "/orgs")
+    return <OrganizationHomePage organizationId={organizationId} />;
+  if (path === home + "/teams") return <OrganizationTeams />;
+  if (path.endsWith("/disputes")) return <Disputes />;
+  if (path.endsWith("/rules"))
+    return (
+      <CompetitionRulesPageView
+        {...scope}
+        state={{ kind: "ready", draft: publishedDraft, canEdit: false }}
+      />
+    );
+  if (path === create) return <CreateCompetitionForm organizationId={organizationId} />;
+  if (path.endsWith("/setup"))
+    return (
+      <CompetitionSetupPage
+        organizationId={organizationId}
+        competitionId={path.split("/")[4]!}
+        currentStep={step}
+        onStepChange={setStep}
+      />
+    );
+  if (path.endsWith("/settings"))
+    return <OrganizationSettingsPage organizationId={organizationId} />;
+  if (path.endsWith("/plan"))
+    return <OrganizationPlanRoute organizationId={organizationId} name={league.organization} />;
+  if (path.endsWith("/members"))
+    return (
+      <OrganizationMembersPage
+        organizationId={organizationId}
+        organizationName={league.organization}
+      />
+    );
+  if (path.endsWith("/audit")) return <Audit />;
+  if (path.endsWith("/competitions"))
+    return (
+      <OrganizationCompetitionsPage
+        organizationId={organizationId}
+        organizationName={league.organization}
+      />
+    );
+  if (path.endsWith("/teams") || path === "/entries") return <Teams />;
+  if (path.endsWith("/sanctions")) return <Sanctions />;
+  if (path.endsWith("/encounters") || path.endsWith("/matches"))
+    return (
+      <CompetitionEncountersPageView
+        {...scope}
+        page={profile === "Organizer" ? "competition.encounters" : "competitionPlayer.matches"}
+        state={{ kind: "ready", data: overviewEncounters }}
+      />
+    );
+  if (path === "/schedule" || /\/(fixture|stats|team-performance|rankings)$/.test(path))
+    return <Season path={path} />;
+  return <Overview />;
+}
+
+function OrganizationTeams() {
+  const [search, onSearchChange] = useState({});
+  return (
+    <OrganizationTeamsPage
+      organizationId={organizationId}
+      search={search}
+      onSearchChange={onSearchChange}
+    />
   );
 }
 
-function Entries() {
-  const { go, league: l, update } = useFlow();
-  const [error, setError] = useState(false);
+function Disputes() {
+  const [filters, onFiltersChange] = useState(NO_DISPUTE_FILTERS);
+  const { league } = useFlow();
   return (
-    <Panel title="Inscribir equipos" kicker={l.name}>
-      <Text>
-        Revisa los dos equipos de la jornada de demostración. Cada capitán acepta la invitación con
-        su plantilla.
-      </Text>
-      <Submit
-        label="Invitar equipos"
-        save={(read) => {
-          const a = read("a"),
-            b = read("b");
-          if (a.toLowerCase() === b.toLowerCase()) {
-            setError(true);
-            return;
-          }
-          go(
-            "/teams",
-            { home: a, away: b, accepted: l.accepted.filter((team) => team === a || team === b) },
-            "Invitaciones enviadas a " + a + " y " + b,
+    <CompetitionDisputesPageView
+      {...scope}
+      filters={filters}
+      onFiltersChange={onFiltersChange}
+      state={{
+        kind: "ready",
+        data: {
+          competition: { id: scope.competitionId, name: league.name, timeZone: "America/Lima" },
+          disputes:
+            league.decision === "official"
+              ? []
+              : [
+                  {
+                    encounterId: "dispute-1",
+                    status: "disputed",
+                    home: { teamId: "team-home", name: "Cuervos FC" },
+                    away: { teamId: "team-away", name: "Maderas FC" },
+                    scheduledStartAt: league.kickoff,
+                    since: "2026-09-17T04:00:00.000Z",
+                    dispute: {
+                      id: "dispute-1",
+                      status: "open",
+                      openedByTeamId: "team-away",
+                      openedAt: "2026-09-17T04:00:00.000Z",
+                      reviewStartedAt: null,
+                    },
+                  },
+                ],
+        },
+      }}
+    />
+  );
+}
+
+function Overview() {
+  const { league: l, update, go, profile } = useFlow();
+  const client = useQueryClient();
+  const [listing, setListing] = useState<CompetitionExploreListingDto>("listed");
+  const competition = {
+    ...overviewCompetition,
+    id: scope.competitionId,
+    organizationId,
+    name: l.name || overviewCompetition.name,
+    status: l.stage === "new" ? ("draft" as const) : l.stage,
+  };
+  const manage = profile === "Organizer";
+  return (
+    <CompetitionOverviewView
+      {...scope}
+      now={OVERVIEW_NOW}
+      organizationSlug="liga-norte"
+      competition={{ status: "ready", data: competition }}
+      activities={{
+        status: "ready",
+        data: { activities: [...overviewActivities], nextCursor: null },
+      }}
+      entries={{ status: "ready", data: overviewEntries }}
+      teams={{ status: "ready", data: overviewTeams }}
+      encounters={{ status: "ready", data: overviewEncounters }}
+      exploreListing={
+        manage ? { value: listing, saving: false, failed: false, onChange: setListing } : null
+      }
+      lifecycle={
+        manage
+          ? {
+              name: competition.name,
+              status: competition.status,
+              unofficialEncounters: overviewEncounters.encounters.filter(
+                (row) => row.status !== "official",
+              ).length,
+              pending: false,
+              run: async ({ action }) => {
+                if (action === "delete_draft") {
+                  go(home);
+                  return;
+                }
+                const [stage, auditAction] = (
+                  {
+                    pause: ["paused", "competitions.paused"],
+                    resume: ["published", "competitions.resumed"],
+                    finish: ["finished", "competitions.finished"],
+                    archive: ["archived", "competitions.archived"],
+                  } as const
+                )[action];
+                update({ stage }, { action: auditAction, reason: competition.name });
+                configureCompetitionsStory({
+                  organizationCompetitions: { competitions: [{ ...competition, status: stage }] },
+                });
+                await client.invalidateQueries({
+                  queryKey: queryKeys.competitions.byOrganization(organizationId),
+                });
+              },
+            }
+          : null
+      }
+    />
+  );
+}
+
+function Audit() {
+  const { league } = useFlow();
+  const [filters, onFilter] = useState<AuditFilters>({});
+  const [grouped, onGroupChange] = useState(false);
+  const entries = league.log
+    .map(({ action, reason }, i) => ({
+      id: String(i),
+      actorId: "actor-story",
+      actorName: league.player,
+      organizationId,
+      competitionId: scope.competitionId,
+      requestId: null,
+      reason,
+      action,
+      occurredAt: "2026-11-10T14:00:00.000Z",
+      object: {
+        type: "competition" as const,
+        id: scope.competitionId,
+        label: league.name,
+        href: home + "/competitions/competition-1",
+      },
+    }))
+    .reverse()
+    .filter(
+      (row) =>
+        (!filters.action || row.action === filters.action) &&
+        (!filters.actorId || filters.actorId === row.actorId) &&
+        (!filters.from || row.occurredAt >= filters.from) &&
+        (!filters.to || row.occurredAt <= filters.to),
+    );
+  return (
+    <AuditPageView
+      organizationId={organizationId}
+      presentation={{ name: league.organization, grouped, onGroupChange }}
+      actorOptions={[{ id: "actor-story", label: league.player }]}
+      competitionOptions={[{ id: scope.competitionId, label: league.name }]}
+      filters={filters}
+      onFilter={onFilter}
+      page={1}
+      canPrevious={false}
+      onNext={() => undefined}
+      onPrevious={() => undefined}
+      state={{ kind: "ready", data: { entries, nextCursor: null } }}
+    />
+  );
+}
+
+function Sanctions() {
+  const {
+    league: { sanctions, detail },
+    update,
+  } = useFlow();
+  const recorded = "2026-11-10T14:00:00.000Z";
+  return (
+    <CompetitionSanctionsPageView
+      {...scope}
+      state={{ kind: "ready", data: { sanctions } }}
+      commands={{
+        impose: async (input) => {
+          const { target } = input;
+          const row = {
+            id: String(sanctions.length + 1),
+            competitionId: scope.competitionId,
+            targetType: target.type,
+            teamId: target.type === "team" ? target.teamId : detail.team.id,
+            playerProfileId: target.type === "player" ? target.playerProfileId : null,
+            teamName: detail.team.name,
+            playerName:
+              target.type === "player"
+                ? (detail.members.find(
+                    (row) => row.membership.playerProfileId === target.playerProfileId,
+                  )?.presentation.displayName ?? null)
+                : null,
+            type: input.type,
+            reason: input.reason,
+            pointsDeducted: input.pointsDeducted ?? null,
+            suspensionMatches: input.suspensionMatches ?? null,
+            encounterId: input.encounterId ?? null,
+            revocation: null,
+            imposedAt: recorded,
+            imposedByActorId: "actor-story",
+            requestId: "story",
+          };
+          update(
+            { sanctions: [row, ...sanctions] },
+            { action: "sanctions.imposed", reason: input.reason },
           );
-        }}
-      >
-        <Entry label="Equipo local" name="a" value={l.home} />
-        <Entry label="Equipo visitante" name="b" value={l.away} />
-        {error && (
-          <Alert variant="destructive">
-            <AlertDescription>Elige dos equipos distintos.</AlertDescription>
-          </Alert>
-        )}
-      </Submit>
-      <Action
-        secondary
-        onClick={() => {
-          update({ stage: "draft" }, "Inscripciones cerradas");
-          go(setup);
-        }}
-      >
-        Cerrar inscripciones
-      </Action>
-    </Panel>
-  );
-}
-export function Teams() {
-  const { league: l, go, update } = useFlow();
-  const ready = l.accepted;
-  return (
-    <Panel title="Equipos y plantillas" kicker={l.name}>
-      {[l.home, l.away].map((team, i) => (
-        <div key={team}>
-          <Row label={team}>
-            <Text>{i ? "Nico · Pibe_9" : "Alex · " + (l.member || "davos282")}</Text>
-          </Row>
-          {l.source === "ea-clubs" && (
-            <Row label="Club EA">{i ? "Fera Barranco" : "Fera Night Owls"}</Row>
-          )}
-          {l.stage === "registration" && (
-            <Action
-              secondary
-              onClick={() => {
-                const accepted = ready.includes(team);
-                update(
-                  { accepted: accepted ? ready.filter((t) => t !== team) : [...ready, team] },
-                  (accepted ? "Invitación revocada · " : "Invitación aceptada · ") + team,
-                );
-              }}
-            >
-              {ready.includes(team)
-                ? "Revocar invitación de " + team
-                : "Aceptar como capitán de " + team}
-            </Action>
-          )}
-        </div>
-      ))}
-      {l.stage === "registration" ? (
-        <>
-          <Action
-            disabled={ready.length !== 2}
-            onClick={() => go("/schedule", { stage: "published" }, "Competición publicada")}
-          >
-            Aprobar equipos y publicar
-          </Action>
-          <Action secondary onClick={() => go("/entries")}>
-            Editar participantes
-          </Action>
-        </>
-      ) : (
-        <Action onClick={() => go(home)}>Volver a la organización</Action>
-      )}
-    </Panel>
-  );
-}
-function Schedule() {
-  const { league: l, go } = useFlow();
-  const [preview, setPreview] = useState("");
-  return (
-    <Panel title={preview ? "Vista previa de la jornada" : "Calendario"} kicker={l.name}>
-      <Row label="Jornada 1">
-        {l.home} · {l.away}
-      </Row>
-      {preview ? (
-        <>
-          <Text>{preview.replace("T", " ")} · Lima</Text>
-          <Actions>
-            <Action
-              onClick={() =>
-                go("/match", { kickoff: preview, requested: "" }, "Jornada programada · " + preview)
-              }
-            >
-              Confirmar calendario
-            </Action>
-            <Action secondary onClick={() => setPreview("")}>
-              Editar
-            </Action>
-          </Actions>
-        </>
-      ) : (
-        <Submit label="Previsualizar calendario" save={(read) => setPreview(read("date"))}>
-          <Entry
-            type="datetime-local"
-            name="date"
-            label="Inicio en Lima"
-            value={l.kickoff || "2026-11-02T20:00"}
-          />
-        </Submit>
-      )}
-    </Panel>
+        },
+        revoke: async (id, reason) =>
+          update(
+            {
+              sanctions: sanctions.map((row) =>
+                row.id === id
+                  ? {
+                      ...row,
+                      revocation: {
+                        actorId: "actor-story",
+                        revokedAt: recorded,
+                        reason,
+                        requestId: "story",
+                      },
+                    }
+                  : row,
+              ),
+            },
+            { action: "sanctions.revoked", reason },
+          ),
+      }}
+    />
   );
 }

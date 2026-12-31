@@ -223,6 +223,7 @@ const config: StorybookConfig = {
     menuOnboardingChecklist: false,
   },
   staticDirs: [
+    { from: "../apps/web/public/auth", to: "/auth" },
     { from: "../apps/web/public/favicon.svg", to: "/favicon.svg" },
     { from: "../apps/web/public", to: "/brand" },
     {

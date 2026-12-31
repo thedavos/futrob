@@ -1,5 +1,6 @@
 import type {
   CreateCompetitionDraftRequest,
+  UpdateCompetitionDraftRequest,
   CreateCompetitionDraftResponse,
   ApplyToCompetitionRequest,
   ApplyToCompetitionResponse,
@@ -88,7 +89,10 @@ let organizationParticipants: Record<
 
 let competitionDraft: CompetitionsStoryQueryState<CompetitionDraftDto> | "not-found" = "not-found";
 
+// Only interactive journeys opt in to persisting writes. Product stories keep their failure scenarios.
+let saveDraft: ((draft: CompetitionDraftDto) => void) | null = null;
 export function configureCompetitionsStory(next: {
+  readonly saveDraft?: typeof saveDraft;
   readonly application?: CompetitionsStoryQueryState<GetMyCompetitionApplicationResponse>;
   readonly competitions?: CompetitionsStoryQueryState<ListAccessibleCompetitionsResponse>;
   readonly explore?: CompetitionsStoryQueryState<ExploreCompetitionsResponse>;
@@ -107,6 +111,7 @@ export function configureCompetitionsStory(next: {
   >;
   readonly competitionDraft?: CompetitionsStoryQueryState<CompetitionDraftDto> | "not-found";
 }): void {
+  if (next.saveDraft !== undefined) saveDraft = next.saveDraft;
   if (next.competitions !== undefined) competitions = next.competitions;
   if (next.explore !== undefined) {
     explore = next.explore;
@@ -235,7 +240,7 @@ export async function createCompetitionDraft(
   input: CreateCompetitionDraftRequest,
 ): Promise<CreateCompetitionDraftResponse> {
   lastCreateInput = input;
-  return {
+  const draft: CompetitionDraftDto = {
     competition: {
       id: "competition-created",
       organizationId,
@@ -243,8 +248,8 @@ export async function createCompetitionDraft(
       status: "draft",
       modality: "fc-clubs",
       exploreListing: "listed",
-      resultSource: "ea-clubs",
-      manualPlayerStatsEnabled: false,
+      resultSource: input.resultSource ?? "ea-clubs",
+      manualPlayerStatsEnabled: input.manualPlayerStatsEnabled ?? false,
       gameEdition: input.gameEdition,
       platform: input.platform,
       region: input.region,
@@ -266,10 +271,27 @@ export async function createCompetitionDraft(
       createdAt: "2026-09-28T12:00:00.000Z",
     },
   };
+  return saveDraft ? storeDraft(draft) : draft;
 }
 
-export async function updateCompetitionDraft() {
-  throw new CompetitionsClientError(503, "competitions.unavailable");
+function storeDraft(draft: CompetitionDraftDto) {
+  if (!saveDraft) throw new CompetitionsClientError(503, "competitions.unavailable");
+  competitionDraft = draft;
+  organizationCompetitions = { competitions: [draft.competition] };
+  saveDraft(draft);
+  return draft;
+}
+
+export async function updateCompetitionDraft(
+  _org: string,
+  _id: string,
+  { rules, ...input }: UpdateCompetitionDraftRequest,
+) {
+  const draft = await getCompetitionDraft();
+  return storeDraft({
+    competition: { ...draft.competition, ...input },
+    rules: { ...draft.rules, ...rules },
+  });
 }
 
 export function listCompetitionParticipants(
@@ -288,11 +310,20 @@ export async function removeCompetitionParticipant(): Promise<void> {
 }
 
 export async function publishCompetition() {
-  throw new CompetitionsClientError(503, "competitions.unavailable");
+  const draft = await getCompetitionDraft();
+  return storeDraft({ ...draft, competition: { ...draft.competition, status: "published" } });
 }
 
-export async function setCompetitionRegistration() {
-  throw new CompetitionsClientError(503, "competitions.unavailable");
+export async function setCompetitionRegistration(
+  _org: string,
+  _id: string,
+  action: "open" | "close",
+) {
+  const draft = await getCompetitionDraft();
+  return storeDraft({
+    ...draft,
+    competition: { ...draft.competition, status: action === "open" ? "registration" : "draft" },
+  });
 }
 
 export async function runCompetitionLifecycleCommand() {

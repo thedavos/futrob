@@ -40,7 +40,7 @@ import { PortalOrganizationView } from "@/modules/public-portal/presentation/pub
 import { PortalTeamView } from "@/modules/public-portal/presentation/public-portal-team.tsx";
 import { PortalResultView } from "@/modules/public-portal/presentation/public-portal-result.tsx";
 import { PortalNotFound } from "@/modules/public-portal/presentation/public-portal-states.tsx";
-import { Action } from "./controls.tsx";
+
 import { portal, useFlow, type League } from "./session.tsx";
 
 function publicStage(
@@ -91,7 +91,12 @@ function projections(l: League) {
       const wins = games.filter((game) => game[i] > game[1 - i]).length;
       const draws = games.filter((game) => game[i] === game[1 - i]).length;
       const losses = games.length - wins - draws;
-      const pointsDeducted = i ? 0 : l.sanction;
+      const pointsDeducted = i
+        ? 0
+        : l.sanctions.reduce(
+            (total, row) => total + (row.revocation ? 0 : (row.pointsDeducted ?? 0)),
+            0,
+          );
       return {
         teamRef,
         teamName: name,
@@ -118,11 +123,12 @@ function projections(l: League) {
     ? [
         {
           roundNumber: 1,
-          scheduledStartAt: new Date(l.kickoff + ":00-05:00").toISOString(),
+          scheduledStartAt: l.kickoff,
           homeTeamName: l.home,
           awayTeamName: l.away,
           status: official ? "official" : "scheduled",
           score: official ? scores : null,
+          ...(official && { resultRef: publicResultFixture.ref }),
         },
       ]
     : [];
@@ -172,7 +178,7 @@ function projections(l: League) {
 }
 
 export function Portal({ path }: { path: string }) {
-  const { league: l, go } = useFlow();
+  const { league: l } = useFlow();
   const search = portalRankingSearchSchema.parse(
     useLocation({ select: (location) => location.search }),
   );
@@ -230,16 +236,12 @@ export function Portal({ path }: { path: string }) {
     score: l.proposal,
     roundNumber: 1,
   };
+  const sharing = {
+    portalRef: ref,
+    readResult: async () => ({ status: "ready" as const, data: { result } }),
+  };
   if (path.includes("/results/"))
-    return official ? (
-      <PortalResultView
-        result={result}
-        portalRef={ref}
-        readResult={async () => ({ status: "ready", data: { result } })}
-      />
-    ) : (
-      <PortalNotFound />
-    );
+    return official ? <PortalResultView result={result} {...sharing} /> : <PortalNotFound />;
   const section = PORTAL_SECTIONS.find((s) => path.startsWith(portal + "/" + s)) ?? "cover";
   const team = teams.find((item) => path.endsWith("/" + item.ref));
   function content() {
@@ -255,7 +257,7 @@ export function Portal({ path }: { path: string }) {
             results: official ? entries : [],
             roster:
               team.name === l.home
-                ? [{ playerName: "Nico_10" }, { playerName: l.member || l.player }]
+                ? [{ playerName: "Nico_10" }, { playerName: l.player }]
                 : publicTeamFixture.roster,
             standings: [],
           }}
@@ -273,7 +275,14 @@ export function Portal({ path }: { path: string }) {
           />
         );
       case "calendar":
-        return <PortalCalendarView calendar={calendar} portalRef={ref} team={search.team} />;
+        return (
+          <PortalCalendarView
+            calendar={calendar}
+            portalRef={ref}
+            team={search.team}
+            sharing={sharing}
+          />
+        );
       case "standings":
         return <PortalStandingsView standings={standings} portalRef={ref} />;
       case "rankings":
@@ -318,9 +327,6 @@ export function Portal({ path }: { path: string }) {
       section={section}
     >
       {content()}
-      {official && (section === "cover" || section === "calendar") && (
-        <Action onClick={() => go(portal + "/results/partido")}>Ver resultado oficial</Action>
-      )}
     </PublicPortalLayout>
   );
 }

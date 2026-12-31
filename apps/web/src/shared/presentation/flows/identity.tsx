@@ -1,8 +1,12 @@
+import { AuthTunnelShell } from "@/modules/identity/presentation/auth-tunnel-shell.tsx";
+import { AuthFormHeader } from "@/modules/identity/presentation/auth-form-header.tsx";
+import { AccountDeletionGate } from "@/modules/identity/presentation/account-deletion-gate.tsx";
+import { Player } from "./player.tsx";
 import { z } from "zod";
 import { useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { applyStyles, Caption, PageHeaderTitle } from "@futrob/ui";
+import { applyStyles } from "@futrob/ui";
 import { AuthResumeContext } from "@/modules/identity/presentation/auth-resume.tsx";
 import { LoginForm } from "@/modules/identity/presentation/login-form.tsx";
 import { SignupForm } from "@/modules/identity/presentation/signup-form.tsx";
@@ -44,7 +48,7 @@ import { queryKeys } from "../query/query-keys.ts";
 import { useI18n } from "../i18n/i18n-provider.tsx";
 import { scheduled } from "./flow-api.ts";
 import { profiles, useFlow } from "./session.tsx";
-import { Action, Panel, styles } from "./controls.tsx";
+import { styles } from "./controls.tsx";
 
 const clubs = STORY_EXTERNAL_CLUBS.map((club) => ({ ...club, imageUrl: null }));
 function initialHandoff(
@@ -76,7 +80,7 @@ export function Onboarding({ path }: { path: string }) {
       configureOrganizationsStory({ profile: { ...STORY_ORGANIZATION_PROFILE, name: org.name } });
       update(
         { activeProfile: "Organizer", organization: org.name, name: "", stage: "new" },
-        "Organización creada · " + org.name,
+        { action: "organizations.created", reason: org.name },
       );
       return org;
     };
@@ -90,14 +94,11 @@ export function Onboarding({ path }: { path: string }) {
             : [],
         }),
       });
-      update(
-        {
-          activeProfile: "Player",
-          player: input.gameAccount?.identifier ?? "",
-          club: club?.name ?? "",
-        },
-        "Perfil creado",
-      );
+      update({
+        activeProfile: "Player",
+        player: input.gameAccount?.identifier ?? "",
+        club: club?.name ?? "",
+      });
       return complete(input);
     };
     return fake;
@@ -149,34 +150,37 @@ export function Auth({ path }: { path: string }) {
           ),
       }}
     >
-      <div {...applyStyles(styles.auth)}>
-        <PageHeaderTitle>
-          {path === "/signup"
-            ? t("auth.signup.title")
-            : path === "/forgot-password"
-              ? t("auth.forgotPassword.title")
-              : path === "/reset-password"
-                ? t("auth.resetPassword.title")
-                : t("auth.login.title")}
-        </PageHeaderTitle>
-        <Caption>
-          Usa datos ficticios. El correo y la contraseña se quedan en esta demostración.
-        </Caption>
-        {path === "/signup" ? (
-          <SignupForm />
-        ) : path === "/forgot-password" ? (
-          <>
+      <AuthTunnelShell>
+        <div {...applyStyles(styles.auth)}>
+          {path === "/signup" ? (
+            <AuthFormHeader
+              title={t("auth.signup.title")}
+              description={t("auth.signup.description")}
+            />
+          ) : path === "/forgot-password" ? (
+            <AuthFormHeader
+              title={t("auth.forgotPassword.title")}
+              description={t("auth.forgotPassword.description")}
+            />
+          ) : path === "/reset-password" ? (
+            <AuthFormHeader title={t("auth.resetPassword.title")} />
+          ) : (
+            <AuthFormHeader
+              title={t("auth.login.title")}
+              description={t("auth.login.description")}
+            />
+          )}
+          {path === "/signup" ? (
+            <SignupForm />
+          ) : path === "/forgot-password" ? (
             <ForgotPasswordForm />
-            <Action secondary onClick={() => go("/reset-password")}>
-              Abrir enlace del correo de prueba
-            </Action>
-          </>
-        ) : path === "/reset-password" ? (
-          <ResetPasswordForm invalid={false} token="demo" />
-        ) : (
-          <LoginForm />
-        )}
-      </div>
+          ) : path === "/reset-password" ? (
+            <ResetPasswordForm invalid={false} token="demo" />
+          ) : (
+            <LoginForm />
+          )}
+        </div>
+      </AuthTunnelShell>
     </AuthResumeContext>
   );
 }
@@ -184,7 +188,6 @@ export function Auth({ path }: { path: string }) {
 export function Account({ path }: { path: string }) {
   const { league: l, go, update } = useFlow();
   const client = useQueryClient();
-  const [sent, setSent] = useState(false);
 
   if (path === "/email/unsubscribe")
     return (
@@ -202,43 +205,26 @@ export function Account({ path }: { path: string }) {
     );
   if (path.startsWith("/account/delete"))
     return (
-      <>
-        <PublicAccountDeletionPage
-          token={path.endsWith("/confirm") ? "demo" : null}
-          client={{
-            initiate: async () => {
-              setSent(true);
-              return { accepted: true };
-            },
-            confirm: async () => {
-              update({ deletion: true });
-              return { ...scheduled, blockers: [] };
-            },
-          }}
-        />
-        {sent && path === "/account/delete" && (
-          <Action onClick={() => go("/account/delete/confirm")}>
-            Abrir enlace de eliminación del correo de prueba
-          </Action>
-        )}
-        {l.deletion && <Action onClick={() => go("/restore")}>Volver a iniciar sesión</Action>}
-      </>
+      <PublicAccountDeletionPage
+        token={path.endsWith("/confirm") ? "demo" : null}
+        client={{
+          initiate: async () => {
+            update({ sent: true });
+            return { accepted: true };
+          },
+          confirm: async () => {
+            update({ deletion: true, sent: false });
+            client.setQueryData(queryKeys.identity.accountDeletion(), scheduled);
+            return { ...scheduled, blockers: [] };
+          },
+        }}
+      />
     );
   if (path === "/restore")
     return (
-      <Panel title="Eliminación programada">
-        <Action
-          onClick={() => {
-            client.setQueryData(queryKeys.identity.accountDeletion(), {
-              deletion: { status: "active" },
-              blockers: [],
-            });
-            go("/player", { deletion: false }, "Eliminación cancelada");
-          }}
-        >
-          Cancelar eliminación
-        </Action>
-      </Panel>
+      <AccountDeletionGate signOut={async () => go("/login")}>
+        <Player path="/player" />
+      </AccountDeletionGate>
     );
   const session = {
     id: "desktop",

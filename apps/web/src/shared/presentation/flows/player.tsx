@@ -1,7 +1,5 @@
 import { useMyPlayerProfileQuery } from "@/modules/teams/presentation/player-queries.ts";
 import { competitionApplySearchSchema } from "@/modules/competitions/presentation/explore/competition-apply-search.ts";
-import { useMyCompetitionApplicationQuery } from "@/modules/competitions/presentation/competition-queries.ts";
-import { configureCompetitionsStory } from "@/modules/competitions/presentation/competitions-story-client.ts";
 import { useState } from "react";
 import { PlayerHomePage } from "@/modules/player-home/presentation/player-home-page.tsx";
 import { defaultStringifySearch, useLocation, useRouter } from "@tanstack/react-router";
@@ -13,8 +11,10 @@ import {
 } from "@/modules/notifications/presentation/activity.fixtures.ts";
 import { PlayerGameAccountsPage } from "@/modules/teams/presentation/player-game-accounts-page.tsx";
 import { PlayerInvitationsPage } from "@/modules/teams/presentation/player-invitations-page.tsx";
-import { AcceptRosterInvitationForm } from "@/modules/teams/presentation/accept-roster-invitation-form.tsx";
-import { AcceptInvitationForm } from "@/modules/organizations/presentation/accept-invitation-form.tsx";
+import { RosterInvitationPage } from "@/modules/teams/presentation/roster-invitation-page.tsx";
+import { PlayerCompetitionsPage } from "@/modules/teams/presentation/player-competitions-page.tsx";
+import { playerCompetitionsSearchSchema } from "@/modules/teams/presentation/player-competitions-model.ts";
+import { AcceptInvitationPage } from "@/modules/organizations/presentation/accept-invitation-page.tsx";
 import { PlayerCompetitionsExplorePage } from "@/modules/competitions/presentation/explore/explore-competitions-page.tsx";
 import { ExploreCompetitionDetailPage } from "@/modules/competitions/presentation/explore/explore-competition-detail-page.tsx";
 import {
@@ -41,8 +41,8 @@ import {
   recentMatchesReadyFixture,
   withRoster,
 } from "@/modules/statistics/presentation/player-matches-page.fixtures.ts";
-import { Action, Actions, Menu, Panel, Row } from "./controls.tsx";
-import { useFlow, portal } from "./session.tsx";
+
+import { useFlow } from "./session.tsx";
 
 export function localMatches() {
   return recentMatchesReadyFixture(
@@ -98,7 +98,7 @@ function Matches({ path }: { path: string }) {
   );
 }
 export function Player({ path }: { path: string }) {
-  const { go, league: l } = useFlow();
+  const { league: l } = useFlow();
   const { data: profile } = useMyPlayerProfileQuery();
   const activeClub = profile?.externalClubs[0];
   const clubName = profile ? (activeClub?.externalClubName ?? "") : l.club;
@@ -107,26 +107,11 @@ export function Player({ path }: { path: string }) {
   const search = useLocation({ select: (loc) => loc.search });
   const [period, setPeriod] = useState({ from: "2026-07-20", to: "2026-08-31" });
   const [filter, onFilterChange] = useState<ActivityFilter>("all");
-  if (path === "/player/game-accounts")
-    return (
-      <>
-        <PlayerGameAccountsPage />
-        <Action onClick={() => go("/player/statistics")}>Ver estadísticas personales</Action>
-      </>
-    );
+  if (path === "/player/game-accounts") return <PlayerGameAccountsPage />;
   if (path === "/invitations") return <PlayerInvitationsPage />;
   if (path.startsWith("/roster-invitations/"))
-    return (
-      <Panel title="Unirme a una plantilla">
-        <AcceptRosterInvitationForm />
-      </Panel>
-    );
-  if (path.startsWith("/invitations/"))
-    return (
-      <Panel title="Aceptar invitación">
-        <AcceptInvitationForm />
-      </Panel>
-    );
+    return <RosterInvitationPage accountName={l.player} />;
+  if (path.startsWith("/invitations/")) return <AcceptInvitationPage />;
   if (path === "/player/activity")
     return (
       <PlayerActivityPageView
@@ -154,13 +139,12 @@ export function Player({ path }: { path: string }) {
         view={{ kind: "ready", stats: playerCompetitionStatsFixture(), refreshFailed: null }}
       />
     );
-  if (path.endsWith("/team") || path.endsWith("/team/roster"))
+  if (path === "/player/competitions")
     return (
-      <Panel title={l.home} kicker="Mi equipo">
-        <Row label="Capitán">Alex</Row>
-        <Row label="Jugador">{l.player}</Row>
-        <Action onClick={() => go("/player/competitions")}>Mis competiciones</Action>
-      </Panel>
+      <PlayerCompetitionsPage
+        search={playerCompetitionsSearchSchema.parse(search)}
+        onSearchChange={(next) => router.history.replace(path + defaultStringifySearch(next))}
+      />
     );
   if (path.startsWith("/player/competitions/") && !path.endsWith("/matches"))
     return <Application competitionId={path.split("/")[3]} />;
@@ -175,94 +159,25 @@ export function Player({ path }: { path: string }) {
       />
     );
   if (path.startsWith("/player/matches")) return <Matches path={path} />;
-  if (path === "/player/competitions" || path.endsWith("/matches"))
-    return (
-      <Panel title="Mis competiciones" kicker={l.name || "Jugador"}>
-        <Menu
-          items={[
-            ["Mi equipo", "/player/competitions/league/team"],
-            ["Mis estadísticas oficiales", "/player/competitions/league/stats"],
-            ["Calendario", portal + "/calendar"],
-            ["Clasificación", portal + "/standings"],
-            ["Explorar competiciones", "/player/competitions/explore"],
-            ["Usar código de invitación", "/invitations/accept"],
-          ]}
-        />
-      </Panel>
-    );
   return (
-    <>
-      <PlayerHomePage
-        profileReady
-        viewerName={l.player || "Alex"}
-        externalClubId={activeClub?.externalClubId}
-        clock={{ now: () => PLAYER_MATCHES_PAGE_NOW }}
-      />
-      <Panel title="Mi espacio" kicker={l.player || "Jugador"}>
-        {clubName && <Row label="Club EA">{clubName}</Row>}
-        <Menu
-          items={[
-            ["Datos de juego", "/player/game-accounts"],
-            ["Mis estadísticas", "/player/statistics"],
-            ["Mis partidos", "/player/matches"],
-            ["Mis competiciones", "/player/competitions"],
-            ["Explorar competiciones", "/player/competitions/explore"],
-            ["Invitaciones", "/invitations"],
-            ["Actividad", "/player/activity"],
-            ["Cuenta", "/account"],
-            ["Cerrar sesión", "/login"],
-          ]}
-        />
-      </Panel>
-    </>
+    <PlayerHomePage
+      profileReady
+      viewerName={l.player || "Alex"}
+      externalClubId={activeClub?.externalClubId}
+      clock={{ now: () => PLAYER_MATCHES_PAGE_NOW }}
+    />
   );
 }
 
 function Application({ competitionId }: { competitionId: string }) {
-  const { update } = useFlow();
-  const query = useMyCompetitionApplicationQuery(competitionId);
-  const application = query.data?.application;
   const { apply, teamName } = competitionApplySearchSchema.parse(
     useLocation({ select: (loc) => loc.search }),
   );
-  async function resolve(status: "approved" | "rejected") {
-    if (!application) return;
-    configureCompetitionsStory({ application: { application: { ...application, status } } });
-    update(
-      status === "approved"
-        ? {
-            home: application.teamName,
-            name: "Liga Nocturna",
-            organization: "Liga Cuervos",
-            format: "league",
-            stage: "published",
-            decision: "open",
-            proposal: [],
-          }
-        : {},
-      (status === "approved" ? "Inscripción aprobada · " : "Inscripción rechazada · ") +
-        application.teamName,
-    );
-    await query.refetch();
-  }
   return (
-    <>
-      <ExploreCompetitionDetailPage
-        competitionId={competitionId}
-        application={apply ? { teamName: teamName ?? "" } : null}
-        readRules={async () => ({ status: "ready", data: { rules: publicRulesFixture } })}
-      />
-      {application?.status === "pending" && (
-        <Panel title="Revisar inscripción" kicker="Organizador">
-          <Row label="Equipo">{application.teamName}</Row>
-          <Actions>
-            <Action onClick={() => void resolve("approved")}>Aprobar inscripción</Action>
-            <Action secondary onClick={() => void resolve("rejected")}>
-              Rechazar inscripción
-            </Action>
-          </Actions>
-        </Panel>
-      )}
-    </>
+    <ExploreCompetitionDetailPage
+      competitionId={competitionId}
+      application={apply ? { teamName: teamName ?? "" } : null}
+      readRules={async () => ({ status: "ready", data: { rules: publicRulesFixture } })}
+    />
   );
 }

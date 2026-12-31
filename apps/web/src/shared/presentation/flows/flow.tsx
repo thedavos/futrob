@@ -1,3 +1,18 @@
+import { captainDetailFixture } from "@/modules/teams/presentation/captain/captain-story-frame.tsx";
+import { teamSummaryFixture } from "@/modules/teams/presentation/competition-teams-view.fixtures.ts";
+import { ShellActionBarProvider, ShellActionBarHost } from "../shell/shell-action-bar.tsx";
+import { accessibleCompetitionFixture } from "@/modules/player-home/presentation/player-home-page.fixtures.ts";
+import {
+  overviewCompetition,
+  overviewEncounters,
+  overviewEntries,
+  overviewTeams,
+} from "@/modules/competitions/presentation/overview/competition-overview.fixtures.ts";
+import { leagueDraft } from "@/modules/competitions/presentation/competition-rules-fixtures.ts";
+import {
+  INVITATIONS_FIXTURE,
+  MEMBERS_FIXTURE,
+} from "@/modules/organizations/presentation/organization-members-page.fixtures.ts";
 import { slugifyOrganizationText } from "@futrob/organizations";
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,6 +42,8 @@ import {
 import { configurePlayerStory } from "@/modules/teams/presentation/player-story-client.ts";
 import {
   playerRosterInvitationsFixture,
+  playerTeamMembershipFixture,
+  playerTeamsFixture,
   playerExternalClubFixture,
   playerGameAccountFixture,
   playerProfileFixture,
@@ -57,16 +74,15 @@ import { LiveStatusRegion } from "../live-status-region.tsx";
 import {
   FlowContext,
   seedLeague,
-  setup,
   useFlow,
   type Profile,
   type Seed,
   type Session,
 } from "./session.tsx";
 import { createFlowApi } from "./flow-api.ts";
-import { Toolbar, Panel, Menu, styles } from "./controls.tsx";
+import { Toolbar, styles } from "./controls.tsx";
 import { Player, localMatches } from "./player.tsx";
-import { Organizer, Teams } from "./organizer.tsx";
+import { Organizer } from "./organizer.tsx";
 import { Captain } from "./captain.tsx";
 import { Match } from "./match.tsx";
 import { Landing } from "./landing.tsx";
@@ -77,24 +93,15 @@ import "@/styles.css";
 function Admin({ path }: { path: string }) {
   const { league: l, profile } = useFlow();
   if (l.denied || profile !== "Admin") return <AdminAccessDenied />;
-  if (path === "/admin/billing") return <PlanAdminRoute />;
+
   if (path === "/admin/billing/disputes") return <DisputeCenter />;
   if (path === "/admin/provider-health") return <ProviderHealthPage />;
-  return (
-    <Panel title="Administración" kicker="Superusuario">
-      <Menu
-        items={[
-          ["Planes y solicitudes", "/admin/billing"],
-          ["Disputas de facturación", "/admin/billing/disputes"],
-          ["Estado del proveedor", "/admin/provider-health"],
-        ]}
-      />
-    </Panel>
-  );
+  return <PlanAdminRoute />;
 }
 function Screen({ path }: { path: string }) {
   if (path.startsWith("/onboarding")) return <Onboarding path={path} />;
-  if (path.startsWith("/liga-norte")) return <Portal path={path} />;
+  if (path.startsWith("/liga-norte"))
+    return <Portal path={path.replace("/liga-norte/competition-1", "/liga-norte/cmp_apertura")} />;
   if (["/", "/terms", "/privacy", "/refunds", "/pricing"].includes(path))
     return <Landing path={path} />;
   if (
@@ -104,27 +111,35 @@ function Screen({ path }: { path: string }) {
     path === "/player/profile"
   )
     return <Account path={path} />;
+  if (["/signup", "/login", "/forgot-password", "/reset-password"].includes(path))
+    return <Auth path={path} />;
+  function page() {
+    if (path === "/review-entry") return <Organizer path="/entries" />;
+    if (path.startsWith("/admin")) return <Admin path={path} />;
+    if (path.startsWith("/captain") || /\/team(\/(invitations|roster))?$/.test(path))
+      return <Captain path={path} />;
+    if (
+      path === "/match" ||
+      path === "/reschedule" ||
+      path.includes("/encounters/") ||
+      (path.includes("/competitions/") && path.includes("/matches/"))
+    )
+      return <Match key={path} path={path} />;
+    if (
+      path.startsWith("/orgs") ||
+      ["/entries", "/teams", "/schedule", "/lifecycle", "/sanctions"].includes(path) ||
+      (path.endsWith("/matches") && path.startsWith("/player/competitions/"))
+    )
+      return <Organizer path={path} />;
+    return <Player path={path} />;
+  }
   return (
-    <div {...applyStyles(styles.frame)}>
-      {["/signup", "/login", "/forgot-password", "/reset-password"].includes(path) ? (
-        <Auth path={path} />
-      ) : path.startsWith("/admin") ? (
-        <Admin path={path} />
-      ) : path.startsWith("/captain") ? (
-        <Captain path={path} />
-      ) : path === "/teams" ? (
-        <Teams />
-      ) : ["/match", "/preview", "/reschedule"].includes(path) ||
-        path.includes("/encounters/") ||
-        path.endsWith("/encounters") ? (
-        <Match path={path} />
-      ) : path.startsWith("/orgs") ||
-        [setup, "/entries", "/schedule", "/lifecycle", "/sanctions"].includes(path) ? (
-        <Organizer path={path} />
-      ) : (
-        <Player path={path} />
-      )}
-    </div>
+    <ShellActionBarProvider>
+      <div {...applyStyles(styles.frame)}>{page()}</div>
+      <div {...applyStyles(styles.actionBar)}>
+        <ShellActionBarHost />
+      </div>
+    </ShellActionBarProvider>
   );
 }
 function Shell() {
@@ -174,27 +189,110 @@ function Shell() {
 }
 
 export type FlowProps = { profile: Profile; start: string; seed?: Seed; locale?: "es" | "en" };
-function fixtures() {
+function fixtures(seed: Seed, update: Session["update"]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
   });
   resetCompetitionsStoryRequests();
-  configureOrganizationsStory({ profile: { ...STORY_ORGANIZATION_PROFILE, name: "Liga Norte" } });
+  configureOrganizationsStory({
+    members: MEMBERS_FIXTURE.map(({ id, name, email, joinedAt, role, access }) => ({
+      actorId: id,
+      displayName: name,
+      email,
+      joinedAt: joinedAt ?? "2026-08-01T12:00:00.000Z",
+      role,
+      access,
+    })),
+    invitations: INVITATIONS_FIXTURE,
+    profile: { ...STORY_ORGANIZATION_PROFILE, name: "Liga Norte" },
+  });
   const item = exploreCompetitionFixture({ competition: { status: "registration" } });
   seedExploreAccess(client, item.competition, false);
+  const detail = captainDetailFixture();
+  for (const id of ["competition-created", "competition-1"]) {
+    client.setQueryData(queryKeys.teams.competitionManagementAll("org-story", id), {
+      outcome: "value",
+      value: id === "competition-created" ? overviewTeams : [teamSummaryFixture(detail)],
+    });
+    client.setQueryData(
+      queryKeys.teams.competitionManagementDetail("org-story", id, detail.team.id),
+      detail,
+    );
+    client.setQueryData(
+      queryKeys.encounters.competitionForActor("org-story", id, null),
+      overviewEncounters,
+    );
+  }
   configureCompetitionsStory({
+    saveDraft: ({ competition, rules }) =>
+      update({
+        name: competition.name,
+        format: competition.format,
+        source: competition.resultSource,
+        rules,
+        stage: competition.status,
+        games:
+          rules.regularStage?.officialMatchesPerEncounter ??
+          rules.knockoutStage?.officialMatchesPerEncounter ??
+          1,
+      }),
+    organizationParticipants: Object.fromEntries(
+      ["competition-1", "competition-created"].map((id) => [
+        id,
+        {
+          participants: overviewEntries
+            .filter((entry) => entry.status === "approved")
+            .map((entry) => ({ ...entry, competitionId: id, organizationId: "org-story" })),
+        },
+      ]),
+    ),
     explore: explorePageFixture([item]),
     exploreDetail: item,
-    competitions: { competitions: [] },
+    competitionDraft: {
+      ...leagueDraft,
+      competition: { ...leagueDraft.competition, organizationId: "org-story", id: "competition-1" },
+    },
+    competitions: {
+      competitions: [
+        accessibleCompetitionFixture({
+          id: "competition-1",
+          name: "Liga Norte Apertura",
+          organizationId: "org-story",
+        }),
+      ],
+    },
     application: { application: null },
-    organizationCompetitions: { competitions: [] },
-    organizationTeams: { teams: [] },
+    organizationCompetitions: {
+      competitions:
+        seed === "new"
+          ? []
+          : [
+              {
+                ...overviewCompetition,
+                id: "competition-1",
+                organizationId: "org-story",
+                name: "Liga Norte Apertura",
+              },
+            ],
+    },
+    organizationTeams: {
+      teams: overviewTeams.map(({ team }) => ({ ...team, organizationId: "org-story" })),
+    },
   });
   configureEntryInvitationsStory({});
   configurePlayerStory({
     profile: playerProfileFixture({
       gameAccounts: [playerGameAccountFixture()],
       externalClubs: [playerExternalClubFixture({ externalClubName: "Fera Night Owls" })],
+    }),
+    teams: playerTeamsFixture({
+      teams: [
+        playerTeamMembershipFixture({
+          team: { name: "Cuervos FC", id: "team-1", organizationId: "org-story" },
+          competitionName: "Liga Norte Apertura",
+          membership: { competitionId: "competition-1" },
+        }),
+      ],
     }),
     rosterInvitations: playerRosterInvitationsFixture(),
   });
@@ -231,7 +329,13 @@ function Run({
   restart,
 }: FlowProps & { restart: () => void }) {
   const [league, setLeague] = useState(() => seedLeague(seed));
-  const [client] = useState(fixtures);
+  const update: Session["update"] = (patch, event) =>
+    setLeague((previous) => ({
+      ...previous,
+      ...patch,
+      log: event ? [...previous.log, event] : previous.log,
+    }));
+  const [client] = useState(() => fixtures(seed, update));
   const [router] = useState(() => {
     const root = createRootRoute({ component: Shell });
     const fixture = createRoute({
@@ -241,15 +345,16 @@ function Run({
     const route = createRoute({ getParentRoute: () => root, path: "$" });
     return createRouter({
       history: createMemoryHistory({ initialEntries: [start] }),
-      routeTree: root.addChildren([fixture, route]),
+      routeTree: root.addChildren([
+        fixture,
+        createRoute({
+          getParentRoute: () => root,
+          path: "/orgs/$orgId/competitions/$competitionId/encounters/$encounterId",
+        }),
+        route,
+      ]),
     });
   });
-  const update: Session["update"] = (patch, event) =>
-    setLeague((previous) => ({
-      ...previous,
-      ...patch,
-      log: event ? [...previous.log, event] : previous.log,
-    }));
   return (
     <FlowContext value={{ profile: league.activeProfile ?? profile, league, update, restart }}>
       <QueryClientProvider client={client}>
@@ -288,6 +393,7 @@ export function installFlowApi({ args }: { args: FlowProps }) {
     return api(url, request.method, (await request.text()) || "{}");
   };
   return () => {
+    configureCompetitionsStory({ saveDraft: null });
     window.fetch = original;
     resetApi = () => {};
   };

@@ -47,6 +47,8 @@ Sidebar taxonomy (order lives in `storySort` in `.storybook/main.ts`; add new gr
   `Data display`, `Navigation`, `Layout`. PascalCase component name as the leaf.
 - `Patterns/` — multi-component compositions (App shell, Forms, Data table…).
 - `Flows/<Profile>` for interactive journeys in `apps/web/src/shared/presentation/flows/`.
+  Render the web pages, views and forms directly. Keep simulation controls in the Storybook
+  toolbar and mock data and service responses without duplicating product UI or domain rules.
   Use the in-memory router and local fixtures, preserve changes across steps, and exercise
   the journey with a `play` function. Profiles are Organizer, Captain, Player, Admin and Spectator.
 - `Product/<Area>/` by actor and flow: `Shell`, `Shared`, `Auth`, `Onboarding`,

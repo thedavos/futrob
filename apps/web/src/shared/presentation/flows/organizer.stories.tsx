@@ -1,3 +1,4 @@
+import { goToStep } from "./journey.ts";
 import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Flow, installFlowApi } from "./flow.tsx";
@@ -102,32 +103,24 @@ export const PublishedResult: Story = {
     await select("Región deportiva", "Sudamérica");
     await select("Formato inicial", "Liga");
     await click("Crear borrador");
-    await select("Partidos por cruce", "2 partidos");
-    await select("Resolución", "Marcador agregado");
-    for (const name of [
-      "Abrir inscripciones",
-      "Invitar equipos",
-      "Aceptar como capitán de Atlético Norte",
-      "Aceptar como capitán de Real Sur",
-      "Aprobar equipos y publicar",
-      "Previsualizar calendario",
-      "Confirmar calendario",
-      "Sincronizar con EA",
-      /^Elegir partido de las 20:04/,
-      /^Elegir partido de las 20:26/,
-      "Revisar selección",
-      "Enviar al rival",
-      "Confirmar resultado",
-      "Ver clasificación",
-    ])
-      await click(name);
+    const nav = within(
+      await canvas.findByRole("navigation", { name: "Configuración de competición" }),
+    );
+    await userEvent.click(nav.getByRole("button", { name: /Revisión/ }));
+    await click("Publicar competición");
+    await expect(await canvas.findByText("Publicada")).toBeVisible();
+    await goToStep(canvasElement, "Centro de partido");
+    await click("Sincronizar con EA");
+    await userEvent.click(
+      (await canvas.findAllByRole("button", { name: "Usar en partido 1" }))[0]!,
+    );
+    await click("Proponer selección");
+    await userEvent.click(await body.findByRole("button", { name: "Enviar propuesta" }));
+    await click("Confirmar propuesta");
+    await userEvent.click(await body.findByRole("button", { name: "Confirmar" }));
+    await goToStep(canvasElement, "Clasificación");
     await expect(await canvas.findByText("Liga Pacífico 2026")).toBeVisible();
-    await expect(await canvas.findByText("Atlético Norte")).toBeVisible();
-    await click("Inicio");
-    await click("Auditoría");
-    await expect(
-      await canvas.findByText("Resultado oficial confirmado por ambos capitanes"),
-    ).toBeVisible();
+    await expect((await canvas.findAllByText("Cuervos FC"))[0]).toBeVisible();
   },
 };
 
@@ -144,7 +137,7 @@ export const Withdraw: Story = {
     await userEvent.type(dialog.getByRole("textbox", { name: "Motivo" }), "Baja voluntaria");
     await userEvent.click(dialog.getByRole("button", { name: "Confirmar retirada" }));
     await expect(await canvas.findByText("Sur United queda retirado.")).toBeVisible();
-    await userEvent.click(await canvas.findByRole("button", { name: "Consultar auditoría" }));
-    await expect(await canvas.findByText("Retiro de Sur United · Baja voluntaria")).toBeVisible();
+    await goToStep(canvasElement, "Auditoría");
+    await expect(await canvas.findByText(/Retiro de Sur United · Baja voluntaria/)).toBeVisible();
   },
 };

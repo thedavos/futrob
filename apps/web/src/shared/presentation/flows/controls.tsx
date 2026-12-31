@@ -1,28 +1,10 @@
-import type { ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
-import {
-  ArrowRightIcon,
-  ArrowCounterClockwiseIcon,
-  ArrowLeftIcon,
-  HouseIcon,
-} from "@phosphor-icons/react";
-import {
-  applyStyles,
-  readFormString,
-  Button,
-  Caption,
-  Eyebrow,
-  Field,
-  FieldLabel,
-  Input,
-  Logo,
-  PageHeaderTitle,
-  Text,
-  typography,
-} from "@futrob/ui";
+import { ArrowCounterClockwiseIcon, ArrowLeftIcon, HouseIcon } from "@phosphor-icons/react";
+import { applyStyles, Button, Caption, Logo, Text } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
-import { useCanGoBack, useRouter } from "@tanstack/react-router";
-import { profiles, useFlow } from "./session.tsx";
+import { useCanGoBack, useLocation, useRouter } from "@tanstack/react-router";
+import { OptionSelect } from "../option-select.tsx";
+import { create, portal, profiles, useFlow, type Profile } from "./session.tsx";
 
 export const styles = stylex.create({
   canvas: { minHeight: "100svh", backgroundColor: colors.background, color: colors.foreground },
@@ -38,200 +20,126 @@ export const styles = stylex.create({
     borderBottomColor: colors.border,
     backgroundColor: colors.surface,
   },
-  end: { marginInlineStart: "auto", display: "flex", alignItems: "center", gap: "0.25rem" },
+  end: {
+    marginInlineStart: "auto",
+    display: "flex",
+    alignItems: "center",
+    gap: "0.25rem",
+    flexWrap: "wrap",
+  },
   frame: {
     marginInline: "auto",
     width: "min(100%, 76rem)",
     padding: { default: "1rem", "@media (min-width: 48rem)": "2rem" },
     minWidth: 0,
   },
-  narrow: {
-    marginInline: "auto",
-    width: "min(100%, 43rem)",
-    paddingBlock: "1.5rem",
-    display: "grid",
-    gap: "1.25rem",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    overflowWrap: "anywhere",
-  },
-  auth: {
-    width: "min(100%, 27rem)",
-    marginInline: "auto",
-    display: "grid",
-    gap: "1.5rem",
-    paddingBlock: "2rem",
-  },
-  stack: { display: "grid", gap: "1rem", gridTemplateColumns: "minmax(0, 1fr)" },
-  actions: { display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "center" },
-  row: {
-    display: "flex",
-    justifyContent: "space-between",
-    gap: "1rem",
-    alignItems: "center",
-    flexWrap: "wrap",
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: colors.border,
-    paddingBlock: "0.875rem",
-  },
-  route: {
-    width: "100%",
-    justifyContent: "space-between",
-    height: "auto",
-    whiteSpace: "normal",
-    textAlign: "start",
-    paddingBlock: "1rem",
-    columnGap: "1rem",
-  },
-  mark: { color: colors.primary },
-  light: { color: colors.mutedForeground },
-  wrap: {
-    whiteSpace: "normal",
-    height: "auto",
-    minHeight: 44,
-    paddingBlock: "0.625rem",
-    maxWidth: "100%",
-  },
+  auth: { display: "grid", gap: "1.5rem" },
+  actionBar: { position: "sticky", bottom: 0 },
+  jump: { width: "min(100%, 15rem)" },
 });
+const org = profiles.Organizer.home;
+const competition = org + "/competitions/competition-1";
+const season = org + "/competitions/season";
+const steps = {
+  Organizer: [
+    ["Organización", org],
+    ["Crear competición", create],
+    ["Configuración", competition + "/setup"],
+    ["Resumen", competition],
+    ["Equipos", competition + "/teams"],
+    ["Calendario", competition + "/fixture"],
+    ["Calendario suizo", season + "/fixture"],
+    ["Enfrentamientos", competition + "/encounters"],
+    ["Centro de partido", "/match"],
+    ["Sanciones", competition + "/sanctions"],
+    ["Estadísticas", season + "/stats"],
+    ["Rendimiento", season + "/team-performance"],
+    ["Rankings", season + "/rankings"],
+    ["Ajustes", org + "/settings"],
+    ["Miembros", org + "/settings/members"],
+    ["Auditoría", org + "/settings/audit"],
+    ["Plan", org + "/settings/plan"],
+    ["Clasificación", portal + "/standings"],
+  ],
+  Captain: [
+    ["Plantilla", competition + "/team/roster"],
+    ["Invitaciones", competition + "/team/invitations"],
+    ["Aceptar invitación", "/roster-invitations/accept"],
+    ["Partidos", competition + "/encounters"],
+    ["Centro de partido", "/match"],
+    ["Clasificación", portal + "/standings"],
+  ],
+  Player: [
+    ["Inicio", "/player"],
+    ["Datos de juego", "/player/game-accounts"],
+    ["Mis partidos", "/player/matches"],
+    ["Mis estadísticas", "/player/statistics"],
+    ["Mis competiciones", "/player/competitions"],
+    ["Mi equipo", "/player/competitions/competition-1/team"],
+    ["Estadísticas oficiales", "/player/competitions/competition-1/stats"],
+    ["Explorar competiciones", "/player/competitions/explore"],
+    ["Invitaciones", "/invitations"],
+    ["Actividad", "/player/activity"],
+    ["Cuenta", "/player/profile"],
+    ["Iniciar sesión", "/login"],
+  ],
+  Admin: [
+    ["Planes y solicitudes", "/admin/billing"],
+    ["Disputas", "/admin/billing/disputes"],
+    ["Estado del proveedor", "/admin/provider-health"],
+  ],
+  Spectator: [
+    ["Portada", "/"],
+    ["Portal", "/liga-norte"],
+    ["Calendario", portal + "/calendar"],
+    ["Clasificación", portal + "/standings"],
+  ],
+} satisfies Record<Profile, readonly (readonly [string, string])[]>;
 export function Toolbar() {
-  const { profile, restart, go } = useFlow();
+  const { profile, league, restart, go } = useFlow();
   const router = useRouter();
+  const path = useLocation({ select: (loc) => loc.pathname });
   const back = useCanGoBack();
+  const items = steps[profile].map(([label, value]) => ({ label, value }));
+  if (profile === "Player")
+    items.push({ label: "Revisar como organizador", value: "/review-entry" });
+  if (league.decision === "official")
+    items.push({ label: "Resultado oficial", value: portal + "/results/partido" });
+  if (path === "/forgot-password")
+    items.push({ label: "Abrir correo de prueba", value: "/reset-password" });
+  if (league.sent) items.push({ label: "Confirmar eliminación", value: "/account/delete/confirm" });
+  if (league.deletion) items.push({ label: "Volver a iniciar sesión", value: "/restore" });
   return (
     <nav aria-label="Recorrido de Storybook" {...applyStyles(styles.bar)}>
       <Logo height={26} title="Futrob" />
       <Text weight="medium">{profiles[profile].label}</Text>
       <Caption>Simulación local</Caption>
+      <div {...applyStyles(styles.jump)}>
+        <OptionSelect
+          dense
+          aria-label="Paso de la simulación"
+          items={items}
+          value={items.find((item) => item.value === path)?.value ?? ""}
+          placeholder="Ir a un paso"
+          onValueChange={(value) => {
+            if (value) go(value);
+          }}
+        />
+      </div>
       <div {...applyStyles(styles.end)}>
         <Button dense variant="ghost" disabled={!back} onClick={() => router.history.back()}>
-          <ArrowLeftIcon aria-hidden /> Volver
+          <ArrowLeftIcon aria-hidden />
+          Volver
         </Button>
         <Button dense variant="ghost" onClick={() => go(profiles[profile].home)}>
-          <HouseIcon aria-hidden /> Inicio
+          <HouseIcon aria-hidden />
+          Inicio
         </Button>
         <Button dense variant="outline" onClick={restart}>
-          <ArrowCounterClockwiseIcon aria-hidden /> Reiniciar
+          <ArrowCounterClockwiseIcon aria-hidden />
+          Reiniciar
         </Button>
       </div>
     </nav>
-  );
-}
-export function Panel({
-  title,
-  kicker,
-  children,
-}: {
-  title: string;
-  kicker?: string;
-  children: ReactNode;
-}) {
-  return (
-    <main {...applyStyles(styles.narrow)}>
-      {kicker && <Eyebrow className={styles.mark}>{kicker}</Eyebrow>}
-      <PageHeaderTitle>{title}</PageHeaderTitle>
-      {children}
-    </main>
-  );
-}
-export function Menu({ items }: { items: readonly (readonly [string, string])[] }) {
-  const { go } = useFlow();
-  return (
-    <div {...applyStyles(styles.stack)}>
-      {items.map(([label, url]) => (
-        <Button key={url} variant="outline" className={styles.route} onClick={() => go(url)}>
-          {label}
-          <ArrowRightIcon aria-hidden />
-        </Button>
-      ))}
-    </div>
-  );
-}
-export function Action({
-  children,
-  onClick,
-  secondary = false,
-  disabled = false,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  secondary?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <Button
-      className={styles.wrap}
-      disabled={disabled}
-      variant={secondary ? "outline" : "default"}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
-}
-export function Actions({ children }: { children: ReactNode }) {
-  return <div {...applyStyles(styles.actions)}>{children}</div>;
-}
-export function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div {...applyStyles(styles.row)}>
-      <span {...applyStyles(typography.body, styles.light)}>{label}</span>
-      {children}
-    </div>
-  );
-}
-export function Entry({
-  label,
-  name,
-  value = "",
-  type = "text",
-  max,
-  min = 0,
-}: {
-  label: string;
-  name: string;
-  value?: string;
-  type?: "text" | "number" | "datetime-local" | "email";
-  max?: number;
-  min?: number;
-}) {
-  return (
-    <Field name={name}>
-      <FieldLabel>{label}</FieldLabel>
-      <Input
-        name={name}
-        type={type}
-        min={type === "number" ? min : undefined}
-        max={max}
-        maxLength={80}
-        required
-        pattern={type === "text" ? ".*\\S.*" : undefined}
-        defaultValue={value}
-      />
-    </Field>
-  );
-}
-export function Submit({
-  label,
-  children,
-  save,
-}: {
-  label: string;
-  children: ReactNode;
-  save: (read: (key: string) => string) => void;
-}) {
-  return (
-    <form
-      {...applyStyles(styles.stack)}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const values = new FormData(event.currentTarget);
-        save((key) => readFormString(values.get(key)).trim());
-      }}
-    >
-      {children}
-      <Button className={styles.wrap} type="submit">
-        {label}
-      </Button>
-    </form>
   );
 }

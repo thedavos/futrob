@@ -1,3 +1,4 @@
+import { goToStep } from "./journey.ts";
 import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Flow, installFlowApi } from "./flow.tsx";
@@ -56,71 +57,80 @@ export const Denied: Story = {
 
 export const Handover: Story = {
   name: "Demostración · transferir capitanía",
-  args: { start: "/captain/invite", seed: "ready" },
+  args: { start: "/captain", seed: "ready" },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    for (const name of ["Crear enlace", "Aceptar como jugador", "Transferir capitanía"])
-      await userEvent.click(await canvas.findByRole("button", { name }));
-    await expect(await canvas.findByText(/Como subcapitán/)).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Retirar jugador" })).toBeNull();
+    const canvas = within(canvasElement),
+      page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByLabelText("Rol de Vale Nueve"));
+    await userEvent.click(await page.findByRole("option", { name: "Capitán" }));
+    const dialog = within(await page.findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Transferir capitanía" }));
+    await expect(await canvas.findByRole("row", { name: /Vale Nueve.*Capitán/ })).toBeVisible();
+    await expect(canvas.queryByLabelText("Rol de Vale Nueve")).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Reiniciar" }));
-    await expect(await canvas.findByRole("button", { name: "Crear enlace" })).toBeVisible();
+    await expect(await canvas.findByLabelText("Rol de Vale Nueve")).toBeVisible();
   },
 };
-
 export const Dispute: Story = {
   name: "Demostración · recuperar sincronización y resolver disputa",
   args: { start: "/match", seed: "error" },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    for (const name of [
-      "Reintentar sincronización",
-      /^Elegir partido de las 20:04/,
-      "Revisar selección",
-      "Enviar al rival",
-      "Disputar resultado",
-      "Tomar el caso como organizador",
-      "Aprobar resultado",
-      "Ver resultado público",
-    ]) {
-      await userEvent.click(await canvas.findByRole("button", { name }));
-    }
-    await expect(await canvas.findByText("Resultado oficial")).toBeVisible();
+    const canvas = within(canvasElement),
+      page = within(canvasElement.ownerDocument.body);
+    const click = async (name: string) =>
+      userEvent.click(await canvas.findByRole("button", { name }));
+    await click("Reintentar con EA");
+    await userEvent.click(
+      (await canvas.findAllByRole("button", { name: "Usar en partido 1" }))[0]!,
+    );
+    await click("Proponer selección");
+    await userEvent.click(await page.findByRole("button", { name: "Enviar propuesta" }));
+    const decide = async (trigger: string, confirm: string) => {
+      await click(trigger);
+      const dialog = within(await page.findByRole("dialog"));
+      if (confirm === "Aprobar propuesta")
+        await userEvent.click((await dialog.findAllByRole("radio"))[0]!);
+      await userEvent.type(
+        dialog.getByRole("textbox", { name: "Motivo" }),
+        "Verificación del partido por ambos equipos",
+      );
+      await userEvent.click(dialog.getByRole("button", { name: confirm }));
+    };
+    await decide("Rechazar", "Rechazar propuesta");
+    await decide("Tomar el caso", "Tomar el caso");
+    await decide("Aprobar una propuesta", "Aprobar propuesta");
+    await goToStep(canvasElement, "Resultado oficial");
+    await expect(await canvas.findByRole("img", { name: /Resultado oficial/ })).toBeVisible();
   },
 };
-
 export const EditSeries: Story = {
   name: "Demostración · corregir el orden de ida y vuelta",
   args: { start: "/match", seed: "two-legs" },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const button = (name: string | RegExp) => canvas.findByRole("button", { name });
-    const review = await button("Revisar selección");
-    const first = await button(/^Elegir partido de las 20:04/);
-    const second = await button(/^Elegir partido de las 20:26/);
-    const third = await button(/^Elegir partido de las 20:51/);
-    await userEvent.click(first);
-    await expect(first).toHaveAccessibleName(/^Quitar partido de las 20:04/);
-    await expect(first).toHaveTextContent("Quitar");
-    await expect(canvas.getByText("1 de 2 elegidos")).toBeVisible();
-    await expect(review).toBeDisabled();
-    await userEvent.click(third);
-    await expect(canvas.getByText("2 de 2 elegidos")).toBeVisible();
-    await expect(second).toBeDisabled();
-    await expect(review).toBeEnabled();
-    await userEvent.click(await button(/^Quitar partido de las 20:04/));
-    await expect(first).toHaveAccessibleName(/^Elegir partido de las 20:04/);
-    await expect(first).toHaveTextContent("Elegir");
-    await expect(second).toBeEnabled();
-    await expect(review).toBeDisabled();
-    await userEvent.click(second);
+    const canvas = within(canvasElement),
+      page = within(canvasElement.ownerDocument.body);
+    const assign = async (slot: number, index: number) =>
+      userEvent.click(
+        (await canvas.findAllByRole("button", { name: "Usar en partido " + slot }))[index]!,
+      );
+    await assign(1, 0);
+    await assign(2, 1);
+    const review = await canvas.findByRole("button", { name: "Proponer selección" });
     await userEvent.click(review);
-    await expect(await canvas.findByRole("main")).toHaveTextContent(
-      /Partido 1\s*0 – 2\s*Partido 2\s*1 – 0/,
+    const first = within(await page.findByRole("dialog"));
+    await expect(first.getByRole("group", { name: "Partidos que envías" })).toHaveTextContent(
+      /Partido 1: Cuervos FC 1–0 Maderas FC/,
     );
-    await userEvent.click(await button("Corregir selección"));
-    await expect(await button(/^Quitar partido de las 20:51/)).toHaveTextContent("Quitar");
-    await expect(await button(/^Quitar partido de las 20:26/)).toHaveTextContent("Quitar");
-    await expect(await button(/^Elegir partido de las 20:04/)).toBeDisabled();
+    await userEvent.click(first.getByRole("button", { name: "Cancelar" }));
+    await userEvent.click(
+      await canvas.findByRole("button", { name: "Quitar partido EA del partido 1" }),
+    );
+    await expect(review).toBeDisabled();
+    await assign(1, 2);
+    await userEvent.click(review);
+    const corrected = within(await page.findByRole("dialog"));
+    await expect(corrected.getByRole("group", { name: "Partidos que envías" })).toHaveTextContent(
+      /Partido 1: Cuervos FC 3–3 Maderas FC/,
+    );
   },
 };

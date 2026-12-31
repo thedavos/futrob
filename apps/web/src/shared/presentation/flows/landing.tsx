@@ -12,11 +12,8 @@ import { RolesSection } from "../landing/roles-section.tsx";
 import { publicPlansFixture } from "@/modules/billing/presentation/organization-plan.fixtures.ts";
 import { PricingPage } from "@/modules/billing/presentation/pricing-page.tsx";
 import { LegalDocumentPage } from "../legal/legal-document-page.tsx";
-import { Action } from "./controls.tsx";
-import { useFlow } from "./session.tsx";
 
 export function Landing({ path }: { path: string }) {
-  const { go } = useFlow();
   if (path === "/pricing") return <PricingPage plans={publicPlansFixture} />;
   if (path === "/terms" || path === "/privacy" || path === "/refunds")
     return (
@@ -32,7 +29,6 @@ export function Landing({ path }: { path: string }) {
       <MechanismSection />
       <RolesSection />
       <PortalSection />
-      <Action onClick={() => go("/liga-norte")}>Explorar el portal de Liga Norte</Action>
       <DemoSearchSection />
       <PricingSection plans={publicPlansFixture} />
       <FaqSection />

@@ -1,3 +1,4 @@
+import { goToStep } from "./journey.ts";
 import { expect, userEvent, within } from "storybook/test";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Flow, installFlowApi } from "./flow.tsx";
@@ -48,7 +49,8 @@ export const Follow: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("link", { name: /^Liga Norte Apertura/ }));
-    await userEvent.click(await canvas.findByRole("button", { name: "Ver resultado oficial" }));
-    await expect(await canvas.findByText("Resultado oficial")).toBeVisible();
+    await userEvent.click(await canvas.findByRole("link", { name: "Calendario y resultados" }));
+    await goToStep(canvasElement, "Resultado oficial");
+    await expect(await canvas.findByRole("img", { name: /Resultado oficial/ })).toBeVisible();
   },
 };
