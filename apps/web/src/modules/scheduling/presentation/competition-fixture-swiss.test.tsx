@@ -14,7 +14,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { CompetitionFixturePageView } from "./competition-fixture-page.tsx";
-import { swissFixture } from "./competition-fixture.fixtures.ts";
+import { compactSwissFixture } from "./competition-fixture.fixtures.ts";
 import { competitionFixturePageState } from "./competition-fixture-state.ts";
 import type { FixtureCommands } from "./swiss-fixture-commands.ts";
 
@@ -44,7 +44,7 @@ async function renderSwiss(options: {
 }) {
   vi.stubGlobal("scrollTo", vi.fn());
   const state = competitionFixturePageState({
-    data: swissFixture,
+    data: compactSwissFixture,
     failed: false,
     refused: false,
     retry,
@@ -210,7 +210,7 @@ describe("Swiss organizer actions", () => {
 
   it("closes the current round with the reason and reports it", async () => {
     const commands = fakeCommands();
-    const roundId = swissFixture.fixture!.stages[0]!.rounds[1]!.id;
+    const roundId = compactSwissFixture.fixture!.stages[0]!.rounds[1]!.id;
     const history = await renderSwiss({
       commands,
       canManageSwiss: true,

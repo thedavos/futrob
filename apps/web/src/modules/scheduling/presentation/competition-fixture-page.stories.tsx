@@ -16,7 +16,12 @@ import { colors } from "@futrob/ui/styles/tokens.stylex";
 import { media } from "@futrob/ui/styles/media.stylex";
 import type { Locale } from "@/shared/presentation/i18n/catalogs.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
-import { groupsKnockoutFixture, noFixture, swissFixture } from "./competition-fixture.fixtures.ts";
+import {
+  compactSwissFixture,
+  groupsKnockoutFixture,
+  noFixture,
+  swissFixture,
+} from "./competition-fixture.fixtures.ts";
 import { CompetitionFixturePageView } from "./competition-fixture-page.tsx";
 import {
   competitionFixturePageState,
@@ -82,6 +87,7 @@ type Scenario =
   | "notFound"
   | "error"
   | "swiss"
+  | "swissSingle"
   | "swissManage"
   | "manage"
   | "generateLeague"
@@ -176,6 +182,14 @@ const STATES: Record<Scenario, CompetitionFixturePageState> = {
     refused: false,
     retry,
   }),
+  swissSingle: competitionFixturePageState({
+    data: compactSwissFixture,
+    failed: false,
+    refused: false,
+    retry,
+    canManageSwiss: true,
+    canEdit: true,
+  }),
   swissManage: competitionFixturePageState({
     data: swissFixture,
     failed: false,
@@ -266,6 +280,7 @@ const SCENARIOS = [
   "notFound",
   "error",
   "swiss",
+  "swissSingle",
   "swissManage",
   "manage",
   "generateLeague",
@@ -576,9 +591,22 @@ export const Swiss: Story = {
   parameters: { a11y: { test: "error" } },
 };
 
+export const SwissTournament: Story = {
+  name: "Suizo · 16 equipos y 8 rondas",
+  args: { scenario: "swissManage" },
+  parameters: { a11y: { test: "error" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const current = within(await canvas.findByRole("region", { name: "Ronda 4" }));
+    await expect(current.getAllByRole("link", { name: /^Abrir / })).toHaveLength(7);
+    await expect(current.getByText("Maderas FC descansa")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Ronda 8" })).toBeVisible();
+  },
+};
+
 export const SwissEnglishNarrow: Story = {
   name: "Suizo · EN 360",
-  args: { scenario: "swissManage", locale: "en" },
+  args: { scenario: "swissSingle", locale: "en" },
   globals: narrow,
   parameters: { a11y: { test: "error" } },
   play: async ({ canvasElement }) => {
@@ -625,7 +653,7 @@ export const SwissCloseDialog: Story = {
     const dialog = within(await body.findByRole("alertdialog"));
     await waitFor(() =>
       expect(
-        dialog.getByRole("heading", { name: "Cerrar la ronda 2 sin resultado" }),
+        dialog.getByRole("heading", { name: "Cerrar la ronda 4 sin resultado" }),
       ).toBeVisible(),
     );
     await expect(dialog.getByText(/nadie suma puntos/)).toBeVisible();

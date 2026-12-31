@@ -9,7 +9,7 @@ import {
   fixtureStageLabel,
 } from "./competition-fixture-labels.ts";
 import { competitionFixtureView } from "./competition-fixture-view.ts";
-import { groupsKnockoutFixture, swissFixture } from "./competition-fixture.fixtures.ts";
+import { groupsKnockoutFixture, compactSwissFixture } from "./competition-fixture.fixtures.ts";
 
 describe("fixture labels", () => {
   const view = competitionFixtureView(groupsKnockoutFixture);
@@ -44,7 +44,7 @@ describe("fixture labels", () => {
   });
 
   it("names a Swiss stage, its rounds by number and who rests", () => {
-    const swiss = competitionFixtureView(swissFixture)?.stages[0];
+    const swiss = competitionFixtureView(compactSwissFixture)?.stages[0];
     const bye = swiss?.rounds[1]?.encounters[1];
     const es = createTranslator("es");
     const en = createTranslator("en");
