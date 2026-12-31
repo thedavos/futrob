@@ -77,7 +77,7 @@ export function OnboardingFlowProvider({
   /** Production passes the signed-in user's browser store; stories and tests keep memory. */
   draftStore?: OnboardingDraftStore;
 }>) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const queryClient = useQueryClient();
@@ -223,6 +223,17 @@ export function OnboardingFlowProvider({
         setSaving(true);
         setLeaving(true);
         setError(null);
+        // The language picker here only sets a cookie. Account can still change it, so a
+        // failure never holds the person back.
+        void gateway
+          .saveEmailLanguage(locale)
+          .then(() =>
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.notifications.emailPreferences(),
+              exact: true,
+            }),
+          )
+          .catch(() => undefined);
         let result: OnboardingFinishResult;
         try {
           result = await finishOnboardingPath[path](gateway, draft);

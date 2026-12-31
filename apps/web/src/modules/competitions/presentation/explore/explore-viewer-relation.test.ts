@@ -12,7 +12,7 @@ describe("exploreViewerRelation", () => {
         organizationId: "org-1",
         competitionId: "c-1",
         memberships: [{ organizationId: "org-1", role: "organizer" }],
-        accessibleCompetitionIds: [],
+        accessibleCompetitions: [],
       }),
     ).toBe("manager");
   });
@@ -23,9 +23,21 @@ describe("exploreViewerRelation", () => {
         organizationId: "org-1",
         competitionId: "c-1",
         memberships: [{ organizationId: "org-1", role: "member" }],
-        accessibleCompetitionIds: ["c-1"],
+        accessibleCompetitions: [{ competition: { id: "c-1" }, role: "captain" }],
       }),
     ).toBe("participant");
+  });
+
+  it("treats staff of one competition as its manager, not as a competitor", () => {
+    const relation = (competitionId: string) =>
+      exploreViewerRelation({
+        organizationId: "org-1",
+        competitionId,
+        memberships: [],
+        accessibleCompetitions: [{ competition: { id: "c-1" }, role: "staff" }],
+      });
+    expect(relation("c-1")).toBe("manager");
+    expect(relation("c-2")).toBe("visitor");
   });
 
   it("treats everyone else as a visitor", () => {
@@ -34,7 +46,7 @@ describe("exploreViewerRelation", () => {
         organizationId: "org-1",
         competitionId: "c-1",
         memberships: [],
-        accessibleCompetitionIds: [],
+        accessibleCompetitions: [],
       }),
     ).toBe("visitor");
   });

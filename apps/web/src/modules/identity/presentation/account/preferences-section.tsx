@@ -52,8 +52,9 @@ export function PreferencesSection() {
     mutationKey: EMAIL_PREFERENCES_WRITE_KEY,
     mutationFn: (next: Locale) => setLocale(next),
     // Email goes out in the language chosen here, so a language change re-saves it too.
-    onSuccess: (_, next) => {
-      const current = emailPreferences.data;
+    onSuccess: async (_, next) => {
+      // The person may choose before the preference arrives: wait for it rather than skip it.
+      const current = emailPreferences.data ?? (await emailPreferences.refetch()).data;
       if (current && current.locale !== next) {
         saveEmail.mutate({ locale: next, nonCriticalEmail: current.nonCriticalEmail });
       }

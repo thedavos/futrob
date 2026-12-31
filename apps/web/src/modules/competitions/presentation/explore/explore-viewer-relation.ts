@@ -1,4 +1,5 @@
 import type {
+  AccessibleCompetitionDto,
   GetExploreCompetitionResponse,
   ListMyMembershipsResponse,
 } from "@futrob/api-contracts";
@@ -19,12 +20,19 @@ export function exploreViewerRelation(input: {
     readonly organizationId: string;
     readonly role: "organizer" | "staff" | "member";
   }[];
-  readonly accessibleCompetitionIds: readonly string[];
+  readonly accessibleCompetitions: readonly {
+    readonly competition: { readonly id: string };
+    readonly role: AccessibleCompetitionDto["role"];
+  }[];
 }): ExploreViewerRelation {
   const membership = input.memberships.find((item) => item.organizationId === input.organizationId);
   if (membership?.role === "organizer" || membership?.role === "staff") return "manager";
-  if (input.accessibleCompetitionIds.includes(input.competitionId)) return "participant";
-  return "visitor";
+  const mine = input.accessibleCompetitions.find(
+    ({ competition }) => competition.id === input.competitionId,
+  );
+  if (!mine) return "visitor";
+  // Staff of one competition runs it without belonging to the organization or to any Team.
+  return mine.role === "staff" ? "manager" : "participant";
 }
 
 // Branding is independent of access. Membership is a fallback for older detail responses.

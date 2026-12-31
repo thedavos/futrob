@@ -232,15 +232,20 @@ export async function getCompetitionDraft(
 
 const uploadedCoverSchema = z.object({ key: z.string().min(1) });
 
-/** PUT raw bytes; the Worker sniffs the type and stores under the organization prefix. */
+/**
+ * PUT raw bytes; the Worker sniffs the type and stores under the organization prefix. Naming
+ * the competition lets whoever only manages that one upload; its key must start with its id.
+ */
 export async function uploadCompetitionCover(
   organizationId: string,
   creationKey: string,
   file: File,
+  competitionId?: string,
 ): Promise<{ readonly key: string }> {
   const image = await shrinkCover(file);
+  const scope = competitionId ? `?${new URLSearchParams({ competitionId })}` : "";
   const response = await fetch(
-    `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/covers/${encodeURIComponent(creationKey)}`,
+    `/api/v1/organizations/${encodeURIComponent(organizationId)}/competitions/covers/${encodeURIComponent(creationKey)}${scope}`,
     {
       method: "PUT",
       credentials: "include",

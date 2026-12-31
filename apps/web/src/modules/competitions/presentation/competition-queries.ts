@@ -262,6 +262,7 @@ export function useUpdateCompetitionCoverMutation(organizationId: string, compet
                   organizationId,
                   `${competitionId}-${Date.now()}`,
                   cover.file,
+                  competitionId,
                 )
               ).key,
             }

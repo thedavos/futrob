@@ -115,6 +115,7 @@ export function createFakeOnboardingGateway(input?: {
   searchError?: boolean;
   /** Outcome the player completion reports for a requested club. */
   clubAssociation?: Extract<ExternalClubAssociationOutcomeDto, "associated" | "failed">;
+  onSaveEmailLanguage?: (locale: Locale) => void;
   onSearchExternalClubs?: (
     request: Parameters<OnboardingGateway["searchExternalClubs"]>[0],
   ) => void;
@@ -138,6 +139,9 @@ export function createFakeOnboardingGateway(input?: {
     async checkOrganizationName() {
       if (input?.checkNameError) throw input.checkNameError;
       return { available: input?.organizationNameAvailable ?? true };
+    },
+    async saveEmailLanguage(locale) {
+      input?.onSaveEmailLanguage?.(locale);
     },
     async saveProgress(next) {
       if (input?.failSave) throw new Error("story.save_failed");
