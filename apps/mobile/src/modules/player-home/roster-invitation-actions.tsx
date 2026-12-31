@@ -7,7 +7,7 @@ import type { RosterInvitationInboxItemDto } from "@futrob/api-contracts";
 import { getFutrobClient } from "@/modules/api/futrob-client";
 import type { MobileLanguage } from "@/modules/identity/mobile-copy";
 import { useSessionGeneration } from "@/modules/query/session-query-client-provider";
-import { mobileQueryKeys } from "@/modules/query/query-keys";
+import { refreshJoinedTeam } from "@/modules/query/refresh-joined-team";
 import { Button, Dialog, Text } from "@/ui";
 import { ClubMark, Scene } from "@/ui/player-art";
 
@@ -41,15 +41,7 @@ export function RosterInvitationActions({
     onSuccess: (_response, { action }) => {
       setSelected(null);
       refresh();
-      if (action !== "accept") return;
-      // Joining a Team changes which competitions, Teams and contexts are mine.
-      for (const queryKey of [
-        mobileQueryKeys.playerSpace(generation),
-        mobileQueryKeys.teamOrganization(generation),
-        mobileQueryKeys.workspaceOptions(generation),
-      ]) {
-        void client.invalidateQueries({ queryKey });
-      }
+      if (action === "accept") void refreshJoinedTeam(client, generation);
     },
   });
   if (!pending.length) return null;
