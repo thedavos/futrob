@@ -4827,6 +4827,8 @@ export const en: Catalog = {
   "shell.nav.settings": "Settings",
   "shell.account.open": "Open account menu",
   "shell.account.signOut": "Sign out",
+  "shell.account.signOutFailed":
+    "We could not sign you out. You are still in your account: try again.",
   "shell.account.fallback": "Account",
   "shell.account.profile": "Profile",
   "shell.account.settings": "Settings",

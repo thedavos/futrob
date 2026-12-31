@@ -178,12 +178,17 @@ async function openTab(
 
 /** What `_app.tsx` mounts under the gate, reduced to the reads that decide what is shown. */
 async function loadShell(): Promise<ReactNode> {
-  const [{ useMeBootstrapQuery, useOnboardingStatusQuery }, { AccountDeletionGate }, permissions] =
-    await Promise.all([
-      import("./identity-queries.ts"),
-      import("./account-deletion-gate.tsx"),
-      import("@/shared/presentation/permissions/index.ts"),
-    ]);
+  const [
+    { useMeBootstrapQuery, useOnboardingStatusQuery },
+    { AccountDeletionGate },
+    permissions,
+    { AppToastProvider },
+  ] = await Promise.all([
+    import("./identity-queries.ts"),
+    import("./account-deletion-gate.tsx"),
+    import("@/shared/presentation/permissions/index.ts"),
+    import("@/shared/presentation/app-toast-provider.tsx"),
+  ]);
   const scope = { organizationId: "org-1" };
   function OrganizerSpace() {
     const onboarding = useOnboardingStatusQuery();
@@ -199,7 +204,11 @@ async function loadShell(): Promise<ReactNode> {
       </AccountDeletionGate>
     );
   }
-  return <Shell />;
+  return (
+    <AppToastProvider>
+      <Shell />
+    </AppToastProvider>
+  );
 }
 
 function setVisibility(next: DocumentVisibilityState) {

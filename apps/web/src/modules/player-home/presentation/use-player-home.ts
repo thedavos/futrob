@@ -72,13 +72,10 @@ export function usePlayerHome(
 ): PlayerHomeView {
   const queryClient = useQueryClient();
   const profileQuery = useMyPlayerProfileQuery();
-  const recentQuery = useMyRecentMatchesQuery(
-    externalClubId,
-    profileReady,
-    playerDataScope(profileQuery.data),
-  );
+  const dataScope = playerDataScope(profileQuery.data);
+  const recentQuery = useMyRecentMatchesQuery(externalClubId, profileReady, dataScope);
   const profileScope = externalClubId ? { externalClubId } : {};
-  const gameProfileQuery = useMyGameProfileQuery(profileScope, profileReady);
+  const gameProfileQuery = useMyGameProfileQuery(profileScope, profileReady, dataScope);
   const competitionsQuery = useMyAccessibleCompetitionsQuery();
   const invitationsQuery = useMyRosterInvitationsQuery();
   const nextEncounterQuery = useMyNextEncounterQuery(profileReady);
@@ -90,7 +87,6 @@ export function usePlayerHome(
       }),
       queryClient.invalidateQueries({
         queryKey: queryKeys.gameData.meGameProfile(profileScope),
-        exact: true,
       }),
     ]);
   };

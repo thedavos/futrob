@@ -5,6 +5,10 @@ import { FutrobApiError } from "@futrob/sdk";
 import { browserSdkClient } from "@/shared/infrastructure/http/browser-sdk-client.ts";
 import { shouldRetryQuery } from "@/shared/presentation/query/create-query-client.ts";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
+import {
+  readKeepingRefusal,
+  storedReadStaleTime,
+} from "@/shared/presentation/query/stored-refusal.ts";
 
 export function useCompetitionEncountersQuery(organizationId: string, competitionId: string) {
   const actorId = useContext(SessionActorContext);
@@ -20,7 +24,14 @@ export function useCompetitionDisputesQuery(organizationId: string, competitionI
   return useQuery({
     queryKey: queryKeys.encounters.disputes(organizationId, competitionId),
     queryFn: ({ signal }) =>
-      browserSdkClient().results.listCompetitionDisputes(organizationId, competitionId, { signal }),
+      readKeepingRefusal(
+        () =>
+          browserSdkClient().results.listCompetitionDisputes(organizationId, competitionId, {
+            signal,
+          }),
+        (error) => (error instanceof FutrobApiError ? error.status : undefined),
+      ),
+    staleTime: storedReadStaleTime,
     retry: shouldRetryQuery,
   });
 }

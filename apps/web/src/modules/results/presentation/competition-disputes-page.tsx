@@ -31,7 +31,7 @@ import {
   type CompetitionDisputesFilters,
 } from "./competition-disputes-filters.ts";
 import { DisputeFilterBar } from "./competition-disputes-filter-bar.tsx";
-import { isRefusal, useCompetitionDisputesQuery } from "./encounter-queries.ts";
+import { useCompetitionDisputesQuery } from "./encounter-queries.ts";
 
 export type CompetitionDisputesState =
   | { readonly kind: "loading" }
@@ -55,12 +55,9 @@ export function CompetitionDisputesRoute({
 }: Scope & FilterProps) {
   const query = useCompetitionDisputesQuery(scope.organizationId, scope.competitionId);
   const state: CompetitionDisputesState = (() => {
-    if (query.data) return { kind: "ready", data: query.data };
-    if (query.isError) {
-      return isRefusal(query.error)
-        ? { kind: "not_found" }
-        : { kind: "error", retry: () => void query.refetch() };
-    }
+    if (query.data?.outcome === "refused") return { kind: "not_found" };
+    if (query.data) return { kind: "ready", data: query.data.value };
+    if (query.isError) return { kind: "error", retry: () => void query.refetch() };
     return { kind: "loading" };
   })();
   return (

@@ -33,6 +33,7 @@ const { isSuperuser } = vi.hoisted(() => ({
 }));
 
 let sessionName = "Alex";
+let signOutStatus: number;
 let failSessionRefresh = false;
 let auth: ReturnType<typeof createAuthClient>;
 vi.mock("@/modules/identity/auth-client.ts", () => ({
@@ -73,6 +74,7 @@ const viewport = {
 beforeEach(() => {
   sessionName = "Alex";
   failSessionRefresh = false;
+  signOutStatus = 200;
   auth = createAuthClient({
     baseURL: "http://localhost/api/auth",
     sessionOptions: { refetchOnWindowFocus: false },
@@ -81,6 +83,9 @@ beforeEach(() => {
         if (String(url).endsWith("/update-user")) {
           sessionName = JSON.parse(String(init?.body)).name;
           return Response.json({ status: true });
+        }
+        if (String(url).endsWith("/sign-out")) {
+          return Response.json({ success: signOutStatus === 200 }, { status: signOutStatus });
         }
         if (failSessionRefresh) return Response.json({ code: "offline" }, { status: 503 });
         return Response.json({
@@ -183,6 +188,11 @@ function renderMobileShell(initialEntry = "/player") {
     path: "/player/game-accounts",
     component: () => <h1>Datos de juego</h1>,
   });
+  const login = createRoute({
+    getParentRoute: () => root,
+    path: "/login",
+    component: () => <h1>Entrar</h1>,
+  });
   const matches = createRoute({
     getParentRoute: () => root,
     path: "/player/matches",
@@ -203,6 +213,7 @@ function renderMobileShell(initialEntry = "/player") {
       home,
       profile,
       gameAccounts,
+      login,
       matches,
       providerHealth,
       billingAdmin,
@@ -230,6 +241,23 @@ async function openAccountMenu() {
 }
 
 describe("account menu in mobile navigation", () => {
+  it.each([200, 503])(
+    "leaves for login only when the server ended the session (%i)",
+    async (status) => {
+      signOutStatus = status;
+      const router = renderMobileShell();
+      const user = await openAccountMenu();
+      await user.click(await screen.findByRole("menuitem", { name: "Cerrar sesión" }));
+
+      if (status === 200) {
+        await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+        return;
+      }
+      expect(await screen.findByRole("alert")).toHaveTextContent(/No pudimos cerrar la sesión/);
+      expect(router.state.location.pathname).toBe("/player");
+    },
+  );
+
   it("opens Account on Profile over the navigation sheet, keeping the URL and its filters", async () => {
     const router = renderMobileShell("/player/matches?tab=all");
     const user = await openAccountMenu();

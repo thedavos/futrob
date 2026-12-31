@@ -11,6 +11,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { useQuery } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -1418,5 +1419,40 @@ describe("player profile loading skeletons", () => {
 
     const status = await screen.findByRole("status", { name: "Cargando tu perfil…" });
     expect(status.closest("[aria-busy='true']")).toBeNull();
+  });
+
+  it("says the session could not be closed even when checking it again hides the screen", async () => {
+    let answerCheck = () => {};
+    const checkedAgain = new Promise<boolean>((resolve) => {
+      answerCheck = () => resolve(true);
+    });
+    stubApi({ "GET /api/v1/identity/account/deletion": () => Response.json(SCHEDULED) });
+    // As the app shell does: the gate is off the screen while the session is checked again.
+    function Shell() {
+      const session = useQuery({
+        queryKey: ["session-check"],
+        queryFn: () => checkSession(),
+      });
+      if (session.isPending) return <p>Preparando</p>;
+      return (
+        <AccountDeletionGate signOut={() => Promise.reject(new Error("offline"))}>
+          <p>Inicio del jugador</p>
+        </AccountDeletionGate>
+      );
+    }
+    const checkSession = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockReturnValueOnce(checkedAgain);
+    frame(<Shell />);
+    const title = { name: "Tu cuenta se eliminará el 10 de diciembre de 2026" };
+    await screen.findByRole("heading", title);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
+    expect(await screen.findByText("Preparando")).toBeInTheDocument();
+    await act(async () => answerCheck());
+
+    expect(await screen.findByRole("heading", title)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/No pudimos cerrar la sesión/);
   });
 });

@@ -25,7 +25,7 @@ import {
   m3,
   readyCandidates as ready,
 } from "./encounter-page.fixtures.ts";
-import { administrativeApproval, noSelection } from "./official-selection.fixtures.ts";
+import { administrativeApproval, disputeCase, noSelection } from "./official-selection.fixtures.ts";
 import type { AdministrativeEntry } from "./administrative-entry.ts";
 import { EncounterRoute } from "./encounter-route.tsx";
 
@@ -181,6 +181,42 @@ describe("Encounter page", () => {
     expect(screen.getByRole("button", { name: "Anular resultado" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(sent.map((request) => request.path)).toEqual([MATCH_CENTER_PATH, ACCESS_BATCH]);
+  });
+
+  it("does not reopen a dismissed administrative link when the tab changes", async () => {
+    serve({
+      [MATCH_CENTER_PATH]: () =>
+        Response.json({
+          encounter: encounterView(),
+          candidates: { status: "forbidden" },
+          scheduleChanges: { status: "forbidden" },
+          providerSync: null,
+          access: { homeCanPropose: false, awayCanPropose: false, canApproveResults: true },
+          teamSelections: {
+            home: { status: "not_applicable" },
+            away: { status: "not_applicable" },
+          },
+          operatorSelection: {
+            status: "ready",
+            data: disputeCase(["review_dispute", "record_administrative_result"]),
+          },
+        }),
+    });
+    renderEncounter("es", "competition-1", newQueryClient(), {
+      kind: "walkover",
+      winnerTeamId: "team-home",
+      loserTeamId: null,
+      origin: null,
+    });
+    const user = userEvent.setup();
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await user.click(screen.getByRole("tab", { name: "Resumen" }));
+    await user.click(screen.getByRole("tab", { name: /Expediente/ }));
+    expect(screen.getByRole("region", { name: "Revisión de la organización" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("previews an aggregate 1–2 from slots 1–0 and 0–2 without sending a selection", async () => {

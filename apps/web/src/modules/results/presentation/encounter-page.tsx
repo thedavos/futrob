@@ -164,6 +164,8 @@ function EncounterReady({
 
   /** Set when an entry point on this page asks for the administrative result (#356). */
   const [administrativeEntry, setAdministrativeEntry] = useState<AdministrativeEntry | null>(null);
+  /** The review stays mounted across tabs; asking again, even for the same result, reopens it. */
+  const [entryRequests, setEntryRequests] = useState(0);
   const { assignments } = draft.input;
   const formats = encounterFormats(locale, view.competition.timeZone);
   const candidateList =
@@ -383,6 +385,7 @@ function EncounterReady({
                         hasReviewTab
                           ? (walkover) => {
                               setAdministrativeEntry(walkoverEntry(walkover));
+                              setEntryRequests((count) => count + 1);
                               setSelectedTab("review");
                             }
                           : undefined
@@ -396,9 +399,11 @@ function EncounterReady({
             ) : null}
 
             {hasReviewTab && disputeReview ? (
-              <TabsContent value="review">
+              // Kept mounted so a closed entry stays closed and a typed draft survives a tab change.
+              <TabsContent keepMounted value="review">
                 <div {...applyStyles(styles.tabPanel)}>
                   <DisputeReviewSection
+                    key={entryRequests}
                     administrativeEntry={administrativeEntry}
                     candidates={candidateList}
                     dispatch={operatorDispatch}

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ListCompetitionDisputesResponse } from "@futrob/api-contracts";
@@ -106,12 +106,39 @@ function renderRoute(
       </I18nProvider>
     </QueryClientProvider>,
   );
+  return queryClient;
 }
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
+it.each([401, 403, 404])(
+  "hides the loaded queue once a later read is refused (%i)",
+  async (status) => {
+    serve(
+      () => Response.json(queue),
+      () => failure(status, "authorization.forbidden"),
+      () => failure(429, "api.rate_limited"),
+      () => Response.json(queue),
+    );
+    const client = renderRoute();
+    expect(await screen.findAllByText(/Pijadores FC/)).not.toHaveLength(0);
+
+    await act(() => client.invalidateQueries());
+
+    await waitFor(() => expect(screen.queryByText(/Pijadores FC/)).toBeNull());
+    expect(screen.queryByText("Liga Verify", { exact: false })).toBeNull();
+
+    // A failure that says nothing about access must not bring back what was refused.
+    await act(() => client.invalidateQueries());
+    expect(screen.queryByText(/Pijadores FC/)).toBeNull();
+
+    await act(() => client.invalidateQueries());
+    expect(await screen.findAllByText(/Pijadores FC/)).not.toHaveLength(0);
+  },
+);
 
 describe("Competition disputes list", () => {
   it("focuses one case and opens only its Encounter review", async () => {
