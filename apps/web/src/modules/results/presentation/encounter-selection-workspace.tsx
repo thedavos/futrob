@@ -32,10 +32,8 @@ export function selectionWorkspaceKey(
   team: TeamSelectionState | undefined,
 ) {
   const acting = team?.kind === "visible" ? team : null;
-  const refused =
-    acting?.read.kind === "forbidden" ||
-    acting?.responseAccess === "denied" ||
-    acting?.responseAccess === "error";
+  // An "error" is a check that could not be made, not a refusal: the draft waits for the next one.
+  const refused = acting?.read.kind === "forbidden" || acting?.responseAccess === "denied";
   return JSON.stringify([view.home.teamId, view.away.teamId, acting?.acting.side, refused]);
 }
 

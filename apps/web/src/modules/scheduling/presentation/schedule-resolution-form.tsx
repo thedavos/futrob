@@ -28,10 +28,13 @@ import { styles } from "./schedule-changes.styles.ts";
 const outcomes = ["schedule_set", "schedule_kept", "walkover_intended"] as const;
 
 export function ScheduleResolutionForm({
+  paused,
   request,
   resolve,
   view,
 }: {
+  /** The request could not be reread: keep the draft and wait for the current one. */
+  readonly paused: boolean;
   readonly request: ScheduleChangeRequestDto;
   readonly resolve: ResolveScheduleChange;
   readonly view: EncounterViewDto;
@@ -57,7 +60,7 @@ export function ScheduleResolutionForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current) return;
+    if (inFlight.current || paused) return;
     setError(null);
     const trimmed = reason.trim();
     if (!trimmed) {
@@ -227,8 +230,9 @@ export function ScheduleResolutionForm({
         ) : null}
       </Field>
       {error ? <Text role="alert">{error}</Text> : null}
+      {paused ? <Caption>{t("reschedule.paused")}</Caption> : null}
       <div {...applyStyles(styles.actions)}>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || paused}>
           {t(pending ? "reschedule.saving" : "reschedule.save")}
         </Button>
         <Caption>{t("reschedule.reasonRequired")}</Caption>

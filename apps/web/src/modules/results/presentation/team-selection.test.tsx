@@ -298,6 +298,57 @@ describe("Team negotiation in the Match Center", () => {
     expect(posts).toEqual([]);
   });
 
+  it("keeps the rejection draft when the permission check fails once", async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    serve({
+      speaksFor: ["team-away"],
+      views: { "team-away": pendingSelection([...ANSWERS]) },
+      resolve: (url) => (offline ? failure(500, "api.internal") : responseAccess(url)),
+    });
+    const { client } = renderEncounter();
+    await user.click(await screen.findByRole("button", { name: "Rechazar" }));
+    await user.type(
+      dialog("Rechazar la propuesta").getByRole("textbox"),
+      "El segundo partido no es ese",
+    );
+
+    offline = true;
+    await act(() => client.invalidateQueries());
+    const send = () =>
+      dialog("Rechazar la propuesta").getByRole("button", { name: "Rechazar propuesta" });
+    await waitFor(() => expect(send()).toHaveAttribute("aria-disabled", "true"));
+    expect(dialog("Rechazar la propuesta").getByRole("textbox")).toHaveValue(
+      "El segundo partido no es ese",
+    );
+
+    offline = false;
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled", "true"));
+    expect(dialog("Rechazar la propuesta").getByRole("textbox")).toHaveValue(
+      "El segundo partido no es ese",
+    );
+    expect(posts).toEqual([]);
+  });
+
+  it("closes the rejection draft when the permission is refused", async () => {
+    const user = userEvent.setup();
+    let revoked = false;
+    serve({
+      speaksFor: ["team-away"],
+      views: { "team-away": pendingSelection([...ANSWERS]) },
+      resolve: (url) => (revoked ? failure(403, "api.forbidden") : responseAccess(url)),
+    });
+    const { client } = renderEncounter();
+    await user.click(await screen.findByRole("button", { name: "Rechazar" }));
+    expect(dialog("Rechazar la propuesta").getByRole("textbox")).toBeInTheDocument();
+
+    revoked = true;
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posts).toEqual([]);
+  });
+
   it("A proposes m-1/m-2 and waits without a confirm; B confirms version 1 and sees the approved result", async () => {
     const user = userEvent.setup();
     const views: Partial<Record<Team, OfficialSelectionViewDto>> = { "team-home": noSelection() };

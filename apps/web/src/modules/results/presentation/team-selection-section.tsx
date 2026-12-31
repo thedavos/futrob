@@ -247,12 +247,11 @@ function SelectionReady({
     allowed.includes(command) &&
     (!needsSlots(command) || complete) &&
     (command !== "confirm" || !unverifiable);
-  const lostResponseAccess = responseAccess === "denied" || responseAccess === "error";
   const shown = TEAM_COMMANDS.filter(
     (command) =>
       // With manual results the entry form leads here: no score yet, nothing to propose.
       (allowed.includes(command) && !(manual && needsSlots(command) && !complete)) ||
-      (draft.open === command && !(lostResponseAccess && isTeamResponse(command))),
+      (draft.open === command && !(responseAccess === "denied" && isTeamResponse(command))),
   );
 
   function submit(command: TeamCommand) {
