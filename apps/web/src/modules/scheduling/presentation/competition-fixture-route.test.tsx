@@ -7,10 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { leagueDraft } from "@/modules/competitions/presentation/competition-rules-fixtures.ts";
 import { I18nProvider } from "@/shared/presentation/i18n/i18n-provider.tsx";
 import { queryKeys } from "@/shared/presentation/query/query-keys.ts";
-import { swissFixture } from "./competition-fixture.fixtures.ts";
+import { compactSwissFixture } from "./competition-fixture.fixtures.ts";
 import { CompetitionFixtureRoute } from "./competition-fixture-page.tsx";
 
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useRouterState: () => undefined,
   Link: ({ children }: { children?: ReactNode }) => <a href="#encounter">{children}</a>,
 }));
 
@@ -40,14 +42,17 @@ function serve(server: Server) {
         posts.push({ path, body: await new Response(init?.body).json() });
         // A preview answers what would be saved and saves nothing.
         if (path.endsWith("/preview")) {
-          return Response.json({ fixture: swissFixture.fixture, teams: swissFixture.teams });
+          return Response.json({
+            fixture: compactSwissFixture.fixture,
+            teams: compactSwissFixture.teams,
+          });
         }
-        server.fixture = swissFixture.fixture;
-        return Response.json(swissFixture.fixture);
+        server.fixture = compactSwissFixture.fixture;
+        return Response.json(compactSwissFixture.fixture);
       }
       reads.push(path);
       if (path === `${API}/fixture`) {
-        return Response.json({ fixture: server.fixture, teams: swissFixture.teams });
+        return Response.json({ fixture: server.fixture, teams: compactSwissFixture.teams });
       }
       if (path === `${API}/standings`) return Response.json({ standings: server.standings });
       if (path === `${API}/participants`) {
@@ -141,7 +146,7 @@ describe("CompetitionFixtureRoute", () => {
     await waitFor(() => expect(server.posts).toHaveLength(2));
     expect(server.posts[1]).toEqual({
       path: `${API}/fixture`,
-      body: { ...body, seed: swissFixture.fixture!.seed },
+      body: { ...body, seed: compactSwissFixture.fixture!.seed },
     });
     expect(await screen.findByRole("heading", { name: "Fase suiza" })).toBeTruthy();
     expect(client.getQueryState(pending)?.isInvalidated).toBe(true);
@@ -181,7 +186,7 @@ describe("CompetitionFixtureRoute", () => {
 
   it("offers the organizer actions until the standings say the competition is over", async () => {
     serve({
-      fixture: swissFixture.fixture,
+      fixture: compactSwissFixture.fixture,
       draft: draftOf("swiss", "published"),
       approved: 5,
       standings: null,
@@ -197,7 +202,7 @@ describe("CompetitionFixtureRoute", () => {
 
   it("hides the organizer actions once the Swiss table is final", async () => {
     const server = serve({
-      fixture: swissFixture.fixture,
+      fixture: compactSwissFixture.fixture,
       draft: draftOf("swiss", "published"),
       approved: 5,
       standings: {
@@ -223,7 +228,7 @@ describe("CompetitionFixtureRoute", () => {
   it("offers no actions to an actor who cannot manage the schedule", async () => {
     permissions.manage = false;
     const server = serve({
-      fixture: swissFixture.fixture,
+      fixture: compactSwissFixture.fixture,
       draft: draftOf("swiss", "published"),
       approved: 5,
       standings: null,

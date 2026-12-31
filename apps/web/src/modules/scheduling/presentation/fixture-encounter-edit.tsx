@@ -78,25 +78,38 @@ export function FixtureEditorProvider({
  */
 export function EditableEncounter({
   children,
+  featured = false,
   encounter,
   organizationId,
   competitionId,
 }: {
   readonly children: ReactNode;
+  readonly featured?: boolean;
   readonly organizationId: string;
   readonly competitionId: string;
   readonly encounter: FixtureEncounterView;
 }) {
   const editor = useContext(FixtureEditorContext);
   if (!editor || !isEditableEncounter(encounter)) return children;
+  const actions = (
+    <EncounterActions
+      editor={editor}
+      encounter={encounter}
+      params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}
+    />
+  );
+  if (featured) {
+    return (
+      <div {...applyStyles(styles.featuredEditor)}>
+        {children}
+        <div {...applyStyles(styles.featuredMenu)}>{actions}</div>
+      </div>
+    );
+  }
   return (
-    <div {...applyStyles(styles.editableRow)}>
+    <div {...applyStyles(styles.editableRow, editor.view.swiss && styles.swissEditor)}>
       {children}
-      <EncounterActions
-        editor={editor}
-        encounter={encounter}
-        params={{ orgId: organizationId, competitionId, encounterId: encounter.id }}
-      />
+      {actions}
     </div>
   );
 }

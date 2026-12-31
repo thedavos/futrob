@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { competitionFixtureView } from "./competition-fixture-view.ts";
-import { groupsKnockoutFixture, noFixture, swissFixture } from "./competition-fixture.fixtures.ts";
+import {
+  groupsKnockoutFixture,
+  noFixture,
+  compactSwissFixture,
+} from "./competition-fixture.fixtures.ts";
 
 describe("competitionFixtureView of a Swiss plan", () => {
-  const view = competitionFixtureView(swissFixture);
+  const view = competitionFixtureView(compactSwissFixture);
   const rounds = view?.stages[0]?.rounds ?? [];
 
   it("names rounds by number, not by how many encounters they hold", () => {
