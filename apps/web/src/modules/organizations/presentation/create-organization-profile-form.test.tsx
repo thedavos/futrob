@@ -219,6 +219,27 @@ describe("CreateOrganizationProfileForm", () => {
     expect(second).toBe(first);
   });
 
+  it("opens the organization a lost response created instead of calling its name taken", async () => {
+    mocks.create.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mocks.create.mockResolvedValueOnce(created);
+    renderForm();
+    fireEvent.change(nameField(), { target: { value: "Liga Norte" } });
+    fireEvent.click(submitButton());
+    await screen.findByText("No pudimos crear la organización. Inténtalo de nuevo.");
+
+    mocks.checkName.mockResolvedValue({ available: false });
+    mocks.checkSlug.mockResolvedValue({ available: false, reason: "taken" });
+    fireEvent.click(submitButton());
+
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: "/orgs/$orgId/competitions",
+        params: { orgId: "org-1" },
+      }),
+    );
+    expect(screen.queryByText("Ese nombre ya está en uso.")).toBeNull();
+  });
+
   it("uses a new creation key when the data was edited after a failed attempt", async () => {
     mocks.create.mockRejectedValueOnce(clientError("api.internal_error", 500));
     mocks.create.mockResolvedValueOnce(created);

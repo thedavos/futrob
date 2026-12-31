@@ -161,6 +161,14 @@ export function CreateOrganizationProfileForm() {
       return;
     }
 
+    const fingerprint = JSON.stringify([name, slug, value.timeZone]);
+    // This same request was already sent: the checks would find what it may have created, and
+    // the creation key returns it (ADR-0022).
+    if (attempt.current?.fingerprint === fingerprint) {
+      await create(name, attempt.current.key);
+      return;
+    }
+
     try {
       const { available } = await checkName.mutateAsync({ name });
       if (!available) {
@@ -195,16 +203,18 @@ export function CreateOrganizationProfileForm() {
       return;
     }
 
+    const key = crypto.randomUUID();
+    attempt.current = { fingerprint, key };
+    await create(name, key);
+  }
+
+  async function create(name: string, creationKey: string) {
     try {
-      const fingerprint = JSON.stringify([name, slug, value.timeZone]);
-      if (attempt.current?.fingerprint !== fingerprint) {
-        attempt.current = { fingerprint, key: crypto.randomUUID() };
-      }
       const created = await createOrganization.mutateAsync({
         name,
         slug,
         timeZone: value.timeZone,
-        creationKey: attempt.current.key,
+        creationKey,
       });
       if (value.logo.kind === "file") {
         await uploadLogo({ organizationId: created.organizationId, file: value.logo.file });
@@ -215,6 +225,8 @@ export function CreateOrganizationProfileForm() {
       const clientError = caught instanceof FutrobApiError ? caught : null;
       const field = fieldError(clientError, t);
       if (field) {
+        // Refused, so nothing was created: the next submit checks again.
+        attempt.current = null;
         if (field.focus === "slug") setExpanded("slug");
         setErrors(field.errors);
         focusWhenIdle(field.focus);

@@ -326,18 +326,18 @@ function hydrateHomeQueries(client: QueryClient, state: HomeStoryState): void {
   if (state.rosterInvitations !== "pending" && state.rosterInvitations !== "error") {
     client.setQueryData(queryKeys.players.meRosterInvitations(), state.rosterInvitations);
   }
-  const recentKey = recentMatchesKey(
-    state.externalClubId,
-    playerDataScope(typeof state.profile === "string" ? undefined : state.profile),
-  );
+  const dataScope = playerDataScope(typeof state.profile === "string" ? undefined : state.profile);
+  const recentKey = recentMatchesKey(state.externalClubId, dataScope);
   if (state.recent !== "pending" && state.recent !== "error") {
     client.setQueryData(recentKey, state.recent);
   }
   if (state.gameProfile !== "pending" && state.gameProfile !== "error") {
+    const gameProfileKey = queryKeys.gameData.meGameProfile(
+      state.externalClubId ? { externalClubId: state.externalClubId } : {},
+    );
+    // Stories run outside the session gate, so the scoped key ends without an actor.
     client.setQueryData(
-      queryKeys.gameData.meGameProfile(
-        state.externalClubId ? { externalClubId: state.externalClubId } : {},
-      ),
+      dataScope ? [...gameProfileKey, dataScope, null] : gameProfileKey,
       state.gameProfile,
     );
   }

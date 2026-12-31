@@ -4898,6 +4898,8 @@ export const es = {
   "shell.nav.settings": "Ajustes",
   "shell.account.open": "Abrir menú de cuenta",
   "shell.account.signOut": "Cerrar sesión",
+  "shell.account.signOutFailed":
+    "No pudimos cerrar la sesión. Sigues dentro de tu cuenta: vuelve a intentarlo.",
   "shell.account.fallback": "Cuenta",
   "shell.account.profile": "Perfil",
   "shell.account.settings": "Configuración",

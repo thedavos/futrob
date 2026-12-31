@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   useSidebar,
+  useToast,
 } from "@futrob/ui";
 import { colors } from "@futrob/ui/styles/tokens.stylex";
 import {
@@ -144,6 +145,22 @@ export function AccountMenu({
   const CaretIcon = inFooter ? CaretUpIcon : CaretDownIcon;
   const caret = applyStyles(styles.caret);
   const menu = applyStyles(styles.menu);
+  const toast = useToast();
+
+  /** Leaves only once the server ended the session: until then the cookie still signs in. */
+  async function signOut() {
+    const signedOut = await changeIdentity(queryClient, () => authClient.signOut()).then(
+      (result) => result.error === null,
+      () => false,
+    );
+    if (signedOut) await navigate({ to: "/login", replace: true });
+    else
+      toast.show({
+        id: "sign-out",
+        variant: "destructive",
+        title: t("shell.account.signOutFailed"),
+      });
+  }
 
   return (
     <DropdownMenu>
@@ -249,9 +266,7 @@ export function AccountMenu({
         <DropdownMenuItem
           destructive
           onClick={() => {
-            void changeIdentity(queryClient, () => authClient.signOut()).then(() => {
-              void navigate({ to: "/login", replace: true });
-            });
+            void signOut();
           }}
         >
           <SignOutIcon aria-hidden />

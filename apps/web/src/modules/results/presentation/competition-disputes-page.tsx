@@ -55,12 +55,9 @@ export function CompetitionDisputesRoute({
 }: Scope & FilterProps) {
   const query = useCompetitionDisputesQuery(scope.organizationId, scope.competitionId);
   const state: CompetitionDisputesState = (() => {
+    if (isRefusal(query.error)) return { kind: "not_found" };
     if (query.data) return { kind: "ready", data: query.data };
-    if (query.isError) {
-      return isRefusal(query.error)
-        ? { kind: "not_found" }
-        : { kind: "error", retry: () => void query.refetch() };
-    }
+    if (query.isError) return { kind: "error", retry: () => void query.refetch() };
     return { kind: "loading" };
   })();
   return (

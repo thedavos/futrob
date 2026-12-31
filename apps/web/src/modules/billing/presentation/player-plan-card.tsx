@@ -69,7 +69,8 @@ export function PlayerPlanCard({
     onError: () => client.invalidateQueries({ queryKey: key }),
   });
   if (plan.isPending) return <LoadingIndicator label={t("plus.loading")} />;
-  if (plan.isError)
+  // A failed poll keeps the last plan: the open checkout must not lose what was typed in it.
+  if (!plan.data)
     return (
       <RetryAlert
         message={t("plus.accessError")}
