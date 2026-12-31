@@ -24,6 +24,9 @@ function readEmail(payload: EmailPayload | string | undefined): string {
 }
 
 export const authClient = {
+  requestPasswordReset: async () => ({ error: null }),
+  resetPassword: async () => ({ error: null }),
+  sendVerificationEmail: async () => ({ error: null }),
   useSession: () => ({
     data: {
       user: { id: "story-user", name: "Alex Rivera", email: "alex@ejemplo.com", image: null },

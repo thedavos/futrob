@@ -40,12 +40,17 @@ For an existing component, document its actual contract without redesigning it.
 | `packages/ui/src/components/<name>.tsx` or `packages/ui/src/<name>.tsx` | `packages/ui/src/stories/<name>.stories.tsx`                                                | `Components/<Category>/<Name>` or `Patterns/<Name>`         |
 | `apps/web/src/modules/<bc>/presentation/<name>.tsx`                     | Colocate: `…/presentation/<name>.stories.tsx` **or** `…/presentation/<feature>.stories.tsx` | `Product/<Area>/<Screen>` (e.g. `Product/Player/Home`)      |
 
-Sidebar taxonomy (order lives in `storySort` in `.storybook/preview.ts`; add new groups there):
+Sidebar taxonomy (order lives in `storySort` in `.storybook/main.ts`; add new groups there):
 
 - `Foundations/` — Typography, Icons, Logo.
 - `Components/<Category>/` — `Typography`, `Actions`, `Forms`, `Feedback`, `Overlays`,
   `Data display`, `Navigation`, `Layout`. PascalCase component name as the leaf.
 - `Patterns/` — multi-component compositions (App shell, Forms, Data table…).
+- `Flows/<Profile>` for interactive journeys in `apps/web/src/shared/presentation/flows/`.
+  Render the web pages, views and forms directly. Keep simulation controls in the Storybook
+  toolbar and mock data and service responses without duplicating product UI or domain rules.
+  Use the in-memory router and local fixtures, preserve changes across steps, and exercise
+  the journey with a `play` function. Profiles are Organizer, Captain, Player, Admin and Spectator.
 - `Product/<Area>/` by actor and flow: `Shell`, `Shared`, `Auth`, `Onboarding`,
   `Organizer` (`Organization`, `Competition setup`, …), `Competition` (pages shared by
   organizer, captains and players), `Player`, `Notifications`. Sentence-case English leaves.

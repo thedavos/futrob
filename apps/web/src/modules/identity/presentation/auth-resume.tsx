@@ -21,7 +21,7 @@ type AuthResumeValue = {
   readonly afterAuthenticated: (kind: AfterAuthKind) => Promise<void>;
 };
 
-const AuthResumeContext = createContext<AuthResumeValue | null>(null);
+export const AuthResumeContext = createContext<AuthResumeValue | null>(null);
 
 type AuthResumeProviderProps = Readonly<{
   children: ReactNode;

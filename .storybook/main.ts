@@ -137,6 +137,8 @@ const config: StorybookConfig = {
           "Layout",
         ],
         "Patterns",
+        "Flows",
+        ["Organizer", "Captain", "Player", "Admin", "Spectator"],
         "Product",
         [
           "Shell",
@@ -221,6 +223,7 @@ const config: StorybookConfig = {
     menuOnboardingChecklist: false,
   },
   staticDirs: [
+    { from: "../apps/web/public/auth", to: "/auth" },
     { from: "../apps/web/public/favicon.svg", to: "/favicon.svg" },
     { from: "../apps/web/public", to: "/brand" },
     {
@@ -234,7 +237,7 @@ const config: StorybookConfig = {
   },
   async viteFinal(viteConfig) {
     // StyleX emits one shared sheet. Keep it in the preview entry even when the first
-    // story opened in a static build doesn't import the chunk that collected the CSS.
+    // story opened in a static build does not import the chunk that collected the CSS.
     viteConfig.build = { ...viteConfig.build, cssCodeSplit: false };
     const statisticsStoryClient = mockFileFor("statistics-browser-client");
     const teamsStoryClient = mockFileFor("teams-browser-client");
