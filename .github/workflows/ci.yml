@@ -82,7 +82,7 @@ jobs:
           --coverage.reporter=json-summary
           --reporter=default --reporter=github-actions --reporter=blob
           --outputFile.blob=blob-reports/shard-${{ matrix.shard }}-of-${{ strategy.job-total }}.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-blob-${{ matrix.shard }}
           path: blob-reports/
@@ -105,7 +105,7 @@ jobs:
           test "$SHARDS" = success
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: test-blob-*
           path: blob-reports
@@ -132,7 +132,7 @@ jobs:
           cat "$FILE_SECONDS_PATH"
           echo "::endgroup::"
       # Copy over tools/vitest/file-seconds.json when the shards drift apart.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: test-file-seconds
           path: ${{ runner.temp }}/file-seconds.json
@@ -147,7 +147,7 @@ jobs:
       - run: npm run generate:routes
       - run: npx playwright install --with-deps chromium
       - run: npm run visual:check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: visual-review
@@ -180,7 +180,7 @@ jobs:
           SMOKE_LOG_FILE: ${{ runner.temp }}/worker-smoke.log
       - name: Upload Worker smoke log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: worker-smoke-log
           path: ${{ runner.temp }}/worker-smoke.log
